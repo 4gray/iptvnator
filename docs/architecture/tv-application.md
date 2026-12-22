@@ -791,13 +791,20 @@ instance, independently of favorites. Older servers without activity-v1
 cannot enable this mode. The TV verifies the live library instance, provider
 account and independently tracked activity source incarnation; every named page
 has the exact scope, and malformed or foreign address/state, cursor loops,
-replacement and cancellation are rejected. The Default list keeps its
+empty continuation pages, more than 201 pages or 10,000 entries, replacement and
+cancellation are rejected. The Default list keeps its
 historical unscoped route. Read from server never uploads activity.
 
 The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
 Home Continue watching displays and playback resume, but never rewrites the
-locally persisted positions or recently viewed history. Local playback/manual
+locally persisted positions or recently viewed history. Unknown episode IDs use
+the exact provider series response, not the displayed season number. At most 40
+series detail lookups run per refresh, two at a time, newest first per source;
+verified mappings may be reused for five minutes in the same view, source and
+incarnation. Verified groups project as they complete; the periodic refresh does
+not replace a read already in progress. Unavailable or ambiguous episodes
+remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. Disabling,
 changing the library or profile, or a failed refresh removes the remote

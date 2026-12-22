@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
+    ACTIVITY_EPISODE_LOOKUP_LIMIT,
     activityReadEnabled,
     serverActivityMode,
     createActivityReadConsent,
+    currentEpisodeMappings,
     favoritePersonalScope,
     projectServerActivity,
+    resolveActivityEpisodes,
+    loggedProviderGateway,
     readServerActivity,
     sameActivitySource,
     sameActivityView,
     ServerLibrary,
     type ActivitySnapshot,
+    type TvActivityWriter,
 } from '@iptvnator/tv/data-access';
 import { LatestRequest, type UserData } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
@@ -38,7 +43,12 @@ export function useServerActivity(
     const outgoing = useActivityWriter(user);
     const [snapshot, setSnapshot] = useState<ActivitySnapshot>();
     const latestSnapshot = useRef<ActivitySnapshot>();
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusyState] = useState(false);
+    const reading = useRef(false);
+    const setBusy = (value: boolean) => {
+        reading.current = value;
+        setBusyState(value);
+    };
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
     const lane = useRef(new LatestRequest());
@@ -51,7 +61,8 @@ export function useServerActivity(
     };
     const projection = (data: UserData) =>
         projectServerActivity(data, latestSnapshot.current);
-    async function refresh() {
+    async function refresh(automatic = false) {
+        if (automatic && reading.current) return;
         const started = current();
         if (
             !user.ownsView() ||
@@ -70,29 +81,32 @@ export function useServerActivity(
         setStatus('Reading server progress');
         setError('');
         try {
-            const result = outgoing.writer
-                ? await outgoing.writer.refresh().then((results) => ({
-                      results,
-                      failed:
-                          results.length !==
-                          started.sources.filter(
-                              (s) => s.libraryId && s.provider === 'xtream'
-                          ).length,
-                  }))
-                : await receiveActivity(started, current, owns, job.signal);
+            const result = await receiveActivity(
+                started,
+                current,
+                owns,
+                job.signal,
+                outgoing.writer,
+                latestSnapshot.current,
+                (sources) => {
+                    if (owns()) replace({ started, sources });
+                }
+            );
             if (!result || !owns()) return;
             const { failed, results } = result;
             replace({ started, sources: results });
             setStatus(
                 failed
-                    ? 'Server progress unavailable'
+                    ? results.length
+                        ? 'Server progress partially received'
+                        : 'Server progress unavailable'
                     : results.length
                       ? 'Server progress received'
                       : 'No linked Xtream sources'
             );
             if (failed)
                 setError(
-                    'Some linked sources could not be read. Local viewing progress is preserved.'
+                    'Some server progress could not be matched or read. Local viewing progress is preserved.'
                 );
         } catch {
             if (owns()) {
@@ -141,34 +155,106 @@ async function receiveActivity(
     started: UserData,
     current: () => UserData,
     owns: () => boolean,
-    signal: AbortSignal
+    signal: AbortSignal,
+    writer: TvActivityWriter | undefined,
+    previous: ActivitySnapshot | undefined,
+    publish: (sources: ActivitySnapshot['sources']) => void
 ) {
-    const results: ActivitySnapshot['sources'] = [];
-    let failed = false;
-    let count = 0;
-    const server = client(started);
-    for (const source of started.sources.filter(
+    const received: ActivitySnapshot['sources'] = [];
+    const linked = started.sources.filter(
         (s) => s.libraryId && s.provider === 'xtream'
-    )) {
-        if (!owns()) return;
-        try {
-            const entries = await readServerActivity(
-                server,
-                source,
-                started.library!.instanceId,
-                favoritePersonalScope(started),
-                signal
-            );
-            if (owns() && sameActivitySource(current(), source)) {
-                count += entries.length;
-                if (count > 10000) failed = true;
-                else results.push({ source, entries });
+    );
+    let failed = false;
+    if (writer) {
+        received.push(...(await writer.refresh()));
+        failed = received.length !== linked.length;
+    } else {
+        const server = client(started);
+        for (const source of linked) {
+            if (!owns()) return;
+            try {
+                const entries = await readServerActivity(
+                    server,
+                    source,
+                    started.library!.instanceId,
+                    favoritePersonalScope(started),
+                    signal
+                );
+                received.push({ source, entries });
+            } catch {
+                failed = true;
             }
+        }
+    }
+    if (!owns()) return;
+    const results: ActivitySnapshot['sources'] = [];
+    let count = 0;
+    for (const { source, entries } of received) {
+        // A durable writer may have finished after the source or account changed.
+        if (
+            !sameActivitySource(started, source) ||
+            !sameActivitySource(current(), source)
+        ) {
+            failed = true;
+            continue;
+        }
+        count += entries.length;
+        if (count > 10000) {
+            failed = true;
+            continue;
+        }
+        const prior =
+            previous && sameActivityView(started, previous.started)
+                ? previous.sources.find((candidate) =>
+                      sameActivitySource(
+                          { ...started, sources: [source] },
+                          candidate.source
+                      )
+                  )
+                : undefined;
+        results.push({
+            source,
+            entries,
+            resolvedEpisodes: currentEpisodeMappings(
+                entries,
+                prior?.resolvedEpisodes
+            ),
+        });
+    }
+    // Show safe movies and locally known episodes without waiting on provider details.
+    publish(results.map((result) => ({ ...result })));
+    const budget = { remaining: ACTIVITY_EPISODE_LOOKUP_LIMIT };
+    const gateway = loggedProviderGateway(started);
+    for (const result of results) {
+        const source = result.source;
+        const ownsSource = () =>
+            owns() && sameActivitySource(current(), source);
+        if (!owns()) return;
+        if (!ownsSource()) continue;
+        try {
+            const episodes = await resolveActivityEpisodes(
+                source,
+                result.entries,
+                started,
+                gateway,
+                signal,
+                ownsSource,
+                budget,
+                result.resolvedEpisodes,
+                (resolvedEpisodes) => {
+                    if (!ownsSource()) return;
+                    result.resolvedEpisodes = resolvedEpisodes;
+                    publish(results.map((item) => ({ ...item })));
+                }
+            );
+            if (!ownsSource()) continue;
+            result.resolvedEpisodes = episodes.resolved;
+            failed ||= episodes.failed;
         } catch {
             failed = true;
         }
     }
-    return { results, failed };
+    return { results: [...results], failed };
 }
 
 function useActivityRefresh(
@@ -177,19 +263,23 @@ function useActivityRefresh(
     playing: boolean,
     lane: LatestRequest,
     setBusy: (busy: boolean) => void,
-    refresh: () => Promise<void>
+    refresh: (automatic?: boolean) => Promise<void>
 ) {
     const latest = useRef(refresh);
     latest.current = refresh;
     useEffect(() => {
         if (!user.storageReady || !enabled || playing) return;
-        void latest.current();
+        void latest.current(true);
         const visible = () => {
-            if (document.visibilityState !== 'hidden') void latest.current();
+            if (document.visibilityState !== 'hidden')
+                void latest.current(true);
         };
         const timer = setInterval(visible, 60000);
         document.addEventListener('visibilitychange', visible);
-        const retire = () => lane.cancel();
+        const retire = () => {
+            lane.cancel();
+            setBusy(false);
+        };
         user.viewSignal.addEventListener('abort', retire);
         return () => {
             clearInterval(timer);
