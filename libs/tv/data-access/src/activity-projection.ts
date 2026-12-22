@@ -10,6 +10,7 @@ import {
     type UserData,
 } from '@iptvnator/tv/util';
 import { sameLibrarySource } from './library-sources';
+import { backendUrl } from './backend';
 import {
     userDataScope,
     userDataOwner,
@@ -23,8 +24,9 @@ export interface ActivitySnapshot {
 }
 export function createActivityReadConsent(data: UserData): ActivityReadConsent {
     if (!data.library) throw new Error('Connect the server library first.');
+    assertActivityToken(data.library.instanceId);
     return {
-        url: data.library.url,
+        url: backendUrl(data.library.url),
         instanceId: data.library.instanceId,
         scope: userDataScope(data),
         generation: createRandomId(),
@@ -35,14 +37,14 @@ export function activityReadEnabled(data: UserData) {
     if (
         !data.library ||
         !consent ||
-        consent.url !== data.library.url ||
         consent.instanceId !== data.library.instanceId ||
         consent.scope !== userDataScope(data)
     )
         return false;
     try {
         assertActivityToken(consent.generation);
-        return true;
+        assertActivityToken(consent.instanceId);
+        return consent.url === backendUrl(data.library.url);
     } catch {
         return false;
     }

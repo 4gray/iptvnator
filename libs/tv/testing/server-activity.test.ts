@@ -372,3 +372,26 @@ test('late upstream checkpoint does not overwrite newer local play; local action
     assert.equal(projected.positions[id].reset, true);
     assert.equal(projected.positions[id].activityRemote, undefined);
 });
+
+test('activity consent binds only a canonical credential-free library URL', () => {
+    const data = {
+        ...initialData(),
+        library: { ...library, url: library.url + '/' },
+        sources: [source],
+    };
+    const consent = access.createActivityReadConsent(data);
+    assert.equal(consent.url, library.url);
+    assert.equal(
+        access.activityReadEnabled({ ...data, activityReadConsent: consent }),
+        true
+    );
+    assert.throws(() =>
+        access.createActivityReadConsent({
+            ...data,
+            library: {
+                ...library,
+                url: 'https://synthetic:credential@library.test/api',
+            },
+        })
+    );
+});
