@@ -215,7 +215,17 @@ export class ServerCatalogue {
         );
         this.remember(slot, index);
     }
-    async page(id: string, query: XtreamCatalogueQuery) {
+    private requireGeneration(id: string, tag: string | undefined): string {
+        // Exact identity fence, not a wildcard/list cache validator.
+        if (!tag || tag !== this.storage.revisions.etag(id))
+            throw new StorageRequestError(
+                412,
+                'catalogue_source_changed',
+                'Verify the current stored source before querying catalogue.'
+            );
+        return tag;
+    }
+    async page(id: string, query: XtreamCatalogueQuery, expectedTag?: string) {
         let captured: Captured;
         try {
             captured = this.capture(id);
@@ -223,6 +233,7 @@ export class ServerCatalogue {
             this.invalidate(id);
             throw error;
         }
+        const sourceEtag = this.requireGeneration(id, expectedTag);
         const slot = id + ':' + query.kind;
         if (this.entries.get(slot)?.key !== captured.key) this.discard(slot);
         let entry = this.entries.get(slot),
@@ -244,6 +255,7 @@ export class ServerCatalogue {
         if (!entry || entry.key !== captured.key) throw unavailable();
         this.entries.delete(slot);
         this.entries.set(slot, entry);
-        return cataloguePage(entry, query, stale);
+        this.requireGeneration(id, sourceEtag);
+        return { ...cataloguePage(entry, query, stale), sourceEtag };
     }
 }

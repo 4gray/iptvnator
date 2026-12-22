@@ -99,7 +99,7 @@ export function cataloguePage(
     index: CatalogueIndex,
     query: XtreamCatalogueQuery,
     stale = false
-): XtreamCataloguePage {
+): Omit<XtreamCataloguePage, 'sourceEtag'> {
     const words = query.q.match(/[\p{L}\p{N}]+/gu) ?? [];
     const where: string[] = [],
         args: (string | number)[] = [];
