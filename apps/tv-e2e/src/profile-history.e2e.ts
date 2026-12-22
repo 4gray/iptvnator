@@ -703,3 +703,46 @@ test('offline touch is delivered exactly once after restart of the same verified
     ).toBeVisible();
     expect((await serverRows(request, robin))[0].revision).toBe(revision + 1);
 });
+
+test('explicit Default sharing sends legacy history scope and can share viewing progress independently in the same playback', async ({
+    page,
+    request,
+}) => {
+    await connect(page);
+    await choose(page, household);
+    await enableWrite(page, household);
+    await chooseTv(page, 'Viewing progress', 'write');
+    await expect
+        .poll(
+            async () =>
+                (await state(page, household))?.activityReadConsent?.contexts
+                    ?.length
+        )
+        .toBe(1);
+    const prior = (await serverRows(request, household))[0].revision;
+    const historyRequests: string[] = [];
+    const activityRequests: string[] = [];
+    page.on('request', (event) => {
+        if (event.method() !== 'POST') return;
+        if (event.url().includes('/v1/history/operations'))
+            historyRequests.push(
+                event.postDataJSON().scope.personalScope ?? 'shared'
+            );
+        if (event.url().includes('/v1/activity/operations'))
+            activityRequests.push(event.postDataJSON().address.scope);
+    });
+    await playLocal(page);
+    await expect
+        .poll(async () => (await serverRows(request, household))[0].revision)
+        .toBe(prior + 1);
+    await expect.poll(() => activityRequests.length).toBeGreaterThan(0);
+    expect(historyRequests).toEqual(['shared']);
+    expect(activityRequests.every((scope) => scope === 'shared')).toBeTruthy();
+    expect((await serverRows(request, robin))[0].snapshot.title).toBe(
+        'Robin remote film'
+    );
+    expect((await serverRows(request, taylor))[0].snapshot.title).toBe(
+        'Taylor remote film'
+    );
+    expect((await state(page, household))?.history.length).toBe(1);
+});
