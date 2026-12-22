@@ -89,6 +89,7 @@ describe('PlayerPictureSettingsComponent', () => {
         const values = { ...DEFAULT_PICTURE_ADJUSTMENTS, contrast: 12 };
         await render(values);
         const compare = query('[data-test-id="player-picture-compare"]');
+        stubPointerCapture(compare);
         compare?.dispatchEvent(new Event('pointerdown'));
         fixture.componentRef.setInput('values', DEFAULT_PICTURE_ADJUSTMENTS);
         fixture.detectChanges();
@@ -107,10 +108,20 @@ describe('PlayerPictureSettingsComponent', () => {
     it('restores the picture when destroyed mid-compare', async () => {
         const values = { ...DEFAULT_PICTURE_ADJUSTMENTS, gamma: 5 };
         await render(values);
-        query('[data-test-id="player-picture-compare"]')?.dispatchEvent(
-            new Event('pointerdown')
-        );
+        const compare = query('[data-test-id="player-picture-compare"]');
+        stubPointerCapture(compare);
+        compare?.dispatchEvent(new Event('pointerdown'));
         fixture.destroy();
         expect(changes.at(-1)).toEqual({ values, commit: false });
     });
 });
+
+/**
+ * A synthetic pointerdown has no active pointer, and jsdom 31 (like
+ * browsers) throws when such a pointer is captured.
+ */
+function stubPointerCapture(element: Element | null): void {
+    if (element) {
+        (element as HTMLElement).setPointerCapture = vi.fn();
+    }
+}

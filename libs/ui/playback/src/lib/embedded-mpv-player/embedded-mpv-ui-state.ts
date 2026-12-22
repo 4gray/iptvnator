@@ -1,7 +1,14 @@
 import { computed, signal } from '@angular/core';
 
 export type EmbeddedMpvMenu =
-    'volume' | 'audio' | 'subtitle' | 'speed' | 'aspect' | 'fit' | 'picture';
+    | 'volume'
+    | 'audio'
+    | 'subtitle'
+    | 'speed'
+    | 'aspect'
+    | 'fit'
+    | 'picture'
+    | 'more';
 
 /**
  * Tracks which menu is currently open and exposes individual signals the
@@ -17,6 +24,8 @@ export class EmbeddedMpvMenuState {
     readonly aspectOpen = signal(false);
     readonly fitOpen = signal(false);
     readonly pictureOpen = signal(false);
+    /** The "More" ribbon of actions folded out of a narrow dock row. */
+    readonly moreOpen = signal(false);
 
     readonly anyOpen = computed(
         () => this.volumeOpen() || this.dockPanelOpen()
@@ -34,7 +43,8 @@ export class EmbeddedMpvMenuState {
             this.speedOpen() ||
             this.aspectOpen() ||
             this.fitOpen() ||
-            this.pictureOpen()
+            this.pictureOpen() ||
+            this.moreOpen()
     );
 
     toggle(menu: EmbeddedMpvMenu): void {
@@ -64,6 +74,7 @@ export class EmbeddedMpvMenuState {
         this.aspectOpen.set(false);
         this.fitOpen.set(false);
         this.pictureOpen.set(false);
+        this.moreOpen.set(false);
     }
 
     private signalFor(menu: EmbeddedMpvMenu) {
@@ -82,6 +93,8 @@ export class EmbeddedMpvMenuState {
                 return this.fitOpen;
             case 'picture':
                 return this.pictureOpen;
+            case 'more':
+                return this.moreOpen;
         }
     }
 }

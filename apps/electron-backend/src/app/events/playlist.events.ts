@@ -161,7 +161,9 @@ handleBridgeInvoke(ipcMain, 'openPlaylistFromFile', async () => {
         return await fetchPlaylistFromFile(filePath, title);
     } catch (error) {
         logger.error('Error reading or parsing the file:', error);
-        throw new Error('Failed to process the selected file.');
+        throw new Error('Failed to process the selected file.', {
+            cause: error,
+        });
     }
 });
 

@@ -32,7 +32,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     vodAutoFailover: 'playback',
     openStreamOnDoubleClick: 'playback',
     showExternalPlaybackBar: 'playback',
-    embeddedMpvFrameCopy: 'playback',
+    embeddedMpvNativeView: 'playback',
     embeddedMpvExtraOptions: 'playback',
     embeddedMpvScreenResolution: 'playback',
     embeddedMpvAutoReconnect: 'playback',
@@ -49,7 +49,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     epgOffsetMinutes: 'epg',
     preferUploadedEpgOverXtream: 'epg',
     preferEpgChannelLogos: 'epg',
-    webXtreamCatchUp: 'epg',
     showDashboard: 'dashboard',
     dashboardRails: 'dashboard',
     remoteControl: 'remote-control',
@@ -68,7 +67,9 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
 export const SETTINGS_RESTART_CONTROLS: Readonly<Record<string, string>> = {
     startupWindowMode: 'SETTINGS.STARTUP_WINDOW_MODE',
     couchMode: 'SETTINGS.COUCH_MODE',
-    embeddedMpvFrameCopy: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY',
+    // Named after the engine, not the row: picking Embedded MPV for the
+    // first time waits for a restart too, with the switch left untouched.
+    embeddedMpvNativeView: 'SETTINGS.EMBEDDED_MPV_ENGINE',
 };
 
 /**

@@ -1980,6 +1980,15 @@ Translation keys keep their historical names (`HOME.PLAYLISTS.*`,
 `*_PLAYLIST*`, `PORTALS.*`) even when the English text says "source". Do not
 rename a key only to match its text.
 
+Do not use the em dash (`—`) or a double hyphen (`--`) in UI strings,
+release notes or documentation prose. It reads as generated text. Use a
+comma, a full stop, a colon or "and"/"then", or split the sentence in two:
+"Connect a source, then enjoy live TV", not "Connect a source — then
+enjoy live TV". The en dash stays for ranges (`10:00–11:30`). Translations
+follow the same rule and keep a dash only where their grammar needs one.
+Older strings that still carry an em dash are rewritten when they are
+touched.
+
 Write UI strings in sentence case: capitalize the first word and proper nouns
 only. This covers buttons, menu items, headings, dialog titles, settings rows,
 tab labels, tooltips and ARIA labels. Keep these capitalized:
@@ -2075,8 +2084,12 @@ broken.
   a fixed playhead while cards fill their progress bars. A playlist scope
   that is empty while other sources hold items keeps the plain empty state
   with "All playlists".
-- Dashboard: the block sits on the bottom edge with the paste field, one
-  secondary action per source type and the feature list. Sources: the
+- Dashboard: the block sits on the bottom edge with the paste field and one
+  line of small buttons, one per source type ("Or choose a source type").
+  It carries no feature list: the description already says what the app
+  plays, and the screen has one task. Its mascot is a size smaller (420px
+  at most, through `--standby-mascot-max`, `-share` and `-rise`) and its
+  waves stop short of the copy. Sources: the
   block is centred, with the paste field and one filled card per source
   type; the page has no other heading, so the screen's is the `<h1>`.
 - The paste field (`app-welcome-paste`) takes a playlist link or the whole

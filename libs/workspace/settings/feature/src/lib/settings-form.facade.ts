@@ -190,8 +190,8 @@ export class SettingsFormFacade {
 
     /**
      * What the running app actually uses for a restart control when that
-     * differs from the stored value (a frame-copy opt-in the engine could
-     * not honour). Re-evaluates the pending notice.
+     * differs from the stored value (an Embedded MPV engine choice the launch
+     * could not honour). Re-evaluates the pending notice.
      */
     setRunningValue(control: string, value: unknown): void {
         this.launchValues.set(control, value);

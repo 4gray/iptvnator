@@ -153,32 +153,6 @@ describe('SettingsEpgSectionComponent offset stepper', () => {
         expect(query('[data-setting-id="epg-sources"]')).toBeNull();
         expect(query('[data-setting-id="prefer-uploaded-epg"]')).toBeNull();
         expect(query('[data-setting-id="epg-clear-data"]')).toBeNull();
-        expect(query('[data-setting-id="web-xtream-catchup"]')).toBeNull();
-    });
-
-    it('offers the experimental catch-up switch in the web version', () => {
-        const form = new FormGroup({
-            epgEnabled: new FormControl(true),
-            epgViewMode: new FormControl('timeline'),
-            epgOffsetMinutes: new FormControl<number>(0),
-            webXtreamCatchUp: new FormControl(false),
-        });
-        fixture.componentRef.setInput('form', form);
-        fixture.componentRef.setInput('epgUrl', null);
-        fixture.componentRef.setInput('showsXmltvSources', false);
-        fixture.componentRef.setInput('showsWebCatchUp', true);
-        fixture.componentRef.setInput(
-            'epgViewModeOptions',
-            SETTINGS_EPG_VIEW_MODE_OPTIONS
-        );
-        fixture.detectChanges();
-
-        const toggle = query(
-            '[data-test-id="toggle-web-xtream-catchup"] button'
-        ) as HTMLButtonElement;
-        expect(query('[data-setting-id="web-xtream-catchup"]')).not.toBeNull();
-        toggle.click();
-        expect(form.get('webXtreamCatchUp')?.value).toBe(true);
     });
 
     it('keeps the XMLTV sources, preference and clear action by default (desktop)', () => {

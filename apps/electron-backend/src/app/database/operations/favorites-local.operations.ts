@@ -35,6 +35,6 @@ export async function favoriteLocalOperation(
             error.message === 'favorite_local_conflict'
         )
             return { conflict: true };
-        throw new Error('Favorite storage failed');
+        throw new Error('Favorite storage failed', { cause: error });
     }
 }

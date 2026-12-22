@@ -249,20 +249,21 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         expect(liveBadge).not.toBeNull();
         // Named on an element with a role, so the name is announced.
         expect(liveBadge.attributes['role']).toBe('img');
+        // Live has nothing to seek: no ±10 buttons and no seek bar.
         expect(
             fixture.debugElement.query(
                 By.css(
                     'button[aria-label="EMBEDDED_MPV.PLAYER.BACK_10_SECONDS"]'
                 )
-            ).nativeElement.disabled
-        ).toBe(true);
+            )
+        ).toBeNull();
         expect(
             fixture.debugElement.query(
                 By.css(
                     'button[aria-label="EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS"]'
                 )
-            ).nativeElement.disabled
-        ).toBe(true);
+            )
+        ).toBeNull();
         expect(
             fixture.debugElement.query(By.css('.embedded-mpv-player__slider'))
         ).toBeNull();

@@ -105,7 +105,6 @@
                             [sourceActionsUnavailable]="!libraryReady()"
                             [canBrowseFiles]="epg.supportsFilePicker"
                             [showsXmltvSources]="supportsEpg"
-                            [showsWebCatchUp]="isPwa"
                             [epgViewModeOptions]="epgViewModeOptions"
                             (refreshEpg)="epg.refresh($event)"
                             (browseEpgSource)="epg.browse($event)"

@@ -1,9 +1,11 @@
 import {
     afterNextRender,
     computed,
+    effect,
     inject,
     Injector,
     signal,
+    untracked,
 } from '@angular/core';
 import {
     clearNavigationStateKeys,
@@ -19,6 +21,7 @@ import {
     type PortalCatalogFacade,
 } from '@iptvnator/portal/shared/util';
 import { ParentalLockService } from '@iptvnator/services';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 
 function itemIdentity(
     item: Record<string, unknown> | null | undefined
@@ -127,6 +130,20 @@ export function createStalkerCatalogHandoff<T extends Record<string, unknown>>(
             );
         }
     }
+
+    // "Back to the player" from the mini player while its title was closed
+    // in place on this very page: no navigation arrives, so open it here.
+    const miniPlayer = inject(MiniPlayerService);
+    effect(() => {
+        if (!miniPlayer.reopenInPlace() || catalog.provider !== 'stalker')
+            return;
+        untracked(() => {
+            const item = getOpenStalkerItemState(
+                miniPlayer.takeReopenInPlace()
+            );
+            if (item) catalog.selectItem(item as T);
+        });
+    });
 
     return { detailInputs, open, reset: () => providerOnlyItemId.set(null) };
 }

@@ -49,14 +49,14 @@ describe('GroupsViewComponent folding the groups rail', () => {
                 TranslateModule.forRoot(),
             ],
             providers: [
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 {
                     provide: ParentalLockService,
                     useValue: {
-                        requestUnlock: jest.fn().mockResolvedValue(true),
-                        ensureLocksReadable: jest.fn().mockResolvedValue(true),
-                        lockedGroupTitles: jest.fn(() => []),
-                        active: jest.fn(() => false),
+                        requestUnlock: vi.fn().mockResolvedValue(true),
+                        ensureLocksReadable: vi.fn().mockResolvedValue(true),
+                        lockedGroupTitles: vi.fn(() => []),
+                        active: vi.fn(() => false),
                     },
                 },
             ],
@@ -85,7 +85,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
 
     function stubRailWidth(width: number): void {
         const rail = query('.groups-nav-panel') as HTMLElement;
-        jest.spyOn(rail, 'getBoundingClientRect').mockReturnValue({
+        vi.spyOn(rail, 'getBoundingClientRect').mockReturnValue({
             width,
         } as DOMRect);
     }
@@ -101,7 +101,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
     });
 
     it('folds the rail into a dropdown and gives its width to the player', () => {
-        const committed = jest.fn();
+        const committed = vi.fn();
         component.sidebarWidthRequestEnded.subscribe(committed);
         stubRailWidth(232);
 
@@ -153,7 +153,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
         const host = fixture.nativeElement as HTMLElement;
         host.parentElement?.insertBefore(sidebar, host);
         sidebar.appendChild(host);
-        jest.spyOn(sidebar, 'getBoundingClientRect').mockReturnValue({
+        vi.spyOn(sidebar, 'getBoundingClientRect').mockReturnValue({
             width,
         } as DOMRect);
     }
@@ -170,7 +170,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
     }
 
     it('gives back exactly the width the fold took, from the popover footer', () => {
-        const committed = jest.fn();
+        const committed = vi.fn();
         stubRailWidth(232);
         query('[data-test-id="m3u-hide-groups"]')?.click();
         fixture.componentRef.setInput('sidebarWidth', 228);
@@ -192,7 +192,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
     });
 
     it('folds from the rendered sidebar width when the viewport caps it', () => {
-        const committed = jest.fn();
+        const committed = vi.fn();
         component.sidebarWidthRequestEnded.subscribe(committed);
         fixture.componentRef.setInput('sidebarWidth', 600);
         fixture.detectChanges();
@@ -209,7 +209,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
     });
 
     it('keeps a resize made while folded when unfolding', () => {
-        const committed = jest.fn();
+        const committed = vi.fn();
         component.sidebarWidthRequestEnded.subscribe(committed);
         stubRailWidth(232);
 
@@ -314,7 +314,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
                         savedNavWidth
                     );
                 }
-                const committed = jest.fn();
+                const committed = vi.fn();
                 component.sidebarWidthRequestEnded.subscribe(committed);
 
                 component.showGroupsRail();
@@ -327,7 +327,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
             foldWithoutWidth();
             fixture.componentRef.setInput('sidebarWidth', null);
             fixture.detectChanges();
-            const committed = jest.fn();
+            const committed = vi.fn();
             component.sidebarWidthRequestEnded.subscribe(committed);
 
             component.showGroupsRail();

@@ -26,7 +26,7 @@ describe('Xtream content selection', () => {
         expect(getXtreamContentRoute(types)).toBe(route);
     });
     it.each([undefined, null, 'invalid'])(
-        'defaults missing/invalid legacy values to all types: %p',
+        'defaults missing/invalid legacy values to all types: %o',
         (value) => {
             expect(normalizeXtreamContentTypes(value)).toEqual([
                 ...XTREAM_CONTENT_TYPES,

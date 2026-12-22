@@ -29,11 +29,15 @@ export class SettingsLaunchValuesService {
 
     /**
      * What the running app actually uses when that differs from the stored
-     * value (a frame-copy opt-in the engine could not honour).
+     * value (an Embedded MPV engine choice the launch could not honour).
+     * `undefined` drops the control from the record: no saved value needs a
+     * restart while changing it cannot change what the app runs.
      */
     set(control: string, value: unknown): void {
         if (!(control in SETTINGS_RESTART_CONTROLS)) return;
-        this.values = { ...(this.values ?? {}), [control]: value };
+        const values = { ...(this.values ?? {}), [control]: value };
+        if (value === undefined) delete values[control];
+        this.values = values;
     }
 
     get(): Readonly<Record<string, unknown>> {

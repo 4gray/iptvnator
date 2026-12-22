@@ -9,14 +9,14 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 import { SettingsStore } from './settings-store.service';
 
 describe('ProviderCatchUpService', () => {
-    const webXtreamCatchUp = signal(false);
+    const webCatchUpLab = signal(false);
     const runtime = { supportsProviderCatchUp: false, isPwa: true };
 
     function createService(): ProviderCatchUpService {
         TestBed.configureTestingModule({
             providers: [
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
-                { provide: SettingsStore, useValue: { webXtreamCatchUp } },
+                { provide: SettingsStore, useValue: { webCatchUpLab } },
             ],
         });
         return TestBed.inject(ProviderCatchUpService);
@@ -24,7 +24,7 @@ describe('ProviderCatchUpService', () => {
 
     beforeEach(() => {
         TestBed.resetTestingModule();
-        webXtreamCatchUp.set(false);
+        webCatchUpLab.set(false);
         runtime.supportsProviderCatchUp = false;
         runtime.isPwa = true;
     });
@@ -47,7 +47,7 @@ describe('ProviderCatchUpService', () => {
         expect(service.archiveNoticeKey(true)).toBe(WEB_CATCHUP_OFF_NOTICE_KEY);
         expect(service.archiveNoticeKey(false)).toBe(SCHEDULE_ONLY_NOTICE_KEY);
 
-        webXtreamCatchUp.set(true);
+        webCatchUpLab.set(true);
 
         expect(service.enabled()).toBe(true);
         expect(service.offInWebVersion()).toBe(false);
@@ -56,7 +56,7 @@ describe('ProviderCatchUpService', () => {
 
     it('ignores the switch outside the web version', () => {
         runtime.isPwa = false;
-        webXtreamCatchUp.set(true);
+        webCatchUpLab.set(true);
         const service = createService();
 
         expect(service.enabled()).toBe(false);
