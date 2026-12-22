@@ -114,6 +114,17 @@ describe('CouchController', () => {
             expect(document.activeElement).toBe(element('.portal-rail-link'));
         });
 
+        it('leaves Home to an open dialog', () => {
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<div class="cdk-overlay-pane"><div role="dialog"><button id="in-dialog">ok</button></div></div>'
+            );
+            element('#in-dialog').focus();
+
+            expect(home().defaultPrevented).toBe(false);
+            expect(document.activeElement).toBe(element('#in-dialog'));
+        });
+
         it('moves one area per press, however quick', () => {
             channel().focus();
 
@@ -207,6 +218,22 @@ describe('CouchController', () => {
             expect(clicked).toHaveBeenCalledTimes(1);
         });
 
+        it('retries only the player holding the picture', () => {
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<app-embedded-mpv-player><button class="embedded-mpv-player__retry" id="other-retry">retry</button></app-embedded-mpv-player>'
+            );
+            const other = jest.fn();
+            element('#other-retry').addEventListener('click', other);
+            picture().focus();
+
+            ok();
+            ok();
+
+            expect(other).not.toHaveBeenCalled();
+            expect(fullscreenClicks).toHaveBeenCalledTimes(1);
+        });
+
         it('returns to the list with Back', () => {
             const back = new Event(BACK_REQUEST_EVENT, { cancelable: true });
 
@@ -298,6 +325,23 @@ describe('CouchController', () => {
                 cancelable: true,
             });
             expect(channel().dispatchEvent(menu)).toBe(false);
+        });
+
+        it('leaves Menu to an open dialog and to a player a surface owns', () => {
+            channel().focus();
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<div class="cdk-overlay-pane"><div role="dialog"></div></div>'
+            );
+            expect(press('ContextMenu').defaultPrevented).toBe(false);
+            document.querySelector('.cdk-overlay-pane')?.remove();
+
+            element('app-embedded-mpv-player').setAttribute(
+                'data-player-shortcuts-suspended',
+                ''
+            );
+            expect(press('ContextMenu').defaultPrevented).toBe(false);
+            expect(fullscreenClicks).not.toHaveBeenCalled();
         });
 
         it('leaves Menu and the media keys alone without a player', () => {

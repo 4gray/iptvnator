@@ -26,8 +26,9 @@ export interface CouchTvShell {
 }
 
 const FULLSCREEN_BUTTON = '[data-player-fullscreen-toggle]';
-const RETRY_BUTTON =
-    'app-embedded-mpv-player .embedded-mpv-player__retry:not([disabled])';
+const RETRY_BUTTON = '.embedded-mpv-player__retry:not([disabled])';
+/** Set on a surface that owns the player's keys and chrome (the docked mini player). */
+const SUSPENDED = '[data-player-shortcuts-suspended]';
 const EMBEDDED_PLAYER = 'app-embedded-mpv-player';
 const EPG_GUIDE = 'app-epg-guide';
 const MULTIVIEW_STAGE = '[data-multiview-stage]';
@@ -175,6 +176,8 @@ export class CouchController {
         ) {
             return false;
         }
+        // An open dialog keeps the remote's keys.
+        if (this.doc.querySelector(OPEN_OVERLAY)) return false;
         consume(event);
         if (!event.repeat) this.goHome();
         return true;
@@ -223,7 +226,13 @@ export class CouchController {
                 if (!event.repeat) this.pressShortcut('k');
                 return;
             case 'ContextMenu':
-                if (event.repeat || !this.toggleFullscreen()) return;
+                if (
+                    event.repeat ||
+                    this.doc.querySelector(OPEN_OVERLAY) ||
+                    !this.toggleFullscreen()
+                ) {
+                    return;
+                }
                 consume(event);
                 this.menuHandledAt = Date.now();
                 return;
@@ -363,7 +372,7 @@ export class CouchController {
      * that it must not press the fullscreen button.
      */
     private onOk(event: KeyboardEvent, target: Element): void {
-        const retry = this.doc.querySelector<HTMLButtonElement>(RETRY_BUTTON);
+        const retry = this.retryButton(target);
         if (retry) {
             consume(event);
             retry.click();
@@ -379,6 +388,21 @@ export class CouchController {
         if (double) this.toggleFullscreen();
     }
 
+    /**
+     * The retry button of the player OK is aimed at: the one holding the
+     * picture, or the one in fullscreen. Another player's failure is not
+     * this press's business.
+     */
+    private retryButton(target: Element): HTMLButtonElement | null {
+        const screen = this.doc.fullscreenElement;
+        const player =
+            target.closest(EMBEDDED_PLAYER) ??
+            (screen?.matches(EMBEDDED_PLAYER)
+                ? screen
+                : screen?.querySelector(EMBEDDED_PLAYER));
+        return player?.querySelector<HTMLButtonElement>(RETRY_BUTTON) ?? null;
+    }
+
     /** False when there is no player to put in fullscreen. */
     private toggleFullscreen(): boolean {
         if (this.doc.fullscreenElement) {
@@ -386,15 +410,22 @@ export class CouchController {
             return true;
         }
         // Pressing the player's own button works for every player that has one.
-        const button = this.doc.querySelector<HTMLButtonElement>(
-            `${FULLSCREEN_BUTTON}:not([disabled])`
-        );
+        // A player whose keys a surface took over (the docked mini player) is
+        // left to that surface.
+        const button = Array.from(
+            this.doc.querySelectorAll<HTMLButtonElement>(
+                `${FULLSCREEN_BUTTON}:not([disabled])`
+            )
+        ).find((candidate) => !candidate.closest(SUSPENDED));
         if (button) {
             button.click();
             return true;
         }
         // With the shared controls off, web players only have their shortcut.
-        return !!this.doc.querySelector(PLAYER) && this.pressShortcut('f');
+        const player = Array.from(this.doc.querySelectorAll(PLAYER)).find(
+            (candidate) => !candidate.closest(SUSPENDED)
+        );
+        return !!player && this.pressShortcut('f');
     }
 
     /** Each press goes to the next area of the page, in a loop. */
