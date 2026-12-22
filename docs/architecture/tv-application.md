@@ -791,7 +791,8 @@ instance, independently of favorites. Older servers without activity-v1
 cannot enable this mode. The TV verifies the live library instance, provider
 account and independently tracked activity source incarnation; every named page
 has the exact scope, and malformed or foreign address/state, cursor loops,
-replacement and cancellation are rejected. The Default list keeps its
+empty continuation pages, more than 201 pages or 10,000 entries, replacement and
+cancellation are rejected. The Default list keeps its
 historical unscoped route. No activity request may upload data.
 
 The validated activity snapshot is transient and owned by the current view and
