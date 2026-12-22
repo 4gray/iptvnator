@@ -4,7 +4,7 @@ import {
     type Page,
     type APIRequestContext,
 } from '@playwright/test';
-import type { ProfilePersonalState } from '@iptvnator/tv/util';
+import type { ProfilePersonalState, UserData } from '@iptvnator/tv/util';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 import { tvOrigins } from '../ports';
 import { start, nav, fillTvField, chooseTv, backend, xtream } from './helpers';
@@ -62,15 +62,16 @@ async function connect(page: Page) {
     await page
         .getByRole('button', { name: 'Connect library', exact: true })
         .click();
-    await expect(
-        page.getByRole('button', { name: 'Disconnect library' })
-    ).toBeVisible();
+    await expect
+        .poll(async () => ((await state(page)) as UserData)?.sources.length)
+        .toBe(1);
     await page.reload();
 }
 async function choose(page: Page, profile: ServerProfile) {
     const dialog = page.getByRole('dialog', { name: "Who's watching?" });
-    if (!(await dialog.isVisible()))
-        await page.getByRole('button', { name: /Switch profile:/ }).click();
+    const switcher = page.getByRole('button', { name: /Switch profile:/ });
+    await expect(dialog.or(switcher).first()).toBeVisible();
+    if (!(await dialog.isVisible())) await switcher.click();
     await dialog
         .getByRole('button', { name: new RegExp(profile.name) })
         .click();

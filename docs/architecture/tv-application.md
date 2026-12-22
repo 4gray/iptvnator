@@ -246,11 +246,11 @@ next reload. Retire the switch within two TV releases.
 `createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
 the gateway from the saved settings:
 
-| Mode     | When                                                       | Requests                                                                      |
-| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `server` | A backend URL is saved.                                    | `ProviderTransport` to the home server's provider routes, as above.           |
+| Mode | When | Requests |
+| --- | --- | --- |
+| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
 | `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
-| `direct` | No backend and no device service.                          | The TV app requests Xtream and M3U endpoints itself.                          |
+| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
 
 A saved backend is never replaced silently. When it fails, requests fail and
 recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
@@ -781,8 +781,13 @@ and resume sync and kids' parental enforcement remain separate work.
 
 ## Optional shared favorites
 
-Library settings can opt into the existing `favorites-v1` API for the server’s
-Default profile. Connecting sources alone never enables sharing. Enabling offers
+Library settings can opt into the existing `favorites-v1` API for the selected
+verified adult profile. Default keeps the existing unscoped list requests for
+older servers. Named profiles send their exact scope on every list page and
+operation address and reject missing or foreign scope replies without falling
+back to Default. Context caching includes the profile scope; legacy context
+keys already confined to a verified named record are normalized in its
+projection. Connecting sources alone never enables sharing. Enabling offers
 an explicit local import; declining keeps the archive untouched. Linked Xtream,
 Stalker and M3U favorites use the shared typed references, while episodes and
 unlinked sources stay local. History and resume positions are not synchronized.
