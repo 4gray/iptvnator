@@ -12,11 +12,11 @@ import { sameLibrarySource } from './library-sources';
 import type { ServerLibrary } from './library';
 
 export type ActivityEntry = ActivityListResponse['entries'][number];
-const MAX_ACTIVITY_ENTRIES = 10000;
-const ACTIVITY_PAGE_SIZE = 100;
+export const MAX_ACTIVITY_ENTRIES = 10000;
+export const ACTIVITY_PAGE_SIZE = 100;
 // Permit half-full server pages and one empty terminal page, but bound requests
 // independently of entry count.
-const MAX_ACTIVITY_PAGES =
+export const MAX_ACTIVITY_PAGES =
     2 * Math.ceil(MAX_ACTIVITY_ENTRIES / ACTIVITY_PAGE_SIZE) + 1;
 const integer = (value: unknown): value is number =>
     Number.isSafeInteger(value) && Number(value) >= 0;

@@ -233,3 +233,106 @@ test('shared engine queues confirmed checkpoints offline and resumes delivery in
         writer.dispose();
     }
 });
+
+test('real TV writer rejects empty continuations and bounds short-page traversal before publishing', async (t) => {
+    const original = globalThis.fetch;
+    const started: UserData = {
+        ...data,
+        activityReadConsent: createActivityReadConsent(data, true),
+    };
+    let pages = 0;
+    let scenario: 'empty' | 'long' | 'valid' = 'empty';
+    const entry = (id: string) => ({
+        address: {
+            instanceId: library.instanceId,
+            scope: 'shared',
+            sourceId: ctx.sourceId,
+            sourceIncarnation: ctx.sourceIncarnation,
+            content: { provider: 'xtream', kind: 'vod', id },
+        },
+        state: {
+            ...emptyActivityState(),
+            revision: 1,
+            resume: { positionSeconds: 6, durationSeconds: 30 },
+        },
+    });
+    globalThis.fetch = async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith('/instance'))
+            return Response.json({
+                service: 'iptvnator',
+                apiVersion: 1,
+                storage: 'server',
+                instanceId: library.instanceId,
+                auth: 'token',
+                capabilities: ['activity-v1'],
+            });
+        if (url.pathname.endsWith('/playlists/source'))
+            return Response.json({
+                _id: 'source',
+                title: source.name,
+                serverUrl: source.url,
+                username: source.username,
+                password: source.password,
+            });
+        if (url.pathname.endsWith('/items')) {
+            pages++;
+            if (scenario === 'valid')
+                return Response.json({ entries: [entry('101')] });
+            if (scenario === 'empty')
+                return Response.json(
+                    pages === 1
+                        ? { entries: [], cursor: 'continued' }
+                        : { entries: [entry('101')] }
+                );
+            return Response.json({
+                entries: [entry(String(1000 + pages))],
+                ...(pages <= 201 ? { cursor: 'page-' + pages } : {}),
+            });
+        }
+        return Response.json(ctx);
+    };
+    t.after(() => {
+        globalThis.fetch = original;
+    });
+    for (const kind of ['empty', 'long'] as const) {
+        scenario = kind;
+        pages = 0;
+        const writer = new TvActivityWriter(
+            {
+                started,
+                current: () => started,
+                owns: () => true,
+                signal: new AbortController().signal,
+                status: () => undefined,
+                changed: () => undefined,
+                remember: () => undefined,
+            },
+            memory()
+        );
+        try {
+            assert.deepEqual(
+                await writer.refresh(),
+                [],
+                'incomplete pull is never projected'
+            );
+            assert.equal(pages, kind === 'empty' ? 1 : 201);
+            scenario = 'valid';
+            pages = 0;
+            const result = await writer.refresh();
+            assert.equal(
+                result.length,
+                1,
+                'a later complete read can publish again'
+            );
+            assert.ok(
+                result[0].entries.some(
+                    (row) => row.address.content.id === '101'
+                )
+            );
+            assert.equal(pages, 1);
+        } finally {
+            writer.dispose();
+        }
+    }
+});
