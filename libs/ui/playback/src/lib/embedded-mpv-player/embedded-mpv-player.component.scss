@@ -572,7 +572,7 @@
 .embedded-mpv-player--dock-compact {
     .embedded-mpv-player__controls {
         gap: var(--app-space-2);
-        padding: 14px var(--app-space-3) var(--app-space-2);
+        padding: var(--app-space-3) var(--app-space-3) var(--app-space-2);
     }
 
     .embedded-mpv-player__transport {
@@ -597,7 +597,6 @@
     .embedded-mpv-player__seek::-webkit-slider-thumb {
         width: 12px;
         height: 12px;
-        margin-top: -4.5px;
         opacity: 0;
     }
 
