@@ -166,9 +166,8 @@ export class ServerLibrary {
             list.profiles.length > PROFILE_LIMIT ||
             list.profiles.some(
                 (profile) =>
-                    (profile.kids && profile.hasPin) ||
-                    (profile.id === DEFAULT_PROFILE_ID &&
-                        (profile.kids || profile.hasPin))
+                    profile.kids &&
+                    (profile.id === DEFAULT_PROFILE_ID || profile.hasPin)
             )
         )
             throw new LibraryError('Invalid server profile list.');

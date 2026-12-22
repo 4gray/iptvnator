@@ -691,7 +691,8 @@ and validates the same household list and unlock responses as the web app.
 Discovery checks the saved library identity without credentials before requesting
 profiles with its bearer token and instance header; older servers are unsupported.
 A choice requires enabled profiles, a current adult profile, and a successful PIN
-unlock when protected. The client rechecks the identity and household revision
+unlock when protected, including the Default profile. Default cannot be a kids
+profile. The client rechecks the identity and household revision
 before returning a protected choice. Cancelled or invalid responses fail closed.
 
 This is a transport foundation, not a profile picker or an active personal scope.
@@ -1422,7 +1423,8 @@ controls without stopping the video; a distinct subsequent Back leaves
 fullscreen and restores the playback origin. A held Back acts once even across
 view changes; arrow repeats and typing Backspace retain their normal behavior. Controls
 explicitly dismissed by Back remain hidden across pause state changes until
-deliberate input.
+deliberate input. OK reveals the controls without activating them, restoring
+the dismissed control or falling back to play/pause if it is unavailable.
 
 Outside fullscreen, Back cancels an in-flight source connection or explicit
 backend setup/discovery. From Home it cancels without exiting the app; from
