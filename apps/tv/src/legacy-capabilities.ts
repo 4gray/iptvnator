@@ -3,7 +3,7 @@
  * callbacks and native transport requests. Legacy fetch and body reads also
  * reject on abort, although Chromium 53 may keep the network transfer alive.
  */
-export function installLegacyCapabilities(host: Window & typeof globalThis) {
+function installLegacyCapabilities(host: Window & typeof globalThis) {
     if (typeof host.AbortController !== 'function') {
         class LegacyAbortController {
             readonly signal =

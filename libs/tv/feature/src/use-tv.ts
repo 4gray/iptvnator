@@ -4,7 +4,7 @@ import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
 import { useFavoritesSync } from './use-favorites-sync';
 import { useBackend } from './use-backend';
-import { firstRoute, isSavedView, type View } from './navigation';
+import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
 import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
 import { useUserData } from './user-data';
@@ -130,12 +130,7 @@ export function useTv(
         setRoute({
             ...firstRoute(),
             view,
-            kind:
-                view === 'live'
-                    ? 'live'
-                    : view === 'series'
-                      ? 'series'
-                      : 'movie',
+            kind: catalogKind(view),
         });
         restoreFocus(`nav:${view}`, '', 0);
     }
