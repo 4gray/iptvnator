@@ -2,7 +2,7 @@ import type { Media, Progress, UserData } from './index';
 import { watchState } from './watch-state';
 
 /** Sort only supplied entries; gaps in episode numbers never imply new identities. */
-export function orderedEpisodes(parent: Media, episodes: Media[]): Media[] {
+function orderedEpisodes(parent: Media, episodes: Media[]): Media[] {
     const seen = new Set<string>();
     const all = episodes
         .filter((e) => {

@@ -30,7 +30,7 @@ export interface SearchScopeContext {
     stalkerCategoryName: string;
 }
 
-export function getRailTooltipKey(
+function getRailTooltipKey(
     provider: WorkspacePortalContext['provider'],
     section?: PortalRailSection
 ): string {
@@ -44,7 +44,7 @@ export function getRailTooltipKey(
     );
 }
 
-export function translateRailSection(
+function translateRailSection(
     section: PortalRailSection,
     translate: TranslateFn
 ): string {
@@ -93,7 +93,7 @@ export function resolveSearchPlaceholderKey(
     return FILTER_SECTION_PLACEHOLDER;
 }
 
-export function resolveActiveCategoryLabel(ctx: SearchScopeContext): string {
+function resolveActiveCategoryLabel(ctx: SearchScopeContext): string {
     const { context, section, translate, xtreamCategory, stalkerCategoryName } =
         ctx;
     if (!context || !section) {

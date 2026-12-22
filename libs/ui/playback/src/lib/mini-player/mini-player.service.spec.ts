@@ -1,4 +1,9 @@
-import { signal } from '@angular/core';
+import {
+    createEnvironmentInjector,
+    EnvironmentInjector,
+    runInInjectionContext,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     NavigationCancel,
@@ -9,11 +14,16 @@ import {
 } from '@angular/router';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    type ResolvedPortalPlayback,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
+import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-session-handover';
 import {
     MiniPlayerService,
     resumeFromMiniPlayer,
+    returnStateForMiniPlayer,
     type MiniPlayerOffer,
 } from './mini-player.service';
 
@@ -33,7 +43,7 @@ describe('MiniPlayerService', () => {
         const router = {
             events,
             url: moviePage,
-            navigateByUrl: jest.fn(async () => true),
+            navigateByUrl: vi.fn(async () => true),
         };
         const labs = signal<unknown>({ miniPlayer: labOn });
         const locked = signal(false);
@@ -167,7 +177,7 @@ describe('MiniPlayerService', () => {
         const { service, leave, router } = setup();
         service.pageStreamOpened();
         await leave('/workspace/dashboard', offer);
-        const start = jest.fn();
+        const start = vi.fn();
         const ready = signal(false);
         TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
 
@@ -198,7 +208,7 @@ describe('MiniPlayerService', () => {
         const { service, leave, router } = setup();
         service.pageStreamOpened();
         await leave('/workspace/dashboard', offer);
-        const start = jest.fn();
+        const start = vi.fn();
         const ready = signal(false);
         TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
         await service.expand();
@@ -261,5 +271,177 @@ describe('MiniPlayerService', () => {
         expect(service.returnPosition(offer.playback.streamUrl)).toBe(
             undefined
         );
+    });
+
+    it('returns with the history state of the left page after a browser Back', async () => {
+        const { service, router, events } = setup();
+        const original = window.history.state;
+        try {
+            window.history.replaceState({ page: 'movie' }, '');
+            events.next(new NavigationEnd(1, moviePage, moviePage));
+            await Promise.resolve();
+            service.pageStreamOpened();
+
+            // Back: the browser is already on the entry it went to.
+            window.history.replaceState({ page: 'list' }, '');
+            events.next(new NavigationStart(2, '/workspace/list', 'popstate'));
+            service.pageStreamClosed(offer);
+            router.url = '/workspace/list';
+            events.next(
+                new NavigationEnd(2, '/workspace/list', '/workspace/list')
+            );
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(service.session()?.returnState).toEqual({ page: 'movie' });
+        } finally {
+            window.history.replaceState(original, '');
+        }
+    });
+
+    it('returns with the state a page offers for the title it shows in place', async () => {
+        const { service, leave } = setup();
+        const item = { id: '7', name: 'Series' };
+        const withdraw = service.offerReturnState(() => ({
+            openStalkerItem: item,
+        }));
+        service.pageStreamOpened();
+
+        await leave('/workspace/dashboard', offer);
+
+        expect(service.session()?.returnState).toMatchObject({
+            openStalkerItem: item,
+        });
+        expect(service.returnTarget()?.state).toMatchObject({
+            openStalkerItem: item,
+        });
+
+        // A page that is gone adds nothing to the next hand-over.
+        withdraw();
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty(
+            'openStalkerItem'
+        );
+    });
+
+    it('adds a page state only while the page lives', async () => {
+        const { service, leave } = setup();
+        let item: Record<string, unknown> | null = null;
+        const page = TestBed.runInInjectionContext(() => {
+            const injector = createEnvironmentInjector(
+                [],
+                TestBed.inject(EnvironmentInjector)
+            );
+            runInInjectionContext(injector, () =>
+                returnStateForMiniPlayer(() => item)
+            );
+            return injector;
+        });
+
+        // Nothing to add: the left page's own state stays as it is.
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty('open');
+
+        item = { open: 1 };
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()?.returnState).toMatchObject({ open: 1 });
+
+        page.destroy();
+        service.pageStreamOpened();
+        await leave('/workspace/sources', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty('open');
+    });
+
+    describe('an Embedded MPV session that moves with the stream', () => {
+        it('is expected while a page is being left, and ended if no window opens', async () => {
+            const { service, leave, events } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const endParked = vi.spyOn(handover, 'endParked');
+            service.pageStreamOpened();
+
+            events.next(new NavigationStart(1, '/workspace/dashboard'));
+            expect(handover.takeoverExpected).toBe(true);
+            events.next(
+                new NavigationCancel(1, '/workspace/dashboard', 'guard')
+            );
+            expect(handover.takeoverExpected).toBe(false);
+
+            // Left without a playing stream: nothing may stay running.
+            await leave('/workspace/dashboard', null);
+            expect(handover.takeoverExpected).toBe(false);
+            expect(endParked).toHaveBeenCalled();
+        });
+
+        it('is kept for the window that opens', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            service.pageStreamOpened();
+            const endParked = vi.spyOn(handover, 'endParked');
+
+            await leave('/workspace/dashboard', offer);
+
+            expect(service.session()).not.toBeNull();
+            expect(endParked).not.toHaveBeenCalled();
+        });
+
+        it('ends when the window is closed before it picked the session up', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+            const endParked = vi.spyOn(handover, 'endParked');
+
+            service.close();
+
+            expect(endParked).toHaveBeenCalled();
+        });
+
+        it('is not expected while the lab is off', () => {
+            const { events } = setup(false);
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+
+            events.next(new NavigationStart(1, '/workspace/dashboard'));
+
+            expect(handover.takeoverExpected).toBe(false);
+        });
+
+        it('goes to the page that opens the stream the window plays', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const keep = vi.spyOn(handover, 'keepHeldFor');
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+
+            service.pageStreamOpened(
+                'http://provider.test/other.mp4',
+                VideoPlayer.EmbeddedMpv
+            );
+            expect(keep).not.toHaveBeenCalled();
+
+            await leave('/workspace/settings', offer);
+            service.pageStreamOpened(
+                offer.playback.streamUrl,
+                VideoPlayer.EmbeddedMpv
+            );
+            expect(keep).toHaveBeenCalledWith(offer.playback.streamUrl);
+        });
+
+        it('ends with the window when the page plays with another engine', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const keep = vi.spyOn(handover, 'keepHeldFor');
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+
+            service.pageStreamOpened(
+                offer.playback.streamUrl,
+                VideoPlayer.Html5Player
+            );
+
+            expect(keep).not.toHaveBeenCalled();
+        });
     });
 });

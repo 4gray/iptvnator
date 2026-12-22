@@ -41,7 +41,7 @@ export type EmbeddedMpvFrameCopyManifestContract = 'packaged' | 'development';
 export type EmbeddedMpvFrameCopyRuntimeMode = 'system' | 'bundled';
 
 export type RuntimeProfile = 'system' | 'portable' | 'flatpak';
-export type RuntimeProbeProfile = RuntimeProfile | 'development';
+type RuntimeProbeProfile = RuntimeProfile | 'development';
 
 export type EmbeddedMpvFrameCopyRuntimeResult =
     | {
@@ -92,7 +92,7 @@ export interface ValidatedPackage {
     nativeDir: string;
 }
 
-export interface ValidationSuccess<T> {
+interface ValidationSuccess<T> {
     value: T;
 }
 

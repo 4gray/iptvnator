@@ -20,7 +20,7 @@ export interface EpgGuideChannel {
     epgKey: string | null;
 }
 
-export type EpgGuideScopeKind = 'all' | 'group' | 'favorites';
+type EpgGuideScopeKind = 'all' | 'group' | 'favorites';
 
 export interface EpgGuideScope {
     id: string;

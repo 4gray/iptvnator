@@ -44,7 +44,11 @@ function guideRevision(sqlite: BetterSqlite3.Database): number {
  * reads, so its own work never moves the counter.
  */
 function catalogRevision(sqlite: BetterSqlite3.Database): unknown {
-    return sqlite.pragma('data_version', { simple: true });
+    const schemas = sqlite.pragma('database_list') as { name: string }[];
+    if (schemas.some((row) => row.name === 'catalog')) {
+        return sqlite.pragma('catalog.data_version', { simple: true });
+    }
+    return undefined;
 }
 
 function scanData(
@@ -63,6 +67,7 @@ function scanData(
         request.toMs,
         catalog,
         guideRevision(sqlite),
+        sqlite.pragma('data_version', { simple: true }),
         catalogRevision(sqlite),
     ]);
     if (

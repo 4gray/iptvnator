@@ -12,7 +12,7 @@ import { changedEntries } from './server-user-data-edit';
 import { parseMap } from './server-user-data-entries';
 
 /** Server-mode cache keys; the legacy unprefixed keys are never touched. */
-export const SERVER_CACHE_PREFIX = 'iptvnator-server:cache';
+const SERVER_CACHE_PREFIX = 'iptvnator-server:cache';
 
 /**
  * One namespace's cache of one server instance: a tab still open on

@@ -15,7 +15,7 @@ type Foreign = (intent: ActivityPendingOperation) => boolean;
 export const ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY =
     'activity-sync:outbox-coalescing';
 
-export function isActivityOutboxCoalescingEnabled(): boolean {
+function isActivityOutboxCoalescingEnabled(): boolean {
     try {
         return (
             globalThis.localStorage?.getItem(

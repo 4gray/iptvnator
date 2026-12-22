@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -20,24 +21,24 @@ function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal(
         createEmptyControlsState()
     );
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
-        jumpToLiveEdge: jest.fn(),
-        setPictureAdjustments: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
@@ -127,7 +128,7 @@ describe('PlayerControlsComponent picture-in-picture action', () => {
         setCapabilities({ pictureInPicture: true });
         setState({ canPictureInPicture: true });
         fixture.detectChanges();
-        const reveal = jest.spyOn(component, 'reveal');
+        const reveal = vi.spyOn(component, 'reveal');
 
         queryButton('Enter picture-in-picture')?.click();
 
@@ -137,7 +138,7 @@ describe('PlayerControlsComponent picture-in-picture action', () => {
 
     it('guards the component command when the capability is absent', () => {
         setState({ canPictureInPicture: true });
-        const reveal = jest.spyOn(component, 'reveal');
+        const reveal = vi.spyOn(component, 'reveal');
 
         component.togglePictureInPicture();
 
@@ -147,7 +148,7 @@ describe('PlayerControlsComponent picture-in-picture action', () => {
 
     it('guards the component command when the action is unavailable', () => {
         setCapabilities({ pictureInPicture: true });
-        const reveal = jest.spyOn(component, 'reveal');
+        const reveal = vi.spyOn(component, 'reveal');
 
         component.togglePictureInPicture();
 

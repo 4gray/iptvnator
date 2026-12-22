@@ -26,7 +26,7 @@ import {
 
 // ────── Type / label helpers ──────
 
-export function normalizeActivityType(value: string): PortalActivityType {
+function normalizeActivityType(value: string): PortalActivityType {
     return value === 'live' || value === 'series' ? value : 'movie';
 }
 

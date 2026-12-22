@@ -401,14 +401,14 @@
         "PARSING_ERROR": "Fehler: Parsen fehlgeschlagen, keine gültige Playlist:",
         "AUTO_DETECT": {
             "LABEL": "Nachricht Ihres Anbieters",
-            "PLACEHOLDER": "Fügen Sie alles ein, was Ihr Anbieter geschickt hat — Links, Benutzername und Passwort, MAC-Adresse…",
+            "PLACEHOLDER": "Fügen Sie alles ein, was Ihr Anbieter geschickt hat, Links, Benutzername und Passwort, MAC-Adresse…",
             "PRIVACY_HINT": "Die Erkennung läuft lokal in der App; der eingefügte Text wird nirgendwohin gesendet.",
             "NO_MATCHES": "Noch nichts erkannt. Fügen Sie die vollständige Nachricht mit Link oder Zugangsdaten ein.",
             "CONFIDENCE_HIGH": "Sichere Übereinstimmung",
             "CONFIDENCE_MEDIUM": "Wahrscheinliche Übereinstimmung",
             "CONFIDENCE_LOW": "Vermutung",
             "USE": "Formular ausfüllen",
-            "M3U_TEXT_NOTE": "Sieht wie eine M3U-Playlist aus — sie wird als eingefügter Text importiert."
+            "M3U_TEXT_NOTE": "Sieht wie eine M3U-Playlist aus, sie wird als eingefügter Text importiert."
         }
     },
     "SETTINGS": {
@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Anfragen an nicht erreichbare Quellen pausieren",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Nach wiederholten Verbindungsfehlern neue Xtream- und Stalker-Anfragen 30 Sekunden pausieren. Bei zeitweise nicht erreichbaren Quellen versuchsweise deaktivieren. Gilt nach dem Speichern ohne Neustart.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Jede Anfrage wird unabhängig ausgeführt. Bei nicht erreichbaren Servern kann die Fehlermeldung länger dauern.",
-        "STALKER_LOCAL_CATALOG": "Lokale Kopie von Stalker-Katalogen",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Die Bereiche werden vorerst weiterhin aus dem Netzwerk geladen.",
         "TITLE": "Einstellungen",
         "SEARCH_RESULTS_TITLE": "Suchergebnisse",
         "SEARCH_RESULTS_COUNT": "Einstellungen zu „{{query}}“: {{count}}",
@@ -566,13 +564,13 @@
             }
         },
         "TMDB_TEST_BUTTON": "Schlüssel prüfen",
-        "TMDB_TEST_SUCCESS": "Der Schlüssel funktioniert — TMDB hat erfolgreich geantwortet",
-        "TMDB_TEST_FAILED": "Prüfung fehlgeschlagen — TMDB hat den Schlüssel abgelehnt oder ist nicht erreichbar",
+        "TMDB_TEST_SUCCESS": "Der Schlüssel funktioniert, TMDB hat erfolgreich geantwortet",
+        "TMDB_TEST_FAILED": "Prüfung fehlgeschlagen, TMDB hat den Schlüssel abgelehnt oder ist nicht erreichbar",
         "TMDB_CACHE": "Metadaten-Cache",
         "TMDB_CACHE_DESCRIPTION": "Heruntergeladene Metadaten werden lokal gespeichert, damit Detailseiten sofort öffnen. Nach dem Leeren lädt die App beim nächsten Besuch frische Daten.",
         "TMDB_CACHE_SIZE": "{{entries}} Einträge · {{size}}",
         "TMDB_CACHE_CLEAR": "Cache leeren",
-        "TMDB_CACHE_ERROR": "Cache konnte nicht gelesen werden — erneut versuchen",
+        "TMDB_CACHE_ERROR": "Cache konnte nicht gelesen werden, erneut versuchen",
         "TMDB_CREDITS": "Metadaten",
         "TMDB_ATTRIBUTION": "Dieses Produkt verwendet die TMDB API, wird jedoch nicht von TMDB unterstützt oder zertifiziert.",
         "APP_PREFERENCES": "App-Einstellungen",
@@ -583,7 +581,6 @@
         "DESCRIPTION": "Bitte vergessen Sie nicht die Änderungen mit dem Speicher-Button zu bestätigen",
         "EPG_SOURCE_LABEL": "EPG-Quelle",
         "EPG_URL_LABEL": "EPG-Quelle (URL oder lokale Datei, *.xml oder *.xml.gz)",
-        "EPG_URL_PLACEHOLDER": "URL oder Dateipfad eingeben",
         "REFRESH_EPG": "TV-Programm aktualisieren",
         "REFRESH_ALL_EPG": "Alle aktualisieren",
         "REMOVE_EPG_SOURCE": "EPG-Quelle entfernen",
@@ -624,7 +621,7 @@
         "SETTINGS_SAVED": "Einstellungen wurden erfolgreich gespeichert!",
         "SETTINGS_SAVE_FAILED": "Einstellungen konnten nicht gespeichert werden. Die Änderungen gehen beim Neustart der App verloren.",
         "SETTINGS_RUNTIME_UPDATE_FAILED": "Die Einstellungen wurden gespeichert, konnten aber nicht in der laufenden App angewendet werden. Prüfe den Fernsteuerungs-Port und speichere erneut.",
-        "SETTINGS_LOAD_FAILED": "Gespeicherte Einstellungen konnten nicht geladen werden — es werden Standardwerte angezeigt. Stelle sicher, dass die App nicht bereits läuft.",
+        "SETTINGS_LOAD_FAILED": "Gespeicherte Einstellungen konnten nicht geladen werden, es werden Standardwerte angezeigt. Stelle sicher, dass die App nicht bereits läuft.",
         "THEME": "Farbdesign",
         "SHOW_CAPTIONS": "Untertitel anzeigen",
         "SHOW_DASHBOARD": "Dashboard anzeigen",
@@ -715,7 +712,7 @@
         "LINK_BLOG_DESCRIPTION": "Release Notes, Tipps und Projekt-Updates",
         "LINK_TELEGRAM_DESCRIPTION": "Ankündigungen, Community und Support",
         "SUPPORT_TITLE": "Projekt unterstützen",
-        "SUPPORT_DESCRIPTION": "IPTVnator ist kostenlose Open-Source-Software, die im Offenen entwickelt wird. Wenn sie Teil deines Alltags ist, hilft ein kleiner Beitrag, das Projekt am Leben zu halten und die nächsten Schritte zu gestalten — danke!",
+        "SUPPORT_DESCRIPTION": "IPTVnator ist kostenlose Open-Source-Software, die im Offenen entwickelt wird. Wenn sie Teil deines Alltags ist, hilft ein kleiner Beitrag, das Projekt am Leben zu halten und die nächsten Schritte zu gestalten, danke!",
         "SUPPORT_SPONSORS_HINT": "Wiederkehrend oder einmalig",
         "SUPPORT_KOFI_HINT": "Spendiere einen Kaffee",
         "EPG_NOTE": "EPG ist derzeit nur in der Electron-basierten Version von IPTVnator verfügbar.",
@@ -887,7 +884,7 @@
         },
         "AGE_RATING_COUNTRY_LABEL": "Land der Altersfreigabe",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Wählen Sie das Land der Altersfreigabe. Fehlende lokale Angaben werden durch US- oder Anbieterdaten ergänzt.",
-        "AGE_RATING_COUNTRY_AUTO": "Automatisch — {{country}}",
+        "AGE_RATING_COUNTRY_AUTO": "Automatisch: {{country}}",
         "ANDROID_CONNECTION_OPTIONS": "Erweitert",
         "ANDROID_OPEN_HOSTED_PLAYER": "Webplayer des Servers öffnen",
         "ANDROID_ACCESS_INVITE_REQUIRED": "Scannen Sie den QR-Code der Geräteeinladung vom Server, um sich über Cloudflare Access anzumelden.",
@@ -936,6 +933,7 @@
             "EDIT_TITLE": "Profil bearbeiten",
             "DIALOG_SUBTITLE": "Name, Farbe und PIN",
             "NAME": "Name",
+            "NAME_PLACEHOLDER": "Zum Beispiel: Alex",
             "NAME_REQUIRED": "Gib einen Namen mit 1 bis {{max}} Zeichen ein.",
             "COLOUR": "Farbe",
             "EMOJI": "Emoji (optional)",
@@ -1052,11 +1050,18 @@
                 "SPORTS_GUIDE": "XMLTV-Programm per URL hinzugefügt",
                 "SPORTS_GUIDE_HINT": "Schalte das TV-Programm ein, füge in den Einstellungen eine XMLTV-Adresse hinzu und aktualisiere sie. Die eingebauten Programme von Xtream- und Stalker-Quellen werden noch nicht gelesen.",
                 "SPORTS_CHANNELS": "Eine M3U- oder Xtream-Playlist",
-                "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet."
+                "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet.",
+                "STALKER_CATALOG_RUNTIME_HINT": "Die Kopie wird in der Datenbank der Desktop-App gespeichert.",
+                "STALKER_SOURCE": "Eine Stalker-Quelle",
+                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
-            "OPEN_SPORTS": "Sport öffnen"
+            "OPEN_SPORTS": "Sport öffnen",
+            "STALKER_CATALOG": "Lokale Kopie von Stalker-Katalogen",
+            "STALKER_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Die Bereiche werden vorerst weiterhin aus dem Netzwerk geladen.",
+            "SHOW_DETAILS": "Details anzeigen",
+            "HIDE_DETAILS": "Details ausblenden"
         },
         "EXPLORE": {
             "TITLE": "Erkunden",
@@ -1250,7 +1255,7 @@
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Wiedergabeoptionen",
         "ACTION_CHOOSE_PLAYER": "In anderem Player öffnen",
-        "ACTION_ENABLE_BUILT_IN_PLAYER": "Integrierter Player — in Einstellungen aktivieren…",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Integrierter Player: in Einstellungen aktivieren…",
         "ACTION_OPEN_ANDROID_APP": "Andere App…",
         "ANDROID_PLAYER_UNAVAILABLE": "Für dieses Video nicht verfügbar",
         "ANDROID_NO_PLAYER": "Keine kompatiblen Apps verfügbar",
@@ -1365,6 +1370,10 @@
         "SHOW_CATEGORIES": "Kategorien einblenden",
         "SHOW_CATEGORIES_PANEL": "Kategorien-Panel einblenden",
         "CHOOSE_CATEGORY": "Kategorie auswählen",
+        "HIDE_GROUPS": "Gruppen ausblenden",
+        "SHOW_GROUPS": "Gruppen einblenden",
+        "SHOW_GROUPS_PANEL": "Gruppen-Panel einblenden",
+        "CHOOSE_GROUP": "Gruppe wählen",
         "HIDE_PANELS": "Kategorien und Sender ausblenden",
         "HIDE_PANELS_TOOLTIP": "Panels ausblenden (⌘/Ctrl+B)",
         "SHOW_PANELS": "Kategorien und Sender einblenden",
@@ -1389,7 +1398,8 @@
         "SHOW_DETAILS": "Senderdetails anzeigen",
         "MAP_EPG": "EPG-Kanal zuordnen",
         "FAVORITES_UPDATED": "Favoriten wurden aktualisiert!",
-        "SELECT_CHANNEL_PLAYBACK": "Bitte wählen Sie einen Sender aus, um die Wiedergabe zu starten",
+        "SELECT_CHANNEL_TITLE": "Wählen Sie einen Sender",
+        "SELECT_CHANNEL_HINT": "Die Wiedergabe startet hier.",
         "COUNT_OF_TOTAL": "{{shown}} von {{total}}",
         "NO_MATCHES_FOR": "Keine Sender für „{{term}}“",
         "NO_MATCHES_HINT": "Prüfe die Schreibweise oder lösche die Suche, um alle Sender hier zu sehen.",
@@ -1405,7 +1415,7 @@
         "NO_CHANNELS_FOUND": "Keine Sender gefunden",
         "NO_GROUPS_FOUND": "Keine Gruppen gefunden",
         "CATCHUP_AVAILABLE": "Catchup verfügbar",
-        "CATCHUP_AVAILABLE_DAYS": "Catchup verfügbar — {{days}} Tage",
+        "CATCHUP_AVAILABLE_DAYS": "Catchup verfügbar: {{days}} Tage",
         "TRY_DIFFERENT_SEARCH": "Versuchen Sie einen anderen Suchbegriff",
         "DETAILS_DIALOG": {
             "TITLE": "Senderdetails",
@@ -1442,13 +1452,7 @@
             "DAYS_OTHER": "{{count}} Tage"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Gruppen verwalten",
-            "SELECTED": "Ausgewählt",
-            "SELECT_ALL": "Alle auswählen",
-            "DESELECT_ALL": "Alle abwählen",
-            "SEARCH_PLACEHOLDER": "Gruppen suchen...",
-            "NO_RESULTS": "Keine passenden Gruppen gefunden",
-            "SAVE": "Speichern"
+            "TITLE": "Gruppen verwalten"
         }
     },
     "TOP_MENU": {
@@ -1990,17 +1994,17 @@
             "PROBE_CHECKING": "wird geprüft",
             "AUTO_FAILOVER": "Bei Fehler automatisch wechseln",
             "PLAYING_FROM": "Wiedergabe von:",
-            "SWITCH_TITLE": "Quelle nicht verfügbar — Wechsel zu {{playlist}}",
+            "SWITCH_TITLE": "Quelle nicht verfügbar: Wechsel zu {{playlist}}",
             "SWITCH_DETAIL": "wird bei {{timecode}} fortgesetzt",
             "SWITCHED_TO": "Zu {{playlist}} gewechselt",
-            "SWITCHED_TO_AUDIO_MAY_DIFFER": "Zu {{playlist}} gewechselt — die Synchronfassung kann abweichen",
+            "SWITCHED_TO_AUDIO_MAY_DIFFER": "Zu {{playlist}} gewechselt, die Synchronfassung kann abweichen",
             "UNDO": "Rückgängig",
             "CHOOSE_OTHER": "Andere wählen",
             "TRY_ANOTHER_SOURCE": "Andere Quelle versuchen",
             "RESUME_KEPT": "Wiedergabeposition wird beibehalten · {{timecode}}",
             "ALL_SOURCES_TRIED": "Alle Quellen wurden bereits versucht.",
-            "ALSO_FOUND_IN_ONE": "— auch in einer weiteren Quelle gefunden",
-            "ALSO_FOUND_IN_OTHER": "— auch in {{count}} weiteren Quellen gefunden",
+            "ALSO_FOUND_IN_ONE": "auch in einer weiteren Quelle gefunden",
+            "ALSO_FOUND_IN_OTHER": "auch in {{count}} weiteren Quellen gefunden",
             "CHECK_ALL": "alle prüfen",
             "FILTER_PLACEHOLDER": "Nach Quelle filtern",
             "NO_MATCHES": "Keine Quellen entsprechen dem Filter",
@@ -2102,7 +2106,7 @@
         "PAUSE": "Pausieren",
         "RESUME": "Fortsetzen",
         "CANCEL": "Abbrechen",
-        "DOWNLOADED_REVEAL": "Heruntergeladen — im Ordner anzeigen",
+        "DOWNLOADED_REVEAL": "Heruntergeladen: im Ordner anzeigen",
         "DOWNLOADING_PERCENT": "Wird heruntergeladen… {{percent}} %",
         "CANCEL_CONFIRM_TITLE": "Download abbrechen",
         "CANCEL_CONFIRM_MESSAGE": "Diesen Download beenden? Die teilweise heruntergeladene Datei wird verworfen.",
@@ -2364,6 +2368,7 @@
             "ACTION_FAILED": "Die Aktion konnte nicht abgeschlossen werden. Bitte erneut versuchen.",
             "CONTINUE_WATCHING": "Weiter schauen",
             "LIVE_FAVORITES": "Jetzt live auf Ihren Favoriten",
+            "FAVORITES_EMPTY_HINT": "Tippen Sie auf das Herz einer Karte, und sie erscheint in dieser Reihe.",
             "LIVE_RECENT": "Mit Live-TV weiterschauen",
             "REMAINING_SECONDS": "Noch {{seconds}} s",
             "REMAINING_MINUTES": "Noch {{minutes}} Min.",
@@ -2698,6 +2703,7 @@
             "NO_PLAYLISTS_BODY": "Füge eine Quelle hinzu, um Favoriten aus Live-Kanälen, Filmen und Serien zu sammeln.",
             "NO_ITEMS_TITLE": "Noch keine Favoriten",
             "NO_ITEMS_BODY": "Tippe bei einem Kanal, Film oder einer Serie auf das Herzsymbol, um ihn bzw. sie hier zu speichern.",
+            "EMPTY_PLATE": "Favoriten: 0",
             "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Quelle",
             "PLAYLIST_EMPTY_BODY": "Deine anderen Quellen enthalten vielleicht welche. Wechsle zu „Alle Quellen“, um sie zu sehen.",
             "UNKNOWN_CHANNEL": "Unbekannt",
@@ -2719,6 +2725,7 @@
             "NO_PLAYLISTS_BODY": "Füge eine Quelle hinzu, und dein Wiedergabeverlauf erscheint hier.",
             "NO_ITEMS_TITLE": "Noch nichts angesehen",
             "NO_ITEMS_BODY": "Beginne, etwas aus deiner Bibliothek anzusehen, dann erscheint es hier.",
+            "EMPTY_PLATE": "00:00:00 · Verlauf leer",
             "PLAYLIST_EMPTY_TITLE": "In dieser Quelle wurde noch nichts angesehen",
             "PLAYLIST_EMPTY_BODY": "Deine anderen Quellen haben vielleicht einen Verlauf. Wechsle zu „Alle Quellen“, um ihn zu sehen."
         },
@@ -2753,7 +2760,7 @@
             "PORTAL_TYPE_FULL": "Ministra-Portal",
             "PORTAL_TYPE_LEGACY": "Klassisches Portal (portal.php)",
             "CACHED_BADGE": "Gespeicherte Daten",
-            "REFRESH_FAILED": "Das Portal ist nicht erreichbar — es werden die beim Hinzufügen gespeicherten Daten angezeigt.",
+            "REFRESH_FAILED": "Das Portal ist nicht erreichbar, es werden die beim Hinzufügen gespeicherten Daten angezeigt.",
             "NO_ACCOUNT_DATA_TITLE": "Keine Kontodaten",
             "NO_ACCOUNT_DATA_DESCRIPTION": "Dieses Portal stellt für dieses Gerät keine Kontoinformationen bereit."
         }
@@ -2807,7 +2814,7 @@
             "skipped": "In Wiedergabe, belegt, geändert oder nicht mehr vorhanden",
             "deleting": "Wird gelöscht…",
             "deleted": "Gelöscht",
-            "failed": "Löschen fehlgeschlagen — zum Wiederholen auswählen"
+            "failed": "Löschen fehlgeschlagen, zum Wiederholen auswählen"
         },
         "DELETE_PROGRESS": "{{done}} von {{total}} ausgewählten Quellen verarbeitet"
     },

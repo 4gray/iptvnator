@@ -17,7 +17,7 @@ const QUALITY_LEVEL_LISTENERS = [
     'change',
 ] as const;
 
-export type VjsQualityLevelPlayer = Pick<VideoJsPlayer, 'qualityLevels'>;
+type VjsQualityLevelPlayer = Pick<VideoJsPlayer, 'qualityLevels'>;
 
 export interface VjsQualityLevelsConfig {
     player: VjsQualityLevelPlayer;

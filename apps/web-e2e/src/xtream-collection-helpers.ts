@@ -353,7 +353,11 @@ export async function expectCollisionCollection(
         await expect(toggles.filter({ hasText: removed.label })).toHaveCount(0);
     }
     if (items.length === 0) {
-        await expect(page.locator('app-state-view')).toBeVisible();
+        // Nothing saved is the standby screen; a narrower scope with others
+        // holding items keeps the plain empty state.
+        await expect(
+            page.locator('app-standby-view, app-state-view').first()
+        ).toBeVisible();
     }
 }
 

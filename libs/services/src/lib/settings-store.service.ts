@@ -29,6 +29,8 @@ import {
     normalizeEpgOffsetMinutes,
     normalizeDashboardRailsSettings,
     normalizeParentalLockRelockMinutes,
+    isLabEnabled,
+    labsWithLegacySwitches,
     normalizeLabsSettings,
 } from '@iptvnator/shared/interfaces';
 
@@ -81,7 +83,7 @@ function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
         dashboardRails: normalizeDashboardRailsSettings(
             storedSettings.dashboardRails
         ),
-        labs: normalizeLabsSettings(storedSettings.labs),
+        labs: normalizeLabsSettings(labsWithLegacySwitches(storedSettings)),
         parentalLockEnabled: storedSettings.parentalLockEnabled === true,
         parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(
             storedSettings.parentalLockRelockMinutes
@@ -115,6 +117,10 @@ export const SettingsStore = signalStore(
         ),
         /** Settings → Labs with defaults applied; every lab off when unset. */
         resolvedLabs: computed(() => normalizeLabsSettings(store.labs?.())),
+        /** The "Local copy of Stalker catalogs" lab (desktop only). */
+        stalkerCatalogLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'stalkerCatalog')
+        ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);

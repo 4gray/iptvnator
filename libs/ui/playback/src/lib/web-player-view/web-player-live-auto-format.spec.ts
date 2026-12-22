@@ -221,7 +221,7 @@ describe('web catch-up HLS archive -> TS archive', () => {
         fixture.detectChanges();
     }
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         playback.set({ ...archive });
         player.set(VideoPlayer.VideoJs);
         create();
@@ -229,7 +229,7 @@ describe('web catch-up HLS archive -> TS archive', () => {
     afterEach(() => {
         controller.destroy();
         fixture.destroy();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('switches to the TS archive on the first failure, once', async () => {
@@ -245,9 +245,9 @@ describe('web catch-up HLS archive -> TS archive', () => {
 
     it('switches when the HLS archive shows no frame in time', async () => {
         fixture.detectChanges();
-        jest.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS - 1);
+        vi.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS - 1);
         expect(controller.pending()).toBe(false);
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(controller.pending()).toBe(true);
         await render();
         expect(controller.playback()?.streamUrl).toBe(archive.archiveTsUrl);
@@ -257,7 +257,7 @@ describe('web catch-up HLS archive -> TS archive', () => {
         fixture.detectChanges();
         controller.started();
         fixture.detectChanges();
-        jest.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS * 2);
+        vi.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS * 2);
         expect(controller.pending()).toBe(false);
         expect(controller.tryFallback(refused)).toBe(false);
         expect(controller.playback()?.streamUrl).toBe(archive.streamUrl);
@@ -289,7 +289,7 @@ describe('web catch-up HLS archive -> TS archive', () => {
         fixture.destroy();
         playback.set({ ...archive, ...overrides } as ResolvedPortalPlayback);
         create();
-        jest.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS);
+        vi.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS);
         expect(controller.pending()).toBe(false);
         expect(controller.tryFallback(refused)).toBe(false);
     });

@@ -24,7 +24,7 @@ export interface CatalogFailure {
  * - `ready`: a newer list arrived; the next first page or Update now shows it.
  * - `failed`: the last download failed; any shown list stays.
  */
-export type CatalogSyncState =
+type CatalogSyncState =
     'loading' | 'current' | 'updating' | 'ready' | 'failed';
 
 export interface CatalogSync {

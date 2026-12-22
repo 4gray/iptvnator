@@ -10,9 +10,9 @@ import {
 } from './mini-player.service';
 
 // The real player view pulls in video.js, which does not load under Jest.
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 @Component({
     selector: 'app-web-player-view',
@@ -69,10 +69,10 @@ describe('MiniPlayerComponent', () => {
         const current = signal(session);
         const service = {
             session: current,
-            expand: jest.fn(async () => true),
-            close: jest.fn(),
+            expand: vi.fn(async () => true),
+            close: vi.fn(),
         };
-        const savePlaybackPosition = jest.fn(async () => undefined);
+        const savePlaybackPosition = vi.fn(async () => undefined);
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -150,7 +150,7 @@ describe('MiniPlayerComponent', () => {
         expect(service.expand).toHaveBeenLastCalledWith(95);
 
         const windowElement = query('mini-player') as HTMLElement;
-        windowElement.setPointerCapture = jest.fn();
+        windowElement.setPointerCapture = vi.fn();
         windowElement.dispatchEvent(pointer('pointerdown', 100, 100));
         windowElement.dispatchEvent(
             Object.assign(new MouseEvent('click', { bubbles: true }), {})
@@ -210,10 +210,10 @@ describe('MiniPlayerComponent', () => {
         const video = root.querySelector('video') as HTMLVideoElement;
         let paused = false;
         Object.defineProperty(video, 'paused', { get: () => paused });
-        video.pause = jest.fn(() => {
+        video.pause = vi.fn(() => {
             paused = true;
         });
-        video.play = jest.fn(async () => {
+        video.play = vi.fn(async () => {
             paused = false;
         });
         report({ currentTime: 1, duration: 120 });
@@ -227,5 +227,56 @@ describe('MiniPlayerComponent', () => {
         expect(video.muted).toBe(true);
         query('mini-player-mute')?.click();
         expect(video.muted).toBe(false);
+    });
+
+    it('pauses and mutes a running Embedded MPV session', async () => {
+        const setEmbeddedMpvPaused = vi.fn(async () => null);
+        const setEmbeddedMpvVolume = vi.fn(async () => null);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { setEmbeddedMpvPaused, setEmbeddedMpvVolume },
+        });
+        try {
+            const { fixture, root, query, report } = setup();
+            root.querySelector('video')?.remove();
+            const canvas = document.createElement('canvas');
+            canvas.setAttribute('data-embedded-mpv-frame', '');
+            canvas.setAttribute('data-session-id', 'mpv-7');
+            root.querySelector('app-web-player-view')?.append(canvas);
+            report({ currentTime: 1, duration: 120 });
+            const click = async (id: string) => {
+                query(id)?.click();
+                await Promise.resolve();
+                await Promise.resolve();
+                fixture.detectChanges();
+            };
+
+            await click('mini-player-pause');
+            expect(setEmbeddedMpvPaused).toHaveBeenLastCalledWith(
+                'mpv-7',
+                true
+            );
+            await click('mini-player-pause');
+            expect(setEmbeddedMpvPaused).toHaveBeenLastCalledWith(
+                'mpv-7',
+                false
+            );
+
+            // Two clicks before the first answer still ask for both states.
+            query('mini-player-pause')?.click();
+            query('mini-player-pause')?.click();
+            expect(setEmbeddedMpvPaused.mock.calls.slice(-2)).toEqual([
+                ['mpv-7', true],
+                ['mpv-7', false],
+            ]);
+
+            await click('mini-player-mute');
+            expect(setEmbeddedMpvVolume).toHaveBeenLastCalledWith('mpv-7', 0);
+            await click('mini-player-mute');
+            const [, level] = setEmbeddedMpvVolume.mock.calls.at(-1) as never[];
+            expect(level).toBeGreaterThan(0);
+        } finally {
+            delete (window as unknown as { electron?: unknown }).electron;
+        }
     });
 });

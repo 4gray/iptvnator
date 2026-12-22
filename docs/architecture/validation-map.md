@@ -86,7 +86,7 @@ images.
 | ---------------------------------- | ----------------------------------- |
 | Angular renderer entry points      | `pnpm run typecheck:web`            |
 | Electron main process entry points | `pnpm run typecheck:backend`        |
-| Spec programs (Jest, perf harness) | `pnpm run typecheck:spec`           |
+| Unit specs and performance harness | `pnpm run typecheck:spec`           |
 | Full unit suite (all projects)     | `pnpm run test:unit:ci`             |
 | EPG data access                    | `pnpm nx test epg-data-access`      |
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
@@ -118,6 +118,9 @@ Conventions the gate relies on:
   type-checked by `apps/web/tsconfig.spec.json`, the config
   `jest.web-esm.workspace.ts` hands to ts-jest; add a new ESM-tested library's
   spec globs there. `apps/web/src/jest-esm.d.ts` types `jest.unstable_mockModule`.
+- The `ui-playback` Vitest pilot has its own `libs/ui/playback/tsconfig.spec.json`
+  with Vitest globals. Keep its specs out of the web Jest program.
+  `libs/shared/testing/tsconfig.spec.json` checks the runner config and setup.
 - `apps/electron-backend-e2e/tsconfig.spec.json` type-checks the performance
   harness, which `test-performance-harness` (`tsx --test`) and the journeys'
   Playwright runs execute without type checking. Besides `module` and
@@ -183,12 +186,12 @@ Three ratchets run in the CI checks job next to the style guards:
   (the update never raises one), so the room it freed cannot be reused. A
   function that cannot be split takes
   `eslint-disable-next-line complexity -- <why>`.
-- `pnpm run code:unused:validate` runs knip (`knip.json`, entry points listed
-  explicitly because knip's Nx plugin cannot read command-array targets). An
-  unused file fails; unused exports, types and enum members that predate the
-  guard are listed in `tools/knip/unused-code-baseline.json` and only go down:
-  a fixed entry fails until `pnpm run code:unused:update` drops it. A file loaded by path rather than imported
-  goes into `entry` in `knip.json`.
+- `pnpm run code:unused:validate` runs Knip with explicit entry points because
+  its Nx plugin cannot read command-array targets. The baseline in
+  `tools/knip/unused-code-baseline.json` is empty. Unused files, exports,
+  exported types, enum members and duplicate exports all fail the check.
+  List files loaded by path in `entry` in `knip.json` and explain how they
+  are loaded. This check does not cover unused dependencies.
 - `pnpm run code:console:validate` holds production code to `no-console`
   (`tools/eslint/check-console-usage.mjs`, scope in
   `tools/eslint/console-usage-config.mjs`). New code logs through
@@ -214,6 +217,11 @@ Jest targets remain classified even when `project.json` has no explicit `test`.
 Project-local Jest configs and the existing workspace-root Angular ESM
 config keep separate source-glob roots, with coverage reports written to the
 same workspace output paths and JUnit classnames relative to the repository.
+The `ui-playback` test target declares `vitest` in `metadata.technologies`.
+`pnpm run coverage:unit:ci --projects=ui-playback --max-workers=2` runs it
+with Istanbul and the built-in JUnit reporter. The same production TypeScript
+inventory check applies. Istanbul instruments scripts, so the Jest transform's
+one-line HTML template entries do not appear in this report.
 Migrated Jest commands keep the workspace working directory for subprocess and
 file-based test contracts, independently of the Jest config's root directory.
 Docs-only changes (Markdown, `docs/`, `.plans/`, `.codex/`, `.claude/`) and
@@ -222,10 +230,10 @@ Docs-only changes (Markdown, `docs/`, `.plans/`, `.codex/`, `.claude/`) and
 which is intentional: they cannot affect app
 behavior.
 
-Tier A coverage is fail-closed. `coverage:unit:ci` relays Jest output but exits
+Tier A coverage is fail-closed. `coverage:unit:ci` relays test output but exits
 nonzero on a `Failed to collect coverage` marker, a missing or invalid project
 report, or a runtime-owning production TypeScript file absent from that report.
-It runs projects a few at a time, largest first, with a bounded Jest worker
+It runs projects a few at a time, largest first, with a bounded worker
 count per project (defaults: `min(3, cores - 1)` in flight and
 `ceil(cores / concurrency)` workers each; override with `--concurrency=N`,
 `--max-workers=N` or `TIER_A_CONCURRENCY` / `TIER_A_MAX_WORKERS`). Two cores

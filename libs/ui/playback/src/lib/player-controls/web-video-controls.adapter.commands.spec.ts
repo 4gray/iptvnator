@@ -44,10 +44,10 @@ function createVideo(
     define(
         'play',
         overrides.playRejects
-            ? jest.fn().mockRejectedValue(new Error('blocked'))
-            : jest.fn().mockResolvedValue(undefined)
+            ? vi.fn().mockRejectedValue(new Error('blocked'))
+            : vi.fn().mockResolvedValue(undefined)
     );
-    define('pause', jest.fn());
+    define('pause', vi.fn());
     return video;
 }
 
@@ -154,7 +154,7 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
             currentTime: 20,
             volume: 0.5,
         });
-        const getDuration = jest.fn(() => 100);
+        const getDuration = vi.fn(() => 100);
         adapter.attach(video, { getDuration });
         getDuration.mockClear();
 
@@ -230,7 +230,7 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
 
     it('detach is idempotent and re-attach rebinds listeners once', () => {
         const first = createVideo();
-        const removeSpy = jest.spyOn(first, 'removeEventListener');
+        const removeSpy = vi.spyOn(first, 'removeEventListener');
         adapter.attach(first);
         adapter.detach();
         adapter.detach();
@@ -275,7 +275,7 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
     });
 
     it('clears engine callbacks on detach', () => {
-        const setAudioTrack = jest.fn();
+        const setAudioTrack = vi.fn();
         adapter.attach(createVideo(), { setAudioTrack });
         adapter.detach();
 
@@ -358,9 +358,9 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         const video = createVideo({ currentTime: 3, seekableLength: 0 });
         let timelineActive = true;
         const timeline = {
-            position: jest.fn(() => 1803),
-            duration: jest.fn(() => 3600),
-            seekTo: jest.fn(),
+            position: vi.fn(() => 1803),
+            duration: vi.fn(() => 3600),
+            seekTo: vi.fn(),
         };
         adapter.attach(video, {
             isLive: () => false,

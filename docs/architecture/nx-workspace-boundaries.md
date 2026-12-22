@@ -132,7 +132,7 @@ Electron's webpack build resolves `ts-loader` 9.6.2 through the existing
 `nx-electron` version range. Keep at least 9.5.7: earlier versions clear
 `rootDir` in transpile-only mode and fail with TypeScript 6 (TS5011/TS6059).
 
-Angular unit-test setup explicitly uses `setupZonelessTestEnv` and separately
+Angular Jest setup explicitly uses `setupZonelessTestEnv` and separately
 imports `zone.js/testing` for existing `fakeAsync` helpers. This preserves the
 Angular 21 scheduler used by jest-preset-angular 15: its `setupZoneTestEnv` loaded
 Zone but did not provide zone-based change detection on Angular 20+. Preset 17
@@ -141,6 +141,12 @@ does provide it, which disables automatic fixture rendering and changes
 `provideZonelessChangeDetection()` like the tests; `apps/remote-control-web`
 keeps `provideZoneChangeDetection`. Browser and Electron E2E validate both
 runtimes.
+
+The `ui-playback` pilot runs `pnpm nx test ui-playback` through an explicit
+`nx:run-commands` target. `libs/shared/testing/vitest.config.mts` resolves public
+aliases from `tsconfig.base.json` and compiles Angular components in JIT mode.
+Each spec runs in an isolated VM context with jsdom and zoneless TestBed.
+Use async hooks and await external IPC promises before `fixture.whenStable()`.
 
 ## Vite Dev-Server Patch
 
@@ -335,6 +341,11 @@ the lazy workspace shell feature into the initial bundle.
 
 ## Import Aliases and Public APIs
 
+`@iptvnator/shared/database/epg-cache` shares the guide schema, cache
+selection and read-only connection lifecycle with the Electron workers.
+The sub-entry avoids loading the main database module and its native binding
+before worker bootstrap.
+
 `@iptvnator/shared/testing/runtime-coverage` is a Node-only test entry. It keeps
 Istanbul, esbuild hooks and temporary coverage files out of the browser-safe
 `shared-testing` barrel. Its build target lets buildable database tests consume
@@ -452,8 +463,8 @@ checks the current selection again before applying it. This keeps age metadata
 off the launch path without changing the module-boundary rules.
 `@iptvnator/shared/tmdb/season` exposes the season client separately so optional
 season requests do not pull their response handling into eager metadata imports.
-The shared root barrel retains its type only; Angular and TV consumers use the
-explicit entry for construction.
+Angular and TV consumers import the season client from that entry. The
+shared root barrel no longer re-exports its type.
 
 `@iptvnator/shared/tmdb/matcher` likewise exposes the pure confidence matcher
 without re-exporting its runtime functions from the eager shared/services

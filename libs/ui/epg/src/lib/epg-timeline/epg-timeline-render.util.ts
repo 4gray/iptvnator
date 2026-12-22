@@ -48,9 +48,9 @@ export const TIMELINE_GROUP_ZOOM_MAX = 1.3;
 /** Zoom applied when a group chip is expanded. */
 export const TIMELINE_GROUP_EXPAND_ZOOM = 3.4;
 /** A programme is "short" below this duration (minutes). */
-export const TIMELINE_SHORT_MAX_MIN = 10;
+const TIMELINE_SHORT_MAX_MIN = 10;
 /** Minimum consecutive shorts before they group. */
-export const TIMELINE_GROUP_MIN_RUN = 4;
+const TIMELINE_GROUP_MIN_RUN = 4;
 
 export type TimelineTier = 'wide' | 'med' | 'narrow' | 'micro';
 

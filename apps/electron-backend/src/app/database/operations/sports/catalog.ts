@@ -229,7 +229,7 @@ export function matchCatalog(
     const tables = new Set(
         (
             db
-                .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+                .prepare("SELECT name FROM pragma_table_list WHERE type='table'")
                 .all() as { name: string }[]
         ).map((t) => t.name)
     );

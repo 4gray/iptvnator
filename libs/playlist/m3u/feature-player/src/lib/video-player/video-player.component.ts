@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import {
     Component,
@@ -97,7 +98,6 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
     createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
@@ -165,6 +165,11 @@ const M3U_GROUPS_SIDEBAR_STORAGE_KEY = 'm3u-groups-sidebar-width';
 const M3U_SIDEBAR_MIN_WIDTH = 200;
 const M3U_SIDEBAR_MAX_WIDTH = 600;
 const M3U_SIDEBAR_DEFAULT_WIDTH = 460;
+/**
+ * Groups view: the groups rail (232px) plus a channel pane about as wide as
+ * the one the Xtream/Stalker layouts open with once their rail is folded.
+ */
+const M3U_GROUPS_SIDEBAR_DEFAULT_WIDTH = 520;
 
 /**
  * Shared `volume` bus the player engines and the audio player persist to.
@@ -200,7 +205,7 @@ function readStoredVolume(): number {
         MatIconModule,
         MatTooltipModule,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         SidebarComponent,
         TranslatePipe,
@@ -776,9 +781,9 @@ export class VideoPlayerComponent
      * the derived value's equality does not gate it (`producerRecomputeValue`
      * calls `computation()` right after re-evaluating `source()`). Selecting
      * the channel is therefore the trigger, which is exactly the intent, and
-     * nothing here depends on ids being distinct — `createChannel` falls back
-     * to the URL, so one stream listed in two groups shares an id. A re-read
-     * is one idempotent localStorage hit, so an extra one costs nothing.
+     * nothing here depends on ids being distinct. One stream listed in two
+     * groups can share the same id. A re-read is one idempotent localStorage
+     * hit, so an extra one costs nothing.
      */
     readonly volume = linkedSignal({
         source: () => this.activeChannel(),
@@ -1218,8 +1223,12 @@ export class VideoPlayerComponent
             10
         );
 
+        const defaultWidth =
+            storageKey === M3U_GROUPS_SIDEBAR_STORAGE_KEY
+                ? M3U_GROUPS_SIDEBAR_DEFAULT_WIDTH
+                : M3U_SIDEBAR_DEFAULT_WIDTH;
         return this.clampSidebarWidth(
-            Number.isNaN(storedWidth) ? M3U_SIDEBAR_DEFAULT_WIDTH : storedWidth
+            Number.isNaN(storedWidth) ? defaultWidth : storedWidth
         );
     }
 

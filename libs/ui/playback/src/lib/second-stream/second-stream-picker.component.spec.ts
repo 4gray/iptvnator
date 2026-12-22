@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -65,29 +66,29 @@ const episode: SecondStreamEpisode = {
     },
 };
 const vodService = {
-    browse: jest.fn(),
-    episodes: jest.fn(),
-    resolveMovie: jest.fn(),
-    resolveEpisode: jest.fn(),
+    browse: vi.fn(),
+    episodes: vi.fn(),
+    resolveMovie: vi.fn(),
+    resolveEpisode: vi.fn(),
 };
 
 describe('SecondStreamPickerComponent', () => {
-    let load: jest.Mock;
-    let resolve: jest.Mock;
-    let loadGroup: jest.Mock;
-    let sources: jest.Mock;
-    let close: jest.Mock;
+    let load: Mock;
+    let resolve: Mock;
+    let loadGroup: Mock;
+    let sources: Mock;
+    let close: Mock;
     let beforeClosed: Subject<void>;
     let component: SecondStreamPickerComponent;
-    const isAllowed = jest.fn();
-    const findDuplicateSlot = jest.fn();
+    const isAllowed = vi.fn();
+    const findDuplicateSlot = vi.fn();
     beforeEach(() => {
         Object.values(vodService).forEach((mock) => mock.mockReset());
-        load = jest.fn().mockResolvedValue({ groups: [], channels: [row] });
-        resolve = jest.fn();
-        sources = jest.fn().mockResolvedValue([]);
-        loadGroup = jest.fn().mockResolvedValue([row]);
-        close = jest.fn();
+        load = vi.fn().mockResolvedValue({ groups: [], channels: [row] });
+        resolve = vi.fn();
+        sources = vi.fn().mockResolvedValue([]);
+        loadGroup = vi.fn().mockResolvedValue([row]);
+        close = vi.fn();
         isAllowed.mockReset().mockReturnValue(true);
         findDuplicateSlot.mockReset().mockReturnValue(undefined);
         beforeClosed = new Subject<void>();
@@ -559,7 +560,7 @@ describe('SecondStreamPickerComponent', () => {
     it('debounces Stalker search and discards the preceding catalog result', async () => {
         await component.loadSources();
         TestBed.tick();
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             let finish!: (result: SecondStreamVodPage) => void;
             vodService.browse
@@ -584,11 +585,11 @@ describe('SecondStreamPickerComponent', () => {
 
             component.updateSearch(' e ');
             expect(request.aborted).toBe(true);
-            await jest.advanceTimersByTimeAsync(200);
+            await vi.advanceTimersByTimeAsync(200);
             component.updateSearch(' exact ');
-            await jest.advanceTimersByTimeAsync(249);
+            await vi.advanceTimersByTimeAsync(249);
             expect(vodService.browse).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
             expect(vodService.browse.mock.calls[1].slice(3, 5)).toEqual([
                 'exact',
                 1,
@@ -598,7 +599,7 @@ describe('SecondStreamPickerComponent', () => {
             expect(component.filteredVod()).toEqual([movie]);
             expect(component.vod.hasMore()).toBe(false);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 

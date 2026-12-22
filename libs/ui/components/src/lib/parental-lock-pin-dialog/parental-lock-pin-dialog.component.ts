@@ -29,7 +29,7 @@ import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import { DialogFooterDirective } from '@iptvnator/ui/dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 
-export type ParentalLockPinDialogMode = 'unlock' | 'set';
+type ParentalLockPinDialogMode = 'unlock' | 'set';
 
 type PinDialogField = 'pin' | 'confirmation';
 

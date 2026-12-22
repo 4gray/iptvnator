@@ -51,7 +51,7 @@ describe('ArtPlayer setup', () => {
     });
 
     it('drops the loading icon when storage is blocked', () => {
-        const getItem = jest
+        const getItem = vi
             .spyOn(Storage.prototype, 'getItem')
             .mockImplementation(() => {
                 throw new Error('blocked');
@@ -157,8 +157,8 @@ describe('ArtPlayer setup', () => {
         );
         const surface = document.createElement('div');
         let fullscreenElement: Element | null = document.createElement('div');
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
-        const reportError = jest.fn();
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
+        const reportError = vi.fn();
 
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,

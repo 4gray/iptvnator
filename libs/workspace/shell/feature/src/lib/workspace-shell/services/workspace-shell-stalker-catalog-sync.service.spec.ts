@@ -26,7 +26,7 @@ const settle = async () => {
 };
 
 describe('WorkspaceShellStalkerCatalogSyncService', () => {
-    const stalkerLocalCatalog = signal(true);
+    const stalkerCatalogLab = signal(true);
     const context = signal({ provider: 'stalker', playlistId: 'portal-1' });
     const activePlaylist = signal<Record<string, unknown> | null>({
         _id: 'portal-1',
@@ -53,7 +53,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
             imports: [TranslateModule.forRoot()],
             providers: [
                 WorkspaceShellStalkerCatalogSyncService,
-                { provide: SettingsStore, useValue: { stalkerLocalCatalog } },
+                { provide: SettingsStore, useValue: { stalkerCatalogLab } },
                 { provide: StalkerCatalogSyncService, useValue: sync },
                 {
                     provide: WorkspaceShellRouteStateService,
@@ -65,7 +65,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
     }
 
     beforeEach(() => {
-        stalkerLocalCatalog.set(true);
+        stalkerCatalogLab.set(true);
         context.set({ provider: 'stalker', playlistId: 'portal-1' });
         activePlaylist.set({ _id: 'portal-1', title: 'Demo Portal' });
         snapshots.set({});
@@ -97,7 +97,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
     });
 
     it.each([
-        ['the setting is off', () => stalkerLocalCatalog.set(false)],
+        ['the setting is off', () => stalkerCatalogLab.set(false)],
         [
             'the source is not Stalker',
             () => context.set({ provider: 'xtreams', playlistId: 'portal-1' }),
@@ -160,7 +160,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         await settle();
         expect(sync.stopAll).not.toHaveBeenCalled();
 
-        stalkerLocalCatalog.set(false);
+        stalkerCatalogLab.set(false);
         await settle();
 
         expect(sync.stopAll).toHaveBeenCalledTimes(1);
@@ -175,7 +175,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         )[1] as () => boolean;
         expect(mayResume()).toBe(true);
 
-        stalkerLocalCatalog.set(false);
+        stalkerCatalogLab.set(false);
 
         expect(mayResume()).toBe(false);
     });

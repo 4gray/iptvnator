@@ -49,7 +49,7 @@ describe('ArtPlayerSourceSession catch-up archive', () => {
         expect(video.autoplay).toBe(false);
         expect(session.timeline()?.position()).toBe(300);
 
-        const seekElement = jest.fn();
+        const seekElement = vi.fn();
         session.resumeAt(300, seekElement);
         expect(createMpegTsPlayer).toHaveBeenCalledTimes(2);
         expect(seekElement).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ describe('ArtPlayerSourceSession catch-up archive', () => {
             legacy.player
         );
         expect(legacy.session.timeline()).toBeNull();
-        const seekElement = jest.fn();
+        const seekElement = vi.fn();
         legacy.session.resumeAt(42, seekElement);
         expect(seekElement).toHaveBeenCalledWith(42);
     });

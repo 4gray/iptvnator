@@ -19,7 +19,7 @@ const isKey = (event: KeyboardEvent, key: string, code: number) =>
  * rail was scrolled elsewhere, one around the visible part. Overlapping
  * ranges merge; the result is sorted and non-empty for a non-empty season.
  */
-export function windowRanges(
+function windowRanges(
     count: number,
     selected: number,
     visible: number | null

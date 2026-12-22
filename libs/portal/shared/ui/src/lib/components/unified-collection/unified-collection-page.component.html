@@ -111,6 +111,21 @@
             (secondaryAction)="goToDashboard()"
         />
     </ng-template>
+    <!-- Nothing saved yet: the mode's mascot (hugging a heart, reading the
+         history) on the standby screen. -->
+    <ng-template #nothingSavedState>
+        <app-standby-view
+            class="collection-standby"
+            data-test-id="collection-nothing-saved"
+            [mascot]="labels.emptyStateMascot()"
+            [plate]="labels.emptyStatePlateKey() | translate"
+            [heading]="emptyStateTitleKey() | translate"
+            [description]="emptyStateBodyKey() | translate"
+            [actionLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
+            actionIcon="space_dashboard"
+            (action)="goToDashboard()"
+        />
+    </ng-template>
     <div
         class="collection-header"
         [class.collection-header--favorites]="enableFavoriteFolders()"
@@ -372,6 +387,8 @@
     >
         @if (alternateContent(); as alternate) {
             <ng-container [ngTemplateOutlet]="alternate" />
+        } @else if (nothingSaved()) {
+            <ng-container [ngTemplateOutlet]="nothingSavedState" />
         } @else {
             @switch (selectedContentType()) {
                 @case ('live') {
@@ -460,16 +477,7 @@
                 } @else if (playlistScopeEmpty) {
                     <ng-container [ngTemplateOutlet]="scopeEmptyState" />
                 } @else {
-                    <app-state-view
-                        [icon]="emptyStateIcon()"
-                        [heading]="emptyStateTitleKey() | translate"
-                        [description]="emptyStateBodyKey() | translate"
-                        [actionLabel]="
-                            'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
-                        "
-                        actionIcon="space_dashboard"
-                        (action)="goToDashboard()"
-                    />
+                    <ng-container [ngTemplateOutlet]="nothingSavedState" />
                 }
             }
         }

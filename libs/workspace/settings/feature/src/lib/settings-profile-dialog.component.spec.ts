@@ -35,6 +35,18 @@ describe('SettingsProfileDialogComponent', () => {
         expect(pin.closest('app-field')!.classList).toContain('app-field--pin');
     });
 
+    it('shows an example name and emoji while the fields are empty', () => {
+        const { el } = setup(async () => null);
+        const placeholder = (id: string) =>
+            el
+                .querySelector(`[data-test-id="${id}"]`)
+                ?.getAttribute('placeholder');
+        expect(placeholder('profile-name')).toBe(
+            'SETTINGS.PROFILES.NAME_PLACEHOLDER'
+        );
+        expect(placeholder('profile-emoji')).toBe('🙂');
+    });
+
     it('closes with true once the save went through', async () => {
         const { fixture, close } = setup(async () => null);
         await fixture.componentInstance.save();

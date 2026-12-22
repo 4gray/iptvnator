@@ -95,14 +95,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['portal-connectivity-guard'],
     },
     {
-        id: 'stalker-local-catalog',
-        section: 'general',
-        labelKey: 'SETTINGS.STALKER_LOCAL_CATALOG',
-        descriptionKey: 'SETTINGS.STALKER_LOCAL_CATALOG_DESCRIPTION',
-        keywords: ['stalker', 'portal', 'local', 'copy', 'sync', 'catalog'],
-        requires: ['portal-connectivity-guard'],
-    },
-    {
         id: 'keyboard-shortcuts',
         section: 'general',
         labelKey: 'SETTINGS.KEYBOARD_SHORTCUTS',

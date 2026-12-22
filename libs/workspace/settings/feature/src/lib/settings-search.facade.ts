@@ -22,7 +22,7 @@ import { map } from 'rxjs';
 import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 /** How long a revealed row keeps its highlight. */
-export const SETTINGS_REVEAL_HIGHLIGHT_MS = 2400;
+const SETTINGS_REVEAL_HIGHLIGHT_MS = 2400;
 export const SETTINGS_REVEALED_CLASS = 'setting-item--revealed';
 
 export interface SettingsRevealBinding {

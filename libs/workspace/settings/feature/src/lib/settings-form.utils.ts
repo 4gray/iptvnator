@@ -43,7 +43,7 @@ import {
  * Rejects malformed lines and the option keys the embed depends on, so a
  * value that the main process would have to drop never gets saved.
  */
-export function embeddedMpvExtraOptionsValidator(
+function embeddedMpvExtraOptionsValidator(
     control: AbstractControl
 ): ValidationErrors | null {
     // Only the embedded MPV player consumes these lines. While another player
@@ -144,7 +144,6 @@ export function createSettingsForm(
         embeddedMpvAutoReconnect: true,
         portalConnectivityGuard: true,
         webXtreamCatchUp: false,
-        stalkerLocalCatalog: false,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
         collectionScope: 'switch' as CollectionScopeSetting,
@@ -354,7 +353,6 @@ export function createSettingsFromFormValue(
         embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         webXtreamCatchUp: value.webXtreamCatchUp === true,
-        stalkerLocalCatalog: value.stalkerLocalCatalog === true,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',

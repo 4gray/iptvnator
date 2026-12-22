@@ -1,12 +1,30 @@
 import { firstValueFrom } from 'rxjs';
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import {
+    isFullStalkerPortalPlaylist,
+    type Playlist,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import type { PlaylistsService } from '@iptvnator/services';
 import type { createLogger } from '@iptvnator/portal/shared/util';
-import { STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS } from './stalker-watchdog.controller';
+import {
+    STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS,
+    type StalkerWatchdogProfileTiming,
+} from './stalker-watchdog.controller';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import type { StalkerAuthenticationResult } from './stalker-auth.api';
 
 export { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
+
+/** Session ownership plus the observed full/simple routing mode. */
+export function stalkerConfigurationFingerprint(
+    playlist: PlaylistMeta,
+    sessionFingerprint = stalkerSessionFingerprint(playlist)
+): string {
+    return JSON.stringify([
+        sessionFingerprint,
+        isFullStalkerPortalPlaylist(playlist),
+    ]);
+}
 
 /**
  * Session facts persisted with the playlist between app starts.
@@ -124,26 +142,20 @@ export class StalkerSessionStore {
         watchdog: {
             applyProfileTiming: (
                 playlistId: string,
-                timing: {
-                    watchdogTimeoutSeconds?: number;
-                    timeslotSeconds?: number;
-                }
+                timing: StalkerWatchdogProfileTiming
             ) => void;
         }
-    ): void {
-        if (result.reusedStoredToken) {
-            watchdog.applyProfileTiming(playlistId, {
-                watchdogTimeoutSeconds: stored.watchdogTimeoutSeconds,
-                timeslotSeconds: stored.timeslotSeconds,
-            });
-            return;
+    ): StalkerWatchdogProfileTiming {
+        const source = result.reusedStoredToken ? stored : result;
+        const timing = {
+            watchdogTimeoutSeconds: source.watchdogTimeoutSeconds,
+            timeslotSeconds: source.timeslotSeconds,
+        };
+        watchdog.applyProfileTiming(playlistId, timing);
+        if (!result.reusedStoredToken) {
+            this.write(playlistId, result, stored, fingerprint);
         }
-
-        watchdog.applyProfileTiming(playlistId, {
-            watchdogTimeoutSeconds: result.watchdogTimeoutSeconds,
-            timeslotSeconds: result.timeslotSeconds,
-        });
-        this.write(playlistId, result, stored, fingerprint);
+        return timing;
     }
 
     /**

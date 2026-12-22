@@ -65,7 +65,7 @@ export interface XtreamVodInfo {
     tmdb_countries?: TmdbCountryFacet[];
 }
 
-export interface XtreamVodMovieData {
+interface XtreamVodMovieData {
     stream_id: number;
     name: string;
     added: string;
@@ -89,10 +89,4 @@ export function getXtreamVodInfo(
         return null;
     }
     return info;
-}
-
-export function hasXtreamVodInfo(
-    details: Pick<XtreamVodDetails, 'info'> | null | undefined
-): details is XtreamVodDetails & { info: XtreamVodInfo } {
-    return getXtreamVodInfo(details) !== null;
 }

@@ -121,7 +121,7 @@ export const SETTINGS_UPDATE_CHANNEL_OPTIONS: UpdateChannelOption[] = [
     },
 ];
 
-export const SETTINGS_OS_PLAYER_OPTIONS: SettingsPlayerOption[] = [
+const SETTINGS_OS_PLAYER_OPTIONS: SettingsPlayerOption[] = [
     {
         id: VideoPlayer.MPV,
         labelKey: 'SETTINGS.PLAYER_MPV',
@@ -132,7 +132,7 @@ export const SETTINGS_OS_PLAYER_OPTIONS: SettingsPlayerOption[] = [
     },
 ];
 
-export const SETTINGS_EMBEDDED_PLAYER_OPTIONS: SettingsPlayerOption[] = [
+const SETTINGS_EMBEDDED_PLAYER_OPTIONS: SettingsPlayerOption[] = [
     {
         id: VideoPlayer.Html5Player,
         labelKey: 'SETTINGS.PLAYER_HTML5',

@@ -17,7 +17,7 @@ export interface LocalFavorite {
     original: string | StalkerPortalItem;
     resolvedUrl?: string;
 }
-export function normalizeFavoriteTitle(title?: string): string | undefined {
+function normalizeFavoriteTitle(title?: string): string | undefined {
     return typeof title === 'string'
         ? title
               .replace(/\p{Cc}/gu, ' ')

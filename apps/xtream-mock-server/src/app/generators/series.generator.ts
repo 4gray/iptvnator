@@ -58,7 +58,7 @@ export interface RawEpisode {
     direct_source: string;
 }
 
-export interface RawSeriesInfoMeta {
+interface RawSeriesInfoMeta {
     name: string;
     cover: string;
     plot: string;

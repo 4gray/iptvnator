@@ -241,7 +241,7 @@ const WORKER_LOGIN_REQUIRED_MAC = /^00:1a:79:ae:[0-9a-f]{2}:02$/;
  * Convert a MAC address string to a numeric seed for unknown MACs.
  * e.g. "AA:BB:CC:DD:EE:FF" -> sum of byte values
  */
-export function macToSeed(mac: string): number {
+function macToSeed(mac: string): number {
     return mac
         .toLowerCase()
         .split(':')

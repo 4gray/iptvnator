@@ -7,6 +7,7 @@ import {
     stalkerSessionFingerprint,
     StalkerPortalDiscoveryService,
     StalkerPortalError,
+    StalkerSessionService,
 } from '@iptvnator/portal/stalker/data-access';
 import { Playlist } from '@iptvnator/shared/interfaces';
 import { StalkerPortalImportComponent } from './stalker-portal-import.component';
@@ -23,6 +24,7 @@ const SUCCESS_TOAST = expect.objectContaining({
 describe('StalkerPortalImportComponent identity handling', () => {
     let component: StalkerPortalImportComponent;
     let portalDiscovery: { discover: jest.Mock };
+    let stalkerSession: { publishImportedSession: jest.Mock };
     let store: { dispatch: jest.Mock };
     let snackBar: { open: jest.Mock };
 
@@ -53,6 +55,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
                 token: 'token-1',
             }),
         };
+        stalkerSession = { publishImportedSession: jest.fn() };
         store = {
             dispatch: jest.fn(),
         };
@@ -63,6 +66,10 @@ describe('StalkerPortalImportComponent identity handling', () => {
                 {
                     provide: StalkerPortalDiscoveryService,
                     useValue: portalDiscovery,
+                },
+                {
+                    provide: StalkerSessionService,
+                    useValue: stalkerSession,
                 },
                 { provide: Store, useValue: store },
                 {
@@ -260,7 +267,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
         expect(playlist.password).toBe('secret');
     });
 
-    it('persists the cadence and the identity the token was negotiated for', async () => {
+    it('persists and publishes the cadence and negotiated session identity', async () => {
         portalDiscovery.discover.mockResolvedValue({
             status: 'resolved',
             portalUrl:
@@ -286,6 +293,12 @@ describe('StalkerPortalImportComponent identity handling', () => {
         // Without this a later start would re-present the token under an
         // edited identity.
         expect(playlist.stalkerSessionIdentity).toEqual(expect.any(String));
+        expect(stalkerSession.publishImportedSession).toHaveBeenCalledWith(
+            playlist
+        );
+        expect(
+            stalkerSession.publishImportedSession.mock.invocationCallOrder[0]
+        ).toBeLessThan(store.dispatch.mock.invocationCallOrder[0]);
     });
 
     it('records credentials in the imported session fingerprint', async () => {
@@ -1262,6 +1275,10 @@ describe('StalkerPortalImportComponent form', () => {
                 {
                     provide: StalkerPortalDiscoveryService,
                     useValue: portalDiscovery,
+                },
+                {
+                    provide: StalkerSessionService,
+                    useValue: { publishImportedSession: jest.fn() },
                 },
                 { provide: Store, useValue: { dispatch: jest.fn() } },
                 {

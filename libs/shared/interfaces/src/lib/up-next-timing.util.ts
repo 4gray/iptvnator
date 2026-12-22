@@ -10,10 +10,10 @@
  */
 
 /** Share of the episode's length the card is shown for. */
-export const UP_NEXT_THRESHOLD_RATIO = 0.04;
+const UP_NEXT_THRESHOLD_RATIO = 0.04;
 /** Bounds of the adaptive lead: long enough to read, short enough not to nag. */
-export const UP_NEXT_MIN_THRESHOLD_SECONDS = 40;
-export const UP_NEXT_MAX_THRESHOLD_SECONDS = 3 * 60;
+const UP_NEXT_MIN_THRESHOLD_SECONDS = 40;
+const UP_NEXT_MAX_THRESHOLD_SECONDS = 3 * 60;
 /** Long credits still bring the card no further forward than this. */
 export const UP_NEXT_MAX_CREDITS_LEAD_SECONDS = 5 * 60;
 /**

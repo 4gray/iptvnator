@@ -1,11 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import * as shakaDiagnostics from './shaka-error-classifier';
+import {
+    createShakaPlaybackEvidence,
+    SHAKA_DIAGNOSTIC_VERSION,
+    SHAKA_ERROR_CATEGORY,
+    SHAKA_ERROR_CODE,
+    SHAKA_ERROR_SEVERITY,
+} from './shaka-error-classifier';
 import { SHAKA_REQUEST_TYPE } from './shaka-error-contract';
 
 interface ShakaErrorInput {
-    readonly severity?: unknown;
-    readonly category?: unknown;
-    readonly code?: unknown;
+    readonly severity?: number;
+    readonly category?: number;
+    readonly code?: number;
     readonly message?: unknown;
     readonly data?: readonly unknown[];
     readonly [key: string]: unknown;
@@ -29,19 +35,6 @@ interface InstalledShakaContract {
     readonly code: Readonly<Record<string, number>>;
 }
 
-interface ShakaEvidenceExports {
-    readonly SHAKA_DIAGNOSTIC_VERSION?: string;
-    readonly SHAKA_ERROR_SEVERITY?: Readonly<Record<string, number>>;
-    readonly SHAKA_ERROR_CATEGORY?: Readonly<Record<string, number>>;
-    readonly SHAKA_ERROR_CODE?: Readonly<Record<string, number>>;
-    readonly createShakaPlaybackEvidence?: (
-        error: ShakaErrorInput | null | undefined,
-        disposition: 'terminal' | 'recoverable'
-    ) => ExpectedShakaPlaybackEvidence;
-}
-
-const exportsUnderTest = shakaDiagnostics as ShakaEvidenceExports;
-
 describe('Shaka playback evidence', () => {
     it.each([
         [1001, ['secret-url', 403, 'secret-body', {}, 0], 'manifest'],
@@ -56,7 +49,7 @@ describe('Shaka playback evidence', () => {
     ])(
         'reads documented network request slots for code %s',
         (code, data, stage) => {
-            const evidence = exportsUnderTest.createShakaPlaybackEvidence?.(
+            const evidence = createShakaPlaybackEvidence(
                 { severity: 2, category: 1, code, data },
                 'terminal'
             );
@@ -71,20 +64,12 @@ describe('Shaka playback evidence', () => {
             expect.objectContaining(SHAKA_REQUEST_TYPE)
         );
 
-        expect(exportsUnderTest.SHAKA_DIAGNOSTIC_VERSION).toBe(
-            installed.version
-        );
-        expect(exportsUnderTest.SHAKA_ERROR_SEVERITY).toEqual(
-            installed.severity
-        );
-        expect(exportsUnderTest.SHAKA_ERROR_CATEGORY).toEqual(
-            installed.category
-        );
-        expect(exportsUnderTest.SHAKA_ERROR_CODE).toBeDefined();
+        expect(SHAKA_DIAGNOSTIC_VERSION).toBe(installed.version);
+        expect(SHAKA_ERROR_SEVERITY).toEqual(installed.severity);
+        expect(SHAKA_ERROR_CATEGORY).toEqual(installed.category);
+        expect(SHAKA_ERROR_CODE).toBeDefined();
 
-        for (const [name, value] of Object.entries(
-            exportsUnderTest.SHAKA_ERROR_CODE ?? {}
-        )) {
+        for (const [name, value] of Object.entries(SHAKA_ERROR_CODE)) {
             expect(installed.code[name]).toBe(value);
         }
     });
@@ -369,13 +354,8 @@ function createEvidence(
     error: ShakaErrorInput | null | undefined,
     disposition: 'terminal' | 'recoverable'
 ): ExpectedShakaPlaybackEvidence {
-    const factory = exportsUnderTest.createShakaPlaybackEvidence;
-
-    expect(factory).toBeDefined();
-    if (!factory) {
-        throw new Error('createShakaPlaybackEvidence is not exported');
-    }
-    return factory(error, disposition);
+    expect(createShakaPlaybackEvidence).toBeDefined();
+    return createShakaPlaybackEvidence(error, disposition);
 }
 
 function getInstalledShakaContract(): InstalledShakaContract {

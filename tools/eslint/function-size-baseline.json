@@ -245,10 +245,10 @@
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
         "complexity": {
-            "Arrow function": [29, 22]
+            "Arrow function": [29]
         },
         "max-lines-per-function": {
-            "Method 'setupParser'": [179]
+            "Method 'setupParser'": [165]
         }
     },
     "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {
@@ -271,7 +271,7 @@
     },
     "apps/electron-backend/src/app/workers/testing/epg-scenario-worker.ts": {
         "max-lines-per-function": {
-            "Async function 'runScenarioWorker'": [155]
+            "Async function 'runScenarioWorker'": [152]
         }
     },
     "apps/stalker-mock-server/src/app/handlers/get-ordered-list.handler.ts": {
@@ -484,7 +484,7 @@
     },
     "libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.service.ts": {
         "complexity": {
-            "Async method 'discover'": [37]
+            "Async method 'discover'": [36]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stalker-search-page.ts": {
@@ -1038,7 +1038,7 @@
             "Function 'TvApp'": [33]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [256]
+            "Function 'TvApp'": [242]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1224,11 +1224,6 @@
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
             "Constructor": [215]
-        }
-    },
-    "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts": {
-        "max-lines-per-function": {
-            "Method 'startSession'": [157]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {

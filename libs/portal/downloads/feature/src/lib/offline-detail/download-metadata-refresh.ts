@@ -7,7 +7,7 @@ export const TMDB_REFRESH_STATE = {
     SUCCEEDED: 'succeeded',
 } as const;
 
-export type TmdbRefreshState =
+type TmdbRefreshState =
     (typeof TMDB_REFRESH_STATE)[keyof typeof TMDB_REFRESH_STATE];
 
 export interface TmdbRefreshResult {
@@ -200,7 +200,7 @@ export class CompletedMetadataRefreshThrottle {
     }
 }
 
-export class LatestMetadataWriteGuard {
+class LatestMetadataWriteGuard {
     private generation = 0;
     private readonly latestByKey = new Map<string, number>();
 

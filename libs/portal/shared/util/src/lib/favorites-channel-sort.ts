@@ -14,10 +14,10 @@ export type FavoritesChannelSortMode =
 export const DEFAULT_FAVORITES_CHANNEL_SORT_MODE: FavoritesChannelSortMode =
     'custom';
 
-export const FAVORITES_CHANNEL_SORT_STORAGE_KEY =
+const FAVORITES_CHANNEL_SORT_STORAGE_KEY =
     'favorites-channel-sort-mode';
 
-export function isFavoritesChannelSortMode(
+function isFavoritesChannelSortMode(
     value: unknown
 ): value is FavoritesChannelSortMode {
     return (
@@ -91,7 +91,7 @@ export function deriveVisibleFavoriteChannels<T>(
     });
 }
 
-export function sortFavoriteChannelItems<T>(
+function sortFavoriteChannelItems<T>(
     items: readonly T[],
     mode: FavoritesChannelSortMode,
     accessors: {

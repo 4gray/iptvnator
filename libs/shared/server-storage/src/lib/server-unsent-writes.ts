@@ -18,15 +18,15 @@ import { cacheKey } from './server-user-data-cache';
  * after the tab closed (by another, see `orphanedPages`), instead of being
  * replaced by the server's older value.
  */
-export const UNSENT_WRITES_KEY = 'iptvnator-server:unsent-writes';
+const UNSENT_WRITES_KEY = 'iptvnator-server:unsent-writes';
 /** Which server database the cached user data belongs to. */
-export const CACHE_OWNER_KEY = 'iptvnator-server:cache-owner';
+const CACHE_OWNER_KEY = 'iptvnator-server:cache-owner';
 
 const writesKey = (instanceId: string, page: string) =>
     `${UNSENT_WRITES_KEY}:${instanceId}:${page}`;
 
 /** Edits made before the first read of a visit, kept as before → after. */
-export const DEFERRED_EDITS_KEY = 'iptvnator-server:deferred-edits';
+const DEFERRED_EDITS_KEY = 'iptvnator-server:deferred-edits';
 const deferredKey = (instanceId: string, page: string) =>
     `${DEFERRED_EDITS_KEY}:${instanceId}:${page}`;
 

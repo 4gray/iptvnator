@@ -19,7 +19,7 @@ import type { EmbeddedMpvSession } from '@iptvnator/shared/interfaces';
  */
 
 /** Buffer the jump leaves ahead of playback, in seconds. Covers delivery jitter. */
-export const LIVE_EDGE_TARGET_SECONDS = 3;
+const LIVE_EDGE_TARGET_SECONDS = 3;
 
 /**
  * After a jump, ignore further jumps this long. The snapshot that answers the

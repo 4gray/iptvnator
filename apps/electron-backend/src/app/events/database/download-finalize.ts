@@ -157,7 +157,7 @@ export async function completeDownloadFromPartial(
     );
 }
 
-export async function persistCompletion(
+async function persistCompletion(
     db: DownloadsDatabase,
     task: DownloadTask,
     fileName: string,
@@ -203,7 +203,7 @@ async function persistFinalizationFailure(
     );
 }
 
-export async function persistCompletedPartialFailure(
+async function persistCompletedPartialFailure(
     db: DownloadsDatabase,
     task: DownloadTask,
     progress: CompletedPartialProgress,

@@ -1,11 +1,16 @@
 import { TvSelect } from '@iptvnator/tv/ui';
-import type { UserData } from '@iptvnator/tv/util';
+import {
+    applyTvTheme,
+    normalizeTvTheme,
+    tvThemes,
+    type UserData,
+} from '@iptvnator/tv/util';
 import { useEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 
 type Toggle = 'epg' | 'seriesAutoplay' | 'playerUpNextCard';
 type Category = 'layout' | 'epg' | 'playback';
-type Values = Partial<Pick<UserData, 'layout' | Toggle>>;
+type Values = Partial<Pick<UserData, 'layout' | 'theme' | Toggle>>;
 
 const copy: Record<
     Category,
@@ -17,7 +22,7 @@ const copy: Record<
 > = {
     layout: {
         title: 'Appearance',
-        description: 'Choose how titles appear on Home.',
+        description: 'Choose the colours and how titles appear on Home.',
         toggles: [],
     },
     epg: {
@@ -49,7 +54,8 @@ function toggleValues(
 }
 
 function persistedValues(data: UserData, category: Category): Values {
-    if (category === 'layout') return { layout: data.layout };
+    if (category === 'layout')
+        return { layout: data.layout, theme: data.theme };
     return toggleValues(category, (field) => data[field]);
 }
 
@@ -71,6 +77,15 @@ export function SettingsPreferences({
     useEffect(() => {
         setValues(persisted);
     }, [persistedKey]);
+    // The chosen theme shows at once; leaving without saving restores the
+    // saved one.
+    const savedTheme = tv.data.theme;
+    useEffect(() => {
+        if (category !== 'layout') return;
+        const style = document.documentElement.style;
+        applyTvTheme(normalizeTvTheme(values.theme), style);
+        return () => applyTvTheme(savedTheme, style);
+    }, [category, values.theme, savedTheme]);
     const change = (next: Values) => {
         setValues((current) => ({ ...current, ...next }));
         setSaved(false);
@@ -87,6 +102,7 @@ export function SettingsPreferences({
                               ...data,
                               layout:
                                   draft.layout === 'shelf' ? 'shelf' : 'cinema',
+                              theme: normalizeTvTheme(draft.theme),
                           }
                         : {
                               ...data,
@@ -149,6 +165,23 @@ export function SettingsPreferences({
                     </label>
                 ))
             )}
+            {category === 'layout' ? (
+                <label>
+                    Theme
+                    <TvSelect
+                        label="Theme"
+                        focusKey="settings:theme:value"
+                        value={normalizeTvTheme(values.theme)}
+                        options={tvThemes.map(({ id, label }) => ({
+                            value: id,
+                            label,
+                        }))}
+                        onChange={(next) =>
+                            change({ theme: normalizeTvTheme(next) })
+                        }
+                    />
+                </label>
+            ) : null}
             <button
                 class="primary"
                 disabled={saving}

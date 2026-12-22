@@ -118,9 +118,8 @@ describe('M3uVodMetadataService', () => {
     });
 
     it('re-requests when a shared id carries a different title', async () => {
-        // `createChannel` falls back to the URL for a missing id, so two
-        // entries pointing at one stream can share one — the lookup identity
-        // is the id AND the title the request is actually built from.
+        // Two entries can share a stream id. The lookup also needs the
+        // title used to build the request.
         enrichMovie.mockResolvedValue({ id: 1, title: 'Dune' });
         service.load({ id: 'same-id', name: 'Dune' });
         await flush();

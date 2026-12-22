@@ -408,7 +408,7 @@
             "CONFIDENCE_MEDIUM": "Correspondência provável",
             "CONFIDENCE_LOW": "Suposição",
             "USE": "Preencher o formulário",
-            "M3U_TEXT_NOTE": "Parece uma playlist M3U — será importada como texto colado."
+            "M3U_TEXT_NOTE": "Parece uma playlist M3U, será importada como texto colado."
         }
     },
     "SETTINGS": {
@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Pausar pedidos a fontes indisponíveis",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Após falhas repetidas de ligação, pausa novos pedidos Xtream e Stalker durante 30 segundos. Tenta desativar esta opção se uma fonte ficar indisponível de forma intermitente. Aplica-se ao guardar, sem reiniciar.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Cada pedido será executado de forma independente. Os servidores indisponíveis podem demorar mais a indicar um erro.",
-        "STALKER_LOCAL_CATALOG": "Cópia local dos catálogos Stalker",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Permite guardar os filmes e séries de uma fonte neste dispositivo, devagar e uma página de cada vez, para não sobrecarregar o portal. Por agora, as secções continuam a ser lidas da rede.",
         "TITLE": "Definições",
         "SEARCH_RESULTS_TITLE": "Resultados da pesquisa",
         "SEARCH_RESULTS_COUNT": "Definições correspondentes a «{{query}}»: {{count}}",
@@ -566,13 +564,13 @@
             }
         },
         "TMDB_TEST_BUTTON": "Verificar chave",
-        "TMDB_TEST_SUCCESS": "A chave funciona — o TMDB respondeu com sucesso",
-        "TMDB_TEST_FAILED": "A verificação falhou — o TMDB rejeitou a chave ou está inacessível",
+        "TMDB_TEST_SUCCESS": "A chave funciona, o TMDB respondeu com sucesso",
+        "TMDB_TEST_FAILED": "A verificação falhou, o TMDB rejeitou a chave ou está inacessível",
         "TMDB_CACHE": "Cache de metadados",
         "TMDB_CACHE_DESCRIPTION": "Os metadados são guardados neste dispositivo para abrir as páginas de detalhes de imediato. Ao limpar a cache, a aplicação obterá dados novos na próxima visita.",
         "TMDB_CACHE_SIZE": "Entradas: {{entries}} · {{size}}",
         "TMDB_CACHE_CLEAR": "Limpar cache",
-        "TMDB_CACHE_ERROR": "Não foi possível ler a cache — tenta novamente",
+        "TMDB_CACHE_ERROR": "Não foi possível ler a cache, tenta novamente",
         "TMDB_CREDITS": "Metadados",
         "TMDB_ATTRIBUTION": "Este produto utiliza a API do TMDB, mas não é aprovado nem certificado pelo TMDB.",
         "APP_PREFERENCES": "Preferências da aplicação",
@@ -583,7 +581,6 @@
         "DESCRIPTION": "Ajusta as opções abaixo e confirma no botão Guardar alterações.",
         "EPG_SOURCE_LABEL": "Fonte EPG",
         "EPG_URL_LABEL": "Fonte de EPG (URL ou ficheiro local, *.xml ou *.xml.gz)",
-        "EPG_URL_PLACEHOLDER": "Introduz um URL ou o caminho de um ficheiro local.",
         "REFRESH_EPG": "Atualizar EPG",
         "REFRESH_ALL_EPG": "Atualizar tudo",
         "REMOVE_EPG_SOURCE": "Remover fonte EPG",
@@ -866,7 +863,7 @@
             "ENABLE": "Ativar controlo parental",
             "ENABLE_DESCRIPTION": "Ao ativar, é pedido um novo PIN. Ao desativar, é pedido o PIN atual; os bloqueios escolhidos ficam guardados para mais tarde.",
             "STATUS": "Estado atual",
-            "STATUS_LOCKED": "Bloqueado — as categorias bloqueadas estão ocultas.",
+            "STATUS_LOCKED": "Bloqueado: as categorias bloqueadas estão ocultas.",
             "STATUS_UNLOCKED": "Desbloqueado: as categorias bloqueadas ficam visíveis até a aplicação voltar a bloquear.",
             "LOCK_NOW": "Bloquear agora",
             "UNLOCK": "Desbloquear",
@@ -887,7 +884,7 @@
         },
         "AGE_RATING_COUNTRY_LABEL": "País da classificação etária",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Escolha o país da classificação. Na ausência de dados locais, podem ser usados dados dos EUA ou do fornecedor.",
-        "AGE_RATING_COUNTRY_AUTO": "Automático — {{country}}",
+        "AGE_RATING_COUNTRY_AUTO": "Automático: {{country}}",
         "ANDROID_CONNECTION_OPTIONS": "Opções avançadas",
         "ANDROID_OPEN_HOSTED_PLAYER": "Abrir o leitor web do servidor",
         "ANDROID_ACCESS_INVITE_REQUIRED": "Para iniciar sessão com o Cloudflare Access, leia o código QR do convite que o servidor gerou para o dispositivo.",
@@ -936,6 +933,7 @@
             "EDIT_TITLE": "Editar perfil",
             "DIALOG_SUBTITLE": "Nome, cor e PIN",
             "NAME": "Nome",
+            "NAME_PLACEHOLDER": "Por exemplo, Alex",
             "NAME_REQUIRED": "Introduz um nome com 1 a {{max}} carateres.",
             "COLOUR": "Cor",
             "EMOJI": "Emoji (opcional)",
@@ -1052,11 +1050,18 @@
                 "SPORTS_GUIDE": "Guia XMLTV adicionado por URL",
                 "SPORTS_GUIDE_HINT": "Ative o guia, adicione um endereço XMLTV nas Definições e atualize-o. Os guias integrados das fontes Xtream e Stalker ainda não são lidos.",
                 "SPORTS_CHANNELS": "Uma playlist M3U ou Xtream",
-                "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, pelo que pode começar a ver a partir de um jogo. Os canais Stalker ainda não são ligados."
+                "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, pelo que pode começar a ver a partir de um jogo. Os canais Stalker ainda não são ligados.",
+                "STALKER_CATALOG_RUNTIME_HINT": "A cópia fica guardada na base de dados da aplicação para computador.",
+                "STALKER_SOURCE": "Uma fonte Stalker",
+                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no respetivo cabeçalho."
             },
             "SPORTS": "Desporto",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está em direto, o que é repetição e onde pode ver. Funciona só com o guia, sem serviço desportivo.",
-            "OPEN_SPORTS": "Abrir Desporto"
+            "OPEN_SPORTS": "Abrir Desporto",
+            "STALKER_CATALOG": "Cópia local dos catálogos Stalker",
+            "STALKER_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Permite guardar os filmes e séries de uma fonte neste dispositivo, devagar e uma página de cada vez, para não sobrecarregar o portal. Por agora, as secções continuam a ser lidas da rede.",
+            "SHOW_DETAILS": "Mostrar detalhes",
+            "HIDE_DETAILS": "Ocultar detalhes"
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -1250,7 +1255,7 @@
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Opções de reprodução",
         "ACTION_CHOOSE_PLAYER": "Abrir noutro leitor",
-        "ACTION_ENABLE_BUILT_IN_PLAYER": "Leitor integrado — ativar nas definições…",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Leitor integrado: ativar nas definições…",
         "ACTION_OPEN_ANDROID_APP": "Outra aplicação…",
         "ANDROID_PLAYER_UNAVAILABLE": "Indisponível para este vídeo",
         "ANDROID_NO_PLAYER": "Nenhuma aplicação compatível disponível",
@@ -1365,6 +1370,10 @@
         "SHOW_CATEGORIES": "Mostrar categorias",
         "SHOW_CATEGORIES_PANEL": "Mostrar painel de categorias",
         "CHOOSE_CATEGORY": "Escolher categoria",
+        "HIDE_GROUPS": "Ocultar grupos",
+        "SHOW_GROUPS": "Mostrar grupos",
+        "SHOW_GROUPS_PANEL": "Mostrar painel de grupos",
+        "CHOOSE_GROUP": "Escolher grupo",
         "HIDE_PANELS": "Ocultar categorias e canais",
         "HIDE_PANELS_TOOLTIP": "Ocultar painéis (⌘/Ctrl+B)",
         "SHOW_PANELS": "Mostrar categorias e canais",
@@ -1389,7 +1398,8 @@
         "SHOW_DETAILS": "Mostrar detalhes do canal",
         "MAP_EPG": "Associar canal EPG",
         "FAVORITES_UPDATED": "Os favoritos foram atualizados.",
-        "SELECT_CHANNEL_PLAYBACK": "Seleciona um canal para iniciar a reprodução",
+        "SELECT_CHANNEL_TITLE": "Escolha um canal",
+        "SELECT_CHANNEL_HINT": "A reprodução começa aqui.",
         "COUNT_OF_TOTAL": "{{shown}} de {{total}}",
         "NO_MATCHES_FOR": "Nenhum canal corresponde a «{{term}}»",
         "NO_MATCHES_HINT": "Verifique a ortografia ou limpe a pesquisa para ver todos os canais.",
@@ -1442,13 +1452,7 @@
             "DAYS_OTHER": "{{count}} dias"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Gerir grupos",
-            "SELECTED": "Selecionados",
-            "SELECT_ALL": "Selecionar todos",
-            "DESELECT_ALL": "Desselecionar todos",
-            "SEARCH_PLACEHOLDER": "Pesquisar grupos…",
-            "NO_RESULTS": "Nenhum grupo correspondente encontrado",
-            "SAVE": "Guardar"
+            "TITLE": "Gerir grupos"
         }
     },
     "TOP_MENU": {
@@ -1993,14 +1997,14 @@
             "SWITCH_TITLE": "Fonte indisponível: a mudar para {{playlist}}",
             "SWITCH_DETAIL": "a retomar em {{timecode}}",
             "SWITCHED_TO": "Fonte alterada para {{playlist}}",
-            "SWITCHED_TO_AUDIO_MAY_DIFFER": "Fonte alterada para {{playlist}} — a dobragem pode ser diferente",
+            "SWITCHED_TO_AUDIO_MAY_DIFFER": "Fonte alterada para {{playlist}}, a dobragem pode ser diferente",
             "UNDO": "Desfazer",
             "CHOOSE_OTHER": "Escolher outra",
             "TRY_ANOTHER_SOURCE": "Tentar outra fonte",
             "RESUME_KEPT": "a posição será mantida · {{timecode}}",
             "ALL_SOURCES_TRIED": "Todas as fontes já foram testadas.",
-            "ALSO_FOUND_IN_ONE": "— também encontrado noutra fonte",
-            "ALSO_FOUND_IN_OTHER": "— também encontrado em mais {{count}} fontes",
+            "ALSO_FOUND_IN_ONE": "também encontrado noutra fonte",
+            "ALSO_FOUND_IN_OTHER": "também encontrado em mais {{count}} fontes",
             "CHECK_ALL": "verificar todas",
             "FILTER_PLACEHOLDER": "Filtrar por fonte",
             "NO_MATCHES": "Nenhuma fonte corresponde a este filtro",
@@ -2102,7 +2106,7 @@
         "PAUSE": "Pausar",
         "RESUME": "Retomar",
         "CANCEL": "Cancelar",
-        "DOWNLOADED_REVEAL": "Transferido — mostrar na pasta",
+        "DOWNLOADED_REVEAL": "Transferido: mostrar na pasta",
         "DOWNLOADING_PERCENT": "A transferir… {{percent}}%",
         "CANCEL_CONFIRM_TITLE": "Cancelar transferência",
         "CANCEL_CONFIRM_MESSAGE": "Parar esta transferência? O ficheiro parcialmente transferido será eliminado.",
@@ -2364,6 +2368,7 @@
             "ACTION_FAILED": "Não foi possível concluir a ação. Tenta novamente.",
             "CONTINUE_WATCHING": "Continuar a ver",
             "LIVE_FAVORITES": "Em direto nos teus favoritos",
+            "FAVORITES_EMPTY_HINT": "Toque no coração de qualquer cartão e ele aparece nesta fila.",
             "LIVE_RECENT": "Continuar com TV em direto",
             "REMAINING_SECONDS": "Restante: {{seconds}} s",
             "REMAINING_MINUTES": "Restante: {{minutes}} min",
@@ -2496,7 +2501,7 @@
             "XTREAM_IMPORT_LOCAL_BADGE": "Biblioteca local",
             "XTREAM_IMPORT_DETAIL_REMOTE": "A aguardar resposta do fornecedor.",
             "XTREAM_IMPORT_DETAIL_LOCAL": "A preparar uma mudança mais rápida entre fontes na próxima visita.",
-            "XTREAM_IMPORT_DETAIL_CACHED": "A ler a biblioteca local — nenhum dado é transferido do fornecedor.",
+            "XTREAM_IMPORT_DETAIL_CACHED": "A ler a biblioteca local, nenhum dado é transferido do fornecedor.",
             "XTREAM_IMPORT_PREPARING": "A preparar a biblioteca local…",
             "XTREAM_IMPORT_LOADING_CACHED": "A carregar o catálogo guardado neste dispositivo…",
             "XTREAM_IMPORT_LOADING": "A obter dados da conta no servidor…",
@@ -2698,6 +2703,7 @@
             "NO_PLAYLISTS_BODY": "Adiciona uma fonte para começar a reunir favoritos de canais em direto, filmes e séries.",
             "NO_ITEMS_TITLE": "Ainda não há favoritos.",
             "NO_ITEMS_BODY": "Toca no ícone de coração de qualquer canal, filme ou série para o guardar aqui.",
+            "EMPTY_PLATE": "Favoritos: 0",
             "PLAYLIST_EMPTY_TITLE": "Sem favoritos nesta fonte",
             "PLAYLIST_EMPTY_BODY": "As tuas outras fontes podem ter alguns. Muda para Todas as fontes para os veres.",
             "UNKNOWN_CHANNEL": "Canal desconhecido",
@@ -2719,6 +2725,7 @@
             "NO_PLAYLISTS_BODY": "Adiciona uma fonte e o teu histórico de visualização aparecerá aqui.",
             "NO_ITEMS_TITLE": "Ainda não viste nada.",
             "NO_ITEMS_BODY": "Começa a ver um item da tua biblioteca para que apareça aqui.",
+            "EMPTY_PLATE": "00:00:00 · Histórico vazio",
             "PLAYLIST_EMPTY_TITLE": "Nada visto nesta fonte",
             "PLAYLIST_EMPTY_BODY": "As tuas outras fontes podem ter histórico. Muda para Todas as fontes para o veres."
         },
@@ -2807,7 +2814,7 @@
             "skipped": "Em reprodução, ocupada, alterada ou já não existe",
             "deleting": "A eliminar…",
             "deleted": "Eliminada",
-            "failed": "Falha ao eliminar — seleciona para tentar novamente"
+            "failed": "Falha ao eliminar, seleciona para tentar novamente"
         },
         "DELETE_PROGRESS": "Processadas {{done}} de {{total}} fontes selecionadas"
     },

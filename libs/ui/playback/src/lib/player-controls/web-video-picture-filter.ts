@@ -29,7 +29,7 @@ export function toPictureFilterParams(values: PlayerPictureAdjustments): {
 }
 
 /** Creates or updates the one document-wide filter all web videos share. */
-export function syncPictureFilter(
+function syncPictureFilter(
     doc: Document,
     values: PlayerPictureAdjustments
 ): void {

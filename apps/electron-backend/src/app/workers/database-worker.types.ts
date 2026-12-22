@@ -104,7 +104,7 @@ export const DB_OPERATION_NAMES = {
     DELETE_ALL_PLAYLISTS: 'delete-all-playlists',
 } as const;
 
-export type DbOperationName =
+type DbOperationName =
     (typeof DB_OPERATION_NAMES)[keyof typeof DB_OPERATION_NAMES];
 
 export const DB_OPERATION_PHASES = {
@@ -123,7 +123,7 @@ export const DB_OPERATION_PHASES = {
     RESTORING_RECENTLY_VIEWED: 'restoring-recently-viewed',
 } as const;
 
-export type DbOperationStatus =
+type DbOperationStatus =
     'started' | 'progress' | 'completed' | 'cancelled' | 'error';
 
 export interface DbOperationEvent {
@@ -138,7 +138,7 @@ export interface DbOperationEvent {
     error?: string;
 }
 
-export interface SerializedWorkerError {
+interface SerializedWorkerError {
     name?: string;
     message: string;
     stack?: string;
@@ -151,7 +151,7 @@ export interface DbWorkerRequestMessage<TPayload = unknown> {
     payload: TPayload;
 }
 
-export interface DbWorkerCancelMessage {
+interface DbWorkerCancelMessage {
     type: 'cancel';
     operationId: string;
 }
@@ -161,7 +161,7 @@ export interface DbWorkerCancelMessage {
  * parental lock filter. Ordered with the requests on the same port, so a
  * read posted after it observes the new state.
  */
-export interface DbWorkerParentalLockMessage {
+interface DbWorkerParentalLockMessage {
     type: 'parental-lock';
     active: boolean;
 }
@@ -172,7 +172,7 @@ export interface DbWorkerParentalLockMessage {
  * between requests and answers nothing; a second message while it runs is
  * ignored.
  */
-export interface DbWorkerContentTitleFtsBuildMessage {
+interface DbWorkerContentTitleFtsBuildMessage {
     type: 'content-title-fts-build';
 }
 
@@ -181,15 +181,15 @@ export interface DbWorkerContentTitleFtsBuildMessage {
  * closes SQLite (checkpointing the WAL) and exits. The client terminates it
  * if it does not exit in time.
  */
-export interface DbWorkerCloseMessage {
+interface DbWorkerCloseMessage {
     type: 'close';
 }
 
-export interface DbWorkerReadyMessage {
+interface DbWorkerReadyMessage {
     type: 'ready';
 }
 
-export interface DbWorkerEventMessage {
+interface DbWorkerEventMessage {
     type: 'event';
     requestId: string;
     event: DbOperationEvent;

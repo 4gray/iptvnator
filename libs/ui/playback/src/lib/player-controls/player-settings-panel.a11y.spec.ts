@@ -1,3 +1,4 @@
+import type { Mock, Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -38,12 +39,12 @@ function createFakeController() {
         ],
     });
     const commands = {
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-    } as unknown as jest.Mocked<PlayerControlsCommands>;
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+    } as unknown as Mocked<PlayerControlsCommands>;
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
 }
@@ -303,10 +304,10 @@ describe('PlayerSettingsPanelComponent accessibility', () => {
 
     it('drills into the picture view, applies slider moves and comes back', async () => {
         fake.capabilities.update((caps) => ({ ...caps, pictureAdjust: true }));
-        const setPicture = jest.fn();
-        (
-            fake.commands as unknown as Record<string, jest.Mock>
-        )['setPictureAdjustments'] = setPicture;
+        const setPicture = vi.fn();
+        (fake.commands as unknown as Record<string, Mock>)[
+            'setPictureAdjustments'
+        ] = setPicture;
         fixture.detectChanges();
         openPanel();
 

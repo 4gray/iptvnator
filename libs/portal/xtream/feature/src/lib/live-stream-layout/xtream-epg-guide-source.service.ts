@@ -6,7 +6,7 @@ import {
     signal,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { sortPortalChannelItems } from '@iptvnator/portal/shared/util';
+import { sortByName } from '@iptvnator/shared/interfaces';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgSourceSettingsService,
@@ -110,7 +110,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         });
     });
     private readonly items = computed(() =>
-        sortPortalChannelItems(
+        sortByName(
             this.availableItems(),
             this.navigation.sortMode(),
             channelName

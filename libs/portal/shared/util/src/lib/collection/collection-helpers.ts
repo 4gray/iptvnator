@@ -26,14 +26,6 @@ export function isStalkerItem(
     return typeof v !== 'string';
 }
 
-export function stalkerContentType(
-    fav: StalkerPortalItem
-): CollectionContentType {
-    if (fav.movie_id) return 'movie';
-    if (fav.series_id) return 'series';
-    return 'live';
-}
-
 export function xtreamContentType(type: string): CollectionContentType {
     if (type === 'movie' || type === 'movies') return 'movie';
     if (type === 'series') return 'series';

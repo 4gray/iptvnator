@@ -6,6 +6,7 @@ import {
     Injector,
     input,
     runInInjectionContext,
+    type Signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,6 +15,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { LabDefinition } from '@iptvnator/shared/interfaces';
 import {
     injectLabRequirements,
+    type LabRequirementState,
     type LabRequirementStatus,
 } from '@iptvnator/workspace/shell/util';
 
@@ -40,14 +42,18 @@ export class LabRequirementsComponent {
     private readonly injector = inject(Injector);
 
     readonly lab = input.required<LabDefinition>();
+    /** Statuses the host already reads, so the checks do not run twice. */
+    readonly states = input<Signal<LabRequirementState[]>>();
 
     /** The checks inject their sources, once per lab. */
-    private readonly states = computed(() =>
-        runInInjectionContext(this.injector, () =>
-            injectLabRequirements(this.lab())
-        )
+    private readonly ownStates = computed(
+        () =>
+            this.states() ??
+            runInInjectionContext(this.injector, () =>
+                injectLabRequirements(this.lab())
+            )
     );
-    readonly items = computed(() => this.states()());
+    readonly items = computed(() => this.ownStates()());
     readonly ready = computed(
         () => this.items().filter((item) => item.status === 'ok').length
     );

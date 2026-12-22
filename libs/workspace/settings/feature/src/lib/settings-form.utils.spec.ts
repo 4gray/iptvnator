@@ -76,16 +76,6 @@ describe('settings form utils — strip country prefix', () => {
         expect(offset?.valid).toBe(true);
     });
 
-    it('keeps the Stalker local copy off by default and saves an opt-in', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('stalkerLocalCatalog')?.value).toBe(false);
-        form.patchValue({ stalkerLocalCatalog: true });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings)
-                .stalkerLocalCatalog
-        ).toBe(true);
-    });
-
     it('keeps web catch-up off by default and saves an explicit opt-in', () => {
         const form = createSettingsForm(new FormBuilder(), true);
         expect(form.get('webXtreamCatchUp')?.value).toBe(false);

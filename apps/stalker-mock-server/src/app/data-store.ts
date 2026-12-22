@@ -39,11 +39,6 @@ export function removeFavorite(mac: string, itemId: string): void {
     getFavorites(mac).delete(itemId);
 }
 
-/** Reset favorites for a MAC (exposed via /reset endpoint). */
-export function resetFavorites(mac: string): void {
-    favoritesStore.delete(mac.toLowerCase());
-}
-
 /**
  * Reset everything cached for one MAC. Preferred over `resetAll()` in tests:
  * mock state is per-MAC, so a scoped reset cannot disturb a spec that runs

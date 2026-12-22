@@ -5,4 +5,4 @@ export {
     guideTrackWidthPx,
     guideXForMs,
 } from './timeline';
-export type { TimelineAxis, EpgGuideTick } from './timeline';
+export type { TimelineAxis } from './timeline';

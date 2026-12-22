@@ -17,6 +17,7 @@ import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-sc
 function createDatabaseMock(exec: jest.Mock) {
     const database = {
         close: jest.fn(),
+        inTransaction: true,
         exec,
         pragma: jest.fn(),
     };
@@ -54,7 +55,7 @@ function createEpgDatabaseMock(
         return { run, get, all, iterate };
     });
     const transaction = jest.fn((callback: (rows: unknown[]) => void) => {
-        return (rows: unknown[]) => callback(rows);
+        return Object.assign(callback, { immediate: callback });
     });
     const database = {
         close: jest.fn(),
@@ -290,6 +291,28 @@ describe('EpgDatabase', () => {
         }
     });
 
+    it.each([
+        ['0', 'cache_size = -8192', 'mmap_size = 0'],
+        ['1', 'cache_size = -64000', 'mmap_size = 268435456'],
+    ])(
+        'sets the EPG writer memory budget with fast import disabled=%s',
+        (disabled, cache, mapping) => {
+            const env = jest.replaceProperty(process, 'env', {
+                ...process.env,
+                IPTVNATOR_DISABLE_EPG_FAST_IMPORT: disabled,
+                IPTVNATOR_DISABLE_EPG_WAL_TUNING: '0',
+            });
+            try {
+                const { Database, database } = createEpgDatabaseMock();
+                new EpgDatabase(Database);
+                expect(database.pragma).toHaveBeenCalledWith(cache);
+                expect(database.pragma).toHaveBeenCalledWith(mapping);
+            } finally {
+                env.restore();
+            }
+        }
+    );
+
     it('skips WAL cache tuning pragmas when IPTVNATOR_DISABLE_EPG_WAL_TUNING=1', () => {
         const previous = process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'];
         process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] = '1';
@@ -302,8 +325,9 @@ describe('EpgDatabase', () => {
                 String(sql)
             );
             expect(pragmas).not.toContain('synchronous = NORMAL');
-            expect(pragmas).not.toContain('cache_size = -64000');
-            expect(pragmas).not.toContain('mmap_size = 268435456');
+            expect(
+                pragmas.some((sql) => /^(cache|mmap)_size/.test(sql))
+            ).toBe(false);
         } finally {
             if (previous === undefined) {
                 delete process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'];
@@ -601,6 +625,20 @@ describe('EpgDatabaseClearOperation', () => {
             'DELETE FROM epg_channels',
             'COMMIT',
         ]);
+    });
+
+    it('preserves the original disk error after automatic rollback', () => {
+        const failure = new Error('database or disk is full');
+        const exec = jest.fn((statement: string) => {
+            if (statement === 'DELETE FROM epg_programs') throw failure;
+            if (statement === 'ROLLBACK') throw new Error('no transaction');
+        });
+        const { Database, database } = createDatabaseMock(exec);
+        database.inTransaction = false;
+        expect(() => new EpgDatabaseClearOperation(Database).run()).toThrow(
+            failure
+        );
+        expect(exec).not.toHaveBeenCalledWith('ROLLBACK');
     });
 
     it('rolls back when either delete fails', () => {

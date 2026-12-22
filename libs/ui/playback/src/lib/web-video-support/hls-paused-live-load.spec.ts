@@ -19,16 +19,16 @@ function setup(
         latestLevelDetails: options.noPlaylist
             ? null
             : ({ live: options.live ?? true } as { live: boolean } | null),
-        on: jest.fn((event: string, handler: () => void) => {
+        on: vi.fn((event: string, handler: () => void) => {
             handlers.set(event, handler);
         }),
-        stopLoad: jest.fn(),
-        startLoad: jest.fn(),
+        stopLoad: vi.fn(),
+        startLoad: vi.fn(),
     };
     const video = document.createElement('video');
     let paused = options.startPaused ?? false;
     Object.defineProperty(video, 'paused', { get: () => paused });
-    const storage = { getItem: jest.fn(() => options.killSwitch ?? null) };
+    const storage = { getItem: vi.fn(() => options.killSwitch ?? null) };
     stopHlsLoadWhileLivePaused(
         hls as unknown as Parameters<typeof stopHlsLoadWhileLivePaused>[0],
         video,
@@ -47,15 +47,15 @@ function setup(
 }
 
 describe('stopHlsLoadWhileLivePaused', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('keeps loading through a short live pause', () => {
         const { hls, pause, play } = setup();
         pause();
-        jest.advanceTimersByTime(DELAY - 1);
+        vi.advanceTimersByTime(DELAY - 1);
         play();
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
 
         expect(hls.stopLoad).not.toHaveBeenCalled();
         expect(hls.startLoad).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe('stopHlsLoadWhileLivePaused', () => {
         const { hls, video, pause, play } = setup();
         video.currentTime = 12;
         pause();
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
         expect(hls.stopLoad).toHaveBeenCalledTimes(1);
 
         play();
@@ -77,20 +77,20 @@ describe('stopHlsLoadWhileLivePaused', () => {
     it('restarts loading when the user seeks during a stopped pause', () => {
         const { hls, video, pause } = setup();
         pause();
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
         video.dispatchEvent(new Event('seeking'));
 
         expect(hls.startLoad).toHaveBeenCalledTimes(1);
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
         expect(hls.stopLoad).toHaveBeenCalledTimes(2);
     });
 
     it('keeps counting when the user seeks early in a pause', () => {
         const { hls, video, pause } = setup();
         pause();
-        jest.advanceTimersByTime(DELAY / 2);
+        vi.advanceTimersByTime(DELAY / 2);
         video.dispatchEvent(new Event('seeking'));
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
 
         expect(hls.startLoad).not.toHaveBeenCalled();
         expect(hls.stopLoad).toHaveBeenCalledTimes(1);
@@ -100,32 +100,32 @@ describe('stopHlsLoadWhileLivePaused', () => {
         const { hls, pause } = setup({ noPlaylist: true });
         pause();
         hls.latestLevelDetails = { live: true };
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
 
         expect(hls.stopLoad).toHaveBeenCalledTimes(1);
     });
 
     it('stops a video that stays paused from attach without a pause event', () => {
         const { hls } = setup({ startPaused: true });
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
 
         expect(hls.stopLoad).toHaveBeenCalledTimes(1);
     });
 
     it('keeps checking while the first playlist is late', () => {
         const { hls } = setup({ startPaused: true, noPlaylist: true });
-        jest.advanceTimersByTime(DELAY * 2);
+        vi.advanceTimersByTime(DELAY * 2);
         expect(hls.stopLoad).not.toHaveBeenCalled();
 
         hls.latestLevelDetails = { live: true };
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
         expect(hls.stopLoad).toHaveBeenCalledTimes(1);
     });
 
     it('does not stop when autoplay starts right after attach', () => {
         const { hls, play } = setup({ startPaused: true });
         play();
-        jest.advanceTimersByTime(DELAY);
+        vi.advanceTimersByTime(DELAY);
 
         expect(hls.stopLoad).not.toHaveBeenCalled();
     });
@@ -134,7 +134,7 @@ describe('stopHlsLoadWhileLivePaused', () => {
         for (const options of [{ live: false }, { killSwitch: 'off' }]) {
             const { hls, pause } = setup(options);
             pause();
-            jest.advanceTimersByTime(DELAY);
+            vi.advanceTimersByTime(DELAY);
             expect(hls.stopLoad).not.toHaveBeenCalled();
         }
         expect(HLS_PAUSED_LIVE_STOP_LOAD_KILL_SWITCH_KEY).toBe(
@@ -150,9 +150,9 @@ describe('stopHlsLoadWhileLivePaused', () => {
             const { hls, handlers, pause } = setup();
             pause();
             handlers.get(event)?.();
-            jest.advanceTimersByTime(DELAY);
+            vi.advanceTimersByTime(DELAY);
             pause();
-            jest.advanceTimersByTime(DELAY);
+            vi.advanceTimersByTime(DELAY);
             expect(hls.stopLoad).not.toHaveBeenCalled();
         }
     });
