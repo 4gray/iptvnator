@@ -19,7 +19,10 @@ export interface HistorySnapshot {
     started: UserData;
     sources: { source: Source; state: HistoryState }[];
 }
-export function createHistoryConsent(data: UserData): HistoryReadConsent {
+export function createHistoryConsent(
+    data: UserData,
+    write = false
+): HistoryReadConsent {
     if (!data.library) throw new Error('Connect the server library first.');
     assertActivityToken(data.library.instanceId);
     return {
@@ -27,6 +30,7 @@ export function createHistoryConsent(data: UserData): HistoryReadConsent {
         instanceId: data.library.instanceId,
         scope: userDataScope(data),
         generation: createRandomId(),
+        ...(write ? { mode: 'write' as const } : {}),
     };
 }
 export function historyReadEnabled(data: UserData) {
@@ -45,6 +49,35 @@ export function historyReadEnabled(data: UserData) {
     } catch {
         return false;
     }
+}
+export function historyWriteEnabled(data: UserData) {
+    if (!historyReadEnabled(data) || data.historyReadConsent?.mode !== 'write')
+        return false;
+    try {
+        assertActivityToken(data.historyDeviceId!);
+        const contexts = data.historyReadConsent.contexts;
+        if (contexts !== undefined) {
+            if (!Array.isArray(contexts) || contexts.length > 1000)
+                return false;
+            for (const entry of contexts) {
+                assertActivityToken(entry.localId);
+                assertActivityToken(entry.sourceId);
+                assertActivityToken(entry.sourceIncarnation);
+            }
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+export function serverHistoryMode(
+    data: UserData
+): 'local' | 'server' | 'write' {
+    return historyWriteEnabled(data)
+        ? 'write'
+        : historyReadEnabled(data)
+          ? 'server'
+          : 'local';
 }
 export function sameHistoryOwner(a: UserData, b: UserData) {
     return (

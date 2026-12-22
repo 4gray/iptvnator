@@ -3,6 +3,7 @@ import {
     createHistoryConsent,
     favoritePersonalScope,
     historyReadEnabled,
+    serverHistoryMode,
     projectServerHistory,
     readServerHistory,
     sameActivitySource,
@@ -11,7 +12,10 @@ import {
     ServerLibrary,
     type HistorySnapshot,
 } from '@iptvnator/tv/data-access';
-import { LatestRequest, type UserData } from '@iptvnator/tv/util';
+import { createRandomId } from '@iptvnator/shared/interfaces';
+import { visibleHistory } from '@iptvnator/shared/interfaces/history-sync';
+import { useHistoryWriter } from './use-history-writer';
+import { LatestRequest, type UserData, type Media } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
 
 function client(data: UserData) {
@@ -56,13 +60,12 @@ export function useServerHistory(
     user: ReturnType<typeof useUserData>,
     playing: boolean
 ) {
+    const outgoing = useHistoryWriter(user);
     const [snapshot, setSnapshot] = useState<HistorySnapshot>();
     const [busy, setBusy] = useState(false);
-    const [setting, setSetting] = useState(false);
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
     const lane = useRef(new LatestRequest());
-    const consentLane = useRef(new LatestRequest());
     const current = () => user.repo.current!.data;
     const latest = useRef({ playing, user });
     latest.current = { playing, user };
@@ -85,7 +88,18 @@ export function useServerHistory(
         setError('');
         setStatus('Reading server history');
         try {
-            const result = await receive(started, current, owns, job.signal);
+            const result = outgoing.writer
+                ? await outgoing.writer
+                      .refresh()
+                      .then((sources) => ({
+                          sources,
+                          failed:
+                              sources.length !==
+                              started.sources.filter(
+                                  (s) => s.libraryId && s.provider === 'xtream'
+                              ).length,
+                      }))
+                : await receive(started, current, owns, job.signal);
             if (!result || !owns()) return;
             setSnapshot({ started, sources: result.sources });
             setStatus(
@@ -110,59 +124,31 @@ export function useServerHistory(
             if (lane.current.owns(job)) setBusy(false);
         }
     }
-    async function setEnabled(enabled: boolean) {
-        if (!user.ownsView()) return;
-        const started = current();
-        if (enabled === historyReadEnabled(started)) return;
-        const job = consentLane.current.start();
-        const cancel = () => job.abort();
-        user.viewSignal.addEventListener('abort', cancel);
-        const owns = () =>
-            user.ownsView() &&
-            consentLane.current.owns(job) &&
-            sameHistoryOwner(current(), started);
-        setSetting(true);
-        setError('');
+    const { setting, setMode } = useHistoryConsent(
+        user,
+        lane.current,
+        setSnapshot,
+        setBusy,
+        setStatus,
+        setError
+    );
+    const command = async (
+        action: 'remove' | 'clear',
+        value: Media | string
+    ) => {
+        if (!outgoing.writer || !user.ownsView()) return;
         try {
-            if (
-                enabled &&
-                (!started.library ||
-                    !(await client(started).supportsHistory(job.signal)))
-            ) {
-                if (owns())
-                    setError('This library does not support server history.');
-                return;
-            }
-            if (!owns()) return;
-            lane.current.cancel();
-            setBusy(false);
-            setSnapshot(undefined);
-            await user.update((data) =>
-                owns()
-                    ? {
-                          ...data,
-                          historyReadConsent: enabled
-                              ? createHistoryConsent(data)
-                              : undefined,
-                      }
-                    : data
-            );
-            if (owns())
-                setStatus(
-                    enabled
-                        ? 'Reading server history'
-                        : 'History stays on this TV.'
-                );
+            if (action === 'remove')
+                await outgoing.writer.remove(value as Media);
+            else await outgoing.writer.clear(value as string);
+            await refresh();
         } catch {
-            if (owns())
+            if (user.ownsView())
                 setError(
-                    'History settings could not be saved or the library is unavailable.'
+                    'Server history change could not be saved. Retry; local history remains.'
                 );
-        } finally {
-            user.viewSignal.removeEventListener('abort', cancel);
-            if (consentLane.current.owns(job)) setSetting(false);
         }
-    }
+    };
     const enabled = historyReadEnabled(user.data);
     useHistoryRefresh(user, enabled, playing, lane.current, setBusy, refresh);
     return {
@@ -172,7 +158,29 @@ export function useServerHistory(
         status,
         error,
         refresh,
-        setEnabled,
+        setMode,
+        mode: serverHistoryMode(user.data),
+        outgoing,
+        playback: outgoing.playback,
+        command,
+        serverSources:
+            snapshot && sameHistoryView(user.data, snapshot.started)
+                ? snapshot.sources.map((row) => row.source)
+                : [],
+        serverHas: (item: Media) =>
+            !!snapshot &&
+            sameHistoryView(user.data, snapshot.started) &&
+            snapshot.sources.some(
+                ({ source, state }) =>
+                    source.id === item.sourceId &&
+                    sameActivitySource(user.data, source) &&
+                    visibleHistory(state).some(
+                        (row) =>
+                            row.reference.provider === 'xtream' &&
+                            row.reference.id === item.providerId &&
+                            row.reference.kind === item.kind
+                    )
+            ),
         entries: useMemo(
             () => projectServerHistory(user.data, snapshot),
             [user.data, snapshot]
@@ -218,4 +226,83 @@ function useHistoryRefresh(
         user.data.sources,
         playing,
     ]);
+}
+
+function useHistoryConsent(
+    user: ReturnType<typeof useUserData>,
+    lane: LatestRequest,
+    setSnapshot: (value?: HistorySnapshot) => void,
+    setBusy: (value: boolean) => void,
+    setStatus: (value: string) => void,
+    setError: (value: string) => void
+) {
+    const [setting, setSetting] = useState(false);
+    const consentLane = useRef(new LatestRequest());
+    const current = () => user.repo.current!.data;
+    async function setMode(mode: 'local' | 'server' | 'write') {
+        const enabled = mode !== 'local';
+        if (!user.ownsView()) return;
+        const started = current();
+        if (mode === serverHistoryMode(started)) return;
+        const job = consentLane.current.start();
+        const cancel = () => job.abort();
+        user.viewSignal.addEventListener('abort', cancel);
+        const owns = () =>
+            user.ownsView() &&
+            consentLane.current.owns(job) &&
+            sameHistoryOwner(current(), started);
+        setSetting(true);
+        setError('');
+        try {
+            if (
+                enabled &&
+                (!started.library ||
+                    !(await client(started).supportsHistory(job.signal)))
+            ) {
+                if (owns())
+                    setError('This library does not support server history.');
+                return;
+            }
+            if (!owns()) return;
+            lane.cancel();
+            setBusy(false);
+            setSnapshot(undefined);
+            if (mode === 'write' && !started.historyDeviceId)
+                await user.update((data) =>
+                    owns()
+                        ? {
+                              ...data,
+                              historyDeviceId:
+                                  data.historyDeviceId || createRandomId(),
+                          }
+                        : data
+                );
+            if (!owns()) return;
+            await user.update((data) =>
+                owns()
+                    ? {
+                          ...data,
+                          historyReadConsent: enabled
+                              ? createHistoryConsent(data, mode === 'write')
+                              : undefined,
+                      }
+                    : data
+            );
+            if (owns())
+                setStatus(
+                    enabled
+                        ? 'Reading server history'
+                        : 'History stays on this TV.'
+                );
+        } catch {
+            if (owns())
+                setError(
+                    'History settings could not be saved or the library is unavailable.'
+                );
+        } finally {
+            user.viewSignal.removeEventListener('abort', cancel);
+            if (consentLane.current.owns(job)) setSetting(false);
+        }
+    }
+    return { setting, setMode };
 }

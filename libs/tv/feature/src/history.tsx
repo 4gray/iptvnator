@@ -95,6 +95,10 @@ export function History({
                                 key={p.item.id}
                                 tv={tv}
                                 historyOnly={remoteOnly && !position}
+                                serverHistory={
+                                    tv.historySync.mode === 'write' &&
+                                    tv.historySync.serverHas(p.item)
+                                }
                                 progress={
                                     position ? { ...position, item: p.item } : p
                                 }

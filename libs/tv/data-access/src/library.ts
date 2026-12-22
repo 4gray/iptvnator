@@ -1,3 +1,7 @@
+import type {
+    HistoryScope,
+    HistoryOperation,
+} from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
@@ -260,6 +264,18 @@ export class ServerLibrary {
             '/history/sources/' + encodeURIComponent(sourceId) + query,
             signal
         );
+    }
+
+    historyApply(
+        scope: HistoryScope,
+        operation: HistoryOperation,
+        signal: AbortSignal
+    ) {
+        return this.profileRequest('/history/operations', signal, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ scope, operation }),
+        });
     }
 
     async activitySource(sourceId: string, signal: AbortSignal) {

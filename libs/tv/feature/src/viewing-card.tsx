@@ -19,6 +19,7 @@ export function ViewingCard({
     actions,
     date,
     historyOnly = false,
+    serverHistory = false,
     focusKey = progress.item.id,
 }: {
     tv: TvModel;
@@ -30,9 +31,11 @@ export function ViewingCard({
     };
     date?: number;
     historyOnly?: boolean;
+    serverHistory?: boolean;
     focusKey?: string;
 }) {
     const [menu, setMenu] = useState(false);
+    const [remove, setRemove] = useState(false);
     const origin = useRef<NavigationOrigin>({ focus: focusKey, scroll: 0 });
     const { item } = progress;
     const source = tv.data.sources.find((s) => s.id === item.sourceId);
@@ -103,6 +106,16 @@ export function ViewingCard({
                                 Details
                             </button>
                         ) : null}
+                        {serverHistory ? (
+                            <button
+                                onClick={() => {
+                                    close();
+                                    setRemove(true);
+                                }}
+                            >
+                                Remove from server history
+                            </button>
+                        ) : null}
                         {!historyOnly &&
                         (item.kind === 'movie' || item.kind === 'episode') ? (
                             <WatchedButton
@@ -125,6 +138,45 @@ export function ViewingCard({
                     </div>
                 </TvDialog>
             ) : null}
+            {remove ? (
+                <RemoveServerHistory
+                    tv={tv}
+                    item={item}
+                    close={() => setRemove(false)}
+                />
+            ) : null}
         </>
+    );
+}
+
+function RemoveServerHistory({
+    tv,
+    item,
+    close,
+}: {
+    tv: TvModel;
+    item: Media;
+    close: () => void;
+}) {
+    return (
+        <TvDialog title="Remove from server history?" close={close}>
+            <p>
+                Remove {mediaTitle(item)} from this profile's server history?
+                This TV's local history and viewing progress remain.
+            </p>
+            <div class="tv-card-options">
+                <button data-dialog-initial onClick={close}>
+                    Cancel
+                </button>
+                <button
+                    onClick={() => {
+                        close();
+                        void tv.historySync.command('remove', item);
+                    }}
+                >
+                    Remove from server history
+                </button>
+            </div>
+        </TvDialog>
     );
 }
