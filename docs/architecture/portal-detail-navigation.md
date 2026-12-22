@@ -477,6 +477,11 @@ the optional `itemAddress` of `PortalCatalogFacade`.
   navigation id. Opening and closing a detail stays a change inside one
   entry. The router does not know the parameter, so the helper writes it
   again after every `NavigationEnd`.
+- Only a source that has a copy of the open section gets the parameter
+  (the sync snapshot lists that type). Reading does not wait for that
+  snapshot, which may still be loading after a reload.
+- A read that is still on its way is dropped when the view is destroyed:
+  the facade outlives the view.
 - A detail is opened from the address only when the user arrived at it: the
   first navigation of the app (reload, pasted address) or `popstate`. A
   navigation the app makes can carry the parameter along through

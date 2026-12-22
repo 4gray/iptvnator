@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SettingsStore } from '@iptvnator/services';
+import { StalkerCatalogSyncService } from '@iptvnator/portal/stalker/data-access';
 import { createStalkerCatalogItemAddress } from './stalker-catalog-item-address';
 
 describe('createStalkerCatalogItemAddress', () => {
@@ -9,6 +10,9 @@ describe('createStalkerCatalogItemAddress', () => {
     const section = signal<string | null>('vod');
     const playlist = signal<{ _id?: string } | null>({ _id: 'source-1' });
     const dbGetStalkerCatalogItem = jest.fn();
+    const copies = signal<Record<string, { types: Array<{ type: string }> }>>(
+        {}
+    );
 
     const create = () => {
         TestBed.configureTestingModule({
@@ -16,6 +20,12 @@ describe('createStalkerCatalogItemAddress', () => {
                 {
                     provide: SettingsStore,
                     useValue: { stalkerCatalogLab: lab },
+                },
+                {
+                    provide: StalkerCatalogSyncService,
+                    useValue: {
+                        snapshot: (id: string) => copies()[id] ?? null,
+                    },
                 },
             ],
         });
@@ -31,6 +41,7 @@ describe('createStalkerCatalogItemAddress', () => {
         lab.set(true);
         section.set('vod');
         playlist.set({ _id: 'source-1' });
+        copies.set({ 'source-1': { types: [{ type: 'vod' }] } });
         dbGetStalkerCatalogItem.mockReset();
         window.electron = {
             dbGetStalkerCatalogItem,
@@ -99,5 +110,17 @@ describe('createStalkerCatalogItemAddress', () => {
         expect(address.idOf({ id: ' 42:7 ' })).toBe('42:7');
         expect(address.idOf({ id: 42 })).toBe('42');
         expect(address.idOf(null)).toBe('');
+    });
+
+    it('names no detail of a source or section that was never copied', () => {
+        const address = create();
+
+        section.set('series');
+        expect(address.idOf({ id: '42' })).toBe('');
+
+        section.set('vod');
+        copies.set({});
+        expect(address.idOf({ id: '42' })).toBe('');
+        expect(address.enabled()).toBe(true);
     });
 });

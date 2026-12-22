@@ -1,5 +1,8 @@
-import { computed, inject, type Signal } from '@angular/core';
-import type { StalkerVodSource } from '@iptvnator/portal/stalker/data-access';
+import { computed, inject, Injector, type Signal } from '@angular/core';
+import {
+    StalkerCatalogSyncService,
+    type StalkerVodSource,
+} from '@iptvnator/portal/stalker/data-access';
 import type { PortalCatalogItemAddress } from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
 import type { StalkerCatalogType } from '@iptvnator/shared/interfaces';
@@ -19,6 +22,8 @@ export function createStalkerCatalogItemAddress(
     store: StalkerItemAddressSource
 ): PortalCatalogItemAddress<StalkerVodSource, { id?: unknown }> {
     const settings = inject(SettingsStore);
+    // Asked for on first use: the service brings the portal request stack.
+    const injector = inject(Injector);
     const type = (): StalkerCatalogType | null => {
         const section = store.selectedContentType();
         return section === 'vod' || section === 'series' ? section : null;
@@ -32,7 +37,20 @@ export function createStalkerCatalogItemAddress(
 
     return {
         enabled,
-        idOf: (item) => String(item?.id ?? '').trim(),
+        // A source that was never copied has nothing to reopen a title
+        // from, so its details are not named. Reading does not wait for
+        // this: the stored state may still be loading after a reload.
+        idOf: (item) => {
+            const playlistId = store.currentPlaylist()?._id;
+            const section = type();
+            const copied =
+                !!playlistId &&
+                injector
+                    .get(StalkerCatalogSyncService)
+                    .snapshot(playlistId)
+                    ?.types.some((state) => state.type === section) === true;
+            return copied ? String(item?.id ?? '').trim() : '';
+        },
         async resolve(id) {
             const playlistId = store.currentPlaylist()?._id;
             const section = type();

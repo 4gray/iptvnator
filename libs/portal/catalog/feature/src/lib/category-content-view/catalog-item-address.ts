@@ -53,14 +53,17 @@ export function createCatalogItemAddress<T extends Record<string, unknown>>(
         );
     }
 
-    function sync(): void {
-        if (address.enabled()) write(address.idOf(catalog.selectedItem()));
-    }
+    /** `null`: titles cannot be read back, the address is left alone. */
+    const wanted = (): string | null =>
+        address.enabled() ? address.idOf(catalog.selectedItem()) : null;
+    const apply = (id: string | null): void => {
+        if (id !== null) write(id);
+    };
+    const sync = (): void => apply(untracked(wanted));
 
     effect(() => {
-        catalog.selectedItem();
-        address.enabled();
-        untracked(sync);
+        const id = wanted();
+        untracked(() => apply(id));
     });
     // The router writes its own idea of the address on every navigation.
     router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
