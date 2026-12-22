@@ -290,3 +290,118 @@ test('token-authenticated library refuses missing token before listing profiles'
         f.restore();
     }
 });
+const locked = { ...defaultProfile, hasPin: true };
+const household = { ...list, profiles: [locked, adult] };
+
+test('a locked Default remains listed alongside other selectable adults', async () => {
+    const f = fixture((path) =>
+        path === '/instance'
+            ? info
+            : path.endsWith('/unlock')
+              ? { unlocked: true }
+              : household
+    );
+    try {
+        const client = new ServerLibrary(url, 'synthetic-token', instance);
+        const signal = new AbortController().signal;
+        assert.deepEqual(await client.listProfiles(signal), household);
+        assert.deepEqual(await client.selectProfile(id, '1234', signal), adult);
+    } finally {
+        f.restore();
+    }
+});
+
+test('protected Default uses the same unlock contract, and rejects wrong PIN', async () => {
+    for (const correct of [false, true]) {
+        const f = fixture((path) =>
+            path === '/instance'
+                ? info
+                : path === '/profiles'
+                  ? household
+                  : correct
+                    ? { unlocked: true }
+                    : Response.json({ code: 'wrong_pin' }, { status: 403 })
+        );
+        try {
+            const client = new ServerLibrary(url, 'synthetic-token', instance);
+            const signal = new AbortController().signal;
+            await assert.rejects(
+                client.selectProfile('default', '', signal),
+                /Enter the profile PIN/
+            );
+            assert.equal(
+                f.requests.filter((r) => r.path.endsWith('/unlock')).length,
+                0
+            );
+            const selection = client.selectProfile('default', '1234', signal);
+            if (correct) assert.deepEqual(await selection, locked);
+            else await assert.rejects(selection);
+            const unlock = f.requests.filter((r) => r.path.endsWith('/unlock'));
+            assert.equal(unlock.length, 1);
+            assert.equal(unlock[0].path, '/profiles/default/unlock');
+            assert.equal(unlock[0].init.method, 'POST');
+            assert.deepEqual(JSON.parse(String(unlock[0].init.body)), {
+                pin: '1234',
+            });
+        } finally {
+            f.restore();
+        }
+    }
+});
+
+test('protected Default selection fails after cancellation or changed revision', async () => {
+    for (const cancel of [false, true]) {
+        const abort = new AbortController();
+        let listed = 0;
+        const f = fixture((path) => {
+            if (path === '/instance') return info;
+            if (path === '/profiles')
+                return ++listed === 2
+                    ? { ...household, revision: 2 }
+                    : household;
+            if (cancel) abort.abort();
+            return { unlocked: true };
+        });
+        try {
+            const client = new ServerLibrary(url, 'synthetic-token', instance);
+            await assert.rejects(
+                client.selectProfile('default', '1234', abort.signal),
+                cancel ? /cancelled/ : /changed/
+            );
+            assert.equal(
+                f.requests.filter((r) => r.path === '/profiles/default/unlock')
+                    .length,
+                1
+            );
+            assert.equal(listed, cancel ? 1 : 2);
+        } finally {
+            f.restore();
+        }
+    }
+});
+
+test('Default cannot be a kids profile, regardless of its PIN', async () => {
+    for (const hasPin of [false, true]) {
+        const f = fixture((path) =>
+            path === '/instance'
+                ? info
+                : {
+                      ...list,
+                      profiles: [
+                          { ...defaultProfile, kids: true, hasPin },
+                          adult,
+                      ],
+                  }
+        );
+        try {
+            const client = new ServerLibrary(url, 'synthetic-token', instance);
+            await assert.rejects(
+                client.listProfiles(new AbortController().signal),
+                /Invalid server profile list/
+            );
+            assert.equal(f.requests.length, 2);
+        } finally {
+            f.restore();
+        }
+    }
+});
