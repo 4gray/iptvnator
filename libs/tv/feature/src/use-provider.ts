@@ -1,3 +1,4 @@
+import { restoreFocus } from '@iptvnator/tv/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogFingerprint,
@@ -58,6 +59,7 @@ export function useProvider(
     }>();
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
+    const pending = useRef<AbortController>();
     const callbacks = useRef(options);
     callbacks.current = options;
     const active = data.sources.find((s) => s.id === data.activeId);
@@ -105,6 +107,7 @@ export function useProvider(
             return;
         }
         const abort = new AbortController();
+        pending.current = abort;
         const snapshot = { ...active };
         const client = createProvider(
             snapshot,
@@ -164,10 +167,12 @@ export function useProvider(
                 }
             })
             .finally(() => {
+                if (pending.current === abort) pending.current = undefined;
                 if (!abort.signal.aborted) setBusy(false);
             });
         return () => {
             abort.abort();
+            if (pending.current === abort) pending.current = undefined;
             client.dispose();
         };
     }, [
@@ -179,6 +184,19 @@ export function useProvider(
         retry,
     ]);
     return {
+        cancel: () => {
+            const attempt = pending.current;
+            if (!attempt || attempt.signal.aborted) return false;
+            pending.current = undefined;
+            attempt.abort();
+            provider.current?.dispose();
+            setBusy(false);
+            callbacks.current.report(
+                'Connection cancelled. Retry when ready.',
+                false
+            );
+            return true;
+        },
         provider,
         ready: status === 'ready' ? retry + 1 : 0,
         providerFailed: status === 'failed',
@@ -186,4 +204,22 @@ export function useProvider(
         connectionKey,
         enabled,
     };
+}
+
+/** Cancel pending setup without trapping Back on a page. Only Home consumes it. */
+export function cancelConnectionOnBack(
+    backend: { cancelPending: () => boolean },
+    connection: Pick<ReturnType<typeof useProvider>, 'cancel'>,
+    view: string,
+    fullscreen: boolean
+) {
+    if (
+        !fullscreen &&
+        (backend.cancelPending() || connection.cancel()) &&
+        view === 'home'
+    ) {
+        restoreFocus('nav:home');
+        return true;
+    }
+    return false;
 }

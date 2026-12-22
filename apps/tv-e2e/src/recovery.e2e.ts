@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { workspaceRoot } from '@nx/devkit';
 import {
     fillTvField,
     addSource,
@@ -127,7 +128,24 @@ test('confirmed VOD position survives reload and resumes on the same title', asy
         .toBeGreaterThan(1);
     await page.getByLabel('Playback position').fill('8');
     await page.getByRole('button', { name: 'Pause', exact: false }).click();
-    await page.keyboard.press('Escape');
+    await page.screenshot({
+        path: `${workspaceRoot}/dist/tv-verification/back-controls-visible.png`,
+    });
+    await page.keyboard.down('Escape');
+    await expect(page.locator('.player-controls')).toHaveClass(/dormant/);
+    await expect(page.locator('.native-player.fullscreen')).toBeVisible();
+    await page.screenshot({
+        path: `${workspaceRoot}/dist/tv-verification/back-controls-hidden.png`,
+    });
+    await page.keyboard.down('Escape');
+    await expect(page.locator('.native-player.fullscreen')).toBeVisible();
+    await page.keyboard.up('Escape');
+    await page.keyboard.down('Escape');
+    await expect(page.locator('.native-player.fullscreen')).toHaveCount(0);
+    await expect(page.locator('[data-focus="detail-play"]')).toBeFocused();
+    await page.keyboard.down('Escape');
+    await expect(page.locator('.detail-hero')).toBeVisible();
+    await page.keyboard.up('Escape');
     await page.reload();
     await expect(
         page.getByRole('heading', { name: 'Continue watching' })
@@ -140,7 +158,12 @@ test('confirmed VOD position survives reload and resumes on the same title', asy
                 .evaluate((v) => (v as HTMLVideoElement).currentTime)
         )
         .toBeGreaterThan(7);
+    await page.getByLabel('Playback position').focus();
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Escape');
+    await expect(page.locator('.player-controls')).toHaveClass(/dormant/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.native-player.fullscreen')).toHaveCount(0);
     await nav(page, 'Settings');
     await page.getByRole('button', { name: 'Test direct access' }).click();
     await expect(page.locator('.probe [role=status]')).toContainText(
@@ -227,6 +250,117 @@ test('Back cancels a pending playback resolution before it can publish fullscree
         await expect(page.locator('.poster-card')).not.toHaveCount(0);
         await expect(page.locator('.fullscreen')).toHaveCount(0);
         await expect(page.locator('video[src], video source')).toHaveCount(0);
+    } finally {
+        release();
+    }
+});
+
+for (const screen of ['Home', 'Movies']) {
+    test(`Back cancels a pending source connection from ${screen} without trapping navigation`, async ({
+        page,
+    }) => {
+        await start(page);
+        await addSource(page, 'xtream');
+        let requested = false;
+        let release!: () => void;
+        const held = new Promise<void>((resolve) => (release = resolve));
+        await page.route(`${backend}/provider-targets`, async (route) => {
+            requested = true;
+            await held;
+            await route.continue().catch(() => undefined);
+        });
+        try {
+            await nav(page, 'Sources');
+            await page
+                .getByRole('button', { name: 'Edit', exact: true })
+                .click();
+            await page
+                .getByRole('button', { name: 'Save and connect' })
+                .click();
+            await expect.poll(() => requested).toBe(true);
+            await expect(page.locator('.loading')).toContainText(
+                'Connecting to your source'
+            );
+            if (screen === 'Movies') {
+                await page
+                    .getByRole('navigation')
+                    .getByRole('button', { name: 'Movies' })
+                    .click();
+                await expect(
+                    page.getByRole('heading', { name: 'Movies', exact: true })
+                ).toBeVisible();
+            }
+            await page.keyboard.press('Escape');
+            await expect(page.getByRole('alert')).toContainText(
+                'Connection cancelled'
+            );
+            await expect(page.locator('.loading')).toBeHidden();
+            await expect(
+                page.locator('[data-focus="nav:home"]')
+            ).toHaveAttribute('aria-current', 'page');
+            release();
+            await page.unroute(`${backend}/provider-targets`);
+            await page
+                .getByRole('button', { name: 'Retry connection' })
+                .click();
+            await expect(page.locator('.loading')).toBeHidden();
+            await expect(page.getByRole('alert')).toHaveCount(0);
+            await nav(page, 'Settings');
+            await page.getByRole('tab', { name: /^Diagnostics/ }).click();
+            await expect(page.getByRole('tabpanel')).toContainText(
+                'Connection cancelled'
+            );
+        } finally {
+            release();
+        }
+    });
+}
+
+test('Back cancels a pending backend setup and never publishes a late successful connection', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    let requested = false;
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    let settled!: () => void;
+    const done = new Promise<void>((resolve) => (settled = resolve));
+    await page.route(`${backend}/tv/connection/check`, async (route) => {
+        requested = true;
+        try {
+            const response = await route.fetch();
+            await hold;
+            await route.fulfill({ response });
+        } catch {
+            // Cancelled browser request.
+        } finally {
+            settled();
+        }
+    });
+    try {
+        await nav(page, 'Sources');
+        await page.getByRole('button', { name: 'Check and connect' }).click();
+        await expect.poll(() => requested).toBe(true);
+        await expect(page.locator('.connection-status')).toContainText(
+            'Checking backend'
+        );
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-focus="nav:home"]')).toHaveAttribute(
+            'aria-current',
+            'page'
+        );
+        release();
+        await done;
+        await page.unroute(`${backend}/tv/connection/check`);
+        await nav(page, 'Sources');
+        await expect(page.locator('.connection-status')).toContainText(
+            'Connection cancelled'
+        );
+        await page.getByRole('button', { name: 'Check and connect' }).click();
+        await expect(page.locator('.connection-status')).toContainText(
+            'Connected'
+        );
     } finally {
         release();
     }

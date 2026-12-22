@@ -1286,6 +1286,22 @@ most 120 entries, separated by media type and language, with the existing TTLs.
 Changing key/language or disabling enrichment replaces the cache. No key or API
 response is logged. The settings section includes the official logo and attribution.
 
+## Remote Back and connection ownership
+
+Dialogs, channel and programme overlays, and the Up next card retain their
+existing Back priority. With no modal open, Back dismisses visible fullscreen
+controls without stopping the video; a distinct subsequent Back leaves
+fullscreen and restores the playback origin. A held Back acts once even across
+view changes; arrow repeats and typing Backspace retain their normal behavior. Controls
+explicitly dismissed by Back remain hidden across pause state changes until
+deliberate input.
+
+Outside fullscreen, Back cancels an in-flight source connection or explicit
+backend setup/discovery. From Home it cancels without exiting the app; from
+other views it continues normal route navigation. Cancelled source attempts
+cannot publish a late ready or failed state and offer manual Retry connection.
+Periodic backend health checks are not treated as explicit setup.
+
 ## Horizontal navigation
 
 Home rails, combined credits, provider-version choices and programme dates use

@@ -119,7 +119,8 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     const element = video.current;
     const controls = usePlayerControls(
         tv.fullscreen,
-        !!overlay.panel || (element?.paused ?? true)
+        !!overlay.panel || (element?.paused ?? true),
+        !!tv.error || !!tv.progressSaveNotice.message
     );
     const openSources = () => {
         homeActions.leave();

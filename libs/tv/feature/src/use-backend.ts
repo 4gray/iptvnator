@@ -20,6 +20,7 @@ export function useBackend(
     const [searching, setSearching] = useState(false);
     const [found, setFound] = useState<BackendInfo[]>([]);
     const lane = useRef(new LatestRequest());
+    const manualRequest = useRef<AbortController>();
     const initialized = useRef(false);
     const latest = useRef({ data, update });
     latest.current = { data, update };
@@ -41,6 +42,7 @@ export function useBackend(
     }
     async function connect(value = url, secret = token, persist = true) {
         const job = lane.current.start();
+        manualRequest.current = persist ? job : undefined;
         setSearching(false);
         setConnected(false);
         setStatus('Checking backend…');
@@ -68,10 +70,14 @@ export function useBackend(
                         : 'Backend is unavailable.'
                 );
             return false;
+        } finally {
+            if (manualRequest.current === job)
+                manualRequest.current = undefined;
         }
     }
     async function find() {
         const job = lane.current.start();
+        manualRequest.current = job;
         setSearching(true);
         setConnected(false);
         setFound([]);
@@ -87,6 +93,7 @@ export function useBackend(
             }
         });
         if (!lane.current.owns(job)) return;
+        manualRequest.current = undefined;
         setSearching(false);
         if (matches.length === 1 && matches[0].auth === 'none') {
             setUrl(matches[0].url);
@@ -101,8 +108,16 @@ export function useBackend(
     }
     function cancel() {
         lane.current.cancel();
+        manualRequest.current = undefined;
         setSearching(false);
-        setStatus('Search cancelled. Enter an address or search again.');
+        setStatus('Connection cancelled. Enter an address or search again.');
+    }
+    /** Back cancels setup or discovery, never the periodic health check. */
+    function cancelPending() {
+        const job = manualRequest.current;
+        if (!job || !lane.current.owns(job)) return false;
+        cancel();
+        return true;
     }
     /** Sources then connect from this TV; the server stays available to reconnect. */
     async function forget() {
@@ -143,6 +158,8 @@ export function useBackend(
             if (
                 document.hidden ||
                 searching ||
+                (manualRequest.current &&
+                    lane.current.owns(manualRequest.current)) ||
                 url !== data.backend ||
                 token !== data.backendToken
             )
@@ -163,6 +180,7 @@ export function useBackend(
         connect,
         find,
         cancel,
+        cancelPending,
         forget,
         connected:
             connected && url === data.backend && token === data.backendToken,

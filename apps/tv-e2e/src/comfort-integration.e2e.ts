@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { UserData } from '@iptvnator/tv/util';
 import {
+    backFromPlayback,
     addSource,
     backend,
     chooseTv,
@@ -46,6 +47,7 @@ async function drawerChannel(page: Page, index: number) {
         .poll(async () => (await saved(page)).history[0]?.item.id)
         .toBe(id);
     await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
     return id;
 }
 
@@ -213,7 +215,7 @@ test('TV daily comfort VOD resume ended Next and Live Previous share one player 
         .toBeGreaterThan(0.1);
     await page.getByLabel('Playback position').fill('8');
     await page.getByRole('button', { name: 'Pause', exact: false }).click();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(primary).toContainText('Resume');
     await primary.click();
     await expect
@@ -246,7 +248,7 @@ test('TV daily comfort VOD resume ended Next and Live Previous share one player 
         .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
         .toBeGreaterThan(0.1);
     await page.getByRole('button', { name: 'Pause', exact: false }).click();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Home');
     await expect(page.locator('.resume-card')).toHaveCount(1);
     const favorites = (await saved(page)).favorites.map((item) => item.id);
@@ -263,7 +265,7 @@ test('TV daily comfort VOD resume ended Next and Live Previous share one player 
             (node) => node === document.querySelector('video')
         )
     ).toBe(true);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Home');
     const recents = page.getByRole('region', {
         name: 'Recent channels',

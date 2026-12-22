@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { addSource, backend, nav, start } from './helpers';
+import { backFromPlayback, addSource, backend, nav, start } from './helpers';
 import { playLive, prepareLiveMedia } from './live-media';
 
 const guide = (page: Page) =>
@@ -117,7 +117,7 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
         );
         await page.keyboard.press('Escape');
         await expect(page.locator('[data-focus="player-grid"]')).toBeFocused();
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(page.locator('.native-player.preview')).toBeVisible();
         await expect(
             page.locator('[data-focus="live-grid-guide"]')
@@ -271,7 +271,7 @@ test('grid keeps a distant opening channel pinned when lazy pages later contain 
     );
     await addSource(page, 'm3u');
     const video = await playLive(page);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="live-fullscreen"]')).toBeFocused();
     await page.locator('.channel').first().focus();
     for (let index = 0; index < 75; index++) {

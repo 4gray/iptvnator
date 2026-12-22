@@ -112,7 +112,7 @@ test('home features the title in focus, with remote focus, details and resume', 
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="hero-resume"]')).toBeFocused();
     await expect(heading).toHaveText(titles[1]);
     await page.reload();
@@ -369,16 +369,19 @@ for (const action of ['exit', 'play'] as const) {
             } else await page.locator('[data-focus="hero"]').click();
             await expect.poll(() => held).toBe(2);
             if (action === 'exit') {
-                await page.keyboard.press('Escape');
+                await backFromPlayback(page);
                 await expect(page.locator('[data-focus="hero"]')).toBeEnabled();
             } else {
                 await page.locator('[data-focus="hero-resume"]').click();
                 await expect(page.locator('.player-controls')).toBeVisible();
             }
             release();
-            // Fullscreen also owns a canceled/restarted next-episode sequence lookup.
+            // The first Back only hides the controls; the active fullscreen
+            // sequence lookup may start before the distinct exit Back. The
+            // initial Home lookup, explicit details, fullscreen sequence and
+            // returning Home sequence are the four eligible owners.
             await expect.poll(() => released).toBeGreaterThanOrEqual(2);
-            expect(held).toBeLessThanOrEqual(3);
+            expect(held).toBeLessThanOrEqual(action === 'exit' ? 4 : 3);
             await expect
                 .poll(() =>
                     page.evaluate(

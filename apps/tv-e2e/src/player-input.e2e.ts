@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addSource, nav, start } from './helpers';
+import { backFromPlayback, addSource, nav, start } from './helpers';
 import { playLive } from './live-media';
 
 test('Space pauses fullscreen while remote OK and preview buttons keep their actions', async ({
@@ -18,7 +18,7 @@ test('Space pauses fullscreen while remote OK and preview buttons keep their act
     await toggle.focus();
     await page.keyboard.press('Enter');
     await expect(video).toHaveJSProperty('paused', false);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.native-player.preview')).toBeVisible();
     await expect(page.locator('[data-focus="live-fullscreen"]')).toBeFocused();
     await page.keyboard.press('Space');
@@ -34,6 +34,7 @@ test('a channel dialog button owns Space without pausing the stream', async ({
     const video = await playLive(page);
     await page.locator('[data-focus="player-channels"]').click();
     const drawer = page.getByRole('dialog', { name: 'Channel browser' });
+    await expect(drawer.locator('.channel.is-playing')).toBeFocused();
     const close = drawer.locator('[data-focus="channels-close"]');
     await close.focus();
     await expect(close).toBeFocused();

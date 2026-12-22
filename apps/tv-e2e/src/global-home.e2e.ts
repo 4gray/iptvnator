@@ -163,7 +163,7 @@ test('Home combines sources and resumes the selected movie with its own provider
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(cardA).toBeFocused();
     expect(
         Math.abs(
@@ -336,7 +336,7 @@ test('a newer Home resume supersedes a delayed source activation', async ({
                     .evaluate((v: HTMLVideoElement) => v.currentTime)
             )
             .toBeGreaterThan(7);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(resume(page, sourceB)).toBeFocused();
         await expect(page.locator('.error')).toBeHidden();
     } finally {
@@ -613,7 +613,7 @@ test('cross-source playback retry restores the complete Home origin', async ({
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(resume(page, sourceA)).toBeFocused();
     expect(
         Math.abs(
@@ -694,7 +694,7 @@ test('a ready-source resume waits behind an earlier source save', async ({
                     .evaluate((v: HTMLVideoElement) => v.currentTime)
             )
             .toBeGreaterThan(7);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(resume(page, sourceB)).toBeFocused();
         await expect(page.locator('.error')).toBeHidden();
     } finally {
@@ -835,7 +835,7 @@ for (const action of ['resume', 'Back', 'another title'] as const)
                             .evaluate((v: HTMLVideoElement) => v.currentTime)
                     )
                     .toBeGreaterThan(7);
-                await page.keyboard.press('Escape');
+                await backFromPlayback(page);
                 await expect(resume(page, sourceB)).toBeFocused();
             } else {
                 await expect(
