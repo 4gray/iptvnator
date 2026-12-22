@@ -779,11 +779,11 @@ once the switch succeeds, cancelling its route,
 catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the
-selected scope. Named shared favorites and read-only server viewing progress are optional per
-profile. Remote activity uploads, recently viewed history sync and kids'
-parental enforcement remain separate work.
+selected scope. Named shared favorites and server viewing progress are optional
+per profile. Recently viewed history sync and kids' parental enforcement remain
+separate work.
 
-## Optional server viewing progress (read-only)
+## Optional server viewing progress
 
 Library & sync offers "Read from server" for linked Xtream sources. Consent is
 specific to the selected verified adult profile, normalized library URL and
@@ -792,7 +792,7 @@ cannot enable this mode. The TV verifies the live library instance, provider
 account and independently tracked activity source incarnation; every named page
 has the exact scope, and malformed or foreign address/state, cursor loops,
 replacement and cancellation are rejected. The Default list keeps its
-historical unscoped route. No activity request may upload data.
+historical unscoped route. Read from server never uploads activity.
 
 The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
@@ -801,9 +801,27 @@ locally persisted positions or recently viewed history. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. Disabling,
 changing the library or profile, or a failed refresh removes the remote
-projection; local data remains available. Receiving Stalker/M3U activity,
-durable outbound begin/checkpoint/watch synchronization and remote recently
-viewed history are not part of this read-only mode.
+projection; local data remains available.
+
+"Share with server" is a separate explicit opt-in. It uses the existing shared
+activity client, local mutation barrier, session begin/checkpoint generation
+and ordering, coalescing, idempotency receipts, leases and conflict resolution.
+A confirmed native playback creates one session; each accepted local checkpoint
+also commits its shared intent before the profile checkpoint barrier allows
+retirement. Network delivery is secondary to both durable saves. A previously
+verified exact Xtream source incarnation remains usable for offline enqueue;
+without one, playback stays local and the TV reports that limitation. The
+global activity device identity is independent of favorites. Each outbox uses
+a separate IndexedDB namespace bound to canonical URL, server instance, exact
+personal scope and write-consent generation; previous opt-out queues cannot
+become active under new consent. No local archive is implicitly uploaded.
+Switching profiles revokes the old transport and releases delivery leases;
+returning to the same verified profile/consent retries its durable queue.
+Mark watched and explicit Reset progress use the upstream operations; Mark
+unwatched remains local because the upstream protocol cannot unset watched
+while preserving resume. Conflict choices concern the server copy and do not
+erase the locally saved positions/history. Receiving or writing activity for
+Stalker/M3U and remote recently viewed history remain separate work.
 
 ## Optional shared favorites
 

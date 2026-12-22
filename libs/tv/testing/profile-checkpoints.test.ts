@@ -252,3 +252,37 @@ test('actual native player final-save notice retries the original named checkpoi
         Object.assign(globalThis, globals);
     }
 });
+
+test('a failed durable shared checkpoint keeps the old owner even after local progress is saved', async (t) => {
+    server(t);
+    const { repo, storage, library } = await setup(t);
+    const playback = checkpointRuntime(repo);
+    await playback.runtime.activate(aId, '1234', signal());
+    const owner = repo.owner;
+    const captured = playback.runtime.capture().playback;
+    let fail = true;
+    let committed = 0;
+    const queue = async () => {
+        if (fail) throw new Error('Synthetic activity store quota');
+        committed++;
+    };
+    await assert.rejects(captured.save(checkpoint, queue));
+    assert.equal(
+        (await storage.readProfileState(library, a)).positions[
+            checkpoint.item.id
+        ].seconds,
+        35
+    );
+    await assert.rejects(
+        playback.runtime.activate(bId, '', signal()),
+        /progress could not be saved/i
+    );
+    assert.equal(repo.owner, owner);
+    assert.equal(committed, 0);
+    fail = false;
+    await playback.runtime.activate(bId, '', signal());
+    assert.equal(committed, 1);
+    assert.equal(repo.activeProfile?.id, bId);
+    await assert.rejects(captured.save(checkpoint, queue));
+    assert.equal(committed, 1);
+});

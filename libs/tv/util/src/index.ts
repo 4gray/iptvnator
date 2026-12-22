@@ -181,6 +181,13 @@ export interface ActivityReadConsent {
     instanceId: string;
     scope: string;
     generation: string;
+    /** Absent identifies the prior read-only consent; writes are independently explicit. */
+    mode?: 'write';
+    contexts?: {
+        localId: string;
+        sourceId: string;
+        sourceIncarnation: string;
+    }[];
 }
 /** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
 export interface SharedFavoriteEntry {
@@ -209,6 +216,7 @@ export interface UserData {
     /** Verified source contexts keyed by server playlist id. */
     sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
     activityReadConsent?: ActivityReadConsent;
+    activityDeviceId?: string;
     history: Progress[];
     positions: Record<string, Progress>;
     catalogSort: CatalogSortPreferences;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
     activityReadEnabled,
+    serverActivityMode,
     createActivityReadConsent,
     favoritePersonalScope,
     projectServerActivity,
@@ -12,6 +13,8 @@ import {
 } from '@iptvnator/tv/data-access';
 import { LatestRequest, type UserData } from '@iptvnator/tv/util';
 import type { useUserData } from './user-data';
+import { useActivityWriter } from './use-activity-writer';
+import { createRandomId } from '@iptvnator/shared/interfaces';
 
 function client(data: UserData) {
     const library = data.library!;
@@ -32,14 +35,13 @@ export function useServerActivity(
     user: ReturnType<typeof useUserData>,
     playing: boolean
 ) {
+    const outgoing = useActivityWriter(user);
     const [snapshot, setSnapshot] = useState<ActivitySnapshot>();
     const latestSnapshot = useRef<ActivitySnapshot>();
     const [busy, setBusy] = useState(false);
-    const [setting, setSetting] = useState(false);
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
     const lane = useRef(new LatestRequest());
-    const consentLane = useRef(new LatestRequest());
     const latest = useRef({ playing, user });
     latest.current = { playing, user };
     const current = () => user.repo.current!.data;
@@ -68,12 +70,16 @@ export function useServerActivity(
         setStatus('Reading server progress');
         setError('');
         try {
-            const result = await receiveActivity(
-                started,
-                current,
-                owns,
-                job.signal
-            );
+            const result = outgoing.writer
+                ? await outgoing.writer.refresh().then((results) => ({
+                      results,
+                      failed:
+                          results.length !==
+                          started.sources.filter(
+                              (s) => s.libraryId && s.provider === 'xtream'
+                          ).length,
+                  }))
+                : await receiveActivity(started, current, owns, job.signal);
             if (!result || !owns()) return;
             const { failed, results } = result;
             replace({ started, sources: results });
@@ -100,59 +106,14 @@ export function useServerActivity(
         }
     }
 
-    async function setEnabled(enabled: boolean) {
-        if (!user.ownsView()) return;
-        const started = current();
-        const job = consentLane.current.start();
-        const cancel = () => job.abort();
-        user.viewSignal.addEventListener('abort', cancel);
-        const owns = () =>
-            user.ownsView() &&
-            consentLane.current.owns(job) &&
-            sameLibrary(current(), started);
-        setSetting(true);
-        setError('');
-        try {
-            if (
-                enabled &&
-                (!started.library ||
-                    !(await client(started).supportsActivity(job.signal)))
-            ) {
-                if (owns())
-                    setError(
-                        'This library does not support server viewing progress.'
-                    );
-                return;
-            }
-            if (!owns()) return;
-            lane.current.cancel();
-            setBusy(false);
-            replace(undefined);
-            setStatus(
-                enabled
-                    ? 'Reading server progress'
-                    : 'Viewing progress stays on this TV.'
-            );
-            await user.update((data) =>
-                owns()
-                    ? {
-                          ...data,
-                          activityReadConsent: enabled
-                              ? createActivityReadConsent(data)
-                              : undefined,
-                      }
-                    : data
-            );
-        } catch {
-            if (owns())
-                setError(
-                    'Viewing progress settings could not be saved or the library is unavailable.'
-                );
-        } finally {
-            user.viewSignal.removeEventListener('abort', cancel);
-            if (consentLane.current.owns(job)) setSetting(false);
-        }
-    }
+    const { setting, setMode } = useActivityConsent(
+        user,
+        lane.current,
+        replace,
+        setBusy,
+        setStatus,
+        setError
+    );
 
     const enabled = activityReadEnabled(user.data);
     useActivityRefresh(user, enabled, playing, lane.current, setBusy, refresh);
@@ -168,7 +129,10 @@ export function useServerActivity(
         setting,
         status,
         error,
-        setEnabled,
+        setMode,
+        mode: serverActivityMode(user.data),
+        outgoing,
+        playback: outgoing.playback,
         refresh,
     };
 }
@@ -244,4 +208,89 @@ function useActivityRefresh(
         user.data.sources,
         playing,
     ]);
+}
+
+function useActivityConsent(
+    user: ReturnType<typeof useUserData>,
+    lane: LatestRequest,
+    replace: (value?: ActivitySnapshot) => void,
+    setBusy: (busy: boolean) => void,
+    setStatus: (value: string) => void,
+    setError: (value: string) => void
+) {
+    const [setting, setSetting] = useState(false);
+    const consentLane = useRef(new LatestRequest());
+    const current = () => user.repo.current!.data;
+    async function setMode(mode: 'local' | 'server' | 'write') {
+        const enabled = mode !== 'local';
+        if (!user.ownsView()) return;
+        const started = current();
+        if (serverActivityMode(started) === mode) return;
+        const job = consentLane.current.start();
+        const cancel = () => job.abort();
+        user.viewSignal.addEventListener('abort', cancel);
+        const owns = () =>
+            user.ownsView() &&
+            consentLane.current.owns(job) &&
+            sameLibrary(current(), started);
+        setSetting(true);
+        setError('');
+        try {
+            if (
+                enabled &&
+                (!started.library ||
+                    !(await client(started).supportsActivity(job.signal)))
+            ) {
+                if (owns())
+                    setError(
+                        'This library does not support server viewing progress.'
+                    );
+                return;
+            }
+            if (!owns()) return;
+            lane.cancel();
+            setBusy(false);
+            replace(undefined);
+            setStatus(
+                enabled
+                    ? 'Reading server progress'
+                    : 'Viewing progress stays on this TV.'
+            );
+            if (mode === 'write' && !started.activityDeviceId) {
+                await user.update((data) =>
+                    owns()
+                        ? {
+                              ...data,
+                              activityDeviceId:
+                                  data.activityDeviceId || createRandomId(),
+                          }
+                        : data
+                );
+            }
+            if (!owns()) return;
+            await user.update((data) =>
+                owns()
+                    ? {
+                          ...data,
+                          activityReadConsent: enabled
+                              ? createActivityReadConsent(
+                                    data,
+                                    mode === 'write'
+                                )
+                              : undefined,
+                      }
+                    : data
+            );
+        } catch {
+            if (owns())
+                setError(
+                    'Viewing progress settings could not be saved or the library is unavailable.'
+                );
+        } finally {
+            user.viewSignal.removeEventListener('abort', cancel);
+            if (consentLane.current.owns(job)) setSetting(false);
+        }
+    }
+
+    return { setting, setMode };
 }

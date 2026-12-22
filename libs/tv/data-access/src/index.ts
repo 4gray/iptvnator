@@ -96,3 +96,7 @@ export type { PlayerSaveScope } from './player-save-scope';
 
 export * from './server-activity';
 export * from './activity-projection';
+
+export * from './tv-activity-writer';
+export * from './tv-activity-position';
+export * from './tv-activity-store';

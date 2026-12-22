@@ -22,7 +22,10 @@ export interface ActivitySnapshot {
     started: UserData;
     sources: { source: Source; entries: ActivityEntry[] }[];
 }
-export function createActivityReadConsent(data: UserData): ActivityReadConsent {
+export function createActivityReadConsent(
+    data: UserData,
+    write = false
+): ActivityReadConsent {
     if (!data.library) throw new Error('Connect the server library first.');
     assertActivityToken(data.library.instanceId);
     return {
@@ -30,6 +33,7 @@ export function createActivityReadConsent(data: UserData): ActivityReadConsent {
         instanceId: data.library.instanceId,
         scope: userDataScope(data),
         generation: createRandomId(),
+        ...(write ? { mode: 'write' as const } : {}),
     };
 }
 export function activityReadEnabled(data: UserData) {
@@ -48,6 +52,38 @@ export function activityReadEnabled(data: UserData) {
     } catch {
         return false;
     }
+}
+export function activityWriteEnabled(data: UserData) {
+    if (
+        !activityReadEnabled(data) ||
+        data.activityReadConsent?.mode !== 'write'
+    )
+        return false;
+    try {
+        assertActivityToken(data.activityDeviceId!);
+        const contexts = data.activityReadConsent.contexts;
+        if (contexts !== undefined) {
+            if (!Array.isArray(contexts) || contexts.length > 1000)
+                return false;
+            for (const context of contexts) {
+                assertActivityToken(context.localId);
+                assertActivityToken(context.sourceId);
+                assertActivityToken(context.sourceIncarnation);
+            }
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+export function serverActivityMode(
+    data: UserData
+): 'local' | 'server' | 'write' {
+    return activityWriteEnabled(data)
+        ? 'write'
+        : activityReadEnabled(data)
+          ? 'server'
+          : 'local';
 }
 export function sameActivityView(current: UserData, started: UserData) {
     return (
@@ -151,13 +187,8 @@ function mediaForActivity(
         fallbackParent
     );
 }
-function localWins(
-    local: Progress | undefined,
-    started: Progress | undefined,
-    remoteTime: number
-) {
-    if (!local) return false;
-    if (
+function changedSince(local: Progress, started?: Progress) {
+    return (
         local !== started &&
         (local.updated !== started?.updated ||
             local.revision !== started?.revision ||
@@ -166,8 +197,15 @@ function localWins(
             local.seconds !== started?.seconds ||
             local.watched !== started?.watched ||
             local.reset !== started?.reset)
-    )
-        return true;
+    );
+}
+function localWins(
+    local: Progress | undefined,
+    started: Progress | undefined,
+    remoteTime: number
+) {
+    if (!local) return false;
+    if (changedSince(local, started)) return true;
     if (
         local.activityLocalModifiedAt === undefined &&
         (local.revision ?? 0) > 0 &&

@@ -184,9 +184,14 @@ function validateState(
                 !objectRecord(consent) ||
                 Object.keys(consent).some(
                     (key) =>
-                        !['url', 'instanceId', 'scope', 'generation'].includes(
-                            key
-                        )
+                        ![
+                            'url',
+                            'instanceId',
+                            'scope',
+                            'generation',
+                            'mode',
+                            'contexts',
+                        ].includes(key)
                 ) ||
                 JSON.stringify([
                     'profile-personal-state',
@@ -197,6 +202,36 @@ function validateState(
             )
                 throw invalid();
             assertActivityToken(consent.generation);
+            if (consent.mode !== undefined && consent.mode !== 'write')
+                throw invalid();
+            if (consent.contexts !== undefined) {
+                if (
+                    consent.mode !== 'write' ||
+                    !Array.isArray(consent.contexts) ||
+                    consent.contexts.length > 1000
+                )
+                    throw invalid();
+                const seen = new Set<string>();
+                for (const entry of consent.contexts) {
+                    if (
+                        !objectRecord(entry) ||
+                        Object.keys(entry).some(
+                            (key) =>
+                                ![
+                                    'localId',
+                                    'sourceId',
+                                    'sourceIncarnation',
+                                ].includes(key)
+                        )
+                    )
+                        throw invalid();
+                    assertActivityToken(entry.localId);
+                    assertActivityToken(entry.sourceId);
+                    assertActivityToken(entry.sourceIncarnation);
+                    if (seen.has(entry.sourceId)) throw invalid();
+                    seen.add(entry.sourceId);
+                }
+            }
         }
         checkShared(state, binding);
     } catch {

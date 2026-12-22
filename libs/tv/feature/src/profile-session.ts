@@ -36,8 +36,8 @@ function createView(runtime: ProfileRuntime, key: number) {
             owns() ? capture.update(change) : stale(),
         playback: {
             owns,
-            save: (progress: Parameters<typeof capture.playback.save>[0]) =>
-                owns() ? capture.playback.save(progress) : stale(),
+            save: (...args: Parameters<typeof capture.playback.save>) =>
+                owns() ? capture.playback.save(...args) : stale(),
         },
     };
 }
@@ -201,7 +201,6 @@ export function useProfileSession() {
         },
     });
     const named = repo.current.isNamedProfile;
-    const profileName = viewerName(repo.current, profiles);
     return {
         data,
         repo,
@@ -217,7 +216,7 @@ export function useProfileSession() {
         listing,
         listFailed,
         named,
-        profileName,
+        profileName: viewerName(repo.current, profiles),
         canChoose: knownEnabled || named,
         openPicker: () => {
             setPickerOpen(true);
