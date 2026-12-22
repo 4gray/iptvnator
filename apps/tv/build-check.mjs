@@ -28,5 +28,11 @@ export function verifyTvBundle(base) {
         code,
         /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
     );
+    // Vite inlines the stylesheet; the look-behind skips quoted JS colours.
+    assert.doesNotMatch(
+        code,
+        /(?<!["'`])#(?:[\da-f]{8}|[\da-f]{4})(?=[\s,;)}])/i,
+        'TV styles contain #rrggbbaa colours, which Chromium 53 cannot parse'
+    );
     return Buffer.byteLength(code);
 }
