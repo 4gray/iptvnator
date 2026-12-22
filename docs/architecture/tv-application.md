@@ -719,6 +719,14 @@ record fails closed rather than replacing it. Foreign favorite addresses or
 outbox generations cannot be committed. Writes recover from quota aborts using
 the existing list-eviction policy, never clearing profile data to make space.
 
+When a playback checkpoint still encounters a quota refusal, the TV may commit
+a compact per-profile IndexedDB journal rather than rewriting the full record.
+It coalesces the latest revisions by item, verifies the current source account,
+and is bounded to 512 KiB per profile. A normal successful save folds and removes
+the journal in the same transaction; a failed journal write is never considered
+saved or queued for server delivery. Full user data and credentials are never
+copied into alternate localStorage recovery snapshots.
+
 This storage layer does not select or activate profiles. Existing clients still
 read only the historical Default record, and cannot confuse named records with
 it. Callers must use a verified adult server choice and enforce selection
@@ -880,6 +888,13 @@ is no silent fallback. An explicitly configured backend still wins. Playback
 media URLs remain handled by the selected TV player, not proxied by the new
 mode. The original local list cache and direct/device provider paths remain
 usable after an explicit switch back.
+
+Saved Favorites and History covers without artwork can request exact provider
+IDs from the verified stored Xtream catalogue in sequential bounded batches.
+Only the selected TV view owns the temporary cover projection; source changes,
+profile changes and consent changes discard it. No personal record or provider
+credential is published or persisted by this lookup. Older servers and direct
+browsing retain their existing cover fallback.
 
 ## Optional shared favorites
 

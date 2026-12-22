@@ -122,6 +122,9 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                     '?q=x&q=y',
                     '?url=https://provider.invalid',
                     '?refresh=true',
+                    '?ids=%5B%5D',
+                    '?ids=%5B1%5D',
+                    '?ids=%5B%22x%22,%22x%22%5D',
                     '?category=' + 'a'.repeat(129),
                 ])
                     expect((await request(url, instance, query)).status).toBe(
@@ -176,6 +179,18 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                 expect(first.items[1].stream_icon).toBe(
                     'https://art.invalid/poster.png'
                 );
+                const exact = await page(
+                    url,
+                    instance,
+                    '?ids=' +
+                        encodeURIComponent(JSON.stringify(['1', '42'])) +
+                        '&sort=provider'
+                );
+                expect(exact.lookup).toBe(true);
+                expect(exact.items.map((row) => row.stream_id)).toEqual([
+                    1, 42,
+                ]);
+                expect(exact.items[0].stream_icon).toBeUndefined();
                 const search = await page(url, instance, '?q=cafe+sur');
                 expect(search.total).toBe(1);
                 expect(search.items[0].stream_id).toBe(1);

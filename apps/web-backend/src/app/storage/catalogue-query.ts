@@ -54,6 +54,7 @@ export function catalogueQuery(
                     'q',
                     'category',
                     'refresh',
+                    'ids',
                 ].includes(key)
         )
     )
@@ -67,7 +68,31 @@ export function catalogueQuery(
         !['0', '1'].includes(refresh)
     )
         throw invalid();
+    let ids: string[] | undefined;
+    if (input.ids !== undefined) {
+        try {
+            const parsed: unknown = JSON.parse(scalar(input, 'ids', '', 6000));
+            if (
+                !Array.isArray(parsed) ||
+                !parsed.length ||
+                parsed.length > XTREAM_CATALOGUE_PAGE_SIZE ||
+                parsed.some(
+                    (id) =>
+                        typeof id !== 'string' ||
+                        !id.length ||
+                        id.length > 128 ||
+                        /[\u0000-\u001f\u007f]/.test(id)
+                ) ||
+                new Set(parsed).size !== parsed.length
+            )
+                throw invalid();
+            ids = parsed;
+        } catch {
+            throw invalid();
+        }
+    }
     return {
+        ...(ids ? { ids } : {}),
         kind: kind as XtreamCatalogueQuery['kind'],
         sort: sort as XtreamCatalogueQuery['sort'],
         page: number(input, 'page', 0, 0, 1000000),
