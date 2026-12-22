@@ -305,7 +305,7 @@ test('startup picker verifies PIN, isolates favorite/history titles, and returns
     await expect(
         page
             .getByRole('region', { name: 'Shared favorites' })
-            .getByText('This TV only')
+            .getByText('This TV only', { exact: true })
     ).toBeVisible();
     expect(stats.favoriteCalls()).toBe(0);
     await page.reload();
