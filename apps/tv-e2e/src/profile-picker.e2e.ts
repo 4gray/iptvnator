@@ -353,6 +353,127 @@ async function savedNamed(
     );
 }
 
+test('Back owns a pending picker selection after the focused control is disabled', async ({
+    page,
+}) => {
+    await seed(page);
+    let dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Household/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Default private title').first()).toBeVisible();
+    await page
+        .getByRole('button', { name: /Switch profile: Household/ })
+        .click();
+    dialog = await picker(page);
+
+    let held = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(server + '/v1/profiles/*/unlock', async (route) => {
+        held = true;
+        await gate;
+        try {
+            await route.fulfill({ json: { unlocked: true } });
+        } catch {
+            // Cancellation may already have closed the request.
+        }
+    });
+    try {
+        await dialog.getByRole('button', { name: /Robin/ }).click();
+        const pin = dialog.getByLabel('Profile PIN');
+        await fillTvField(pin, '12345');
+        await page.keyboard.press('Backspace');
+        await expect(pin).toHaveValue('1234');
+        const unlock = dialog.getByRole('button', { name: 'Unlock profile' });
+        await unlock.focus();
+        await page.keyboard.press('Enter');
+        await expect.poll(() => held).toBe(true);
+        await expect(unlock).toBeDisabled();
+        const close = dialog.getByRole('button', { name: 'Close' });
+        // Chromium drops focus when a focused button becomes disabled. The
+        // pending picker must offer an enabled, remote-accessible cancel target.
+        const closeFocused = await close.evaluate(
+            (element) => element === document.activeElement
+        );
+        // Also cover a native blur while the modal stays open.
+        await close.evaluate((element: HTMLButtonElement) => element.blur());
+        await expect(page.locator('body')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        expect(closeFocused).toBe(true);
+        release();
+        await expect(
+            page.getByText('Default private title').first()
+        ).toBeVisible();
+        await expect(page.getByText('Robin private title')).toHaveCount(0);
+        await page
+            .getByRole('button', { name: /Switch profile: Household/ })
+            .click();
+        dialog = await picker(page);
+        await dialog.getByRole('button', { name: /Robin/ }).click();
+        await expect(dialog.getByLabel('Profile PIN')).toHaveValue('');
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+    } finally {
+        release();
+    }
+});
+
+test('Back cancels a pending unprotected profile card without navigating the current view', async ({
+    page,
+}) => {
+    await seed(page);
+    let dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Household/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    // Explicit switching refreshes the list. Hold only selection verification,
+    // after the refreshed picker is visible, rather than discovery itself.
+    await Promise.all([
+        page.waitForResponse(
+            (response) => response.url() === server + '/v1/profiles'
+        ),
+        page.getByRole('button', { name: /Switch profile: Household/ }).click(),
+    ]);
+    dialog = await picker(page);
+    const taylor = dialog.getByRole('button', { name: /Taylor/ });
+    await expect(taylor).toBeEnabled();
+    let held = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(server + '/v1/profiles', async (route) => {
+        held = true;
+        await gate;
+        try {
+            await route.fallback();
+        } catch {
+            // Cancelled selection.
+        }
+    });
+    try {
+        await taylor.focus();
+        await page.keyboard.press('Enter');
+        await expect.poll(() => held).toBe(true);
+        await expect(taylor).toBeDisabled();
+        await expect(
+            dialog.getByRole('button', { name: 'Close' })
+        ).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        release();
+        await expect(
+            page.getByText('Default private title').first()
+        ).toBeVisible();
+        await expect(page.getByText('Taylor private title')).toHaveCount(0);
+        await expect(
+            page.getByRole('button', { name: /Switch profile: Household/ })
+        ).toBeFocused();
+    } finally {
+        release();
+    }
+});
+
 test('cancelled PIN clears on reopening and switching profiles stops confirmed preview playback', async ({
     page,
 }) => {

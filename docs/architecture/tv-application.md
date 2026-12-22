@@ -765,7 +765,9 @@ keeps the existing verified owner rather than returning to Default.
 
 Each profile card uses the verified server model and existing modal remote
 controls. The Default choice also goes through verified selection and any
-required PIN; there is no shortcut around it. Closing a PIN prompt aborts the
+required PIN; there is no shortcut around it. While selecting, focus moves to
+the enabled Close button; the picker owns Back even if focus leaves its panel.
+Closing a PIN prompt aborts the
 selection and clears the PIN, and closing the startup picker returns to the
 neutral choose-profile screen. Profile unlock and selection are in memory only.
 An approved switch stops native playback and commits its final checkpoint in the
