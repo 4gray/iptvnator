@@ -2,6 +2,7 @@ import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
+import { ServerHistorySettings } from './server-history-settings';
 import { ServerActivitySettings } from './server-activity-settings';
 
 export function LibrarySettings({ tv }: { tv: TvModel }) {
@@ -174,6 +175,7 @@ function LibrarySharingSettings({ tv }: { tv: TvModel }) {
         <>
             <SharedFavorites tv={tv} />
             <ServerActivitySettings tv={tv} />
+            <ServerHistorySettings tv={tv} />
         </>
     );
 }

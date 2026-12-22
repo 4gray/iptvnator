@@ -1,4 +1,5 @@
 import { useFavoritesSync } from './use-favorites-sync';
+import { useServerHistory } from './use-server-history';
 import { useServerActivity } from './use-server-activity';
 import type { useUserData } from './user-data';
 import { resumeSeconds } from '@iptvnator/tv/util';
@@ -9,9 +10,11 @@ export function useTvSharing(
 ) {
     const favoritesSync = useFavoritesSync(user, playing);
     const activitySync = useServerActivity(user, playing);
+    const historySync = useServerHistory(user, playing);
     return {
         favoritesSync,
         activitySync,
+        historySync,
         data: activitySync.data,
         resume: (id: string) =>
             resumeSeconds(

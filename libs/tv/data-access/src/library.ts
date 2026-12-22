@@ -1,3 +1,4 @@
+import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
@@ -231,6 +232,33 @@ export class ServerLibrary {
         return (
             Array.isArray(info.capabilities) &&
             info.capabilities.includes(ACTIVITY_SYNC_CAPABILITY)
+        );
+    }
+
+    async supportsHistory(signal: AbortSignal) {
+        this.requireProfileRequest(signal);
+        const info = await this.inspect(signal);
+        this.requireProfileRequest(signal);
+        return (
+            Array.isArray(info.capabilities) &&
+            info.capabilities.includes(HISTORY_SYNC_CAPABILITY)
+        );
+    }
+    historyContext(sourceId: string, signal: AbortSignal) {
+        return this.profileRequest(
+            '/favorites/sources/' + encodeURIComponent(sourceId),
+            signal
+        );
+    }
+    historyState(sourceId: string, scope: PersonalScope, signal: AbortSignal) {
+        const verified = parsePersonalScope(scope);
+        const query =
+            verified === DEFAULT_PERSONAL_SCOPE
+                ? ''
+                : '?scope=' + encodeURIComponent(verified);
+        return this.profileRequest(
+            '/history/sources/' + encodeURIComponent(sourceId) + query,
+            signal
         );
     }
 
