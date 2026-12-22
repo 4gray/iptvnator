@@ -1,0 +1,159 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { TvDialog, restoreFocus } from '@iptvnator/tv/ui';
+import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
+import type { ProfileSession } from './profile-session';
+
+export function ProfilePicker({ session }: { session: ProfileSession }) {
+    const [choice, setChoice] = useState<ServerProfile>();
+    const [pin, setPin] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const controller = useRef<AbortController>();
+    const field = useRef<HTMLInputElement>(null);
+    useEffect(() => () => controller.current?.abort(), []);
+    useLayoutEffect(() => {
+        if (choice) field.current?.focus();
+    }, [choice]);
+    useLayoutEffect(() => {
+        if (!choice && session.profiles && !session.listing)
+            restoreFocus(`profile:${session.profiles.profiles[0]?.id}`);
+    }, [session.profiles, session.listing, choice]);
+    function close() {
+        controller.current?.abort();
+        setPin('');
+        session.closePicker();
+    }
+    async function confirm(profile: ServerProfile, value: string) {
+        if (busy || profile.kids) return;
+        const abort = new AbortController();
+        controller.current?.abort();
+        controller.current = abort;
+        setBusy(true);
+        setError('');
+        try {
+            await session.select(profile.id, value, abort.signal);
+        } catch {
+            if (!abort.signal.aborted)
+                setError(
+                    'Could not open this profile. Check the PIN or server, then try again.'
+                );
+        } finally {
+            if (!abort.signal.aborted) {
+                setPin('');
+                setBusy(false);
+            }
+        }
+    }
+    function choose(profile: ServerProfile) {
+        if (busy || profile.kids) return;
+        setError('');
+        setPin('');
+        if (profile.hasPin) setChoice(profile);
+        else void confirm(profile, '');
+    }
+    return (
+        <TvDialog
+            title="Who's watching?"
+            close={close}
+            className="profile-picker"
+        >
+            {session.listing && <p role="status">Checking server profiles.</p>}
+            {choice ? (
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        void confirm(choice, pin);
+                    }}
+                >
+                    <p>Unlock {choice.name}.</p>
+                    <label>
+                        Profile PIN
+                        <input
+                            ref={field}
+                            data-focus="profile:pin"
+                            type="password"
+                            inputMode="numeric"
+                            maxLength={8}
+                            value={pin}
+                            onInput={(event) =>
+                                setPin(event.currentTarget.value)
+                            }
+                            disabled={busy}
+                        />
+                    </label>
+                    <div class="filters">
+                        <button
+                            disabled={busy || !/^[0-9]{4,8}$/.test(pin)}
+                            type="submit"
+                        >
+                            Unlock profile
+                        </button>
+                        <button
+                            disabled={busy}
+                            type="button"
+                            onClick={() => {
+                                setChoice(undefined);
+                                setPin('');
+                                setError('');
+                            }}
+                        >
+                            Choose another profile
+                        </button>
+                    </div>
+                </form>
+            ) : (
+                <>
+                    {session.profiles ? (
+                        <div class="profile-cards">
+                            {session.profiles.profiles.map((profile, index) => (
+                                <button
+                                    key={profile.id}
+                                    class="profile-card"
+                                    data-focus={`profile:${profile.id}`}
+                                    data-dialog-initial={
+                                        index === 0 ? '' : undefined
+                                    }
+                                    disabled={busy || profile.kids}
+                                    onClick={() => choose(profile)}
+                                >
+                                    <span
+                                        class="profile-avatar"
+                                        style={{
+                                            backgroundColor: profile.colour,
+                                        }}
+                                        aria-hidden="true"
+                                    >
+                                        {profile.emoji ||
+                                            profile.name.slice(0, 1)}
+                                    </span>
+                                    <span>{profile.name}</span>
+                                    {profile.kids ? (
+                                        <small>Not available on this TV</small>
+                                    ) : profile.hasPin ? (
+                                        <small>PIN required</small>
+                                    ) : null}
+                                </button>
+                            ))}
+                        </div>
+                    ) : !session.listing ? (
+                        <p role="status">Server profiles are unavailable.</p>
+                    ) : null}
+                    <p class="muted">
+                        Viewing history and favorites stay separate on this TV.
+                        Shared favorites for named profiles are not available
+                        yet.
+                    </p>
+                </>
+            )}
+            {busy && <p role="status">Opening profile.</p>}
+            {error && <p role="alert">{error}</p>}
+            <div class="filters">
+                {session.listFailed && (
+                    <button disabled={busy} onClick={session.refreshProfiles}>
+                        Retry server profiles
+                    </button>
+                )}
+            </div>
+        </TvDialog>
+    );
+}

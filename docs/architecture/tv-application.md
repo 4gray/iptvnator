@@ -745,14 +745,28 @@ edits until their atomic runtime routing exists. A global-only change keeps
 Default personal state unchanged. Returning to Default is explicit and does
 not overwrite named records.
 
-This runtime adapter is tested independently; it is not yet called by the
-TV's existing hooks or settings. The next step is to wire the coordinator into
-the actual UI hooks, cancel and clear all view-owned asynchronous actions and
-capture the owner at every playback and personal edit. Only then can a picker
-expose local-only named sessions safely. Remote named favorites, activity and
-history need their existing shared scope carried on each request before any
-shared opt-in is made available for them. Kids remain unsupported.
+A keyed TV profile session now owns the existing view hooks while the durable
+repository and library stay mounted. After saved data loads, the TV makes a
+bounded profile discovery request only when a library is connected. A server
+that explicitly supports and enables profiles opens the adult profile picker
+before any personal view is mounted. Older, disabled or unreachable servers
+continue with the ordinary Default view. A known enabled household can open the
+picker from the navigation rail; an unavailable list during an explicit switch
+keeps the existing verified owner rather than returning to Default.
 
+Each profile card uses the verified server model and existing modal remote
+controls. The Default choice also goes through verified selection and any
+required PIN; there is no shortcut around it. Closing a PIN prompt aborts the
+selection and clears the PIN, and closing the startup picker returns to the
+neutral choose-profile screen. Profile unlock and selection are in memory only.
+An approved switch stops native playback and queues its final checkpoint in the
+old scope before aborting its view. The old view unmounts, cancelling its route,
+catalogue, source and favorite actions; callbacks use the view's captured
+generation and signal. The same library and source settings remain available in
+the freshly mounted view. Local favorites/history/resume edits target only the
+selected scope. Named shared-favorites settings remain explicitly unavailable and
+their retained outbox is neither shown nor delivered; scoped remote sync and
+kids' parental enforcement remain separate work.
 ## Optional shared favorites
 
 Library settings can opt into the existing `favorites-v1` API for the server’s

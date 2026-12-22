@@ -1,0 +1,401 @@
+import { test, expect, type Page } from '@playwright/test';
+import { tvOrigins } from '../ports';
+import { prepareLiveMedia } from './live-media';
+import { nav, start, xtream, backend, fillTvField } from './helpers';
+import {
+    identity,
+    initialData,
+    type Media,
+    type ProfilePersonalState,
+    type Progress,
+    type Source,
+} from '@iptvnator/tv/util';
+import {
+    profileScope,
+    type ServerProfile,
+} from '@iptvnator/shared/interfaces/profiles';
+
+const server = tvOrigins.library;
+const instanceId = 'synthetic-profile-library';
+const token = 'synthetic-tv-profile-token';
+const aId = '11111111-2222-4333-8444-555555555555';
+const bId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const childId = 'cccccccc-dddd-4eee-8fff-000000000000';
+const household: ServerProfile = {
+    id: 'default',
+    scope: 'shared',
+    name: 'Household',
+    colour: '#536782',
+    kids: false,
+    hasPin: false,
+    sortOrder: 0,
+};
+const a: ServerProfile = {
+    ...household,
+    id: aId,
+    scope: profileScope(aId),
+    name: 'Robin',
+    colour: '#567d65',
+    emoji: '⭐',
+    hasPin: true,
+    sortOrder: 1,
+};
+const b: ServerProfile = {
+    ...household,
+    id: bId,
+    scope: profileScope(bId),
+    name: 'Taylor',
+    colour: '#8562a5',
+    sortOrder: 2,
+};
+const child: ServerProfile = {
+    ...household,
+    id: childId,
+    scope: profileScope(childId),
+    name: 'Kids',
+    kids: true,
+    sortOrder: 3,
+};
+const source: Source = {
+    id: 'synthetic-tv-source',
+    name: 'Demo source',
+    provider: 'xtream',
+    url: xtream,
+    username: 'user1',
+    password: 'pass1',
+};
+const item = (title: string): Media => ({
+    id: identity(source, 'movie', '101'),
+    sourceId: source.id,
+    providerId: '101',
+    kind: 'movie',
+    title,
+    raw: {},
+});
+const progress = (title: string, seconds: number): Progress => ({
+    item: item(title),
+    seconds,
+    duration: 100,
+    updated: Date.now(),
+});
+const state = (title: string, seconds: number): ProfilePersonalState => ({
+    favorites: [item(title)],
+    favoriteScope: 'all',
+    favoritesMode: 'local',
+    favoritesConsent: '',
+    sharedFavorites: {},
+    sharedFavoriteContexts: {},
+    history: [progress(title, seconds)],
+    positions: { [item(title).id]: progress(title, seconds) },
+});
+const key = (profile: ServerProfile) =>
+    JSON.stringify([
+        'profile-personal-state',
+        server,
+        instanceId,
+        profile.scope,
+    ]);
+
+async function seed(page: Page, supported = true) {
+    await start(page);
+    let profileReads = 0;
+    let favoriteCalls = 0;
+    let unlockCalls = 0;
+    await page.route(server + '/v1/instance', (route) =>
+        route.fulfill({
+            json: {
+                service: 'iptvnator',
+                apiVersion: 1,
+                storage: 'server',
+                instanceId,
+                auth: 'token',
+                capabilities: supported ? ['profiles-v1'] : [],
+            },
+        })
+    );
+    await page.route(server + '/v1/profiles', async (route) => {
+        profileReads++;
+        expect(route.request().headers().authorization).toBe('Bearer ' + token);
+        expect(route.request().headers()['x-iptvnator-instance-id']).toBe(
+            instanceId
+        );
+        await route.fulfill({
+            json: {
+                enabled: true,
+                revision: 1,
+                profiles: [household, a, b, child],
+            },
+        });
+    });
+    await page.route(server + '/v1/profiles/*/unlock', async (route) => {
+        unlockCalls++;
+        expect(route.request().headers().authorization).toBe('Bearer ' + token);
+        const { pin } = route.request().postDataJSON();
+        await route.fulfill(
+            pin === '1234'
+                ? { json: { unlocked: true } }
+                : { status: 403, json: { code: 'wrong_pin' } }
+        );
+    });
+    await page.route(server + '/v1/playlists?view=meta', (route) =>
+        route.fulfill({ json: [] })
+    );
+    await page.route(server + '/v1/favorites/**', (route) => {
+        favoriteCalls++;
+        return route.fulfill({
+            status: 403,
+            body: 'unexpected profile favorite request',
+        });
+    });
+    const defaults = {
+        ...initialData(),
+        ...state('Default private title', 33),
+        sources: [source],
+        activeId: source.id,
+        backend,
+        library: { url: server, token, instanceId, lastSync: 1, originals: {} },
+    };
+    await page.evaluate(
+        async ({ defaults, records }) => {
+            await new Promise<void>((resolve, reject) => {
+                const req = indexedDB.open('iptvnator-tv-user-data', 1);
+                req.onupgradeneeded = () =>
+                    req.result.createObjectStore('state');
+                req.onerror = () => reject(req.error);
+                req.onsuccess = () => {
+                    const db = req.result;
+                    const tx = db.transaction('state', 'readwrite');
+                    const store = tx.objectStore('state');
+                    store.put({ version: 1, data: defaults }, 'user');
+                    for (const entry of records)
+                        store.put(
+                            {
+                                version: 1,
+                                binding: entry.key,
+                                data: entry.data,
+                            },
+                            entry.key
+                        );
+                    tx.oncomplete = () => {
+                        db.close();
+                        resolve();
+                    };
+                    tx.onabort = () => reject(tx.error);
+                };
+            });
+        },
+        {
+            defaults,
+            records: [
+                { key: key(a), data: state('Robin private title', 12) },
+                { key: key(b), data: state('Taylor private title', 56) },
+            ],
+        }
+    );
+    await page.reload();
+    return {
+        profileReads: () => profileReads,
+        favoriteCalls: () => favoriteCalls,
+        unlockCalls: () => unlockCalls,
+    };
+}
+
+async function picker(page: Page) {
+    const dialog = page.getByRole('dialog', { name: "Who's watching?" });
+    await expect(dialog).toBeVisible();
+    return dialog;
+}
+
+test('startup picker verifies PIN, isolates favorite/history titles, and returns to picker on reload', async ({
+    page,
+}, testInfo) => {
+    const stats = await seed(page);
+    let dialog = await picker(page);
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: /Kids/ })).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath('profile-picker.png') });
+    await dialog.getByRole('button', { name: /Robin/ }).click();
+    const pin = dialog.getByLabel('Profile PIN');
+    await fillTvField(pin, '9999');
+    await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await fillTvField(pin, '1234');
+    await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Robin private title').first()).toBeVisible();
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+    await expect(page.getByText('Taylor private title')).toHaveCount(0);
+    await nav(page, 'History');
+    await expect(page.getByText('Robin private title').first()).toBeVisible();
+    await page.locator('.resume-card').first().click();
+    await page.getByRole('button', { name: 'Mark as watched' }).click();
+    await expect
+        .poll(
+            async () =>
+                (await savedNamed(page, a)).positions[
+                    item('Robin private title').id
+                ]?.watched
+        )
+        .toBe(true);
+    await page.getByRole('button', { name: /Switch profile: Robin/ }).click();
+    dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Taylor/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Taylor private title').first()).toBeVisible();
+    expect(
+        (await savedNamed(page, b)).positions[item('Taylor private title').id]
+    ).toMatchObject({ seconds: 56 });
+    await expect(page.getByText('Robin private title')).toHaveCount(0);
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await expect(
+        page.getByText(
+            /Shared favorites are not available for named TV profiles/
+        )
+    ).toBeVisible();
+    expect(stats.favoriteCalls()).toBe(0);
+    await page.reload();
+    await picker(page);
+    expect(stats.profileReads()).toBeGreaterThan(0);
+    expect(stats.unlockCalls()).toBe(2);
+});
+
+test('legacy server without profile capability starts Default normally', async ({
+    page,
+}) => {
+    const stats = await seed(page, false);
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Default private title').first()).toBeVisible();
+    await expect(
+        page.getByRole('dialog', { name: "Who's watching?" })
+    ).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: /Switch profile/ })
+    ).toHaveCount(0);
+    expect(stats.profileReads()).toBe(0);
+});
+
+async function savedNamed(
+    page: Page,
+    profile: ServerProfile
+): Promise<ProfilePersonalState> {
+    return page.evaluate(
+        (binding) =>
+            new Promise((resolve, reject) => {
+                const request = indexedDB.open('iptvnator-tv-user-data', 1);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction('state');
+                    const row = tx.objectStore('state').get(binding);
+                    tx.oncomplete = () => {
+                        db.close();
+                        resolve(row.result?.data);
+                    };
+                    tx.onabort = () => reject(tx.error);
+                };
+            }),
+        key(profile)
+    );
+}
+
+test('cancelled PIN clears on reopening and switching profiles stops confirmed preview playback', async ({
+    page,
+}) => {
+    const stats = await seed(page);
+    let dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Robin/ }).click();
+    await fillTvField(dialog.getByLabel('Profile PIN'), '12');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: 'Choose profile' }).click();
+    dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Robin/ }).click();
+    await expect(dialog.getByLabel('Profile PIN')).toHaveValue('');
+    await fillTvField(dialog.getByLabel('Profile PIN'), '1234');
+    await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+    await expect(dialog).toHaveCount(0);
+    const video = await prepareLiveMedia(page);
+    await page.locator('.channel').first().click();
+    await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.1);
+    await page.getByRole('button', { name: /Switch profile: Robin/ }).click();
+    dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Taylor/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('video[src],video source')).toHaveCount(0);
+    await nav(page, 'History');
+    await expect(page.getByText('Taylor private title').first()).toBeVisible();
+    const previous = await savedNamed(page, a);
+    expect(previous.history.some((p) => p.item.kind === 'live')).toBeTruthy();
+    expect(
+        (await savedNamed(page, b)).history.some((p) => p.item.kind === 'live')
+    ).toBe(false);
+    expect(stats.favoriteCalls()).toBe(0);
+});
+
+test('retiring a profile aborts a pending playback resolution before another profile can play it', async ({
+    page,
+}) => {
+    await seed(page);
+    const dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Robin/ }).click();
+    await fillTvField(dialog.getByLabel('Profile PIN'), '1234');
+    await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+    await expect(dialog).toHaveCount(0);
+    let held = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((done) => {
+        release = done;
+    });
+    await page.route('**/xtream?**', async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') !==
+            'get_vod_info'
+        )
+            return route.fallback();
+        held++;
+        await gate;
+        try {
+            await route.fallback();
+        } catch {
+            /* retired view */
+        }
+    });
+    try {
+        await nav(page, 'History');
+        await page.locator('.resume-card').first().click();
+        await page
+            .getByRole('dialog')
+            .getByRole('button', { name: 'Resume', exact: true })
+            .click();
+        await expect.poll(() => held).toBeGreaterThan(0);
+        await page
+            .getByRole('button', { name: /Switch profile: Robin/ })
+            .click();
+        await (
+            await picker(page)
+        )
+            .getByRole('button', { name: /Taylor/ })
+            .click();
+        await expect(
+            page.getByRole('dialog', { name: "Who's watching?" })
+        ).toHaveCount(0);
+        release();
+        await expect(page.locator('video[src],video source')).toHaveCount(0);
+        await nav(page, 'History');
+        await expect(
+            page.getByText('Taylor private title').first()
+        ).toBeVisible();
+        expect(
+            (await savedNamed(page, b)).positions[
+                item('Taylor private title').id
+            ]?.seconds
+        ).toBe(56);
+    } finally {
+        release();
+    }
+});

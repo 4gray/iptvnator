@@ -1,4 +1,4 @@
-import { createSourceSwitcher } from './source-selection';
+import { createSourceSaver, createSourceSwitcher } from './source-selection';
 import { useNotice, connectionNotice } from './use-notice';
 import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
@@ -8,18 +8,18 @@ import { firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
 import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
 import { useUserData } from './user-data';
+import type { ProfileSession } from './profile-session';
+import { createStartOver } from './profile-view-actions';
 import { useContent } from './use-content';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cancelConnectionOnBack, useProvider } from './use-provider';
 import { useSourceNavigation } from './use-source-navigation';
-import {
-    LatestRequest,
-    Media,
-    Source,
-    resumeSeconds,
-} from '@iptvnator/tv/util';
+import { LatestRequest, Media, resumeSeconds } from '@iptvnator/tv/util';
 import { focusKey, platformBack, restoreFocus } from '@iptvnator/tv/ui';
-export function useTv(video: { current: HTMLVideoElement | null }) {
+export function useTv(
+    video: { current: HTMLVideoElement | null },
+    session: ProfileSession
+) {
     const [route, setRoute] = useState(firstRoute);
     const { error, errorRetry, errorRetryLabel, setError, clearError } =
         useNotice();
@@ -36,13 +36,19 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     const [replayRequest, setReplayRequest] = useState<AbortSignal>();
     const [, tick] = useState(0);
     const playback = useRef(new LatestRequest());
+    useCancelForView(playback.current, session.view.abort.signal);
     const failedResolution = useRef<FailedPlayback>();
-    const { stack, visit } = useRouteHistory(route, setRoute);
+    const { stack, visit } = useRouteHistory(
+        route,
+        setRoute,
+        session.view.owns
+    );
     const playerOrigin = usePlaybackOrigin();
     const playingCategory = useRef('');
     const pendingFocus = useRef('');
     const pendingScroll = useRef<number>();
     const user = useUserData(
+        session,
         video,
         (message) => setError(message, retryPlayback, 'Retry playback'),
         () => tick((t) => t + 1),
@@ -116,6 +122,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         setFullscreen(false);
     }
     function navigate(view: View) {
+        if (!user.ownsView()) return;
         if (view === 'live' && playing?.kind === 'live') cancelPlayback();
         else stop();
         stack.current = [];
@@ -133,6 +140,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         restoreFocus(`nav:${view}`, '', 0);
     }
     function open(item: Media, origin?: NavigationOrigin) {
+        if (!user.ownsView()) return;
         if (item.sourceId !== data.activeId) return;
         cancelPlayback();
         if (item.kind === 'live') {
@@ -147,6 +155,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         setSelected(item);
     }
     function openPerson(person: { tmdbId: number; name: string }) {
+        if (!user.ownsView()) return;
         cancelPlayback();
         if (
             !data.activeId ||
@@ -163,6 +172,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             'person-back'
         );
     }
+    const canPlay = (item: Media, signal?: AbortSignal) =>
+        user.ownsView() &&
+        !!ready &&
+        item.sourceId === data.activeId &&
+        !signal?.aborted;
     async function play(
         item: Media,
         category = route.category,
@@ -171,8 +185,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         retryResolution?: { retry: () => void; label?: string },
         forceRestart = false
     ) {
-        if (!ready || item.sourceId !== data.activeId || signal?.aborted)
-            return false;
+        if (!canPlay(item, signal)) return false;
         const originAtStart =
             typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
         cancelPlayback();
@@ -216,7 +229,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             const position = resumeSeconds(
                 repo.current!.data.positions[item.id]
             );
-            await player.current!.play(item, resolved, position, revision);
+            await player.current!.play(
+                item,
+                resolved,
+                position,
+                revision,
+                user.playback
+            );
             return lane.owns(job);
         } catch {
             if (lane.owns(job)) {
@@ -253,32 +272,16 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
                 true
             );
     }
-    async function startOver(
-        item: Media,
-        origin = fullscreen ? playerOrigin.current : playerOrigin.capture()
-    ) {
-        const lane = playback.current;
-        const job = lane.start();
-        setReplayRequest(job.signal);
-        try {
-            await user.saveWatch(item, 'reset');
-            return lane.owns(job) && (await play(item, route.category, origin));
-        } catch {
-            if (lane.owns(job))
-                setError(
-                    'Viewing status was not saved. Free TV storage and retry.',
-                    () => {
-                        if (lane.owns(job)) void startOver(item, origin);
-                    },
-                    'Retry start over'
-                );
-            return false;
-        } finally {
-            setReplayRequest((current) =>
-                current === job.signal ? undefined : current
-            );
-        }
-    }
+    const startOver = createStartOver({
+        owns: user.ownsView,
+        lane: playback.current,
+        origin: () =>
+            fullscreen ? playerOrigin.current : playerOrigin.capture(),
+        save: (item) => user.saveWatch(item, 'reset'),
+        play: (item, origin) => play(item, route.category, origin),
+        setPending: setReplayRequest,
+        setError,
+    });
     function back() {
         if (cancelConnectionOnBack(backend, connection, route.view, fullscreen))
             return;
@@ -325,32 +328,17 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         clearError,
         setError,
     });
-    async function saveSource(source: Source, address: string) {
-        try {
-            // An empty server address saves the source for this TV's own connection.
-            if (
-                !(await (address ? backend.connect(address) : backend.forget()))
-            )
-                return;
-            await update((d) => ({
-                ...d,
-                sources: [
-                    ...d.sources.filter((s) => s.id !== source.id),
-                    source,
-                ],
-                activeId: source.id,
-            }));
+    const saveSource = createSourceSaver({
+        owns: user.ownsView,
+        backend,
+        update,
+        setError,
+        finished: () => {
             setRetry((n) => n + 1);
             clearError('Retry saving source');
             navigate('home');
-        } catch {
-            setError(
-                'Source was not saved. Free TV storage and retry.',
-                () => void saveSource(source, address),
-                'Retry saving source'
-            );
-        }
-    }
+        },
+    });
     return {
         ...user,
         library,
@@ -396,5 +384,16 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         switchSource,
         playbackRequest: playback.current.signal,
     };
+}
+/** Cancel pending stream resolution as soon as the session retires, before unmount. */
+function useCancelForView(lane: LatestRequest, signal: AbortSignal) {
+    useEffect(() => {
+        const cancel = () => lane.cancel();
+        signal.addEventListener('abort', cancel);
+        return () => {
+            cancel();
+            signal.removeEventListener('abort', cancel);
+        };
+    }, []);
 }
 export type TvModel = ReturnType<typeof useTv>;

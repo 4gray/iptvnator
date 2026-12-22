@@ -1033,7 +1033,7 @@
             "Function 'TvApp'": [33]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [242]
+            "Function 'TvApp'": [229]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1126,7 +1126,7 @@
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
-            "Function 'useFavoritesSync'": [355]
+            "Function 'useFavoritesSync'": [350]
         }
     },
     "libs/tv/feature/src/use-grid-navigation.ts": {
@@ -1160,7 +1160,7 @@
             "Async function 'play'": [32]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [373]
+            "Function 'useTv'": [365]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
