@@ -34,6 +34,8 @@ export class ArtPlayerVideoSession {
 
     private readonly handleNativePlaybackError = (): void => {
         const { player, sourceUrl } = this.config;
+        // A failed seek never ticks; recovery resumes from its target.
+        if (player.video.seeking) this.handleTimeUpdate();
         this.config.emitPlaybackIssue(
             classifyNativePlaybackIssue(
                 player.video.error,

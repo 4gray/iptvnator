@@ -802,6 +802,11 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         }
     }
 
+    startOver(): void {
+        this.legacyInteractions.revealControls();
+        void this.controller.seekTo(0);
+    }
+
     /** Legacy dock only; the shared controls call the adapter themselves. */
     jumpToLiveEdge(): void {
         this.legacyInteractions.revealControls();

@@ -157,6 +157,12 @@ export class PlaybackRecoverySession {
         return true;
     }
 
+    /** The next application starts at zero instead of the resume point. */
+    startOver(): void {
+        this.resumePosition.set(0);
+        this.resumeSettled = false;
+    }
+
     settle(binding: PlaybackBinding): void {
         if (this.accepts(binding)) {
             this.switchPendingState.set(false);
