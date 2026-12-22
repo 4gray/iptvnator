@@ -2,6 +2,7 @@ import {
     initialData,
     LatestRequest,
     type UserData,
+    type Progress,
     type LibrarySettings,
     type ProfilePersonalState,
 } from '@iptvnator/tv/util';
@@ -13,6 +14,7 @@ import { ServerLibrary } from './library';
 import type { UserDataStorage } from './storage';
 import { markUserDataOwner } from './profile-runtime-owner';
 import { favoriteContextKey } from './favorites-scope';
+import { applyCheckpoint, checkpointFingerprint } from './playback-journal';
 
 type Storage = Pick<UserDataStorage, 'read' | 'write'> &
     Partial<Pick<UserDataStorage, 'readProfileState' | 'updateProfileState'>>;
@@ -44,6 +46,18 @@ function local(
         history: data.history,
         positions: data.positions,
     };
+}
+function mergePersonalChanges(
+    state: ProfilePersonalState,
+    before: ProfilePersonalState,
+    viewing: ProfilePersonalState
+): ProfilePersonalState {
+    const next = { ...state };
+    for (const key of Object.keys(viewing) as (keyof ProfilePersonalState)[]) {
+        if (viewing[key] !== before[key])
+            Object.assign(next, { [key]: viewing[key] });
+    }
+    return next;
 }
 const personalKeys = new Set(Object.keys(personal(initialData())));
 function sameConnection(
@@ -215,7 +229,11 @@ export class UserDataRepository {
         });
     }
     /** Callbacks capture owner before starting async work; old timers/retries fail closed. */
-    update(change: (data: UserData) => UserData, owner = this.owner) {
+    update(
+        change: (data: UserData) => UserData,
+        owner = this.owner,
+        progress?: Progress
+    ) {
         if (!this.loaded)
             return Promise.reject(
                 new Error('Load saved TV data before making changes.')
@@ -223,16 +241,28 @@ export class UserDataRepository {
         return this.enqueue(async () => {
             if (!this.owns(owner)) throw stale();
             const next = change(this.data);
+            if (next === this.data) return;
+            const source =
+                progress &&
+                this.data.sources.find((s) => s.id === progress.item.sourceId);
+            const checkpoint =
+                progress && source
+                    ? { progress, fingerprint: checkpointFingerprint(source) }
+                    : undefined;
             if (!this.named) {
-                await this.storage.write(next);
-                this.defaultData = next;
+                this.defaultData =
+                    (await this.storage.write(next, checkpoint)) ?? next;
             } else {
-                await this.updateNamed(next, this.named);
+                await this.updateNamed(next, this.named, checkpoint);
             }
             this.publish();
         });
     }
-    private async updateNamed(next: UserData, named: NamedSession) {
+    private async updateNamed(
+        next: UserData,
+        named: NamedSession,
+        checkpoint?: { progress: Progress; fingerprint: string }
+    ) {
         const before = this.data;
         const library = this.defaultData.library;
         if (!library || !sameConnection(library, next.library))
@@ -263,12 +293,19 @@ export class UserDataRepository {
             named.state = await this.storage.updateProfileState(
                 library,
                 named.profile,
-                (state) => ({ ...state, ...viewing })
+                (state) =>
+                    checkpoint
+                        ? applyCheckpoint(state, checkpoint.progress)
+                        : mergePersonalChanges(
+                              state,
+                              personal(before),
+                              viewing
+                          ),
+                checkpoint
             );
         } else if (globalChanged) {
             const settings = { ...next, ...personal(this.defaultData) };
-            await this.storage.write(settings);
-            this.defaultData = settings;
+            this.defaultData = (await this.storage.write(settings)) ?? settings;
         }
     }
 }
