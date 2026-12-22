@@ -175,8 +175,10 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
         <section aria-label="Shared favorites">
             <h2>Shared favorites</h2>
             <p class="muted">
-                Synchronize favorites with the server library, or keep them on
-                this TV only. Switching never deletes favorites on this TV.
+                {tv.namedProfile
+                    ? "Synchronize this profile's favorites with the server library, or keep them on this TV only."
+                    : 'Synchronize favorites with the server library, or keep them on this TV only.'}{' '}
+                Switching never deletes favorites on this TV.
             </p>
             <TvSelect
                 label="Favorites"

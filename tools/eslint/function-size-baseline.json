@@ -1126,7 +1126,7 @@
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
-            "Function 'useFavoritesSync'": [350]
+            "Function 'useFavoritesSync'": [346]
         }
     },
     "libs/tv/feature/src/use-grid-navigation.ts": {
