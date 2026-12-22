@@ -758,9 +758,18 @@ part of the page. Playback and details continue through existing provider paths.
 Indexes are process-local, not persisted catalogue migrations. A source's
 existing incarnation plus exact connection fingerprint fences cache reuse;
 repoint/deletion/recreation or credentials changing during a download cannot
-publish the old index. Concurrent equivalent requests share a bounded build, and
-a superseding request aborts a previous account's in-flight fetch. A cold build
-fetches one title list and one category list. At most two builds run at once;
+publish the old index. Concurrent requests for the same generation share a
+bounded build, and a superseding request aborts the previous fetch or index
+worker. A cold build fetches one title list and one category list, sends bounded
+scalar batches to a short-lived worker, and transfers the in-memory SQLite
+index back. The server publishes it only after the worker exits and its source
+generation is rechecked.
+No catalogue file or credentials are written to temporary storage; title sort
+and index creation do not block the backend request thread. The hosted desktop
+package includes the worker as an unpacked CommonJS resource alongside its
+already-unpacked native SQLite module. At most two builds
+run at once (including worker cancellation); each worker has a 512 MiB JS heap
+limit;
 indexes cap rows at 500,000, category rows at 10,000 and SQLite pages at 128 MiB
 per index. The retained cache is LRU, at most six indexes and 256 MiB total.
 The validated transport independently bounds each upstream response. Successful

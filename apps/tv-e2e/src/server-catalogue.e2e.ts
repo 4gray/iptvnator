@@ -114,7 +114,8 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
             r.ok()
     );
     await nav(page, 'Movies');
-    expect((await (await response).json()).items.length).toBe(40);
+    const initialPage = await (await response).json();
+    expect(initialPage.items.length).toBe(40);
     await expect(page.locator('.poster-card').first()).toBeVisible();
     await page.locator('[data-virtual-index="39"]').focus();
     await page.keyboard.press('ArrowDown');
@@ -125,6 +126,35 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
         true
     );
     expect(localLists).toEqual([]);
+    await expect(page.locator('.virtual-collection')).toHaveAttribute(
+        'data-loaded',
+        '80'
+    );
+    const refreshed = page.waitForResponse(
+        (r) =>
+            r.url().includes('/catalog?') &&
+            new URL(r.url()).searchParams.get('refresh') === '1'
+    );
+    const reloaded = page.waitForResponse((r) => {
+        const query = new URL(r.url()).searchParams;
+        return (
+            r.url().includes('/catalog?') &&
+            query.get('kind') === 'movie' &&
+            query.get('page') === '0' &&
+            !query.has('refresh')
+        );
+    });
+    await page.getByRole('button', { name: 'Update now', exact: true }).click();
+    const newPage = await (await refreshed).json();
+    expect(newPage.revision).not.toBe(initialPage.revision);
+    const currentPage = await (await reloaded).json();
+    expect(currentPage.revision).toBe(newPage.revision);
+    await expect(
+        page.getByRole('button', { name: 'Update now', exact: true })
+    ).not.toHaveAttribute('aria-busy', 'true');
+    expect(
+        catalogue.filter((url) => url.searchParams.has('refresh'))
+    ).toHaveLength(1);
 
     let release!: () => void;
     let issued!: () => void;
