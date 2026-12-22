@@ -19,11 +19,11 @@ export interface EmbeddedMpvCapabilities {
     videoFit?: boolean;
     screenshot: boolean;
     recording: boolean;
-    /** Loading an external subtitle file via `sub-add` (frame-copy engine). */
+    /** Loading an external subtitle file via `sub-add` (frame-copy, macOS native-view). */
     externalSubtitles?: boolean;
-    /** Adjusting `sub-delay` at runtime (frame-copy engine). */
+    /** Adjusting `sub-delay` at runtime (frame-copy, macOS native-view). */
     subtitleDelay?: boolean;
-    /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy engine). */
+    /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy, macOS native-view). */
     subtitleStyle?: boolean;
     /**
      * Live `brightness`/`contrast`/`saturation`/`gamma`/`hue` (video
@@ -35,7 +35,7 @@ export interface EmbeddedMpvCapabilities {
 /**
  * Subtitle presentation preferences forwarded to mpv: `sizePercent` maps to
  * `sub-scale` (100 = 1.0); `color` maps to `sub-color`, null restores mpv's
- * default. Alias of the canonical shared shape so the renderer controls and
+ * default; `raisePercent` maps to `sub-pos` (macOS native-view only). Alias of the canonical shared shape so the renderer controls and
  * the IPC contract cannot drift structurally.
  */
 export type EmbeddedMpvSubtitleStyle = PlayerSubtitleStyle;

@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "Pokaż napisy wcześniej",
             "SUBTITLE_DELAY_INCREASE": "Pokaż napisy później",
             "SUBTITLE_DELAY_RESET": "Zresetuj opóźnienie napisów",
+            "SUBTITLE_APPEARANCE": "Wygląd napisów",
+            "SUBTITLE_POSITION": "Położenie napisów",
             "SUBTITLE_SIZE": "Rozmiar napisów",
             "SUBTITLE_COLOR": "Kolor napisów",
             "SUBTITLE_COLOR_DEFAULT": "Domyślny",

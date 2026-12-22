@@ -1858,10 +1858,18 @@ Per-engine implementations:
   plus round-trips the delay/style IPC. The native file dialog itself
   (`selectEmbeddedMpvSubtitleFile`) cannot be automated and is verified
   manually.
+- **Embedded MPV native-view on macOS.** The addon exports `addSubtitle`,
+  `setSubtitleDelay` and `setSubtitleStyle`, and the legacy dock's subtitle
+  panel offers the file, timing, size, position and color through the same
+  picker, IPC and `EmbeddedMpvSubtitleSettings`. Position is the optional
+  `PlayerSubtitleStyle.raisePercent` (0–90, `sub-pos` = 100 − value). It is
+  stored with the style; the other engines ignore it and their panels do not
+  offer it. `embedded-mpv-native-subtitles.e2e.ts` covers the dock. See
+  [Embedded MPV](embedded-mpv-native.md).
 - **Not wired (capabilities stay false):** Video.js shared mode (its emulated
   text-track display needs a separate remote-track + CSS integration — a
-  follow-up), the vendor-chrome (preference-off) web players by design, the
-  Embedded MPV native-view legacy dock, the Linux out-of-process native path
+  follow-up), the vendor-chrome (preference-off) web players by design,
+  Embedded MPV native-view on Windows, the Linux out-of-process native path
   (which exports no subtitle commands), and external MPV/VLC, which own their
   own UI.
 

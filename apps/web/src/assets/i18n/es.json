@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "Mostrar subtítulos antes",
             "SUBTITLE_DELAY_INCREASE": "Mostrar subtítulos después",
             "SUBTITLE_DELAY_RESET": "Restablecer retardo de subtítulos",
+            "SUBTITLE_APPEARANCE": "Aspecto de subtítulos",
+            "SUBTITLE_POSITION": "Posición de subtítulos",
             "SUBTITLE_SIZE": "Tamaño de subtítulos",
             "SUBTITLE_COLOR": "Color de subtítulos",
             "SUBTITLE_COLOR_DEFAULT": "Predeterminado",

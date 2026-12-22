@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "Untertitel früher anzeigen",
             "SUBTITLE_DELAY_INCREASE": "Untertitel später anzeigen",
             "SUBTITLE_DELAY_RESET": "Untertitelverzögerung zurücksetzen",
+            "SUBTITLE_APPEARANCE": "Darstellung der Untertitel",
+            "SUBTITLE_POSITION": "Untertitelposition",
             "SUBTITLE_SIZE": "Untertitelgröße",
             "SUBTITLE_COLOR": "Untertitelfarbe",
             "SUBTITLE_COLOR_DEFAULT": "Standard",

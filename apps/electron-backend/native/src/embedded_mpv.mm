@@ -1509,7 +1509,9 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                 if (propertyName == "sid" &&
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
-                    const auto* sidValue = static_cast<char*>(property->data);
+                    // MPV_FORMAT_STRING hands over a char**.
+                    const char* sidValue =
+                        *static_cast<char**>(property->data);
                     int64_t selectedTrackId = -1;
                     if (sidValue && parseIntegerString(sidValue, selectedTrackId)) {
                         updateSelectedSubtitleTrack(
@@ -2603,6 +2605,131 @@ Napi::Value SetSubtitleTrack(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
+Napi::Value AddSubtitle(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsString()) {
+        throw Napi::TypeError::New(
+            env,
+            "Expected session id and subtitle file path."
+        );
+    }
+
+    const std::string sessionId = info[0].As<Napi::String>().Utf8Value();
+    const auto session = getSessionOrThrow(env, sessionId);
+    const std::string filePath = info[1].As<Napi::String>().Utf8Value();
+    // "select" makes the new track active. The observed `track-list` and
+    // `sid` publish it, so the snapshot is not touched here: mpv assigns the
+    // track id, and an unreadable file never produces one.
+    const char* command[] = {
+        "sub-add",
+        filePath.c_str(),
+        "select",
+        nullptr,
+    };
+    const int result = mpv_command_async(
+        session->handle,
+        nextAsyncRequestId(),
+        command
+    );
+
+    if (result < 0) {
+        throw Napi::Error::New(
+            env,
+            std::string("Failed to add subtitle file: ") +
+                mpv_error_string(result)
+        );
+    }
+
+    return env.Undefined();
+}
+
+Napi::Value SetSubtitleDelay(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsNumber()) {
+        throw Napi::TypeError::New(
+            env,
+            "Expected session id and subtitle delay."
+        );
+    }
+
+    const std::string sessionId = info[0].As<Napi::String>().Utf8Value();
+    const auto session = getSessionOrThrow(env, sessionId);
+    double delay = info[1].As<Napi::Number>().DoubleValue();
+    delay = std::isfinite(delay) ? std::clamp(delay, -60.0, 60.0) : 0.0;
+
+    const int result = mpv_set_property_async(
+        session->handle,
+        nextAsyncRequestId(),
+        "sub-delay",
+        MPV_FORMAT_DOUBLE,
+        &delay
+    );
+
+    if (result < 0) {
+        throw Napi::Error::New(
+            env,
+            std::string("Failed to update subtitle delay: ") +
+                mpv_error_string(result)
+        );
+    }
+
+    return env.Undefined();
+}
+
+Napi::Value SetSubtitleStyle(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsObject()) {
+        throw Napi::TypeError::New(
+            env,
+            "Expected session id and subtitle style."
+        );
+    }
+
+    const auto session =
+        getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
+    const Napi::Object style = info[1].As<Napi::Object>();
+    const auto numberOr = [&style](const char* key, double fallback) {
+        const Napi::Value raw = style.Get(key);
+        const double number =
+            raw.IsNumber() ? raw.As<Napi::Number>().DoubleValue() : fallback;
+        return std::isfinite(number) ? number : fallback;
+    };
+    const auto check = [&env](int result) {
+        if (result < 0) {
+            throw Napi::Error::New(
+                env,
+                std::string("Failed to update subtitle style: ") +
+                    mpv_error_string(result)
+            );
+        }
+    };
+
+    double scale = std::clamp(numberOr("sizePercent", 100.0), 25.0, 400.0) / 100.0;
+    check(mpv_set_property_async(
+        session->handle, nextAsyncRequestId(), "sub-scale",
+        MPV_FORMAT_DOUBLE, &scale));
+
+    // 100 is mpv's default bottom position; smaller values move text up.
+    double position = 100.0 - std::clamp(numberOr("raisePercent", 0.0), 0.0, 90.0);
+    check(mpv_set_property_async(
+        session->handle, nextAsyncRequestId(), "sub-pos",
+        MPV_FORMAT_DOUBLE, &position));
+
+    const Napi::Value rawColor = style.Get("color");
+    const std::string color = rawColor.IsString()
+        ? rawColor.As<Napi::String>().Utf8Value()
+        : "#FFFFFF";
+    const char* colorText = color.c_str();
+    check(mpv_set_property_async(
+        session->handle, nextAsyncRequestId(), "sub-color",
+        MPV_FORMAT_STRING, const_cast<char**>(&colorText)));
+
+    return env.Undefined();
+}
+
 Napi::Value SetSpeed(const Napi::CallbackInfo& info)
 {
     Napi::Env env = info.Env();
@@ -3148,6 +3275,15 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set(
         "setSubtitleTrack",
         Napi::Function::New(env, SetSubtitleTrack)
+    );
+    exports.Set("addSubtitle", Napi::Function::New(env, AddSubtitle));
+    exports.Set(
+        "setSubtitleDelay",
+        Napi::Function::New(env, SetSubtitleDelay)
+    );
+    exports.Set(
+        "setSubtitleStyle",
+        Napi::Function::New(env, SetSubtitleStyle)
     );
     exports.Set("setSpeed", Napi::Function::New(env, SetSpeed));
     exports.Set("setAspect", Napi::Function::New(env, SetAspect));

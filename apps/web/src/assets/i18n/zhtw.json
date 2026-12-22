@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "提前顯示字幕",
             "SUBTITLE_DELAY_INCREASE": "延後顯示字幕",
             "SUBTITLE_DELAY_RESET": "重設字幕延遲",
+            "SUBTITLE_APPEARANCE": "字幕外觀",
+            "SUBTITLE_POSITION": "字幕位置",
             "SUBTITLE_SIZE": "字幕大小",
             "SUBTITLE_COLOR": "字幕顏色",
             "SUBTITLE_COLOR_DEFAULT": "預設",

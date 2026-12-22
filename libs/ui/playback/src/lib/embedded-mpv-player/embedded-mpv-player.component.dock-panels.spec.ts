@@ -315,6 +315,181 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         expect(setSubtitleTrack).toHaveBeenCalledWith(22);
     });
 
+    describe('external subtitles and timing', () => {
+        const subtitleButton = () =>
+            query('[data-embedded-mpv-menu-button="subtitle"]');
+        const subtitleChip = (id: string) =>
+            query(`[data-embedded-mpv-chip="${id}"]`);
+
+        const configureSubtitles = (
+            capabilities: {
+                externalSubtitles?: boolean;
+                subtitleDelay?: boolean;
+                subtitleStyle?: boolean;
+            },
+            subtitleTracks: EmbeddedMpvSession['subtitleTracks']
+        ) => {
+            controller.support.update((support) =>
+                support?.capabilities
+                    ? {
+                          ...support,
+                          capabilities: {
+                              ...support.capabilities,
+                              ...capabilities,
+                          },
+                      }
+                    : support
+            );
+            controller.session.update((session) =>
+                session ? { ...session, subtitleTracks } : session
+            );
+            fixture.detectChanges();
+        };
+
+        it('offers the button without tracks when files can be loaded', () => {
+            configureSubtitles(
+                { externalSubtitles: true, subtitleDelay: true },
+                []
+            );
+            subtitleButton().nativeElement.click();
+            fixture.detectChanges();
+
+            expect(subtitleChip('off')).not.toBeNull();
+            expect(subtitleChip('load').attributes['role']).toBe('menuitem');
+            // Nothing to shift until there is a track.
+            expect(subtitleChip('delay-increase')).toBeNull();
+        });
+
+        it('hides the button without tracks when files cannot be loaded', () => {
+            configureSubtitles({}, []);
+            expect(subtitleButton()).toBeNull();
+        });
+
+        it('adds no file or timing chips on an engine without them', () => {
+            subtitleButton().nativeElement.click();
+            fixture.detectChanges();
+            expect(subtitleChip('load')).toBeNull();
+            expect(subtitleChip('delay-increase')).toBeNull();
+        });
+
+        it('loads a file and keeps the panel open to show the new track', async () => {
+            const addExternalSubtitle = vi
+                .spyOn(controller, 'addExternalSubtitle')
+                .mockResolvedValue(true);
+            configureSubtitles({ externalSubtitles: true }, []);
+            subtitleButton().nativeElement.click();
+            fixture.detectChanges();
+            subtitleChip('load').nativeElement.click();
+            await fixture.whenStable();
+
+            expect(addExternalSubtitle).toHaveBeenCalledTimes(1);
+            expect(player.menus.subtitleOpen()).toBe(true);
+        });
+
+        it('shifts the timing in steps and resets it without closing', () => {
+            const setSubtitleDelay = vi
+                .spyOn(controller, 'setSubtitleDelay')
+                .mockResolvedValue(undefined);
+            configureSubtitles({ subtitleDelay: true }, [
+                { id: 21, language: 'spa', selected: true },
+            ]);
+            subtitleButton().nativeElement.click();
+            fixture.detectChanges();
+            const press = (id: string) => {
+                subtitleChip(id).nativeElement.click();
+                fixture.detectChanges();
+            };
+
+            press('delay-increase');
+            press('delay-increase');
+            expect(setSubtitleDelay).toHaveBeenLastCalledWith(1);
+            expect(
+                subtitleChip('delay-reset').nativeElement.textContent
+            ).toContain('+1.0 s');
+
+            press('delay-reset');
+            expect(setSubtitleDelay).toHaveBeenLastCalledWith(0);
+            press('delay-decrease');
+            expect(setSubtitleDelay).toHaveBeenLastCalledWith(-0.5);
+            expect(player.menus.subtitleOpen()).toBe(true);
+        });
+
+        it('changes size, position and color in their own panel', () => {
+            localStorage.removeItem('subtitleStyle');
+            const setSubtitleStyle = vi
+                .spyOn(controller, 'setSubtitleStyle')
+                .mockResolvedValue(undefined);
+            configureSubtitles({ subtitleStyle: true }, [
+                { id: 21, language: 'spa', selected: true },
+            ]);
+            subtitleButton().nativeElement.click();
+            fixture.detectChanges();
+            const press = (id: string) => {
+                subtitleChip(id).nativeElement.click();
+                fixture.detectChanges();
+            };
+            press('style');
+            expect(subtitleChip('21')).toBeNull();
+
+            press('size-increase');
+            press('position-up');
+            press('position-up');
+            press('position-down');
+            press('color');
+            expect(setSubtitleStyle).toHaveBeenLastCalledWith({
+                sizePercent: 125,
+                color: '#ffffff',
+                raisePercent: 5,
+            });
+            press('size-decrease');
+            press('size-decrease');
+            press('size-decrease');
+            press('position-reset');
+            expect(setSubtitleStyle).toHaveBeenLastCalledWith({
+                sizePercent: 75,
+                color: '#ffffff',
+            });
+            press('size-reset');
+            expect(
+                subtitleChip('size-reset').nativeElement.textContent
+            ).toContain('100%');
+
+            query(
+                '[data-test-id="embedded-mpv-dock-panel-back"]'
+            ).nativeElement.click();
+            fixture.detectChanges();
+            expect(subtitleChip('21')).not.toBeNull();
+            localStorage.removeItem('subtitleStyle');
+        });
+
+        it('offers no appearance panel without the capability or a track', () => {
+            const track = { id: 21, language: 'spa', selected: true };
+            configureSubtitles({}, [track]);
+            subtitleButton().nativeElement.click();
+            fixture.detectChanges();
+            expect(subtitleChip('style')).toBeNull();
+
+            configureSubtitles(
+                { subtitleStyle: true, externalSubtitles: true },
+                []
+            );
+            expect(subtitleChip('style')).toBeNull();
+        });
+
+        it('keeps subtitles reachable under More on a narrow player', () => {
+            configureSubtitles({ externalSubtitles: true }, []);
+            player.dockLayout.width.set(340);
+            fixture.detectChanges();
+            query(
+                '[data-embedded-mpv-menu-button="more"]'
+            ).nativeElement.click();
+            fixture.detectChanges();
+            subtitleChip('subtitle').nativeElement.click();
+            fixture.detectChanges();
+            expect(subtitleChip('load')).not.toBeNull();
+        });
+    });
+
     it('selects speed and aspect presets from horizontal chip rows', async () => {
         const setSpeed = vi
             .spyOn(controller, 'setSpeed')

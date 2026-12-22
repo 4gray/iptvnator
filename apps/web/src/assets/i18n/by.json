@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "Паказваць субтытры раней",
             "SUBTITLE_DELAY_INCREASE": "Паказваць субтытры пазней",
             "SUBTITLE_DELAY_RESET": "Скінуць затрымку субтытраў",
+            "SUBTITLE_APPEARANCE": "Выгляд субтытраў",
+            "SUBTITLE_POSITION": "Становішча субтытраў",
             "SUBTITLE_SIZE": "Памер субтытраў",
             "SUBTITLE_COLOR": "Колер субтытраў",
             "SUBTITLE_COLOR_DEFAULT": "Па змаўчанні",

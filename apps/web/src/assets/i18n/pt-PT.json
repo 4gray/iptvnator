@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "Mostrar legendas mais cedo",
             "SUBTITLE_DELAY_INCREASE": "Mostrar legendas mais tarde",
             "SUBTITLE_DELAY_RESET": "Repor o atraso das legendas",
+            "SUBTITLE_APPEARANCE": "Aspeto das legendas",
+            "SUBTITLE_POSITION": "Posição das legendas",
             "SUBTITLE_SIZE": "Tamanho das legendas",
             "SUBTITLE_COLOR": "Cor das legendas",
             "SUBTITLE_COLOR_DEFAULT": "Predefinição",

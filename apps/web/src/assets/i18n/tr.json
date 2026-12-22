@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "Altyazıları daha erken göster",
             "SUBTITLE_DELAY_INCREASE": "Altyazıları daha geç göster",
             "SUBTITLE_DELAY_RESET": "Altyazı gecikmesini sıfırla",
+            "SUBTITLE_APPEARANCE": "Altyazı görünümü",
+            "SUBTITLE_POSITION": "Altyazı konumu",
             "SUBTITLE_SIZE": "Altyazı boyutu",
             "SUBTITLE_COLOR": "Altyazı rengi",
             "SUBTITLE_COLOR_DEFAULT": "Varsayılan",

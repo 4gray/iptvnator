@@ -14,6 +14,12 @@
 export interface PlayerSubtitleStyle {
     sizePercent: number;
     color: string | null;
+    /**
+     * How far above the default position text is drawn, in percent of the
+     * video height. Absent at the default; only Embedded MPV native-view on
+     * macOS applies it, the other engines ignore it.
+     */
+    raisePercent?: number;
 }
 
 export const DEFAULT_SUBTITLE_STYLE: PlayerSubtitleStyle = {
@@ -24,6 +30,7 @@ export const DEFAULT_SUBTITLE_STYLE: PlayerSubtitleStyle = {
 const SUBTITLE_DELAY_LIMIT_SECONDS = 60;
 const SUBTITLE_SIZE_MIN_PERCENT = 25;
 const SUBTITLE_SIZE_MAX_PERCENT = 400;
+const SUBTITLE_RAISE_MAX_PERCENT = 90;
 
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
@@ -60,12 +67,26 @@ export function normalizeSubtitleStyle(value: unknown): PlayerSubtitleStyle {
         HEX_COLOR_PATTERN.test(candidate.color)
             ? candidate.color.toLowerCase()
             : null;
-    return { sizePercent, color };
+    const raisePercent =
+        typeof candidate.raisePercent === 'number' &&
+        Number.isFinite(candidate.raisePercent)
+            ? Math.max(
+                  0,
+                  Math.min(
+                      SUBTITLE_RAISE_MAX_PERCENT,
+                      Math.round(candidate.raisePercent)
+                  )
+              )
+            : 0;
+    return raisePercent > 0
+        ? { sizePercent, color, raisePercent }
+        : { sizePercent, color };
 }
 
 export function isDefaultSubtitleStyle(style: PlayerSubtitleStyle): boolean {
     return (
         style.sizePercent === DEFAULT_SUBTITLE_STYLE.sizePercent &&
-        style.color === DEFAULT_SUBTITLE_STYLE.color
+        style.color === DEFAULT_SUBTITLE_STYLE.color &&
+        !style.raisePercent
     );
 }

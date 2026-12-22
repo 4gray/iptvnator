@@ -1214,6 +1214,8 @@
             "SUBTITLE_DELAY_DECREASE": "عرض الترجمة مبكرًا",
             "SUBTITLE_DELAY_INCREASE": "عرض الترجمة لاحقًا",
             "SUBTITLE_DELAY_RESET": "إعادة ضبط تأخير الترجمة",
+            "SUBTITLE_APPEARANCE": "مظهر الترجمة",
+            "SUBTITLE_POSITION": "موضع الترجمة",
             "SUBTITLE_SIZE": "حجم الترجمة",
             "SUBTITLE_COLOR": "لون الترجمة",
             "SUBTITLE_COLOR_DEFAULT": "افتراضي",
