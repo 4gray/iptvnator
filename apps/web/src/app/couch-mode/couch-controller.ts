@@ -32,6 +32,9 @@ const EMBEDDED_PLAYER = 'app-embedded-mpv-player';
 const EPG_GUIDE = 'app-epg-guide';
 const MULTIVIEW_STAGE = '[data-multiview-stage]';
 const PLAYER = `${EMBEDDED_PLAYER}, app-web-player-view`;
+/** The views that answer a channel change: the live layouts and the M3U player. */
+const LIVE_VIEW =
+    'app-live-stream-layout, app-stalker-live-stream-layout, app-video-player';
 export const OPEN_OVERLAY =
     '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], ' +
     '.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane mat-bottom-sheet-container';
@@ -185,6 +188,7 @@ export class CouchController {
         const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
         if (
             digit === undefined ||
+            !this.doc.querySelector(LIVE_VIEW) ||
             !this.takesChannelInput(target) ||
             target.closest(MULTIVIEW_STAGE)
         ) {
@@ -321,9 +325,11 @@ export class CouchController {
 
     /** The remote's CH+ (`PageUp`) is the next channel, CH- the previous one. */
     private onChannelKey(event: KeyboardEvent, target: Element): void {
-        // Without a player, the keys keep paging through the lists.
+        // Without a player on a live view, the keys keep paging through the
+        // lists: a film or a series has no channel to change.
         if (
             !this.doc.querySelector(PLAYER) ||
+            !this.doc.querySelector(LIVE_VIEW) ||
             !this.takesChannelInput(target) ||
             this.guideOwnsKeys(target)
         ) {

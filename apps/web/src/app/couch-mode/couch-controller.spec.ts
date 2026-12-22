@@ -30,6 +30,7 @@ describe('CouchController', () => {
                 </div>
                 <button class="channel-content" id="second">Two</button>
             </div>
+            <app-live-stream-layout></app-live-stream-layout>
             <app-embedded-mpv-player>
                 <div class="embedded-mpv-player__viewport"></div>
                 <button id="pause">pause</button>
@@ -596,6 +597,32 @@ describe('CouchController', () => {
             element('app-embedded-mpv-player').remove();
 
             expect(press('PageDown').defaultPrevented).toBe(false);
+        });
+
+        it('leaves the channel keys and digits to a film or a series', () => {
+            element('app-live-stream-layout').remove();
+
+            expect(press('PageDown').defaultPrevented).toBe(false);
+            expect(digit(1).defaultPrevented).toBe(false);
+            jest.advanceTimersByTime(CHANNEL_TIMINGS.zapSettleMs);
+            expect(tune).not.toHaveBeenCalled();
+        });
+
+        it('takes them on the M3U player and the Stalker live view too', () => {
+            element('app-live-stream-layout').remove();
+
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<app-video-player></app-video-player>'
+            );
+            expect(press('PageDown').defaultPrevented).toBe(true);
+
+            element('app-video-player').remove();
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<app-stalker-live-stream-layout></app-stalker-live-stream-layout>'
+            );
+            expect(press('PageUp').defaultPrevented).toBe(true);
         });
 
         it('leaves the channel keys to an open programme guide', () => {

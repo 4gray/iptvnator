@@ -40,7 +40,8 @@ describe('startCouchRuntime', () => {
     it('asks the application for the channel typed, with the offset', () => {
         const tuneCouchChannel = jest.fn();
         Reflect.set(window, 'electron', { tuneCouchChannel });
-        document.body.innerHTML = '<button id="row">row</button>';
+        document.body.innerHTML =
+            '<app-live-stream-layout></app-live-stream-layout><button id="row">row</button>';
         const stop = startCouchRuntime(document, options(-1));
         const press = (key: string, code = '') =>
             document.getElementById('row')?.dispatchEvent(

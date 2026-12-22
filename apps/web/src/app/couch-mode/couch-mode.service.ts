@@ -34,6 +34,8 @@ export class CouchModeService {
     private readonly injector = inject(Injector);
     private watching = false;
     private running = false;
+    /** The one load of the TV layer: a retry must not add a second script. */
+    private layerLoad?: Promise<void>;
 
     /** True from the moment the couch mode starts until the app closes. */
     get isRunning(): boolean {
@@ -75,15 +77,16 @@ export class CouchModeService {
                 })
             );
         } catch {
-            // Saving the setting again tries once more.
+            // Saving the setting again tries once more. A TV layer that did
+            // load stays, with its class, and is reused by that retry.
             this.running = false;
-            root.classList.remove(COUCH_MODE_CLASS);
+            if (!this.layerLoad) root.classList.remove(COUCH_MODE_CLASS);
             logger.warn('Could not load its navigation layer.');
         }
     }
 
     private loadTvLayer(): Promise<void> {
-        return new Promise((resolve, reject) => {
+        return (this.layerLoad ??= new Promise((resolve, reject) => {
             const script = this.document.createElement('script');
             script.src = TV_LAYER_SRC;
             // Keeps the pointer, the scrollbars, the network and the clipboard
@@ -92,9 +95,10 @@ export class CouchModeService {
             script.addEventListener('load', () => resolve());
             script.addEventListener('error', () => {
                 script.remove();
+                this.layerLoad = undefined;
                 reject(new Error('tv.js did not load'));
             });
             this.document.head.appendChild(script);
-        });
+        }));
     }
 }
