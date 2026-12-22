@@ -8,6 +8,7 @@ import {
     type PortalCatalogFacade,
 } from '@iptvnator/portal/shared/util';
 import { ParentalLockService } from '@iptvnator/services';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import { of } from 'rxjs';
 import { CategoryContentViewComponent } from './category-content-view.component';
 
@@ -25,6 +26,15 @@ describe('Stalker catalog return from Similar', () => {
                 finalUrl?: { fragment: string };
             } | null>(null);
             const isStalkerCategoryLocked = jest.fn(() => false);
+            const reopen = signal<Record<string, unknown> | null>(null);
+            const miniPlayer = {
+                reopenInPlace: reopen,
+                takeReopenInPlace: () => {
+                    const state = reopen();
+                    reopen.set(null);
+                    return state;
+                },
+            };
             const catalog = {
                 provider: 'stalker',
                 playlist: signal({ id: 'fixture-source' }),
@@ -68,6 +78,7 @@ describe('Stalker catalog return from Similar', () => {
                         provide: ParentalLockService,
                         useValue: { isStalkerCategoryLocked },
                     },
+                    { provide: MiniPlayerService, useValue: miniPlayer },
                     {
                         provide: ActivatedRoute,
                         useValue: {
@@ -123,6 +134,14 @@ describe('Stalker catalog return from Similar', () => {
                 relocked ? [] : [[11]]
             );
             expect(catalog.initialize).toHaveBeenCalledTimes(1);
+
+            // "Back to the player" asked on this very page: no navigation
+            // arrives, the title opens from the state the window kept.
+            const playing = { id: '9', category_id: '5' };
+            reopen.set({ openStalkerItem: playing });
+            fixture.detectChanges();
+            expect(selectedItem()).toEqual(playing);
+            expect(reopen()).toBeNull();
         }
     );
 });
