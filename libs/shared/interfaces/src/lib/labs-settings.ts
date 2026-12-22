@@ -36,6 +36,8 @@ export interface LabsSettings {
     miniPlayer: boolean;
     /** Stalker catalog copy: movies and series of a portal kept on disk. */
     stalkerCatalog: boolean;
+    /** Xtream catch-up in the browser and self-hosted web version. */
+    webCatchUp: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -78,6 +80,12 @@ export interface LabDefinition<Options = unknown> {
     readonly defaultOptions?: Options;
     /** Stored options → valid options; unknown values fall back. */
     readonly normalizeOptions?: (value: unknown) => Options;
+    /**
+     * `web`: the lab exists only in the browser and self-hosted web version,
+     * because the desktop app has the feature built in. The Labs page and
+     * the settings search leave it out on the desktop.
+     */
+    readonly runtime?: 'web';
 }
 
 const DEFAULT_EXPLORE_LAB_OPTIONS: ExploreLabOptions = {
@@ -246,13 +254,38 @@ const STALKER_CATALOG_LAB: LabDefinition = {
     ],
 };
 
+/**
+ * Xtream catch-up in the web version: archive playback, copy and download
+ * from the guide (`ProviderCatchUpService`). Provider archive URLs do not
+ * play in every web player, so the browser keeps it behind a lab; the
+ * desktop app always offers catch-up.
+ */
+const WEB_CATCHUP_LAB: LabDefinition = {
+    id: 'webCatchUp',
+    icon: 'history',
+    titleKey: 'SETTINGS.WEB_XTREAM_CATCHUP_TITLE',
+    descriptionKey: 'SETTINGS.WEB_XTREAM_CATCHUP_HINT',
+    requirements: [],
+    searchKeywords: ['catch-up', 'catchup', 'archive', 'timeshift', 'xtream'],
+    runtime: 'web',
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
     MINI_PLAYER_LAB,
     STALKER_CATALOG_LAB,
+    WEB_CATCHUP_LAB,
 ];
+
+/** The labs this runtime offers: web-only labs are left out on the desktop. */
+export function labsForRuntime(
+    webVersion: boolean,
+    definitions: readonly LabDefinition[] = LAB_DEFINITIONS
+): readonly LabDefinition[] {
+    return definitions.filter((lab) => lab.runtime !== 'web' || webVersion);
+}
 
 export function findLabDefinition(id: string): LabDefinition | undefined {
     return LAB_DEFINITIONS.find((lab) => lab.id === id);
@@ -303,19 +336,29 @@ export function normalizeLabsSettings(
 }
 
 /**
- * Stored settings from before a switch became a lab. "Local copy of Stalker
- * catalogs" was `stalkerLocalCatalog` in the general settings: whoever had
- * it on keeps it on, until the lab itself has been written either way.
+ * Stored settings from before a switch became a lab: whoever had it on keeps
+ * it on, until the lab itself has been written either way.
  */
+const LEGACY_LAB_SWITCHES = [
+    // "Local copy of Stalker catalogs", in the general settings until 0.27.
+    { legacy: 'stalkerLocalCatalog', lab: 'stalkerCatalog' },
+    // "Catch-up in the web version", in the EPG settings until 0.27.
+    { legacy: 'webXtreamCatchUp', lab: 'webCatchUp' },
+] as const satisfies readonly { legacy: string; lab: LabId }[];
+
 export function labsWithLegacySwitches(stored: {
     labs?: unknown;
     stalkerLocalCatalog?: unknown;
+    webXtreamCatchUp?: unknown;
 }): unknown {
-    const labs = isRecord(stored.labs) ? stored.labs : {};
-    return stored.stalkerLocalCatalog === true &&
-        labs['stalkerCatalog'] === undefined
-        ? { ...labs, stalkerCatalog: true }
-        : stored.labs;
+    let labs = stored.labs;
+    for (const { legacy, lab } of LEGACY_LAB_SWITCHES) {
+        const current = isRecord(labs) ? labs : {};
+        if (stored[legacy] === true && current[lab] === undefined) {
+            labs = { ...current, [lab]: true };
+        }
+    }
+    return labs;
 }
 
 export const DEFAULT_LABS_SETTINGS: LabsSettings =

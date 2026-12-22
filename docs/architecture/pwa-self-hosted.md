@@ -185,12 +185,6 @@ The renderer warms the M3U player route and the configured web engine after the
 first route settles and a saved source is available. An empty workspace waits
 for a source. Each web engine also loads on demand when playback needs it.
 The PWA service worker can fetch the same assets independently for offline use.
-To restore eager loading in Electron, PWA or the Android shell, set
-`localStorage.setItem('iptvnator.eagerPlayerLoading', '1')` in that runtime's
-developer console and reload. Bootstrap then waits for the player route and all
-web engines before rendering Angular. Remove the key and reload to restore the
-default. Blocked storage leaves the default enabled. This temporary rollback is
-introduced for 0.25 and must be removed by 0.27 (within two releases).
 
 ## Service Worker Build
 

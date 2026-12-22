@@ -2152,7 +2152,7 @@ The standing instruction for an agent on a journey thread:
    optimize what it cannot measure.
 3. **Change.** One PR per cause, sized for review. User-visible changes go
    behind a kill switch: an environment variable such as
-   `IPTVNATOR_DISABLE_COMPILE_CACHE`, or a settings-store key. The switch is
+   `IPTVNATOR_DISABLE_EPG_READ_WORKER`, or a settings-store key. The switch is
    removed within two releases; note the removal date in the PR.
 4. **Validate.** Measure master and the branch side by side: sibling builds
    launched in alternating rounds of one warm-up plus five measured
