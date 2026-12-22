@@ -79,6 +79,10 @@ scrolls to a category, `filter=new|hidden` starts filtered.
   one column under foldable headings, the current one pinned on top. Folded
   channels are not "shown": select all, ranges and arrow keys skip them. A
   search or a filter opens every category.
+- The action bar under the channels takes room only while there is a selection,
+  a search or a change to undo. `followActiveRow` measures the shorter window
+  and keeps the row just picked in view. The shortcuts below are the tooltip of
+  the keyboard button.
 - Rows are options of one listbox with `aria-activedescendant`. Their buttons
   are pointer shortcuts and stay out of the tab order.
 

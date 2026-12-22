@@ -13,8 +13,8 @@ import { ChannelEditorStore } from '../state/channel-editor.store';
 
 /**
  * The strip under the channels: what can be done with the selection, else
- * with the search result, and the last change with its Undo. It keeps its
- * place, so nothing moves or covers a row when a channel is picked.
+ * with the search result, and the last change with its Undo. With none of
+ * them it takes no room, but stays in the page for the change announcement.
  */
 @Component({
     selector: 'app-editor-action-bar',
@@ -22,6 +22,10 @@ import { ChannelEditorStore } from '../state/channel-editor.store';
     templateUrl: './editor-action-bar.component.html',
     styleUrl: './editor-action-bar.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.editor-action-bar--idle]':
+            '!hasActions() && !store.lastChange()',
+    },
 })
 export class EditorActionBarComponent {
     protected readonly store = inject(ChannelEditorStore);
@@ -30,6 +34,9 @@ export class EditorActionBarComponent {
     readonly addToFolder = output<void>();
     readonly undone = output<void>();
 
+    protected readonly hasActions = computed(
+        () => this.view.selection().size > 0 || this.view.isNarrowed()
+    );
     protected readonly found = computed(() => this.view.shown().length);
     /** A result that is hidden already can only be shown again. */
     protected readonly canHideFound = computed(() =>

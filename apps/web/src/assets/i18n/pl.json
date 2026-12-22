@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "Przykłady: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "Zwiń wszystkie kategorie",
         "EXPAND_ALL": "Rozwiń wszystkie kategorie",
-        "KEYBOARD_HINT": "Strzałki przesuwają, spacja zaznacza, H ukrywa lub pokazuje, / szuka",
+        "KEYBOARD_HINT": "Strzałki: poruszanie się\nSpacja: zaznaczanie\nShift + kliknięcie: zaznacz zakres\nH: ukryj lub pokaż\n/: szukaj\nCtrl/Cmd + Z: cofnij",
         "RULES": "Reguły",
         "RULES_HINT": "Zapisz wyszukiwanie jako regułę, aby ukrywać pasujące kanały, także te, które pojawią się później.",
         "RULE_ADDED": "Zapisano regułę: {{pattern}}",

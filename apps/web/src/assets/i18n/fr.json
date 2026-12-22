@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "Exemples : sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "Réduire toutes les catégories",
         "EXPAND_ALL": "Développer toutes les catégories",
-        "KEYBOARD_HINT": "Flèches pour se déplacer, Espace pour sélectionner, H pour masquer ou afficher, / pour rechercher",
+        "KEYBOARD_HINT": "Flèches : se déplacer\nEspace : sélectionner\nShift + clic : sélectionner une plage\nH : masquer ou afficher\n/ : rechercher\nCtrl/Cmd + Z : annuler",
         "RULES": "Règles",
         "RULES_HINT": "Enregistrez une recherche comme règle pour masquer les chaînes correspondantes, y compris celles qui arriveront plus tard.",
         "RULE_ADDED": "Règle enregistrée : {{pattern}}",

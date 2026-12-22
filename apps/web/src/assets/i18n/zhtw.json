@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "範例：sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "摺疊所有分類",
         "EXPAND_ALL": "展開所有分類",
-        "KEYBOARD_HINT": "方向鍵移動，空白鍵選取，H 隱藏或顯示，/ 搜尋",
+        "KEYBOARD_HINT": "方向鍵：移動\n空白鍵：選取\nShift + 點擊：選取範圍\nH：隱藏或顯示\n/：搜尋\nCtrl/Cmd + Z：復原",
         "RULES": "規則",
         "RULES_HINT": "將搜尋儲存為規則，即可隱藏符合的頻道，包括之後新增的頻道。",
         "RULE_ADDED": "規則已儲存：{{pattern}}",

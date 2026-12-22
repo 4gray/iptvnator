@@ -107,6 +107,27 @@ describe('ChannelEditorPageComponent', () => {
         expect(view().query()).toBe('');
     });
 
+    it('gives the strip below no room until there is something to do', async () => {
+        await open();
+        const strip = () =>
+            fixture.nativeElement
+                .querySelector('app-editor-action-bar')
+                .classList.contains('editor-action-bar--idle');
+        expect(strip()).toBe(true);
+        view().pick(view().shown()[0], 'only');
+        await fixture.whenStable();
+        expect(strip()).toBe(false);
+        view().clearSelection();
+        view().search('sd');
+        await fixture.whenStable();
+        expect(strip()).toBe(false);
+        view().search('');
+        store().setHidden([view().shown()[0]], true);
+        await fixture.whenStable();
+        expect(strip()).toBe(false);
+        expect(find('channel-editor-undo')).not.toBeNull();
+    });
+
     it('starts on the filter the link names', async () => {
         await open({ filter: 'new' });
         expect(view().shown()).toHaveLength(1);

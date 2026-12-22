@@ -17,6 +17,12 @@
     }
 }
 
+:host(.editor-action-bar--idle) {
+    min-height: 0;
+    padding-block: 0;
+    border-top: 0;
+}
+
 .editor-actions {
     display: flex;
     flex-wrap: wrap;
@@ -41,17 +47,8 @@
     @include controls.ghost-button(sm);
 }
 
-.editor-actions__hint {
-    margin: 0;
-    color: var(--app-muted-color);
-    font-size: var(--app-text-xs);
-
-    @media (pointer: coarse) {
-        display: none;
-    }
-}
-
 .editor-actions__change {
+    margin-inline-start: auto;
     display: flex;
     flex: 0 1 auto;
     align-items: center;

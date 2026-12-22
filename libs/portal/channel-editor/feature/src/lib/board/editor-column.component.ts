@@ -4,13 +4,11 @@ import {
     CdkVirtualScrollViewport,
 } from '@angular/cdk/scrolling';
 import {
-    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     computed,
     inject,
     input,
-    untracked,
     viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -25,7 +23,7 @@ import {
     type EditorColumn,
 } from '../state/channel-editor-view';
 import { ChannelEditorStore } from '../state/channel-editor.store';
-import { scrollToReveal } from './editor-board-window';
+import { followActiveRow } from './follow-active-row';
 
 /** One category of the board with its channels. */
 @Component({
@@ -60,21 +58,9 @@ export class EditorColumnComponent {
     private readonly viewport = viewChild.required(CdkVirtualScrollViewport);
 
     constructor() {
-        afterRenderEffect(() => {
-            // Only a new position scrolls: hiding a channel must not.
-            const active = this.view.active();
-            const { rows } = untracked(this.column);
-            const index = active ? rows.indexOf(active) : -1;
-            if (index < 0) return;
-            const viewport = this.viewport();
-            const target = scrollToReveal(
-                viewport.measureScrollOffset(),
-                viewport.getViewportSize(),
-                index * EDITOR_ROW_HEIGHT,
-                EDITOR_ROW_HEIGHT
-            );
-            if (target !== null) viewport.scrollToOffset(target);
-        });
+        followActiveRow(this.viewport, (channel) =>
+            this.column().rows.indexOf(channel)
+        );
     }
 
     protected readonly trackChannel = (_: number, channel: EditorChannel) =>

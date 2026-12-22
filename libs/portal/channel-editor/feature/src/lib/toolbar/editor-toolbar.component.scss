@@ -92,3 +92,15 @@
         display: none;
     }
 }
+
+.editor-toolbar__shortcuts {
+    @media (pointer: coarse) {
+        display: none;
+    }
+}
+
+// The tooltip opens in the overlay: one shortcut a line.
+::ng-deep .channel-editor-shortcuts .mat-mdc-tooltip-surface {
+    text-align: start;
+    white-space: pre-line;
+}

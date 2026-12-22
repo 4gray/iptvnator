@@ -90,6 +90,19 @@
 >
 <span class="editor-toolbar__spacer"></span>
 <button
+    #shortcuts="matTooltip"
+    type="button"
+    mat-icon-button
+    class="editor-toolbar__icon editor-toolbar__shortcuts"
+    data-test-id="channel-editor-shortcuts"
+    [attr.aria-label]="'WORKSPACE.SHORTCUTS.TITLE' | translate"
+    [matTooltip]="'CHANNEL_VISIBILITY.KEYBOARD_HINT' | translate"
+    matTooltipClass="channel-editor-shortcuts"
+    (click)="shortcuts.show()"
+>
+    <mat-icon>keyboard</mat-icon>
+</button>
+<button
     type="button"
     mat-icon-button
     class="editor-toolbar__icon"

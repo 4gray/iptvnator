@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "Exemplos: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "Recolher todas as categorias",
         "EXPAND_ALL": "Expandir todas as categorias",
-        "KEYBOARD_HINT": "Setas para mover, Espaço para selecionar, H para ocultar ou mostrar, / para pesquisar",
+        "KEYBOARD_HINT": "Setas: mover\nEspaço: selecionar\nShift + clique: selecionar um intervalo\nH: ocultar ou mostrar\n/: pesquisar\nCtrl/Cmd + Z: anular",
         "RULES": "Regras",
         "RULES_HINT": "Guarde uma pesquisa como regra para ocultar os canais correspondentes, incluindo os que chegarem mais tarde.",
         "RULE_ADDED": "Regra guardada: {{pattern}}",

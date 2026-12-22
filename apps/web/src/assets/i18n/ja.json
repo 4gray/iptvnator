@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "例: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "すべてのカテゴリを折りたたむ",
         "EXPAND_ALL": "すべてのカテゴリを展開",
-        "KEYBOARD_HINT": "矢印キーで移動、スペースで選択、H で非表示/表示、/ で検索",
+        "KEYBOARD_HINT": "矢印キー: 移動\nスペース: 選択\nShift + クリック: 範囲を選択\nH: 表示/非表示\n/: 検索\nCtrl/Cmd + Z: 元に戻す",
         "RULES": "ルール",
         "RULES_HINT": "検索をルールとして保存すると、一致するチャンネルを、後から追加されたものも含めて非表示にできます。",
         "RULE_ADDED": "ルールを保存しました: {{pattern}}",

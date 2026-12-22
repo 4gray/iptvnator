@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "Beispiele: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "Alle Kategorien einklappen",
         "EXPAND_ALL": "Alle Kategorien ausklappen",
-        "KEYBOARD_HINT": "Pfeile bewegen, Leertaste wählt aus, H blendet aus oder ein, / sucht",
+        "KEYBOARD_HINT": "Pfeiltasten: bewegen\nLeertaste: auswählen\nShift + Klick: Bereich auswählen\nH: aus- oder einblenden\n/: suchen\nCtrl/Cmd + Z: rückgängig",
         "RULES": "Regeln",
         "RULES_HINT": "Speichere eine Suche als Regel, um passende Kanäle auszublenden, auch solche, die später dazukommen.",
         "RULE_ADDED": "Regel gespeichert: {{pattern}}",

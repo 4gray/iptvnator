@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "Örnekler: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "Tüm kategorileri daralt",
         "EXPAND_ALL": "Tüm kategorileri genişlet",
-        "KEYBOARD_HINT": "Oklar taşır, Boşluk seçer, H gizler veya gösterir, / arar",
+        "KEYBOARD_HINT": "Oklar: hareket\nBoşluk: seç\nShift + tıklama: aralık seç\nH: gizle veya göster\n/: ara\nCtrl/Cmd + Z: geri al",
         "RULES": "Kurallar",
         "RULES_HINT": "Eşleşen kanalları, sonradan gelenler dahil, gizlemek için bir aramayı kural olarak kaydedin.",
         "RULE_ADDED": "Kural kaydedildi: {{pattern}}",

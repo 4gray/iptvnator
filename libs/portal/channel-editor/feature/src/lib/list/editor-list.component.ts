@@ -12,10 +12,9 @@ import {
     inject,
     Injector,
     signal,
-    untracked,
     viewChild,
 } from '@angular/core';
-import { scrollToReveal } from '../board/editor-board-window';
+import { followActiveRow } from '../board/follow-active-row';
 import type { EditorChannel } from '../catalog/channel-editor-catalog.model';
 import {
     EDITOR_ROW_HEIGHT,
@@ -114,11 +113,13 @@ export class EditorListComponent {
         entry.channel ?? entry.column.category.key;
 
     constructor() {
-        afterRenderEffect(() => {
-            // Only a new position scrolls: hiding a channel must not.
-            const active = this.view.active();
-            if (active) untracked(() => this.scrollTo(active));
-        });
+        // The pinned heading covers the first row of the window.
+        followActiveRow(
+            this.viewport,
+            (active) =>
+                this.entries().findIndex(({ channel }) => channel === active),
+            EDITOR_ROW_HEIGHT
+        );
         afterRenderEffect(() => {
             this.entries();
             this.contentWidth.set(
@@ -160,21 +161,5 @@ export class EditorListComponent {
             { write: () => this.viewport().scrollToIndex(index) },
             { injector: this.injector }
         );
-    }
-
-    private scrollTo(active: EditorChannel): void {
-        const index = this.entries().findIndex(
-            ({ channel }) => channel === active
-        );
-        if (index < 0) return;
-        // The pinned heading covers the first row of the window.
-        const target = scrollToReveal(
-            this.viewport().measureScrollOffset() + EDITOR_ROW_HEIGHT,
-            this.viewport().getViewportSize() - EDITOR_ROW_HEIGHT,
-            index * EDITOR_ROW_HEIGHT,
-            EDITOR_ROW_HEIGHT
-        );
-        if (target !== null)
-            this.viewport().scrollToOffset(target - EDITOR_ROW_HEIGHT);
     }
 }

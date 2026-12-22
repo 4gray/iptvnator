@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "示例：sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "折叠所有分类",
         "EXPAND_ALL": "展开所有分类",
-        "KEYBOARD_HINT": "方向键移动，空格选择，H 隐藏或显示，/ 搜索",
+        "KEYBOARD_HINT": "方向键：移动\n空格：选择\nShift + 单击：选择范围\nH：隐藏或显示\n/：搜索\nCtrl/Cmd + Z：撤销",
         "RULES": "规则",
         "RULES_HINT": "将搜索保存为规则，即可隐藏匹配的频道，包括以后新增的频道。",
         "RULE_ADDED": "规则已保存：{{pattern}}",

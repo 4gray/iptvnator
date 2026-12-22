@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "Examples: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "Collapse all categories",
         "EXPAND_ALL": "Expand all categories",
-        "KEYBOARD_HINT": "Arrows move, Space selects, H hides or shows, / searches",
+        "KEYBOARD_HINT": "Arrows: move\nSpace: select\nShift + click: select a range\nH: hide or show\n/: search\nCtrl/Cmd + Z: undo",
         "RULES": "Rules",
         "RULES_HINT": "Save a search as a rule to hide matching channels, also the ones that arrive later.",
         "RULE_ADDED": "Rule saved: {{pattern}}",

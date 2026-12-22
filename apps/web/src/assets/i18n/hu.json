@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "Példák: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "Összes kategória összecsukása",
         "EXPAND_ALL": "Összes kategória kibontása",
-        "KEYBOARD_HINT": "Nyilak: mozgás, szóköz: kijelölés, H: elrejtés vagy megjelenítés, /: keresés",
+        "KEYBOARD_HINT": "Nyilak: mozgás\nSzóköz: kijelölés\nShift + kattintás: tartomány kijelölése\nH: elrejtés vagy megjelenítés\n/: keresés\nCtrl/Cmd + Z: visszavonás",
         "RULES": "Szabályok",
         "RULES_HINT": "Mentsen el egy keresést szabályként, hogy elrejtse az egyező csatornákat, a később érkezőket is.",
         "RULE_ADDED": "Szabály mentve: {{pattern}}",

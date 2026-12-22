@@ -1,113 +1,113 @@
-<div
-    class="editor-actions"
-    role="toolbar"
-    data-test-id="channel-editor-actions"
->
-    @if (view.selection().size; as count) {
-        <strong class="editor-actions__subject">{{
-            'CHANNEL_VISIBILITY.SELECTED_COUNT' | translate: { count: count }
-        }}</strong>
-        <button
-            mat-flat-button
-            type="button"
-            class="editor-actions__button"
-            data-test-id="channel-editor-hide"
-            (click)="setHidden(true)"
-        >
-            {{ 'CHANNEL_VISIBILITY.HIDE' | translate }}
-        </button>
-        <button
-            mat-flat-button
-            type="button"
-            class="editor-actions__button"
-            data-test-id="channel-editor-show"
-            (click)="setHidden(false)"
-        >
-            {{ 'CHANNEL_VISIBILITY.SHOW' | translate }}
-        </button>
-        <button
-            mat-flat-button
-            type="button"
-            class="editor-actions__button"
-            data-test-id="channel-editor-keep-only"
-            (click)="keepOnly()"
-        >
-            {{ 'CHANNEL_VISIBILITY.KEEP_ONLY' | translate }}
-        </button>
-        <button
-            mat-button
-            type="button"
-            class="editor-actions__quiet"
-            (click)="addToFolder.emit()"
-        >
-            {{ 'WORKSPACE.FAVORITE_FOLDERS.ADD_TITLE' | translate }}…
-        </button>
-        <button
-            mat-button
-            type="button"
-            class="editor-actions__quiet"
-            (click)="view.invertSelection()"
-        >
-            {{ 'CHANNEL_VISIBILITY.INVERT' | translate }}
-        </button>
-        <button
-            mat-button
-            type="button"
-            class="editor-actions__quiet"
-            (click)="view.clearSelection()"
-        >
-            {{ 'XTREAM.CATEGORY_MANAGEMENT.DESELECT_ALL' | translate }}
-        </button>
-    } @else if (view.isNarrowed()) {
-        <strong
-            class="editor-actions__subject"
-            data-test-id="channel-editor-found"
-            >{{
-                'CHANNEL_VISIBILITY.FOUND_COUNT' | translate: { count: found() }
-            }}</strong
-        >
-        <button
-            mat-flat-button
-            type="button"
-            class="editor-actions__button"
-            [disabled]="!found()"
-            (click)="view.selectShown()"
-        >
-            {{ 'XTREAM.CATEGORY_MANAGEMENT.SELECT_ALL' | translate }}
-        </button>
-        <button
-            mat-flat-button
-            type="button"
-            class="editor-actions__button"
-            data-test-id="channel-editor-hide-found"
-            [disabled]="!found()"
-            (click)="store.setHidden(view.shown(), canHideFound())"
-        >
-            {{
-                (canHideFound() || !found()
-                    ? 'CHANNEL_VISIBILITY.HIDE_FOUND'
-                    : 'CHANNEL_VISIBILITY.SHOW_FOUND'
-                ) | translate
-            }}
-        </button>
-        @if (view.matcher()) {
+@if (hasActions()) {
+    <div
+        class="editor-actions"
+        role="toolbar"
+        data-test-id="channel-editor-actions"
+    >
+        @if (view.selection().size; as count) {
+            <strong class="editor-actions__subject">{{
+                'CHANNEL_VISIBILITY.SELECTED_COUNT'
+                    | translate: { count: count }
+            }}</strong>
             <button
                 mat-flat-button
                 type="button"
                 class="editor-actions__button"
-                data-test-id="channel-editor-save-rule"
-                [disabled]="isRuleSaved()"
-                (click)="store.addRule(view.query())"
+                data-test-id="channel-editor-hide"
+                (click)="setHidden(true)"
             >
-                {{ 'CHANNEL_VISIBILITY.SAVE_RULE' | translate }}
+                {{ 'CHANNEL_VISIBILITY.HIDE' | translate }}
             </button>
+            <button
+                mat-flat-button
+                type="button"
+                class="editor-actions__button"
+                data-test-id="channel-editor-show"
+                (click)="setHidden(false)"
+            >
+                {{ 'CHANNEL_VISIBILITY.SHOW' | translate }}
+            </button>
+            <button
+                mat-flat-button
+                type="button"
+                class="editor-actions__button"
+                data-test-id="channel-editor-keep-only"
+                (click)="keepOnly()"
+            >
+                {{ 'CHANNEL_VISIBILITY.KEEP_ONLY' | translate }}
+            </button>
+            <button
+                mat-button
+                type="button"
+                class="editor-actions__quiet"
+                (click)="addToFolder.emit()"
+            >
+                {{ 'WORKSPACE.FAVORITE_FOLDERS.ADD_TITLE' | translate }}…
+            </button>
+            <button
+                mat-button
+                type="button"
+                class="editor-actions__quiet"
+                (click)="view.invertSelection()"
+            >
+                {{ 'CHANNEL_VISIBILITY.INVERT' | translate }}
+            </button>
+            <button
+                mat-button
+                type="button"
+                class="editor-actions__quiet"
+                (click)="view.clearSelection()"
+            >
+                {{ 'XTREAM.CATEGORY_MANAGEMENT.DESELECT_ALL' | translate }}
+            </button>
+        } @else if (view.isNarrowed()) {
+            <strong
+                class="editor-actions__subject"
+                data-test-id="channel-editor-found"
+                >{{
+                    'CHANNEL_VISIBILITY.FOUND_COUNT'
+                        | translate: { count: found() }
+                }}</strong
+            >
+            <button
+                mat-flat-button
+                type="button"
+                class="editor-actions__button"
+                [disabled]="!found()"
+                (click)="view.selectShown()"
+            >
+                {{ 'XTREAM.CATEGORY_MANAGEMENT.SELECT_ALL' | translate }}
+            </button>
+            <button
+                mat-flat-button
+                type="button"
+                class="editor-actions__button"
+                data-test-id="channel-editor-hide-found"
+                [disabled]="!found()"
+                (click)="store.setHidden(view.shown(), canHideFound())"
+            >
+                {{
+                    (canHideFound() || !found()
+                        ? 'CHANNEL_VISIBILITY.HIDE_FOUND'
+                        : 'CHANNEL_VISIBILITY.SHOW_FOUND'
+                    ) | translate
+                }}
+            </button>
+            @if (view.matcher()) {
+                <button
+                    mat-flat-button
+                    type="button"
+                    class="editor-actions__button"
+                    data-test-id="channel-editor-save-rule"
+                    [disabled]="isRuleSaved()"
+                    (click)="store.addRule(view.query())"
+                >
+                    {{ 'CHANNEL_VISIBILITY.SAVE_RULE' | translate }}
+                </button>
+            }
         }
-    } @else {
-        <p class="editor-actions__hint">
-            {{ 'CHANNEL_VISIBILITY.KEYBOARD_HINT' | translate }}
-        </p>
-    }
-</div>
+    </div>
+}
 <div class="editor-actions__change" role="status">
     @if (store.lastChange(); as change) {
         <span class="editor-actions__message">{{

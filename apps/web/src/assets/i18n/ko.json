@@ -3454,7 +3454,7 @@
         "SEARCH_HINT": "예: sport | news, uk * plus, re:\\+\\d$",
         "COLLAPSE_ALL": "모든 카테고리 접기",
         "EXPAND_ALL": "모든 카테고리 펼치기",
-        "KEYBOARD_HINT": "화살표로 이동, 스페이스로 선택, H로 숨기기/표시, /로 검색",
+        "KEYBOARD_HINT": "화살표: 이동\n스페이스바: 선택\nShift + 클릭: 범위 선택\nH: 숨기기 또는 표시\n/: 검색\nCtrl/Cmd + Z: 실행 취소",
         "RULES": "규칙",
         "RULES_HINT": "검색을 규칙으로 저장하면 나중에 추가되는 채널을 포함해 일치하는 채널을 숨길 수 있습니다.",
         "RULE_ADDED": "규칙 저장됨: {{pattern}}",

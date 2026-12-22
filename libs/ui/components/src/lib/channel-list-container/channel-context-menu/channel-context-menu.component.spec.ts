@@ -182,7 +182,7 @@ describe('ChannelContextMenuComponent', () => {
 
     it('offers to hide the channel only where the host asks for it', async () => {
         const menu = render({ showHide: true });
-        const hide = jest.fn();
+        const hide = vi.fn();
         menu.hide.subscribe(hide);
 
         await openAt(10, 20);

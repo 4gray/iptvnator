@@ -173,7 +173,7 @@ describe('CategoryEditorComponent', () => {
         const navigate = jest
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
-        const cancelled = jest.fn();
+        const cancelled = vi.fn();
         editor.cancelled.subscribe(cancelled);
 
         fixture.componentRef.setInput('editChannelsOf', 'source-1');
