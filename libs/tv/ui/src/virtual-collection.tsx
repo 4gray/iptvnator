@@ -1,5 +1,6 @@
 import { cloneElement, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { measureVirtualGrid, type VirtualLayout } from './virtual-grid-metrics';
 
 const windowRow = (index: number, columns: number) =>
     Math.max(0, Math.floor(index / columns) - 2);
@@ -20,7 +21,7 @@ export function VirtualCollection<T extends { id: string }>({
     render,
 }: {
     items: T[];
-    layout?: 'posters' | 'channels' | 'episodes' | 'stations';
+    layout?: VirtualLayout;
     more?: boolean;
     busy?: boolean;
     error?: string;
@@ -81,53 +82,9 @@ export function VirtualCollection<T extends { id: string }>({
             !!restoreKey;
         const measure = () => {
             const current = latest.current;
-            // Measure an item without focus: the focused card is scaled.
-            const first =
-                Array.from(
-                    grid.current?.querySelectorAll<HTMLElement>(
-                        '[data-virtual-index]'
-                    ) ?? []
-                ).find((card) => !card.contains(document.activeElement)) ??
-                grid.current?.querySelector<HTMLElement>(
-                    '[data-virtual-index]'
-                );
-            const currentGrid = grid.current;
-            if (
-                !first ||
-                !currentGrid ||
-                !element.offsetWidth ||
-                !root.clientHeight
-            )
-                return;
-            const style = getComputedStyle(currentGrid);
-            const cards = Array.from(currentGrid.children) as HTMLElement[];
-            const firstCard = cards[0];
-            const columns =
-                layout === 'channels'
-                    ? 1
-                    : style.display === 'grid' ||
-                        style.display === 'inline-grid'
-                      ? (style.gridTemplateColumns || '')
-                            .split(' ')
-                            .filter(Boolean).length || 1
-                      : Math.max(
-                            1,
-                            cards.filter(
-                                (card) => card.offsetTop === firstCard.offsetTop
-                            ).length
-                        );
-            const gap =
-                parseFloat(style.rowGap) ||
-                (style.display === 'flex' && firstCard
-                    ? parseFloat(getComputedStyle(firstCard).marginBottom) || 0
-                    : layout === 'channels'
-                      ? 9
-                      : 0);
-            const track =
-                layout === 'episodes' ? parseFloat(style.gridAutoRows) : NaN;
-            const step =
-                (track > 0 ? track : first.getBoundingClientRect().height) +
-                gap;
+            const metrics = measureVirtualGrid(grid.current, layout);
+            if (!metrics || !element.offsetWidth || !root.clientHeight) return;
+            const { columns, step } = metrics;
             if (restoreChannel) {
                 const index = current.items.findIndex(
                     (item) => item.id === restoreKey
