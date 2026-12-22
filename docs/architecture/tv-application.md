@@ -801,7 +801,9 @@ locally persisted positions or recently viewed history. Unknown episode IDs use
 the exact provider series response, not the displayed season number. At most 40
 series detail lookups run per refresh, two at a time, newest first per source;
 verified mappings may be reused for five minutes in the same view, source and
-incarnation. Unavailable or ambiguous episodes remain unprojected. Local playback/manual
+incarnation. Verified groups project as they complete; the periodic refresh does
+not replace a read already in progress. Unavailable or ambiguous episodes
+remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. Disabling,
 changing the library or profile, or a failed refresh removes the remote

@@ -140,7 +140,8 @@ export async function resolveActivityEpisodes(
     signal: AbortSignal,
     owns: () => boolean,
     budget: { remaining: number },
-    previous?: ResolvedActivityEpisodes
+    previous?: ResolvedActivityEpisodes,
+    onProgress?: (value: ResolvedActivityEpisodes) => void
 ) {
     const resolved = currentEpisodeMappings(entries, previous);
     const known = knownActivityMedia(data);
@@ -181,6 +182,7 @@ export async function resolveActivityEpisodes(
                 );
                 check();
                 const index = indexEpisodes(episodes);
+                const before = resolved.size;
                 for (const entry of group) {
                     const matches = episodeMatches(source, entry, index);
                     if (matches.length !== 1) {
@@ -194,6 +196,8 @@ export async function resolveActivityEpisodes(
                         checkedAt: Date.now(),
                     });
                 }
+                check();
+                if (resolved.size > before) onProgress?.(new Map(resolved));
             } catch {
                 check();
                 failed = true;

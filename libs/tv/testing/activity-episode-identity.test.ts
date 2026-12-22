@@ -328,6 +328,7 @@ test('series requests share a strict budget, newest first, with at most two in f
     };
     const budget = { remaining: 3 };
     const signal = new AbortController().signal;
+    const publications: access.ResolvedActivityEpisodes[] = [];
     const result = await access.resolveActivityEpisodes(
         source,
         entries,
@@ -335,10 +336,16 @@ test('series requests share a strict budget, newest first, with at most two in f
         gateway,
         signal,
         () => true,
-        budget
+        budget,
+        undefined,
+        (value) => publications.push(value)
     );
     assert.deepEqual(series, ['5', '4', '3']);
     assert.equal(peak, 2);
+    assert.deepEqual(
+        publications.map((value) => value.size),
+        [1, 2, 3]
+    );
     assert.equal(budget.remaining, 0);
     assert.equal(result.resolved.size, 3);
     assert.equal(result.failed, true);

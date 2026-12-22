@@ -38,7 +38,12 @@ export function useServerActivity(
 ) {
     const [snapshot, setSnapshot] = useState<ActivitySnapshot>();
     const latestSnapshot = useRef<ActivitySnapshot>();
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusyState] = useState(false);
+    const reading = useRef(false);
+    const setBusy = (value: boolean) => {
+        reading.current = value;
+        setBusyState(value);
+    };
     const [setting, setSetting] = useState(false);
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
@@ -53,7 +58,8 @@ export function useServerActivity(
     };
     const projection = (data: UserData) =>
         projectServerActivity(data, latestSnapshot.current);
-    async function refresh() {
+    async function refresh(automatic = false) {
+        if (automatic && reading.current) return;
         const started = current();
         if (
             !user.ownsView() ||
@@ -254,7 +260,12 @@ async function receiveActivity(
                 signal,
                 ownsSource,
                 budget,
-                result.resolvedEpisodes
+                result.resolvedEpisodes,
+                (resolvedEpisodes) => {
+                    if (!ownsSource()) return;
+                    result.resolvedEpisodes = resolvedEpisodes;
+                    publish(results.map((item) => ({ ...item })));
+                }
             );
             if (!ownsSource()) continue;
             result.resolvedEpisodes = episodes.resolved;
@@ -272,19 +283,23 @@ function useActivityRefresh(
     playing: boolean,
     lane: LatestRequest,
     setBusy: (busy: boolean) => void,
-    refresh: () => Promise<void>
+    refresh: (automatic?: boolean) => Promise<void>
 ) {
     const latest = useRef(refresh);
     latest.current = refresh;
     useEffect(() => {
         if (!user.storageReady || !enabled || playing) return;
-        void latest.current();
+        void latest.current(true);
         const visible = () => {
-            if (document.visibilityState !== 'hidden') void latest.current();
+            if (document.visibilityState !== 'hidden')
+                void latest.current(true);
         };
         const timer = setInterval(visible, 60000);
         document.addEventListener('visibilitychange', visible);
-        const retire = () => lane.cancel();
+        const retire = () => {
+            lane.cancel();
+            setBusy(false);
+        };
         user.viewSignal.addEventListener('abort', retire);
         return () => {
             clearInterval(timer);
