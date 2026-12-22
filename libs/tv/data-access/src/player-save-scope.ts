@@ -17,7 +17,13 @@ export function savePlaybackCheckpoint(
     ) => void
 ) {
     if (scope && !scope.owns()) return;
-    const save = () => (scope ? scope.save(progress) : fallback(progress));
+    // This is a confirmed native capture, not an old manual decision. Keep
+    // the original time through asynchronous saves, retries and retirement.
+    const checkpoint = {
+        ...progress,
+        activityLocalModifiedAt: progress.updated,
+    };
+    const save = () => (scope ? scope.save(checkpoint) : fallback(checkpoint));
     save().catch(() => {
         if (scope && !scope.owns()) return;
         report(
@@ -26,7 +32,7 @@ export function savePlaybackCheckpoint(
                 scope && !scope.owns()
                     ? Promise.reject(new Error('Playback profile changed.'))
                     : save(),
-            progress
+            checkpoint
         );
     });
 }

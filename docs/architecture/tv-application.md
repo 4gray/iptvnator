@@ -806,7 +806,10 @@ incarnation. Verified groups project as they complete; the periodic refresh does
 not replace a read already in progress. Unavailable or ambiguous episodes
 remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
-including manual edits whose history timestamp is unchanged. Disabling,
+including manual edits whose history timestamp is unchanged. A confirmed native
+checkpoint carries its capture time as the local activity-intent clock, so a
+later server reset or resume can supersede an earlier completed playback.
+Legacy manual records without an intent clock remain protected. Disabling,
 changing the library or profile, or a failed refresh removes the remote
 projection; local data remains available. Receiving Stalker/M3U activity,
 durable outbound begin/checkpoint/watch synchronization and remote recently
