@@ -622,3 +622,104 @@ test('previously verified protected Default stays hidden during offline restart'
     expect(hints).toHaveLength(1);
     expect(hints[0]).not.toContain(token);
 });
+
+test('failed final checkpoint keeps the named owner and retry controls before a successful profile switch', async ({
+    page,
+}, testInfo) => {
+    await seed(page);
+    let dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Robin/ }).click();
+    await fillTvField(dialog.getByLabel('Profile PIN'), '1234');
+    await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+    await expect(dialog).toHaveCount(0);
+    const video = await prepareLiveMedia(page);
+    await page.locator('.channel').first().click();
+    await expect
+        .poll(async () =>
+            (await savedNamed(page, a)).history.some(
+                (p) => p.item.kind === 'live'
+            )
+        )
+        .toBe(true);
+    const before = await savedNamed(page, a);
+    const live = before.history.find((p) => p.item.kind === 'live');
+    if (!live) throw new Error('Expected a confirmed live checkpoint.');
+    const other = await savedNamed(page, b);
+    await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(live.seconds + 0.2);
+    // Fail only this named scope's playback record, not catalog or other profile storage.
+    await page.evaluate((binding) => {
+        const put = IDBObjectStore.prototype.put;
+        const failure = {
+            last: undefined as Progress | undefined,
+            restore() {
+                IDBObjectStore.prototype.put = put;
+            },
+        };
+        Object.assign(window, { profileCheckpointFailure: failure });
+        IDBObjectStore.prototype.put = function (value, key) {
+            if (key === binding) {
+                const progress = (
+                    value.data as ProfilePersonalState
+                ).history.find((p) => p.item.kind === 'live');
+                if (progress) {
+                    failure.last = progress;
+                    throw new DOMException(
+                        'Synthetic disk failure',
+                        'QuotaExceededError'
+                    );
+                }
+            }
+            return put.call(this, value, key);
+        };
+    }, key(a));
+    await page.getByRole('button', { name: /Switch profile: Robin/ }).click();
+    dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Taylor/ }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+        'Viewing progress could not be saved. Free TV storage and retry before switching profiles.'
+    );
+    await page.screenshot({
+        path: testInfo.outputPath('profile-checkpoint-refused.png'),
+    });
+    // A second selection still cannot change the owner when the player is stopped.
+    await dialog.getByRole('button', { name: /Taylor/ }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+        'Viewing progress could not be saved'
+    );
+    expect((await savedNamed(page, a)).positions).toEqual(before.positions);
+    expect(await savedNamed(page, b)).toEqual(other);
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(
+        page.getByRole('button', { name: /Switch profile: Robin/ })
+    ).toBeVisible();
+    const final = await page.evaluate(() => {
+        const failure = (
+            window as unknown as {
+                profileCheckpointFailure: { last?: Progress; restore(): void };
+            }
+        ).profileCheckpointFailure;
+        failure.restore();
+        return failure.last;
+    });
+    expect(final?.item.id).toBe(live.item.id);
+    expect(final?.seconds).toBeGreaterThan(live.seconds);
+    await page.getByRole('button', { name: 'Retry saving progress' }).click();
+    await expect
+        .poll(
+            async () =>
+                (await savedNamed(page, a)).positions[live.item.id]?.seconds
+        )
+        .toBe(final?.seconds);
+    await page.getByRole('button', { name: /Switch profile: Robin/ }).click();
+    dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Taylor/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: /Switch profile: Taylor/ })
+    ).toBeVisible();
+    await expect(page.locator('video[src],video source')).toHaveCount(0);
+    expect((await savedNamed(page, a)).positions[live.item.id]).toEqual(final);
+    expect(await savedNamed(page, b)).toEqual(other);
+});

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { TvDialog, restoreFocus } from '@iptvnator/tv/ui';
+import { ProfileCheckpointError } from '@iptvnator/tv/data-access';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 import type { ProfileSession } from './profile-session';
 
@@ -32,10 +33,12 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
         setError('');
         try {
             await session.select(profile.id, value, abort.signal);
-        } catch {
+        } catch (failure) {
             if (!abort.signal.aborted)
                 setError(
-                    'Could not open this profile. Check the PIN or server, then try again.'
+                    failure instanceof ProfileCheckpointError
+                        ? failure.message
+                        : 'Could not open this profile. Check the PIN or server, then try again.'
                 );
         } finally {
             if (!abort.signal.aborted) {

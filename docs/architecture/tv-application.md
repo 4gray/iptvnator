@@ -768,8 +768,11 @@ controls. The Default choice also goes through verified selection and any
 required PIN; there is no shortcut around it. Closing a PIN prompt aborts the
 selection and clears the PIN, and closing the startup picker returns to the
 neutral choose-profile screen. Profile unlock and selection are in memory only.
-An approved switch stops native playback and queues its final checkpoint in the
-old scope before aborting its view. The old view unmounts, cancelling its route,
+An approved switch stops native playback and commits its final checkpoint in the
+old scope before aborting its view. If that write fails, the picker explains the
+storage failure and keeps the prior profile active; selecting again or using the
+existing progress retry can recover the checkpoint. The old view unmounts only
+once the switch succeeds, cancelling its route,
 catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the
