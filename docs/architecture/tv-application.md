@@ -872,7 +872,11 @@ The server catalogue route verifies its instance and linked account before
 and after bounded 40-title page requests; only the stored source ID, filters
 and paging parameters cross the route. A cancelled or failed request never
 falls back to downloading the local list. Revision changes restart the
-grid's page sequence. Details, episodes, EPG and playback stay on the
+grid's page sequence. Update now explicitly rebuilds the current kind on the
+server, at most one refresh per kind and two catalogue requests per provider.
+A successful refresh reloads page one of the visible query without requesting
+another rebuild; a failed rebuild retains the displayed page. Details,
+episodes, EPG and playback stay on the
 existing provider gateway. The original local list cache remains usable
 after an explicit switch back.
 
