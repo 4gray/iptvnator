@@ -236,6 +236,25 @@ describe('settings form utils — embedded MPV session options', () => {
         expect(settings.embeddedMpvAutoReconnect).toBe(true);
     });
 
+    it('carries the compatibility mode and treats a missing value as off', () => {
+        const form = createSettingsForm(formBuilder, true);
+        expect(form.getRawValue().embeddedMpvNativeView).toBe(false);
+
+        form.patchValue({ embeddedMpvNativeView: true });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings)
+                .embeddedMpvNativeView
+        ).toBe(true);
+
+        form.patchValue({
+            embeddedMpvNativeView: null as unknown as boolean,
+        });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings)
+                .embeddedMpvNativeView
+        ).toBe(false);
+    });
+
     it('carries the screen-resolution opt-out and treats a missing value as off', () => {
         const form = createSettingsForm(formBuilder, true);
         expect(form.getRawValue().embeddedMpvScreenResolution).toBe(false);

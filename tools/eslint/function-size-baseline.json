@@ -819,10 +819,10 @@
     },
     "libs/services/src/lib/settings-store.service.ts": {
         "complexity": {
-            "Async method 'updateSettings'": [23]
+            "Async method 'updateSettings'": [22]
         },
         "max-lines-per-function": {
-            "Arrow function": [225]
+            "Arrow function": [221]
         }
     },
     "libs/services/src/lib/source-sync/legacy-playlist-activity.ts": {
