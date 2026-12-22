@@ -5,6 +5,7 @@ import {
     Source,
     seriesForEpisode,
 } from '@iptvnator/tv/util';
+import { catalogLookupPageLimit } from './catalog-lookup-limit';
 
 /** Recover the exact provider parent; title queries narrow the lookup, never choose it. */
 export async function findParentSeries(
@@ -41,7 +42,8 @@ export async function findParentSeries(
         const seen = new Set<string>();
         let complete = false;
         try {
-            for (let page = 0; page < 20; page++) {
+            let limit = catalogLookupPageLimit();
+            for (let page = 0; page < limit; page++) {
                 if (signal.aborted)
                     throw new DOMException('Aborted', 'AbortError');
                 const result = await provider.catalog(
@@ -52,6 +54,7 @@ export async function findParentSeries(
                     signal,
                     'provider'
                 );
+                if (page === 0) limit = catalogLookupPageLimit(result.pageSize);
                 if (signal.aborted)
                     throw new DOMException('Aborted', 'AbortError');
                 const parent = result.items.find(

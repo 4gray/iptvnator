@@ -1134,7 +1134,9 @@ Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
 deduplicated, successful sequences have a session cache capped at twelve, and
 route/source/provider changes cancel the lane. Named historical entries can use
-exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
+exact parent lookup, bounded per catalog to 30 requests with 40-title pages
+(1,200 titles) or the previous 20 requests for 60-title rollback and smaller
+provider-defined pages, and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent
 from the Home catalog resumes lookup without leaving Home. Lookup failure
 leaves Home usable and Details retains explicit retry. Other sources are
@@ -1239,6 +1241,8 @@ Circular actor/director/creator controls open cached, language-scoped person
 details and the complete combined acting/directing/creating filmography. Missing
 photos keep initials. Selecting a filmography card searches only the current
 provider, trying display and original titles and paging its search results.
+Each title/catalog lookup shares the exact-parent lookup limit: 30 requests for
+40-title pages, and the previous 20 for other page sizes.
 Stalker TV credits search both the regular series catalog and VOD-embedded/lazy
 series. A failed catalog or query does not suppress a match from another one;
 absence is reported only after every relevant lookup completes.
