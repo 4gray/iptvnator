@@ -745,7 +745,8 @@ The query accepts `kind` (`movie`, `series`, `live`), `sort` (`recent`, `title`,
 `provider`), zero-based `page`, `limit` (default 40, maximum 100), `category`, `q`
 (up to 200 characters) and explicit `refresh=1`. Query terms are bounded,
 parameterized Unicode FTS5 token-prefix matches (case/diacritic insensitive);
-metadata and category filters never become SQL. A page contains slim display rows,
+metadata and category filters never become SQL. Recency and title-rank indexes
+serve sorted unfiltered pages without re-sorting the full list. A page contains slim display rows,
 total, page, limit, categories and a revision shared by pages of the same index.
 Direct playback URLs, provider credentials and unrelated detail fields are not
 part of the page. Playback and details continue through existing provider paths.

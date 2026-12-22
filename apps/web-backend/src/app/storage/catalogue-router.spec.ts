@@ -560,7 +560,7 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                         '?q=cafe'
                     );
                     expect(result.total).toBe(1);
-                    expect(result.items[0].name).toBe('Caf� Surprise');
+                    expect(result.items[0].name).toBe('Caf\u00e9 Surprise');
                     expect(requested).toEqual([
                         'get_vod_streams',
                         'get_vod_categories',

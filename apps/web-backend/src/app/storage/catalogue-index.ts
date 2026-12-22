@@ -44,7 +44,7 @@ export function buildCatalogueIndex(
         const pageSize = db.pragma('page_size', { simple: true }) as number;
         db.pragma(`max_page_count = ${Math.floor(MAX_INDEX_BYTES / pageSize)}`);
         db.exec(
-            'CREATE TABLE titles (ordinal INTEGER PRIMARY KEY,titleRank INTEGER,added REAL,category TEXT,body TEXT); CREATE INDEX titles_category ON titles(category); CREATE VIRTUAL TABLE search USING fts5(title,tokenize="unicode61 remove_diacritics 2");'
+            'CREATE TABLE titles (ordinal INTEGER PRIMARY KEY,titleRank INTEGER,added REAL,category TEXT,body TEXT); CREATE VIRTUAL TABLE search USING fts5(title,tokenize="unicode61 remove_diacritics 2");'
         );
         const rows = raw.flatMap((value, i) => {
             const body = catalogueRow(value, kind, source);
@@ -84,6 +84,9 @@ export function buildCatalogueIndex(
                 fts.run(row.ordinal, row.title);
             }
         })();
+        db.exec(
+            'CREATE INDEX titles_category ON titles(category); CREATE INDEX titles_title ON titles(titleRank,ordinal); CREATE INDEX titles_recent ON titles(added DESC,ordinal);'
+        );
         const bytes =
             (db.pragma('page_count', { simple: true }) as number) * pageSize;
         return { db, bytes, key, revision, at: now, categories };
