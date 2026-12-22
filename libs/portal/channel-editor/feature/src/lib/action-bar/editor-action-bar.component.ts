@@ -31,6 +31,10 @@ export class EditorActionBarComponent {
     readonly undone = output<void>();
 
     protected readonly found = computed(() => this.view.shown().length);
+    /** A result that is hidden already can only be shown again. */
+    protected readonly canHideFound = computed(() =>
+        this.view.shown().some((channel) => !this.store.isHidden()(channel))
+    );
     protected readonly isRuleSaved = computed(() => {
         const pattern = this.view.query().trim();
         return this.store.rules().some((rule) => rule.pattern === pattern);

@@ -7,7 +7,11 @@
 .editor-board {
     box-sizing: border-box;
     height: 100%;
+    // Not .app-scrollbar: that one always keeps a vertical track.
     overflow: auto hidden;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
+        transparent;
     padding: var(--app-space-3) 0;
 }
 

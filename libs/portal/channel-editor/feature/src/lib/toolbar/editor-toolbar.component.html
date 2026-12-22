@@ -70,22 +70,24 @@
     {{ 'CHANNEL_VISIBILITY.SELECT' | translate }}
     <mat-icon iconPositionEnd>expand_more</mat-icon>
 </button>
-<mat-menu #selectMenu="matMenu">
-    @for (entry of quickSelections(); track entry.quick.id) {
-        <button
-            mat-menu-item
-            type="button"
-            [attr.data-test-id]="'channel-editor-select-' + entry.quick.id"
-            (click)="view.select(entry.quick)"
-        >
-            {{ entry.quick.labelKey | translate }}: {{ entry.count }}
-        </button>
-    } @empty {
-        <button mat-menu-item type="button" disabled>
-            {{ 'CHANNEL_VISIBILITY.SELECT_NOTHING' | translate }}
-        </button>
-    }
-</mat-menu>
+<mat-menu #selectMenu="matMenu"
+    ><ng-template matMenuContent>
+        @for (entry of quickSelections(); track entry.quick.id) {
+            <button
+                mat-menu-item
+                type="button"
+                [attr.data-test-id]="'channel-editor-select-' + entry.quick.id"
+                (click)="view.select(entry.quick)"
+            >
+                {{ entry.quick.labelKey | translate }}: {{ entry.count }}
+            </button>
+        } @empty {
+            <button mat-menu-item type="button" disabled>
+                {{ 'CHANNEL_VISIBILITY.SELECT_NOTHING' | translate }}
+            </button>
+        }
+    </ng-template></mat-menu
+>
 <span class="editor-toolbar__spacer"></span>
 <button
     type="button"

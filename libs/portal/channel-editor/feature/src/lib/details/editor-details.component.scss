@@ -8,6 +8,9 @@
     box-sizing: border-box;
     height: 100%;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
+        transparent;
     padding: var(--app-space-4);
 }
 

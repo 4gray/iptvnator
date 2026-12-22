@@ -96,7 +96,7 @@
         bottom: 0;
         max-width: 86%;
         background: var(--app-content-bg);
-        box-shadow: 0 12px 32px rgb(0 0 0 / 0.32);
+        box-shadow: var(--app-elev-3);
     }
 
     .channel-editor__backdrop--#{$side} {

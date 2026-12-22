@@ -34,7 +34,7 @@ export const ACTIVE_ROW_ID = 'channel-editor-active-row';
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         role: 'option',
-        '[id]': 'rowId()',
+        '[attr.id]': 'rowId()',
         '[attr.aria-selected]': 'selected()',
         '[class.editor-row--selected]': 'selected()',
         '[class.editor-row--active]': 'active()',

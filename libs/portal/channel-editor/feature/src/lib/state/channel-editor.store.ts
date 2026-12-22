@@ -212,14 +212,15 @@ export class ChannelEditorStore {
     }
 
     private save(edit: Edit): void {
-        const sourceId = this.catalog()?.sourceId;
-        if (!sourceId) return;
+        const catalog = this.catalog();
+        if (!catalog) return;
         this.visibility.update(edit);
         this.queue.run(
             async () => {
-                this.stored = await this.service.update(sourceId, edit);
+                const saved = await this.service.update(catalog.sourceId, edit);
+                if (this.catalog() === catalog) this.stored = saved;
             },
-            () => this.returnToStored()
+            () => this.returnToStored(catalog)
         );
     }
 
@@ -238,16 +239,19 @@ export class ChannelEditorStore {
         this.queue.run(
             async () => {
                 await catalog.setCategoriesHidden(keys, hidden);
-                this.storedCategories = next(this.storedCategories);
+                if (this.catalog() === catalog)
+                    this.storedCategories = next(this.storedCategories);
             },
-            () => this.returnToStored()
+            () => this.returnToStored(catalog)
         );
     }
 
-    private returnToStored(): void {
-        this.visibility.set(this.stored);
-        this.hiddenCategories.set(this.storedCategories);
-        this.changes.set([]);
+    private returnToStored(catalog: EditorCatalog): void {
+        if (this.catalog() === catalog) {
+            this.visibility.set(this.stored);
+            this.hiddenCategories.set(this.storedCategories);
+            this.changes.set([]);
+        }
         this.notifications.error('CHANNEL_VISIBILITY.SAVE_FAILED');
     }
 }

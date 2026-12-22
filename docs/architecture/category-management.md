@@ -17,6 +17,8 @@ Xtream API playlists often contain many categories, some of which may be empty, 
 6. On save, visibility preferences are persisted to the database
 7. Hidden categories disappear from the sidebar, and their content disappears from section lists, section searches, and Recently Added
 
+"Edit channels" in the live dialog opens the [channel editor](channel-visibility.md), which hides single channels.
+
 ## Technical Implementation
 
 ### Database Schema

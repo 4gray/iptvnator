@@ -81,9 +81,14 @@
             class="editor-actions__button"
             data-test-id="channel-editor-hide-found"
             [disabled]="!found()"
-            (click)="store.setHidden(view.shown(), true)"
+            (click)="store.setHidden(view.shown(), canHideFound())"
         >
-            {{ 'CHANNEL_VISIBILITY.HIDE_FOUND' | translate }}
+            {{
+                (canHideFound() || !found()
+                    ? 'CHANNEL_VISIBILITY.HIDE_FOUND'
+                    : 'CHANNEL_VISIBILITY.SHOW_FOUND'
+                ) | translate
+            }}
         </button>
         @if (view.matcher()) {
             <button

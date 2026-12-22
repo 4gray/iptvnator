@@ -95,8 +95,11 @@ export class ChannelEditorPageComponent {
     // Entering or leaving the parental lock changes which channels exist here.
     protected readonly catalog = resource({
         params: () => ({ id: this.sourceId(), lock: this.locks.version() }),
-        loader: ({ params, abortSignal }) =>
-            this.catalogs.load(params.id, abortSignal),
+        loader: async ({ params, abortSignal }) => {
+            // A second load must not read what is still being saved.
+            await this.store.settled();
+            return this.catalogs.load(params.id, abortSignal);
+        },
     });
     protected readonly isUnsupported = computed(
         () => this.catalog.error() instanceof ChannelListUnsupportedError
@@ -136,7 +139,8 @@ export class ChannelEditorPageComponent {
         const items = channels
             .map((channel) => catalog?.toFavorite(channel) ?? null)
             .filter((item) => item !== null);
-        await this.folders.move(items, { add: true });
+        if (await this.folders.move(items, { add: true }))
+            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
         this.focusChannels();
     }
 

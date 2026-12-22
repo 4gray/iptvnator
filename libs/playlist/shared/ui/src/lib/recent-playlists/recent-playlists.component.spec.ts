@@ -207,6 +207,16 @@ describe('RecentPlaylistsComponent', () => {
         }
     );
 
+    it('opens the channel editor of a source', () => {
+        component.editChannels(XTREAM);
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'sources',
+            XTREAM._id,
+            'channels',
+        ]);
+    });
+
     it('preserves browser navigation without applying desktop catalog selections', () => {
         Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
             supportsXtreamSqliteDataSource: false,

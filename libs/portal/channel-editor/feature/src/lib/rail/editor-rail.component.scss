@@ -81,6 +81,9 @@
     flex: 0 1 auto;
     max-height: 40%;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
+        transparent;
     padding: var(--app-space-3) var(--app-space-1-5);
     border-top: 1px solid var(--app-separator);
 }
