@@ -722,7 +722,9 @@ rejects with `AbortError` may be interrupted by media startup: wait for
 readyState ≥ 2 for up to six seconds, retry that loaded source only once,
 and preserve the pending seek. Non-transient failures remain visible. Pause,
 stop, an explicit new play intent or changing the loaded media invalidates the
-retry; an obsolete request cannot report a failure. A confirmed current
+retry. A replacement request retires the old native attempt before resolving
+the new URL, without stopping confirmed playback; an obsolete request cannot
+report a failure. A confirmed current
 `playing` event clears the native playback warning, but not a failed resolution
 of another requested title or the independent progress-save warning.
 Focus movement never

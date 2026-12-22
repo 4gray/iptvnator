@@ -185,12 +185,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
             }
             return true;
         }
+        player.current?.cancelPendingStart();
         const lane = playback.current;
         const job = lane.start();
         const revision = repo.current!.data.positions[item.id]?.revision ?? 0;
-        const cancel = () => {
-            if (lane.owns(job)) lane.cancel();
-        };
+        const cancel = () => lane.owns(job) && lane.cancel();
         signal?.addEventListener('abort', cancel);
         setError('');
         try {
