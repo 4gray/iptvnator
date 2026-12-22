@@ -14,7 +14,10 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
 
 The standard TV package keeps a single classic script, lowered to ES2016 so
 older Chromium 53 engines can parse it before checking runtime capabilities.
-Missing browser APIs and focus-within behavior are installed conditionally;
+Missing browser APIs (including string padding) and focus-within behavior are
+installed conditionally. Where AbortController is missing, the legacy fetch
+wrapper rejects both the pending request and body reader on abort, preserving
+application deadlines even if the browser cannot stop the underlying transfer;
 Flexbox layouts apply only when Grid is unavailable. Chromium 68 and newer
 retain their native implementations and existing Grid layout. Compatibility
 does not add a new server API or certify codecs, device authorization, or
