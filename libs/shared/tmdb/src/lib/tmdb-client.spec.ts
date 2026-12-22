@@ -28,11 +28,11 @@ function client(signal?: AbortSignal, cache = new TmdbMemoryCache()) {
         new TmdbIdResolver(runtime, api, cache)
     );
 }
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 it('retries an English provider title in English when localized and original names cannot corroborate it', async () => {
     const requests: string[] = [];
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = new URL(String(input));
         requests.push(`${url.pathname}:${url.searchParams.get('language')}`);
         if (url.pathname.includes('/search/'))
@@ -85,7 +85,7 @@ it('retries an English provider title in English when localized and original nam
 
 it('recovers dead provider IDs, caches confident searches and reuses detail metadata', async () => {
     const requests: string[] = [];
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = new URL(String(input));
         requests.push(url.pathname);
         if (url.pathname === '/3/movie/999')
@@ -105,7 +105,7 @@ it('recovers dead provider IDs, caches confident searches and reuses detail meta
     ]);
 });
 it('does not replace a provider ID after an authentication or rate-limit failure', async () => {
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValue(new Response('', { status: 429 }));
     expect(
@@ -133,7 +133,7 @@ it.each([200, 404, 503])(
             release_date: '2025-01-01',
         };
         const paths: string[] = [];
-        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
             const url = new URL(String(input));
             paths.push(url.pathname);
             if (url.pathname.endsWith(`/${original.id}`)) {
@@ -187,7 +187,7 @@ it('refreshes detail metadata only when its cached poster matches the failed URL
         release_dates: { results: [] },
     };
     const replacement = { ...first, poster_path: '/synthetic-new.jpg' };
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(Response.json(first))
         .mockResolvedValueOnce(Response.json(replacement));
@@ -223,7 +223,7 @@ it('refreshes cached posterless details when a card retries', async () => {
         release_dates: { results: [] },
     };
     const replacement = { ...first, poster_path: '/synthetic-new.jpg' };
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(Response.json(first))
         .mockResolvedValueOnce(Response.json(replacement));
@@ -279,7 +279,7 @@ it.each([
             payload: null,
         });
         const paths: string[] = [];
-        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
             const { pathname } = new URL(String(input));
             paths.push(pathname);
             if (pathname.endsWith(`/${contradicted.id}`))
@@ -343,7 +343,7 @@ it.each([false, true])(
         );
         await resolver.rememberBadProviderId('movie', removed.id);
         const requests: string[] = [];
-        jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
             const { pathname } = new URL(String(input));
             requests.push(pathname);
             return Response.json(
@@ -367,7 +367,7 @@ it('skips two previously deleted search matches on later lookups', async () => {
     ];
     const cache = new TmdbMemoryCache();
     const paths: string[] = [];
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const { pathname } = new URL(String(input));
         paths.push(pathname);
         return pathname.includes('/search/')
@@ -388,7 +388,7 @@ it('skips two previously deleted search matches on later lookups', async () => {
     );
 });
 it('sends v3 keys and v4 read tokens through their documented authentication channels', async () => {
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockImplementation(async () => Response.json({}));
     const api = new TmdbApiClient();
@@ -408,7 +408,7 @@ it('sends v3 keys and v4 read tokens through their documented authentication cha
 });
 it('passes caller cancellation to fetch and does not launch follow-up searches after abort', async () => {
     const abort = new AbortController();
-    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(
         (_input, init) =>
             new Promise((_resolve, reject) => {
                 expect(init?.signal).toBe(abort.signal);

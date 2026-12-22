@@ -32,16 +32,16 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             'xtream-playback-positions': { p1: at(10) },
         });
         const shared = memoryStorage();
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         const closed = new ServerUserDataStorage(
             {
                 ...server.api,
-                sendJson: jest.fn(() =>
+                sendJson: vi.fn(() =>
                     Promise.reject(new ServerApiError(0, 'network', 'offline'))
                 ),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -57,7 +57,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const tab = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -86,12 +86,12 @@ describe('ServerUserDataStorage taking over other page loads', () => {
     it("sends a closed tab's saved write from an idle tab", async () => {
         const server = fakeServer({ 'xtream-favorites': { p1: ['S'] } });
         const shared = memoryStorage();
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         // Read, and with nothing to sync it never reads again.
         const idle = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -99,12 +99,12 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const closed = new ServerUserDataStorage(
             {
                 ...server.api,
-                sendJson: jest.fn(() =>
+                sendJson: vi.fn(() =>
                     Promise.reject(new ServerApiError(0, 'network', 'offline'))
                 ),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -126,19 +126,19 @@ describe('ServerUserDataStorage taking over other page loads', () => {
     it('lets a page back from the back-forward cache give up writes another tab took', async () => {
         const server = fakeServer({ 'xtream-favorites': { p1: ['S'] } });
         const shared = memoryStorage();
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         const page = () =>
             new ServerUserDataStorage(
                 {
                     ...server.api,
-                    sendJson: jest.fn(() =>
+                    sendJson: vi.fn(() =>
                         Promise.reject(
                             new ServerApiError(0, 'network', 'offline')
                         )
                     ),
                 } as never,
                 shared,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 memoryStorage()
             );
@@ -151,7 +151,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const other = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -184,16 +184,16 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         });
         const positions = () => server.state['xtream-playback-positions']['p1'];
         const shared = memoryStorage();
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         const closed = new ServerUserDataStorage(
             {
                 ...server.api,
-                sendJson: jest.fn(() =>
+                sendJson: vi.fn(() =>
                     Promise.reject(new ServerApiError(0, 'network', 'offline'))
                 ),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -208,7 +208,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const tab = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -232,7 +232,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const a = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -243,7 +243,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             {
                 ...server.api,
                 // Answered with the state of when it was asked.
-                getJson: jest.fn(() => {
+                getJson: vi.fn(() => {
                     asked = true;
                     const old = server.api.getJson();
                     return new Promise((resolve) => {
@@ -252,7 +252,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 }),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -279,7 +279,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
     it('sends nothing more once another tab took its writes over', async () => {
         const server = fakeServer({ 'xtream-favorites': { p1: ['S'] } });
         const shared = memoryStorage();
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         let online = false;
         const send = server.api.sendJson.getMockImplementation();
         if (!send) {
@@ -288,7 +288,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const suspended = new ServerUserDataStorage(
             {
                 ...server.api,
-                sendJson: jest.fn((...args: Parameters<typeof send>) =>
+                sendJson: vi.fn((...args: Parameters<typeof send>) =>
                     online
                         ? send(...args)
                         : Promise.reject(
@@ -297,7 +297,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 ),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -313,7 +313,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const other = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -345,7 +345,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             {
                 ...server.api,
                 // The server refuses p2's entry as too large.
-                sendJson: jest.fn(async (...args: Parameters<typeof send>) =>
+                sendJson: vi.fn(async (...args: Parameters<typeof send>) =>
                     args[1].endsWith('/p2')
                         ? Promise.reject(
                               new ServerApiError(413, 'too_large', 'big')
@@ -354,7 +354,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 ),
             } as never,
             memoryStorage(),
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -378,15 +378,15 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             {
                 ...server.api,
                 // Offline: the page-hide write fails at once.
-                sendJson: jest.fn(() =>
+                sendJson: vi.fn(() =>
                     Promise.reject(new ServerApiError(0, 'network', 'offline'))
                 ),
-                sendKeepalive: jest.fn(async () => ({
+                sendKeepalive: vi.fn(async () => ({
                     status: 'failed' as const,
                 })),
             } as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -404,7 +404,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const reloaded = new ServerUserDataStorage(
             server.api as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -427,7 +427,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             {
                 ...server.api,
                 // Tab A's write is still on its way when B asks.
-                sendJson: jest.fn(
+                sendJson: vi.fn(
                     (...args: Parameters<typeof send>) =>
                         new Promise((resolve) => {
                             land = () => resolve(send(...args));
@@ -435,7 +435,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 ),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -447,7 +447,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const b = new ServerUserDataStorage(
             {
                 ...server.api,
-                getJson: jest.fn(() => {
+                getJson: vi.fn(() => {
                     asked = true;
                     const old = server.api.getJson();
                     return new Promise((resolve) => {
@@ -456,7 +456,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 }),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -497,7 +497,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         }
         const api = {
             ...server.api,
-            sendJson: jest.fn((...args: Parameters<typeof send>) =>
+            sendJson: vi.fn((...args: Parameters<typeof send>) =>
                 online
                     ? send(...args)
                     : Promise.reject(
@@ -508,7 +508,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const first = new ServerUserDataStorage(
             api,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -533,7 +533,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const second = new ServerUserDataStorage(
             api,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -544,7 +544,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const third = new ServerUserDataStorage(
             api,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -564,12 +564,12 @@ describe('ServerUserDataStorage taking over other page loads', () => {
         const tabStore = memoryStorage();
         const api = {
             ...server.api,
-            sendJson: jest.fn(() =>
+            sendJson: vi.fn(() =>
                 Promise.reject(new ServerApiError(0, 'network', 'offline'))
             ),
         } as never;
         const page = (store: ReturnType<typeof memoryStorage>) =>
-            new ServerUserDataStorage(api, local, jest.fn(), 'default', store);
+            new ServerUserDataStorage(api, local, vi.fn(), 'default', store);
         const first = page(tabStore);
         await first.hydrate();
         first.setItem('xtream-favorites', JSON.stringify({ p1: ['S', 'X'] }));
@@ -651,7 +651,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 new ServerUserDataStorage(
                     server.api as never,
                     local,
-                    jest.fn(),
+                    vi.fn(),
                     'default',
                     tabStore
                 )
@@ -670,7 +670,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             const duplicate = new ServerUserDataStorage(
                 server.api as never,
                 local,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 tabStore
             );
@@ -689,14 +689,14 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             markUnconfirmed(local, 'default', 'newer', ['xtream-favorites|p1']);
             const offline = {
                 ...server.api,
-                sendJson: jest.fn(() =>
+                sendJson: vi.fn(() =>
                     Promise.reject(new ServerApiError(0, 'network', 'offline'))
                 ),
             } as never;
             const duplicate = new ServerUserDataStorage(
                 offline,
                 local,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 tabStore
             );
@@ -718,7 +718,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 new ServerUserDataStorage(
                     server.api as never,
                     local,
-                    jest.fn(),
+                    vi.fn(),
                     'default',
                     tabStore
                 )
@@ -740,7 +740,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
             {
                 ...server.api,
                 // The page-hide write is still on its way.
-                sendKeepalive: jest.fn(
+                sendKeepalive: vi.fn(
                     (...args: Parameters<typeof keepalive>) =>
                         new Promise((resolve) => {
                             started = true;
@@ -749,7 +749,7 @@ describe('ServerUserDataStorage taking over other page loads', () => {
                 ),
             } as never,
             memoryStorage(),
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );

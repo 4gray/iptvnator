@@ -142,18 +142,20 @@ does provide it, which disables automatic fixture rendering and changes
 keeps `provideZoneChangeDetection`. Browser and Electron E2E validate both
 runtimes.
 
-The Vitest projects (`components`, `m3u-utils`, `playlist-shared-util`,
-`shared-interfaces` and `ui-playback`) declare an explicit `nx:run-commands`
-test target with `vitest` in `metadata.technologies`. The project filter in
-`nx.json` supplies the command, project root, cache inputs and coverage output.
-Keep these projects out of the Jest plugin's include list.
+Vitest projects declare an explicit `nx:run-commands` test target with
+`vitest` in `metadata.technologies`. The project filter under
+`targetDefaults.test` in `nx.json` lists these projects and supplies the
+command, project root, cache inputs and coverage output. Keep them out of
+the Jest plugin's include list.
 
 `libs/shared/testing/vitest.config.mts` resolves public aliases from
-`tsconfig.base.json` and isolates each spec in a VM context. The two Node
-libraries (`m3u-utils` and `shared-interfaces`) can opt individual specs into
-jsdom with `@vitest-environment jsdom`. The other three projects use jsdom
-and zoneless TestBed. Only `components` and `ui-playback` need Angular JIT
-compilation. Playback also loads its own browser API shims.
+`tsconfig.base.json` and isolates each spec in a VM context. Node is the
+default environment. Individual browser specs can opt into jsdom with
+`@vitest-environment jsdom`. Projects that use Angular TestBed run in
+jsdom with zoneless change detection. Service suites such as
+`shared-server-storage` and `shared-tmdb-runtime` use this setup without the
+Angular JIT plugin. Only `components` and `ui-playback` need the plugin to
+compile templates. Playback also loads its own browser API shims.
 Use async hooks and await external IPC promises before `fixture.whenStable()`.
 
 ## Vite Dev-Server Patch
