@@ -142,6 +142,7 @@ export function ViewingCard({
                 <RemoveServerHistory
                     tv={tv}
                     item={item}
+                    origin={origin.current}
                     close={() => setRemove(false)}
                 />
             ) : null}
@@ -152,26 +153,49 @@ export function ViewingCard({
 function RemoveServerHistory({
     tv,
     item,
+    origin,
     close,
 }: {
     tv: TvModel;
     item: Media;
+    origin: NavigationOrigin;
     close: () => void;
 }) {
+    const restore = (onlyIfLost = false) => {
+        restoreFocus(origin.focus, 'nav:history', origin.scroll, () => {
+            const history = document.querySelector(
+                '[data-focus="nav:history"][aria-current="page"]'
+            );
+            return (
+                tv.ownsView() &&
+                !!history &&
+                !history.closest('[hidden]') &&
+                !document.querySelector('[data-tv-modal]') &&
+                (!onlyIfLost || document.activeElement === document.body)
+            );
+        });
+    };
+    const cancel = () => {
+        close();
+        restore();
+    };
     return (
-        <TvDialog title="Remove from server history?" close={close}>
+        <TvDialog title="Remove from server history?" close={cancel}>
             <p>
                 Remove {mediaTitle(item)} from this profile's server history?
                 This TV's local history and viewing progress remain.
             </p>
             <div class="tv-card-options">
-                <button data-dialog-initial onClick={close}>
+                <button data-dialog-initial onClick={cancel}>
                     Cancel
                 </button>
                 <button
-                    onClick={() => {
-                        close();
-                        void tv.historySync.command('remove', item);
+                    onClick={async () => {
+                        cancel();
+                        await tv.historySync.command('remove', item);
+                        // A remote-only card can disappear after the server
+                        // refresh. Recover only lost focus, not a new choice.
+                        restore(true);
                     }}
                 >
                     Remove from server history

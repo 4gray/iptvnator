@@ -852,7 +852,9 @@ otherwise viewing history remains local. The server projection uses only the
 acknowledged base, never the shared engine's rejected local archive, so a stale
 touch rejected after a clear cannot resurrect a server entry. Explicit remove
 and per-source clear confirmations affect the selected scope on the server only;
-local history and viewing progress stay intact. Old view/consent requests are
+local history and viewing progress stay intact. Closing the title removal
+confirmation restores card focus and scroll; if removal drops that card, lost
+focus falls back to the current History navigation button. Old view/consent requests are
 fenced, and delivery remains retryable after restart.
 
 ## Optional shared favorites
