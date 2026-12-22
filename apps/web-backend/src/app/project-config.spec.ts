@@ -118,4 +118,15 @@ describe('Playwright web-backend launch', () => {
             true
         );
     });
+    it('bundles the catalogue worker entry alongside the CommonJS backend, not as a source asset', () => {
+        const { options } = JSON.parse(
+            readSource('apps/web-backend/project.json')
+        ).targets.build;
+        expect(options.main).toBe('apps/web-backend/src/main.ts');
+        expect(options.additionalEntryPoints).toContain(
+            'apps/web-backend/src/app/storage/catalogue-index.worker.ts'
+        );
+        expect(options.format).toContain('cjs');
+        expect(options.external).toContain('better-sqlite3');
+    });
 });
