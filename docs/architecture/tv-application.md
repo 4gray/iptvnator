@@ -1339,7 +1339,8 @@ controls without stopping the video; a distinct subsequent Back leaves
 fullscreen and restores the playback origin. A held Back acts once even across
 view changes; arrow repeats and typing Backspace retain their normal behavior. Controls
 explicitly dismissed by Back remain hidden across pause state changes until
-deliberate input.
+deliberate input. OK reveals the controls without activating them, restoring
+the dismissed control or falling back to play/pause if it is unavailable.
 
 Outside fullscreen, Back cancels an in-flight source connection or explicit
 backend setup/discovery. From Home it cancels without exiting the app; from
