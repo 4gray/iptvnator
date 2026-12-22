@@ -239,8 +239,7 @@ test('server History hydrates a remote-only cover by exact ID without importing 
     page,
 }) => {
     await connect(page);
-    await choose(page, robin);
-    await enable(page, robin);
+    await choose(page, household);
     await settings(page);
     const pane = page.locator('form').filter({
         has: page.getByRole('heading', { name: 'Search and browsing' }),
@@ -251,6 +250,8 @@ test('server History hydrates a remote-only cover by exact ID without importing 
     await chooseTv(page, 'Search and browsing', 'server');
     await pane.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(pane.getByRole('status')).toHaveText('Saved.');
+    await choose(page, robin);
+    await enable(page, robin);
     await page.route('https://picsum.photos/**', (route) =>
         route.fulfill({
             contentType: 'image/svg+xml',
