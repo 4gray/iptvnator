@@ -269,9 +269,16 @@ export function buildSportsGuide(
     const visible = request.league
         ? ofSport.filter((item) => item.league?.key === request.league)
         : ofSport;
-    // Only a day over the cap needs them: otherwise the screen counts itself.
+    // A capped or filtered answer cannot feed the menus; a full one can, and
+    // the screen counts it itself.
+    const filtered =
+        !!request.sport ||
+        !!request.league ||
+        !!request.query ||
+        !!request.liveOnly ||
+        !!request.mineOnly;
     const facets =
-        allMatches.length > SPORTS_GUIDE_MAX_MATCHES
+        filtered || allMatches.length > SPORTS_GUIDE_MAX_MATCHES
             ? {
                   scopedCount: scoped.length,
                   sports: sportsCounts(scoped),

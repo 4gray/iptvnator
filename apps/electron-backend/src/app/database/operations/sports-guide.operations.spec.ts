@@ -101,6 +101,10 @@ describe('findSportsGuide', () => {
         expect(guide.matches).toHaveLength(1);
         // Under the cap the screen counts its own menus.
         expect(guide.facets).toBeUndefined();
+        // A filtered answer still names the whole day's sports.
+        const other = findSportsGuide(sqlite, request({ sport: 'hockey' }));
+        expect(other.matches).toHaveLength(0);
+        expect(other.facets?.sports).toEqual([{ sport: 'soccer', count: 1 }]);
         const [match] = guide.matches;
         expect(match.title).toBe('Port Vega — Rif');
         expect(match.sport).toBe('soccer');

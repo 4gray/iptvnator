@@ -118,7 +118,7 @@ export class SportsRouteComponent {
         ),
         { initialValue: '' }
     );
-    /** A day over the match cap: only then do filters go to the worker. */
+    /** A capped or worker-filtered day: filters keep going to the worker. */
     private readonly overCap = computed(() => !!this.guide()?.facets);
 
     /** The day follows the clock across midnight. */
