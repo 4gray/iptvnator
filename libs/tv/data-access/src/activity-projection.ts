@@ -159,7 +159,11 @@ function localWins(
         local !== started &&
         (local.updated !== started?.updated ||
             local.revision !== started?.revision ||
-            local.activityLocalModifiedAt !== started?.activityLocalModifiedAt)
+            local.activityLocalModifiedAt !==
+                started?.activityLocalModifiedAt ||
+            local.seconds !== started?.seconds ||
+            local.watched !== started?.watched ||
+            local.reset !== started?.reset)
     )
         return true;
     if (
@@ -170,9 +174,26 @@ function localWins(
         return true;
     return (
         !Number.isFinite(remoteTime) ||
-        Math.max(local.updated, local.activityLocalModifiedAt ?? 0) >=
-            remoteTime
+        Math.max(
+            local.updated,
+            local.activityLocalModifiedAt ?? 0,
+            local.watchedUpdated ?? 0
+        ) >= remoteTime
     );
+}
+/** A delayed checkpoint/import may arrive after a newer local play. Manual
+ * remote watch/reset decisions instead use their actual server commit time. */
+function changedAt(entry: ActivityEntry) {
+    const state = entry.state;
+    const applied = Date.parse(state.updatedAt ?? '');
+    const played = Date.parse(state.positionMetadata?.playedAt ?? '');
+    if (
+        state.owner === null &&
+        (state.watchedOrigin === 'manual' || !state.resume)
+    )
+        return applied;
+    if (!Number.isFinite(played)) return applied;
+    return Number.isFinite(applied) ? Math.min(played, applied) : played;
 }
 function activityProgress(
     item: Media,
@@ -217,7 +238,7 @@ export function projectServerActivity(
             const item = mediaForActivity(source, entry, known);
             if (!item) continue;
             const local = data.positions[item.id];
-            const remoteTime = Date.parse(entry.state.updatedAt ?? '');
+            const remoteTime = changedAt(entry);
             if (
                 localWins(
                     local,

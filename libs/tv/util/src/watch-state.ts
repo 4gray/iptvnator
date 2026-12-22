@@ -125,7 +125,7 @@ export function setWatchState(
         watched: action === 'watched',
         reset: action === 'reset',
         revision: (old?.revision ?? 0) + 1,
-        ...(data.activityReadConsent ? { activityLocalModifiedAt: now } : {}),
+        activityLocalModifiedAt: now,
         updated: old?.updated ?? now,
     };
     if (!old) return recordProgress(data, progress);

@@ -6,7 +6,13 @@ import type {
     ActivityState,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import { profileScope } from '@iptvnator/shared/interfaces/profiles';
-import { initialData, identity, type Source } from '@iptvnator/tv/util';
+import {
+    initialData,
+    identity,
+    continueWatching,
+    setWatchState,
+    type Source,
+} from '@iptvnator/tv/util';
 
 const source: Source = {
     id: 'synthetic-tv-source',
@@ -315,4 +321,54 @@ test('projected watched state and remote episode identity are read-only, and new
         access.projectServerActivity(otherLibrary, snapshot),
         otherLibrary
     );
+});
+
+test('late upstream checkpoint does not overwrite newer local play; local actions made while opted out keep their fence', () => {
+    const base = { ...initialData(), library, sources: [source] };
+    const enabled = {
+        ...base,
+        activityReadConsent: access.createActivityReadConsent(base),
+    };
+    const defaultAddress = { ...address, scope: 'shared' as const };
+    const read = {
+        started: enabled,
+        sources: [{ source, entries: [{ address: defaultAddress, state }] }],
+    };
+    const first = access.projectServerActivity(enabled, read);
+    const id = identity(source, 'movie', '101');
+    assert.equal(
+        continueWatching(first)[0].item.id,
+        id,
+        'remote resume appears in Continue watching, not History'
+    );
+    assert.equal(first.history.length, 0);
+    const local = setWatchState(
+        base,
+        first.positions[id].item,
+        'reset',
+        Date.UTC(2026, 0, 2)
+    );
+    const reenabled = {
+        ...local,
+        activityReadConsent: access.createActivityReadConsent(local),
+    };
+    const staleReceipt = {
+        ...state,
+        updatedAt: '2026-01-03T00:00:00.000Z',
+        positionMetadata: {
+            ...state.positionMetadata!,
+            playedAt: '2026-01-01T00:00:00.000Z',
+        },
+    };
+    const projected = access.projectServerActivity(reenabled, {
+        started: reenabled,
+        sources: [
+            {
+                source,
+                entries: [{ address: defaultAddress, state: staleReceipt }],
+            },
+        ],
+    });
+    assert.equal(projected.positions[id].reset, true);
+    assert.equal(projected.positions[id].activityRemote, undefined);
 });
