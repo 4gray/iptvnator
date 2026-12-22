@@ -11,6 +11,16 @@
             testId="vod-primary-action"
             (pressed)="onPrimaryAction(playableItem)"
         />
+        @if (menu.startOver(); as startOver) {
+            <app-detail-icon-button
+                [label]="'XTREAM.RESTART' | translate"
+                icon="replay"
+                tone="primary"
+                [disabled]="startOver.disabled ?? false"
+                testId="vod-start-over"
+                (pressed)="menu.run(startOver.id)"
+            />
+        }
         @if (trailerEmbedUrl()) {
             <app-detail-action-button
                 variant="secondary"

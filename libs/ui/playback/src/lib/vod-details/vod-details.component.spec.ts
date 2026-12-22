@@ -573,6 +573,7 @@ describe('VodDetailsComponent offline playback', () => {
 
         expect(buttonText(primaryButton())).toContain('Opening in MPV…');
         expect(primaryButton().disabled).toBe(true);
+        expect(byTestId('vod-start-over')).toBeNull();
         expect(playClicked).not.toHaveBeenCalled();
         expect(resumeClicked).not.toHaveBeenCalled();
     });
@@ -625,7 +626,20 @@ describe('VodDetailsComponent offline playback', () => {
         startOver?.click();
         await fixture.whenStable();
         expect(playClicked).toHaveBeenCalledWith(STALKER_VOD);
+
+        // Only Continue carries text; the icon is named by its tooltip label.
+        const button = byTestId('vod-start-over');
+        expect(button?.classList).toContain('icon-btn--primary');
+        expect(button?.getAttribute('aria-label')).toBeTruthy();
+        button?.click();
+        await fixture.whenStable();
+        expect(playClicked).toHaveBeenCalledTimes(2);
         expect(playDownload).not.toHaveBeenCalled();
+    });
+
+    it('hides the Start over button until there is a position', async () => {
+        await render();
+        expect(byTestId('vod-start-over')).toBeNull();
     });
 
     describe('manual watched toggle', () => {

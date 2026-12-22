@@ -472,7 +472,8 @@ The pieces are shared and provider-neutral (`libs/ui/components/src/lib/detail-u
 `app-meta-chip` (pill; `rating` and `status` variants; facets as projected
 `.meta-chip__facet` buttons), `app-detail-action-button` (the light primary
 with a two-line label, or the ghost `secondary` text button),
-`app-detail-icon-button` (44px ghost with tooltip and `aria-label`),
+`app-detail-icon-button` (44px ghost with tooltip and `aria-label`;
+`tone="primary"` gives Start over the primary button's light surface),
 `app-vod-more-menu` (the "…" dropdown: right-aligned, flips upward, arrow
 keys, Escape, hosts the alternative-sources panel), `app-detail-credits`
 ("Starring" + three names + "and more", "Director"), `app-cast-crew-row`,

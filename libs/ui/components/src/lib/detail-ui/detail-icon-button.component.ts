@@ -2,8 +2,16 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 
-/** Which accent an active icon button takes. */
-export type DetailIconButtonTone = 'favorite' | 'watched' | 'done' | 'none';
+/**
+ * Which accent an active icon button takes. `primary` is the light surface of
+ * the primary action, for a second way to start playback (Start over).
+ */
+export type DetailIconButtonTone =
+    | 'favorite'
+    | 'watched'
+    | 'done'
+    | 'primary'
+    | 'none';
 
 /**
  * 44px ghost icon button of the details action row (Favorites, Mark as
