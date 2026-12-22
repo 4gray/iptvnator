@@ -159,7 +159,7 @@ list of the same category), or a detail opened over Favorites and Recently
 viewed, is not a navigation the service could watch. Those Backs call
 `MiniPlayerService.closingInPlace()` before they remove the player. The
 service notes the current URL and history state as the place to return to,
-and the offer the dying player makes opens the window at once.
+and the offer the dying player makes opens the window at once. It does so only when that state names the title (`openStalkerItem` or `openCollectionDetailItem`): a detail no page could open again, like the one over Stalker search, stops as before.
 
 Going back from the window then finds the user on the very page it would
 navigate to, which the router would skip. `expand()` publishes the state as

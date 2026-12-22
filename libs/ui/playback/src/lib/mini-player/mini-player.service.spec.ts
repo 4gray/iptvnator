@@ -403,6 +403,7 @@ describe('MiniPlayerService', () => {
 
         it('survives the history step some Backs take afterwards', async () => {
             const { service, events } = setup();
+            service.offerReturnState(() => ({ openStalkerItem: { id: '7' } }));
             service.pageStreamOpened();
 
             service.closingInPlace();
@@ -422,6 +423,7 @@ describe('MiniPlayerService', () => {
 
         it('does nothing for a paused player, a page without one, or the lab off', async () => {
             const { service, labs } = setup();
+            service.offerReturnState(() => ({ openStalkerItem: { id: '7' } }));
             service.closingInPlace();
             service.pageStreamClosed(offer);
             await Promise.resolve();
@@ -442,8 +444,20 @@ describe('MiniPlayerService', () => {
             expect(service.session()).toBeNull();
         });
 
+        it('stays with the page when nothing could open the title again', async () => {
+            // Stalker search: its detail is in no return state.
+            const { service } = setup();
+            service.pageStreamOpened();
+            service.closingInPlace();
+            service.pageStreamClosed(offer);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(service.session()).toBeNull();
+        });
+
         it('drops an unanswered reopen request with the next navigation', async () => {
             const { service, events } = setup();
+            service.offerReturnState(() => ({ openStalkerItem: { id: '7' } }));
             service.pageStreamOpened();
             service.closingInPlace();
             service.pageStreamClosed(offer);

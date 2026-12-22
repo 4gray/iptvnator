@@ -18,7 +18,11 @@ import {
     Router,
 } from '@angular/router';
 import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-session-handover';
-import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
+import {
+    getOpenCollectionDetailItemState,
+    getOpenStalkerItemState,
+    PORTAL_EXTERNAL_PLAYBACK,
+} from '@iptvnator/portal/shared/util';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
     isLabEnabled,
@@ -267,11 +271,16 @@ export class MiniPlayerService {
      */
     closingInPlace(): void {
         if (!this.enabled() || this.pageStreams === 0) return;
-        this.leaving = {
-            url: this.router.url,
-            state: this.withPageReturnState(currentHistoryState()),
-            inPlace: true,
-        };
+        const state = this.withPageReturnState(currentHistoryState());
+        // Only a page that can open the title again hands it over: without
+        // the item in the return state (Stalker search), going back from
+        // the window would find nothing to reopen.
+        if (
+            !getOpenStalkerItemState(state) &&
+            !getOpenCollectionDetailItemState(state)
+        )
+            return;
+        this.leaving = { url: this.router.url, state, inPlace: true };
         this.offered = null;
         this.handover.expectTakeover(true);
     }
