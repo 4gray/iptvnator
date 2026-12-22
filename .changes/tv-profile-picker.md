@@ -3,7 +3,8 @@ type: feature
 area: tv
 ---
 
-Choose an adult server profile on the TV at startup or switch from the navigation
-rail. Each profile keeps its own local favorites, history and resume positions;
-PIN-protected profiles require an unlock, and named shared favorites remain off.
-A failed playback checkpoint keeps the previous profile selected and explains how to retry.
+Choose an adult server profile on the TV at startup or from the navigation rail.
+Each profile keeps its own favorites, history and resume positions. PIN-protected
+profiles require unlock; named shared favorites remain off. Failed checkpoints
+keep the prior profile active and retryable, and pending playback cannot restart
+during a switch.
