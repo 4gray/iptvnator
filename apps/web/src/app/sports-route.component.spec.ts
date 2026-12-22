@@ -351,4 +351,83 @@ describe('SportsRouteComponent', () => {
             jest.useRealTimers();
         }
     });
+
+    it('filters a day under the cap on screen without asking the worker again', async () => {
+        const { fixture, load, params, settle } = setup();
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.sport.set('hockey');
+        view.liveOnly.set(true);
+        params.next(convertToParamMap({ q: 'nightstar' }));
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks the worker with active filters on a day over the cap', async () => {
+        const { fixture, load, params, settle } = setup({
+            status: 'ok',
+            guide: answer({
+                truncated: true,
+                facets: {
+                    scopedCount: 420,
+                    sports: [
+                        { sport: 'soccer', count: 410 },
+                        { sport: 'hockey', count: 10 },
+                    ],
+                    leagues: [],
+                },
+            }),
+        });
+        await settle();
+        // The over-cap answer alone, with no filter set, asks nothing more.
+        expect(load).toHaveBeenCalledTimes(1);
+
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.sport.set('hockey');
+        await settle();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load.mock.calls[1][0]).toMatchObject({ sport: 'hockey' });
+
+        view.sport.set('');
+        params.next(convertToParamMap({ q: 'nightstar' }));
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        const last = load.mock.calls.at(-1)?.[0];
+        expect(last).toMatchObject({ query: 'nightstar' });
+        expect(last?.sport).toBeUndefined();
+    });
+
+    it('asks a cut day again each minute while Live only is on', async () => {
+        const facets = { scopedCount: 420, sports: [], leagues: [] };
+        const { fixture, route, load, settle } = setup({
+            status: 'ok',
+            guide: answer({ truncated: true, facets }),
+        });
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.liveOnly.set(true);
+        await settle();
+        const asked = load.mock.calls.length;
+        expect(load.mock.calls.at(-1)?.[0]).toMatchObject({ liveOnly: true });
+
+        // The same minute changes nothing; the next one asks again.
+        const minute = Math.floor(route.nowMs() / 60_000);
+        route.nowMs.set(minute * 60_000 + 59_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(asked);
+        route.nowMs.set((minute + 1) * 60_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(asked + 1);
+
+        // Without Live only the clock asks nothing.
+        view.liveOnly.set(false);
+        await settle();
+        const after = load.mock.calls.length;
+        route.nowMs.set((minute + 3) * 60_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(after);
+    });
 });

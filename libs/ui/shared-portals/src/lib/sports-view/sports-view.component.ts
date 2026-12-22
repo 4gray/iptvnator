@@ -139,6 +139,13 @@ export class SportsViewComponent {
     readonly followsChanged = output<SportsFollows>();
     /** "Reset filters" also empties the search box, which the owner holds. */
     readonly queryCleared = output<void>();
+    /** Emitted when sport, league, Live only, or Mine filters change. */
+    readonly filtersChanged = output<{
+        sport: string;
+        league: string;
+        liveOnly: boolean;
+        mineOnly: boolean;
+    }>();
     readonly dayChanged = output<number>();
     readonly playlistChanged = output<string>();
     readonly selectionChanged = output<SportsSelection>();
@@ -184,7 +191,12 @@ export class SportsViewComponent {
             this.follows()
         )
     );
-    readonly sports = computed(() => sportsCounts(this.scoped()));
+    readonly scopedCount = computed(
+        () => this.guide()?.facets?.scopedCount ?? this.scoped().length
+    );
+    readonly sports = computed(
+        () => this.guide()?.facets?.sports ?? sportsCounts(this.scoped())
+    );
     private readonly ofSport = computed(() => {
         const sport = this.sport();
         return sport
@@ -192,7 +204,9 @@ export class SportsViewComponent {
             : this.scoped();
     });
     /** Leagues of the chosen sport, as the team dictionary names them. */
-    readonly leagues = computed(() => sportsLeagues(this.ofSport()));
+    readonly leagues = computed(
+        () => this.guide()?.facets?.leagues ?? sportsLeagues(this.ofSport())
+    );
     readonly leagueName = computed(
         () =>
             this.leagues().find((item) => item.key === this.league())?.name ??
@@ -281,6 +295,14 @@ export class SportsViewComponent {
         // Nothing followed any more: the filter would hide every match.
         effect(() => {
             if (!this.following()) this.mineOnly.set(false);
+        });
+        effect(() => {
+            this.filtersChanged.emit({
+                sport: this.sport(),
+                league: this.league(),
+                liveOnly: this.liveOnly(),
+                mineOnly: this.mineOnly(),
+            });
         });
     }
 
