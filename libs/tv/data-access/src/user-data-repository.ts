@@ -134,7 +134,8 @@ export class UserDataRepository {
         id: string,
         pin: string,
         signal: AbortSignal,
-        retire: () => void
+        checkpoint: () => unknown,
+        retire: () => void = () => undefined
     ) {
         if (!this.loaded || signal.aborted) throw stale();
         const library = this.defaultData.library;
@@ -164,9 +165,9 @@ export class UserDataRepository {
             );
             const profile = await client.selectProfile(id, pin, job.signal);
             check();
-            // Stop the old player before queueing the transition, so its final
-            // checkpoint joins the old scope's pending writes.
-            retire();
+            // Commit the old player checkpoint before switching its owner.
+            await checkpoint();
+            check();
             await this.enqueue(async () => {
                 check();
                 const state =
@@ -174,19 +175,25 @@ export class UserDataRepository {
                         ? undefined
                         : await readProfile(library, profile);
                 check();
+                retire();
                 this.transition(state ? { profile, state } : undefined);
             });
         } finally {
             signal.removeEventListener('abort', cancel);
         }
     }
-    async returnToDefault(retire: () => void) {
+    async returnToDefault(
+        checkpoint: () => unknown,
+        retire: () => void = () => undefined
+    ) {
         this.selection.cancel();
         if (!this.named) return;
         const owner = this.owner;
-        retire();
+        const job = this.selection.start();
+        await checkpoint();
         await this.enqueue(async () => {
-            if (!this.owns(owner)) throw stale();
+            if (!this.owns(owner) || !this.selection.owns(job)) throw stale();
+            retire();
             this.transition();
         });
     }
