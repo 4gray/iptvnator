@@ -25,7 +25,7 @@ describe('extractStalkerItemType', () => {
     });
 
     it.each([true, 1, '1'] as const)(
-        'treats is_series=%p as a series item',
+        'treats is_series=%o as a series item',
         (isSeries) => {
             expect(
                 extractStalkerItemType({
@@ -38,7 +38,7 @@ describe('extractStalkerItemType', () => {
     );
 
     it.each([true, 1, '1', 'true', 'TRUE', 'True'] as const)(
-        'treats an inline series=%p attribute as a series item',
+        'treats an inline series=%o attribute as a series item',
         (series) => {
             expect(
                 extractStalkerItemType({
@@ -51,7 +51,7 @@ describe('extractStalkerItemType', () => {
     );
 
     it.each([false, 0, '0', 'false', '', null, undefined] as const)(
-        'keeps an inline series=%p attribute on the movie path',
+        'keeps an inline series=%o attribute on the movie path',
         (series) => {
             expect(
                 extractStalkerItemType({
@@ -64,7 +64,7 @@ describe('extractStalkerItemType', () => {
     );
 
     it.each([false, 0, '0', 'false', undefined] as const)(
-        'keeps a portal series category classified as series when series=%p',
+        'keeps a portal series category classified as series when series=%o',
         (series) => {
             expect(
                 extractStalkerItemType({
@@ -93,7 +93,7 @@ describe('isStalkerRadioItem', () => {
 describe('normalizeStalkerDate', () => {
     it('normalizes SQLite UTC timestamps without relying on engine-specific parsing', () => {
         const originalParse = Date.parse;
-        const parseSpy = jest
+        const parseSpy = vi
             .spyOn(Date, 'parse')
             .mockImplementation((value: string) => {
                 if (value === '2026-04-21 22:49:02') {

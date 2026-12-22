@@ -11,11 +11,11 @@ describe('scrollChannelViewportToIndex', () => {
         'centers or falls back and preserves focus scroll ($index/$itemSize/$height)',
         ({ index, itemSize, height, offset }) => {
             const viewport = {
-                checkViewportSize: jest.fn(),
-                getViewportSize: jest.fn(() => height),
-                scrollToOffset: jest.fn(),
-                scrollToIndex: jest.fn(),
-                elementRef: { nativeElement: { focus: jest.fn() } },
+                checkViewportSize: vi.fn(),
+                getViewportSize: vi.fn(() => height),
+                scrollToOffset: vi.fn(),
+                scrollToIndex: vi.fn(),
+                elementRef: { nativeElement: { focus: vi.fn() } },
             };
             scrollChannelViewportToIndex(
                 viewport as unknown as CdkVirtualScrollViewport,

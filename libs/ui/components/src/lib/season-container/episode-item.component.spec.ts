@@ -94,7 +94,7 @@ describe('EpisodeItemComponent', () => {
     });
 
     it('plays from the stretched target, but not while launching', () => {
-        const played = jest.fn();
+        const played = vi.fn();
         fixture.componentInstance.played.subscribe(played);
         fixture.detectChanges();
 
@@ -111,8 +111,8 @@ describe('EpisodeItemComponent', () => {
     });
 
     it('emits the watched toggle without playing', () => {
-        const played = jest.fn();
-        const toggled = jest.fn();
+        const played = vi.fn();
+        const toggled = vi.fn();
         fixture.componentInstance.played.subscribe(played);
         fixture.componentInstance.watchedToggled.subscribe(toggled);
         fixture.detectChanges();

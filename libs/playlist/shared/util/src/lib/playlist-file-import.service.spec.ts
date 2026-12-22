@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -6,13 +7,13 @@ import { PlaylistFileImportService } from './playlist-file-import.service';
 
 describe('PlaylistFileImportService', () => {
     let service: PlaylistFileImportService;
-    let store: { dispatch: jest.Mock };
+    let store: { dispatch: Mock };
     let originalElectron: typeof window.electron | undefined;
 
     beforeEach(() => {
         originalElectron = window.electron;
         store = {
-            dispatch: jest.fn(),
+            dispatch: vi.fn(),
         };
 
         TestBed.configureTestingModule({
@@ -30,14 +31,14 @@ describe('PlaylistFileImportService', () => {
 
     afterEach(() => {
         window.electron = originalElectron as typeof window.electron;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('passes the Electron file path through when importing a picked file', async () => {
         const file = {
             name: 'local-source.m3u',
             path: '/tmp/local-source.m3u',
-            text: jest.fn().mockResolvedValue('#EXTM3U'),
+            text: vi.fn().mockResolvedValue('#EXTM3U'),
         } as unknown as File;
 
         const result = await service.importFile(file);
@@ -56,12 +57,10 @@ describe('PlaylistFileImportService', () => {
     it('resolves the Electron file path for dropped files without a path property', async () => {
         const file = {
             name: 'dropped-source.m3u',
-            text: jest.fn().mockResolvedValue('#EXTM3U'),
+            text: vi.fn().mockResolvedValue('#EXTM3U'),
         } as unknown as File;
         window.electron = {
-            getPathForFile: jest
-                .fn()
-                .mockReturnValue('/tmp/dropped-source.m3u'),
+            getPathForFile: vi.fn().mockReturnValue('/tmp/dropped-source.m3u'),
         } as unknown as typeof window.electron;
 
         const result = await service.importFile(file);
@@ -94,7 +93,7 @@ describe('PlaylistFileImportService', () => {
             },
         } as Playlist;
         window.electron = {
-            openPlaylistFromFile: jest.fn().mockResolvedValue(playlist),
+            openPlaylistFromFile: vi.fn().mockResolvedValue(playlist),
         } as unknown as typeof window.electron;
 
         const result = await service.importFromNativeDialog();
@@ -116,7 +115,7 @@ describe('PlaylistFileImportService', () => {
             detectedEpgUrls: ['https://epg.test/guide.xml'],
         } as Playlist;
         window.electron = {
-            openPlaylistFromFile: jest.fn().mockResolvedValue(playlist),
+            openPlaylistFromFile: vi.fn().mockResolvedValue(playlist),
         } as unknown as typeof window.electron;
         await service.importFromNativeDialog(false);
         expect(store.dispatch).toHaveBeenCalledWith(
@@ -133,7 +132,7 @@ describe('PlaylistFileImportService', () => {
     it('carries opt-out through the browser file parser action', async () => {
         const file = {
             name: 'test.m3u',
-            text: jest.fn().mockResolvedValue('#EXTM3U'),
+            text: vi.fn().mockResolvedValue('#EXTM3U'),
         } as unknown as File;
         await service.importFile(file, false);
         expect(store.dispatch).toHaveBeenCalledWith(
@@ -146,7 +145,7 @@ describe('PlaylistFileImportService', () => {
 
     it('does not dispatch when the native file dialog is cancelled', async () => {
         window.electron = {
-            openPlaylistFromFile: jest.fn().mockResolvedValue(null),
+            openPlaylistFromFile: vi.fn().mockResolvedValue(null),
         } as unknown as typeof window.electron;
 
         const result = await service.importFromNativeDialog();
@@ -172,7 +171,7 @@ describe('PlaylistFileImportService', () => {
         } as Playlist;
 
         it('parses an OS-supplied path and adds the playlist', async () => {
-            const updatePlaylistFromFilePath = jest
+            const updatePlaylistFromFilePath = vi
                 .fn()
                 .mockResolvedValue(playlist);
             window.electron = {
@@ -195,7 +194,7 @@ describe('PlaylistFileImportService', () => {
         });
 
         it('derives the title from the path when no file name is supplied', async () => {
-            const updatePlaylistFromFilePath = jest
+            const updatePlaylistFromFilePath = vi
                 .fn()
                 .mockResolvedValue(playlist);
             window.electron = {
@@ -211,7 +210,7 @@ describe('PlaylistFileImportService', () => {
         });
 
         it('rejects paths that are not playlists without touching the bridge', async () => {
-            const updatePlaylistFromFilePath = jest.fn();
+            const updatePlaylistFromFilePath = vi.fn();
             window.electron = {
                 updatePlaylistFromFilePath,
             } as unknown as typeof window.electron;
@@ -225,7 +224,7 @@ describe('PlaylistFileImportService', () => {
 
         it('reports a read error when the main process cannot parse the file', async () => {
             window.electron = {
-                updatePlaylistFromFilePath: jest
+                updatePlaylistFromFilePath: vi
                     .fn()
                     .mockRejectedValue(new Error('ENOENT')),
             } as unknown as typeof window.electron;

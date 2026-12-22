@@ -94,7 +94,7 @@ describe('activity wire boundary', () => {
             episodeNumber: 2,
         },
     ])(
-        'retains safe display metadata and removes unknown fields',
+        'retains safe display metadata and removes unknown fields (case %#)',
         (positionMetadata) => {
             const operation = {
                 ...base,
@@ -152,7 +152,7 @@ describe('activity wire boundary', () => {
             watched: 'yes',
             resume: null,
         },
-    ])('rejects malformed commands before storage', (operation) => {
+    ])('rejects malformed commands before storage (case %#)', (operation) => {
         expect(() => parseActivityOperation(operation)).toThrow();
     });
 });

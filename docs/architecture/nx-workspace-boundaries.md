@@ -142,10 +142,18 @@ does provide it, which disables automatic fixture rendering and changes
 keeps `provideZoneChangeDetection`. Browser and Electron E2E validate both
 runtimes.
 
-The `ui-playback` pilot runs `pnpm nx test ui-playback` through an explicit
-`nx:run-commands` target. `libs/shared/testing/vitest.config.mts` resolves public
-aliases from `tsconfig.base.json` and compiles Angular components in JIT mode.
-Each spec runs in an isolated VM context with jsdom and zoneless TestBed.
+The Vitest projects (`components`, `m3u-utils`, `playlist-shared-util`,
+`shared-interfaces` and `ui-playback`) declare an explicit `nx:run-commands`
+test target with `vitest` in `metadata.technologies`. The project filter in
+`nx.json` supplies the command, project root, cache inputs and coverage output.
+Keep these projects out of the Jest plugin's include list.
+
+`libs/shared/testing/vitest.config.mts` resolves public aliases from
+`tsconfig.base.json` and isolates each spec in a VM context. The two Node
+libraries (`m3u-utils` and `shared-interfaces`) can opt individual specs into
+jsdom with `@vitest-environment jsdom`. The other three projects use jsdom
+and zoneless TestBed. Only `components` and `ui-playback` need Angular JIT
+compilation. Playback also loads its own browser API shims.
 Use async hooks and await external IPC promises before `fixture.whenStable()`.
 
 ## Vite Dev-Server Patch

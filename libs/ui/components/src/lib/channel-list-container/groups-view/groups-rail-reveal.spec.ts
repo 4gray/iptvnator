@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { createGroupsRailReveal } from './groups-rail-reveal';
@@ -34,7 +35,7 @@ class GroupsRailRevealHarnessComponent {
 describe('createGroupsRailReveal', () => {
     let fixture: ComponentFixture<GroupsRailRevealHarnessComponent>;
     let component: GroupsRailRevealHarnessComponent;
-    let scrollTo: jest.Mock;
+    let scrollTo: Mock;
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
@@ -59,7 +60,7 @@ describe('createGroupsRailReveal', () => {
         });
         container.scrollTop = 500;
         container.getBoundingClientRect = () => new DOMRect(0, 100, 200, 400);
-        scrollTo = jest.fn();
+        scrollTo = vi.fn();
         container.scrollTo = scrollTo;
         const rows = Array.from(
             container.querySelectorAll<HTMLElement>('[data-group-key]')

@@ -14,7 +14,7 @@ describe('buildVodSourceMatchKey', () => {
     });
 
     it.each([[0], [''], [null], [undefined], ['abc']])(
-        'falls back to the title for the unusable TMDB id %p',
+        'falls back to the title for the unusable TMDB id %o',
         (tmdbId) => {
             expect(buildVodSourceMatchKey({ ...MOVIE, tmdbId })).toBe(
                 'title:the matrix:1999'

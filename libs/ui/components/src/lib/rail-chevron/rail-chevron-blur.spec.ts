@@ -16,7 +16,7 @@ describe('isLegacyRailChevronBlur', () => {
     });
 
     it('falls back to the dense fill when storage throws', () => {
-        const spy = jest
+        const spy = vi
             .spyOn(Storage.prototype, 'getItem')
             .mockImplementation(() => {
                 throw new Error('blocked');
