@@ -1390,8 +1390,12 @@ whose source is no longer available remains visible with an unavailable-source
 label and a recovery message, without borrowing another source's provider.
 Explicit local source removal still removes that source's viewing data. A queued
 progress save or retry checks that the source still exists before writing.
-Global history is local TV activity, without cross-device synchronization or
-parallel connections to every provider.
+Global history defaults to local TV activity, without parallel connections to
+every provider. For opted-in server history, a verified named-history HTTP 409
+profile_missing refusal clears only that profile's pending history queues. A
+profiles_disabled refusal, outage, or unknown response retains pending intents
+for retry; only the recognized refusal code, never arbitrary server diagnostics,
+reaches the history sync engine.
 Playback-resolution retries retain the full originating control and scroll,
 including when source activation has reset the visible Home position.
 New Home actions, Cancel and Back also retire an unfinished series-details
