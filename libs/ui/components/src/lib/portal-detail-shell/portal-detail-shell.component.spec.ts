@@ -106,7 +106,7 @@ describe('PortalDetailShellComponent', () => {
     it('keeps a pointer-focused shell ringless after later keypresses (#2170)', () => {
         const shell = requiredQuery('app-portal-detail-shell');
         let focusVisible = false;
-        jest.spyOn(shell, 'matches').mockImplementation((selector: string) =>
+        vi.spyOn(shell, 'matches').mockImplementation((selector: string) =>
             selector === ':focus-visible' ? focusVisible : false
         );
         shell.blur();
@@ -123,7 +123,7 @@ describe('PortalDetailShellComponent', () => {
 
     it('switches an already keyboard-focused shell to pointer focus on a primary press', () => {
         const shell = requiredQuery('app-portal-detail-shell');
-        jest.spyOn(shell, 'matches').mockImplementation(
+        vi.spyOn(shell, 'matches').mockImplementation(
             (selector) => selector === ':focus-visible'
         );
         const pressPointer = (button: number) => {
@@ -147,7 +147,7 @@ describe('PortalDetailShellComponent', () => {
     it('keeps the pointer verdict when the window loses and regains focus', () => {
         const shell = requiredQuery('app-portal-detail-shell');
         let focusVisible = false;
-        jest.spyOn(shell, 'matches').mockImplementation((selector: string) =>
+        vi.spyOn(shell, 'matches').mockImplementation((selector: string) =>
             selector === ':focus-visible' ? focusVisible : false
         );
         shell.focus();
@@ -166,7 +166,7 @@ describe('PortalDetailShellComponent', () => {
 
     it('keeps native scrolling on the shell without forwarding keys to the player', () => {
         const shell = requiredQuery('app-portal-detail-shell');
-        const globalKey = jest.fn();
+        const globalKey = vi.fn();
         document.addEventListener('keydown', globalKey);
         try {
             const event = new KeyboardEvent('keydown', {
@@ -201,7 +201,7 @@ describe('PortalDetailShellComponent', () => {
     });
 
     it.each([{ isLoading: true }, { errorMessage: 'Unavailable' }])(
-        'keeps the generic Back available in loading/error states',
+        'keeps the generic Back available for %o',
         (state) => {
             fixture.destroy();
             const shellFixture = TestBed.createComponent(
@@ -212,7 +212,7 @@ describe('PortalDetailShellComponent', () => {
             shellFixture.detectChanges();
             // No host label: the header falls back to the translated "Back".
             expect(backTarget()?.label()).toBeNull();
-            const back = jest.fn();
+            const back = vi.fn();
             shellFixture.componentInstance.backClicked.subscribe(back);
             backTarget()?.run();
             expect(back).toHaveBeenCalledTimes(1);

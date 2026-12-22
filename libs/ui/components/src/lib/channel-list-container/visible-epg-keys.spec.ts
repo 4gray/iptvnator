@@ -21,7 +21,7 @@ const program = (channel: string): EpgProgram => ({
 describe('VisibleEpgKeys', () => {
     it('counts a key shown by several rows once and reports real changes only', () => {
         const keys = new VisibleEpgKeys();
-        const changes = jest.fn();
+        const changes = vi.fn();
         keys.changes.subscribe(changes);
 
         keys.add('news');

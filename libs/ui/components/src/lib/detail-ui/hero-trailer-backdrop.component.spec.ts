@@ -16,12 +16,12 @@ describe('HeroTrailerBackdropComponent', () => {
     const originalMatchMedia = window.matchMedia;
 
     beforeEach(async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         reducedMotion = false;
-        window.matchMedia = jest.fn().mockImplementation(() => ({
+        window.matchMedia = vi.fn().mockImplementation(() => ({
             matches: reducedMotion,
-            addEventListener: jest.fn(),
-            removeEventListener: jest.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
         }));
         await TestBed.configureTestingModule({
             imports: [HeroTrailerBackdropComponent, TranslateModule.forRoot()],
@@ -32,7 +32,7 @@ describe('HeroTrailerBackdropComponent', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         window.matchMedia = originalMatchMedia;
     });
 
@@ -51,7 +51,7 @@ describe('HeroTrailerBackdropComponent', () => {
         renderFocused();
         expect(host().querySelector('iframe')).toBeNull();
 
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
         fixture.detectChanges();
         const frame = host().querySelector('iframe');
         expect(frame).not.toBeNull();
@@ -59,7 +59,7 @@ describe('HeroTrailerBackdropComponent', () => {
         expect(frame?.getAttribute('src')).toContain('mute=1');
         expect(frame?.getAttribute('src')).toContain('playlist=abc123def');
 
-        const postMessage = jest.fn();
+        const postMessage = vi.fn();
         Object.defineProperty(frame, 'contentWindow', {
             value: { postMessage },
             configurable: true,
@@ -76,14 +76,14 @@ describe('HeroTrailerBackdropComponent', () => {
     it('never starts under reduced motion', () => {
         reducedMotion = true;
         renderFocused();
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS * 2);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS * 2);
         fixture.detectChanges();
         expect(host().querySelector('iframe')).toBeNull();
     });
 
     it('drops the frame and waits again, muted, when the trailer changes', () => {
         renderFocused();
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
         fixture.detectChanges();
         fixture.componentInstance.toggleMute();
         fixture.detectChanges();
@@ -97,7 +97,7 @@ describe('HeroTrailerBackdropComponent', () => {
         // No mounted frame may autoplay the next URL at once.
         expect(host().querySelector('iframe')).toBeNull();
 
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
         fixture.detectChanges();
         expect(host().querySelector('iframe')?.getAttribute('src')).toContain(
             'playlist=next456'
@@ -107,11 +107,11 @@ describe('HeroTrailerBackdropComponent', () => {
 
     it('stops while the document is hidden', () => {
         renderFocused();
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
         fixture.detectChanges();
         expect(host().querySelector('iframe')).not.toBeNull();
 
-        const visibility = jest
+        const visibility = vi
             .spyOn(document, 'visibilityState', 'get')
             .mockReturnValue('hidden');
         document.dispatchEvent(new Event('visibilitychange'));
@@ -122,7 +122,7 @@ describe('HeroTrailerBackdropComponent', () => {
 
     it('stops while the trailer modal is open and waits again afterwards', () => {
         renderFocused();
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
         fixture.detectChanges();
         expect(host().querySelector('iframe')).not.toBeNull();
 
@@ -136,7 +136,7 @@ describe('HeroTrailerBackdropComponent', () => {
         dialogs.closed();
         fixture.detectChanges();
         expect(host().querySelector('iframe')).toBeNull();
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
         fixture.detectChanges();
         expect(host().querySelector('iframe')).not.toBeNull();
         expect(fixture.componentInstance.muted()).toBe(true);
@@ -144,7 +144,7 @@ describe('HeroTrailerBackdropComponent', () => {
 
     it('stops when the window loses focus', () => {
         renderFocused();
-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+        vi.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
         fixture.detectChanges();
         expect(host().querySelector('iframe')).not.toBeNull();
 

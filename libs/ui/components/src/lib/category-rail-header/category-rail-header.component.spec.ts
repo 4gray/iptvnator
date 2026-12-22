@@ -63,7 +63,7 @@ describe('CategoryRailHeaderComponent', () => {
         header.searchOpen.set(true);
         header.searchTerm.set('news');
         fixture.detectChanges();
-        const outer = jest.fn();
+        const outer = vi.fn();
         fixture.nativeElement.addEventListener('keydown', outer);
 
         query('.rail-search input')?.dispatchEvent(
@@ -110,8 +110,8 @@ describe('CategoryRailHeaderComponent', () => {
         fixture.componentRef.setInput('manageTestId', 'm3u-manage-groups');
         fixture.componentRef.setInput('showHide', true);
         fixture.detectChanges();
-        const manage = jest.fn();
-        const hide = jest.fn();
+        const manage = vi.fn();
+        const hide = vi.fn();
         header.manageRequested.subscribe(manage);
         header.hideRequested.subscribe(hide);
 

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -25,7 +26,7 @@ const KEYS = {
 interface DialogHarness {
     fixture: ComponentFixture<ParentalLockPinDialogComponent>;
     component: ParentalLockPinDialogComponent;
-    close: jest.Mock;
+    close: Mock;
     query<T extends Element = HTMLElement>(testId: string): T | null;
     type(testId: string, value: string): Promise<void>;
     /** Submits the form the way Enter in a field does. */
@@ -36,7 +37,7 @@ async function openDialog(
     data: ParentalLockPinDialogData
 ): Promise<DialogHarness> {
     TestBed.resetTestingModule();
-    const close = jest.fn();
+    const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [
             ParentalLockPinDialogComponent,
@@ -121,7 +122,7 @@ describe('ParentalLockPinDialogComponent', () => {
 
         it('hides the header close while a verification is pending, like Cancel', async () => {
             let settle: (accepted: boolean) => void = () => undefined;
-            const verify = jest.fn(
+            const verify = vi.fn(
                 () => new Promise<boolean>((resolve) => (settle = resolve))
             );
             const dialog = await openDialog({ mode: 'unlock', verify });
@@ -270,25 +271,25 @@ describe('ParentalLockPinDialogComponent', () => {
 
         it('lets a second refusal shake for its full time', async () => {
             const { component } = await openDialog({ mode: 'set' });
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             try {
                 component.onPinInput('24');
                 await component.submit();
                 expect(component.shake()).toBe('pin');
 
-                jest.advanceTimersByTime(300);
+                vi.advanceTimersByTime(300);
                 component.onPinInput('2468');
                 component.onConfirmationInput('2469');
                 await component.submit();
                 expect(component.shake()).toBe('confirmation');
 
                 // The first refusal's timer must not end the second shake.
-                jest.advanceTimersByTime(150);
+                vi.advanceTimersByTime(150);
                 expect(component.shake()).toBe('confirmation');
-                jest.advanceTimersByTime(250);
+                vi.advanceTimersByTime(250);
                 expect(component.shake()).toBeNull();
             } finally {
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         });
 
@@ -347,7 +348,7 @@ describe('ParentalLockPinDialogComponent', () => {
         });
 
         it('marks the PIN field invalid after a wrong PIN and unlocks with the right one', async () => {
-            const verify = jest.fn(async (pin: string) => pin === '2468');
+            const verify = vi.fn(async (pin: string) => pin === '2468');
             const dialog = await openDialog({ mode: 'unlock', verify });
             const pin = () =>
                 dialog.query<HTMLInputElement>('parental-lock-pin');
@@ -369,7 +370,7 @@ describe('ParentalLockPinDialogComponent', () => {
         });
 
         it('does not verify an incomplete PIN', async () => {
-            const verify = jest.fn(async () => true);
+            const verify = vi.fn(async () => true);
             const dialog = await openDialog({ mode: 'unlock', verify });
 
             await dialog.type('parental-lock-pin', '12');
@@ -384,7 +385,7 @@ describe('ParentalLockPinDialogComponent', () => {
 
     describe('cooldown', () => {
         const throttle = createParentalLockPinThrottle();
-        const verify = jest.fn(async () => false);
+        const verify = vi.fn(async () => false);
 
         it('keeps the cooldown when the prompt is dismissed and opened again', async () => {
             const first = (

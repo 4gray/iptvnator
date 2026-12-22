@@ -75,7 +75,7 @@ describe('theme presets', () => {
     });
 
     it.each([undefined, null, '', 'UNKNOWN_THEME', 1, {}])(
-        'normalizes unknown value %p to System',
+        'normalizes unknown value %o to System',
         (value) => {
             expect(normalizeTheme(value)).toBe(Theme.SystemTheme);
         }
@@ -94,7 +94,7 @@ describe('theme presets', () => {
         ['NIGHT_OWL_THEME', true, 'night-owl'],
         ['BLACK_OLED_THEME', false, 'black-oled'],
         ['BLACK_OLED_THEME', true, 'black-oled'],
-    ])('resolves %p with system dark %p to %s', (value, systemDark, id) => {
+    ])('resolves %o with system dark %o to %s', (value, systemDark, id) => {
         expect(resolveThemePreset(value, systemDark as boolean).id).toBe(id);
     });
 
@@ -113,7 +113,7 @@ describe('system theme pair', () => {
         [Theme.SystemTheme, 'dark', Theme.DarkTheme],
         [undefined, 'light', Theme.LightTheme],
         ['NOPE', 'dark', Theme.DarkTheme],
-    ] as const)('normalizes %p for %s mode to %p', (value, mode, expected) => {
+    ] as const)('normalizes %o for %s mode to %o', (value, mode, expected) => {
         expect(normalizeSystemTheme(value, mode)).toBe(expected);
     });
 });

@@ -29,7 +29,7 @@ describe('CastCrewRowComponent', () => {
     }
 
     it('offers a person with a TMDB id as a button that opens the actor page', () => {
-        const personSelected = jest.fn();
+        const personSelected = vi.fn();
         fixture.componentInstance.personSelected.subscribe(personSelected);
         fixture.detectChanges();
 
@@ -62,7 +62,7 @@ describe('CastCrewRowComponent', () => {
     });
 
     it('renders plain entries for a host without an actor page', () => {
-        const personSelected = jest.fn();
+        const personSelected = vi.fn();
         fixture.componentInstance.personSelected.subscribe(personSelected);
         fixture.componentRef.setInput('interactive', false);
         fixture.detectChanges();
