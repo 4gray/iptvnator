@@ -46,7 +46,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         video,
         (message) => setError(message, retryPlayback, 'Retry playback'),
         () => tick((t) => t + 1),
-        { setError, clearError }
+        { setError, clearError },
+        () => !failedResolution.current && clearError('Retry playback')
     );
     const { data, storageReady, repo, player, update } = user;
     useSourceNavigation(data.activeId, route, setRoute, () => {

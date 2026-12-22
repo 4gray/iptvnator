@@ -13,6 +13,21 @@ function mediaType(url: string) {
         return 'unreadable address';
     }
 }
+/** Report a known media error name, never a provider-controlled error string. */
+function nativePlayErrorName(error: unknown) {
+    const name = (error as { name?: unknown } | null)?.name;
+    switch (name) {
+        case 'AbortError':
+        case 'NotAllowedError':
+        case 'NotSupportedError':
+        case 'SecurityError':
+        case 'InvalidStateError':
+        case 'NetworkError':
+            return name;
+        default:
+            return 'MediaError';
+    }
+}
 /** Owns the only native video element. History begins at `playing`, never at intent. */
 export class NativePlayer {
     item?: Media;
@@ -41,6 +56,7 @@ export class NativePlayer {
     };
     private restoreTimer?: ReturnType<typeof setInterval>;
     private generation = 0;
+    private playIntent = 0;
     private handlers: Record<string, () => void>;
     constructor(
         readonly video: HTMLVideoElement,
@@ -129,7 +145,7 @@ export class NativePlayer {
     }
     private visibility = () => {
         this.persist();
-        if (document.hidden) this.video.pause();
+        if (document.hidden) this.pause();
     };
     async play(item: Media, playback: Playback, resume: number, revision = 0) {
         this.stop();
@@ -148,19 +164,51 @@ export class NativePlayer {
         this.confirmed = false;
         this.setSource(playback.url);
         this.video.load();
-        try {
-            await this.video.play();
-        } catch (error) {
-            const reason =
-                error instanceof DOMException ? error.name : 'MediaError';
-            if (this.generation === generation) {
-                tvLog().warn('player', `Playback did not start (${reason})`);
-                this.failure(
-                    `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`
+        await this.requestNativePlay(generation, false);
+        this.changed();
+    }
+
+    private async requestNativePlay(generation: number, resuming: boolean) {
+        if (!this.item) return;
+        const intent = ++this.playIntent;
+        const owns = () =>
+            generation === this.generation && intent === this.playIntent;
+        const attempt = async () => {
+            try {
+                await this.video.play();
+                return undefined;
+            } catch (error) {
+                return nativePlayErrorName(error);
+            }
+        };
+        let reason = await attempt();
+        if (!reason || !owns()) return;
+        // Older webOS can interrupt the first native play while loading
+        // media that subsequently becomes playable. Retry the loaded
+        // source once without resetting the resume position or reloading.
+        if (reason === 'AbortError') {
+            const deadline = Date.now() + 6000;
+            do {
+                await new Promise<void>((resolve) => setTimeout(resolve, 250));
+                if (!owns() || (this.confirmed && !this.video.paused)) return;
+                if (this.video.error) break;
+            } while (this.video.readyState < 2 && Date.now() < deadline);
+            if (!this.video.error && this.video.readyState >= 2) {
+                tvLog().info(
+                    'player',
+                    'Retrying interrupted native playback after media becomes ready.'
                 );
+                reason = await attempt();
             }
         }
-        this.changed();
+        if (reason && owns() && !(this.confirmed && !this.video.paused)) {
+            tvLog().warn('player', `Playback did not start (${reason})`);
+            this.failure(
+                resuming
+                    ? 'Playback could not resume.'
+                    : `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`
+            );
+        }
     }
     private setSource(url: string) {
         let hls = false;
@@ -216,7 +264,7 @@ export class NativePlayer {
         this.item = undefined;
         this.confirmed = false;
         this.generation++;
-        this.video.pause();
+        this.pause();
         this.video.removeAttribute('src');
         this.video
             .querySelectorAll('source')
@@ -225,11 +273,10 @@ export class NativePlayer {
     }
     resume() {
         if (this.restore?.failed) this.startRestore(this.restore.target);
-        this.video
-            .play()
-            .catch(() => this.failure('Playback could not resume.'));
+        void this.requestNativePlay(this.generation, true);
     }
     pause() {
+        this.playIntent++;
         this.video.pause();
     }
     toggle() {
@@ -308,7 +355,7 @@ export class NativePlayer {
         if (Date.now() >= pending.deadline) {
             pending.failed = true;
             clearInterval(this.restoreTimer);
-            v.pause();
+            this.pause();
             this.failure(
                 'Could not restore the saved position. It is preserved. Retry playback or choose a position on the timeline.'
             );

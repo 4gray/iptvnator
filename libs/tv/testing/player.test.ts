@@ -130,3 +130,133 @@ test('native player records only confirmed playback, saves on pause and exposes 
         });
     }
 });
+
+for (const scenario of [
+    'retry succeeds',
+    'pause cancels retry',
+    'stop cancels retry',
+    'retry fails',
+    'readiness arrives later',
+    'replacement cancels retry',
+    'resume supersedes retry',
+    'non-transient failure',
+    'media error prevents retry',
+] as const) {
+    test(`native startup AbortError: ${scenario}`, async () => {
+        const dom = new JSDOM('<video></video>');
+        const previous = {
+            document: globalThis.document,
+            window: globalThis.window,
+        };
+        Object.assign(globalThis, {
+            document: dom.window.document,
+            window: dom.window,
+        });
+        const video = dom.window.document.querySelector('video');
+        assert.ok(video);
+        let attempts = 0,
+            loads = 0;
+        let ready = scenario !== 'readiness arrives later';
+        Object.defineProperties(video, {
+            paused: { value: true },
+            readyState: { get: () => (ready ? 4 : 0) },
+            error: {
+                get: () =>
+                    scenario === 'media error prevents retry'
+                        ? { code: 4 }
+                        : null,
+            },
+            load: {
+                value: () => {
+                    loads++;
+                },
+            },
+            pause: { value: () => undefined },
+            play: {
+                value: async () => {
+                    attempts++;
+                    if (attempts === 1 || scenario === 'retry fails')
+                        throw new DOMException(
+                            'Interrupted by native load',
+                            scenario === 'non-transient failure'
+                                ? 'NotSupportedError'
+                                : 'AbortError'
+                        );
+                },
+            },
+        });
+        const errors: string[] = [],
+            saved: Progress[] = [];
+        const player = new NativePlayer(
+            video,
+            async (p) => {
+                saved.push(p);
+            },
+            (m) => errors.push(m),
+            () => undefined
+        );
+        const item: Media = {
+            id: 'm',
+            sourceId: 's',
+            providerId: '1',
+            kind: 'movie',
+            title: 'Movie',
+            raw: {},
+        };
+        try {
+            const opening = player.play(
+                item,
+                { url: 'https://cdn.invalid/video.mkv' },
+                22
+            );
+            // Let the rejected play settle and its readiness wait begin.
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            if (scenario === 'readiness arrives later') {
+                await new Promise<void>((resolve) => setTimeout(resolve, 300));
+                assert.equal(attempts, 1, 'no retry before readiness');
+                ready = true;
+            }
+            if (scenario === 'replacement cancels retry')
+                await player.play(
+                    { ...item, id: 'next' },
+                    { url: 'https://cdn.invalid/next.mkv' },
+                    0
+                );
+            if (scenario === 'resume supersedes retry') player.resume();
+            if (scenario === 'pause cancels retry') player.pause();
+            if (scenario === 'stop cancels retry') player.stop();
+            await opening;
+            const singleAttempt =
+                scenario === 'pause cancels retry' ||
+                scenario === 'stop cancels retry' ||
+                scenario === 'non-transient failure' ||
+                scenario === 'media error prevents retry';
+            assert.equal(attempts, singleAttempt ? 1 : 2);
+            const failed =
+                scenario === 'retry fails' ||
+                scenario === 'non-transient failure' ||
+                scenario === 'media error prevents retry';
+            assert.equal(errors.length, failed ? 1 : 0);
+            if (scenario === 'replacement cancels retry')
+                assert.equal(player.item?.id, 'next');
+            assert.equal(
+                saved.length,
+                0,
+                'no progress saved until confirmed native playback/seek'
+            );
+            if (
+                !scenario.includes('cancels') &&
+                scenario !== 'replacement cancels retry'
+            )
+                assert.equal(
+                    loads,
+                    2,
+                    'retry uses loaded media, never reloads'
+                );
+        } finally {
+            player.dispose();
+            dom.window.close();
+            Object.assign(globalThis, previous);
+        }
+    });
+}

@@ -24,7 +24,8 @@ export function useUserData(
     favoriteNotice: {
         setError: (message: string, retry?: () => void, label?: string) => void;
         clearError: (label: string) => void;
-    }
+    },
+    clearPlaybackNotice: () => void
 ) {
     const [data, setData] = useState(initialData);
     const [storageReady, setStorageReady] = useState(false);
@@ -39,8 +40,18 @@ export function useUserData(
     const player = useRef<NativePlayer>();
     const liveChannels = useRef(new ConfirmedLiveChannels());
     const progressSaveNotice = useProgressSaveNotice();
-    const callbacks = useRef({ report, tick, progressSaveNotice });
-    callbacks.current = { report, tick, progressSaveNotice };
+    const callbacks = useRef({
+        report,
+        tick,
+        progressSaveNotice,
+        clearPlaybackNotice,
+    });
+    callbacks.current = {
+        report,
+        tick,
+        progressSaveNotice,
+        clearPlaybackNotice,
+    };
     if (!repo.current)
         repo.current = new UserDataRepository(storage.current, setData);
     const update = (change: (d: UserData) => UserData) =>
@@ -90,8 +101,10 @@ export function useUserData(
                     retry,
                     progress
                 ),
-            (item) =>
-                liveChannels.current.confirm(item, repo.current!.data.sources)
+            (item) => {
+                callbacks.current.clearPlaybackNotice();
+                liveChannels.current.confirm(item, repo.current!.data.sources);
+            }
         );
         return () => {
             player.current?.dispose();
