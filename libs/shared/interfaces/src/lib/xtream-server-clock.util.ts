@@ -162,11 +162,11 @@ export function padTwo(value: number): string {
 }
 
 function zoneParts(instantMs: number, timeZone: string): WallClockParts {
-    // `hourCycle: 'h23'` — the `hour12: false` spelling still yields "24"
-    // for midnight in some ICU/locale combinations. The option is typed
-    // from es2020.intl while the web app compiles against an es2018 lib,
-    // hence the assertion; every supported runtime honours it.
-    const options = {
+    // Read the numbers of the formatted date instead of `formatToParts`: the
+    // oldest TV engine (Chromium 53) has no such method. `hour12: false` may
+    // print midnight as "24"; `hourCycle: 'h23'` would not, but engines before
+    // Chromium 73 ignore it and print a 12-hour clock.
+    const text = new Intl.DateTimeFormat('en-US', {
         timeZone,
         year: 'numeric',
         month: 'numeric',
@@ -174,21 +174,12 @@ function zoneParts(instantMs: number, timeZone: string): WallClockParts {
         hour: 'numeric',
         minute: 'numeric',
         second: 'numeric',
-        hourCycle: 'h23',
-    } as Intl.DateTimeFormatOptions;
-    const parts = new Intl.DateTimeFormat('en-US', options).formatToParts(
-        new Date(instantMs)
-    );
-    const read = (type: Intl.DateTimeFormatPartTypes) =>
-        Number(parts.find((part) => part.type === type)?.value ?? 0);
-    return {
-        year: read('year'),
-        month: read('month'),
-        day: read('day'),
-        hour: read('hour') % 24,
-        minute: read('minute'),
-        second: read('second'),
-    };
+        hour12: false,
+    }).format(new Date(instantMs));
+    const [month, day, year, hour, minute, second] = (
+        text.match(/\d+/g) ?? []
+    ).map(Number);
+    return { year, month, day, hour: hour % 24, minute, second };
 }
 
 function utcParts(date: Date): WallClockParts {
