@@ -225,15 +225,15 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-sources');
         expect(entries).not.toContain('prefer-uploaded-epg');
         expect(entries).not.toContain('epg-clear-data');
-        expect(entries).not.toContain('web-xtream-catchup');
+        expect(entries).not.toContain('labs-webCatchUp');
     });
 
-    it('offers the web catch-up switch only in the web version', () => {
+    it('offers the web catch-up lab only in the web version', () => {
         const { service } = setup({ supportsProviderEpg: true, isPwa: true });
 
         const entries = service.visibleEntries().map(({ id }) => id);
 
-        expect(entries).toContain('web-xtream-catchup');
+        expect(entries).toContain('labs-webCatchUp');
     });
 
     it('offers the desktop rows that need no probe on a capable runtime', () => {
