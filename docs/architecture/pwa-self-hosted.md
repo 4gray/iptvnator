@@ -731,6 +731,40 @@ MPV and VLC preload launch methods (`openInMpv` and `openInVlc`), and
 (`setMpvPlayerPath` and `setVlcPlayerPath`); a partial Electron bridge must not
 expose desktop-only actions in the PWA/shared UI.
 
+## Optional stored Xtream catalogue API
+
+A backend with server storage advertises `xtream-catalogue-v1` in
+`GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
+not advertise the capability. The optional `GET /v1/playlists/:id/catalog`
+requires the same server access policy as the library and the exact verified
+`x-iptvnator-instance-id`. It accepts a stored Xtream source ID only, never a
+caller-supplied provider URL or credentials. The validated provider HTTP transport
+and host circuit breaker enforce the present network policy and response limits.
+
+The query accepts `kind` (`movie`, `series`, `live`), `sort` (`recent`, `title`,
+`provider`), zero-based `page`, `limit` (default 40, maximum 100), `category`, `q`
+(up to 200 characters) and explicit `refresh=1`. Query terms are bounded,
+parameterized Unicode FTS5 token-prefix matches (case/diacritic insensitive);
+metadata and category filters never become SQL. A page contains slim display rows,
+total, page, limit, categories and a revision shared by pages of the same index.
+Direct playback URLs, provider credentials and unrelated detail fields are not
+part of the page. Playback and details continue through existing provider paths.
+
+Indexes are process-local, not persisted catalogue migrations. A source's
+existing incarnation plus exact connection fingerprint fences cache reuse;
+repoint/deletion/recreation or credentials changing during a download cannot
+publish the old index. Concurrent equivalent requests share a bounded build, and
+a superseding request aborts a previous account's in-flight fetch. A cold build
+fetches one title list and one category list. At most two builds run at once;
+indexes cap rows at 500,000, category rows at 10,000 and SQLite pages at 128 MiB
+per index. The retained cache is LRU, at most six indexes and 256 MiB total.
+The validated transport independently bounds each upstream response. Successful
+indexes expire after six hours, and an explicit refresh can update sooner. A
+failed refresh may return the last exact-source index with `stale: true`, never
+another account's data. A disconnected request does not cancel a shared build;
+it has a bounded deadline and other requests can still use its index. The TV
+client's opt-in browsing mode is separate from this backend API.
+
 ## Server Storage Mode
 
 The sections below describe the legacy whole-document PWA integration and its
