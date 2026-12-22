@@ -434,6 +434,37 @@ describe('SportsViewComponent', () => {
         expect(setup(guide([])).find('sports-no-matches')).not.toBeNull();
     });
 
+    it('offers to reset filters when the worker narrowed a day to nothing', () => {
+        const facets = { scopedCount: 0, sports: [], leagues: [] };
+        const { fixture, find } = setup(guide([], { facets }));
+        // No filter is on: the day itself is empty.
+        expect(find('sports-no-matches')).not.toBeNull();
+        fixture.componentRef.setInput('query', 'nobody');
+        fixture.detectChanges();
+        expect(find('sports-no-matches')).toBeNull();
+        expect(find('sports-no-results')).not.toBeNull();
+    });
+
+    it('counts the menus from the worker only for a part of the day', () => {
+        const facets = {
+            scopedCount: 420,
+            sports: [
+                { sport: 'soccer', count: 410 },
+                { sport: 'hockey', count: 10 },
+            ],
+            leagues: [],
+        };
+        const { fixture } = setup(guide([], { truncated: true, facets }));
+        const view = fixture.componentInstance;
+        expect(view.scopedCount()).toBe(420);
+        expect(view.sports()).toEqual(facets.sports);
+        // A whole day comes without them and is counted here.
+        fixture.componentRef.setInput('guide', guide([]));
+        fixture.detectChanges();
+        expect(view.scopedCount()).toBe(0);
+        expect(view.sports()).toEqual([]);
+    });
+
     it('lists matches by section and opens the first one', () => {
         const { all, find, root } = setup(guide(games()));
         expect(all('sports-match')).toHaveLength(2);

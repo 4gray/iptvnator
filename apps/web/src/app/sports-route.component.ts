@@ -39,6 +39,9 @@ import {
 } from '@iptvnator/ui/shared-portals';
 
 const CLOCK_TICK_MS = 30_000;
+const MINUTE_MS = 60_000;
+/** A pause in typing before a cut day is searched in the worker. */
+const SEARCH_DELAY_MS = 250;
 /** A reload faster than this never shows its placeholders. */
 const BUSY_DELAY_MS = 150;
 
@@ -108,9 +111,26 @@ export class SportsRouteComponent {
         liveOnly: false,
         mineOnly: false,
     });
+    /**
+     * Everything the worker filters by. "Live only" follows the clock, so
+     * its answer is asked again each minute.
+     */
+    private readonly filterKey = computed(() => {
+        const filters = this.viewFilters();
+        return JSON.stringify([
+            filters,
+            this.query().trim(),
+            filters.mineOnly ? this.sports.follows() : null,
+            filters.liveOnly ? Math.floor(this.nowMs() / MINUTE_MS) : 0,
+        ]);
+    });
     private readonly serverFilterVersion = signal(0);
+    /** The last request carried filters, so its answer is only a part. */
     private serverFiltered = false;
-    private lastFilterKey = '';
+    /** The filters of the last request, and its search term. */
+    private sentFilterKey = '';
+    private sentSearch = '';
+    private filterTimer?: ReturnType<typeof setTimeout>;
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
@@ -165,24 +185,16 @@ export class SportsRouteComponent {
         inject(DestroyRef).onDestroy(() => {
             clearInterval(timer);
             clearTimeout(this.busyTimer);
+            clearTimeout(this.filterTimer);
             // Drop whatever is still on its way.
             this.request++;
         });
 
-        // Re-query the worker on filter changes when the day is truncated or
-        // the current answer was already narrowed by worker-side filters.
+        // The screen filters an answer itself. Only a part of the day, cut
+        // by the cap or already narrowed by the worker, is asked for again.
         effect(() => {
-            const filters = this.viewFilters();
-            const search = this.query().trim();
-            const follows = filters.mineOnly ? this.sports.follows() : null;
-            const key = JSON.stringify([filters, search, follows]);
-            if (key === this.lastFilterKey) return;
-            const initialized = this.lastFilterKey !== '';
-            this.lastFilterKey = key;
-            if (!initialized) return;
-            if (untracked(this.guide)?.truncated || this.serverFiltered) {
-                this.serverFilterVersion.update((count) => count + 1);
-            }
+            this.filterKey();
+            untracked(() => this.syncFilters());
         });
 
         effect(() => {
@@ -218,9 +230,25 @@ export class SportsRouteComponent {
             this.sports.labEnabled();
             this.serverFilterVersion();
             this.forced();
+            clearTimeout(this.filterTimer);
             this.serverFiltered = hasFilter;
+            this.sentFilterKey = untracked(this.filterKey);
+            this.sentSearch = search;
             untracked(() => void this.run(query, this.takeRefresh()));
         });
+    }
+
+    /**
+     * Asks again when the filters moved on from the ones the worker got,
+     * also while that request was still on its way. Typing waits a moment.
+     */
+    private syncFilters(): void {
+        clearTimeout(this.filterTimer);
+        if (!this.guide()?.truncated && !this.serverFiltered) return;
+        if (this.filterKey() === this.sentFilterKey) return;
+        const ask = () => this.serverFilterVersion.update((count) => count + 1);
+        if (this.query().trim() === this.sentSearch) ask();
+        else this.filterTimer = setTimeout(ask, SEARCH_DELAY_MS);
     }
 
     setFilters(filters: {
@@ -331,6 +359,7 @@ export class SportsRouteComponent {
         if (result.status === 'ok') {
             this.guide.set(result.guide);
             this.state.set('ready');
+            this.syncFilters();
             // A playlist that lost its channels cannot stay selected.
             const chosen = this.playlistId();
             if (

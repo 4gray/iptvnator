@@ -398,9 +398,49 @@ describe('SportsRouteComponent', () => {
         view.sport.set('');
         params.next(convertToParamMap({ q: 'nightstar' }));
         await settle();
+        // Typing waits a moment before it reaches the worker.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
         expect(load.mock.calls.at(-1)?.[0]).toMatchObject({
             query: 'nightstar',
         });
         expect(load.mock.calls.at(-1)?.[0].sport).toBeUndefined();
+    });
+
+    it('leaves filtering to the screen on a day that fits the cap', async () => {
+        const { fixture, load, params, settle } = setup({
+            status: 'ok',
+            guide: answer(),
+        });
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.liveOnly.set(true);
+        params.next(convertToParamMap({ q: 'north' }));
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends a search typed while the first answer of a cut day was on its way', async () => {
+        let finish: (result: SportsGuideResult) => void = () => undefined;
+        const { load, params, settle } = setup({
+            status: 'ok',
+            guide: answer(),
+        });
+        load.mockReturnValueOnce(
+            new Promise<SportsGuideResult>((resolve) => (finish = resolve))
+        );
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+
+        params.next(convertToParamMap({ q: 'nightstar' }));
+        await settle();
+        finish({ status: 'ok', guide: answer({ truncated: true }) });
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load.mock.calls[1][0]).toMatchObject({ query: 'nightstar' });
     });
 });

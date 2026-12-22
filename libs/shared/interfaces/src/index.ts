@@ -66,6 +66,7 @@ export * from './lib/security-policy-error.utils';
 export * from './lib/labs-settings';
 export * from './lib/settings.interface';
 export * from './lib/sports-guide.interface';
+export * from './lib/sports-guide-filter';
 export * from './lib/stalker-auth-failure.util';
 export * from './lib/stalker-cmd-encoding.util';
 export * from './lib/stalker-portal-actions.enum';

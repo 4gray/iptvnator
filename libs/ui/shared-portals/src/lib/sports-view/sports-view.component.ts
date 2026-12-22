@@ -268,6 +268,13 @@ export class SportsViewComponent {
             this.liveOnly() ||
             this.mineOnly()
     );
+    /**
+     * The worker ran the filters itself and they left nothing: the day may
+     * well have games, so the screen offers to reset the filters.
+     */
+    readonly narrowedAway = computed(
+        () => !!this.guide()?.facets && this.filtered()
+    );
     /** Matches a single schedule lists, on top of the cross-checked ones. */
     readonly unchecked = computed(() => {
         const data = this.guide();

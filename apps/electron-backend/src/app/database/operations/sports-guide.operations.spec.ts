@@ -461,6 +461,17 @@ describe('findSportsGuide', () => {
         const insert = sqlite.prepare(
             'INSERT INTO epg_programs (channel_id, source_url, start, stop, title) VALUES (?, ?, ?, ?, ?)'
         );
+        // A day that fits the cap is counted on the screen: no facets.
+        expect(
+            findSportsGuide(sqlite, request({ selection: 'all' })).facets
+        ).toBeUndefined();
+        expect(
+            findSportsGuide(
+                sqlite,
+                request({ selection: 'all', query: 'nobody at all' })
+            )
+        ).toMatchObject({ matches: [], facets: { scopedCount: 0 } });
+
         const batch = sqlite.transaction(() => {
             for (let i = 0; i < 405; i++) {
                 const start = 10 + (i % 500);
