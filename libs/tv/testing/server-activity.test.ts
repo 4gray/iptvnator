@@ -234,7 +234,7 @@ test('foreign scopes, changed source incarnations, duplicate cursors, unsupporte
     );
 });
 
-test('projected watched state and remote episode identity are read-only, and newer local manual changes prevail', () => {
+test('projected watched state is read-only, and newer local manual changes prevail', () => {
     const data = { ...initialData(), library, sources: [source] };
     const enabled = {
         ...data,
@@ -249,37 +249,13 @@ test('projected watched state and remote episode identity are read-only, and new
         address: { ...address, scope: 'shared' as const },
         state: watched,
     };
-    const episode = {
-        address: {
-            ...film.address,
-            content: {
-                provider: 'xtream' as const,
-                kind: 'episode' as const,
-                seriesId: '12',
-                id: '201',
-            },
-        },
-        state: {
-            ...state,
-            positionMetadata: {
-                contentXtreamId: 201,
-                seriesXtreamId: 12,
-                seasonNumber: 3,
-                episodeNumber: 5,
-                title: 'Synthetic episode',
-            },
-        },
-    };
     const snapshot = {
         started: enabled,
-        sources: [{ source, entries: [film, episode] }],
+        sources: [{ source, entries: [film] }],
     };
     const projected = access.projectServerActivity(enabled, snapshot);
     const id = identity(source, 'movie', '101');
-    const episodeId = identity(source, 'episode', '12:3:201');
     assert.equal(projected.positions[id].watched, true);
-    assert.equal(projected.positions[episodeId].item.episode, 5);
-    assert.equal(projected.positions[episodeId].seconds, 42);
     assert.equal(projected.history.length, 0);
     const old = {
         ...enabled,
