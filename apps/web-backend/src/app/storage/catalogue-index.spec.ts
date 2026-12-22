@@ -3,6 +3,7 @@ import {
     cataloguePage,
     MAX_INDEX_BYTES,
 } from './catalogue-index';
+import { catalogueWorkerRow, catalogueRow } from './catalogue-row';
 import type {
     SourceDefinition,
     XtreamCatalogueQuery,
@@ -26,6 +27,35 @@ const query: XtreamCatalogueQuery = {
 };
 
 describe('bounded server catalogue index', () => {
+    it('clones only bounded scalar catalogue fields and preserves invalid-ID rejection', () => {
+        const raw = {
+            stream_id: 7,
+            name: 'Synthetic title',
+            plot: 'x'.repeat(100000),
+            unrelated: { password: 'synthetic-secret' },
+            cover: ['https://art.invalid/poster.png', 'x'.repeat(3000)],
+            stream_icon:
+                'https://provider.invalid/art?password=synthetic-secret',
+        };
+        const projected = catalogueWorkerRow(raw, 'movie');
+        expect(projected).toEqual({
+            stream_id: 7,
+            name: 'Synthetic title',
+            cover: 'https://art.invalid/poster.png',
+            stream_icon: raw.stream_icon,
+        });
+        expect(catalogueRow(projected, 'movie', source)).toEqual({
+            stream_id: 7,
+            name: 'Synthetic title',
+            cover: 'https://art.invalid/poster.png',
+        });
+        expect(
+            catalogueWorkerRow(
+                { stream_id: 'x'.repeat(513), id: 7, name: 'Synthetic' },
+                'movie'
+            )
+        ).toBeUndefined();
+    });
     it('indexes a realistic large synthetic list once and serves a small sorted page without a whole-list sort', () => {
         const index = buildCatalogueIndex(
             Array.from({ length: 25000 }, (_, i) => ({

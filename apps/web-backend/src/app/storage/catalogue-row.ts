@@ -85,27 +85,53 @@ function artwork(value: unknown, source: SourceDefinition) {
         return;
     }
 }
+/** Bounded worker input; rejects large/nested unused provider fields before cloning. */
+export function catalogueWorkerRow(value: unknown, kind: XtreamCatalogueKind) {
+    if (!asRecord(value)) return;
+    const id =
+        kind === 'series' ? value.series_id : (value.stream_id ?? value.id);
+    if (safeScalar(id, 100) === undefined || String(id).length === 0) return;
+    const row: Record<string, string | number> = {};
+    for (const field of fields) {
+        const candidate = safeScalar(value[field]);
+        if (candidate !== undefined) row[field] = candidate;
+    }
+    for (const field of artworkFields) {
+        const raw = value[field];
+        const candidate = Array.isArray(raw) ? raw[0] : raw;
+        if (typeof candidate === 'string' && candidate.length <= 2048)
+            row[field] = candidate;
+    }
+    if (!String(row['name'] ?? row['title'] ?? '').trim()) return;
+    return row;
+}
+
+export function catalogueWorkerCategory(value: unknown) {
+    if (!asRecord(value)) return;
+    const category_id = safeScalar(value.category_id, 128);
+    const category_name = safeScalar(value.category_name, 256);
+    if (
+        category_id === undefined ||
+        category_name === undefined ||
+        !String(category_id)
+    )
+        return;
+    return { category_id, category_name };
+}
+
 /** Only bounded scalar display fields cross the catalogue; never direct playback URLs or arbitrary provider payloads. */
 export function catalogueRow(
     value: unknown,
     kind: XtreamCatalogueKind,
     source: SourceDefinition
 ): Record<string, string | number> | undefined {
-    if (!asRecord(value)) return;
-    const id =
-        kind === 'series' ? value.series_id : (value.stream_id ?? value.id);
-    if (safeScalar(id, 100) === undefined || String(id).length === 0) return;
-    const result: Record<string, string | number> = {};
-    for (const field of fields) {
-        const candidate = safeScalar(value[field]);
-        if (candidate !== undefined) result[field] = candidate;
-    }
+    const result = catalogueWorkerRow(value, kind);
+    if (!result) return;
     for (const field of artworkFields) {
-        const raw = value[field];
-        const candidate = artwork(Array.isArray(raw) ? raw[0] : raw, source);
+        const candidate = artwork(result[field], source);
         if (candidate) result[field] = candidate;
+        else delete result[field];
     }
-    if (!String(result['name'] ?? result['title'] ?? '').trim()) return;
     return result;
 }
 export function catalogueCategories(value: unknown) {
@@ -116,11 +142,14 @@ export function catalogueCategories(value: unknown) {
             'Server catalogue unavailable.'
         );
     return value.flatMap((row) => {
-        if (!asRecord(row)) return [];
-        const id = safeScalar(row.category_id, 128),
-            name = safeScalar(row.category_name, 256);
-        return id === undefined || name === undefined || !String(id)
-            ? []
-            : [{ id: String(id), name: String(name) }];
+        const value = catalogueWorkerCategory(row);
+        return value
+            ? [
+                  {
+                      id: String(value.category_id),
+                      name: String(value.category_name),
+                  },
+              ]
+            : [];
     });
 }

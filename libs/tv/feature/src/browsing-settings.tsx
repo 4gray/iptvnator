@@ -166,7 +166,7 @@ export function BrowsingSettings({ tv }: { tv: TvModel }) {
                         data-focus="settings:browsing:save"
                         disabled={saving || (mode === 'server' && !available)}
                     >
-                        {saving ? 'SavingΓÇª' : 'Save'}
+                        {saving ? 'Saving...' : 'Save'}
                     </button>
                     {saved && <p role="status">Saved.</p>}
                 </>

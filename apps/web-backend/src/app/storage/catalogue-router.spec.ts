@@ -727,4 +727,96 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                 expect(fresh.total).toBe(123);
             });
         }));
+    it(
+        'serves unrelated HTTP while a cold large catalogue builds and fences cancellation on source replacement',
+        () =>
+            withTempStorage(async (storage) => {
+                storage.playlists.upsert(source, { keepPayload: false });
+                const large = Array.from({ length: 100000 }, (_, i) => ({
+                    stream_id: i + 1,
+                    name: `Synthetic ${100000 - i}`,
+                    category_id: '1',
+                }));
+                let admitted!: () => void;
+                const started = new Promise<void>((resolve) => {
+                    admitted = resolve;
+                });
+                const transport: WebBackendHttpClient = {
+                    async get<T>(
+                        _url: string,
+                        options?: ProviderTransportOptions
+                    ): Promise<WebBackendHttpResponse<T>> {
+                        const replacement =
+                            options?.params?.password !== source.password;
+                        const category =
+                            options?.params?.action.endsWith('categories');
+                        if (category && !replacement) admitted();
+                        return {
+                            data: (category
+                                ? categories
+                                : replacement
+                                  ? [{ stream_id: 900, name: 'Replacement' }]
+                                  : large) as T,
+                            status: 200,
+                            headers: {},
+                        };
+                    },
+                };
+                let coldFinished = false;
+                let healthWhileBuilding = false;
+                const wrapper = express();
+                wrapper.use((req, res, next) => {
+                    if (req.path === path && !coldFinished)
+                        res.once('finish', () => {
+                            coldFinished = true;
+                        });
+                    if (req.path === '/health')
+                        healthWhileBuilding = !coldFinished;
+                    next();
+                });
+                wrapper.use(app(storage, transport));
+                await withServer(wrapper, async (url) => {
+                    const instance = storage.database.instanceId;
+                    const original = await sourceTag(url, instance);
+                    const pending = fetch(url + path, {
+                        headers: { ...auth(instance), 'If-Match': original },
+                    });
+                    await started;
+                    // Processing an independent real HTTP request before the cold
+                    // response ends requires yielding the actual server event loop.
+                    const health = await fetch(url + '/health');
+                    expect(health.status).toBe(200);
+                    await health.arrayBuffer();
+                    expect(healthWhileBuilding).toBe(true);
+                    expect(coldFinished).toBe(false);
+                    const replacement = await fetch(
+                        url + '/v1/playlists/synthetic',
+                        {
+                            method: 'PUT',
+                            headers: {
+                                ...auth(instance),
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                ...source,
+                                password: 'replacement-secret',
+                            }),
+                        }
+                    );
+                    expect(replacement.ok).toBe(true);
+                    await replacement.arrayBuffer();
+                    const fresh = await page(url, instance);
+                    expect(fresh.total).toBe(1);
+                    expect(fresh.items[0].name).toBe('Replacement');
+                    const old = await pending;
+                    expect([409, 412]).toContain(old.status);
+                    expect(await old.text()).not.toContain('Synthetic 100000');
+                    // Replacement index still available after cancelled worker exits.
+                    expect((await page(url, instance)).revision).toBe(
+                        fresh.revision
+                    );
+                });
+            }),
+        30000
+    );
 });

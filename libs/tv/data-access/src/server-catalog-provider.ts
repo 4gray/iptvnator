@@ -5,6 +5,7 @@ import {
 import type {
     Catalog,
     CatalogSort,
+    CatalogSync,
     Kind,
     Media,
     ProviderClient,
@@ -15,6 +16,7 @@ import { ProviderUnavailableError } from './gateway';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
 import { sameLibrarySource } from './library-sources';
 import type { XtreamProvider } from './xtream';
+import { ServerCatalogueRequests } from './server-catalogue-requests';
 
 const unavailable = () =>
     new ProviderUnavailableError(
@@ -132,6 +134,12 @@ export function validPage(
 export class ServerCatalogProvider implements ProviderClient {
     readonly capabilities;
     readonly serverBrowsing = true as const;
+    private readonly requests = new ServerCatalogueRequests();
+    private readonly updating = new Map<Kind, Promise<boolean>>();
+    private readonly updates = new Map<Kind, CatalogSync>();
+    private readonly forceEpoch = new Map<Kind, number>();
+    private readonly listeners = new Set<() => void>();
+    private disposed = false;
     private revisions = new Map<
         Kind,
         { sourceEtag: string; serverRevision: number; localRevision: number }
@@ -151,13 +159,84 @@ export class ServerCatalogProvider implements ProviderClient {
         await verifyCatalogueSource(this.library, this.source, signal);
         return this.local.connect(signal);
     }
-    async catalog(
+    sync(kind: Kind): CatalogSync | undefined {
+        return kind === 'episode'
+            ? undefined
+            : (this.updates.get(kind) ?? {
+                  savedAt: 0,
+                  state: 'current',
+                  saved: true,
+              });
+    }
+    watch(listener: () => void) {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    }
+    private notify() {
+        this.listeners.forEach((listener) => listener());
+    }
+    update(kind: Kind): Promise<boolean> {
+        if (kind === 'episode' || this.disposed) return Promise.resolve(false);
+        const existing = this.updating.get(kind);
+        if (existing) return existing;
+        const old = this.sync(kind)!;
+        this.updates.set(kind, {
+            ...old,
+            state: 'updating',
+            failure: undefined,
+        });
+        const promise = this.requests
+            .run(new AbortController().signal, (signal) =>
+                this.readPage(kind, '', 0, '', signal, 'recent', true)
+            )
+            .then(
+                () => {
+                    if (this.disposed) return false;
+                    this.updates.set(kind, {
+                        savedAt: Date.now(),
+                        state: 'current',
+                        saved: true,
+                    });
+                    return true;
+                },
+                () => {
+                    if (!this.disposed)
+                        this.updates.set(kind, {
+                            ...old,
+                            state: 'failed',
+                            failure: { reason: 'server', at: Date.now() },
+                        });
+                    return false;
+                }
+            )
+            .finally(() => {
+                this.updating.delete(kind);
+                if (!this.disposed) this.notify();
+            });
+        this.updating.set(kind, promise);
+        this.notify();
+        return promise;
+    }
+    catalog(
         kind: Kind,
         category: string,
         page: number,
         query: string,
         signal: AbortSignal,
         sort: CatalogSort = 'recent'
+    ): Promise<Catalog> {
+        return this.requests.run(signal, (ownedSignal) =>
+            this.readPage(kind, category, page, query, ownedSignal, sort, false)
+        );
+    }
+    private async readPage(
+        kind: Kind,
+        category: string,
+        page: number,
+        query: string,
+        signal: AbortSignal,
+        sort: CatalogSort,
+        refresh: boolean
     ): Promise<Catalog> {
         if (kind === 'episode')
             throw new Error('Episodes are opened from a series.');
@@ -166,6 +245,7 @@ export class ServerCatalogProvider implements ProviderClient {
                 'Search must be 200 characters or fewer.',
                 false
             );
+        const epoch = this.forceEpoch.get(kind) ?? 0;
         try {
             if (!this.library) throw unavailable();
             const etag = await verifyCatalogueSource(
@@ -182,7 +262,7 @@ export class ServerCatalogProvider implements ProviderClient {
                     q: query,
                     sort,
                     limit: XTREAM_CATALOGUE_PAGE_SIZE,
-                    refresh: false,
+                    refresh,
                 },
                 etag,
                 signal
@@ -208,6 +288,16 @@ export class ServerCatalogProvider implements ProviderClient {
             // restart. A changed verified source generation must invalidate
             // already displayed pages even when that revision is equal.
             const previous = this.revisions.get(kind);
+            if (
+                !refresh &&
+                epoch !== (this.forceEpoch.get(kind) ?? 0) &&
+                (previous?.sourceEtag !== etag ||
+                    previous.serverRevision !== result.revision)
+            )
+                throw new ProviderUnavailableError(
+                    'Server catalogue changed; retry loading.'
+                );
+            if (refresh) this.forceEpoch.set(kind, epoch + 1);
             if (
                 previous?.sourceEtag !== etag ||
                 previous.serverRevision !== result.revision
@@ -250,6 +340,9 @@ export class ServerCatalogProvider implements ProviderClient {
         return this.local.resolve(item, signal);
     }
     dispose() {
+        this.disposed = true;
+        this.requests.dispose();
+        this.listeners.clear();
         this.local.dispose();
     }
 }
