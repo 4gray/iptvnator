@@ -246,11 +246,11 @@ next reload. Retire the switch within two TV releases.
 `createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
 the gateway from the saved settings:
 
-| Mode | When | Requests |
-| --- | --- | --- |
-| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
+| Mode     | When                                                       | Requests                                                                      |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `server` | A backend URL is saved.                                    | `ProviderTransport` to the home server's provider routes, as above.           |
 | `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
-| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
+| `direct` | No backend and no device service.                          | The TV app requests Xtream and M3U endpoints itself.                          |
 
 A saved backend is never replaced silently. When it fails, requests fail and
 recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
@@ -738,13 +738,13 @@ a delayed timer or retry cannot write through a different active profile.
 The same generation identity fences stale Default favorites work after returning
 to Default. Scope ownership is not persisted alongside user data.
 
-The named runtime exposes only local favorites, history and positions. Its
-retained shared favorite membership, outbox and consent stay inactive and are
-not overwritten by local edits. Enabling or mutating shared favorites in this
-named session is refused, as are library replacement and mixed personal/global
-edits until their atomic runtime routing exists. A global-only change keeps
-Default personal state unchanged. Returning to Default is explicit and does
-not overwrite named records.
+The named runtime exposes the selected profile's local and shared favorites,
+history and positions. Its retained membership, outbox and consent are restored
+only after verified adult selection. Library replacement and mixed
+personal/global edits are still refused. A global-only change keeps Default
+personal state unchanged, including when initializing the global favorites
+device ID before committing named consent separately. Returning to Default is
+explicit and does not overwrite named records.
 
 A keyed TV profile session now owns the existing view hooks while the durable
 repository and library stay mounted. After saved data loads, the TV makes a
@@ -769,9 +769,9 @@ old scope before aborting its view. The old view unmounts, cancelling its route,
 catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the
-selected scope. Named shared-favorites settings remain explicitly unavailable and
-their retained outbox is neither shown nor delivered; scoped remote sync and
-kids' parental enforcement remain separate work.
+selected scope. Named shared favorites are optional per profile; remote history
+and resume sync and kids' parental enforcement remain separate work.
+
 ## Optional shared favorites
 
 Library settings can opt into the existing `favorites-v1` API for the server’s

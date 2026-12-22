@@ -12,6 +12,7 @@ import {
 import { ServerLibrary } from './library';
 import type { UserDataStorage } from './storage';
 import { markUserDataOwner } from './profile-runtime-owner';
+import { favoriteContextKey } from './favorites-scope';
 
 type Storage = Pick<UserDataStorage, 'read' | 'write'> &
     Partial<Pick<UserDataStorage, 'readProfileState' | 'updateProfileState'>>;
@@ -55,17 +56,28 @@ function sameConnection(
         a.token === b.token
     );
 }
+/** Legacy PR8 context keys are safe only within this validated named partition.
+ * Normalize them to scoped keys, preferring an already revalidated scoped row. */
+function namedContexts(named: NamedSession, instanceId: string) {
+    const contexts: UserData['sharedFavoriteContexts'] = {};
+    for (const [key, context] of Object.entries(
+        named.state.sharedFavoriteContexts
+    )) {
+        const scoped = favoriteContextKey(
+            instanceId,
+            context.sourceId,
+            named.profile.scope
+        );
+        if (!contexts[scoped] || key === scoped) contexts[scoped] = context;
+    }
+    return contexts;
+}
 function projection(data: UserData, named?: NamedSession): UserData {
-    if (!named) return { ...data };
-    // Remote named-profile favorites are deliberately inactive until the scope-aware
-    // transport is wired. Do not display or discard their retained outbox.
+    if (!named || !data.library) return { ...data };
     return {
         ...data,
-        ...local(named.state),
-        favoritesMode: 'local',
-        favoritesConsent: '',
-        sharedFavorites: {},
-        sharedFavoriteContexts: {},
+        ...named.state,
+        sharedFavoriteContexts: namedContexts(named, data.library.instanceId),
     };
 }
 function differs(a: object, b: object, keys: string[]) {
@@ -112,7 +124,8 @@ export class UserDataRepository {
     private publish() {
         this.data = markUserDataOwner(
             projection(this.defaultData, this.named),
-            this.marker
+            this.marker,
+            this.named?.profile.scope
         );
         this.changed(this.data);
     }
@@ -215,21 +228,10 @@ export class UserDataRepository {
             throw new Error(
                 'Return to Default before changing the library connection.'
             );
-        if (
-            differs(next, before, [
-                'favoritesMode',
-                'favoritesConsent',
-                'sharedFavorites',
-                'sharedFavoriteContexts',
-            ])
-        )
-            throw new Error(
-                'Shared favorites are not available for named TV profiles yet.'
-            );
-        const viewing = local(next);
+        const viewing = personal(next);
         const localChanged = differs(
             viewing,
-            local(before),
+            personal(before),
             Object.keys(viewing)
         );
         const globalChanged = differs(

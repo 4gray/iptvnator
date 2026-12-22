@@ -4,6 +4,10 @@ import {
     UserDataRepository,
     UserDataStorage,
     sameFavoriteScope,
+    favoriteContextKey,
+    queueFavorite,
+    pendingFavorites,
+    mergeFavoriteSource,
     ProfileRuntime,
 } from '@iptvnator/tv/data-access';
 import {
@@ -11,7 +15,13 @@ import {
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
 import { fakeIndexedDb } from './fake-idb';
-import { liveItem, sharedData } from './favorites-fixture';
+import {
+    liveItem,
+    sharedData,
+    source,
+    context,
+    address,
+} from './favorites-fixture';
 import { settle } from './catalog-fixtures';
 
 const aId = '11111111-2222-4333-8444-555555555555';
@@ -83,7 +93,7 @@ async function setup(t: Parameters<typeof fakeIndexedDb>[0]) {
     return { storage, repo, db, library };
 }
 
-test('verified named choice projects only local personal state; Default survives and global theme persists separately', async (t) => {
+test('verified named choice restores its own consent; Default survives and global theme persists separately', async (t) => {
     server(t);
     const { storage, repo, library } = await setup(t);
     const owner = repo.owner;
@@ -99,26 +109,24 @@ test('verified named choice projects only local personal state; Default survives
     assert.equal(retired, 1);
     assert.equal(repo.isNamedProfile, true);
     assert.equal(repo.data.favorites[0].title, 'A');
-    assert.equal(repo.data.favoritesMode, 'local');
-    assert.equal(repo.data.favoritesConsent, '');
+    assert.equal(repo.data.favoritesMode, 'shared');
+    assert.equal(repo.data.favoritesConsent, 'hidden-consent');
     await assert.rejects(
         repo.update((data) => ({ ...data, favorites: [media('Stale')] }), owner)
     );
     await repo.update((data) => ({ ...data, favorites: [media('A updated')] }));
     await repo.update((data) => ({ ...data, layout: 'shelf' }));
-    await assert.rejects(
-        repo.update((data) => ({
-            ...data,
-            favoritesMode: 'shared',
-            favoritesConsent: 'new',
-        }))
-    );
+    await repo.update((data) => ({
+        ...data,
+        favoritesMode: 'shared',
+        favoritesConsent: 'new',
+    }));
     await assert.rejects(
         repo.update((data) => ({ ...data, layout: 'cinema', favorites: [] }))
     );
     const stored = await storage.readProfileState(library, a);
     assert.equal(stored.favorites[0].title, 'A updated');
-    assert.equal(stored.favoritesConsent, 'hidden-consent');
+    assert.equal(stored.favoritesConsent, 'new');
     assert.equal(stored.favoritesMode, 'shared');
     const defaults = await storage.read();
     assert.equal(defaults.favorites[0].title, 'Default');
@@ -324,4 +332,65 @@ test('cancelled or denied unlock does not stop playback or retire the current vi
         assert.equal(repo.owner, owner);
         assert.equal(repo.data.favorites[0]?.title, 'Default');
     }
+});
+
+test('named queue and merge preserve exact profile and consent without affecting identical Default or sibling IDs', async (t) => {
+    server(t);
+    const { repo, storage, library } = await setup(t);
+    await storage.updateProfileState(library, a, (state) => ({
+        ...state,
+        favoritesMode: 'shared',
+        favoritesConsent: 'a-consent',
+        // PR8 allowed the original context key inside this exact partition.
+        sharedFavoriteContexts: {
+            [favoriteContextKey('inst-1', context.sourceId)]: context,
+        },
+    }));
+    await repo.activateProfile(aId, '1234', signal(), () => undefined);
+    const original = repo.data;
+    assert.ok(
+        original.sharedFavoriteContexts[
+            favoriteContextKey('inst-1', context.sourceId, a.scope)
+        ]
+    );
+    await repo.update(
+        (data) =>
+            queueFavorite(
+                data,
+                source,
+                liveItem,
+                true,
+                context,
+                address.content,
+                data.favoritesConsent,
+                data.favoritesDeviceId
+            ).data
+    );
+    const [pending] = pendingFavorites(repo.data);
+    assert.equal(pending.entry.address.scope, a.scope);
+    assert.equal(
+        pending.entry.record.pending[0].consentGeneration,
+        'a-consent'
+    );
+    assert.equal(sameFavoriteScope(repo.data, original), true);
+    const named = repo.data;
+    assert.throws(() =>
+        mergeFavoriteSource(
+            named,
+            source,
+            context,
+            [{ address, state: { revision: 1, member: true } }],
+            new Map()
+        )
+    );
+    await repo.activateProfile(bId, '', signal(), () => undefined);
+    assert.deepEqual(pendingFavorites(repo.data), []);
+    assert.equal(sameFavoriteScope(repo.data, named), false);
+    assert.equal(Object.keys((await storage.read()).sharedFavorites).length, 0);
+    assert.equal(
+        Object.keys(
+            (await storage.readProfileState(library, a)).sharedFavorites
+        ).length,
+        1
+    );
 });

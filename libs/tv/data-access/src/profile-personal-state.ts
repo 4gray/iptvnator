@@ -124,7 +124,14 @@ function checkShared(
         assertActivityToken(context.sourceId);
         assertActivityToken(context.sourceIncarnation);
         if (
-            key !== favoriteContextKey(binding.instanceId, context.sourceId) ||
+            (key !==
+                favoriteContextKey(
+                    binding.instanceId,
+                    context.sourceId,
+                    binding.scope
+                ) &&
+                key !==
+                    favoriteContextKey(binding.instanceId, context.sourceId)) ||
             !['m3u', 'xtream', 'stalker'].includes(context.provider)
         )
             throw invalid();

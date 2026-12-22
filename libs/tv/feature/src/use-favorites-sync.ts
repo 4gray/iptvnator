@@ -9,6 +9,7 @@ import {
     ServerFavorites,
     commitFavoriteResult,
     favoriteContextKey,
+    favoritePersonalScope,
     isFavoriteItem,
     isSharedFavorite,
     loggedProviderGateway,
@@ -56,7 +57,8 @@ export function useFavoritesSync(
         new ServerFavorites(
             start.library!.url,
             start.library!.token,
-            start.library!.instanceId
+            start.library!.instanceId,
+            favoritePersonalScope(start)
         );
     const owns = (start: UserData, signal: AbortSignal, source?: Source) =>
         user.ownsView() &&
@@ -72,7 +74,8 @@ export function useFavoritesSync(
         if (!owns(start, signal, source)) throw new Error('Cancelled');
         const key = favoriteContextKey(
             start.library!.instanceId,
-            source.libraryId!
+            source.libraryId!,
+            favoritePersonalScope(start)
         );
         const cached = current().sharedFavoriteContexts[key];
         try {
@@ -140,6 +143,7 @@ export function useFavoritesSync(
                         source,
                         job.signal
                     );
+                    if (!owns(start, job.signal, source)) continue;
                     const entries = await server.listAll(
                         source.libraryId!,
                         job.signal

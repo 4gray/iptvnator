@@ -171,16 +171,6 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
 function SharedFavorites({ tv }: { tv: TvModel }) {
     const [askUpload, setAskUpload] = useState(false);
     const sync = tv.favoritesSync;
-    if (tv.namedProfile)
-        return (
-            <section aria-label="Shared favorites">
-                <h2>Shared favorites</h2>
-                <p class="muted">
-                    Shared favorites are not available for named TV profiles
-                    yet. Your favorites stay on this TV, in this profile only.
-                </p>
-            </section>
-        );
     return (
         <section aria-label="Shared favorites">
             <h2>Shared favorites</h2>
