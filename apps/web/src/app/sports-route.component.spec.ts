@@ -399,4 +399,35 @@ describe('SportsRouteComponent', () => {
         expect(last).toMatchObject({ query: 'nightstar' });
         expect(last?.sport).toBeUndefined();
     });
+
+    it('asks a cut day again each minute while Live only is on', async () => {
+        const facets = { scopedCount: 420, sports: [], leagues: [] };
+        const { fixture, route, load, settle } = setup({
+            status: 'ok',
+            guide: answer({ truncated: true, facets }),
+        });
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.liveOnly.set(true);
+        await settle();
+        const asked = load.mock.calls.length;
+        expect(load.mock.calls.at(-1)?.[0]).toMatchObject({ liveOnly: true });
+
+        // The same minute changes nothing; the next one asks again.
+        const minute = Math.floor(route.nowMs() / 60_000);
+        route.nowMs.set(minute * 60_000 + 59_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(asked);
+        route.nowMs.set((minute + 1) * 60_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(asked + 1);
+
+        // Without Live only the clock asks nothing.
+        view.liveOnly.set(false);
+        await settle();
+        const after = load.mock.calls.length;
+        route.nowMs.set((minute + 3) * 60_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(after);
+    });
 });
