@@ -1477,7 +1477,9 @@ export class PlaylistsService {
             );
         } catch (error) {
             this.notifications.error('HOME.PARSING_ERROR');
-            throw new Error(`Parsing failed, not a valid playlist: ${error}`);
+            throw new Error(`Parsing failed, not a valid playlist: ${error}`, {
+                cause: error,
+            });
         }
     }
 

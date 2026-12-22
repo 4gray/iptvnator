@@ -401,8 +401,8 @@ describe('PlayerControlsComponent dock', () => {
                 ) as NodeListOf<HTMLElement>
             ).map((separator) => separator.style.left);
             expect(separators).toHaveLength(2);
-            expect(separators[0]).toContain('calc(25% - 2px)');
-            expect(separators[1]).toContain('calc(75% - 2px)');
+            expect(separators[0]).toContain('25% - 2px');
+            expect(separators[1]).toContain('75% - 2px');
             expect(
                 segments.map(
                     (s) =>

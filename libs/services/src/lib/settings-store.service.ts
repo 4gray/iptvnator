@@ -42,6 +42,10 @@ import {
     snapshotSettings,
     TMDB_KEY_CHANGE,
 } from './settings-store.defaults';
+import {
+    afterPlayerSaved,
+    mirrorLoadedPlayer,
+} from './settings-store.player-mirror';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('Settings');
@@ -120,6 +124,10 @@ export const SettingsStore = signalStore(
         /** The "Local copy of Stalker catalogs" lab (desktop only). */
         stalkerCatalogLab: computed(() =>
             isLabEnabled(store.labs?.(), 'stalkerCatalog')
+        ),
+        /** The "Catch-up in the web version" lab (browser and server only). */
+        webCatchUpLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'webCatchUp')
         ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
@@ -255,11 +263,7 @@ export const SettingsStore = signalStore(
                 }
                 const epgSave = ++epgSaveRevision;
                 onPersisted?.();
-                if (completeSettings.player === VideoPlayer.EmbeddedMpv) {
-                    const { scheduleEmbeddedMpvPrepare } =
-                        await import('./settings-store.embedded-mpv');
-                    scheduleEmbeddedMpvPrepare();
-                }
+                await afterPlayerSaved(settings.player, completeSettings);
                 const enableEpg = completeSettings.epgEnabled !== false;
                 if (!enableEpg) await epgPreferences.apply(false);
                 if (
@@ -372,7 +376,9 @@ export const SettingsStore = signalStore(
     }),
     withHooks({
         onInit(store) {
-            store.loadSettings();
+            void store
+                .loadSettings()
+                .then(() => mirrorLoadedPlayer(store.player()));
             const refresh = (event: StorageEvent) => {
                 if (event.key === TMDB_KEY_CHANGE && event.newValue !== null)
                     void store.refreshSavedTmdbKey().catch(() => undefined);

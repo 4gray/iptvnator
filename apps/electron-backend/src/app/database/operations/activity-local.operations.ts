@@ -35,6 +35,6 @@ export async function activityLocalOperation(
             error.message === 'activity_local_conflict'
         )
             return { conflict: true };
-        throw new Error('Activity storage failed');
+        throw new Error('Activity storage failed', { cause: error });
     }
 }

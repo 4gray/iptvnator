@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TmdbApiError, TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
@@ -34,10 +35,10 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         videos: { results: [{ key: 'x', site: 'YouTube', type: 'Trailer' }] },
     };
 
-    let getMovieDetails: jest.Mock;
-    let resolveBySearch: jest.Mock;
-    let isKnownBadProviderId: jest.Mock;
-    let rememberBadProviderId: jest.Mock;
+    let getMovieDetails: Mock;
+    let resolveBySearch: Mock;
+    let isKnownBadProviderId: Mock;
+    let rememberBadProviderId: Mock;
 
     // The services Jest target has no @angular/core/testing — build the
     // service in a plain injection context instead of TestBed.
@@ -59,13 +60,13 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                 },
                 {
                     provide: TmdbApiService,
-                    useValue: { getMovieDetails, getTvDetails: jest.fn() },
+                    useValue: { getMovieDetails, getTvDetails: vi.fn() },
                 },
                 {
                     provide: TmdbCacheService,
                     useValue: {
-                        get: jest.fn().mockResolvedValue(null),
-                        set: jest.fn().mockResolvedValue(undefined),
+                        get: vi.fn().mockResolvedValue(null),
+                        set: vi.fn().mockResolvedValue(undefined),
                         isFresh: () => false,
                     },
                 },
@@ -90,18 +91,18 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
     }
 
     beforeEach(() => {
-        getMovieDetails = jest.fn().mockResolvedValue(matrix);
-        resolveBySearch = jest.fn().mockResolvedValue(null);
-        isKnownBadProviderId = jest.fn().mockResolvedValue(false);
-        rememberBadProviderId = jest.fn().mockResolvedValue(undefined);
+        getMovieDetails = vi.fn().mockResolvedValue(matrix);
+        resolveBySearch = vi.fn().mockResolvedValue(null);
+        isKnownBadProviderId = vi.fn().mockResolvedValue(false);
+        rememberBadProviderId = vi.fn().mockResolvedValue(undefined);
     });
 
     it('loads one season client only when season metadata is requested', async () => {
         const season = {
-            getSeason: jest.fn().mockResolvedValue(null),
-            getSeasonEpisodes: jest.fn().mockResolvedValue([]),
+            getSeason: vi.fn().mockResolvedValue(null),
+            getSeasonEpisodes: vi.fn().mockResolvedValue([]),
         };
-        const factory = jest.fn(() => season);
+        const factory = vi.fn(() => season);
         const service = createService(null, factory);
         expect(factory).not.toHaveBeenCalled();
         expect(await service.getSeason(100, 1)).toBeNull();

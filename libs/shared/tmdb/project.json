@@ -5,6 +5,10 @@
     "sourceRoot": "libs/shared/tmdb/src",
     "tags": ["scope:shared", "domain:tmdb", "type:data-access"],
     "targets": {
+        "test": {
+            "executor": "nx:run-commands",
+            "metadata": { "technologies": ["vitest"] }
+        },
         "lint": {
             "inputs": [
                 "default",

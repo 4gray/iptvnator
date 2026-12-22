@@ -15,8 +15,9 @@ import {
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
-    LAB_DEFINITIONS,
+    labsForRuntime,
     type LabDefinition,
     type LabId,
 } from '@iptvnator/shared/interfaces';
@@ -46,7 +47,7 @@ interface LabReadiness {
 
 /**
  * Settings → Labs: experimental features, each off until switched on here.
- * Renders one row per `LAB_DEFINITIONS` entry and acts at once (no save
+ * Renders one row per lab this runtime offers (`labsForRuntime`) and acts at once (no save
  * bar). A row is compact: what the lab needs is behind its disclosure
  * button, with the count of what is ready left on the row. A lab with
  * options gets its own page in the Labs navigation group while it is on.
@@ -69,12 +70,14 @@ interface LabReadiness {
 })
 export class SettingsLabsSectionComponent {
     readonly facade = inject(SettingsLabsFacade);
-    /** The page renders whatever the registry holds. */
-    readonly labs = LAB_DEFINITIONS;
+    /** The registry's labs, without web-only labs on the desktop. */
+    readonly labs = labsForRuntime(
+        inject(RuntimeCapabilitiesService).isPwa === true
+    );
     /** Live requirement statuses, read once per lab for row and details. */
     private readonly readRequirements = inject(LAB_REQUIREMENT_READER);
     readonly requirements = new Map(
-        LAB_DEFINITIONS.map((lab) => [lab.id, this.readRequirements(lab)])
+        this.labs.map((lab) => [lab.id, this.readRequirements(lab)])
     );
     private readonly expanded = signal<ReadonlySet<LabId>>(new Set());
 

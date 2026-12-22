@@ -482,7 +482,8 @@ export async function launchPackagedElectronApp(
         throw new Error(
             `Packaged Linux executable is not a regular executable file at ${resolvedExecutablePath}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
 
@@ -679,7 +680,8 @@ export async function waitForAppReady(page: Page): Promise<void> {
         throw new Error(
             `Electron app did not render visible app-root within 30000ms. ${reason}. Diagnostics: ${JSON.stringify(
                 diagnostics
-            )}`
+            )}`,
+            { cause: error }
         );
     }
 

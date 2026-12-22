@@ -4,8 +4,8 @@ const enter = (init: KeyboardEventInit = {}) =>
     new KeyboardEvent('keydown', { key: 'Enter', ...init });
 
 describe('ImeInputDirective', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('guards candidate keys during composition and lets F11 through', () => {
         const directive = new ImeInputDirective();
@@ -25,7 +25,7 @@ describe('ImeInputDirective', () => {
         Object.defineProperty(key, 'timeStamp', { value: 1 });
 
         directive.onCompositionEnd();
-        jest.setSystemTime(Date.now() + 75);
+        vi.setSystemTime(Date.now() + 75);
 
         expect(directive.isCompositionKey(key)).toBe(true);
         expect(otherInput.isCompositionKey(key)).toBe(false);
@@ -39,7 +39,7 @@ describe('ImeInputDirective', () => {
         const directive = new ImeInputDirective();
 
         directive.onCompositionEnd();
-        jest.advanceTimersByTime(50);
+        vi.advanceTimersByTime(50);
 
         expect(directive.isCompositionKey(enter({ keyCode: 229 }))).toBe(false);
     });

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -79,13 +80,13 @@ function createTrackedUrlChannel(
 
 describe('ChannelListContainerComponent', () => {
     let fixture: ComponentFixture<ChannelListContainerComponent>;
-    let dispatch: jest.Mock;
+    let dispatch: Mock;
     let activePlaylistSignal: ReturnType<typeof signal<PlaylistMeta | null>>;
     let epgService: {
         epgAvailable$: BehaviorSubject<boolean>;
         epgDataRefreshed$: Subject<void>;
-        getChannelMetadataForChannels: jest.Mock;
-        getCurrentProgramsForChannels: jest.Mock;
+        getChannelMetadataForChannels: Mock;
+        getCurrentProgramsForChannels: Mock;
     };
     let favoriteChannelIds$: BehaviorSubject<string[]>;
     let runtimeCapabilities: { supportsEpg: boolean };
@@ -101,17 +102,17 @@ describe('ChannelListContainerComponent', () => {
     beforeEach(async () => {
         localStorage.setItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY, 'off');
         const routerEvents$ = new Subject<NavigationEnd>();
-        dispatch = jest.fn();
+        dispatch = vi.fn();
         favoriteChannelIds$ = new BehaviorSubject<string[]>([]);
         runtimeCapabilities = { supportsEpg: true };
         globalEpgUrls = signal([]);
         epgService = {
             epgAvailable$: new BehaviorSubject<boolean>(false),
             epgDataRefreshed$: new Subject<void>(),
-            getChannelMetadataForChannels: jest
+            getChannelMetadataForChannels: vi
                 .fn()
                 .mockReturnValue(of(new Map())),
-            getCurrentProgramsForChannels: jest
+            getCurrentProgramsForChannels: vi
                 .fn()
                 .mockReturnValue(of(new Map())),
         };
@@ -146,7 +147,7 @@ describe('ChannelListContainerComponent', () => {
         await TestBed.configureTestingModule({
             imports: [ChannelListContainerComponent],
             providers: [
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -175,12 +176,12 @@ describe('ChannelListContainerComponent', () => {
                     provide: Store,
                     useValue: {
                         dispatch,
-                        select: jest
+                        select: vi
                             .fn()
                             .mockReturnValue(
                                 favoriteChannelIds$.asObservable()
                             ),
-                        selectSignal: jest.fn((selector) =>
+                        selectSignal: vi.fn((selector) =>
                             signal(
                                 selector === selectFavoritesReady
                                     ? true
@@ -194,7 +195,7 @@ describe('ChannelListContainerComponent', () => {
                     useValue: {
                         url: '/workspace/playlists/demo/all',
                         events: routerEvents$.asObservable(),
-                        navigate: jest.fn(),
+                        navigate: vi.fn(),
                     },
                 },
                 {
@@ -267,10 +268,10 @@ describe('ChannelListContainerComponent', () => {
 
     it('drops a group lock toggle whose playlist changed while the PIN was asked', async () => {
         const parentalLock = TestBed.inject(ParentalLockService);
-        const setM3uLocks = jest
+        const setM3uLocks = vi
             .spyOn(parentalLock, 'setM3uLocks')
             .mockResolvedValue(true);
-        jest.spyOn(parentalLock, 'requestUnlock').mockImplementation(
+        vi.spyOn(parentalLock, 'requestUnlock').mockImplementation(
             async () => {
                 activePlaylistSignal.set({
                     _id: 'playlist-2',
@@ -292,10 +293,10 @@ describe('ChannelListContainerComponent', () => {
 
     it('saves a group lock toggle under the playlist it was requested for', async () => {
         const parentalLock = TestBed.inject(ParentalLockService);
-        const setM3uLocks = jest
+        const setM3uLocks = vi
             .spyOn(parentalLock, 'setM3uLocks')
             .mockResolvedValue(true);
-        jest.spyOn(parentalLock, 'requestUnlock').mockResolvedValue(true);
+        vi.spyOn(parentalLock, 'requestUnlock').mockResolvedValue(true);
 
         await fixture.componentInstance.onGroupLockToggled({
             groupKey: 'News',
@@ -465,7 +466,7 @@ describe('ChannelListContainerComponent', () => {
     });
 
     it('debounces visible channel EPG row refreshes after EPG imports complete', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             runtimeCapabilities.supportsEpg = true;
             activePlaylistSignal.set({
@@ -484,13 +485,13 @@ describe('ChannelListContainerComponent', () => {
 
             epgService.epgAvailable$.next(true);
             epgService.epgAvailable$.next(true);
-            jest.advanceTimersByTime(1999);
+            vi.advanceTimersByTime(1999);
 
             expect(
                 epgService.getCurrentProgramsForChannels
             ).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(1);
+            vi.advanceTimersByTime(1);
 
             expect(
                 epgService.getCurrentProgramsForChannels
@@ -502,7 +503,7 @@ describe('ChannelListContainerComponent', () => {
             });
         } finally {
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -594,7 +595,7 @@ describe('ChannelListContainerComponent', () => {
     });
 
     it('keeps only non-empty icons, gates 30s progress ticks, and clears maps when EPG sources are removed', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             runtimeCapabilities.supportsEpg = true;
             globalEpgUrls.set(['https://example.test/epg.xml']);
@@ -642,7 +643,7 @@ describe('ChannelListContainerComponent', () => {
             expect(fixture.componentInstance.progressTick()).toBe(0);
 
             // Empty channelEpgMap does not tick.
-            jest.advanceTimersByTime(30_000);
+            vi.advanceTimersByTime(30_000);
             expect(fixture.componentInstance.progressTick()).toBe(0);
 
             fixture.componentInstance.channelList = [
@@ -656,7 +657,7 @@ describe('ChannelListContainerComponent', () => {
             ).toBe(false);
 
             // Active EPG with entries ticks every 30 s.
-            jest.advanceTimersByTime(30_000);
+            vi.advanceTimersByTime(30_000);
             expect(fixture.componentInstance.progressTick()).toBe(1);
 
             // Removing all EPG sources clears programme map and stops ticking while keeping XMLTV logo fallback.
@@ -670,7 +671,7 @@ describe('ChannelListContainerComponent', () => {
             const tickBefore = fixture.componentInstance.progressTick();
             epgService.getCurrentProgramsForChannels.mockClear();
             epgService.getChannelMetadataForChannels.mockClear();
-            jest.advanceTimersByTime(60_000);
+            vi.advanceTimersByTime(60_000);
             expect(fixture.componentInstance.progressTick()).toBe(tickBefore);
             expect(
                 epgService.getCurrentProgramsForChannels
@@ -679,7 +680,7 @@ describe('ChannelListContainerComponent', () => {
             // Background imports or mapping edits notify epgDataRefreshed$, refreshing logo metadata.
             epgService.getChannelMetadataForChannels.mockClear();
             epgService.epgDataRefreshed$.next();
-            jest.advanceTimersByTime(2_000);
+            vi.advanceTimersByTime(2_000);
             expect(
                 epgService.getCurrentProgramsForChannels
             ).not.toHaveBeenCalled();
@@ -688,13 +689,13 @@ describe('ChannelListContainerComponent', () => {
             ).toHaveBeenCalledTimes(1);
         } finally {
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('refetches programmes only when the earliest listed programme ends', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
         try {
             runtimeCapabilities.supportsEpg = true;
             globalEpgUrls.set(['https://example.test/epg.xml']);
@@ -740,13 +741,13 @@ describe('ChannelListContainerComponent', () => {
             epgService.getChannelMetadataForChannels.mockClear();
 
             // No fixed one-minute poll on the fast path.
-            jest.advanceTimersByTime(4 * 60_000);
+            vi.advanceTimersByTime(4 * 60_000);
             expect(
                 epgService.getCurrentProgramsForChannels
             ).not.toHaveBeenCalled();
 
             // The programme ends at 10:35; the refresh follows its boundary.
-            jest.advanceTimersByTime(60_000 + 1_500);
+            vi.advanceTimersByTime(60_000 + 1_500);
             expect(
                 epgService.getCurrentProgramsForChannels
             ).toHaveBeenCalledTimes(1);
@@ -755,12 +756,12 @@ describe('ChannelListContainerComponent', () => {
             ).not.toHaveBeenCalled();
         } finally {
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('retries a failed metadata read without programme lookups', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             // EPG on, but no guide URL: logos only, no boundary timer.
             runtimeCapabilities.supportsEpg = true;
@@ -773,7 +774,7 @@ describe('ChannelListContainerComponent', () => {
                 epgService.getChannelMetadataForChannels
             ).toHaveBeenCalledTimes(1);
 
-            jest.advanceTimersByTime(30 * 60_000);
+            vi.advanceTimersByTime(30 * 60_000);
             expect(
                 epgService.getChannelMetadataForChannels
             ).toHaveBeenCalledTimes(4);
@@ -782,13 +783,13 @@ describe('ChannelListContainerComponent', () => {
             ).not.toHaveBeenCalled();
         } finally {
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('retries a failed metadata read at the next boundary', () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
         try {
             runtimeCapabilities.supportsEpg = true;
             globalEpgUrls.set(['https://example.test/epg.xml']);
@@ -818,24 +819,24 @@ describe('ChannelListContainerComponent', () => {
             epgService.getChannelMetadataForChannels.mockClear();
 
             // The failed read (an empty map) is retried with the programmes.
-            jest.advanceTimersByTime(5 * 60_000 + 1_500);
+            vi.advanceTimersByTime(5 * 60_000 + 1_500);
             expect(
                 epgService.getChannelMetadataForChannels
             ).toHaveBeenCalledTimes(1);
 
             // A guide that never knows these channels: retried a few times.
-            jest.advanceTimersByTime(30 * 60_000);
+            vi.advanceTimersByTime(30 * 60_000);
             expect(
                 epgService.getChannelMetadataForChannels
             ).toHaveBeenCalledTimes(3);
         } finally {
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('restores previous EPG polling, icon map, and progress ticks when the rollback kill switch is off', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         localStorage.setItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY, 'off');
         try {
             runtimeCapabilities.supportsEpg = true;
@@ -866,19 +867,19 @@ describe('ChannelListContainerComponent', () => {
                 fixture.componentInstance.channelIconMap().get('guide-news')
             ).toBe('');
 
-            jest.advanceTimersByTime(30_000);
+            vi.advanceTimersByTime(30_000);
             expect(fixture.componentInstance.progressTick()).toBe(1);
 
             // The kill switch keeps the fixed one-minute programme poll.
             epgService.getCurrentProgramsForChannels.mockClear();
-            jest.advanceTimersByTime(30_000);
+            vi.advanceTimersByTime(30_000);
             expect(
                 epgService.getCurrentProgramsForChannels
             ).toHaveBeenCalledTimes(1);
         } finally {
             localStorage.removeItem(M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY);
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -935,7 +936,7 @@ describe('ChannelListContainerComponent', () => {
             queryParamsHandling: 'merge',
         });
 
-        (router.navigate as jest.Mock).mockClear();
+        (router.navigate as Mock).mockClear();
         fixture.componentRef.setInput('searchTerm', 'host-filter');
         fixture.componentInstance.onClearSearchRequested();
         expect(router.navigate).not.toHaveBeenCalled();
@@ -976,11 +977,11 @@ describe('ChannelListContainerComponent', () => {
     it('keeps numeric group order while filtering hidden and parentally locked groups', async () => {
         const parentalLock = TestBed.inject(ParentalLockService);
         const lockActive = signal(true);
-        jest.spyOn(parentalLock, 'active').mockImplementation(() =>
+        vi.spyOn(parentalLock, 'active').mockImplementation(() =>
             lockActive()
         );
-        jest.spyOn(parentalLock, 'withholdsEverything').mockReturnValue(false);
-        jest.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue([
+        vi.spyOn(parentalLock, 'withholdsEverything').mockReturnValue(false);
+        vi.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue([
             'Sports',
         ]);
         activePlaylistSignal.set({
@@ -1093,8 +1094,8 @@ describe('ChannelListContainerComponent', () => {
 
         beforeEach(() => {
             localStorage.removeItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY);
-            jest.useFakeTimers();
-            jest.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-04-11T10:30:00.000Z'));
             runtimeCapabilities.supportsEpg = true;
             globalEpgUrls.set(['https://example.test/epg.xml']);
             rows = fixture.debugElement.injector.get(VisibleEpgKeys);
@@ -1112,7 +1113,7 @@ describe('ChannelListContainerComponent', () => {
 
         afterEach(() => {
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         });
 
         it('asks only for rendered rows, once they settle', () => {
@@ -1125,7 +1126,7 @@ describe('ChannelListContainerComponent', () => {
                 epgService.getCurrentProgramsForChannels
             ).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            vi.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
 
             expect(
                 epgService.getCurrentProgramsForChannels
@@ -1144,14 +1145,14 @@ describe('ChannelListContainerComponent', () => {
                 answer('guide-0')
             );
             rows.add('guide-0');
-            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            vi.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
             epgService.getCurrentProgramsForChannels.mockReturnValueOnce(
                 answer('guide-40')
             );
 
             rows.remove('guide-0');
             rows.add('guide-40');
-            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            vi.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
 
             expect(
                 epgService.getCurrentProgramsForChannels
@@ -1160,7 +1161,7 @@ describe('ChannelListContainerComponent', () => {
             expect([...map.keys()]).toEqual(['guide-0', 'guide-40']);
 
             rows.add('guide-0');
-            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            vi.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
             expect(
                 epgService.getCurrentProgramsForChannels
             ).toHaveBeenCalledTimes(2);
@@ -1171,17 +1172,17 @@ describe('ChannelListContainerComponent', () => {
                 answer('guide-0')
             );
             rows.add('guide-0');
-            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            vi.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
             // guide-0 ends at 11:00. From 10:59 a new row arrives every 10 s,
             // faster than the 15 s minimum refresh delay.
-            jest.advanceTimersByTime(29 * 60_000);
+            vi.advanceTimersByTime(29 * 60_000);
             const fullRefresh = () =>
                 epgService.getCurrentProgramsForChannels.mock.calls.some(
                     ([keys]) => keys.includes('guide-0') && keys.length > 1
                 );
             for (let step = 1; step <= 12 && !fullRefresh(); step++) {
                 rows.add(`guide-${step}`);
-                jest.advanceTimersByTime(10_000);
+                vi.advanceTimersByTime(10_000);
             }
 
             expect(fullRefresh()).toBe(true);
@@ -1193,12 +1194,12 @@ describe('ChannelListContainerComponent', () => {
             );
             rows.add('guide-0');
             rows.add('guide-1');
-            jest.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
+            vi.advanceTimersByTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS);
             rows.remove('guide-0');
             epgService.getCurrentProgramsForChannels.mockClear();
 
             // The programmes end at 11:00; the list refetches just after.
-            jest.advanceTimersByTime(31 * 60_000);
+            vi.advanceTimersByTime(31 * 60_000);
 
             expect(
                 epgService.getCurrentProgramsForChannels

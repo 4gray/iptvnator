@@ -1,7 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
-@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -320,6 +319,9 @@
     gap: var(--app-space-4);
     align-items: center;
     align-content: center;
+    // Padding and border stay inside the reserved strip: whatever rises above
+    // it lies under the native video.
+    box-sizing: border-box;
     min-height: var(--embedded-mpv-controls-height);
     padding: var(--app-space-2) var(--app-space-4) var(--app-space-2-5);
     opacity: 0;
@@ -501,40 +503,6 @@
     box-shadow: none;
 }
 
-/* Firefox — native ::-moz-range-progress for played portion. */
-.embedded-mpv-player__slider::-moz-range-track {
-    height: 4px;
-    border-radius: 999px;
-    background: var(--embedded-mpv-track);
-}
-
-.embedded-mpv-player__slider::-moz-range-progress {
-    height: 4px;
-    border-radius: 999px;
-    background: var(--embedded-mpv-accent);
-}
-
-.embedded-mpv-player__slider::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--embedded-mpv-thumb-ring);
-    border-radius: 50%;
-    background: var(--embedded-mpv-accent);
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-    transition: transform 120ms ease-out;
-}
-
-.embedded-mpv-player__slider:hover::-moz-range-thumb,
-.embedded-mpv-player__slider:focus-visible::-moz-range-thumb {
-    transform: scale(1.18);
-}
-
-.embedded-mpv-player__slider:disabled::-moz-range-thumb {
-    background: var(--embedded-mpv-disabled);
-    border-color: var(--embedded-mpv-disabled);
-    box-shadow: none;
-}
-
 /* Volume expands inline next to the mute icon, inside the actions row —
    never above the strip, so it needs no compositor workarounds. */
 .embedded-mpv-player__volume-inline {
@@ -597,23 +565,88 @@
     color: #fff;
 }
 
-@include bp.width-below(compact) {
-    .embedded-mpv-player {
-        --embedded-mpv-controls-height: 88px;
+// Narrow players (EmbeddedMpvDockLayout measures the player itself, not the
+// window): the strip keeps its 64px so the native view never moves. The seek
+// bar becomes a full-width line along the strip's top edge, time reads
+// "12:04 / 45:10" in the row, and folded actions wait behind More.
+.embedded-mpv-player--dock-compact {
+    .embedded-mpv-player__controls {
+        gap: var(--app-space-2);
+        padding: var(--app-space-3) var(--app-space-3) var(--app-space-2);
     }
 
-    .embedded-mpv-player__controls {
-        grid-template-columns: 1fr;
-        gap: var(--app-space-2);
+    .embedded-mpv-player__transport {
+        gap: var(--app-space-1);
+    }
+
+    .embedded-mpv-player__seek {
+        position: absolute;
+        top: 0;
+        right: 0;
+        left: 0;
+        width: auto;
+        height: 12px;
+        margin: 0;
+    }
+
+    .embedded-mpv-player__seek::-webkit-slider-runnable-track {
+        height: 3px;
+        border-radius: 0;
+    }
+
+    .embedded-mpv-player__seek::-webkit-slider-thumb {
+        width: 12px;
+        height: 12px;
+        opacity: 0;
+    }
+
+    .embedded-mpv-player__seek:is(
+            :hover,
+            :focus-visible,
+            :active
+        )::-webkit-slider-thumb {
+        opacity: 1;
+    }
+
+    .embedded-mpv-player__time {
+        // One line high and wrapping: while the volume slider is open, a value
+        // that no longer fits drops out whole instead of being cut mid-digit.
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        height: 18px;
+        gap: var(--app-space-2) var(--app-space-1-5);
+        overflow: hidden;
+        line-height: 18px;
+        color: var(--embedded-mpv-text);
+        font-size: var(--app-text-sm);
+        white-space: nowrap;
+    }
+
+    .embedded-mpv-player__time > span:first-child + span:not([class])::before {
+        color: var(--embedded-mpv-text-muted);
+        content: '/ ';
+    }
+
+    .embedded-mpv-player__time > span:first-child + span:not([class]) {
+        color: var(--embedded-mpv-text-muted);
+    }
+
+    // The badge leads so LIVE reads first, before the elapsed time.
+    .embedded-mpv-player__live-badge {
+        order: -1;
+        line-height: 14px;
     }
 
     .embedded-mpv-player__actions {
-        justify-content: flex-end;
-        min-width: 0;
+        gap: var(--app-space-1);
     }
 
     .embedded-mpv-player__volume-inline .embedded-mpv-player__slider--volume {
-        width: 96px;
+        width: 88px;
+    }
+
+    .embedded-mpv-player__volume-value {
+        display: none;
     }
 }
 

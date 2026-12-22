@@ -15,7 +15,7 @@ describe('ELECTRON_BRIDGE_INVOKE_CHANNELS', () => {
 
 describe('createElectronBridgeInvokers', () => {
     it('builds one forwarder per mapped method', () => {
-        const api = createElectronBridgeInvokers(jest.fn());
+        const api = createElectronBridgeInvokers(vi.fn());
 
         expect(Object.keys(api).sort()).toEqual(
             Object.keys(ELECTRON_BRIDGE_INVOKE_CHANNELS).sort()
@@ -23,7 +23,7 @@ describe('createElectronBridgeInvokers', () => {
     });
 
     it('forwards the arguments unchanged and returns the invoke result', async () => {
-        const invoke = jest.fn().mockResolvedValue({ status: 'idle' });
+        const invoke = vi.fn().mockResolvedValue({ status: 'idle' });
         const api = createElectronBridgeInvokers(invoke);
         const request = { direction: 'previous' as const };
 

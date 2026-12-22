@@ -67,7 +67,7 @@ describe('personal scope', () => {
         null,
         undefined,
         42,
-    ])('rejects %p', (value) => {
+    ])('rejects %o', (value) => {
         expect(() => parsePersonalScope(value)).toThrow(
             'Invalid personal scope'
         );

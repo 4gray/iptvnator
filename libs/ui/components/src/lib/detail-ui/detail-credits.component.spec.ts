@@ -29,7 +29,7 @@ describe('DetailCreditsComponent', () => {
         expect(castLine).toContain('A, B, C');
         expect(castLine).not.toContain('A, B, C, D');
         const more = host.querySelector<HTMLButtonElement>('.credits__more')!;
-        const spy = jest.fn();
+        const spy = vi.fn();
         fixture.componentInstance.moreRequested.subscribe(spy);
         more.click();
         expect(spy).toHaveBeenCalled();

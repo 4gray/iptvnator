@@ -34,13 +34,13 @@ async function settle(): Promise<void> {
 }
 
 describe('ServerUserDataStorage', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     function setup() {
         const local = memoryStorage();
         const api = {
-            getJson: jest.fn().mockResolvedValue({
+            getJson: vi.fn().mockResolvedValue({
                 entries: {
                     'xtream-favorites': { p1: ['live:1'] },
                     'xtream-recent-items': {},
@@ -48,12 +48,12 @@ describe('ServerUserDataStorage', () => {
                     'xtream-playback-positions': {},
                 },
             }),
-            sendJson: jest.fn().mockResolvedValue(undefined),
-            request: jest.fn().mockResolvedValue(undefined),
-            sendKeepalive: jest.fn().mockResolvedValue({ status: 'saved' }),
-            readJson: jest.fn().mockResolvedValue({}),
+            sendJson: vi.fn().mockResolvedValue(undefined),
+            request: vi.fn().mockResolvedValue(undefined),
+            sendKeepalive: vi.fn().mockResolvedValue({ status: 'saved' }),
+            readJson: vi.fn().mockResolvedValue({}),
         };
-        const onWriteFailure = jest.fn();
+        const onWriteFailure = vi.fn();
         const storage = new ServerUserDataStorage(
             api as never,
             local,
@@ -77,7 +77,7 @@ describe('ServerUserDataStorage', () => {
         await storage.hydrate();
 
         storage.setItem('xtream-favorites', JSON.stringify({ p2: ['live:9'] }));
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
 
         expect(api.sendJson).toHaveBeenCalledWith(
             'PUT',
@@ -114,7 +114,7 @@ describe('ServerUserDataStorage', () => {
             { value: [] },
             {}
         );
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         expect(api.sendJson).not.toHaveBeenCalled();
     });
 
@@ -124,7 +124,7 @@ describe('ServerUserDataStorage', () => {
         api.sendJson.mockRejectedValueOnce(new Error('offline'));
 
         storage.setItem('xtream-favorites', JSON.stringify({ p1: ['live:2'] }));
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
 
         expect(onWriteFailure).toHaveBeenCalled();
     });
@@ -151,7 +151,7 @@ describe('ServerUserDataStorage', () => {
             p1: ['live:1'],
             p2: ['live:2'],
         });
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         expect(api.sendJson).toHaveBeenCalledWith(
             'PUT',
             '/user-state/xtream-favorites/p2',
@@ -164,7 +164,7 @@ describe('ServerUserDataStorage', () => {
             'xtream-favorites',
             JSON.stringify({ p1: ['live:1', 'live:3'], p2: ['live:2'] })
         );
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         expect(api.request).not.toHaveBeenCalledWith(
             '/user-state/xtream-favorites/p2',
             { method: 'DELETE', headers: {} }
@@ -495,15 +495,15 @@ describe('ServerUserDataStorage', () => {
         first.storage.close();
         const api = {
             ...first.api,
-            sendJson: jest.fn().mockResolvedValue(undefined),
-            getJson: jest.fn().mockResolvedValue({
+            sendJson: vi.fn().mockResolvedValue(undefined),
+            getJson: vi.fn().mockResolvedValue({
                 entries: { 'xtream-favorites': { p1: ['live:1', 'live:9'] } },
             }),
         };
         const reloaded = new ServerUserDataStorage(
             api as never,
             first.local,
-            jest.fn()
+            vi.fn()
         );
         await reloaded.hydrate();
 
@@ -559,7 +559,7 @@ describe('ServerUserDataStorage', () => {
         const storage = new ServerUserDataStorage(
             {} as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'new-db'
         );
 
@@ -615,12 +615,12 @@ describe('ServerUserDataStorage', () => {
         const tab = (instanceId: string, favorites: unknown) =>
             new ServerUserDataStorage(
                 {
-                    getJson: jest.fn().mockResolvedValue({
+                    getJson: vi.fn().mockResolvedValue({
                         entries: { 'xtream-favorites': favorites },
                     }),
                 } as never,
                 local,
-                jest.fn(),
+                vi.fn(),
                 instanceId
             );
         // The tab of the old backend stays open after a new one started.
@@ -691,15 +691,15 @@ describe('ServerUserDataStorage', () => {
 
         const api = {
             ...first.api,
-            sendJson: jest.fn().mockResolvedValue(undefined),
-            getJson: jest.fn().mockResolvedValue({
+            sendJson: vi.fn().mockResolvedValue(undefined),
+            getJson: vi.fn().mockResolvedValue({
                 entries: { 'xtream-favorites': { p1: ['theirs'] } },
             }),
         };
         const reloaded = new ServerUserDataStorage(
             api as never,
             first.local,
-            jest.fn()
+            vi.fn()
         );
         await reloaded.hydrate();
         await reloaded.flush();
@@ -715,19 +715,19 @@ describe('ServerUserDataStorage', () => {
     it("does not replace another tab's unconfirmed edit on a re-read", async () => {
         const shared = memoryStorage();
         const api = {
-            getJson: jest.fn().mockResolvedValue({
+            getJson: vi.fn().mockResolvedValue({
                 entries: { 'xtream-favorites': { p1: ['live:1'] } },
             }),
-            sendJson: jest.fn().mockResolvedValue(undefined),
-            request: jest.fn().mockResolvedValue(undefined),
-            sendKeepalive: jest.fn().mockResolvedValue({ status: 'saved' }),
-            readJson: jest.fn().mockResolvedValue({}),
+            sendJson: vi.fn().mockResolvedValue(undefined),
+            request: vi.fn().mockResolvedValue(undefined),
+            sendKeepalive: vi.fn().mockResolvedValue({ status: 'saved' }),
+            readJson: vi.fn().mockResolvedValue({}),
         };
         const tab = () =>
             new ServerUserDataStorage(
                 api as never,
                 shared,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 memoryStorage()
             );

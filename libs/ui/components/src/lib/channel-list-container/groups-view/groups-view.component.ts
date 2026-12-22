@@ -372,7 +372,7 @@ export class GroupsViewComponent {
 
             this.previousActiveChannelUrl = activeChannelUrl;
 
-            let nextSelection: string | null = null;
+            let nextSelection: string | null;
 
             if (
                 pendingReveal &&

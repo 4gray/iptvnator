@@ -56,15 +56,6 @@ export const EPG_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['epg'],
     },
     {
-        id: 'web-xtream-catchup',
-        fallbackId: 'epg-enabled',
-        section: 'epg',
-        labelKey: 'SETTINGS.WEB_XTREAM_CATCHUP_TITLE',
-        descriptionKey: 'SETTINGS.WEB_XTREAM_CATCHUP_HINT',
-        keywords: ['catch-up', 'catchup', 'archive', 'timeshift', 'xtream'],
-        requires: ['epg-display', 'web-version'],
-    },
-    {
         id: 'epg-clear-data',
         fallbackId: 'epg-enabled',
         section: 'epg',

@@ -203,7 +203,9 @@ export class SourceSyncService {
                     this.offersBrowserPairing =
                         this.browserProfile &&
                         !!pairedBrowserTokenKey(this.connection!) &&
-                        !!probe.body.capabilities?.includes('browser-pairing-v1');
+                        !!probe.body.capabilities?.includes(
+                            'browser-pairing-v1'
+                        );
                     const response = await this.request({
                         operation: 'list',
                         revision: this.store!.pendingSources.size
@@ -279,7 +281,9 @@ export class SourceSyncService {
                     this.nextPollAt =
                         Date.now() +
                         Math.min(120000, 15000 * 2 ** this.failures++);
-                    this.reportError(key.startsWith('SOURCE_SYNC.') ? key : null);
+                    this.reportError(
+                        key.startsWith('SOURCE_SYNC.') ? key : null
+                    );
                     if (key === 'SOURCE_SYNC.INSTANCE_CHANGED') {
                         this.notifications.error(key, undefined, {
                             duration: 'sticky',
@@ -353,7 +357,7 @@ export class SourceSyncService {
             if (mutation) {
                 this.notifications.error(key ?? 'SOURCE_SYNC.REQUEST_FAILED');
             }
-            throw new Error(key ?? 'SOURCE_SYNC.OFFLINE');
+            throw new Error(key ?? 'SOURCE_SYNC.OFFLINE', { cause: error });
         }
     }
 

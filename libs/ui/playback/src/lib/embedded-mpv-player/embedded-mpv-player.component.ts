@@ -48,6 +48,10 @@ import type {
 import { embeddedMpvTimelineSegments } from './embedded-mpv-chapter-segments';
 import { EmbeddedMpvControlsAdapter } from './embedded-mpv-controls.adapter';
 import { EmbeddedMpvDockPanelComponent } from './embedded-mpv-dock-panel.component';
+import {
+    EmbeddedMpvDockLayout,
+    EmbeddedMpvOverflowAction,
+} from './embedded-mpv-dock-layout';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
@@ -180,6 +184,18 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly playerRoot = viewChild<ElementRef<HTMLDivElement>>('playerRoot');
     readonly playerSurface = computed(
         () => this.playerRoot()?.nativeElement ?? null
+    );
+    readonly dockLayout = new EmbeddedMpvDockLayout(
+        () => ({
+            live: this.isLivePlayback(),
+            fixedTransportButtons:
+                1 +
+                (this.sharedControls.capabilities().liveEdge ? 1 : 0) +
+                (this.showSeriesNavigation() ? 2 : 0),
+            actions: this.dockActions(),
+        }),
+        this.playerSurface,
+        this.menus
     );
     /** Element that owns DOM fullscreen: the host's target, else the root. */
     readonly fullscreenSurface = computed(
@@ -381,6 +397,20 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.isSupported() &&
             !this.isErrored()
     );
+    /** Dock actions on offer, before the width decides inline or More. */
+    private readonly dockActions = computed(() => {
+        const caps = this.capabilities();
+        const available: EmbeddedMpvOverflowAction[] = [];
+        if (this.hasAudioTracks()) available.push('audio');
+        if (caps.subtitles && this.hasSubtitleTracks())
+            available.push('subtitle');
+        if (caps.playbackSpeed) available.push('speed');
+        if (this.videoFitCommand()) available.push('fit');
+        if (caps.pictureAdjust) available.push('picture');
+        if (caps.aspectOverride) available.push('aspect');
+        if (this.canRecord()) available.push('record');
+        return available;
+    });
     readonly isRecording = computed(
         () => this.session()?.recording?.active === true
     );
@@ -456,32 +486,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
         this.legacyInteractions.attach();
 
-        this.dockPanels = new EmbeddedMpvDockPanelState({
-            menus: this.menus,
-            audioTracks: this.audioTracks,
-            subtitleTracks: this.subtitleTracks,
-            selectedSubtitleTrackId: this.selectedSubtitleTrackId,
-            playbackSpeed: this.playbackSpeed,
-            aspectOverride: this.aspectOverride,
-            translateLabel: (key) => {
-                this.translationsTick();
-                return this.translate.instant(key);
-            },
-            audioTrackLabel: (track, index) => this.trackLabel(track, index),
-            subtitleTrackLabel: (track, index) =>
-                this.subtitleLabel(track, index),
-            aspectLabel: (aspect) => this.aspectLabel(aspect),
-            selectAudioTrack: (trackId) => void this.selectAudioTrack(trackId),
-            selectSubtitleTrack: (trackId) =>
-                void this.selectSubtitleTrack(trackId),
-            selectSpeed: (speed) => void this.selectSpeed(speed),
-            selectAspect: (aspect) => void this.selectAspect(aspect),
-            videoFitMode: this.videoFitMode,
-            selectVideoFit: (mode) => this.selectVideoFit(mode),
-            closePanels: () => this.legacyInteractions.closePopovers(),
-            playerRoot: () => this.playerRoot()?.nativeElement ?? null,
-            revealControls: () => this.legacyInteractions.revealControls(),
-        });
+        this.dockPanels = this.createDockPanels();
 
         this.sharedControls.configure({
             videoFit: {
@@ -703,6 +708,38 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
     }
 
+    private createDockPanels(): EmbeddedMpvDockPanelState {
+        return new EmbeddedMpvDockPanelState({
+            menus: this.menus,
+            audioTracks: this.audioTracks,
+            subtitleTracks: this.subtitleTracks,
+            selectedSubtitleTrackId: this.selectedSubtitleTrackId,
+            playbackSpeed: this.playbackSpeed,
+            aspectOverride: this.aspectOverride,
+            translateLabel: (key) => {
+                this.translationsTick();
+                return this.translate.instant(key);
+            },
+            audioTrackLabel: (track, index) => this.trackLabel(track, index),
+            subtitleTrackLabel: (track, index) =>
+                this.subtitleLabel(track, index),
+            aspectLabel: (aspect) => this.aspectLabel(aspect),
+            selectAudioTrack: (trackId) => void this.selectAudioTrack(trackId),
+            selectSubtitleTrack: (trackId) =>
+                void this.selectSubtitleTrack(trackId),
+            selectSpeed: (speed) => void this.selectSpeed(speed),
+            selectAspect: (aspect) => void this.selectAspect(aspect),
+            videoFitMode: this.videoFitMode,
+            selectVideoFit: (mode) => this.selectVideoFit(mode),
+            overflowActions: () => this.dockLayout.plan().folded,
+            isRecording: this.isRecording,
+            toggleRecording: () => void this.toggleRecording(),
+            closePanels: () => this.legacyInteractions.closePopovers(),
+            playerRoot: () => this.playerRoot()?.nativeElement ?? null,
+            revealControls: () => this.legacyInteractions.revealControls(),
+        });
+    }
+
     ngOnDestroy(): void {
         this.shortcuts.detach();
         this.feedback.dispose();
@@ -839,6 +876,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         this.legacyInteractions.revealControls();
     }
 
+    toggleMoreMenu(): void {
+        this.dockPanels.toggle('more');
+    }
     toggleAudioMenu(): void {
         this.dockPanels.toggle('audio');
     }

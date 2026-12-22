@@ -97,10 +97,6 @@ export class RecentPlaylistsComponent {
     /** Text pasted into the first-run welcome field. */
     readonly pasteSubmitted = output<string>();
 
-    get isElectron(): boolean {
-        return this.runtime.isElectron;
-    }
-
     readonly allPlaylistsLoaded = this.store.selectSignal(
         selectPlaylistsLoadingFlag
     );

@@ -231,7 +231,11 @@
 .standby__fan,
 .standby__playhead {
     // The mascot's size, as the host's container query sets it.
-    --standby-stage-mascot: min(520px, 40cqw, 62vh);
+    --standby-stage-mascot: min(
+        var(--standby-mascot-max, 520px),
+        var(--standby-mascot-share, 40cqw),
+        var(--standby-mascot-rise, 62vh)
+    );
 }
 
 .standby__fan {
@@ -633,11 +637,16 @@
 
 // A pane with room beside the copy shows the mascot, never taller than a
 // short window lets it stand. A container cannot style itself, so the size
-// is set on the two children that read it.
+// is set on the two children that read it. A host may ask for a smaller
+// figure through `--standby-mascot-max`, `-share` and `-rise`.
 @container (min-width: 900px) {
     .standby__mascot,
     .standby__scroller {
-        --standby-mascot-size: min(520px, 40cqw, 62vh);
+        --standby-mascot-size: min(
+            var(--standby-mascot-max, 520px),
+            var(--standby-mascot-share, 40cqw),
+            var(--standby-mascot-rise, 62vh)
+        );
     }
 
     .standby__mascot,

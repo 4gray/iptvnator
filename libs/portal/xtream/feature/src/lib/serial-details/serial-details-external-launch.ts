@@ -178,7 +178,7 @@ async function replayQueuedChoice(owner: string, key: string): Promise<void> {
         return;
     }
     countPending(key, 1);
-    let replaced = false;
+    let replaced: boolean;
     try {
         replaced = await closeOwnedEpisodeSession(queued.host, owner);
     } finally {

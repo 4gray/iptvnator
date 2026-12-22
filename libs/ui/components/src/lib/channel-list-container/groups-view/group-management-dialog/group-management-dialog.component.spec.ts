@@ -9,7 +9,7 @@ import {
 } from './group-management-dialog.component';
 
 describe('GroupManagementDialogComponent', () => {
-    const dialogRef = { close: jest.fn() };
+    const dialogRef = { close: vi.fn() };
     const parentalLock = { active: signal(false) };
 
     async function create(
@@ -37,7 +37,7 @@ describe('GroupManagementDialogComponent', () => {
     ];
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         parentalLock.active.set(false);
     });
 

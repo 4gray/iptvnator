@@ -109,7 +109,7 @@ export class EpgPanelTimelineLoader {
         this.patch(wanted.map((row) => [row.id, 'loading'] as const));
         for (let i = 0; i < wanted.length; i += PANEL_TIMELINE_LOAD_CHUNK) {
             const chunk = wanted.slice(i, i + PANEL_TIMELINE_LOAD_CHUNK);
-            let result: Map<string, EpgProgram[] | null> | null = null;
+            let result: Map<string, EpgProgram[] | null> | null;
             try {
                 result = await load({
                     channels: chunk,

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbCacheService } from './tmdb-cache.service';
@@ -28,10 +29,10 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
         vote_count: 0,
     };
 
-    let searchTv: jest.Mock;
-    let searchMovie: jest.Mock;
-    let cacheGet: jest.Mock;
-    let cacheSet: jest.Mock;
+    let searchTv: Mock;
+    let searchMovie: Mock;
+    let cacheGet: Mock;
+    let cacheSet: Mock;
 
     // The services Jest target has no @angular/core/testing — build the
     // service in a plain injection context instead of TestBed.
@@ -66,13 +67,13 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
     }
 
     beforeEach(() => {
-        searchTv = jest.fn(async (query: string) =>
+        searchTv = vi.fn(async (query: string) =>
             // TMDB does not fold Cyrillic: only the provider spelling hits
             query === 'Лейка' ? [series2026, series2024] : []
         );
-        searchMovie = jest.fn().mockResolvedValue([]);
-        cacheGet = jest.fn().mockResolvedValue(null);
-        cacheSet = jest.fn().mockResolvedValue(undefined);
+        searchMovie = vi.fn().mockResolvedValue([]);
+        cacheGet = vi.fn().mockResolvedValue(null);
+        cacheSet = vi.fn().mockResolvedValue(undefined);
     });
 
     it('sends the provider spelling to TMDB and matches on the folded key', async () => {
@@ -176,7 +177,7 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
         const service = createService('uk');
         const cacheService = (service as unknown as { cache: TmdbCacheService })
             .cache;
-        jest.spyOn(cacheService, 'isFresh').mockReturnValue(true);
+        vi.spyOn(cacheService, 'isFresh').mockReturnValue(true);
 
         expect(
             await service.resolveBySearch('movie', {
@@ -233,7 +234,7 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
         const service = createService();
         const cacheService = (service as unknown as { cache: TmdbCacheService })
             .cache;
-        jest.spyOn(cacheService, 'isFresh').mockReturnValue(true);
+        vi.spyOn(cacheService, 'isFresh').mockReturnValue(true);
 
         const id = await service.resolveBySearch('tv', {
             title: 'Лейка (10 серий)',
@@ -282,7 +283,7 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
         const service = createService();
         const cacheService = (service as unknown as { cache: TmdbCacheService })
             .cache;
-        jest.spyOn(cacheService, 'isFresh').mockImplementation(
+        vi.spyOn(cacheService, 'isFresh').mockImplementation(
             (row) => row !== null && row !== undefined
         );
 
@@ -304,7 +305,7 @@ describe('TmdbIdResolverService.resolveBySearch', () => {
     });
 
     it('tries the language-prefix-stripped fallback with its own spelling', async () => {
-        searchMovie = jest.fn(async (query: string) =>
+        searchMovie = vi.fn(async (query: string) =>
             query === 'Amélie'
                 ? [
                       {

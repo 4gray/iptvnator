@@ -120,6 +120,7 @@ import { StalkerSeriesPositionsService } from './stalker-series-positions.servic
 import { StalkerSeriesWatchToggleService } from './stalker-series-watch-toggle.service';
 import { StalkerVodSeasonEpisodeLoader } from './stalker-vod-season-episode-loader';
 import { injectStalkerSeriesResumeTarget } from './stalker-series-mini-player-resume';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import {
     createStalkerSeriesDownloadAdapter,
     STALKER_SERIES_DOWNLOAD_MODES,
@@ -204,6 +205,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
     readonly episodePlaybackPositions = this.positions.episodePlaybackPositions;
     private readonly seriesResumeTarget = injectStalkerSeriesResumeTarget();
+    private readonly miniPlayer = inject(MiniPlayerService);
     private consumedSeriesResumeKey: string | null = null;
     private readonly seriesResumeSeasonHydration =
         new StalkerResumeSeasonHydration();
@@ -1199,6 +1201,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         // Closing the detail is unconditional: a `none` decision (no return
         // target, or a marker left by an earlier handoff) still returns the
         // user to the category list — it only suppresses the navigation.
+        this.miniPlayer.closingInPlace();
         this.closeInlinePlayer();
         this.backClicked.emit();
         this.stalkerStore.clearSelectedItem();

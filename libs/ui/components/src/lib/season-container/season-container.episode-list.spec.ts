@@ -63,9 +63,9 @@ describe('SeasonContainerComponent episode list', () => {
                         downloads: signal([]),
                     },
                 },
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 SeasonDownloadCoordinator,
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
             ],
         }).compileComponents();
 
@@ -224,9 +224,9 @@ describe('SeasonContainerComponent episode list', () => {
     });
 
     it('jumps to the playing episode in its season under reduced motion', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const original = window.matchMedia;
-        window.matchMedia = jest.fn((query: string) => ({
+        window.matchMedia = vi.fn((query: string) => ({
             matches: query === '(prefers-reduced-motion: reduce)',
         })) as unknown as typeof window.matchMedia;
         try {
@@ -236,11 +236,11 @@ describe('SeasonContainerComponent episode list', () => {
             });
             fixture.componentRef.setInput('playingEpisodeId', 202);
             fixture.detectChanges();
-            const scrollIntoView = jest.fn();
+            const scrollIntoView = vi.fn();
             Element.prototype.scrollIntoView = scrollIntoView;
 
             component.scrollToPlayingEpisode();
-            jest.runOnlyPendingTimers();
+            vi.runOnlyPendingTimers();
 
             expect(component.selectedSeason()).toBe('2');
             expect(scrollIntoView.mock.contexts[0]).toBe(
@@ -253,7 +253,7 @@ describe('SeasonContainerComponent episode list', () => {
         } finally {
             window.matchMedia = original;
             delete (Element.prototype as Partial<Element>).scrollIntoView;
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });
