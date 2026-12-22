@@ -10,6 +10,17 @@ Samsung Tizen TV uses the same client/build, with a minimum of Tizen 5.5
 The [community device report](../development/tv-tizen-validation.md#community-device-test)
 records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks.
 
+## Older Chromium compatibility
+
+The standard TV package keeps a single classic script, lowered to ES2016 so
+older Chromium 53 engines can parse it before checking runtime capabilities.
+Missing browser APIs and focus-within behavior are installed conditionally;
+Flexbox layouts apply only when Grid is unavailable. Chromium 68 and newer
+retain their native implementations and existing Grid layout. Compatibility
+does not add a new server API or certify codecs, device authorization, or
+the native provider service on older webOS; older service runtimes may need
+a separate home-server setup.
+
 ## Runtime and ownership
 
 - `tv-feature`: shell, sources/settings forms, cinematic home, catalogs, live

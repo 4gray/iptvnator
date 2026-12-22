@@ -1,7 +1,4 @@
-import {
-    Channel,
-    SEASON_WORD_ALTERNATIVES,
-} from '@iptvnator/shared/interfaces';
+import { Channel } from '@iptvnator/shared/interfaces';
 import { isDashStreamUrl } from './dash.utils';
 import { getPlaybackMediaExtensionFromUrl } from './playback-media-extension.util';
 
@@ -73,22 +70,16 @@ const LIVE_PATH_SEGMENT = 'live';
  * `(?:^|[^\p{L}])` guards instead of `\b`: JS word boundaries are
  * ASCII-only and never fire next to Cyrillic letters.
  */
-const EPISODE_WORD_ALTERNATIVES =
-    'episode|episodio|folge|серия|эпизод|bölüm|odcinek|aflevering';
-const SEASON_OR_EPISODE_WORD = `(?:${SEASON_WORD_ALTERNATIVES}|${EPISODE_WORD_ALTERNATIVES})`;
 
 const SEASON_EPISODE_CODE =
     /(?:^|[^a-z0-9])s\d{1,2}[\s._-]*e\d{1,3}(?![a-z0-9])/i;
 // Requires a 2–3 digit episode part, so short film titles like "4x4" survive
 const CROSS_EPISODE_CODE = /(?:^|[^0-9])\d{1,2}x\d{2,3}(?![0-9])/;
-const WORD_FIRST_MARKER = new RegExp(
-    `(?:^|[^\\p{L}])${SEASON_OR_EPISODE_WORD}[\\s._-]*\\d{1,3}(?!\\d)`,
-    'iu'
-);
-const NUMBER_FIRST_MARKER = new RegExp(
-    `(?:^|[^\\p{L}\\d])\\d{1,2}[\\s._-]*(?:st|nd|rd|th|й|и|я|ой|ои)?[\\s._-]*${SEASON_OR_EPISODE_WORD}(?:$|[^\\p{L}])`,
-    'iu'
-);
+// Keep these literals aligned with the shared vocabulary so the TV build can lower Unicode escapes.
+const WORD_FIRST_MARKER =
+    /(?:^|[^\p{L}])(?:season|сезон|staffel|temporada|saison|episode|episodio|folge|серия|эпизод|bölüm|odcinek|aflevering)[\s._-]*\d{1,3}(?!\d)/iu;
+const NUMBER_FIRST_MARKER =
+    /(?:^|[^\p{L}\d])\d{1,2}[\s._-]*(?:st|nd|rd|th|й|и|я|ой|ои)?[\s._-]*(?:season|сезон|staffel|temporada|saison|episode|episodio|folge|серия|эпизод|bölüm|odcinek|aflevering)(?:$|[^\p{L}])/iu;
 
 export function hasEpisodeMarker(name: string | null | undefined): boolean {
     if (!name) {

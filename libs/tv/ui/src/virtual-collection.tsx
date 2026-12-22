@@ -83,21 +83,46 @@ export function VirtualCollection<T extends { id: string }>({
             const current = latest.current;
             // Measure an item without focus: the focused card is scaled.
             const first =
-                grid.current?.querySelector<HTMLElement>(
-                    '[data-virtual-index]:not(:focus):not(:focus-within)'
-                ) ??
+                Array.from(
+                    grid.current?.querySelectorAll<HTMLElement>(
+                        '[data-virtual-index]'
+                    ) ?? []
+                ).find((card) => !card.contains(document.activeElement)) ??
                 grid.current?.querySelector<HTMLElement>(
                     '[data-virtual-index]'
                 );
-            if (!first || !element.offsetWidth || !root.clientHeight) return;
-            const style = getComputedStyle(grid.current!);
+            const currentGrid = grid.current;
+            if (
+                !first ||
+                !currentGrid ||
+                !element.offsetWidth ||
+                !root.clientHeight
+            )
+                return;
+            const style = getComputedStyle(currentGrid);
+            const cards = Array.from(currentGrid.children) as HTMLElement[];
+            const firstCard = cards[0];
             const columns =
                 layout === 'channels'
                     ? 1
-                    : style.gridTemplateColumns.split(' ').filter(Boolean)
-                          .length;
+                    : style.display === 'grid' ||
+                        style.display === 'inline-grid'
+                      ? (style.gridTemplateColumns || '')
+                            .split(' ')
+                            .filter(Boolean).length || 1
+                      : Math.max(
+                            1,
+                            cards.filter(
+                                (card) => card.offsetTop === firstCard.offsetTop
+                            ).length
+                        );
             const gap =
-                parseFloat(style.rowGap) || (layout === 'channels' ? 9 : 0);
+                parseFloat(style.rowGap) ||
+                (style.display === 'flex' && firstCard
+                    ? parseFloat(getComputedStyle(firstCard).marginBottom) || 0
+                    : layout === 'channels'
+                      ? 9
+                      : 0);
             const track =
                 layout === 'episodes' ? parseFloat(style.gridAutoRows) : NaN;
             const step =

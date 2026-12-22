@@ -18,7 +18,12 @@ export function verifyTvBundle(base) {
         'TV must ship one classic JavaScript bundle'
     );
     const code = readFileSync(base + '/assets/' + scripts[0], 'utf8');
-    parser.parse(code, { ecmaVersion: 2018 });
+    parser.parse(code, { ecmaVersion: 2016 });
+    assert.doesNotMatch(
+        code,
+        /\\p\{[A-Za-z]+\}/,
+        'TV bundle contains Unicode property escapes'
+    );
     assert.doesNotMatch(
         code,
         /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
