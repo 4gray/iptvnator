@@ -91,7 +91,7 @@ export async function requestSourceServer(
             // An outage clears verification without proving an identity change.
             // Keep the request blocked, but allow a deferred local favorite edit.
             if (request.operation === 'favorites-context' && !refusal)
-                throw new Error('SOURCE_SYNC.OFFLINE');
+                throw new Error('SOURCE_SYNC.OFFLINE', { cause: error });
             throw error;
         }
     }

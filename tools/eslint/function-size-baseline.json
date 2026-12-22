@@ -864,7 +864,7 @@
             "Async method 'replace'": [79]
         },
         "max-lines-per-function": {
-            "Async method 'replace'": [315]
+            "Async method 'replace'": [311]
         }
     },
     "libs/services/src/lib/xtream-user-data-keys.ts": {

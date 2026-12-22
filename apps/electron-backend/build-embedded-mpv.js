@@ -691,7 +691,8 @@ function resolveNodeGypBin() {
         return require.resolve('node-gyp/bin/node-gyp.js');
     } catch (error) {
         throw new Error(
-            `Unable to resolve node-gyp. Is it installed? (${error.message})`
+            `Unable to resolve node-gyp. Is it installed? (${error.message})`,
+            { cause: error }
         );
     }
 }

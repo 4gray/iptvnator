@@ -36,7 +36,7 @@ export function formatPortalRequestError(
     requestUrl: string,
     action?: string
 ): PortalRequestErrorLog {
-    let parsedUrl: URL | null = null;
+    let parsedUrl: URL | null;
     try {
         parsedUrl = new URL(requestUrl);
     } catch {
