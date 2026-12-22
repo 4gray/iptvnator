@@ -450,6 +450,86 @@ test('TV Up next can be reached again by remote and Back dismisses it first', as
     await expect(page.locator('.player-bottom')).toContainText('The crossing');
 });
 
+/** Commit the next reset of a viewing position, but hold back its completion. */
+async function holdReplaySave(page: Page) {
+    await page.evaluate(() => {
+        const state = window as unknown as {
+            replaySaveHeld?: boolean;
+            releaseReplaySave?: () => void;
+        };
+        const put = IDBObjectStore.prototype.put;
+        const assign = Object.getOwnPropertyDescriptor(
+            IDBTransaction.prototype,
+            'oncomplete'
+        )!.set!;
+        IDBObjectStore.prototype.put = function (value, key) {
+            if (
+                key === 'user' &&
+                Object.values(value.data.positions).some(
+                    (position) => (position as { reset?: boolean }).reset
+                )
+            ) {
+                IDBObjectStore.prototype.put = put;
+                Object.defineProperty(this.transaction, 'oncomplete', {
+                    configurable: true,
+                    set(callback: (event: Event) => void) {
+                        assign.call(this, (event: Event) => {
+                            state.replaySaveHeld = true;
+                            state.releaseReplaySave = () =>
+                                callback.call(this, event);
+                        });
+                    },
+                });
+            }
+            return put.call(this, value, key);
+        };
+    });
+}
+
+async function replaySaveHeld(page: Page) {
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    !!(
+                        window as unknown as {
+                            replaySaveHeld?: boolean;
+                        }
+                    ).replaySaveHeld
+            )
+        )
+        .toBe(true);
+}
+
+test('TV Back cancels a pending Watch again', async ({ page }) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.locator('[data-focus="detail-play"]').click();
+    const player = page.locator('.native-player.fullscreen');
+    const video = page.locator('video');
+    await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.1);
+    await endedUnknown(page);
+    const toggle = page.locator('[data-focus="player-toggle"]');
+    await expect(toggle).toContainText('Watch again');
+    await holdReplaySave(page);
+    await toggle.click();
+    await replaySaveHeld(page);
+
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveCount(0);
+    await page.evaluate(() =>
+        (
+            window as unknown as { releaseReplaySave: () => void }
+        ).releaseReplaySave()
+    );
+    await page.waitForTimeout(500);
+    await expect(player).toHaveCount(0);
+});
+
 for (const replay of [false, true])
     test(`TV Up next handles a late episode list with ${replay ? 'Watch again pending' : 'app hide'}`, async ({
         page,
@@ -496,56 +576,9 @@ for (const replay of [false, true])
                 'Finding the next episode'
             );
             if (replay) {
-                await page.evaluate(() => {
-                    const state = window as unknown as {
-                        replaySaveHeld?: boolean;
-                        releaseReplaySave?: () => void;
-                    };
-                    const put = IDBObjectStore.prototype.put;
-                    const assign = Object.getOwnPropertyDescriptor(
-                        IDBTransaction.prototype,
-                        'oncomplete'
-                    )!.set!;
-                    IDBObjectStore.prototype.put = function (value, key) {
-                        if (
-                            key === 'user' &&
-                            Object.values(value.data.positions).some(
-                                (position) =>
-                                    (position as { reset?: boolean }).reset
-                            )
-                        ) {
-                            IDBObjectStore.prototype.put = put;
-                            Object.defineProperty(
-                                this.transaction,
-                                'oncomplete',
-                                {
-                                    configurable: true,
-                                    set(callback: (event: Event) => void) {
-                                        assign.call(this, (event: Event) => {
-                                            state.replaySaveHeld = true;
-                                            state.releaseReplaySave = () =>
-                                                callback.call(this, event);
-                                        });
-                                    },
-                                }
-                            );
-                        }
-                        return put.call(this, value, key);
-                    };
-                });
+                await holdReplaySave(page);
                 await page.locator('[data-focus="player-toggle"]').click();
-                await expect
-                    .poll(() =>
-                        page.evaluate(
-                            () =>
-                                !!(
-                                    window as unknown as {
-                                        replaySaveHeld?: boolean;
-                                    }
-                                ).replaySaveHeld
-                        )
-                    )
-                    .toBe(true);
+                await replaySaveHeld(page);
             } else {
                 await page.evaluate(() => {
                     Object.defineProperty(document, 'hidden', {
