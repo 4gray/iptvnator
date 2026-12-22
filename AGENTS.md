@@ -96,9 +96,11 @@ Many contracts exceed 100 KB: list a document's headings first
   a `note` and the maintainer's `perf-baseline-increase` label
   ([Ratchet](docs/architecture/performance-journeys.md#ratchet)). Never change
   a probe or a journey to make a number pass.
-- Put user-visible performance changes behind a kill switch and remove it
-  within two releases. UX trade-offs and ratchet tolerances are maintainer
-  decisions: show the change and ask instead of deciding.
+- Put user-visible performance changes behind a kill switch, register it in
+  `tools/kill-switches/kill-switches.json` and remove it within two releases
+  (`pnpm run code:kill-switches:validate` fails once one is due). UX
+  trade-offs and ratchet tolerances are maintainer decisions: show the change
+  and ask instead of deciding.
 - When a counter stops moving, say so and propose the next bottleneck. Working
   rules and measurement hygiene:
   [working a performance thread](docs/architecture/performance-journeys.md#working-a-performance-thread).

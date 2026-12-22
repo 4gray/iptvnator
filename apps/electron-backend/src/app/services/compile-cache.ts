@@ -9,16 +9,15 @@
  * which is why the call cannot live inside the bundle it is meant to cache.
  *
  * This module holds the decision logic so the entry stays a few lines and the
- * guards are unit-testable: an environment kill switch, an explicit cache
- * directory, and failure tolerance (a broken cache must never block startup).
+ * guards are unit-testable: an explicit cache directory and failure tolerance
+ * (a broken cache must never block startup). Node's own
+ * `NODE_DISABLE_COMPILE_CACHE=1` turns the cache off.
  */
 import { join } from 'node:path';
 
-export const COMPILE_CACHE_DISABLE_ENV = 'IPTVNATOR_DISABLE_COMPILE_CACHE';
 export const COMPILE_CACHE_DIR_ENV = 'IPTVNATOR_COMPILE_CACHE_DIR';
 const COMPILE_CACHE_DIR_NAME = 'v8-compile-cache';
 
-const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 const OUTCOME_KEY = Symbol.for('iptvnator.compileCacheOutcome');
 
 /** `module.constants.compileCacheStatus` of Node 22.1+, by value. */
@@ -56,13 +55,6 @@ export interface EnableCompileCacheOptions {
     readonly userDataPath: () => string;
 }
 
-export function isCompileCacheDisabled(
-    env: NodeJS.ProcessEnv = process.env
-): boolean {
-    const value = env[COMPILE_CACHE_DISABLE_ENV]?.trim().toLowerCase();
-    return value ? TRUE_VALUES.has(value) : false;
-}
-
 export function resolveCompileCacheDirectory(
     env: NodeJS.ProcessEnv,
     userDataPath: () => string
@@ -90,10 +82,6 @@ export function enableStartupCompileCache(
     options: EnableCompileCacheOptions
 ): CompileCacheOutcome {
     const env = options.env ?? process.env;
-    if (isCompileCacheDisabled(env)) {
-        return { status: 'disabled', reason: COMPILE_CACHE_DISABLE_ENV };
-    }
-
     const enable = options.module.enableCompileCache;
     if (typeof enable !== 'function') {
         return {

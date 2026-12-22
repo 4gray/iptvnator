@@ -842,9 +842,7 @@ reserves both title lines. Outside the shell the grid renders every item with
 geometry and keeps its last window. Rows that re-enter the window re-create
 their `<img>`: posters a provider serves as cacheable come from the disk
 cache, while `no-store` artwork on a slow link shows blank for about the
-request time when scrolling back. Kill switch:
-`localStorage['grid-list:windowing'] = 'off'`; added October 2026, remove it
-two releases later.
+request time when scrolling back.
 
 ## EPG Views
 

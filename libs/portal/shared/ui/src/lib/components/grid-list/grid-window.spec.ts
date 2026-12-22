@@ -1,6 +1,5 @@
 import {
     computeGridWindow,
-    GRID_WINDOW_KILL_SWITCH_KEY,
     GRID_WINDOW_OVERSCAN_ROWS,
     GridGeometry,
     isGridWindowingEnabled,
@@ -122,8 +121,6 @@ describe('computeGridWindow', () => {
 describe('isGridWindowingEnabled', () => {
     afterEach(() => {
         document.documentElement.classList.remove('tv-shell');
-        localStorage.removeItem(GRID_WINDOW_KILL_SWITCH_KEY);
-        jest.restoreAllMocks();
     });
 
     it('is off outside the TV shell', () => {
@@ -131,20 +128,8 @@ describe('isGridWindowingEnabled', () => {
         expect(isGridWindowingEnabled(null)).toBe(false);
     });
 
-    it('is on in the TV shell unless the kill switch is set', () => {
+    it('is on in the TV shell', () => {
         document.documentElement.classList.add('tv-shell');
-        expect(isGridWindowingEnabled(document)).toBe(true);
-
-        localStorage.setItem(GRID_WINDOW_KILL_SWITCH_KEY, 'off');
-        expect(isGridWindowingEnabled(document)).toBe(false);
-    });
-
-    it('stays on when storage is unavailable', () => {
-        document.documentElement.classList.add('tv-shell');
-        jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-            throw new Error('denied');
-        });
-
         expect(isGridWindowingEnabled(document)).toBe(true);
     });
 });
