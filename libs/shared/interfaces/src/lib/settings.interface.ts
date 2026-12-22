@@ -347,10 +347,8 @@ export interface Settings {
      */
     preferEpgChannelLogos?: boolean;
     /**
-     * Experimental: play Xtream catch-up (archive) in the browser PWA and the
-     * self-hosted web version. Desktop always offers catch-up; the web build
-     * keeps it off by default until provider archive URLs are verified to
-     * play in the web players. Ignored in Electron.
+     * Legacy: the switch of web catch-up before it became the `webCatchUp`
+     * lab. Only read once, by `labsWithLegacySwitches`.
      */
     webXtreamCatchUp?: boolean;
     /**

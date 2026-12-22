@@ -1565,7 +1565,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "A lejátszás nem érhető el – a szolgáltató nem biztosít archívumot.",
             "CATCHUP_FAILED": "Nem sikerült elindítani a műsor visszanézését",
             "SCHEDULE_ONLY_NOTICE": "Csak a műsorrend érhető el. A szolgáltató megjeleníti a korábbi műsorokat, de nem biztosít visszanézést, ezért azok nem játszhatók le.",
-            "WEB_CATCHUP_OFF_NOTICE": "A visszanézés ki van kapcsolva a webes verzióban. Ennek a csatornának van archívuma: kísérleti jelleggel bekapcsolhatod a Beállítások → EPG részben.",
+            "WEB_CATCHUP_OFF_NOTICE": "A visszanézés ki van kapcsolva a webes verzióban. Ennek a csatornának van archívuma: kísérleti jelleggel bekapcsolhatod a Beállítások → Kísérletek részben.",
             "EMPTY_DAY_TITLE": "Erre a napra nincs műsoradat",
             "EMPTY_DAY_DESCRIPTION": "A kiválasztott nap műsorrendje még nem áll rendelkezésre. Más napokhoz már vannak adatok.",
             "JUMP_TODAY": "Ugrás mára",

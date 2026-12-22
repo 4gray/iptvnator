@@ -1565,7 +1565,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Wiedergabe nicht verfügbar – dieser Anbieter stellt kein Archiv bereit.",
             "CATCHUP_FAILED": "Archivwiedergabe für diese Sendung konnte nicht gestartet werden",
             "SCHEDULE_ONLY_NOTICE": "Nur Programm. Dieser Anbieter stellt den Programmverlauf bereit, aber kein Catchup – vergangene Sendungen können nicht abgespielt werden.",
-            "WEB_CATCHUP_OFF_NOTICE": "Catch-up ist in der Web-Version aus. Dieser Sender hat ein Archiv: Du kannst Catch-up experimentell unter Einstellungen → EPG einschalten.",
+            "WEB_CATCHUP_OFF_NOTICE": "Catch-up ist in der Web-Version aus. Dieser Sender hat ein Archiv: Du kannst Catch-up experimentell unter Einstellungen → Experimente einschalten.",
             "EMPTY_DAY_TITLE": "Kein Programm für diesen Tag",
             "EMPTY_DAY_DESCRIPTION": "Das Programm für den ausgewählten Tag ist noch nicht eingetroffen. Für andere Tage sind Daten vorhanden.",
             "JUMP_TODAY": "Zu heute springen",

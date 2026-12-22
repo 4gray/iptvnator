@@ -1565,7 +1565,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "无法播放，此提供商未提供归档。",
             "CATCHUP_FAILED": "无法开始播放此节目的回看",
             "SCHEDULE_ONLY_NOTICE": "仅节目表。此提供商提供节目历史，但不支持 catch-up，无法播放过往节目。",
-            "WEB_CATCHUP_OFF_NOTICE": "网页版已关闭回看。此频道有存档：可在 设置 → EPG 中以实验方式开启回看。",
+            "WEB_CATCHUP_OFF_NOTICE": "网页版已关闭回看。此频道有存档：可在 设置 → 实验功能 中以实验方式开启回看。",
             "EMPTY_DAY_TITLE": "当天暂无节目",
             "EMPTY_DAY_DESCRIPTION": "所选日期的节目表尚未到达。其他日期已有数据。",
             "JUMP_TODAY": "前往今天",
