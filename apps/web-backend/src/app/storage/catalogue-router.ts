@@ -23,7 +23,11 @@ export function createCatalogueRouter(
                     'Verify server identity before querying catalogue.'
                 );
             const query = catalogueQuery(req.query);
-            const page = await catalogue.page(req.params.id, query);
+            const page = await catalogue.page(
+                req.params.id,
+                query,
+                req.get('if-match')
+            );
             if (!res.destroyed) res.json(page);
         } catch (error) {
             if (!res.destroyed) next(error);

@@ -19,6 +19,8 @@ export interface XtreamCataloguePage {
     page: number;
     limit: number;
     categories: { id: string; name: string }[];
+    /** Exact opaque playlist ETag verified by If-Match before and after the query. */
+    sourceEtag: string;
     /** Stable for all pages of one index, changes after a successful rebuild. */
     revision: number;
     /** True only if a failed refresh reused the same verified source index. */

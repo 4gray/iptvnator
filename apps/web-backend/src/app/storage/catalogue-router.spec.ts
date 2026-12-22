@@ -61,14 +61,29 @@ function app(storage: ServerStorage | null, transport: WebBackendHttpClient) {
     });
 }
 const path = '/v1/playlists/synthetic/catalog';
+async function sourceTag(url: string, instance: string, id = 'synthetic') {
+    const source = await fetch(url + '/v1/playlists/' + id, {
+        headers: auth(instance),
+    });
+    const tag = source.headers.get('etag') ?? '';
+    await source.arrayBuffer();
+    return tag;
+}
 async function request(url: string, instance: string, query = '') {
-    return fetch(url + path + query, { headers: auth(instance) });
+    return fetch(url + path + query, {
+        headers: {
+            ...auth(instance),
+            'If-Match': await sourceTag(url, instance),
+        },
+    });
 }
 async function page(url: string, instance: string, query = '') {
     const response = await request(url, instance, query);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    return (await response.json()) as XtreamCataloguePage;
+    const result = (await response.json()) as XtreamCataloguePage;
+    expect(result.sourceEtag).toBe(await sourceTag(url, instance));
+    return result;
 }
 
 describe('stored Xtream catalogue HTTP boundary', () => {
@@ -115,7 +130,14 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                 expect(
                     (
                         await fetch(url + '/v1/playlists/m3u/catalog', {
-                            headers: auth(instance),
+                            headers: {
+                                ...auth(instance),
+                                'If-Match': await sourceTag(
+                                    url,
+                                    instance,
+                                    'm3u'
+                                ),
+                            },
                         })
                     ).status
                 ).toBe(400);
@@ -437,9 +459,16 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                 },
             };
             await withServer(app(storage, transport), async (url) => {
-                const get = (i: number) =>
+                const get = async (i: number) =>
                     fetch(url + `/v1/playlists/source-${i}/catalog`, {
-                        headers: auth(storage.database.instanceId),
+                        headers: {
+                            ...auth(storage.database.instanceId),
+                            'If-Match': await sourceTag(
+                                url,
+                                storage.database.instanceId,
+                                `source-${i}`
+                            ),
+                        },
                     });
                 const x = get(0),
                     y = get(1);
@@ -566,6 +595,121 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                         'get_vod_categories',
                     ]);
                 });
+            });
+        }));
+
+    it('requires an exact monotonic playlist generation and rejects A→B→A without relying on credential hashes', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const transport = new StubHttpClient();
+            transport.queueResponse(list);
+            transport.queueResponse(categories);
+            await withServer(app(storage, transport), async (url) => {
+                const id = storage.database.instanceId,
+                    original = await sourceTag(url, id);
+                const get = (tag?: string) =>
+                    fetch(url + path, {
+                        headers: {
+                            ...auth(id),
+                            ...(tag ? { 'If-Match': tag } : {}),
+                        },
+                    });
+                for (const tag of [
+                    undefined,
+                    '*',
+                    original + ', ' + original,
+                    'W/' + original,
+                ])
+                    expect((await get(tag)).status).toBe(412);
+                expect(transport.requests).toHaveLength(0);
+                const replace = async (password: string) => {
+                    const response = await fetch(
+                        url + '/v1/playlists/synthetic',
+                        {
+                            method: 'PUT',
+                            headers: {
+                                ...auth(id),
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({ ...source, password }),
+                        }
+                    );
+                    expect(response.ok).toBeTruthy();
+                    return response.headers.get('etag');
+                };
+                const b = await replace('replacement-secret');
+                expect(b).not.toBe(original);
+                expect((await get(original)).status).toBe(412);
+                expect(transport.requests).toHaveLength(0);
+                const a2 = await replace(source.password);
+                expect(a2).not.toBe(original);
+                expect(a2).not.toBe(b);
+                expect((await get(original)).status).toBe(412);
+                expect(transport.requests).toHaveLength(0);
+                const response = await get(a2!);
+                expect(response.status).toBe(200);
+                expect((await response.json()).sourceEtag).toBe(a2);
+            });
+        }));
+    it('refuses publication after password-only A→B→A during an already admitted cold query', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            let started!: () => void, release!: () => void;
+            const seen = new Promise<void>((resolve) => {
+                    started = resolve;
+                }),
+                gate = new Promise<void>((resolve) => {
+                    release = resolve;
+                });
+            const transport: WebBackendHttpClient = {
+                async get<T>(
+                    _url: string,
+                    options?: ProviderTransportOptions
+                ): Promise<WebBackendHttpResponse<T>> {
+                    if (options?.params?.action === 'get_vod_streams') {
+                        started();
+                        await gate;
+                    }
+                    return {
+                        data: (options?.params?.action.endsWith('categories')
+                            ? categories
+                            : list) as T,
+                        status: 200,
+                        headers: {},
+                    };
+                },
+            };
+            await withServer(app(storage, transport), async (url) => {
+                const id = storage.database.instanceId,
+                    original = await sourceTag(url, id);
+                const pending = fetch(url + path, {
+                    headers: { ...auth(id), 'If-Match': original },
+                });
+                await seen;
+                for (const password of [
+                    'replacement-secret',
+                    source.password,
+                ]) {
+                    const response = await fetch(
+                        url + '/v1/playlists/synthetic',
+                        {
+                            method: 'PUT',
+                            headers: {
+                                ...auth(id),
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({ ...source, password }),
+                        }
+                    );
+                    expect(response.ok).toBeTruthy();
+                }
+                expect(await sourceTag(url, id)).not.toBe(original);
+                release();
+                const old = await pending;
+                expect(old.status).toBe(412);
+                expect(await old.text()).not.toContain('Synthetic 123');
+                const fresh = await page(url, id);
+                expect(fresh.total).toBe(123);
             });
         }));
 });

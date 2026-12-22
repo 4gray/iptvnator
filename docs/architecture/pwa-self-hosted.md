@@ -737,7 +737,11 @@ A backend with server storage advertises `xtream-catalogue-v1` in
 `GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
 not advertise the capability. The optional `GET /v1/playlists/:id/catalog`
 requires the same server access policy as the library and the exact verified
-`x-iptvnator-instance-id`. It accepts a stored Xtream source ID only, never a
+`x-iptvnator-instance-id` and an exact `If-Match` playlist ETag obtained from
+`GET /v1/playlists/:id`. Wildcards and lists are not accepted. The server checks
+that monotonic source generation before and after querying, returning it as
+`sourceEtag`; source edits that revert the same credentials cannot publish
+under an older generation. It accepts a stored Xtream source ID only, never a
 caller-supplied provider URL or credentials. The validated provider HTTP transport
 and host circuit breaker enforce the present network policy and response limits.
 
