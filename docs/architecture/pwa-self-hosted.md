@@ -765,7 +765,9 @@ scalar batches to a short-lived worker, and transfers the in-memory SQLite
 index back. The server publishes it only after the worker exits and its source
 generation is rechecked.
 No catalogue file or credentials are written to temporary storage; title sort
-and index creation do not block the backend request thread. At most two builds
+and index creation do not block the backend request thread. The hosted desktop
+package includes the worker as an unpacked CommonJS resource alongside its
+already-unpacked native SQLite module. At most two builds
 run at once (including worker cancellation); each worker has a 512 MiB JS heap
 limit;
 indexes cap rows at 500,000, category rows at 10,000 and SQLite pages at 128 MiB
