@@ -1152,9 +1152,12 @@ controls host. The renderer files live under
   `dockPanelOpen` chip-panel signal that suspends arrow shortcuts) and
   `EmbeddedMpvFeedback` (transient keypress feedback). They are not the
   frame-copy shared-controls state.
+- `embedded-mpv-dock-layout.ts` — native-view `EmbeddedMpvDockLayout`:
+  measures the player and plans which dock controls stay inline and which
+  fold into More.
 - `embedded-mpv-dock-panels.ts` — native-view `EmbeddedMpvDockPanelState`:
   builds the active horizontal chip-panel view model (audio, subtitle, speed,
-  aspect) from the menu state, routes chip selection back to the session
+  aspect, More) from the menu state, routes chip selection back to the session
   controller, and restores toggle-button focus after a panel closes.
 - `embedded-mpv-dock-panel.component.ts` — standalone
   `app-embedded-mpv-dock-panel` that morphs the dock row inside the
@@ -1199,6 +1202,20 @@ re-letterboxes. The popover-era 300 px bottom cutout
 (`MENU_OPEN_BOTTOM_CUTOUT_PX`) is gone; while a chip panel is open, the
 global arrow-key shortcuts (seek/volume) are suspended so arrows walk the
 chips instead.
+
+The dock row adapts to the player's own width, not the window's
+(`planDock` in `embedded-mpv-dock-layout.ts`, fed by a `ResizeObserver` on the
+player root). While every control and a usable seek bar fit, the row stays
+full. Below that the dock turns compact: the seek bar becomes a full-width
+line along the strip's top edge, time reads "12:04 / 45:10" in the row, and
+actions fold into a More button until the row fits, in this order: aspect,
+picture, fit, speed, audio, recording, subtitles. The ±10 buttons go last (the
+seek bar and arrow keys still seek). More morphs the row into an action-chip
+ribbon (`menuitem` roles); a chip opens its own panel in place of the ribbon,
+and focus returns to More when it closes. The strip keeps its 64 px in every
+layout, so folding never moves the native view. The metrics in `planDock`
+mirror the component stylesheet; change them together. Live playback renders
+neither the seek bar nor the ±10 buttons.
 
 The viewport DOM element reserves `--embedded-mpv-controls-height` (64 px;
 88 px under the narrow breakpoint) at the bottom when controls are enabled, so
