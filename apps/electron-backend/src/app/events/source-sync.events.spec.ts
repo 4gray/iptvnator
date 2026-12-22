@@ -534,6 +534,50 @@ describe('native source transport and connection IPC', () => {
         expect(saveSourceServerConfig).not.toHaveBeenCalled();
     });
 
+    it('withholds the old token during a replacement inventory check', async () => {
+        const send = handler(SOURCE_SYNC_REQUEST);
+        await send({}, { operation: 'instance' });
+        const replacement = {
+            status: 200,
+            headers: {},
+            data: { ...instance, instanceId: 'replacement' },
+        };
+        const http = requestWithValidatedRedirects as jest.Mock;
+        let backgroundError: unknown;
+        http.mockResolvedValueOnce(replacement)
+            .mockImplementationOnce(async () => {
+                // Simulate a background request before the new inventory responds.
+                await send({}, { operation: 'list' }).catch((error) => {
+                    backgroundError = error;
+                });
+                return { status: 503, headers: {} };
+            })
+            .mockResolvedValue(replacement);
+        await expect(
+            handler(SOURCE_SYNC_LIBRARY)(
+                {},
+                {
+                    action: 'save',
+                    apiUrl: connection.apiUrl,
+                    previous: connection,
+                    token: 'synthetic-fresh',
+                }
+            )
+        ).rejects.toThrow('SOURCE_SYNC.CONNECTION_FAILED');
+        expect(http.mock.calls[2][1].headers.Authorization).toBe(
+            'Bearer synthetic-fresh'
+        );
+        expect(backgroundError).toEqual(
+            new Error('SOURCE_SYNC.INSTANCE_CHANGED')
+        );
+        expect(http.mock.calls[3][0]).toBe(connection.apiUrl + '/v1/instance');
+        expect(http.mock.calls[3][1].headers).not.toHaveProperty(
+            'Authorization'
+        );
+        expect(sourceServerToken).not.toHaveBeenCalled();
+        expect(saveSourceServerConfig).not.toHaveBeenCalled();
+    });
+
     it('does not let a late successful probe restore authorization after a newer identity failure', async () => {
         const send = handler(SOURCE_SYNC_REQUEST);
         let finish!: (value: unknown) => void;

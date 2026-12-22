@@ -85,23 +85,34 @@ export function registerLibraryEvents(
             )
                 throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
         };
+        let checkingActive = active?.apiUrl === apiUrl;
         const result = await verifyLibrary(
             change,
             () => {
                 ensureCurrent();
                 return previous ? sourceServerToken(previous) : '';
             },
-            (connection, token) =>
-                request(
+            (connection, token) => {
+                if (
+                    checkingActive &&
+                    connection &&
+                    !sameLibrary(active, connection)
+                ) {
+                    // Concurrent requests must re-probe before the replacement inventory arrives.
+                    transport.invalidate();
+                    checkingActive = false;
+                }
+                return request(
                     apiUrl,
                     token ?? '',
                     { operation: connection ? 'list' : 'instance' },
                     connection?.instanceId ??
                         (hosted ? previous?.instanceId : undefined),
                     hosted
-                )
+                );
+            }
         ).catch((error) => {
-            if (active?.apiUrl === apiUrl) transport.invalidate();
+            if (checkingActive) transport.invalidate();
             throw error;
         });
         if (change.action !== 'inspect') {
