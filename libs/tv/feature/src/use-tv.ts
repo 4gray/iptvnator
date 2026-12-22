@@ -8,7 +8,7 @@ import { firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
 import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
 import { useUserData } from './user-data';
-import type { ProfileSession } from './profile-session';
+import { useProfilePlayback, type ProfileSession } from './profile-session';
 import { createStartOver } from './profile-view-actions';
 import { useContent } from './use-content';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -36,7 +36,7 @@ export function useTv(
     const [replayRequest, setReplayRequest] = useState<AbortSignal>();
     const [, tick] = useState(0);
     const playback = useRef(new LatestRequest());
-    useCancelForView(playback.current, session.view.abort.signal);
+    useProfilePlayback(session.view, playback.current, stop);
     const failedResolution = useRef<FailedPlayback>();
     const { stack, visit } = useRouteHistory(
         route,
@@ -172,8 +172,10 @@ export function useTv(
             'person-back'
         );
     }
+    const ownsPlayback = () =>
+        user.ownsView() && !session.view.playbackGate.blocked;
     const canPlay = (item: Media, signal?: AbortSignal) =>
-        user.ownsView() &&
+        ownsPlayback() &&
         !!ready &&
         item.sourceId === data.activeId &&
         !signal?.aborted;
@@ -258,7 +260,7 @@ export function useTv(
         }
     }
     function retryPlayback() {
-        if (!ready) return;
+        if (!ready || !ownsPlayback()) return;
         const failed = failedResolution.current;
         const item = failed?.item ?? playing;
         if (!failed && playing) player.current?.stop();
@@ -273,7 +275,7 @@ export function useTv(
             );
     }
     const startOver = createStartOver({
-        owns: user.ownsView,
+        owns: ownsPlayback,
         lane: playback.current,
         origin: () =>
             fullscreen ? playerOrigin.current : playerOrigin.capture(),
@@ -384,16 +386,5 @@ export function useTv(
         switchSource,
         playbackRequest: playback.current.signal,
     };
-}
-/** Cancel pending stream resolution as soon as the session retires, before unmount. */
-function useCancelForView(lane: LatestRequest, signal: AbortSignal) {
-    useEffect(() => {
-        const cancel = () => lane.cancel();
-        signal.addEventListener('abort', cancel);
-        return () => {
-            cancel();
-            signal.removeEventListener('abort', cancel);
-        };
-    }, []);
 }
 export type TvModel = ReturnType<typeof useTv>;

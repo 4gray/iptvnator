@@ -770,7 +770,8 @@ the enabled Close button; the picker owns Back even if focus leaves its panel.
 Closing a PIN prompt aborts the
 selection and clears the PIN, and closing the startup picker returns to the
 neutral choose-profile screen. Profile unlock and selection are in memory only.
-An approved switch stops native playback and commits its final checkpoint in the
+An approved switch cancels and fences pending playback resolutions before
+stopping native playback and committing its final checkpoint in the
 old scope before aborting its view. If that write fails, the picker explains the
 storage failure and keeps the prior profile active; selecting again or using the
 existing progress retry can recover the checkpoint. The old view unmounts only
