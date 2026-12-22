@@ -170,7 +170,7 @@ describe('CategoryEditorComponent', () => {
     it('leaves for the channel editor of the source it was given', () => {
         const label = 'CHANNEL_VISIBILITY.EDIT_CHANNELS';
         expect(() => button(label)).toThrow();
-        const navigate = jest
+        const navigate = vi
             .spyOn(TestBed.inject(Router), 'navigate')
             .mockResolvedValue(true);
         const cancelled = vi.fn();
