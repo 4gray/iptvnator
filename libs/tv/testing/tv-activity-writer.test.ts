@@ -8,7 +8,6 @@ import {
     type ActivityAddress,
     type ActivityLocalRecord,
     type ActivityLocalStore,
-    type ActivityState,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import {
     activityWriteEnabled,

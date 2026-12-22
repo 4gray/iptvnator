@@ -1,12 +1,8 @@
-import { IndexedDbSyncRecordStore } from '@iptvnator/services/sync-support';
+import { IndexedDbActivityLocalStore } from '@iptvnator/shared/sync/activity';
 import {
-    activityAddressKey,
-    assertActivityLocalRecord,
     parseActivityAddress,
     type ActivityAddress,
-    type ActivityLocalRecord,
     type ActivityLocalStore,
-    type ActivityPendingOperation,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivityReadConsent } from '@iptvnator/tv/util';
 import { validateActivityState } from './server-activity';
@@ -28,19 +24,12 @@ export function tvActivityStore(
     const owned = (address: ActivityAddress) =>
         address.instanceId === consent.instanceId &&
         address.scope === consent.scope;
-    const store = new IndexedDbSyncRecordStore<
-        ActivityAddress,
-        ActivityLocalRecord,
-        ActivityPendingOperation
-    >(consent.instanceId, {
-        databasePrefix:
-            'iptvnator-tv-activity-v1:' +
+    const store = new IndexedDbActivityLocalStore(consent.instanceId, {
+        namespace:
+            'tv:' +
             JSON.stringify([consent.url, consent.scope, consent.generation]),
-        label: 'TV activity',
-        addressKey: (address) => activityAddressKey(verify(address)),
-        assertRecord: (address, record) => {
-            verify(address);
-            assertActivityLocalRecord(address, record);
+        assertAddress: verify,
+        assertRecord: (_address, record) => {
             validateActivityState(record.state);
             if (record.conflict) validateActivityState(record.conflict);
             if (

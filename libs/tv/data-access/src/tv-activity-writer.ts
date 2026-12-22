@@ -11,7 +11,6 @@ import { parsePersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type {
     ActivityAddress,
     ActivityLocalStore,
-    ActivitySourceContext,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import type {
     ActivityReadConsent,

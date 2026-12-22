@@ -4,7 +4,7 @@
     "sourceRoot": "libs/shared/sync/src",
     "prefix": "lib",
     "projectType": "library",
-    "tags": ["scope:shared", "domain:shared-runtime", "type:data-access"],
+    "tags": ["scope:shared", "domain:shared-runtime", "domain:shared-sync", "type:data-access"],
     "targets": {
         "lint": {
             "inputs": [

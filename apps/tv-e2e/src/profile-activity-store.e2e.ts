@@ -1,3 +1,4 @@
+import type { IndexedDbActivityLocalStore as SharedActivityStore } from '@iptvnator/shared/sync/activity';
 import { expect, test } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 import { build } from 'esbuild';
@@ -14,7 +15,7 @@ test('native IndexedDB activity records isolate URL, scope, consent and the same
     const bundle = await build({
         stdin: {
             contents:
-                'import { tvActivityStore } from "@iptvnator/tv/data-access"; import { emptyActivityState } from "@iptvnator/shared/interfaces/activity-sync"; window.activityStorageTest = { tvActivityStore, emptyActivityState };',
+                'import { tvActivityStore } from "@iptvnator/tv/data-access"; import { emptyActivityState } from "@iptvnator/shared/interfaces/activity-sync"; import { IndexedDbActivityLocalStore } from "@iptvnator/shared/sync/activity"; window.activityStorageTest = { tvActivityStore, emptyActivityState, IndexedDbActivityLocalStore };',
             resolveDir: workspaceRoot,
             loader: 'ts',
         },
@@ -31,11 +32,16 @@ test('native IndexedDB activity records isolate URL, scope, consent and the same
     await page.goto('https://activity-storage.test/');
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     const results = await page.evaluate(async () => {
-        const { tvActivityStore, emptyActivityState } = (
+        const {
+            tvActivityStore,
+            emptyActivityState,
+            IndexedDbActivityLocalStore,
+        } = (
             window as unknown as {
                 activityStorageTest: {
                     tvActivityStore: typeof createStore;
                     emptyActivityState: typeof createState;
+                    IndexedDbActivityLocalStore: typeof SharedActivityStore;
                 };
             }
         ).activityStorageTest;
@@ -72,6 +78,9 @@ test('native IndexedDB activity records isolate URL, scope, consent and the same
                 },
             ],
         };
+        const legacyAddress = { ...address, scope: 'shared' as const };
+        const legacyStore = new IndexedDbActivityLocalStore('instance');
+        await legacyStore.mutate(legacyAddress, () => ({ state, pending: [] }));
         const store = tvActivityStore(consent);
         await store.mutate(address, () => record);
         const reopened = tvActivityStore(consent);
@@ -91,6 +100,15 @@ test('native IndexedDB activity records isolate URL, scope, consent and the same
             rejectsForeign = true;
         }
         return {
+            legacyUnchanged:
+                (
+                    await new IndexedDbActivityLocalStore('instance').read(
+                        legacyAddress
+                    )
+                )?.state.revision === 0,
+            legacyName: (await indexedDB.databases()).some(
+                (database) => database.name === 'iptvnator-activity-v1:instance'
+            ),
             reopened: (await reopened.pending()).length,
             sibling: (await sibling.pending()).length,
             otherUrl: (await otherUrl.pending()).length,
@@ -102,6 +120,8 @@ test('native IndexedDB activity records isolate URL, scope, consent and the same
         };
     });
     expect(results).toEqual({
+        legacyUnchanged: true,
+        legacyName: true,
         reopened: 1,
         sibling: 0,
         otherUrl: 0,

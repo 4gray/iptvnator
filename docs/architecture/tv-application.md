@@ -814,7 +814,10 @@ without one, playback stays local and the TV reports that limitation. The
 global activity device identity is independent of favorites. Each outbox uses
 a separate IndexedDB namespace bound to canonical URL, server instance, exact
 personal scope and write-consent generation; previous opt-out queues cannot
-become active under new consent. No local archive is implicitly uploaded.
+become active under new consent. Obsolete namespaces are retained pending a
+safe storage cleanup policy, not erased silently; they do not replay and can
+consume storage if consent is changed repeatedly. No local archive is
+implicitly uploaded.
 Switching profiles revokes the old transport and releases delivery leases;
 returning to the same verified profile/consent retries its durable queue.
 Mark watched and explicit Reset progress use the upstream operations; Mark
