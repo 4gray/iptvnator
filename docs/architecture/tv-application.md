@@ -246,11 +246,11 @@ next reload. Retire the switch within two TV releases.
 `createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
 the gateway from the saved settings:
 
-| Mode | When | Requests |
-| --- | --- | --- |
-| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
+| Mode     | When                                                       | Requests                                                                      |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `server` | A backend URL is saved.                                    | `ProviderTransport` to the home server's provider routes, as above.           |
 | `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
-| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
+| `direct` | No backend and no device service.                          | The TV app requests Xtream and M3U endpoints itself.                          |
 
 A saved backend is never replaced silently. When it fails, requests fail and
 recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
@@ -1315,9 +1315,11 @@ explicitly dismissed by Back remain hidden across pause state changes until
 deliberate input. OK reveals the controls without activating them, restoring
 the dismissed control or falling back to play/pause if it is unavailable.
 
-Outside fullscreen, Back cancels an in-flight source connection or explicit
-backend setup/discovery. From Home it cancels without exiting the app; from
-other views it continues normal route navigation. Backend setup is cancellable
+Outside fullscreen, Back cancels an explicit backend setup/discovery from any
+view, and an in-flight source connection from Home only. From Home it cancels
+without exiting the app; from other views it continues normal route navigation
+and leaves the source connecting, since that is often its automatic start.
+Backend setup is cancellable
 through verification, but once verified settings are queued to storage, Back
 navigates normally and the save completes with its actual result. Cancelled
 source attempts cannot publish a late ready or failed state and offer manual
