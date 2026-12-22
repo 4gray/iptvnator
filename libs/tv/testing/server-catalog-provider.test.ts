@@ -73,7 +73,11 @@ const fixture = (t: TestContext) => {
         return Response.json({
             items: Array.from({ length: 40 }, (_, i) => ({
                 [kind === 'series' ? 'series_id' : 'stream_id']:
-                    40 * page + i + 1,
+                    40 * page +
+                    (kind === 'live' &&
+                    url.searchParams.get('sort') !== 'provider'
+                        ? 40 - i
+                        : i + 1),
                 name: 'Synthetic title ' + i,
                 category_id: '7',
             })),
@@ -399,6 +403,58 @@ test('an A-to-B-to-A stored source change invalidates the page even when the acc
             /Server browsing/
         );
         assert.equal(provider.revision?.('movie'), 0);
+    } finally {
+        provider.dispose();
+    }
+});
+
+test('live Home pages, filtered channels and refresh retain provider order without overriding movie or series sort', async (t) => {
+    const f = fixture(t);
+    const provider = createBrowsingProvider(
+        source,
+        gateway([]),
+        { library },
+        async () => undefined
+    );
+    const signal = new AbortController().signal;
+    try {
+        const home = await provider.catalog('live', '', 0, '', signal);
+        const next = await provider.catalog(
+            'live',
+            '7',
+            1,
+            'title',
+            signal,
+            'title'
+        );
+        assert.equal(await provider.update?.('live'), true);
+        await provider.catalog('movie', '', 0, '', signal, 'title');
+        await provider.catalog('series', '', 0, '', signal, 'recent');
+        const requests = f.requests.filter(({ url }) =>
+            url.pathname.endsWith('/catalog')
+        );
+        assert.deepEqual(
+            requests.map(({ url }) => [
+                url.searchParams.get('kind'),
+                url.searchParams.get('sort'),
+                url.searchParams.get('refresh'),
+            ]),
+            [
+                ['live', 'provider', null],
+                ['live', 'provider', null],
+                ['live', 'provider', '1'],
+                ['movie', 'title', null],
+                ['series', 'recent', null],
+            ]
+        );
+        assert.deepEqual(
+            home.items.map((item) => item.providerId),
+            Array.from({ length: 40 }, (_, i) => String(i + 1))
+        );
+        assert.deepEqual(
+            next.items.map((item) => item.providerId),
+            Array.from({ length: 40 }, (_, i) => String(i + 41))
+        );
     } finally {
         provider.dispose();
     }

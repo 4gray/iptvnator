@@ -260,7 +260,7 @@ export class ServerCatalogProvider implements ProviderClient {
                     category,
                     page,
                     q: query,
-                    sort,
+                    sort: kind === 'live' ? 'provider' : sort,
                     limit: XTREAM_CATALOGUE_PAGE_SIZE,
                     refresh,
                 },
