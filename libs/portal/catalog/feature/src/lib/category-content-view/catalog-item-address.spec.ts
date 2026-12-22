@@ -245,6 +245,7 @@ describe('createCatalogItemAddress', () => {
             'was cancelled',
             (view: ReturnType<typeof setup>) => view.address.cancel(),
         ],
+        ['outlived its view', () => TestBed.resetTestingModule()],
         [
             'belongs to another source',
             (view: ReturnType<typeof setup>) => view.playlist.set({ id: 's2' }),

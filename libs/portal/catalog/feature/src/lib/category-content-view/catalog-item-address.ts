@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { effect, inject, untracked } from '@angular/core';
+import { DestroyRef, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import type { PortalCatalogFacade } from '@iptvnator/portal/shared/util';
@@ -33,6 +33,10 @@ export function createCatalogItemAddress<T extends Record<string, unknown>>(
     const router = inject(Router);
     const location = inject(Location);
     let request = 0;
+    // An answer must not outlive the view that asked: the facade does.
+    inject(DestroyRef).onDestroy(() => {
+        request++;
+    });
 
     function write(id: string): void {
         const tree = router.parseUrl(location.path(true));
