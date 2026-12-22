@@ -299,7 +299,7 @@
         "cookie": "2.0.2",
         "cors": "2.8.6",
         "drizzle-kit": "0.31.11",
-        "electron": "^43.9.2",
+        "electron": "^43.10.1",
         "electron-builder": "^26.15.7",
         "esbuild": "0.28.2",
         "eslint": "^10.17.0",
