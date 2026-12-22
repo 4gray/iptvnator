@@ -39,6 +39,7 @@ import {
 } from '@iptvnator/ui/shared-portals';
 
 const CLOCK_TICK_MS = 30_000;
+const MINUTE_MS = 60_000;
 /** A reload faster than this never shows its placeholders. */
 const BUSY_DELAY_MS = 150;
 const SEARCH_DEBOUNCE_MS = 250;
@@ -120,6 +121,15 @@ export class SportsRouteComponent {
     );
     /** A capped or worker-filtered day: filters keep going to the worker. */
     private readonly overCap = computed(() => !!this.guide()?.facets);
+    /**
+     * "Live only" follows the clock: the worker's answer and its menu counts
+     * are asked again each minute, from the scan it still holds.
+     */
+    private readonly liveMinute = computed(() =>
+        this.overCap() && this.viewFilters().liveOnly
+            ? Math.floor(this.nowMs() / MINUTE_MS)
+            : 0
+    );
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
@@ -192,6 +202,7 @@ export class SportsRouteComponent {
             this.sports.lockVersion();
             this.sports.epgEnabled();
             this.sports.labEnabled();
+            this.liveMinute();
             this.forced();
             untracked(() => void this.run(query, this.takeRefresh()));
         });
