@@ -2665,6 +2665,7 @@
                 "SEEK": "Gömülü MPV oynatmasını 5 saniye ileri veya geri sar",
                 "ADJUST_VOLUME": "Sesi %5 ayarla",
                 "MUTE_AUDIO": "Sesi kapat",
+                "TOGGLE_MINI_PLAYER": "Mini oynatıcıyı aç veya kapat",
                 "CLOSE_PLAYER_POPOVERS": "Gömülü MPV açılır pencerelerini kapat",
                 "COMMAND_PALETTE_NAVIGATION": "Komut paleti seçimini taşı",
                 "COMMAND_PALETTE_RUN": "Seçili komut paleti öğesini çalıştır",

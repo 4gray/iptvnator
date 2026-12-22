@@ -201,6 +201,15 @@ export const APP_KEYBOARD_SHORTCUTS: readonly KeyboardShortcutDefinition[] = [
         order: 50,
     },
     {
+        // Listed for everyone; the key only acts while the lab is on.
+        id: 'toggle-mini-player',
+        group: 'playback',
+        labelKey: 'WORKSPACE.SHORTCUTS.ITEMS.TOGGLE_MINI_PLAYER',
+        icon: 'picture_in_picture_alt',
+        keys: ['I'],
+        order: 55,
+    },
+    {
         id: 'close-player-popovers',
         group: 'playback',
         labelKey: 'WORKSPACE.SHORTCUTS.ITEMS.CLOSE_PLAYER_POPOVERS',
