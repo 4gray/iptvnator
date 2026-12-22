@@ -20,6 +20,9 @@ import { sameActivitySource } from './activity-projection';
 import { sameLibrarySource } from './library-sources';
 import { ServerLibrary } from './library';
 import {
+    ACTIVITY_PAGE_SIZE,
+    MAX_ACTIVITY_ENTRIES,
+    MAX_ACTIVITY_PAGES,
     validateActivityState,
     verifyActivityContext,
     verifyActivityEntry,
@@ -31,6 +34,7 @@ export class TvActivityTransport {
     private readonly server: ServerLibrary;
     private readonly bindings = new Map<string, ContextBinding>();
     private readonly counts = new Map<string, number>();
+    private readonly pages = new Map<string, number>();
     readonly completeLists = new Set<string>();
     constructor(
         private readonly started: UserData,
@@ -160,6 +164,11 @@ export class TvActivityTransport {
         if ((request.scope ?? DEFAULT_PERSONAL_SCOPE) !== scope)
             throw new Error('Activity scope mismatch.');
         const context = this.context(source);
+        const pages =
+            (request.cursor ? (this.pages.get(source.libraryId!) ?? 0) : 0) + 1;
+        if (pages > MAX_ACTIVITY_PAGES)
+            throw new Error('Activity page limit exceeded.');
+        this.pages.set(source.libraryId!, pages);
         const page = (await this.server.activityPage(
             source.libraryId!,
             scope,
@@ -167,12 +176,16 @@ export class TvActivityTransport {
             request.cursor
         )) as ActivityListResponse;
         this.check();
-        if (!Array.isArray(page?.entries) || page.entries.length > 100)
+        if (
+            !Array.isArray(page?.entries) ||
+            page.entries.length > ACTIVITY_PAGE_SIZE
+        )
             throw new Error('Invalid activity list.');
         const count =
             (request.cursor ? (this.counts.get(source.libraryId!) ?? 0) : 0) +
             page.entries.length;
-        if (count > 10000) throw new Error('Activity list exceeds limit.');
+        if (count > MAX_ACTIVITY_ENTRIES)
+            throw new Error('Activity list exceeds limit.');
         this.counts.set(source.libraryId!, count);
         const entries = page.entries.map((entry) =>
             verifyActivityEntry(
@@ -184,7 +197,8 @@ export class TvActivityTransport {
         );
         if (
             page.cursor !== undefined &&
-            (typeof page.cursor !== 'string' ||
+            (page.entries.length === 0 ||
+                typeof page.cursor !== 'string' ||
                 !page.cursor ||
                 page.cursor.length > 65536)
         )

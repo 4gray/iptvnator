@@ -3,7 +3,8 @@ type: feature
 area: tv
 ---
 
-Opt in to sharing newly confirmed playback as recently viewed history for the
-selected adult server profile. Linked Xtream history changes queue durably and
-retry without crossing profiles or consent. Explicit server removal and clear
-controls preserve the TV's own history and viewing progress.
+Share newly confirmed playback as recently viewed history for the selected
+adult server profile. Linked Xtream changes queue and retry within that
+profile's consent; deleted profiles discard only their own queue. Explicit
+server removal and clear preserve local viewing data. Removal confirmations
+restore card or History navigation focus; outages remain retryable.

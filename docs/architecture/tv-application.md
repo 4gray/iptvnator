@@ -791,13 +791,20 @@ instance, independently of favorites. Older servers without activity-v1
 cannot enable this mode. The TV verifies the live library instance, provider
 account and independently tracked activity source incarnation; every named page
 has the exact scope, and malformed or foreign address/state, cursor loops,
-replacement and cancellation are rejected. The Default list keeps its
+empty continuation pages, more than 201 pages or 10,000 entries, replacement and
+cancellation are rejected. The Default list keeps its
 historical unscoped route. Read from server never uploads activity.
 
 The validated activity snapshot is transient and owned by the current view and
 consent generation. It overlays resume/watched state in detail, episode and
 Home Continue watching displays and playback resume, but never rewrites the
-locally persisted positions or recently viewed history. Local playback/manual
+locally persisted positions or recently viewed history. Unknown episode IDs use
+the exact provider series response, not the displayed season number. At most 40
+series detail lookups run per refresh, two at a time, newest first per source;
+verified mappings may be reused for five minutes in the same view, source and
+incarnation. Verified groups project as they complete; the periodic refresh does
+not replace a read already in progress. Unavailable or ambiguous episodes
+remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
 including manual edits whose history timestamp is unchanged. Disabling,
 changing the library or profile, or a failed refresh removes the remote
@@ -852,7 +859,9 @@ otherwise viewing history remains local. The server projection uses only the
 acknowledged base, never the shared engine's rejected local archive, so a stale
 touch rejected after a clear cannot resurrect a server entry. Explicit remove
 and per-source clear confirmations affect the selected scope on the server only;
-local history and viewing progress stay intact. Old view/consent requests are
+local history and viewing progress stay intact. Closing the title removal
+confirmation restores card focus and scroll; if removal drops that card, lost
+focus falls back to the current History navigation button. Old view/consent requests are
 fenced, and delivery remains retryable after restart.
 
 ## Optional shared favorites
@@ -1388,8 +1397,12 @@ whose source is no longer available remains visible with an unavailable-source
 label and a recovery message, without borrowing another source's provider.
 Explicit local source removal still removes that source's viewing data. A queued
 progress save or retry checks that the source still exists before writing.
-Global history is local TV activity, without cross-device synchronization or
-parallel connections to every provider.
+Global history defaults to local TV activity, without parallel connections to
+every provider. For opted-in server history, a verified named-history HTTP 409
+profile_missing refusal clears only that profile's pending history queues. A
+profiles_disabled refusal, outage, or unknown response retains pending intents
+for retry; only the recognized refusal code, never arbitrary server diagnostics,
+reaches the history sync engine.
 Playback-resolution retries retain the full originating control and scroll,
 including when source activation has reset the visible Home position.
 New Home actions, Cancel and Back also retire an unfinished series-details

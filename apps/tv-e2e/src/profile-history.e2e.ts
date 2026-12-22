@@ -480,6 +480,72 @@ async function serverRows(request: APIRequestContext, profile: ServerProfile) {
     );
 }
 
+test('server history removal restores the owner card on cancel and safe History focus after removing it', async ({
+    page,
+    request,
+}) => {
+    await connect(page);
+    await choose(page, robin);
+    await enableWrite(page, robin);
+    await show(page, 'Robin remote film');
+    const card = page.locator('.history-list .resume-card');
+    await expect(card).toHaveCount(1);
+    await card.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('dialog', { name: 'Robin remote film' });
+    const openConfirm = menu.getByRole('button', {
+        name: 'Remove from server history',
+        exact: true,
+    });
+    await openConfirm.focus();
+    await page.keyboard.press('Enter');
+    const confirm = page.getByRole('dialog', {
+        name: 'Remove from server history?',
+    });
+    const cancel = confirm.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeFocused();
+    // Let the first dialog's scheduled focus restoration run while the
+    // confirmation owns focus, as it would during normal remote interaction.
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve) =>
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() => resolve())
+                )
+            )
+    );
+    await page.keyboard.press('Escape');
+    await expect(confirm).toHaveCount(0);
+    await expect(card).toBeFocused();
+    expect(await serverRows(request, robin)).toHaveLength(1);
+
+    // One remote OK reopens the original card without an extra directional key.
+    await page.keyboard.press('Enter');
+    await expect(menu).toBeVisible();
+    await openConfirm.focus();
+    await page.keyboard.press('Enter');
+    await expect(cancel).toBeFocused();
+    const remove = confirm.getByRole('button', {
+        name: 'Remove from server history',
+        exact: true,
+    });
+    await remove.focus();
+    await page.keyboard.press('Enter');
+    await expect(confirm).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    await expect(
+        page.getByText('Your viewing history is empty.')
+    ).toBeVisible();
+    await expect(page.locator('[data-focus="nav:history"]')).toBeFocused();
+    await expect(page.locator('[data-focus="nav:history"]')).toHaveAttribute(
+        'aria-current',
+        'page'
+    );
+    expect(await serverRows(request, robin)).toHaveLength(0);
+    expect((await state(page, robin))?.history).toEqual([]);
+    expect(await serverRows(request, taylor)).toHaveLength(1);
+});
+
 test('durable shared touch is explicitly opted in, isolated and rejects replay across a remote clear; server controls preserve local archive', async ({
     page,
     request,
