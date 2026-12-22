@@ -111,23 +111,24 @@
 }
 
 /* Unsupported selectors invalidate their entire comma-separated rule on
- * Chrome 53. The feature-detected ancestor classes also preserve pointer mode. */
-.tv-legacy-focus aside.tv-focus-within::before,
+ * Chrome 53. Expand from focus only in remote mode; pointer mode opens
+ * solely from MainRail's explicit rail-open state. */
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within::before,
 .tv-legacy-focus.tv-pointer aside.rail-open::before {
     opacity: 1;
 }
-.tv-legacy-focus aside.tv-focus-within .wordmark::after,
-.tv-legacy-focus aside.tv-focus-within .nav-label,
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within .wordmark::after,
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within .nav-label,
 .tv-legacy-focus.tv-pointer aside.rail-open .wordmark::after,
 .tv-legacy-focus.tv-pointer aside.rail-open .nav-label {
     opacity: 1;
 }
-.tv-legacy-focus aside.tv-focus-within nav button::before,
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within nav button::before,
 .tv-legacy-focus.tv-pointer aside.rail-open nav button::before {
     width: calc(var(--tv-rail-open) - 44px);
 }
 @media (max-width: 1400px) {
-    .tv-legacy-focus aside.tv-focus-within nav button::before,
+    .tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within nav button::before,
     .tv-legacy-focus.tv-pointer aside.rail-open nav button::before {
         width: calc(var(--tv-rail-open) - 28px);
     }
