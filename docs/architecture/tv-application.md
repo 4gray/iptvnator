@@ -691,7 +691,8 @@ and validates the same household list and unlock responses as the web app.
 Discovery checks the saved library identity without credentials before requesting
 profiles with its bearer token and instance header; older servers are unsupported.
 A choice requires enabled profiles, a current adult profile, and a successful PIN
-unlock when protected. The client rechecks the identity and household revision
+unlock when protected, including the Default profile. Default cannot be a kids
+profile. The client rechecks the identity and household revision
 before returning a protected choice. Cancelled or invalid responses fail closed.
 
 This is a transport foundation, not a profile picker or an active personal scope.
