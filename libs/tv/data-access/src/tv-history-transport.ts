@@ -17,6 +17,7 @@ import type {
 import type { HistoryReadConsent, Source, UserData } from '@iptvnator/tv/util';
 import { sameActivitySource } from './activity-projection';
 import { ServerLibrary } from './library';
+import { HistoryRefusal } from './history-scope-refusal';
 import { readVerifiedServerHistory } from './server-history';
 
 type Binding = NonNullable<HistoryReadConsent['contexts']>[number];
@@ -104,6 +105,18 @@ export class TvHistoryTransport {
         return result;
     }
     async request(request: SourceServerRequest): Promise<SourceServerResponse> {
+        try {
+            return await this.send(request);
+        } catch (error) {
+            if (error instanceof HistoryRefusal)
+                return { status: 409, body: { code: error.code } };
+            throw error;
+        }
+    }
+
+    private async send(
+        request: SourceServerRequest
+    ): Promise<SourceServerResponse> {
         this.check();
         if (request.operation === 'history-read' && request.id) {
             if ((request.scope ?? DEFAULT_PERSONAL_SCOPE) !== this.scope)
