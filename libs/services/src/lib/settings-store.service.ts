@@ -121,6 +121,10 @@ export const SettingsStore = signalStore(
         stalkerCatalogLab: computed(() =>
             isLabEnabled(store.labs?.(), 'stalkerCatalog')
         ),
+        /** The "Catch-up in the web version" lab (browser and server only). */
+        webCatchUpLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'webCatchUp')
+        ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);

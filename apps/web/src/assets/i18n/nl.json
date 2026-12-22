@@ -1564,7 +1564,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Afspelen niet beschikbaar, deze provider biedt geen archief.",
             "CATCHUP_FAILED": "Archief afspelen voor dit programma kon niet worden gestart",
             "SCHEDULE_ONLY_NOTICE": "Alleen schema. Deze provider toont programmageschiedenis maar geen catch-up, programma's uit het verleden kunnen niet worden afgespeeld.",
-            "WEB_CATCHUP_OFF_NOTICE": "Terugkijken staat uit in de webversie. Dit kanaal heeft een archief: je kunt terugkijken experimenteel inschakelen via Instellingen → EPG.",
+            "WEB_CATCHUP_OFF_NOTICE": "Terugkijken staat uit in de webversie. Dit kanaal heeft een archief: je kunt terugkijken experimenteel inschakelen via Instellingen → Experimenten.",
             "EMPTY_DAY_TITLE": "Geen programma voor deze dag",
             "EMPTY_DAY_DESCRIPTION": "Het schema voor de geselecteerde dag is nog niet binnen. Andere dagen hebben wel gegevens.",
             "JUMP_TODAY": "Ga naar vandaag",

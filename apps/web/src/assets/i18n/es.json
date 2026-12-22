@@ -1564,7 +1564,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Reproducción no disponible: este proveedor no expone un archivo.",
             "CATCHUP_FAILED": "No se pudo iniciar la reproducción de archivo para este programa",
             "SCHEDULE_ONLY_NOTICE": "Solo programación. Este proveedor expone el historial de programas, pero no catch-up: los programas pasados no se pueden reproducir.",
-            "WEB_CATCHUP_OFF_NOTICE": "El catch-up está desactivado en la versión web. Este canal tiene archivo: puedes activar el catch-up de forma experimental en Ajustes → EPG.",
+            "WEB_CATCHUP_OFF_NOTICE": "El catch-up está desactivado en la versión web. Este canal tiene archivo: puedes activar el catch-up de forma experimental en Ajustes → Experimentos.",
             "EMPTY_DAY_TITLE": "No hay programación para este día",
             "EMPTY_DAY_DESCRIPTION": "La programación del día seleccionado aún no ha llegado. Otros días tienen datos.",
             "JUMP_TODAY": "Ir a hoy",
