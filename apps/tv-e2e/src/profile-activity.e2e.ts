@@ -26,6 +26,7 @@ let robin: ServerProfile;
 let taylor: ServerProfile;
 let household: ServerProfile;
 let movie: string;
+let movieTitle: string;
 let incarnation: string;
 
 async function state(
@@ -107,7 +108,12 @@ async function enable(page: Page, profile: ServerProfile, wait = true) {
 }
 async function detail(page: Page, label: string) {
     await nav(page, 'Movies');
-    await page.locator('.poster-grid .poster-card').first().click();
+    await fillTvField(page.getByLabel('Search this source'), movieTitle);
+    await page
+        .locator('.poster-grid .poster-card')
+        .filter({ hasText: movieTitle })
+        .first()
+        .click();
     await expect(page.locator('[data-focus="detail-play"]')).toContainText(
         label
     );
@@ -140,7 +146,7 @@ async function seed(
             },
             operation: {
                 kind: 'import',
-                operationId: 'seed-' + profile.scope,
+                operationId: 'seed-' + incarnation + '-' + profile.scope,
                 deviceId: 'synthetic-phone',
                 expectedRevision: 0,
                 watched,
@@ -211,6 +217,7 @@ test.beforeEach(async ({ request }) => {
         )
     ).json();
     movie = String(catalog[0].stream_id);
+    movieTitle = catalog[0].name;
     await seed(request, robin, 8, false);
     await seed(request, taylor, 25, true);
     await seed(request, household, 4, false);
