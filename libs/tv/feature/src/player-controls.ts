@@ -3,9 +3,17 @@ import { isBackKey } from '@iptvnator/tv/util';
 import { backspaceEdits } from '@iptvnator/tv/ui';
 /** Back must reach a pending start or a visible warning, not hide the controls. */
 export const playerNeedsAttention = (
-    tv: { error: string; progressSaveNotice: { message?: string } },
+    tv: {
+        error: string;
+        progressSaveNotice: { message?: string };
+        replayPending: boolean;
+    },
     activating: boolean
-) => activating || !!tv.error || !!tv.progressSaveNotice.message;
+) =>
+    activating ||
+    tv.replayPending ||
+    !!tv.error ||
+    !!tv.progressSaveNotice.message;
 
 /** Controls reappear on remote/pointer input; Back first hides visible controls. */
 export function usePlayerControls(
