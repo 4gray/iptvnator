@@ -10,9 +10,11 @@ export function usePlayerControls(
     const [visible, setVisible] = useState(true);
     const visibleRef = useRef(true);
     const dismissed = useRef(false);
+    const dismissedControl = useRef<HTMLElement | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>();
     const reveal = () => {
         dismissed.current = false;
+        dismissedControl.current = null;
         visibleRef.current = true;
         setVisible(true);
         clearTimeout(timer.current);
@@ -23,8 +25,12 @@ export function usePlayerControls(
         clearTimeout(timer.current);
         visibleRef.current = false;
         const focused = document.activeElement as HTMLElement | null;
-        if (dismissFocus && focused?.closest('.player-controls'))
-            focused.blur();
+        if (dismissFocus) {
+            dismissedControl.current = focused?.closest('.player-controls')
+                ? focused
+                : null;
+            dismissedControl.current?.blur();
+        }
         setVisible(false);
     };
     useEffect(() => {
@@ -49,12 +55,35 @@ export function usePlayerControls(
                 }
                 return;
             }
-            if (
-                event.key === 'Enter' &&
-                document.querySelector('.player-controls.dormant')
-            ) {
+            const dormant =
+                event.key === 'Enter'
+                    ? document.querySelector(
+                          '.native-player.fullscreen .player-controls.dormant:not([hidden])'
+                      )
+                    : null;
+            if (dormant && !document.querySelector('[data-tv-modal]')) {
                 event.preventDefault();
                 event.stopPropagation();
+                // Dormant controls remain in layout (opacity only), so restore
+                // focus now, before another OK can arrive. This key only reveals.
+                if (dismissed.current) {
+                    const target = dismissedControl.current;
+                    if (
+                        target &&
+                        dormant.contains(target) &&
+                        !target.matches(':disabled,[data-tv-pointer-only]') &&
+                        !target.closest('[hidden]') &&
+                        target.offsetWidth &&
+                        target.offsetHeight
+                    )
+                        target.focus();
+                    if (!dormant.contains(document.activeElement))
+                        dormant
+                            .querySelector<HTMLElement>(
+                                '[data-focus="player-toggle"]'
+                            )
+                            ?.focus();
+                }
             }
             reveal();
         };
