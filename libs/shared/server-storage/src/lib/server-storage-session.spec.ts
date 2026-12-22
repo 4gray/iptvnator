@@ -13,11 +13,11 @@ import { SERVER_STORAGE_CONFIG } from './server-storage.config';
 import { ServerStorageSession } from './server-storage-session';
 
 describe('ServerStorageSession', () => {
-    const fetchMock = jest.fn();
+    const fetchMock = vi.fn();
 
     beforeEach(() => {
         // start() arms a 3 s startup race and a 30 s retry interval.
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         (globalThis as { fetch: unknown }).fetch = fetchMock;
         fetchMock.mockResolvedValue({
             status: 200,
@@ -28,8 +28,8 @@ describe('ServerStorageSession', () => {
     });
 
     afterEach(() => {
-        jest.clearAllTimers();
-        jest.useRealTimers();
+        vi.clearAllTimers();
+        vi.useRealTimers();
         fetchMock.mockReset();
         localStorage.clear();
         sessionStorage.clear();
@@ -44,7 +44,7 @@ describe('ServerStorageSession', () => {
                     provide: RuntimeCapabilitiesService,
                     useValue: { supportsSqlite: false },
                 },
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -96,7 +96,7 @@ describe('ServerStorageSession', () => {
 
     it('marks the page closed on page hide also while sign-in is pending', async () => {
         const { session } = setup('token');
-        const close = jest.spyOn(session.userData, 'close');
+        const close = vi.spyOn(session.userData, 'close');
 
         await session.start();
         window.dispatchEvent(new Event('pagehide'));
@@ -152,18 +152,18 @@ describe('ServerStorageSession', () => {
             headers: new Headers(),
             json: async () => ({ entries: {}, tag: 't' }),
         }));
-        await jest.advanceTimersByTimeAsync(30_000);
+        await vi.advanceTimersByTimeAsync(30_000);
 
         expect(session.userData.hasUnsentWrites()).toBe(false);
     });
 
     it('reloads a page back from the back-forward cache whose writes another tab took', async () => {
         const { session } = setup('none');
-        const reload = jest
+        const reload = vi
             .spyOn(session as unknown as { reloadPage(): void }, 'reloadPage')
             .mockImplementation(() => undefined);
         await session.start();
-        const resumed = jest
+        const resumed = vi
             .spyOn(session.userData, 'resumed')
             .mockReturnValue(true);
         const pageshow = (persisted: boolean) =>
@@ -190,14 +190,14 @@ describe('ServerStorageSession', () => {
         delete (document as { visibilityState?: unknown }).visibilityState;
 
         // And its retry timer, which may run before it is shown again.
-        jest.advanceTimersByTime(30_000);
+        vi.advanceTimersByTime(30_000);
         expect(reload).toHaveBeenCalledTimes(3);
     });
 
     it('goes to sign-in on every sign-out, also when already signed out', async () => {
         const { session } = setup('none');
         await session.start();
-        const navigate = jest
+        const navigate = vi
             .spyOn(TestBed.inject(Router), 'navigateByUrl')
             .mockResolvedValue(false);
 
@@ -316,7 +316,7 @@ describe('ServerStorageSession', () => {
                 answer({ instanceId: 'i-1', entries: {} })
             );
 
-            jest.advanceTimersByTime(30_000);
+            vi.advanceTimersByTime(30_000);
             for (let turn = 0; turn < 10; turn += 1) {
                 await Promise.resolve();
             }
@@ -327,7 +327,7 @@ describe('ServerStorageSession', () => {
 
         it('reloads when another instance answers at the address', async () => {
             const { session, status } = setup('none');
-            const reload = jest
+            const reload = vi
                 .spyOn(
                     session as unknown as { reloadPage(): void },
                     'reloadPage'
@@ -351,7 +351,7 @@ describe('ServerStorageSession', () => {
     describe('after an offline start', () => {
         it('stays offline until the server answers, then reloads once', async () => {
             const { session, status } = setup('none', true);
-            const reload = jest
+            const reload = vi
                 .spyOn(
                     session as unknown as { reloadPage(): void },
                     'reloadPage'
@@ -391,7 +391,7 @@ describe('ServerStorageSession', () => {
                 ])
             );
             const { session } = setup('none', true);
-            jest.spyOn(
+            vi.spyOn(
                 session as unknown as { reloadPage(): void },
                 'reloadPage'
             ).mockImplementation(() => undefined);
@@ -411,7 +411,7 @@ describe('ServerStorageSession', () => {
 
         it('checks the instance before a token may go out', async () => {
             const { session, status } = setup('token', true);
-            const reload = jest
+            const reload = vi
                 .spyOn(
                     session as unknown as { reloadPage(): void },
                     'reloadPage'
@@ -443,7 +443,7 @@ describe('ServerStorageSession', () => {
 
         it('never reloads after a normal start', async () => {
             const { session } = setup('none');
-            const reload = jest
+            const reload = vi
                 .spyOn(
                     session as unknown as { reloadPage(): void },
                     'reloadPage'

@@ -11,7 +11,13 @@ if (!project) {
 const src = `${project}/src`;
 const playback = project === 'libs/ui/playback';
 const compileComponents = playback || project === 'libs/ui/components';
-const useTestBed = compileComponents || project === 'libs/playlist/shared/util';
+const useTestBed =
+    compileComponents ||
+    [
+        'libs/playlist/shared/util',
+        'libs/shared/server-storage',
+        'libs/shared/tmdb-runtime',
+    ].includes(project);
 
 // Vite's per-file tsconfig lookup misses projects without spec references.
 // Match sub-entrypoints before their parent barrels.

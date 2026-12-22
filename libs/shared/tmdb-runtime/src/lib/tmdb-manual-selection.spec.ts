@@ -13,26 +13,26 @@ import { TmdbTrendingService } from './tmdb-trending.service';
 
 function fixture(onResolveMatches = () => undefined) {
     const runtime = {
-        isEnabled: jest.fn(() => true),
+        isEnabled: vi.fn(() => true),
         apiKey: () => 'fixture-key',
         language: () => 'en-US',
         appLanguage: () => 'en',
     };
     const api = {
-        getMovieDetails: jest.fn().mockResolvedValue({
+        getMovieDetails: vi.fn().mockResolvedValue({
             id: 900001,
             title: 'Synthetic Movie Alpha',
             release_dates: { results: [] },
         }),
-        getTvDetails: jest.fn().mockResolvedValue({
+        getTvDetails: vi.fn().mockResolvedValue({
             id: 900001,
             name: 'Synthetic Series Alpha',
             content_ratings: { results: [] },
         }),
     };
     const resolver = {
-        resolveBySearch: jest.fn().mockResolvedValue(900001),
-        isKnownBadProviderId: jest.fn().mockResolvedValue(false),
+        resolveBySearch: vi.fn().mockResolvedValue(900001),
+        isKnownBadProviderId: vi.fn().mockResolvedValue(false),
     };
     const matches = new TmdbMatchService();
     const injector = Injector.create({
@@ -72,7 +72,7 @@ function fixture(onResolveMatches = () => undefined) {
 afterEach(() => localStorage.clear());
 
 it('leaves item-choice storage unconstructed for ordinary automatic enrichment', async () => {
-    const resolved = jest.fn();
+    const resolved = vi.fn();
     const { service, matches, runtime } = fixture(resolved);
     await service.enrichMovie({ title: 'Synthetic Movie Alpha' });
     await service.enrichTv({ title: 'Synthetic Series Alpha' });
@@ -94,7 +94,7 @@ it('leaves item-choice storage unconstructed for ordinary automatic enrichment',
 
 it('keeps provider data when choice storage cannot load', async () => {
     const { service, injector, api, resolver } = fixture();
-    jest.spyOn(injector, 'get').mockImplementation(() => {
+    vi.spyOn(injector, 'get').mockImplementation(() => {
         throw new Error('Synthetic unavailable choice module');
     });
     const matchIdentity: TmdbMatchIdentity = {

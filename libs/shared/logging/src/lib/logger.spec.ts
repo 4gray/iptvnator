@@ -7,7 +7,7 @@ describe('createLogger', () => {
     const originalNgDevMode = globalWithNgDevMode.ngDevMode;
 
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         if (originalNgDevMode === undefined) {
             delete globalWithNgDevMode.ngDevMode;
         } else {
@@ -16,10 +16,10 @@ describe('createLogger', () => {
     });
 
     it('prefixes every line with the scope', () => {
-        const info = jest
+        const info = vi
             .spyOn(console, 'info')
             .mockImplementation(() => undefined);
-        const warn = jest
+        const warn = vi
             .spyOn(console, 'warn')
             .mockImplementation(() => undefined);
 
@@ -32,7 +32,7 @@ describe('createLogger', () => {
     });
 
     it('redacts credentials in strings, objects and errors', () => {
-        const error = jest
+        const error = vi
             .spyOn(console, 'error')
             .mockImplementation(() => undefined);
 
@@ -51,7 +51,7 @@ describe('createLogger', () => {
 
     it('keeps debug and info when ngDevMode is not defined (Electron main, workers)', () => {
         delete globalWithNgDevMode.ngDevMode;
-        const debug = jest
+        const debug = vi
             .spyOn(console, 'debug')
             .mockImplementation(() => undefined);
 
@@ -62,13 +62,13 @@ describe('createLogger', () => {
 
     it('silences debug and info but not warnings in Angular production builds', () => {
         globalWithNgDevMode.ngDevMode = false;
-        const debug = jest
+        const debug = vi
             .spyOn(console, 'debug')
             .mockImplementation(() => undefined);
-        const info = jest
+        const info = vi
             .spyOn(console, 'info')
             .mockImplementation(() => undefined);
-        const warn = jest
+        const warn = vi
             .spyOn(console, 'warn')
             .mockImplementation(() => undefined);
 
