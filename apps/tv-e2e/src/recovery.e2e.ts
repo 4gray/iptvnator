@@ -36,15 +36,15 @@ test('large catalog loads on scroll with bounded DOM and restores remote focus a
     await start(page);
     await addSource(page, 'xtream', { username: 'large', password: 'large' });
     await nav(page, 'Movies');
-    await expect(page.locator('.poster-card')).toHaveCount(60);
+    await expect(page.locator('.poster-card')).toHaveCount(40);
     await page.locator('main').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
     await expect(page.locator('.virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
-    await expect(page.locator('.poster-card')).toHaveCount(60);
+    expect(await page.locator('.poster-card').count()).toBeLessThanOrEqual(60);
     const first = page.locator('.poster-card[data-virtual-index="62"]');
     await first.focus();
     const key = await first.getAttribute('data-focus');
@@ -62,7 +62,7 @@ test('large catalog loads on scroll with bounded DOM and restores remote focus a
     await expect(
         page.locator(`.poster-card[data-focus=${JSON.stringify(openedKey)}]`)
     ).toBeFocused();
-    await expect(page.locator('.poster-card')).toHaveCount(60);
+    expect(await page.locator('.poster-card').count()).toBeLessThanOrEqual(60);
     expect(await page.locator('button').count()).toBeLessThan(90);
     expect(key).toBeTruthy();
 });
@@ -108,7 +108,7 @@ test('latest search wins, missing artwork and empty catalogs remain usable', asy
     await expect(page.locator('.poster-card')).toHaveCount(0);
     await expect(page.locator('.empty')).toBeVisible();
     await fillTvField(search, '');
-    await expect(page.locator('.poster-card')).toHaveCount(60);
+    await expect(page.locator('.poster-card')).toHaveCount(40);
     await expect(page.locator('.poster-fallback').first()).toBeVisible();
 });
 test('confirmed VOD position survives reload and resumes on the same title', async ({

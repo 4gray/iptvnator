@@ -53,7 +53,7 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
         page.locator('.channel[data-focus=' + JSON.stringify(id) + ']')
     ).toBeVisible();
     await nav(page, 'Movies');
-    await expect(page.locator('.poster-grid .poster-card')).toHaveCount(60);
+    await expect(page.locator('.poster-grid .poster-card')).toHaveCount(40);
     const movie = page.locator('.poster-grid .poster-card').first();
     const movieId = await movie.getAttribute('data-focus');
     await movie.click();

@@ -52,7 +52,7 @@ test('Stalker relative screenshots render as 2:3 posters and scrolling appends p
     await expect(page.locator('.pager')).toHaveCount(0);
 });
 
-test('M3U live scroll loads beyond sixty channels without starting playback', async ({
+test('M3U live scroll loads beyond forty channels without starting playback', async ({
     page,
 }) => {
     await start(page);
@@ -73,14 +73,14 @@ test('M3U live scroll loads beyond sixty channels without starting playback', as
     await nav(page, 'TV');
     await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '60'
+        '40'
     );
     await page.locator('.channels').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
     await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
     expect(await page.locator('.channel').count()).toBeLessThanOrEqual(20);
     expect(
@@ -136,7 +136,7 @@ test('remote arrows continue through a loaded boundary without paging controls',
     await start(page);
     await addSource(page, 'xtream', { username: 'large', password: 'large' });
     await nav(page, 'Movies');
-    await page.locator('[data-virtual-index="59"]').focus();
+    await page.locator('[data-virtual-index="39"]').focus();
     await page.keyboard.press('ArrowDown');
     await expect
         .poll(async () =>
@@ -146,7 +146,7 @@ test('remote arrows continue through a loaded boundary without paging controls',
                     .getAttribute('data-loaded')
             )
         )
-        .toBeGreaterThanOrEqual(120);
+        .toBeGreaterThanOrEqual(80);
     await expect
         .poll(() =>
             page.evaluate(() =>
@@ -155,7 +155,7 @@ test('remote arrows continue through a loaded boundary without paging controls',
                 )
             )
         )
-        .toBeGreaterThanOrEqual(60);
+        .toBeGreaterThanOrEqual(40);
     expect(await page.locator('.poster-card').count()).toBeLessThanOrEqual(60);
 });
 
@@ -189,18 +189,62 @@ test('a query change cancels an in-flight append and its late result cannot repo
             e.scrollTop = e.scrollHeight;
         });
         await pending;
-        await fillTvField(
-            page.getByLabel('Search this source'),
-            'no-title-with-this-exact-phrase'
-        );
-        await expect(page.locator('.virtual-collection')).toHaveAttribute(
-            'data-loaded',
-            '0'
-        );
-        release();
+        const search = page.getByLabel('Search this source');
+        await fillTvField(search, 'no-title');
+        await expect(search).toBeFocused();
+        await page.keyboard.type('-with-this-exact-phrase');
+        await expect(search).toHaveValue('no-title-with-this-exact-phrase');
+        // The newer query must finish before the abandoned reply arrives.
         await expect(
             page.getByText('No titles in this category', { exact: false })
         ).toBeVisible();
+        await expect(page.locator('.poster-card')).toHaveCount(0);
+        release();
+        await expect(page.locator('.poster-card')).toHaveCount(0);
+    } finally {
+        release();
+    }
+});
+
+test('leaving Series while a category response is held keeps Movies and search interactive', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream', { username: 'large', password: 'large' });
+    await nav(page, 'Movies');
+    let release!: () => void;
+    let received = false;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route(`${backend}/xtream?**`, async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') !==
+            'get_series_categories'
+        )
+            return route.continue();
+        const response = await route.fetch();
+        received = true;
+        await held;
+        await route.fulfill({ response }).catch(() => undefined);
+    });
+    try {
+        await page
+            .getByRole('navigation')
+            .getByRole('button', { name: 'Series', exact: true })
+            .click();
+        await expect.poll(() => received).toBe(true);
+        await nav(page, 'Movies');
+        await expect(page.locator('.poster-card')).toHaveCount(40);
+        const search = page.getByLabel('Search this source');
+        await fillTvField(search, 'not-a-real-title');
+        await page.keyboard.type('-more');
+        await expect(search).toHaveValue('not-a-real-title-more');
+        await expect(
+            page.getByText('No titles in this category', { exact: false })
+        ).toBeVisible();
+        release();
+        await expect(search).toHaveValue('not-a-real-title-more');
         await expect(page.locator('.poster-card')).toHaveCount(0);
     } finally {
         release();
