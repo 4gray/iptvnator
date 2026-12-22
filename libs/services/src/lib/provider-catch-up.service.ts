@@ -10,8 +10,8 @@ export const WEB_CATCHUP_OFF_NOTICE_KEY = 'EPG.TIMELINE.WEB_CATCHUP_OFF_NOTICE';
 /**
  * Whether Xtream catch-up (archive playback, copy and download from the
  * guide) is offered right now. Desktop always offers it; the web version
- * (browser PWA and self-hosted Docker) only after the experimental
- * `webXtreamCatchUp` setting is turned on.
+ * (browser PWA and self-hosted Docker) only after the `webCatchUp` lab is
+ * switched on in Settings → Labs.
  */
 @Injectable({ providedIn: 'root' })
 export class ProviderCatchUpService {
@@ -27,7 +27,7 @@ export class ProviderCatchUpService {
         if (this.runtime.supportsProviderCatchUp) return true;
         return (
             this.runtime.isPwa === true &&
-            this.settings.webXtreamCatchUp?.() === true
+            this.settings.webCatchUpLab?.() === true
         );
     }
 
@@ -42,7 +42,7 @@ export class ProviderCatchUpService {
     /**
      * Translation key for the guide's "no catch-up" notice of a channel:
      * when the provider has an archive for it and only the web version's
-     * switch keeps it off, the notice points to the experimental setting.
+     * switch keeps it off, the notice points to the lab.
      */
     archiveNoticeKey(channelHasArchive: boolean): string {
         return channelHasArchive && this.offInWebVersion()

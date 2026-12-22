@@ -84,6 +84,17 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.stalkerCatalogLab()).toBe(false);
     });
 
+    it('carries the old web catch-up switch over to its lab', async () => {
+        storedSettings = { webXtreamCatchUp: true };
+        const store = injector.get(SettingsStore);
+        expect(store.webCatchUpLab()).toBe(false);
+
+        await store.loadSettings();
+
+        expect(store.webCatchUpLab()).toBe(true);
+        expect(store.resolvedLabs().webCatchUp).toBe(true);
+    });
+
     it('reflects a committed TMDB transfer without writing settings again', async () => {
         storedSettings = {
             tmdb: { enabled: true, apiKey: 'synthetic-old-key' },

@@ -3,8 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
-    LAB_DEFINITIONS,
+    labsForRuntime,
     type LabDefinition,
 } from '@iptvnator/shared/interfaces';
 import type {
@@ -32,7 +33,7 @@ describe('SettingsLabsSectionComponent', () => {
             }))
         );
 
-    function setup(enabled: boolean, saved = true) {
+    function setup(enabled: boolean, saved = true, isPwa = false) {
         const on = signal(enabled);
         const facade = {
             busy: signal(false),
@@ -51,6 +52,7 @@ describe('SettingsLabsSectionComponent', () => {
             providers: [
                 provideRouter([]),
                 { provide: LAB_REQUIREMENT_READER, useValue: readRequirements },
+                { provide: RuntimeCapabilitiesService, useValue: { isPwa } },
             ],
         }).overrideComponent(SettingsLabsSectionComponent, {
             // The checklist has its own spec; here it is an inert element.
@@ -68,12 +70,11 @@ describe('SettingsLabsSectionComponent', () => {
         return { fixture, facade, host: fixture.nativeElement as HTMLElement };
     }
 
-    it('renders one compact row per registered lab, details closed', () => {
+    it('renders one compact row per lab of the runtime, details closed', () => {
         const { host } = setup(false);
-        expect(host.querySelectorAll('.lab-card')).toHaveLength(
-            LAB_DEFINITIONS.length
-        );
-        for (const lab of LAB_DEFINITIONS) {
+        const labs = labsForRuntime(false);
+        expect(host.querySelectorAll('.lab-card')).toHaveLength(labs.length);
+        for (const lab of labs) {
             expect(
                 host.querySelector(`[data-test-id="labs-${lab.id}"]`)
             ).not.toBeNull();
@@ -89,6 +90,18 @@ describe('SettingsLabsSectionComponent', () => {
             ).toBe(lab.requirements.length > 0);
         }
         expect(host.querySelectorAll('app-lab-requirements')).toHaveLength(0);
+    });
+
+    it('offers the web catch-up lab only in the web version', () => {
+        const desktop = setup(false).host;
+        expect(
+            desktop.querySelector('[data-test-id="labs-webCatchUp"]')
+        ).toBeNull();
+        TestBed.resetTestingModule();
+        const web = setup(false, true, true).host;
+        expect(
+            web.querySelector('[data-test-id="labs-webCatchUp"]')
+        ).not.toBeNull();
     });
 
     it('keeps the count of ready requirements on the closed row', () => {
