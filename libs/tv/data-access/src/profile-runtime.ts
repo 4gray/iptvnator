@@ -7,6 +7,14 @@ import type { NativePlayer } from './player';
 import type { PlayerSaveScope } from './player-save-scope';
 import type { UserDataRepository } from './user-data-repository';
 
+export class ProfileCheckpointError extends Error {
+    constructor() {
+        super(
+            'Viewing progress could not be saved. Free TV storage and retry before switching profiles.'
+        );
+    }
+}
+
 type Checkpoint = {
     progress: Progress;
     owns: () => boolean;
@@ -92,9 +100,7 @@ export class ProfileRuntime {
                     )
                 );
         } catch {
-            throw new Error(
-                'Viewing progress could not be saved. Free TV storage and retry before switching profiles.'
-            );
+            throw new ProfileCheckpointError();
         }
     };
 
