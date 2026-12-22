@@ -268,3 +268,89 @@ for (const scenario of [
         }
     });
 }
+
+test('native save retry captured under A cannot write after profile B activates', async () => {
+    const dom = new JSDOM('<video></video>');
+    const previousDocument = globalThis.document;
+    const previousWindow = globalThis.window;
+    Object.assign(globalThis, {
+        document: dom.window.document,
+        window: dom.window,
+    });
+    const video = dom.window.document.querySelector('video');
+    assert.ok(video);
+    Object.defineProperties(video, {
+        paused: { value: false },
+        currentSrc: { get: () => video.src },
+        load: { value: () => undefined },
+        play: { value: async () => undefined },
+        pause: { value: () => undefined },
+        duration: { value: 100 },
+        readyState: { value: 4 },
+        currentTime: { value: 10, writable: true },
+    });
+    const item: Media = {
+        id: 'same-title',
+        sourceId: 'source',
+        providerId: '1',
+        kind: 'movie',
+        title: 'Title',
+        raw: {},
+    };
+    const writes: string[] = [];
+    let active = 'A';
+    let retry: (() => Promise<void>) | undefined;
+    let fail = true;
+    const player = new NativePlayer(
+        video,
+        async () => {
+            writes.push('unscoped');
+        },
+        () => undefined,
+        () => undefined,
+        (_message, save) => {
+            retry = save;
+        }
+    );
+    const scope = (id: string) => ({
+        owns: () => active === id,
+        save: async () => {
+            if (fail) throw new Error('synthetic disk failure');
+            writes.push(id);
+        },
+    });
+    try {
+        await player.play(
+            item,
+            { url: 'https://video.test/item.mp4' },
+            0,
+            0,
+            scope('A')
+        );
+        video.dispatchEvent(new dom.window.Event('playing'));
+        await Promise.resolve();
+        assert.ok(retry);
+        const oldRetry = retry;
+        player.stop();
+        active = 'B';
+        fail = false;
+        await assert.rejects(oldRetry());
+        await player.play(
+            item,
+            { url: 'https://video.test/item.mp4' },
+            0,
+            0,
+            scope('B')
+        );
+        video.dispatchEvent(new dom.window.Event('playing'));
+        await Promise.resolve();
+        assert.deepEqual(writes, ['B']);
+    } finally {
+        player.dispose();
+        Object.assign(globalThis, {
+            document: previousDocument,
+            window: previousWindow,
+        });
+        dom.window.close();
+    }
+});

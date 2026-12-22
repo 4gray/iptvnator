@@ -200,32 +200,4 @@ export class UserDataStorage {
         this.db = undefined;
     }
 }
-/** Serializes edits so simultaneous progress/favorite/source writes cannot clobber each other. */
-export class UserDataRepository {
-    data = initialData();
-    private loaded = false;
-    private pending = Promise.resolve();
-    constructor(
-        private storage: Pick<UserDataStorage, 'read' | 'write'>,
-        private changed: (data: UserData) => void
-    ) {}
-    async load() {
-        this.data = await this.storage.read();
-        this.loaded = true;
-        this.changed(this.data);
-    }
-    update(change: (data: UserData) => UserData) {
-        if (!this.loaded)
-            return Promise.reject(
-                new Error('Load saved TV data before making changes.')
-            );
-        const operation = this.pending.then(async () => {
-            const next = change(this.data);
-            await this.storage.write(next);
-            this.data = next;
-            this.changed(next);
-        });
-        this.pending = operation.catch(() => undefined);
-        return operation;
-    }
-}
+export { UserDataRepository } from './user-data-repository';

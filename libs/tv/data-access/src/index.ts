@@ -91,3 +91,5 @@ export * from './favorites-server';
 export * from './favorites-import';
 
 export { hydrateStalkerFavorite } from './favorites-stalker';
+export { ProfileRuntime } from './profile-runtime';
+export type { PlayerSaveScope } from './player-save-scope';
