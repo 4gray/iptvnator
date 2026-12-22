@@ -790,8 +790,9 @@ describe('PlayerControlsComponent', () => {
             );
             button.focus();
 
-            // jsdom dispatches a click without a pointerType.
-            button.click();
+            // A legacy MouseEvent click carries no pointerType at all
+            // (jsdom 31's element.click() is a PointerEvent like browsers').
+            button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             fixture.detectChanges();
 
             expect(document.activeElement).not.toBe(button);
