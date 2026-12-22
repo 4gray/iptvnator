@@ -102,7 +102,8 @@ async function createXtreamAppResource(
             throw new AggregateError(
                 [failure, cleanupFailure],
                 'Xtream app launch and profile cleanup both failed',
-                { cause: cleanupFailure }
+                // eslint-disable-next-line preserve-caught-error -- the caught error is in errors; cause stays the original failure
+                { cause: failure }
             );
         }
         throw failure;

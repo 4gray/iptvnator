@@ -51,7 +51,8 @@ async function disposeFailedStartup<Resource>(
         throw new AggregateError(
             [failure, disposeFailure],
             'Xtream startup and failed-attempt disposal both failed',
-            { cause: disposeFailure }
+            // eslint-disable-next-line preserve-caught-error -- the caught error is in errors; cause stays the original failure
+            { cause: failure }
         );
     }
 }

@@ -90,7 +90,8 @@ export async function persistXtreamIterationFailureEvidenceAndThrow(
         throw new AggregateError(
             [failure, persistenceFailure],
             'Xtream benchmark iteration and failure evidence persistence failed',
-            { cause: persistenceFailure }
+            // eslint-disable-next-line preserve-caught-error -- the caught error is in errors; cause stays the original failure
+            { cause: failure }
         );
     }
     throw failure;
@@ -107,7 +108,8 @@ export async function runXtreamFinalTeardown(
         throw new AggregateError(
             [propagatedFailure.failure, teardownFailure],
             'Xtream benchmark iteration and final teardown both failed',
-            { cause: teardownFailure }
+            // eslint-disable-next-line preserve-caught-error -- the caught error is in errors; cause stays the original failure
+            { cause: propagatedFailure.failure }
         );
     }
 }
