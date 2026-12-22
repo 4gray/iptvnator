@@ -1,3 +1,4 @@
+import type { Mock, Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -20,24 +21,24 @@ function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal(
         createEmptyControlsState()
     );
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
-        jumpToLiveEdge: jest.fn(),
-        setPictureAdjustments: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
@@ -49,8 +50,8 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
     let fake: ReturnType<typeof createFakeController>;
     let surface: HTMLElement;
     let fullscreenElement: Element | null;
-    let requestFullscreen: jest.Mock;
-    let exitFullscreen: jest.Mock;
+    let requestFullscreen: Mock;
+    let exitFullscreen: Mock;
 
     const setCapabilities = (overrides: Partial<PlayerControlsCapabilities>) =>
         fake.capabilities.set({ ...DEFAULT_PLAYER_CAPABILITIES, ...overrides });
@@ -77,11 +78,11 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
         document.body.appendChild(surface);
 
         fullscreenElement = null;
-        requestFullscreen = jest.fn(async () => {
+        requestFullscreen = vi.fn(async () => {
             fullscreenElement = surface;
             document.dispatchEvent(new Event('fullscreenchange'));
         });
-        exitFullscreen = jest.fn(async () => {
+        exitFullscreen = vi.fn(async () => {
             fullscreenElement = null;
             document.dispatchEvent(new Event('fullscreenchange'));
         });
@@ -89,12 +90,11 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             configurable: true,
             get: () => fullscreenElement,
         });
-        (surface as HTMLElement & { requestFullscreen: jest.Mock })[
+        (surface as HTMLElement & { requestFullscreen: Mock })[
             'requestFullscreen'
         ] = requestFullscreen;
-        (document as Document & { exitFullscreen: jest.Mock })[
-            'exitFullscreen'
-        ] = exitFullscreen;
+        (document as Document & { exitFullscreen: Mock })['exitFullscreen'] =
+            exitFullscreen;
 
         fake = createFakeController();
         fixture = TestBed.createComponent(PlayerControlsComponent);
@@ -107,15 +107,15 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
     afterEach(() => {
         fixture.destroy();
         surface.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     describe('surface interactions', () => {
         it('reveals hidden controls on pointer movement over the surface', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setState({ status: 'playing' });
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             expect(component.controlsAreVisible()).toBe(false);
 
             surface.dispatchEvent(new MouseEvent('pointermove'));
@@ -123,44 +123,44 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
         });
 
         it('toggles play after a short delay on a plain viewport click', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(250);
+            vi.advanceTimersByTime(250);
             expect(fake.commands.togglePlay).toHaveBeenCalledTimes(1);
         });
 
         it('does not toggle playback from the surface while loading', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setState({ status: 'loading' });
             fixture.detectChanges();
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             setState({ status: 'playing' });
             fixture.detectChanges();
-            jest.advanceTimersByTime(250);
+            vi.advanceTimersByTime(250);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
         it('does not toggle playback if loading starts during the click delay', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setState({ status: 'playing' });
             fixture.detectChanges();
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             setState({ status: 'loading' });
             fixture.detectChanges();
-            jest.advanceTimersByTime(250);
+            vi.advanceTimersByTime(250);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
         it('detaches surface interactions while controls are disabled', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setCapabilities({ fullscreen: true });
-            const reveal = jest.spyOn(component, 'reveal');
+            const reveal = vi.spyOn(component, 'reveal');
             fixture.componentRef.setInput('showControls', false);
             fixture.detectChanges();
 
@@ -169,7 +169,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             surface.dispatchEvent(
                 new MouseEvent('dblclick', { bubbles: true })
             );
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
 
             expect(reveal).not.toHaveBeenCalled();
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
@@ -177,7 +177,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
         });
 
         it('a double-click cancels the pending pause and toggles fullscreen', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setCapabilities({ fullscreen: true });
             fixture.detectChanges();
 
@@ -185,14 +185,14 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             surface.dispatchEvent(
                 new MouseEvent('dblclick', { bubbles: true })
             );
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).toHaveBeenCalledTimes(1);
         });
 
         it('ignores clicks and double-clicks on interactive elements', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setCapabilities({ fullscreen: true });
             fixture.detectChanges();
             const button = document.createElement('button');
@@ -200,19 +200,19 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
 
             button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
             button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
             expect(requestFullscreen).not.toHaveBeenCalled();
         });
 
         it('a click while a menu is open dismisses it instead of pausing', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             component.toggleMenu('settings');
             expect(component.anyMenuOpen()).toBe(true);
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
 
             expect(component.anyMenuOpen()).toBe(false);
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
@@ -279,11 +279,11 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
             const video = document.createElement('video');
             let supported = false;
             let displaying = false;
-            const enter = jest.fn(() => {
+            const enter = vi.fn(() => {
                 displaying = true;
                 video.dispatchEvent(new Event('webkitbeginfullscreen'));
             });
-            const exit = jest.fn(() => {
+            const exit = vi.fn(() => {
                 displaying = false;
                 video.dispatchEvent(new Event('webkitendfullscreen'));
             });
@@ -359,7 +359,7 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
 
         it('puts a host-supplied fullscreen target into fullscreen instead of the surface', async () => {
             const target = document.createElement('div');
-            const requestTargetFullscreen = jest.fn(async () => {
+            const requestTargetFullscreen = vi.fn(async () => {
                 fullscreenElement = target;
                 document.dispatchEvent(new Event('fullscreenchange'));
             });
@@ -400,13 +400,13 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
         });
 
         it('restores the fullscreen cursor when controls are disabled', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             surface.style.cursor = 'crosshair';
             fullscreenElement = surface;
             document.dispatchEvent(new Event('fullscreenchange'));
             setState({ status: 'playing' });
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(component.hideCursor()).toBe(true);
             const host = fixture.nativeElement as HTMLElement;
@@ -496,8 +496,8 @@ describe('PlayerControlsComponent surface, fullscreen and shortcuts', () => {
 
     describe('episode navigation', () => {
         it('emits only when a previous/next episode exists', () => {
-            const previous = jest.fn();
-            const next = jest.fn();
+            const previous = vi.fn();
+            const next = vi.fn();
             component.previousEpisodeRequested.subscribe(previous);
             component.nextEpisodeRequested.subscribe(next);
 

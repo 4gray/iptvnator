@@ -57,13 +57,13 @@ describe('WebVideoControlsAdapter contract', () => {
 
         adapter.attach(createVideo(), {
             getAudioTracks: () => single,
-            setAudioTrack: jest.fn(),
+            setAudioTrack: vi.fn(),
         });
         expect(adapter.capabilities().audioTracks).toBe(false);
 
         adapter.attach(createVideo(), {
             getAudioTracks: () => multiple,
-            setAudioTrack: jest.fn(),
+            setAudioTrack: vi.fn(),
         });
         expect(adapter.capabilities().audioTracks).toBe(true);
     });
@@ -80,13 +80,13 @@ describe('WebVideoControlsAdapter contract', () => {
 
         adapter.attach(createVideo(), {
             getSubtitleTracks: () => [],
-            setSubtitleTrack: jest.fn(),
+            setSubtitleTrack: vi.fn(),
         });
         expect(adapter.capabilities().subtitles).toBe(false);
 
         adapter.attach(createVideo(), {
             getSubtitleTracks: () => subtitles,
-            setSubtitleTrack: jest.fn(),
+            setSubtitleTrack: vi.fn(),
         });
         expect(adapter.capabilities().subtitles).toBe(true);
     });

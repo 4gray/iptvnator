@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { STREAM_HEAD_READER } from './stream-head-reader';
 import type { StreamHead } from './stream-head';
 import { ClipboardModule } from '@angular/cdk/clipboard';
@@ -41,20 +42,21 @@ import { ElectronStreamHeadersService } from './electron-stream-headers.service'
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent engine sniff integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     const storedSettings = { player: VideoPlayer.VideoJs };
-    let sniffReader: jest.Mock<
-        Promise<StreamHead | null>,
-        [ResolvedPortalPlayback, AbortSignal]
+    let sniffReader: Mock<
+        (
+            ...args: [ResolvedPortalPlayback, AbortSignal]
+        ) => Promise<StreamHead | null>
     >;
     const storage = {
-        get: jest.fn((key: string) =>
+        get: vi.fn((key: string) =>
             of(key === STORE_KEY.Settings ? storedSettings : undefined)
         ),
     };
@@ -62,12 +64,14 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
     let activeExternalSession: ReturnType<
         typeof signal<ExternalPlayerSession | null>
     >;
-    let closeExternalSession: jest.Mock<Promise<void>, [ExternalPlayerSession]>;
+    let closeExternalSession: Mock<
+        (...args: [ExternalPlayerSession]) => Promise<void>
+    >;
     let holdHeaderHandoff: boolean;
     let headerResolvers: Array<(stillCurrent: boolean) => void>;
     let headerRejectors: Array<(reason?: unknown) => void>;
     const streamHeaders = {
-        apply: jest.fn(
+        apply: vi.fn(
             () =>
                 (holdHeaderHandoff
                     ? new Promise<boolean>((resolve, reject) => {
@@ -76,7 +80,7 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
                       })
                     : null) as Promise<boolean> | null
         ),
-        clear: jest.fn(),
+        clear: vi.fn(),
     };
 
     beforeAll(async () => {
@@ -87,7 +91,7 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
     beforeEach(async () => {
         runtime = { supportsManagedExternalPlayers: true };
         activeExternalSession = signal<ExternalPlayerSession | null>(null);
-        closeExternalSession = jest.fn(async (session) => {
+        closeExternalSession = vi.fn(async (session) => {
             activeExternalSession.set({
                 ...session,
                 status: 'closed',
@@ -129,7 +133,7 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
                     useValue: {
                         activeSession: activeExternalSession,
                         visibleSession: activeExternalSession,
-                        dismissActiveSession: jest.fn(),
+                        dismissActiveSession: vi.fn(),
                         closeSession: closeExternalSession,
                     },
                 },
@@ -171,9 +175,10 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
     let answer: (head: StreamHead | null) => void;
 
     beforeEach(() => {
-        sniffReader = jest.fn<
-            Promise<StreamHead | null>,
-            [ResolvedPortalPlayback, AbortSignal]
+        sniffReader = vi.fn<
+            (
+                ...args: [ResolvedPortalPlayback, AbortSignal]
+            ) => Promise<StreamHead | null>
         >(() => new Promise((done) => (answer = done)));
     });
 

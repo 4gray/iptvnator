@@ -24,8 +24,8 @@ describe('ArtPlayerSourceSession', () => {
         const { session, player, video, adapter } = createSession({
             sharedControls: true,
         });
-        const attach = jest.spyOn(adapter, 'attach');
-        const detach = jest.spyOn(adapter, 'detach');
+        const attach = vi.spyOn(adapter, 'attach');
+        const detach = vi.spyOn(adapter, 'detach');
         session.attach(player);
         detach.mockClear();
 
@@ -75,7 +75,7 @@ describe('ArtPlayerSourceSession', () => {
         const { session, player, video, adapter, settingAdd } = createSession({
             sharedControls: false,
         });
-        const attach = jest.spyOn(adapter, 'attach');
+        const attach = vi.spyOn(adapter, 'attach');
         session.attach(player);
 
         session.customType['m3u8']?.call(
@@ -99,7 +99,7 @@ describe('ArtPlayerSourceSession', () => {
         );
         Object.defineProperty(globalThis, 'MediaSource', {
             configurable: true,
-            value: { isTypeSupported: jest.fn(() => false) },
+            value: { isTypeSupported: vi.fn(() => false) },
         });
         const emitted: PlaybackDiagnostic[] = [];
         const { session, player, video } = createSession({
@@ -384,7 +384,7 @@ describe('ArtPlayerSourceSession', () => {
         const { session, player, adapter } = createSession({
             sharedControls: true,
         });
-        const refresh = jest.spyOn(adapter, 'refresh');
+        const refresh = vi.spyOn(adapter, 'refresh');
         session.attach(player);
         refresh.mockClear();
 

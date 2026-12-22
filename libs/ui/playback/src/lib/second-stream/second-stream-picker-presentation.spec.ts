@@ -51,9 +51,9 @@ describe('SecondStreamPicker presentation', () => {
     let fixture: ComponentFixture<SecondStreamPickerComponent>;
     let component: SecondStreamPickerComponent;
     let root: HTMLElement;
-    const episodes = jest.fn();
-    const resolveEpisode = jest.fn();
-    const findDuplicateSlot = jest.fn();
+    const episodes = vi.fn();
+    const resolveEpisode = vi.fn();
+    const findDuplicateSlot = vi.fn();
     beforeEach(async () => {
         episodes.mockReset().mockResolvedValue([episode]);
         resolveEpisode.mockReset();
@@ -67,7 +67,7 @@ describe('SecondStreamPicker presentation', () => {
                 },
                 {
                     provide: MatDialogRef,
-                    useValue: { beforeClosed: () => NEVER, close: jest.fn() },
+                    useValue: { beforeClosed: () => NEVER, close: vi.fn() },
                 },
                 {
                     provide: SecondStreamCatalogService,
@@ -200,7 +200,7 @@ describe('SecondStreamPicker presentation', () => {
         ).toContain('Watched');
         expect(rows[1].querySelector('.picker__progress')).toBeNull();
         expect(rows[1].querySelector('button')).toBeNull();
-        const choose = jest
+        const choose = vi
             .spyOn(component, 'chooseEpisode')
             .mockImplementation(() => undefined);
         rows[1].click();

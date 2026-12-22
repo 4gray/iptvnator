@@ -20,7 +20,7 @@ describe('watchPlayerSuspension', () => {
     afterEach(() => container.remove());
 
     it('reports when an ancestor suspends the player', async () => {
-        const onSuspend = jest.fn();
+        const onSuspend = vi.fn();
         const dispose = watchPlayerSuspension(host, onSuspend);
 
         container.setAttribute(PLAYER_SUSPENDED_ATTRIBUTE, '');
@@ -31,7 +31,7 @@ describe('watchPlayerSuspension', () => {
     });
 
     it('ignores the attribute being removed and other subtrees', async () => {
-        const onSuspend = jest.fn();
+        const onSuspend = vi.fn();
         const sibling = document.createElement('div');
         document.body.appendChild(sibling);
         container.setAttribute(PLAYER_SUSPENDED_ATTRIBUTE, '');
@@ -47,7 +47,7 @@ describe('watchPlayerSuspension', () => {
     });
 
     it('stops reporting once disposed', async () => {
-        const onSuspend = jest.fn();
+        const onSuspend = vi.fn();
         watchPlayerSuspension(host, onSuspend)();
 
         container.setAttribute(PLAYER_SUSPENDED_ATTRIBUTE, '');
@@ -61,7 +61,7 @@ describe('watchPlayerSuspension', () => {
         // Very old runtimes and some test environments lack it.
         Reflect.deleteProperty(globalThis, 'MutationObserver');
         try {
-            const onSuspend = jest.fn();
+            const onSuspend = vi.fn();
             const dispose = watchPlayerSuspension(host, onSuspend);
 
             container.setAttribute(PLAYER_SUSPENDED_ATTRIBUTE, '');
@@ -80,7 +80,7 @@ describe('watchPlayerSuspension', () => {
             'div'
         ) as HTMLElement;
         xml.documentElement.appendChild(detached);
-        const onSuspend = jest.fn();
+        const onSuspend = vi.fn();
         const dispose = watchPlayerSuspension(detached, onSuspend);
 
         xml.documentElement.setAttribute(PLAYER_SUSPENDED_ATTRIBUTE, '');

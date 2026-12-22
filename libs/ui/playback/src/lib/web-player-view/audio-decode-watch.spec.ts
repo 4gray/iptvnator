@@ -35,23 +35,23 @@ function playingState(overrides: Partial<FakeVideoState> = {}): FakeVideoState {
 function play(state: FakeVideoState, seconds: number): void {
     for (let i = 0; i < seconds; i++) {
         state.currentTime += AUDIO_DECODE_SAMPLE_MS / 1000;
-        jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
+        vi.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
     }
 }
 
 describe('AudioDecodeWatch', () => {
     let watch: AudioDecodeWatch | undefined;
 
-    beforeEach(() => jest.useFakeTimers());
+    beforeEach(() => vi.useFakeTimers());
 
     afterEach(() => {
         watch?.stop();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('reports a source whose video decodes without audio once', () => {
         const state = playingState();
-        const onNoAudio = jest.fn();
+        const onNoAudio = vi.fn();
         watch = new AudioDecodeWatch(createHost(state), onNoAudio);
 
         play(state, 3);
@@ -63,7 +63,7 @@ describe('AudioDecodeWatch', () => {
 
     it('never reports a source that decodes audio', () => {
         const state = playingState({ webkitAudioDecodedByteCount: 4096 });
-        const onNoAudio = jest.fn();
+        const onNoAudio = vi.fn();
         watch = new AudioDecodeWatch(createHost(state), onNoAudio);
 
         play(state, 10);
@@ -73,13 +73,13 @@ describe('AudioDecodeWatch', () => {
 
     it('counts neither paused time nor seek jumps as playback', () => {
         const state = playingState({ paused: true });
-        const onNoAudio = jest.fn();
+        const onNoAudio = vi.fn();
         watch = new AudioDecodeWatch(createHost(state), onNoAudio);
 
         play(state, 10);
         state.paused = false;
         state.currentTime += 600;
-        jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
+        vi.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
         play(state, 3);
 
         expect(onNoAudio).not.toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe('AudioDecodeWatch', () => {
 
     it('starts over when the element switches to another source', () => {
         const state = playingState();
-        const onNoAudio = jest.fn();
+        const onNoAudio = vi.fn();
         watch = new AudioDecodeWatch(createHost(state), onNoAudio);
 
         play(state, 6);
@@ -102,8 +102,8 @@ describe('AudioDecodeWatch', () => {
 
     it('reports the end of a source when it changes or unloads', () => {
         const state = playingState();
-        const onSourceEnd = jest.fn();
-        watch = new AudioDecodeWatch(createHost(state), jest.fn(), onSourceEnd);
+        const onSourceEnd = vi.fn();
+        watch = new AudioDecodeWatch(createHost(state), vi.fn(), onSourceEnd);
 
         play(state, 2);
         expect(onSourceEnd).not.toHaveBeenCalled();
@@ -122,27 +122,27 @@ describe('AudioDecodeWatch', () => {
             webkitAudioDecodedByteCount: undefined,
             webkitVideoDecodedByteCount: undefined,
         });
-        const onNoAudio = jest.fn();
+        const onNoAudio = vi.fn();
         watch = new AudioDecodeWatch(createHost(state), onNoAudio);
 
         play(state, 1);
 
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
         expect(onNoAudio).not.toHaveBeenCalled();
     });
 
     it('keeps waiting while the engine has no loaded video yet', () => {
         const host = document.createElement('div');
-        const onNoAudio = jest.fn();
+        const onNoAudio = vi.fn();
         watch = new AudioDecodeWatch(host, onNoAudio);
 
-        jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS * 3);
+        vi.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS * 3);
         const state = playingState();
         const video = createHost(state).querySelector('video');
         host.appendChild(video as HTMLVideoElement);
         play(state, 6);
 
         expect(onNoAudio).toHaveBeenCalledTimes(1);
-        expect(jest.getTimerCount()).toBe(1);
+        expect(vi.getTimerCount()).toBe(1);
     });
 });

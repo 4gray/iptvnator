@@ -10,9 +10,9 @@ import {
 } from './mini-player.service';
 
 // The real player view pulls in video.js, which does not load under Jest.
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 @Component({
     selector: 'app-web-player-view',
@@ -69,10 +69,10 @@ describe('MiniPlayerComponent', () => {
         const current = signal(session);
         const service = {
             session: current,
-            expand: jest.fn(async () => true),
-            close: jest.fn(),
+            expand: vi.fn(async () => true),
+            close: vi.fn(),
         };
-        const savePlaybackPosition = jest.fn(async () => undefined);
+        const savePlaybackPosition = vi.fn(async () => undefined);
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -150,7 +150,7 @@ describe('MiniPlayerComponent', () => {
         expect(service.expand).toHaveBeenLastCalledWith(95);
 
         const windowElement = query('mini-player') as HTMLElement;
-        windowElement.setPointerCapture = jest.fn();
+        windowElement.setPointerCapture = vi.fn();
         windowElement.dispatchEvent(pointer('pointerdown', 100, 100));
         windowElement.dispatchEvent(
             Object.assign(new MouseEvent('click', { bubbles: true }), {})
@@ -210,10 +210,10 @@ describe('MiniPlayerComponent', () => {
         const video = root.querySelector('video') as HTMLVideoElement;
         let paused = false;
         Object.defineProperty(video, 'paused', { get: () => paused });
-        video.pause = jest.fn(() => {
+        video.pause = vi.fn(() => {
             paused = true;
         });
-        video.play = jest.fn(async () => {
+        video.play = vi.fn(async () => {
             paused = false;
         });
         report({ currentTime: 1, duration: 120 });
@@ -230,8 +230,8 @@ describe('MiniPlayerComponent', () => {
     });
 
     it('pauses and mutes a running Embedded MPV session', async () => {
-        const setEmbeddedMpvPaused = jest.fn(async () => null);
-        const setEmbeddedMpvVolume = jest.fn(async () => null);
+        const setEmbeddedMpvPaused = vi.fn(async () => null);
+        const setEmbeddedMpvVolume = vi.fn(async () => null);
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: { setEmbeddedMpvPaused, setEmbeddedMpvVolume },

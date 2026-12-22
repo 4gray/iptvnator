@@ -9,8 +9,8 @@ describe('HtmlVideoElementSession', () => {
             duration: number;
             playing?: boolean;
         }> = [];
-        const playbackEnded = jest.fn();
-        const removeEventListener = jest.spyOn(video, 'removeEventListener');
+        const playbackEnded = vi.fn();
+        const removeEventListener = vi.spyOn(video, 'removeEventListener');
         const session = new HtmlVideoElementSession({
             video,
             getChannelUrl: () => 'https://example.test/video.ts',
@@ -101,7 +101,7 @@ describe('HtmlVideoElementSession', () => {
             configurable: true,
             value: tracks,
         });
-        jest.spyOn(video, 'play').mockResolvedValue(undefined);
+        vi.spyOn(video, 'play').mockResolvedValue(undefined);
         const session = createSession(video);
 
         session.play();
@@ -115,7 +115,7 @@ describe('HtmlVideoElementSession', () => {
 
     it('swallows autoplay rejections', async () => {
         const video = document.createElement('video');
-        jest.spyOn(video, 'play').mockRejectedValue(
+        vi.spyOn(video, 'play').mockRejectedValue(
             new Error('autoplay blocked')
         );
         const session = createSession(video);
@@ -128,7 +128,7 @@ describe('HtmlVideoElementSession', () => {
         const video = document.createElement('video');
         const timeUpdates: Array<{ currentTime: number; duration: number }> =
             [];
-        const resumeAt = jest.fn();
+        const resumeAt = vi.fn();
         const session = createSession(video, {
             getStartTime: () => 120,
             timeline: () => ({
@@ -164,9 +164,9 @@ function createSession(
         video,
         getChannelUrl: () => undefined,
         getStartTime: () => 0,
-        emitPlaybackIssue: jest.fn(),
-        emitTimeUpdate: jest.fn(),
-        emitPlaybackEnded: jest.fn(),
+        emitPlaybackIssue: vi.fn(),
+        emitTimeUpdate: vi.fn(),
+        emitPlaybackEnded: vi.fn(),
         ...overrides,
     });
 }

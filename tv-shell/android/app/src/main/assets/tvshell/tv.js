@@ -95,7 +95,7 @@
             '.' + FOCUS_CLASS + ':-webkit-full-screen,:-webkit-full-screen video.' + FOCUS_CLASS +
             '{outline:none!important;box-shadow:none!important}' +
             'body.tv-shell ::-webkit-scrollbar{width:0;height:0}' +
-            (fullMotion() ? '' : LITE_MOTION_CSS);
+            LITE_MOTION_CSS;
         (document.head || document.documentElement).appendChild(style);
     }
 
@@ -118,16 +118,6 @@
         'html.tv-shell lib-dashboard-hero .hero__dot-fill::before{animation-timing-function:steps(1,end)!important}' +
         'html.tv-shell lib-dashboard-hero .hero__content{animation:none!important}' +
         'html.tv-shell lib-dashboard-hero .hero__backdrop,html.tv-shell lib-dashboard-hero .hero__backdrop-image{transition:none!important}';
-
-    /** Kill switch for the motion rules: localStorage['tvshell.fullMotion'] = '1', then reload.
-     *  Added in October 2026; remove it two releases later if nobody needs it. */
-    function fullMotion() {
-        try {
-            return window.localStorage.getItem('tvshell.fullMotion') === '1';
-        } catch (e) {
-            return false;
-        }
-    }
 
     // ------------------------------------------------------------- geometry
     function rectOf(el) {

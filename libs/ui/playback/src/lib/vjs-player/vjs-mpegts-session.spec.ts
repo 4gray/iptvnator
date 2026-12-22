@@ -1,8 +1,8 @@
-const createPlayerMock = jest.fn();
-const isSupportedMock = jest.fn(() => true);
+const createPlayerMock = vi.fn();
+const isSupportedMock = vi.fn(() => true);
 let VjsMpegTsSession: typeof import('./vjs-mpegts-session').VjsMpegTsSession;
 
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
         createPlayer: createPlayerMock,
@@ -96,7 +96,7 @@ describe('VjsMpegTsSession', () => {
     });
 
     it('handles an asynchronous autoplay rejection', () => {
-        const catchRejection = jest.fn();
+        const catchRejection = vi.fn();
         const mpegTsPlayer = createMpegTsPlayer();
         mpegTsPlayer.play.mockReturnValue({
             catch: catchRejection,
@@ -219,10 +219,7 @@ describe('VjsMpegTsSession', () => {
             .mockReturnValueOnce(secondPlayer);
         const firstVideo = document.createElement('video');
         const secondVideo = document.createElement('video');
-        const removeEventListener = jest.spyOn(
-            firstVideo,
-            'removeEventListener'
-        );
+        const removeEventListener = vi.spyOn(firstVideo, 'removeEventListener');
         const { session } = createSession({ isLive: false });
 
         session.start('https://example.test/archive/one.ts', firstVideo);
@@ -320,7 +317,7 @@ describe('VjsMpegTsSession', () => {
             ),
         };
         const { session } = createSession({ isLive: false, archiveSeek });
-        const seekElement = jest.fn();
+        const seekElement = vi.fn();
 
         session.resumeAt(30, seekElement);
         expect(seekElement).toHaveBeenCalledWith(30);
@@ -360,13 +357,13 @@ function createSession(
     } = {}
 ) {
     let currentDuration = Number.POSITIVE_INFINITY;
-    const duration = jest.fn((value?: number) => {
+    const duration = vi.fn((value?: number) => {
         if (value !== undefined) {
             currentDuration = value;
         }
         return currentDuration;
     });
-    const emitPlaybackIssue = jest.fn();
+    const emitPlaybackIssue = vi.fn();
     const session = new VjsMpegTsSession({
         player: () => ({ duration }),
         isLive: () => options.isLive ?? true,
@@ -380,24 +377,22 @@ function createSession(
 function createMpegTsPlayer() {
     const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
     return {
-        attachMediaElement: jest.fn(),
-        load: jest.fn(),
-        play: jest.fn(),
-        pause: jest.fn(),
-        unload: jest.fn(),
-        detachMediaElement: jest.fn(),
-        destroy: jest.fn(),
-        on: jest.fn((event: string, listener: (...args: unknown[]) => void) => {
+        attachMediaElement: vi.fn(),
+        load: vi.fn(),
+        play: vi.fn(),
+        pause: vi.fn(),
+        unload: vi.fn(),
+        detachMediaElement: vi.fn(),
+        destroy: vi.fn(),
+        on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
             const eventListeners =
                 listeners.get(event) ?? new Set<(...args: unknown[]) => void>();
             eventListeners.add(listener);
             listeners.set(event, eventListeners);
         }),
-        off: jest.fn(
-            (event: string, listener: (...args: unknown[]) => void) => {
-                listeners.get(event)?.delete(listener);
-            }
-        ),
+        off: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
+            listeners.get(event)?.delete(listener);
+        }),
         emit: (event: string, ...args: unknown[]) => {
             for (const listener of listeners.get(event) ?? []) {
                 listener(...args);

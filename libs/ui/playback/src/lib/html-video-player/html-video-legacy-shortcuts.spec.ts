@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { LegacyPlayerShortcuts } from '../player-controls';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
 
@@ -7,15 +8,15 @@ describe('attachHtmlVideoLegacyShortcuts', () => {
     let isLive: boolean;
     let paused: boolean;
     let duration: number;
-    let play: jest.Mock;
-    let pause: jest.Mock;
+    let play: Mock;
+    let pause: Mock;
 
     beforeEach(() => {
         isLive = false;
         paused = true;
         duration = 600;
-        play = jest.fn();
-        pause = jest.fn();
+        play = vi.fn();
+        pause = vi.fn();
         video = document.createElement('video');
         Object.defineProperty(video, 'paused', { get: () => paused });
         Object.defineProperty(video, 'duration', { get: () => duration });
@@ -120,9 +121,9 @@ describe('attachHtmlVideoLegacyShortcuts', () => {
     );
 
     it('fullscreens the video element itself with F', () => {
-        const requestFullscreen = jest.fn(() => Promise.resolve());
+        const requestFullscreen = vi.fn(() => Promise.resolve());
         (
-            video as HTMLVideoElement & { requestFullscreen: jest.Mock }
+            video as HTMLVideoElement & { requestFullscreen: Mock }
         ).requestFullscreen = requestFullscreen;
 
         dispatchKey('f');

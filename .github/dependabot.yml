@@ -38,6 +38,11 @@ updates:
           - dependency-name: '@ngx-translate/*'
             update-types:
                 - version-update:semver-major
+          # @types/node follows the Node runtime (Electron 43 / engines 22-24),
+          # not npm's latest major; raise it by hand with the runtime.
+          - dependency-name: '@types/node'
+            update-types:
+                - version-update:semver-major
       groups:
           nx-version-updates:
               applies-to: version-updates

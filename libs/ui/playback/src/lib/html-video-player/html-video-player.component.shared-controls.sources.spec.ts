@@ -74,10 +74,10 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
 
     it('does not write HLS provider data to development logs', () => {
         const secret = 'hls-dev-log-secret';
-        const debug = jest
+        const debug = vi
             .spyOn(console, 'debug')
             .mockImplementation(() => undefined);
-        jest.replaceProperty(process.env, 'NODE_ENV', 'development');
+        vi.stubEnv('NODE_ENV', 'development');
 
         renderSharedControls(HtmlVideoPlayerComponent, fixtures, {
             channel: {
@@ -231,7 +231,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         const setSource = observeBridgeSourceBinding(component);
         const video = fixture.debugElement.query(By.css('video'))
             .nativeElement as HTMLVideoElement;
-        const load = jest
+        const load = vi
             .spyOn(video, 'load')
             .mockImplementation(() => lifecycle.push('native:load'));
         lifecycle.length = 0;
@@ -327,7 +327,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             }
         );
         const originalDetach = adapter.detach.bind(adapter);
-        const detach = jest.spyOn(adapter, 'detach').mockImplementation(() => {
+        const detach = vi.spyOn(adapter, 'detach').mockImplementation(() => {
             lifecycle.push('adapter:detach');
             originalDetach();
         });

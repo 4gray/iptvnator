@@ -42,7 +42,7 @@ describe('getVideoJsTechVideo', () => {
     });
     it('returns the current Video.js Tech video element', () => {
         const video = document.createElement('video');
-        const tech = jest.fn(() => ({ el: () => video }));
+        const tech = vi.fn(() => ({ el: () => video }));
 
         expect(getVideoJsTechVideo({ tech } as unknown as VideoJsPlayer)).toBe(
             video
@@ -70,7 +70,7 @@ describe('getVideoJsTechVideo', () => {
 
 describe('hasActiveVhsSourceHandler', () => {
     it('detects the documented Video.js Tech VHS runtime property', () => {
-        const tech = jest.fn(() => ({ vhs: {} }));
+        const tech = vi.fn(() => ({ vhs: {} }));
 
         expect(
             hasActiveVhsSourceHandler({
