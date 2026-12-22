@@ -85,7 +85,7 @@ export function registerLibraryEvents(
             )
                 throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
         };
-        let checkingActive = active?.apiUrl === apiUrl;
+        const checkingActive = active?.apiUrl === apiUrl;
         const result = await verifyLibrary(
             change,
             () => {
@@ -100,7 +100,6 @@ export function registerLibraryEvents(
                 ) {
                     // Concurrent requests must re-probe before the replacement inventory arrives.
                     transport.invalidate();
-                    checkingActive = false;
                 }
                 return request(
                     apiUrl,

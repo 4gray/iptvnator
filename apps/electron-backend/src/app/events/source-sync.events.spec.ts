@@ -544,15 +544,25 @@ describe('native source transport and connection IPC', () => {
         };
         const http = requestWithValidatedRedirects as jest.Mock;
         let backgroundError: unknown;
+        let lateProbe!: Promise<unknown>;
+        let finishProbe!: (value: unknown) => void;
         http.mockResolvedValueOnce(replacement)
             .mockImplementationOnce(async () => {
                 // Simulate a background request before the new inventory responds.
                 await send({}, { operation: 'list' }).catch((error) => {
                     backgroundError = error;
                 });
+                // Another probe starts during the check but returns after it fails.
+                lateProbe = send({}, { operation: 'instance' });
                 return { status: 503, headers: {} };
             })
-            .mockResolvedValue(replacement);
+            .mockResolvedValueOnce(replacement)
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishProbe = resolve;
+                    })
+            );
         await expect(
             handler(SOURCE_SYNC_LIBRARY)(
                 {},
@@ -564,6 +574,8 @@ describe('native source transport and connection IPC', () => {
                 }
             )
         ).rejects.toThrow('SOURCE_SYNC.CONNECTION_FAILED');
+        finishProbe({ status: 200, headers: {}, data: instance });
+        await expect(lateProbe).rejects.toThrow('SOURCE_SYNC.OFFLINE');
         expect(http.mock.calls[2][1].headers.Authorization).toBe(
             'Bearer synthetic-fresh'
         );
