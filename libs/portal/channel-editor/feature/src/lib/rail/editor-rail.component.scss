@@ -98,6 +98,12 @@
             unselected-handle-size: 14px,
             pressed-handle-size: 20px,
             with-icon-handle-size: 18px,
+            // Material sets these for its own 52px track.
+            selected-handle-horizontal-margin: 0 19px,
+            selected-with-icon-handle-horizontal-margin: 0 19px,
+            selected-pressed-handle-horizontal-margin: 0 18px,
+            unselected-handle-horizontal-margin: 0 5px,
+            unselected-with-icon-handle-horizontal-margin: 0 3px,
             label-text-size: var(--app-text-sm),
             label-text-color: var(--app-heading-color),
             label-text-tracking: 0,
