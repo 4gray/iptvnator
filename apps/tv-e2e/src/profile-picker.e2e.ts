@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { tvOrigins } from '../ports';
 import { prepareLiveMedia } from './live-media';
-import { nav, start, xtream, backend, fillTvField } from './helpers';
+import { nav, start, xtream, stalker, backend, fillTvField } from './helpers';
 import {
     identity,
     initialData,
@@ -104,6 +104,7 @@ async function seed(
         enabled?: boolean;
         unavailable?: boolean;
         shared?: boolean;
+        stalker?: boolean;
     } = {}
 ) {
     await start(page);
@@ -192,7 +193,14 @@ async function seed(
         sources: [
             options.shared
                 ? { ...source, libraryId: 'linked-profile-source' }
-                : source,
+                : options.stalker
+                  ? {
+                        ...source,
+                        provider: 'stalker' as const,
+                        url: stalker + '/server/load.php',
+                        macAddress: '00:1a:79:00:00:03',
+                    }
+                  : source,
         ],
         activeId: source.id,
         backend,
@@ -352,6 +360,127 @@ async function savedNamed(
         key(profile)
     );
 }
+
+test('Back owns a pending picker selection after the focused control is disabled', async ({
+    page,
+}) => {
+    await seed(page);
+    let dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Household/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Default private title').first()).toBeVisible();
+    await page
+        .getByRole('button', { name: /Switch profile: Household/ })
+        .click();
+    dialog = await picker(page);
+
+    let held = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(server + '/v1/profiles/*/unlock', async (route) => {
+        held = true;
+        await gate;
+        try {
+            await route.fulfill({ json: { unlocked: true } });
+        } catch {
+            // Cancellation may already have closed the request.
+        }
+    });
+    try {
+        await dialog.getByRole('button', { name: /Robin/ }).click();
+        const pin = dialog.getByLabel('Profile PIN');
+        await fillTvField(pin, '12345');
+        await page.keyboard.press('Backspace');
+        await expect(pin).toHaveValue('1234');
+        const unlock = dialog.getByRole('button', { name: 'Unlock profile' });
+        await unlock.focus();
+        await page.keyboard.press('Enter');
+        await expect.poll(() => held).toBe(true);
+        await expect(unlock).toBeDisabled();
+        const close = dialog.getByRole('button', { name: 'Close' });
+        // Chromium drops focus when a focused button becomes disabled. The
+        // pending picker must offer an enabled, remote-accessible cancel target.
+        const closeFocused = await close.evaluate(
+            (element) => element === document.activeElement
+        );
+        // Also cover a native blur while the modal stays open.
+        await close.evaluate((element: HTMLButtonElement) => element.blur());
+        await expect(page.locator('body')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        expect(closeFocused).toBe(true);
+        release();
+        await expect(
+            page.getByText('Default private title').first()
+        ).toBeVisible();
+        await expect(page.getByText('Robin private title')).toHaveCount(0);
+        await page
+            .getByRole('button', { name: /Switch profile: Household/ })
+            .click();
+        dialog = await picker(page);
+        await dialog.getByRole('button', { name: /Robin/ }).click();
+        await expect(dialog.getByLabel('Profile PIN')).toHaveValue('');
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+    } finally {
+        release();
+    }
+});
+
+test('Back cancels a pending unprotected profile card without navigating the current view', async ({
+    page,
+}) => {
+    await seed(page);
+    let dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Household/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    // Explicit switching refreshes the list. Hold only selection verification,
+    // after the refreshed picker is visible, rather than discovery itself.
+    await Promise.all([
+        page.waitForResponse(
+            (response) => response.url() === server + '/v1/profiles'
+        ),
+        page.getByRole('button', { name: /Switch profile: Household/ }).click(),
+    ]);
+    dialog = await picker(page);
+    const taylor = dialog.getByRole('button', { name: /Taylor/ });
+    await expect(taylor).toBeEnabled();
+    let held = false;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(server + '/v1/profiles', async (route) => {
+        held = true;
+        await gate;
+        try {
+            await route.fallback();
+        } catch {
+            // Cancelled selection.
+        }
+    });
+    try {
+        await taylor.focus();
+        await page.keyboard.press('Enter');
+        await expect.poll(() => held).toBe(true);
+        await expect(taylor).toBeDisabled();
+        await expect(
+            dialog.getByRole('button', { name: 'Close' })
+        ).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        release();
+        await expect(
+            page.getByText('Default private title').first()
+        ).toBeVisible();
+        await expect(page.getByText('Taylor private title')).toHaveCount(0);
+        await expect(
+            page.getByRole('button', { name: /Switch profile: Household/ })
+        ).toBeFocused();
+    } finally {
+        release();
+    }
+});
 
 test('cancelled PIN clears on reopening and switching profiles stops confirmed preview playback', async ({
     page,
@@ -723,3 +852,227 @@ test('failed final checkpoint keeps the named owner and retry controls before a 
     expect((await savedNamed(page, a)).positions[live.item.id]).toEqual(final);
     expect(await savedNamed(page, b)).toEqual(other);
 });
+
+for (const barrier of ['checkpoint', 'target-read'] as const) {
+    test(`profile switch fences a late stream resolution while ${barrier} is pending`, async ({
+        page,
+    }) => {
+        await seed(page, true, { stalker: true });
+        let dialog = await picker(page);
+        await dialog.getByRole('button', { name: /Robin/ }).click();
+        await fillTvField(dialog.getByLabel('Profile PIN'), '1234');
+        await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+        await expect(dialog).toHaveCount(0);
+        const video = await prepareLiveMedia(page);
+        await page.locator('.channel').first().click();
+        await expect
+            .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+            .toBeGreaterThan(0.1);
+        await expect
+            .poll(async () =>
+                (await savedNamed(page, a)).history.some(
+                    (p) => p.item.kind === 'live'
+                )
+            )
+            .toBe(true);
+        const old = (await savedNamed(page, a)).history.find(
+            (p) => p.item.kind === 'live'
+        );
+        if (!old) throw new Error('Missing initial confirmed channel');
+        const target = await savedNamed(page, b);
+        let releaseLink: () => void = () => undefined;
+        const link = new Promise<void>((done) => {
+            releaseLink = done;
+        });
+        await page.route(`${backend}/stalker?**`, async (route) => {
+            if (
+                new URL(route.request().url()).searchParams.get('action') !==
+                'create_link'
+            )
+                return route.fallback();
+            await link;
+            await route.fallback();
+        });
+        // Transport deliberately ignores the AbortSignal, like a legacy request
+        // that cannot be stopped; its actual JSON reply still reaches the resolver.
+        await page.evaluate(
+            ({ barrier, binding }) => {
+                const state = {
+                    held: false,
+                    requested: false,
+                    aborted: false,
+                    received: false,
+                    release: (): void => undefined,
+                };
+                Object.assign(window, { lateProfilePlayback: state });
+                const fetchOriginal = window.fetch.bind(window);
+                window.fetch = async (input, init) => {
+                    if (
+                        new URL(String(input), location.href).searchParams.get(
+                            'action'
+                        ) !== 'create_link'
+                    )
+                        return fetchOriginal(input, init);
+                    state.requested = true;
+                    init?.signal?.addEventListener('abort', () => {
+                        state.aborted = true;
+                    });
+                    const response = await fetchOriginal(input, {
+                        ...init,
+                        signal: new AbortController().signal,
+                    });
+                    const json = response.json.bind(response);
+                    response.json = async () => {
+                        const value = await json();
+                        state.received = true;
+                        return value;
+                    };
+                    return response;
+                };
+                const assign = Object.getOwnPropertyDescriptor(
+                    IDBTransaction.prototype,
+                    'oncomplete'
+                )?.set;
+                if (!assign)
+                    throw new Error('Cannot hold native IDB notification');
+                const hold = (tx: IDBTransaction) => {
+                    Object.defineProperty(tx, 'oncomplete', {
+                        configurable: true,
+                        set(callback: (event: Event) => void) {
+                            assign.call(this, (event: Event) => {
+                                state.held = true;
+                                state.release = () => {
+                                    state.release = () => undefined;
+                                    callback.call(this, event);
+                                };
+                            });
+                        },
+                    });
+                };
+                const get = IDBObjectStore.prototype.get;
+                IDBObjectStore.prototype.get = function (key) {
+                    if (
+                        key === binding &&
+                        this.transaction.mode ===
+                            (barrier === 'checkpoint'
+                                ? 'readwrite'
+                                : 'readonly')
+                    ) {
+                        IDBObjectStore.prototype.get = get;
+                        hold(this.transaction);
+                    }
+                    return get.call(this, key);
+                };
+            },
+            { barrier, binding: barrier === 'checkpoint' ? key(a) : key(b) }
+        );
+        try {
+            await page.locator('.channel').nth(1).click();
+            const flags = () =>
+                page.evaluate(
+                    () =>
+                        (
+                            window as unknown as {
+                                lateProfilePlayback: {
+                                    held: boolean;
+                                    requested: boolean;
+                                    aborted: boolean;
+                                    received: boolean;
+                                };
+                            }
+                        ).lateProfilePlayback
+                );
+            await expect.poll(async () => (await flags()).requested).toBe(true);
+            await page
+                .getByRole('button', { name: /Switch profile: Robin/ })
+                .click();
+            dialog = await picker(page);
+            await dialog.getByRole('button', { name: /Taylor/ }).click();
+            await expect.poll(async () => (await flags()).held).toBe(true);
+            await expect(page.locator('video[src],video source')).toHaveCount(
+                0
+            );
+            releaseLink();
+            await expect.poll(async () => (await flags()).received).toBe(true);
+            // Give the provider's completed promise and native player the next
+            // rendering opportunity while the selected profile is still held.
+            await page.evaluate(
+                () =>
+                    new Promise<void>((resolve) =>
+                        requestAnimationFrame(() =>
+                            requestAnimationFrame(() => resolve())
+                        )
+                    )
+            );
+            expect(await page.locator('video[src],video source').count()).toBe(
+                0
+            );
+            expect((await flags()).aborted).toBe(true);
+            if (barrier === 'checkpoint') {
+                await dialog.getByRole('button', { name: 'Close' }).click();
+                await expect(dialog).toHaveCount(0);
+            }
+            await page.evaluate(() =>
+                (
+                    window as unknown as {
+                        lateProfilePlayback: { release(): void };
+                    }
+                ).lateProfilePlayback.release()
+            );
+            await expect(page.locator('video[src],video source')).toHaveCount(
+                0
+            );
+            if (barrier === 'checkpoint') {
+                await expect(
+                    page.getByRole('button', { name: /Switch profile: Robin/ })
+                ).toBeVisible();
+                // Cancelling a switch permits an explicit new playback, not the
+                // stale request, after the held final save has settled.
+                await page.locator('.channel').nth(1).click();
+                await expect
+                    .poll(() =>
+                        video.evaluate((v: HTMLVideoElement) => v.currentTime)
+                    )
+                    .toBeGreaterThan(0.1);
+                await expect
+                    .poll(
+                        async () =>
+                            (await savedNamed(page, a)).history.filter(
+                                (p) => p.item.kind === 'live'
+                            ).length
+                    )
+                    .toBe(2);
+                await page
+                    .getByRole('button', { name: /Switch profile: Robin/ })
+                    .click();
+                await (
+                    await picker(page)
+                )
+                    .getByRole('button', { name: /Taylor/ })
+                    .click();
+            }
+            await expect(dialog).toHaveCount(0);
+            await expect(
+                page.getByRole('button', { name: /Switch profile: Taylor/ })
+            ).toBeVisible();
+            expect(await savedNamed(page, b)).toEqual(target);
+            expect(
+                (await savedNamed(page, a)).positions[old.item.id]
+            ).toBeDefined();
+            expect(
+                (await savedNamed(page, a)).history.filter(
+                    (p) => p.item.kind === 'live'
+                )
+            ).toHaveLength(barrier === 'checkpoint' ? 2 : 1);
+        } finally {
+            releaseLink();
+            await page.evaluate(() =>
+                (
+                    window as unknown as {
+                        lateProfilePlayback?: { release(): void };
+                    }
+                ).lateProfilePlayback?.release()
+            );
+        }
+    });
+}

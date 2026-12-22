@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { TvDialog, restoreFocus } from '@iptvnator/tv/ui';
+import { TvDialog, backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
+import { isBackKey } from '@iptvnator/tv/util';
 import { ProfileCheckpointError } from '@iptvnator/tv/data-access';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 import type { ProfileSession } from './profile-session';
@@ -24,11 +25,29 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
         setPin('');
         session.closePicker();
     }
+    useLayoutEffect(() => {
+        const back = (event: KeyboardEvent) => {
+            if (!isBackKey(event) || backspaceEdits(event)) return;
+            // The disabled submit/card can lose focus to the body. Back still
+            // belongs to the open picker, never to the underlying TV view.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!event.repeat) close();
+        };
+        document.addEventListener('keydown', back, true);
+        return () => document.removeEventListener('keydown', back, true);
+    });
     async function confirm(profile: ServerProfile, value: string) {
         if (busy || profile.kids) return;
         const abort = new AbortController();
         controller.current?.abort();
         controller.current = abort;
+        // Keep an enabled cancellation target focused before disabling the form.
+        document
+            .querySelector<HTMLElement>(
+                '.profile-picker .tv-dialog-header button'
+            )
+            ?.focus();
         setBusy(true);
         setError('');
         try {

@@ -11,6 +11,7 @@ import {
     initialData,
     type LibrarySettings,
     type UserData,
+    type LatestRequest,
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
 import { knownProtectedDefault, rememberDefaultPolicy } from './profile-policy';
@@ -26,6 +27,10 @@ function createView(runtime: ProfileRuntime, key: number) {
         key,
         abort,
         player: {} as { current?: NativePlayer },
+        playbackGate: { blocked: false } as {
+            blocked: boolean;
+            stop?: () => void;
+        },
         owns,
         update: (change: (data: UserData) => UserData) =>
             owns() ? capture.update(change) : stale(),
@@ -95,7 +100,15 @@ export function useProfileSession() {
         runtime.current = new ProfileRuntime(
             repo.current,
             {
-                stop: () => view.current?.player.current?.stop(),
+                stop: () => {
+                    const current = view.current;
+                    if (!current) return;
+                    // Retire only playback requests now. The old profile must
+                    // still own its checkpoint and any progress retry.
+                    current.playbackGate.blocked = true;
+                    if (current.playbackGate.stop) current.playbackGate.stop();
+                    else current.player.current?.stop();
+                },
                 clearDiagnostic: () =>
                     view.current?.player.current?.clearDiagnostic(),
             },
@@ -107,6 +120,7 @@ export function useProfileSession() {
         );
     if (!view.current) view.current = createView(runtime.current, 0);
     function renewView() {
+        if (view.current) view.current.playbackGate.blocked = false;
         if (!retiredRef.current || !runtime.current || !view.current) return;
         view.current = createView(runtime.current, view.current.key + 1);
         retiredRef.current = false;
@@ -215,6 +229,25 @@ export function useProfileSession() {
     };
 }
 export type ProfileSession = ReturnType<typeof useProfileSession>;
+
+/** Cancel stream resolution at the checkpoint boundary, separately from view retirement. */
+export function useProfilePlayback(
+    view: View,
+    lane: LatestRequest,
+    stop: () => void
+) {
+    useEffect(() => {
+        const signal = view.abort.signal;
+        const cancel = () => lane.cancel();
+        view.playbackGate.stop = stop;
+        signal.addEventListener('abort', cancel);
+        return () => {
+            delete view.playbackGate.stop;
+            cancel();
+            signal.removeEventListener('abort', cancel);
+        };
+    }, []);
+}
 
 function useSavedStorage(
     repo: { current?: UserDataRepository },
