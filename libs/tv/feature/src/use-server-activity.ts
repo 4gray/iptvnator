@@ -79,7 +79,9 @@ export function useServerActivity(
             setStatus(
                 failed
                     ? 'Server progress unavailable'
-                    : 'Server progress received'
+                    : results.length
+                      ? 'Server progress received'
+                      : 'No linked Xtream sources'
             );
             if (failed)
                 setError(
