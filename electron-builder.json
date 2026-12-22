@@ -38,7 +38,11 @@
         {
             "from": "dist/apps/web-backend",
             "to": "hosted-backend",
-            "filter": ["main.cjs", "tv-setup/**/*"]
+            "filter": [
+                "main.cjs",
+                "app/storage/catalogue-index.worker.cjs",
+                "tv-setup/**/*"
+            ]
         },
         {
             "from": "dist/apps/hosted-pwa/browser",
@@ -51,6 +55,7 @@
         "!**/*.map"
     ],
     "asarUnpack": [
+        "**/app/storage/catalogue-index.worker.cjs",
         "**/better-sqlite3/**",
         "**/bindings/**",
         "**/file-uri-to-path/**",

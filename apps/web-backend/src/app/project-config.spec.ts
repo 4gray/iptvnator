@@ -128,5 +128,16 @@ describe('Playwright web-backend launch', () => {
         );
         expect(options.format).toContain('cjs');
         expect(options.external).toContain('better-sqlite3');
+        const packager = JSON.parse(readSource('electron-builder.json'));
+        const hosted = packager.files.find(
+            (entry: { from?: string }) => entry.from === 'dist/apps/web-backend'
+        );
+        expect(hosted.filter).toContain(
+            'app/storage/catalogue-index.worker.cjs'
+        );
+        expect(packager.asarUnpack).toContain(
+            '**/app/storage/catalogue-index.worker.cjs'
+        );
+        expect(packager.asarUnpack).toContain('**/better-sqlite3/**');
     });
 });

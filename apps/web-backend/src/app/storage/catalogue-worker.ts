@@ -44,6 +44,19 @@ const invalid = () =>
 // acknowledges each small batch before we clone the next one.
 const BATCH = 256;
 const resourceLimits = { maxOldGenerationSizeMb: 512 };
+/** Worker Threads need a real file; Electron packages the hosted main in ASAR. */
+export function catalogueWorkerBundlePath(directory: string) {
+    const entry = join(
+        directory,
+        'app',
+        'storage',
+        'catalogue-index.worker.cjs'
+    );
+    return entry.replace(
+        /([\\/])app\.asar([\\/]hosted-backend[\\/])/,
+        '$1app.asar.unpacked$2'
+    );
+}
 function launch(input: CatalogueWorkerInput) {
     const sourceEntry = join(__dirname, 'catalogue-index.worker.ts');
     if (existsSync(sourceEntry)) {
@@ -64,13 +77,7 @@ function launch(input: CatalogueWorkerInput) {
             workerData: input,
         });
     }
-    const entry = join(
-        __dirname,
-        'app',
-        'storage',
-        'catalogue-index.worker.cjs'
-    );
-    return new Worker(entry, {
+    return new Worker(catalogueWorkerBundlePath(__dirname), {
         resourceLimits,
         execArgv: [],
         workerData: input,
