@@ -82,7 +82,7 @@ describe('Channel scroll focus', () => {
     });
 
     it('lets the channel keys through to the live view in couch mode', () => {
-        const reached = jest.fn();
+        const reached = vi.fn();
         document.body.append(fixture.nativeElement);
         document.addEventListener('keydown', reached);
         action.focus();
