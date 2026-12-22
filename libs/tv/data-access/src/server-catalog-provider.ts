@@ -132,7 +132,10 @@ function validPage(
 export class ServerCatalogProvider implements ProviderClient {
     readonly capabilities;
     readonly serverBrowsing = true as const;
-    private revisions = new Map<Kind, number>();
+    private revisions = new Map<
+        Kind,
+        { sourceEtag: string; serverRevision: number; localRevision: number }
+    >();
     constructor(
         private source: Source,
         private local: XtreamProvider,
@@ -141,7 +144,7 @@ export class ServerCatalogProvider implements ProviderClient {
         this.capabilities = local.capabilities;
     }
     revision(kind: Kind) {
-        return this.revisions.get(kind) ?? 0;
+        return this.revisions.get(kind)?.localRevision ?? 0;
     }
     async connect(signal: AbortSignal) {
         if (!this.library) throw unavailable();
@@ -194,15 +197,26 @@ export class ServerCatalogProvider implements ProviderClient {
                 signal.aborted ||
                 currentEtag !== etag ||
                 !validPage(result, kind, page) ||
-                (result as XtreamCataloguePage & { sourceEtag?: string })
-                    .sourceEtag !== etag
+                result.sourceEtag !== etag
             )
                 throw unavailable();
             if (result.stale)
                 throw new ProviderUnavailableError(
                     'Server catalogue could not refresh. Retry or choose Use this TV in Settings.'
                 );
-            this.revisions.set(kind, result.revision);
+            // The server's numeric index revision alone can repeat after a
+            // restart. A changed verified source generation must invalidate
+            // already displayed pages even when that revision is equal.
+            const previous = this.revisions.get(kind);
+            if (
+                previous?.sourceEtag !== etag ||
+                previous.serverRevision !== result.revision
+            )
+                this.revisions.set(kind, {
+                    sourceEtag: etag,
+                    serverRevision: result.revision,
+                    localRevision: (previous?.localRevision ?? 0) + 1,
+                });
             const names = new Map(result.categories.map((c) => [c.id, c.name]));
             return {
                 items: result.items.map((raw) =>

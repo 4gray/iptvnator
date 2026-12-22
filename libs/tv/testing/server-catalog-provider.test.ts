@@ -202,6 +202,16 @@ test('server browsing uses exact stored source and bounded page, no caller crede
             '/movie/synthetic-user/synthetic-password/1.mp4'
         );
         assert.deepEqual(actions, ['get_vod_info']);
+        await provider.catalog('series', '', 0, '', signal);
+        f.setAccount(source.password); // same account, new source ETag; backend revision unchanged
+        await provider.catalog('movie', '', 1, '', signal);
+        assert.equal(provider.revision?.('movie'), 3);
+        assert.equal(provider.revision?.('series'), 1);
+        await provider.catalog('movie', '', 0, '', signal);
+        assert.equal(provider.revision?.('movie'), 3);
+        f.setRevision(1); // restart cannot reverse the local revision
+        await provider.catalog('movie', '', 1, '', signal);
+        assert.equal(provider.revision?.('movie'), 4);
     } finally {
         provider.dispose();
     }
@@ -302,9 +312,11 @@ test('cancelled catalogue page cannot update the revision or replace a newer que
             'new query',
             new AbortController().signal
         );
+        const accepted = provider.revision?.('movie');
+        assert.equal(accepted, 1);
         release();
         await assert.rejects(old);
-        assert.equal(provider.revision?.('movie'), 2);
+        assert.equal(provider.revision?.('movie'), accepted);
         assert.equal(
             f.requests.find((r) => r.url.searchParams.get('q') === 'held')
                 ?.signal?.aborted,
