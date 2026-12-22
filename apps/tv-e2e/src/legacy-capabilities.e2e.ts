@@ -14,6 +14,8 @@ test('one TV bundle leaves native modern browser capabilities and Grid untouched
             originalEntries: Object.entries,
             originalValues: Object.values,
             originalScrollTo: Element.prototype.scrollTo,
+            originalPadStart: String.prototype.padStart,
+            originalFetch: window.fetch,
         })
     );
     await start(page);
@@ -26,6 +28,8 @@ test('one TV bundle leaves native modern browser capabilities and Grid untouched
                 entries: Object.entries === w.originalEntries,
                 values: Object.values === w.originalValues,
                 scroll: Element.prototype.scrollTo === w.originalScrollTo,
+                padStart: String.prototype.padStart === w.originalPadStart,
+                fetch: window.fetch === w.originalFetch,
                 legacyFocus:
                     document.documentElement.classList.contains(
                         'tv-legacy-focus'
@@ -38,6 +42,8 @@ test('one TV bundle leaves native modern browser capabilities and Grid untouched
         entries: true,
         values: true,
         scroll: true,
+        padStart: true,
+        fetch: true,
         legacyFocus: false,
     });
     await addSource(page, 'xtream', { username: 'large', password: 'large' });
@@ -69,6 +75,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
             [Object, 'entries'],
             [Object, 'values'],
             [Element.prototype, 'scrollTo'],
+            [String.prototype, 'padStart'],
         ] as const)
             Object.defineProperty(target, key, {
                 value: undefined,
@@ -101,6 +108,13 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
                 rejection,
                 entries: Object.entries({ x: 1 }),
                 values: Object.values({ x: 1 }),
+                padding: [
+                    '1'.padStart(2, '0'),
+                    'x'.padStart(6, 'ab'),
+                    'abcd'.padStart(2),
+                    'x'.padStart(3, ''),
+                    'x'.padStart(3),
+                ],
                 focus: document.documentElement.classList.contains(
                     'tv-legacy-focus'
                 ),
@@ -113,6 +127,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
         rejection: 'original',
         entries: [['x', 1]],
         values: [1],
+        padding: ['01', 'ababax', 'abcd', 'x', '  x'],
         focus: true,
     });
     await page.locator('[data-focus="nav:sources"]').focus();
@@ -153,4 +168,115 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
         'data-loaded',
         '120'
     );
+});
+
+test('legacy channel numbers and episodes without artwork render', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(String.prototype, 'padStart', {
+            value: undefined,
+            configurable: true,
+            writable: true,
+        });
+    });
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'TV');
+    await expect(page.locator('.channel-number').first()).toHaveText('01');
+    await page.route('**/xtream?**', async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('action') !==
+            'get_series_info'
+        )
+            return route.fallback();
+        const response = await route.fetch();
+        const body = await response.json();
+        for (const episodes of Object.values(body.payload.episodes) as {
+            info: { movie_image?: string };
+        }[][])
+            for (const episode of episodes) episode.info.movie_image = '';
+        await route.fulfill({ response, json: body });
+    });
+    await nav(page, 'Series');
+    await page.locator('.poster-card').first().click();
+    await expect(page.locator('.episode-number').first()).toHaveText('01');
+});
+
+test('legacy fetch rejects when headers or response body are interrupted', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const nativeFetch = window.fetch.bind(window);
+        let calls = 0;
+        Object.assign(window, {
+            legacyFetchCalls: () => calls,
+        });
+        window.fetch = (input, init) => {
+            if (String(input).includes('/legacy-fetch-test/')) {
+                calls++;
+                if (String(input).endsWith('/headers'))
+                    return new Promise<Response>(() => undefined);
+                const response = new Response('{}');
+                for (const method of ['json', 'text'] as const)
+                    Object.defineProperty(response, method, {
+                        value: () => new Promise(() => undefined),
+                        configurable: true,
+                    });
+                return Promise.resolve(response);
+            }
+            const options = { ...init };
+            delete options.signal;
+            return nativeFetch(input, options);
+        };
+        Object.defineProperty(window, 'AbortController', {
+            value: undefined,
+            configurable: true,
+            writable: true,
+        });
+    });
+    await start(page);
+    const result = await page.evaluate(async () => {
+        const w = window as unknown as { legacyFetchCalls: () => number };
+        const expectAbort = async (promise: Promise<unknown>) =>
+            Promise.race([
+                promise.then(
+                    () => 'resolved',
+                    (error: Error) => error.name
+                ),
+                new Promise<string>((resolve) =>
+                    setTimeout(() => resolve('pending'), 250)
+                ),
+            ]);
+        const pre = new AbortController();
+        pre.abort();
+        const startCalls = w.legacyFetchCalls();
+        const already = await expectAbort(
+            fetch('/legacy-fetch-test/headers', { signal: pre.signal })
+        );
+        const preFetchCalls = w.legacyFetchCalls() - startCalls;
+        const active = new AbortController();
+        const request = fetch('/legacy-fetch-test/headers', {
+            signal: active.signal,
+        });
+        setTimeout(() => active.abort(), 10);
+        const headers = await expectAbort(request);
+        const bodies = [];
+        for (const method of ['json', 'text'] as const) {
+            const body = new AbortController();
+            const response = await fetch('/legacy-fetch-test/body', {
+                signal: body.signal,
+            });
+            const pending = response[method]();
+            setTimeout(() => body.abort(), 10);
+            bodies.push(await expectAbort(pending));
+        }
+        return { already, preFetchCalls, headers, bodies };
+    });
+    expect(result).toEqual({
+        already: 'AbortError',
+        preFetchCalls: 0,
+        headers: 'AbortError',
+        bodies: ['AbortError', 'AbortError'],
+    });
 });
