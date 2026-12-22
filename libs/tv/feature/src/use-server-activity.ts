@@ -65,6 +65,7 @@ export function useServerActivity(
             lane.current.owns(job) &&
             sameActivityView(current(), started);
         setBusy(true);
+        setStatus('Reading server progress');
         setError('');
         try {
             const result = await receiveActivity(
