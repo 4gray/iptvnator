@@ -11,6 +11,7 @@ import {
     sourceVerificationEpoch,
 } from './source-connection';
 import {
+    sourceAuthorization,
     sourceVerificationRefusal,
     verifySourceInstance,
 } from './source-authorization';
@@ -358,6 +359,31 @@ describe('saved browser libraries', () => {
             body: { code: 'instance_changed' },
         });
         expect(fetchServer).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a newer verification when the replacement inventory times out', async () => {
+        await prepareSourceConnection();
+        const original = await instance('a').json();
+        verifySourceInstance(original);
+        fetchServer
+            .mockResolvedValueOnce(instance('replacement'))
+            .mockImplementationOnce(async () => {
+                expect(sourceVerificationRefusal()).toBe(409);
+                verifySourceInstance(original);
+                throw new DOMException('timed out', 'TimeoutError');
+            });
+        await expect(
+            changeSourceLibrary({
+                action: 'save',
+                apiUrl: a.apiUrl,
+                previous: a,
+                token: 'fresh',
+            })
+        ).rejects.toThrow('timed out');
+        expect(sourceVerificationRefusal()).toBeUndefined();
+        expect(sourceAuthorization(a.apiUrl + '/v1/sources')).toEqual({
+            Authorization: 'Bearer synthetic-a',
+        });
     });
 
     it('does not revoke an existing credential on local input validation', async () => {

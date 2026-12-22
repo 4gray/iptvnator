@@ -110,6 +110,7 @@ export async function changeSourceLibrary(
             throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
     };
     const selected = sourceConnection();
+    let checkingReplacement = false;
     let refusal: number | undefined;
     const result = await verifyLibrary(
         change,
@@ -118,14 +119,14 @@ export async function changeSourceLibrary(
             return previous ? (readBrowserSourceToken(previous) ?? '') : '';
         },
         async (connection, token) => {
-            // Discovery already proved the active instance changed, even if inventory fails.
+            // Reject once at discovery. A late inventory failure must not undo a newer verification.
             if (
                 connection &&
                 connection.apiUrl === selected?.apiUrl &&
                 !sameLibrary(connection, selected)
             ) {
-                refusal = 409;
-                rejectSourceInstance(refusal, selected);
+                checkingReplacement = true;
+                rejectSourceInstance(409, selected);
             }
             const response = await fetch(
                 change.apiUrl + (connection ? '/v1/sources' : '/v1/instance'),
@@ -159,6 +160,7 @@ export async function changeSourceLibrary(
         }
     ).catch((error) => {
         if (
+            !checkingReplacement &&
             selected?.apiUrl === change.apiUrl &&
             selected === sourceConnection()
         ) {
