@@ -24,17 +24,6 @@ import {
 /** Where a match sits on the clock, by the shows on the user's channels. */
 export type SportsTiming = 'now' | 'later' | 'past' | 'none';
 
-export interface SportsFilters {
-    sport: string;
-    query: string;
-    /** Keep only matches whose current or next showing is live. */
-    liveOnly: boolean;
-    /** A league key from the team dictionary; empty means every league. */
-    league?: string;
-    /** Keep only followed teams and leagues and pinned matches. */
-    mineOnly?: boolean;
-}
-
 export type { SportsFollows };
 export {
     NO_SPORTS_FOLLOWS,
