@@ -1190,10 +1190,10 @@
     },
     "libs/tv/ui/src/virtual-collection.tsx": {
         "complexity": {
-            "Arrow function": [29, 24]
+            "Arrow function": [24, 21]
         },
         "max-lines-per-function": {
-            "Function 'VirtualCollection'": [309]
+            "Function 'VirtualCollection'": [291]
         }
     },
     "libs/tv/util/src/detail-metadata.ts": {
