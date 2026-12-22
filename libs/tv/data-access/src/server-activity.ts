@@ -12,6 +12,12 @@ import { sameLibrarySource } from './library-sources';
 import type { ServerLibrary } from './library';
 
 export type ActivityEntry = ActivityListResponse['entries'][number];
+const MAX_ACTIVITY_ENTRIES = 10000;
+const ACTIVITY_PAGE_SIZE = 100;
+// Permit half-full server pages and one empty terminal page, but bound requests
+// independently of entry count.
+const MAX_ACTIVITY_PAGES =
+    2 * Math.ceil(MAX_ACTIVITY_ENTRIES / ACTIVITY_PAGE_SIZE) + 1;
 const integer = (value: unknown): value is number =>
     Number.isSafeInteger(value) && Number(value) >= 0;
 const timestamp = (value: unknown) =>
@@ -132,8 +138,11 @@ export async function readServerActivity(
     const cursors = new Set<string>();
     const addresses = new Set<string>();
     let cursor: string | undefined;
+    let pages = 0;
     do {
         check();
+        if (++pages > MAX_ACTIVITY_PAGES)
+            throw new Error('Activity page limit exceeded.');
         const page = (await client.activityPage(
             source.libraryId,
             scope,
@@ -143,8 +152,8 @@ export async function readServerActivity(
         check();
         if (
             !Array.isArray(page?.entries) ||
-            page.entries.length > 100 ||
-            entries.length + page.entries.length > 10000
+            page.entries.length > ACTIVITY_PAGE_SIZE ||
+            entries.length + page.entries.length > MAX_ACTIVITY_ENTRIES
         )
             throw new Error('Invalid activity list.');
         for (const raw of page.entries) {
@@ -158,6 +167,7 @@ export async function readServerActivity(
         cursor = page.cursor;
         if (cursor !== undefined) {
             if (
+                page.entries.length === 0 ||
                 typeof cursor !== 'string' ||
                 !cursor ||
                 cursor.length > 65536 ||

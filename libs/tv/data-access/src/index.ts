@@ -100,3 +100,4 @@ export * from './activity-projection';
 export * from './tv-activity-writer';
 export * from './tv-activity-position';
 export * from './tv-activity-store';
+export * from './activity-episode-identity';
