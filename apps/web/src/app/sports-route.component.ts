@@ -64,6 +64,7 @@ const BUSY_DELAY_MS = 150;
             [follows]="sports.follows()"
             [query]="query()"
             (queryCleared)="clearQuery()"
+            (filtersChanged)="setFilters($event)"
             (followsChanged)="sports.setFollows($event)"
             (dayChanged)="day.set($event)"
             (playlistChanged)="playlistId.set($event)"
@@ -101,6 +102,15 @@ export class SportsRouteComponent {
     readonly refreshing = signal(false);
     /** Ticks so "on now" and Watch follow the clock without a rescan. */
     readonly nowMs = signal(Date.now());
+    private readonly viewFilters = signal({
+        sport: '',
+        league: '',
+        liveOnly: false,
+        mineOnly: false,
+    });
+    private readonly serverFilterVersion = signal(0);
+    private serverFiltered = false;
+    private lastFilterKey = '';
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
@@ -159,22 +169,67 @@ export class SportsRouteComponent {
             this.request++;
         });
 
+        // Re-query the worker on filter changes when the day is truncated or
+        // the current answer was already narrowed by worker-side filters.
         effect(() => {
+            const filters = this.viewFilters();
+            const search = this.query().trim();
+            const follows = filters.mineOnly ? this.sports.follows() : null;
+            const key = JSON.stringify([filters, search, follows]);
+            if (key === this.lastFilterKey) return;
+            const initialized = this.lastFilterKey !== '';
+            this.lastFilterKey = key;
+            if (!initialized) return;
+            if (untracked(this.guide)?.truncated || this.serverFiltered) {
+                this.serverFilterVersion.update((count) => count + 1);
+            }
+        });
+
+        effect(() => {
+            const filters = untracked(this.viewFilters);
+            const search = untracked(this.query).trim();
+            const hasFilter =
+                !!filters.sport ||
+                !!filters.league ||
+                !!search ||
+                filters.liveOnly ||
+                filters.mineOnly;
             const query = {
                 ...this.window(),
                 playlistId: this.playlistId(),
                 selection: this.selection(),
                 m3uPlaylistIds: this.m3uIds(),
                 locale: this.language(),
+                ...(filters.sport ? { sport: filters.sport } : {}),
+                ...(filters.league ? { league: filters.league } : {}),
+                ...(search ? { query: search } : {}),
+                ...(filters.liveOnly ? { liveOnly: true } : {}),
+                ...(filters.mineOnly
+                    ? {
+                          mineOnly: true,
+                          follows: untracked(this.sports.follows),
+                      }
+                    : {}),
             };
             // Each of these changes what the worker may answer.
             this.sports.offsetMinutes();
             this.sports.lockVersion();
             this.sports.epgEnabled();
             this.sports.labEnabled();
+            this.serverFilterVersion();
             this.forced();
+            this.serverFiltered = hasFilter;
             untracked(() => void this.run(query, this.takeRefresh()));
         });
+    }
+
+    setFilters(filters: {
+        sport: string;
+        league: string;
+        liveOnly: boolean;
+        mineOnly: boolean;
+    }): void {
+        this.viewFilters.set(filters);
     }
 
     reload(refresh = false): void {

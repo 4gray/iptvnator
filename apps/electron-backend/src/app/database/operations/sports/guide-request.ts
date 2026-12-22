@@ -1,11 +1,14 @@
 import {
     SPORTS_GUIDE_MAX_SPAN_MS,
     type ElectronBridgeSportsGuideRequest,
+    type SportsFollows,
 } from '@iptvnator/shared/interfaces';
 
 const MAX_LOCKED_PLAYLISTS = 500;
 const MAX_LOCKED_GROUPS = 2000;
+const MAX_FOLLOWS = 200;
 const MAX_TEXT = 300;
+const MAX_OFFSET_MS = 48 * 60 * 60 * 1000;
 
 function lockedGroups(value: unknown): Record<string, string[]> | undefined {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
@@ -34,6 +37,34 @@ function localeOf(value: unknown): { locale?: string } {
         : {};
 }
 
+function boundedText(value: unknown, max: number): string | undefined {
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    return trimmed && trimmed.length <= max ? trimmed : undefined;
+}
+
+function boundedKeys(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return value
+        .filter(
+            (item): item is string =>
+                typeof item === 'string' &&
+                item.length > 0 &&
+                item.length <= MAX_TEXT
+        )
+        .slice(0, MAX_FOLLOWS);
+}
+
+function followsOf(value: unknown): SportsFollows | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+    const raw = value as Partial<Record<keyof SportsFollows, unknown>>;
+    return {
+        teams: boundedKeys(raw.teams),
+        leagues: boundedKeys(raw.leagues),
+        pins: boundedKeys(raw.pins),
+    };
+}
+
 /**
  * A sanitised request, or null when nothing can be asked. Runs in the main
  * process: the worker only ever sees bounded, typed values.
@@ -58,6 +89,18 @@ export function normalizeSportsGuideRequest(
             ? value.playlistId
             : '';
     const locked = lockedGroups(value?.lockedM3uGroups);
+    const sport = boundedText(value?.sport, 64);
+    const league = boundedText(value?.league, 200);
+    const query = boundedText(value?.query, MAX_TEXT);
+    const mineOnly = value?.mineOnly === true;
+    const follows = mineOnly ? followsOf(value?.follows) : undefined;
+    const rawOffset = Number(value?.displayOffsetMs);
+    const displayOffsetMs =
+        Number.isFinite(rawOffset) &&
+        rawOffset !== 0 &&
+        Math.abs(rawOffset) <= MAX_OFFSET_MS
+            ? rawOffset
+            : undefined;
     return {
         fromMs,
         toMs,
@@ -69,5 +112,12 @@ export function normalizeSportsGuideRequest(
         withholdCatalog: value?.withholdCatalog === true,
         refresh: value?.refresh === true,
         ...localeOf(value?.locale),
+        ...(sport ? { sport } : {}),
+        ...(league ? { league } : {}),
+        ...(query ? { query } : {}),
+        ...(value?.liveOnly === true ? { liveOnly: true } : {}),
+        ...(mineOnly ? { mineOnly: true } : {}),
+        ...(follows ? { follows } : {}),
+        ...(displayOffsetMs !== undefined ? { displayOffsetMs } : {}),
     };
 }

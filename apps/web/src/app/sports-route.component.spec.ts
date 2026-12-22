@@ -351,4 +351,56 @@ describe('SportsRouteComponent', () => {
             jest.useRealTimers();
         }
     });
+
+    it('re-queries the worker with active filters when the day is truncated', async () => {
+        const { fixture, load, params, settle } = setup({
+            status: 'ok',
+            guide: answer({
+                truncated: true,
+                facets: {
+                    scopedCount: 420,
+                    sports: [
+                        { sport: 'soccer', count: 410 },
+                        { sport: 'hockey', count: 10 },
+                    ],
+                    leagues: [],
+                },
+            }),
+        });
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+
+        load.mockResolvedValueOnce({
+            status: 'ok',
+            guide: answer({
+                truncated: false,
+                facets: {
+                    scopedCount: 420,
+                    sports: [
+                        { sport: 'soccer', count: 410 },
+                        { sport: 'hockey', count: 10 },
+                    ],
+                    leagues: [],
+                },
+            }),
+        });
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.sport.set('hockey');
+        await settle();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load.mock.calls[1][0]).toMatchObject({ sport: 'hockey' });
+
+        // Clearing the filter after a server-filtered load re-queries unfiltered.
+        load.mockResolvedValueOnce({
+            status: 'ok',
+            guide: answer({ truncated: true }),
+        });
+        view.sport.set('');
+        params.next(convertToParamMap({ q: 'nightstar' }));
+        await settle();
+        expect(load.mock.calls.at(-1)?.[0]).toMatchObject({
+            query: 'nightstar',
+        });
+        expect(load.mock.calls.at(-1)?.[0].sport).toBeUndefined();
+    });
 });
