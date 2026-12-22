@@ -1,3 +1,4 @@
+import { BrowsingSettings } from './browsing-settings';
 import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
@@ -164,6 +165,7 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                         </form>
                     ) : null}
                     <LibrarySharingSettings tv={tv} />
+                    <BrowsingSettings tv={tv} />
                 </>
             ) : null}
         </section>

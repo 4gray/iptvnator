@@ -47,13 +47,14 @@ export class ServerLibrary {
         signal: AbortSignal,
         init: RequestInit = {},
         publicRequest = false,
-        namedHistory = false
+        namedHistory = false,
+        timeout = 15000
     ) {
         const controller = new AbortController();
         const cancel = () => controller.abort();
         signal.addEventListener('abort', cancel);
         if (signal.aborted) cancel();
-        const timer = setTimeout(cancel, 15000);
+        const timer = setTimeout(cancel, timeout);
         try {
             const response = await fetch(`${this.url}/v1${path}`, {
                 ...init,
@@ -96,7 +97,7 @@ export class ServerLibrary {
         return (await this.inspect(signal)).instanceId;
     }
 
-    private async inspect(signal: AbortSignal) {
+    protected async inspect(signal: AbortSignal) {
         // Never send a saved token or write before verifying the public instance identity.
         const info = await this.request(
             '/instance',
@@ -127,7 +128,7 @@ export class ServerLibrary {
         };
     }
 
-    private requireProfileRequest(signal: AbortSignal) {
+    protected requireProfileRequest(signal: AbortSignal) {
         if (signal.aborted)
             throw new LibraryError('Profile request cancelled.');
         if (!this.expectedInstance)
@@ -152,11 +153,12 @@ export class ServerLibrary {
         return true;
     }
 
-    private async profileRequest(
+    protected async profileRequest(
         path: string,
         signal: AbortSignal,
         init: RequestInit = {},
-        namedHistory = false
+        namedHistory = false,
+        timeout = 15000
     ) {
         this.requireProfileRequest(signal);
         const result: unknown = await this.request(
@@ -171,7 +173,8 @@ export class ServerLibrary {
                 },
             },
             false,
-            namedHistory
+            namedHistory,
+            timeout
         );
         this.requireProfileRequest(signal);
         return result;
@@ -244,24 +247,21 @@ export class ServerLibrary {
             throw new LibraryError('Server profiles changed. Choose again.');
         return selected;
     }
-    async supportsActivity(signal: AbortSignal) {
+    protected async supportsCapability(
+        capability: string,
+        signal: AbortSignal
+    ) {
         this.requireProfileRequest(signal);
         const info = await this.inspect(signal);
         this.requireProfileRequest(signal);
-        return (
-            Array.isArray(info.capabilities) &&
-            info.capabilities.includes(ACTIVITY_SYNC_CAPABILITY)
-        );
+        const capabilities = info.capabilities;
+        return Array.isArray(capabilities) && capabilities.includes(capability);
     }
-
-    async supportsHistory(signal: AbortSignal) {
-        this.requireProfileRequest(signal);
-        const info = await this.inspect(signal);
-        this.requireProfileRequest(signal);
-        return (
-            Array.isArray(info.capabilities) &&
-            info.capabilities.includes(HISTORY_SYNC_CAPABILITY)
-        );
+    supportsActivity(signal: AbortSignal) {
+        return this.supportsCapability(ACTIVITY_SYNC_CAPABILITY, signal);
+    }
+    supportsHistory(signal: AbortSignal) {
+        return this.supportsCapability(HISTORY_SYNC_CAPABILITY, signal);
     }
     historyContext(sourceId: string, signal: AbortSignal) {
         return this.profileRequest(

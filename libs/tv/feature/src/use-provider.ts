@@ -2,7 +2,7 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogFingerprint,
-    createProvider,
+    createBrowsingProvider,
     describeError,
     exceedsSizeLimit,
     loggedProviderGateway,
@@ -60,6 +60,7 @@ export function useProvider(
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
     const pending = useRef<AbortController>();
+    const generation = useRef(0);
     const callbacks = useRef(options);
     callbacks.current = options;
     const active = data.sources.find((s) => s.id === data.activeId);
@@ -79,6 +80,15 @@ export function useProvider(
               active.userAgent,
               active.referrer,
               active.origin,
+              active.searchBrowsing,
+              ...(active.searchBrowsing === 'server'
+                  ? [
+                        active.libraryId,
+                        data.library?.url,
+                        data.library?.token,
+                        data.library?.instanceId,
+                    ]
+                  : []),
           ])
         : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
@@ -109,9 +119,10 @@ export function useProvider(
         const abort = new AbortController();
         pending.current = abort;
         const snapshot = { ...active };
-        const client = createProvider(
+        const client = createBrowsingProvider(
             snapshot,
             loggedProviderGateway(data),
+            data,
             (source) =>
                 callbacks.current.update((d) => ({
                     ...d,
@@ -143,6 +154,7 @@ export function useProvider(
                 if (!abort.signal.aborted) {
                     tvLog().info('source', `Connected in ${elapsed()}`);
                     callbacks.current.report('');
+                    generation.current++;
                     setResult({ ...attempt, status: 'ready' });
                 }
             })
@@ -198,7 +210,7 @@ export function useProvider(
             return true;
         },
         provider,
-        ready: status === 'ready' ? retry + 1 : 0,
+        ready: status === 'ready' ? generation.current : 0,
         providerFailed: status === 'failed',
         busy,
         connectionKey,

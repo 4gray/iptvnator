@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     describeError,
     exceedsSizeLimit,
+    ProviderUnavailableError,
     tvLog,
 } from '@iptvnator/tv/data-access';
 import {
@@ -159,10 +160,19 @@ export function useCatalog(
                 );
                 // Reconnecting cannot make a list fit under a size limit.
                 const tooLarge = exceedsSizeLimit(error);
-                const message = tooLarge ? SIZE_LIMIT_ADVICE : LOAD_FAILED;
+                const message = tooLarge
+                    ? SIZE_LIMIT_ADVICE
+                    : error instanceof ProviderUnavailableError
+                      ? error.message
+                      : LOAD_FAILED;
                 if (!append) {
                     refused.current = tooLarge;
-                    current.reportConnection(message, !tooLarge);
+                    current.reportConnection(
+                        message,
+                        !tooLarge &&
+                            (!(error instanceof ProviderUnavailableError) ||
+                                error.retryable)
+                    );
                 }
                 setState((s) => ({ ...s, busy: false, error: message }));
             }

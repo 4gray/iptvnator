@@ -147,7 +147,14 @@ export function mergeLibrary(
         }
         available.splice(available.indexOf(existing), 1);
         if (!existing.libraryId) originals[existing.id] = existing;
-        const next = { ...remote, id: existing.id };
+        const next = {
+            ...remote,
+            id: existing.id,
+            searchBrowsing:
+                existing.libraryId && sameAccount
+                    ? existing.searchBrowsing
+                    : undefined,
+        };
         // Preserve this TV's negotiated session only while connection inputs match.
         const config = (s: Source) =>
             JSON.stringify([

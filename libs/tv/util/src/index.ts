@@ -33,6 +33,7 @@ export interface Source {
     origin?: string;
     m3uItems?: Record<string, unknown>[];
     libraryId?: string;
+    searchBrowsing?: 'server' | 'tv';
 }
 export interface Media {
     id: string;

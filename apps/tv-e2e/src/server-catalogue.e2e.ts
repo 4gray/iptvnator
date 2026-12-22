@@ -1,0 +1,149 @@
+import { expect, test } from '@playwright/test';
+import { backend, chooseTv, fillTvField, nav, start, xtream } from './helpers';
+import { tvOrigins } from '../ports';
+
+test('linked Xtream server browsing pages actual indexed titles, cancels searches and rolls back to local browsing', async ({
+    page,
+    request,
+}, testInfo) => {
+    const server = tvOrigins.library;
+    const headers = { Authorization: 'Bearer tv-library-test' };
+    expect(
+        (await request.delete(server + '/v1/playlists', { headers })).ok()
+    ).toBeTruthy();
+    expect(
+        (
+            await request.put(server + '/v1/playlists/catalogue-source', {
+                headers,
+                data: {
+                    _id: 'catalogue-source',
+                    title: 'Synthetic large library',
+                    importDate: '',
+                    lastUsage: '',
+                    autoRefresh: false,
+                    count: 0,
+                    serverUrl: xtream,
+                    username: 'large',
+                    password: 'large',
+                },
+            })
+        ).ok()
+    ).toBeTruthy();
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    const settings = async () => {
+        await nav(page, 'Settings');
+        await page.getByRole('tab', { name: 'Library & sync' }).click();
+    };
+    await settings();
+    await fillTvField(page.getByLabel('Library server URL'), server);
+    await fillTvField(
+        page.getByLabel('Library access token (if required)'),
+        'tv-library-test'
+    );
+    await page
+        .getByRole('button', { name: 'Connect library', exact: true })
+        .click();
+    const pane = page
+        .locator('form')
+        .filter({
+            has: page.getByRole('heading', { name: 'Search and browsing' }),
+        });
+    await expect(
+        pane.getByRole('combobox', { name: 'Search and browsing' })
+    ).toHaveText('Use this TV');
+    // Wait for the actual authenticated capability check to complete.
+    await expect(
+        pane.getByText('Use my server requires a compatible Xtream source')
+    ).toHaveCount(0);
+    await chooseTv(page, 'Search and browsing', 'server');
+    await pane.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(pane.getByRole('status')).toHaveText('Saved.');
+    await pane.scrollIntoViewIfNeeded();
+    await page.screenshot({
+        path: testInfo.outputPath('server-browsing-setting.png'),
+    });
+
+    const catalogue: URL[] = [];
+    const localLists: URL[] = [];
+    page.on('request', (req) => {
+        const url = new URL(req.url());
+        if (url.pathname.endsWith('/catalog')) catalogue.push(url);
+        if (
+            url.pathname.endsWith('/xtream') &&
+            ['get_vod_streams', 'get_series', 'get_live_streams'].includes(
+                url.searchParams.get('action') ?? ''
+            )
+        )
+            localLists.push(url);
+    });
+    const response = page.waitForResponse(
+        (r) =>
+            r.url().includes('/catalog?') &&
+            r.url().includes('kind=movie') &&
+            r.ok()
+    );
+    await nav(page, 'Movies');
+    expect((await (await response).json()).items.length).toBe(40);
+    await expect(page.locator('.poster-card').first()).toBeVisible();
+    await page.locator('[data-virtual-index="39"]').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect
+        .poll(() => catalogue.some((u) => u.searchParams.get('page') === '1'))
+        .toBe(true);
+    expect(catalogue.every((u) => u.searchParams.get('limit') === '40')).toBe(
+        true
+    );
+    expect(localLists).toEqual([]);
+
+    let release!: () => void;
+    let issued!: () => void;
+    const held = new Promise<void>((r) => {
+        release = r;
+    });
+    const began = new Promise<void>((r) => {
+        issued = r;
+    });
+    await page.route('**/catalog?**', async (route) => {
+        if (
+            new URL(route.request().url()).searchParams.get('q') ===
+            'synthetic-held-query'
+        ) {
+            const response = await route.fetch();
+            issued();
+            await held;
+            await route.fulfill({ response }).catch(() => undefined);
+        } else await route.continue();
+    });
+    try {
+        const search = page.getByLabel('Search this source');
+        await fillTvField(search, 'synthetic-held-query');
+        await began;
+        await fillTvField(search, 'none-of-these-titles-exist');
+        await expect(page.locator('.poster-card')).toHaveCount(0);
+        await expect(
+            page.getByText('No titles in this category', { exact: false })
+        ).toBeVisible();
+        release();
+        await expect(page.locator('.poster-card')).toHaveCount(0);
+        await nav(page, 'Series');
+        await expect(page.locator('.poster-card').first()).toBeVisible();
+        expect(localLists).toEqual([]);
+    } finally {
+        release();
+    }
+    await settings();
+    await chooseTv(page, 'Search and browsing', 'tv');
+    await pane.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(pane.getByRole('status')).toHaveText('Saved.');
+    await nav(page, 'Movies');
+    await expect(page.locator('.poster-card').first()).toBeVisible();
+    await expect
+        .poll(() =>
+            localLists.some(
+                (u) => u.searchParams.get('action') === 'get_vod_streams'
+            )
+        )
+        .toBe(true);
+});
