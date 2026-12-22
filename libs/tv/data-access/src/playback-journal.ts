@@ -9,6 +9,26 @@ import { catalogFingerprint } from './catalog-cache';
 type Viewing = Pick<UserData, 'history' | 'positions'>;
 type Entry = { fingerprint: string; progress: Progress };
 const LIMIT = 512 * 1024;
+/** Measure serialized UTF-8 bytes without TextEncoder on older TV engines. */
+function utf8Length(value: string): number {
+    let bytes = 0;
+    for (let i = 0; i < value.length; i++) {
+        const unit = value.charCodeAt(i);
+        if (unit < 0x80) bytes++;
+        else if (unit < 0x800) bytes += 2;
+        else if (
+            unit >= 0xd800 &&
+            unit <= 0xdbff &&
+            value.charCodeAt(i + 1) >= 0xdc00 &&
+            value.charCodeAt(i + 1) <= 0xdfff
+        ) {
+            // A supplementary code point is represented by two UTF-16 units.
+            bytes += 4;
+            i++;
+        } else bytes += 3;
+    }
+    return bytes;
+}
 export const journalKey = (key: string) =>
     JSON.stringify(['playback-checkpoints', key]);
 export function checkpointFingerprint(source: Source) {
@@ -111,7 +131,7 @@ export function appendJournal(
         ),
         { fingerprint: checkpointFingerprint(source), progress },
     ];
-    if (JSON.stringify(next).length > LIMIT)
+    if (utf8Length(JSON.stringify(next)) > LIMIT)
         throw new Error('Playback checkpoint journal full.');
     return next;
 }
