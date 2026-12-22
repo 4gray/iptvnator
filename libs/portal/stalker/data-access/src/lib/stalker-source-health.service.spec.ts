@@ -79,6 +79,32 @@ describe('Stalker source health', () => {
         });
         expect(request).toHaveBeenCalledTimes(2);
     });
+    it.each([
+        ['a refused token', 'Authorization failed.', 'inactive', 'auth'],
+        ['an empty body', '', 'unavailable', 'auth'],
+        ['no portal data', { js: false }, 'unavailable', 'invalid'],
+    ])(
+        'stays not active when the catalog answers with %s',
+        async (_name, catalog, state, reason) => {
+            request
+                .mockResolvedValueOnce({ js: [] })
+                .mockResolvedValueOnce(catalog);
+
+            await expect(
+                service.check(simple, context())
+            ).resolves.toMatchObject({ state, reason });
+            expect(request).toHaveBeenCalledTimes(2);
+        }
+    );
+    it('does not ask the catalog about a disabled or expired account', async () => {
+        request
+            .mockResolvedValueOnce({ js: { status: 0 } })
+            .mockResolvedValueOnce({ js: { end_date: '2001-01-01' } });
+
+        expect((await service.check(simple, context())).state).toBe('inactive');
+        expect((await service.check(simple, context())).state).toBe('expired');
+        expect(request).toHaveBeenCalledTimes(2);
+    });
     it('does not replace explicit authentication failures with catalog success', async () => {
         request
             .mockResolvedValueOnce({ js: 'Authorization failed.' })

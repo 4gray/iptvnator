@@ -75,20 +75,7 @@ export function handleMagUserAgentRejection(
     };
 }
 
-// Four sequential probes and two retry delays must fit under the 10 s
-// external-playback launch timeout.
-const PROBE_TIMEOUT_MS = 2000;
-const PROBE_RETRY_DELAY_MS = 250;
-
-function isTransientProbeStatus(status: number): boolean {
-    return (
-        status === 0 ||
-        status === 408 ||
-        status === 425 ||
-        status === 429 ||
-        (status >= 500 && status < 600)
-    );
-}
+const PROBE_TIMEOUT_MS = 3000;
 
 async function probeStatus(
     url: string,
@@ -119,23 +106,6 @@ async function probeStatus(
     }
 }
 
-async function probeStatusWithTransientRetry(
-    url: string,
-    userAgent: string,
-    headers: Record<string, string>
-): Promise<number> {
-    const status = await probeStatus(url, userAgent, headers);
-    if (!isTransientProbeStatus(status)) {
-        return status;
-    }
-    if (status !== 0) {
-        await new Promise<void>((resolve) =>
-            setTimeout(resolve, PROBE_RETRY_DELAY_MS)
-        );
-    }
-    return probeStatus(url, userAgent, headers);
-}
-
 /** Whether a launch with this UA may wait for a pre-launch probe. */
 export function mayProbeStreamUserAgent(
     userAgent: string | undefined
@@ -147,10 +117,9 @@ export function mayProbeStreamUserAgent(
  * External players cannot be redirected mid-request, so their UA is chosen
  * before launch: an origin already known to refuse the QtEmbedded UA gets the
  * short form at once; otherwise one ranged probe checks for that 401 and a
- * second confirms the short UA is accepted. Transient probe failures get one
- * retry before the requested UA is used. Only QtEmbedded UAs are probed — the
- * same-host Stalker streams — so other players and providers see no extra
- * request.
+ * second confirms the short UA is accepted. Only QtEmbedded UAs are probed —
+ * the same-host Stalker streams — so other players and providers see no
+ * extra request.
  */
 export async function resolveExternalStreamUserAgent(
     url: string,
@@ -169,17 +138,15 @@ export async function resolveExternalStreamUserAgent(
     if (rejectingOrigins.has(origin)) {
         return MAG_STREAM_FALLBACK_USER_AGENT;
     }
-    if (
-        (await probeStatusWithTransientRetry(url, userAgent, headers)) !== 401
-    ) {
+    if ((await probeStatus(url, userAgent, headers)) !== 401) {
         return userAgent;
     }
-    const fallbackStatus = await probeStatusWithTransientRetry(
+    const fallbackStatus = await probeStatus(
         url,
         MAG_STREAM_FALLBACK_USER_AGENT,
         headers
     );
-    if (fallbackStatus === 401 || isTransientProbeStatus(fallbackStatus)) {
+    if (fallbackStatus === 0 || fallbackStatus === 401) {
         return userAgent;
     }
     rejectingOrigins.add(origin);

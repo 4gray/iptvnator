@@ -24,6 +24,8 @@ import {
 } from './stores/utils/stalker-request.utils';
 import { classifyStalkerProbeResponse } from './stalker-portal-discovery.utils';
 
+type StalkerAccountResponse = { js?: Record<string, unknown> };
+
 @Injectable({ providedIn: 'root' })
 export class StalkerSourceHealthService {
     private readonly data = inject(DataService);
@@ -39,77 +41,63 @@ export class StalkerSourceHealthService {
         // the inventory can still hold the pre-repair row.
         const playlist = this.portalRepair.applyOverride(source);
         const dataService = withSourceProbe(this.data, probe, signal);
-        const fullPortal = isFullStalkerPortalPlaylist(playlist);
-        let response: { js?: Record<string, unknown> };
-        if (fullPortal) {
-            // Authentication is shared with playback. UI cancellation must not
-            // abort or shorten its slot. Only this health consumer stops waiting.
-            const session = await waitForSession(
-                this.session.ensureToken(toStalkerSessionPlaylist(playlist)),
-                probe.deadlineAt
+        return isFullStalkerPortalPlaylist(playlist)
+            ? this.checkFullPortal(playlist, dataService, probe)
+            : this.checkSimplePortal(playlist, dataService);
+    }
+
+    private async checkFullPortal(
+        playlist: PlaylistMeta,
+        dataService: DataService,
+        probe: SourceProbeContext
+    ): Promise<SourceHealthResult> {
+        // Authentication is shared with playback. UI cancellation must not
+        // abort or shorten its slot. Only this health consumer stops waiting.
+        const session = await waitForSession(
+            this.session.ensureToken(toStalkerSessionPlaylist(playlist)),
+            probe.deadlineAt
+        );
+        if (Date.now() >= probe.deadlineAt)
+            return sourceHealthUnknown('timeout');
+        const response: StalkerAccountResponse = await new StalkerAuthApi(
+            dataService,
+            createLogger('SourceHealth')
+        ).getProfile(
+            playlist.portalUrl!,
+            playlist.macAddress!,
+            session.token!,
+            getStalkerPortalIdentityFromPlaylist(playlist),
+            ''
+        );
+        // Bare profile status is a protocol challenge, not account status.
+        if (!response.js?.['id'] && !response.js?.['account_info'])
+            return sourceHealthUnknown('auth');
+        return stalkerAccountHealth(response, true);
+    }
+
+    private async checkSimplePortal(
+        playlist: PlaylistMeta,
+        dataService: DataService
+    ): Promise<SourceHealthResult> {
+        let response: StalkerAccountResponse;
+        try {
+            response = await executeStalkerRequest(
+                { dataService, stalkerSession: this.session },
+                playlist,
+                {
+                    type: 'account_info',
+                    action: 'get_main_info',
+                    JsHttpRequest: '1-xml',
+                }
             );
-            if (Date.now() >= probe.deadlineAt)
-                return sourceHealthUnknown('timeout');
-            response = await new StalkerAuthApi(
-                dataService,
-                createLogger('SourceHealth')
-            ).getProfile(
-                playlist.portalUrl!,
-                playlist.macAddress!,
-                session.token!,
-                getStalkerPortalIdentityFromPlaylist(playlist),
-                ''
-            );
-            // Bare profile status is a protocol challenge, not account status.
-            if (!response.js?.['id'] && !response.js?.['account_info'])
-                return sourceHealthUnknown('auth');
-        } else {
-            try {
-                response = await executeStalkerRequest(
-                    { dataService, stalkerSession: this.session },
-                    playlist,
-                    {
-                        type: 'account_info',
-                        action: 'get_main_info',
-                        JsHttpRequest: '1-xml',
-                    }
-                );
-            } catch (error) {
-                const failure = sourceHealthError(error);
-                if (failure.state === 'inactive') return failure;
-                if (failure.reason !== 'http') throw error;
-                return this.checkCatalogReachability(playlist, dataService);
-            }
+        } catch (error) {
+            const failure = sourceHealthError(error);
+            if (failure.state === 'inactive') return failure;
+            if (failure.reason !== 'http') throw error;
+            return this.checkCatalogReachability(playlist, dataService);
         }
-        if (isStalkerAuthFailureResponse(response))
-            return { ...sourceHealthUnknown('auth'), state: 'inactive' };
-        if (!response?.js || typeof response.js !== 'object')
-            return fullPortal
-                ? sourceHealthUnknown('invalid')
-                : this.checkCatalogReachability(playlist, dataService);
-        const nested = response.js['account_info'];
-        const info =
-            nested && typeof nested === 'object'
-                ? (nested as Record<string, unknown>)
-                : fullPortal
-                  ? {}
-                  : response.js;
-        const expiry = parseStalkerDate(
-            (info['expire_date'] ??
-                info['end_date'] ??
-                info['expire_billing_date']) as string | number | undefined
-        );
-        const status = info['status'];
-        const health = accountHealth(
-            status === 0 || status === '0'
-                ? 'disabled'
-                : status === 1 || status === '1'
-                  ? 'active'
-                  : status,
-            expiry,
-            Object.keys(info).length > 0 || Boolean(response.js['id'])
-        );
-        return !fullPortal && health.state === 'unavailable'
+        const health = stalkerAccountHealth(response, false);
+        return health.state === 'unavailable'
             ? this.checkCatalogReachability(playlist, dataService)
             : health;
     }
@@ -138,6 +126,38 @@ export class StalkerSourceHealthService {
                 return sourceHealthUnknown('invalid');
         }
     }
+}
+
+function stalkerAccountHealth(
+    response: StalkerAccountResponse,
+    fullPortal: boolean
+): SourceHealthResult {
+    if (isStalkerAuthFailureResponse(response))
+        return { ...sourceHealthUnknown('auth'), state: 'inactive' };
+    if (!response?.js || typeof response.js !== 'object')
+        return sourceHealthUnknown('invalid');
+    const nested = response.js['account_info'];
+    const info =
+        nested && typeof nested === 'object'
+            ? (nested as Record<string, unknown>)
+            : fullPortal
+              ? {}
+              : response.js;
+    const expiry = parseStalkerDate(
+        (info['expire_date'] ??
+            info['end_date'] ??
+            info['expire_billing_date']) as string | number | undefined
+    );
+    const status = info['status'];
+    return accountHealth(
+        status === 0 || status === '0'
+            ? 'disabled'
+            : status === 1 || status === '1'
+              ? 'active'
+              : status,
+        expiry,
+        Object.keys(info).length > 0 || Boolean(response.js['id'])
+    );
 }
 
 async function waitForSession<T>(
