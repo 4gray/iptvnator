@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import {
     createBrowsingProvider,
+    disconnectLibrary,
     type ProviderGateway,
 } from '@iptvnator/tv/data-access';
-import { identity, type Source } from '@iptvnator/tv/util';
+import { identity, initialData, type Source } from '@iptvnator/tv/util';
 
 const source: Source = {
     id: 'synthetic-tv-source',
@@ -33,6 +34,8 @@ const fixture = (t: TestContext) => {
     let capability = true,
         account = source.password,
         instance = library.instanceId;
+    let tag = 1;
+    const etag = () => '"generation-' + tag + '"';
     let revision = 1,
         fail = false;
     globalThis.fetch = async (input, init) => {
@@ -52,15 +55,19 @@ const fixture = (t: TestContext) => {
                 capabilities: capability ? ['xtream-catalogue-v1'] : [],
             });
         if (url.pathname.endsWith('/playlists/stored-source'))
-            return Response.json({
-                _id: 'stored-source',
-                title: source.name,
-                serverUrl: source.url,
-                username: source.username,
-                password: account,
-            });
+            return Response.json(
+                {
+                    _id: 'stored-source',
+                    title: source.name,
+                    serverUrl: source.url,
+                    username: source.username,
+                    password: account,
+                },
+                { headers: { ETag: etag() } }
+            );
         if (fail) return new Response(null, { status: 503 });
         assert.ok(url.pathname.endsWith('/playlists/stored-source/catalog'));
+        assert.equal(new Headers(init?.headers).get('if-match'), etag());
         const page = Number(url.searchParams.get('page'));
         const kind = url.searchParams.get('kind');
         return Response.json({
@@ -74,6 +81,7 @@ const fixture = (t: TestContext) => {
             page,
             limit: 40,
             revision,
+            sourceEtag: etag(),
             categories: [{ id: '7', name: 'Synthetic category' }],
         });
     };
@@ -87,6 +95,7 @@ const fixture = (t: TestContext) => {
         },
         setAccount: (value: string) => {
             account = value;
+            tag++;
         },
         setInstance: (value: string) => {
             instance = value;
@@ -303,6 +312,82 @@ test('cancelled catalogue page cannot update the revision or replace a newer que
         );
     } finally {
         release();
+        provider.dispose();
+    }
+});
+
+test('explicit library disconnect retains an Xtream account and restores local catalogue browsing', async () => {
+    const data = {
+        ...initialData(),
+        sources: [source],
+        activeId: source.id,
+        library,
+    };
+    const detached = disconnectLibrary(data);
+    assert.equal(detached.library, undefined);
+    assert.equal(detached.sources[0].libraryId, undefined);
+    assert.equal(detached.sources[0].id, source.id);
+    assert.equal(detached.sources[0].searchBrowsing, 'tv');
+    const actions: string[] = [];
+    const signal = new AbortController().signal;
+    for (const local of [
+        detached.sources[0],
+        { ...detached.sources[0], searchBrowsing: 'server' as const },
+    ]) {
+        const provider = createBrowsingProvider(
+            local,
+            gateway(actions),
+            {},
+            async () => undefined
+        );
+        try {
+            const page = await provider.catalog('movie', '', 0, '', signal);
+            assert.equal(page.items[0].title, 'Synthetic local');
+        } finally {
+            provider.dispose();
+        }
+    }
+    assert.ok(actions.includes('get_vod_streams'));
+    const stillLinked = createBrowsingProvider(
+        source,
+        gateway([]),
+        {},
+        async () => undefined
+    );
+    try {
+        await assert.rejects(
+            stillLinked.catalog('movie', '', 0, '', signal),
+            /Server browsing/
+        );
+    } finally {
+        stillLinked.dispose();
+    }
+});
+
+test('an A-to-B-to-A stored source change invalidates the page even when the account fields match again', async (t) => {
+    const f = fixture(t);
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+        const response = await original(input, init);
+        if (new URL(String(input)).pathname.endsWith('/catalog')) {
+            f.setAccount('temporary-account');
+            f.setAccount(source.password);
+        }
+        return response;
+    };
+    const provider = createBrowsingProvider(
+        source,
+        gateway([]),
+        { library },
+        async () => undefined
+    );
+    try {
+        await assert.rejects(
+            provider.catalog('movie', '', 0, '', new AbortController().signal),
+            /Server browsing/
+        );
+        assert.equal(provider.revision?.('movie'), 0);
+    } finally {
         provider.dispose();
     }
 });

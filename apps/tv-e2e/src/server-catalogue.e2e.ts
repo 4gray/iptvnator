@@ -45,11 +45,9 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     await page
         .getByRole('button', { name: 'Connect library', exact: true })
         .click();
-    const pane = page
-        .locator('form')
-        .filter({
-            has: page.getByRole('heading', { name: 'Search and browsing' }),
-        });
+    const pane = page.locator('form').filter({
+        has: page.getByRole('heading', { name: 'Search and browsing' }),
+    });
     await expect(
         pane.getByRole('combobox', { name: 'Search and browsing' })
     ).toHaveText('Use this TV');
@@ -78,6 +76,37 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
         )
             localLists.push(url);
     });
+    // All three indexes are cold here. The authenticated backend allows only
+    // two simultaneous builds, so Home must queue the third kind.
+    let active = 0;
+    let peak = 0;
+    const homeRoute = '**/catalog?**';
+    await page.route(homeRoute, async (route) => {
+        peak = Math.max(peak, ++active);
+        try {
+            const result = await route.fetch();
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            await route.fulfill({ response: result });
+        } finally {
+            active--;
+        }
+    });
+    const cold = ['movie', 'series', 'live'].map((kind) =>
+        page.waitForResponse(
+            (r) =>
+                r.url().includes('/catalog?') &&
+                new URL(r.url()).searchParams.get('kind') === kind
+        )
+    );
+    await nav(page, 'Home');
+    for (const result of await Promise.all(cold)) {
+        expect(result.ok()).toBe(true);
+        expect((await result.json()).items).toHaveLength(40);
+    }
+    expect(peak).toBe(2);
+    expect(localLists).toEqual([]);
+    await page.unroute(homeRoute);
+
     const response = page.waitForResponse(
         (r) =>
             r.url().includes('/catalog?') &&
@@ -146,4 +175,16 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
             )
         )
         .toBe(true);
+    await settings();
+    await chooseTv(page, 'Search and browsing', 'server');
+    await pane.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(pane.getByRole('status')).toHaveText('Saved.');
+    await page.getByRole('button', { name: 'Disconnect library' }).click();
+    await expect(
+        page.getByText('Disconnected. Sources remain on this TV.')
+    ).toBeVisible();
+    const beforeDetach = catalogue.length;
+    await nav(page, 'Movies');
+    await expect(page.locator('.poster-card').first()).toBeVisible();
+    expect(catalogue.length).toBe(beforeDetach);
 });

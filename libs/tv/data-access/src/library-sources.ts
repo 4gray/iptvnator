@@ -210,9 +210,14 @@ export function disconnectLibrary(data: UserData): UserData {
         favoritesConsent: '',
         sources: data.sources.map((s) => {
             const original = data.library?.originals[s.id];
-            if (original) return original;
+            if (original)
+                return original.searchBrowsing === 'server'
+                    ? { ...original, searchBrowsing: 'tv' }
+                    : original;
             const { libraryId: _link, ...local } = s;
-            return local;
+            return local.searchBrowsing === 'server'
+                ? { ...local, searchBrowsing: 'tv' }
+                : local;
         }),
     };
 }

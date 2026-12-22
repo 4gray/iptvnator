@@ -75,7 +75,11 @@ export function createBrowsingProvider(
     data: Pick<UserData, 'library'>,
     save: (s: Source) => Promise<void>
 ): ProviderClient {
-    if (source.searchBrowsing !== 'server' || source.provider !== 'xtream')
+    if (
+        source.searchBrowsing !== 'server' ||
+        source.provider !== 'xtream' ||
+        !source.libraryId
+    )
         return createProvider(source, transport, save);
     const cache = defaultCatalogCache();
     cache?.resident.retain(new Map());

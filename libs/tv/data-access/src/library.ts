@@ -4,7 +4,10 @@ import type {
 } from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import type {
+    Playlist,
+    ServerInstanceInfo,
+} from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PROFILE_ID,
     DEFAULT_PERSONAL_SCOPE,
@@ -26,13 +29,16 @@ import {
     sourceDocument,
 } from './library-sources';
 
+type LibraryInit = RequestInit & {
+    readEtag?: (v: string | null) => void;
+};
 export class LibraryError extends Error {}
 export class ServerLibrary {
     readonly url: string;
     constructor(
         url: string,
         private token: string,
-        private expectedInstance = ''
+        protected expectedInstance = ''
     ) {
         try {
             this.url = backendUrl(url);
@@ -45,7 +51,7 @@ export class ServerLibrary {
     private async request(
         path: string,
         signal: AbortSignal,
-        init: RequestInit = {},
+        init: LibraryInit = {},
         publicRequest = false,
         namedHistory = false,
         timeout = 15000
@@ -78,6 +84,7 @@ export class ServerLibrary {
                           : 'The server library request failed. Your saved library is unchanged.'
                 );
             }
+            init.readEtag?.(response.headers.get('etag'));
             return await response.json();
         } catch (error) {
             if (
@@ -121,11 +128,7 @@ export class ServerLibrary {
                 'The server library has changed. Connect again to confirm the new library.'
             );
         this.expectedInstance = info.instanceId;
-        return info as {
-            instanceId: string;
-            auth: 'none' | 'token';
-            capabilities?: unknown;
-        };
+        return info as ServerInstanceInfo & { instanceId: string };
     }
 
     protected requireProfileRequest(signal: AbortSignal) {
@@ -156,7 +159,7 @@ export class ServerLibrary {
     protected async profileRequest(
         path: string,
         signal: AbortSignal,
-        init: RequestInit = {},
+        init: LibraryInit = {},
         namedHistory = false,
         timeout = 15000
     ) {
@@ -247,10 +250,7 @@ export class ServerLibrary {
             throw new LibraryError('Server profiles changed. Choose again.');
         return selected;
     }
-    protected async supportsCapability(
-        capability: string,
-        signal: AbortSignal
-    ) {
+    protected async supports(capability: string, signal: AbortSignal) {
         this.requireProfileRequest(signal);
         const info = await this.inspect(signal);
         this.requireProfileRequest(signal);
@@ -258,10 +258,10 @@ export class ServerLibrary {
         return Array.isArray(capabilities) && capabilities.includes(capability);
     }
     supportsActivity(signal: AbortSignal) {
-        return this.supportsCapability(ACTIVITY_SYNC_CAPABILITY, signal);
+        return this.supports(ACTIVITY_SYNC_CAPABILITY, signal);
     }
     supportsHistory(signal: AbortSignal) {
-        return this.supportsCapability(HISTORY_SYNC_CAPABILITY, signal);
+        return this.supports(HISTORY_SYNC_CAPABILITY, signal);
     }
     historyContext(sourceId: string, signal: AbortSignal) {
         return this.profileRequest(

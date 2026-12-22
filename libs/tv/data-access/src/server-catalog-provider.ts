@@ -34,7 +34,7 @@ export async function verifyCatalogueSource(
         !(await library.supportsCatalogue(signal))
     )
         throw unavailable();
-    await verifyAccount(library, source, signal);
+    return verifyAccount(library, source, signal);
 }
 
 async function verifyAccount(
@@ -42,7 +42,10 @@ async function verifyAccount(
     source: Source,
     signal: AbortSignal
 ) {
-    const remote = await library.activitySource(source.libraryId!, signal);
+    const { source: remote, etag } = await library.catalogueSource(
+        source.libraryId!,
+        signal
+    );
     if (
         signal.aborted ||
         remote.libraryId !== source.libraryId ||
@@ -53,6 +56,7 @@ async function verifyAccount(
         source.origin !== remote.origin
     )
         throw unavailable();
+    return etag;
 }
 
 function validPage(
@@ -127,6 +131,7 @@ function validPage(
 /** Bounded server pages only. Details, playback and EPG stay on the original provider. */
 export class ServerCatalogProvider implements ProviderClient {
     readonly capabilities;
+    readonly serverBrowsing = true as const;
     private revisions = new Map<Kind, number>();
     constructor(
         private source: Source,
@@ -160,7 +165,11 @@ export class ServerCatalogProvider implements ProviderClient {
             );
         try {
             if (!this.library) throw unavailable();
-            await verifyCatalogueSource(this.library, this.source, signal);
+            const etag = await verifyCatalogueSource(
+                this.library,
+                this.source,
+                signal
+            );
             const result = await this.library.catalogue(
                 this.source.libraryId!,
                 {
@@ -172,11 +181,22 @@ export class ServerCatalogProvider implements ProviderClient {
                     limit: XTREAM_CATALOGUE_PAGE_SIZE,
                     refresh: false,
                 },
+                etag,
                 signal
             );
             // A stored source may change while the server index is being built.
-            await verifyAccount(this.library, this.source, signal);
-            if (signal.aborted || !validPage(result, kind, page))
+            const currentEtag = await verifyAccount(
+                this.library,
+                this.source,
+                signal
+            );
+            if (
+                signal.aborted ||
+                currentEtag !== etag ||
+                !validPage(result, kind, page) ||
+                (result as XtreamCataloguePage & { sourceEtag?: string })
+                    .sourceEtag !== etag
+            )
                 throw unavailable();
             if (result.stale)
                 throw new ProviderUnavailableError(
