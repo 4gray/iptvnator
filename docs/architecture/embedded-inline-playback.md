@@ -1132,8 +1132,10 @@ keeps its previous behavior. A delivery host that sends no CORS header of its
 own can still fail on later ranges, and then the diagnostic appears.
 
 **Start over** in the player header restarts a movie or episode from zero, also
-from the error screen. Web engines are remounted with a zero resume point;
-Embedded MPV seeks.
+from the error screen. Web engines are remounted with a zero resume point.
+Embedded MPV seeks, or reloads from zero when it has failed, ended, is loading or is
+reconnecting. Later position reports carry `restarted`, so the progress writers
+save them although they are below the playback's original `startTime`.
 
 ## Recovery Session Lifecycle And Privacy
 

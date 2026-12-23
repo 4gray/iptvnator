@@ -295,12 +295,12 @@ export class WebPlayerRecoveryController {
 
     /** Plays the current movie or episode again from its first second. */
     startOver(retryWeb: () => void): void {
+        this.deps.recoverySession.startOver();
         const embedded = this.deps.embeddedPlayer();
         if (embedded) {
             embedded.startOver();
             return;
         }
-        this.deps.recoverySession.startOver();
         retryWeb();
     }
 

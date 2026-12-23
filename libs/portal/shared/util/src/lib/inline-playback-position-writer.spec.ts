@@ -27,6 +27,21 @@ function setup(initial: ResolvedPortalPlayback | null = playbackWithInfo()) {
 }
 
 describe('createInlinePlaybackPositionWriter', () => {
+    it('saves from zero after Start over although the playback had a resume point', () => {
+        const { writer, save } = setup({
+            ...playbackWithInfo(),
+            startTime: 600,
+        });
+        writer.handleTimeUpdate({ currentTime: 20, duration: 5000 });
+        expect(save).not.toHaveBeenCalled();
+        writer.handleTimeUpdate({
+            currentTime: 20,
+            duration: 5000,
+            restarted: true,
+        });
+        expect(save).toHaveBeenCalledTimes(1);
+    });
+
     it('does not publish an unavailable asynchronous checkpoint and handles its refusal', async () => {
         const { writer, save, onSaved } = setup();
         const refused = Promise.reject(

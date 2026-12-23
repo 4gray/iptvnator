@@ -247,6 +247,54 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         }
     });
 
+    it('starts over by seeking while playing and by reloading from zero after a failure', () => {
+        const { fixture, component, controller } = render();
+        const startSession = vi
+            .spyOn(controller, 'startSession')
+            .mockReturnValue(vi.fn());
+        const seekTo = vi.spyOn(controller, 'seekTo').mockResolvedValue();
+        const electronDescriptor = Object.getOwnPropertyDescriptor(
+            window,
+            'electron'
+        );
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { createEmbeddedMpvSession: vi.fn() },
+        });
+        const startTimes = () =>
+            startSession.mock.calls.map(([, playback]) => playback.startTime);
+        try {
+            fixture.componentRef.setInput('playback', {
+                ...PLAYBACK,
+                startTime: 600,
+            });
+            fixture.detectChanges();
+            expect(startTimes()).toEqual([600]);
+
+            component.startOver();
+            fixture.detectChanges();
+            expect(seekTo).toHaveBeenCalledExactlyOnceWith(0);
+            expect(startTimes()).toEqual([600]);
+
+            controller.session.set({ ...READY_SESSION, status: 'error' });
+            component.startOver();
+            fixture.detectChanges();
+            expect(seekTo).toHaveBeenCalledTimes(1);
+            expect(startTimes()).toEqual([600, 0]);
+
+            // The next video keeps its own resume point.
+            fixture.componentRef.setInput('playback', {
+                ...PLAYBACK,
+                streamUrl: 'https://example.test/next.mp4',
+                startTime: 300,
+            });
+            fixture.detectChanges();
+            expect(startTimes()).toEqual([600, 0, 300]);
+        } finally {
+            restoreProperty(window, 'electron', electronDescriptor);
+        }
+    });
+
     it('starts VOD with subtitles off when Show captions is off, on when it is on (#2576)', () => {
         const { fixture, controller } = render();
         const startSession = vi

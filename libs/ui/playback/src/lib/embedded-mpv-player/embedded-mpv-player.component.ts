@@ -448,6 +448,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
     private mutedVolume = 0;
     private recordingMessageTimer: number | null = null;
+    /** The playback the viewer restarted from zero; reloads keep it there. */
+    private startedOver: ResolvedPortalPlayback | null = null;
     private lastEndedSessionId: string | null = null;
     private readonly recordingTick = signal(Date.now());
     private readonly recordingMessage = signal<string | null>(null);
@@ -618,7 +620,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.setRecordingMessage(null);
             const teardown = this.controller.startSession(
                 viewport.nativeElement,
-                playback,
+                this.withStartOver(playback),
                 untracked(() => this.initialVolumeOverride() ?? this.volume()),
                 untracked(this.initialSubtitlesOff)
             );
@@ -804,7 +806,24 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
     startOver(): void {
         this.legacyInteractions.revealControls();
-        void this.controller.seekTo(0);
+        // A later Retry of this playback must not return to the resume point.
+        this.startedOver = this.playback();
+        const status = this.session()?.status;
+        const seekable = status === 'playing' || status === 'paused';
+        if (seekable && !this.isReconnecting()) {
+            void this.controller.seekTo(0);
+        } else {
+            // Failed or loading: nothing to seek. Ended: a seek stays paused.
+            this.retry();
+        }
+    }
+
+    private withStartOver(
+        playback: ResolvedPortalPlayback
+    ): ResolvedPortalPlayback {
+        return this.startedOver === playback
+            ? { ...playback, startTime: 0 }
+            : playback;
     }
 
     /** Legacy dock only; the shared controls call the adapter themselves. */

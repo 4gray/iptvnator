@@ -64,8 +64,9 @@ export class WebPlayerPlaybackEvents {
         ) {
             return;
         }
-        if (!isLive && !activity.record(playback(), update)) return;
-        this.deps.timeUpdate.emit(update);
+        const report = recoverySession.withRestart(update);
+        if (!isLive && !activity.record(playback(), report)) return;
+        this.deps.timeUpdate.emit(report);
     };
 
     readonly webEnded = (
