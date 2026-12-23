@@ -82,4 +82,13 @@ describe('buildRecommendationItems with Stalker rows', () => {
             '43',
         ]);
     });
+
+    it('keeps one portal id of two sections apart', () => {
+        const items = buildRecommendationItems(
+            [candidate(1, 'Heat'), candidate(2, 'Ronin')],
+            [stalker('42', 'Heat'), stalker('42', 'Ronin', 'series')],
+            10
+        );
+        expect(items).toHaveLength(2);
+    });
 });
