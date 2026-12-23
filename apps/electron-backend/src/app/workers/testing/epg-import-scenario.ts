@@ -246,7 +246,14 @@ export async function runEpgImportScenario(
               <programme channel="shared" start="2099-01-04T15:00:00.002Z" stop="2099-01-04T15:01:00Z"><title>After Fractional Point</title></programme>
               </tv>`
               : `<tv>${channels}${programmes}${ending}`;
-    const gzip = gzipSync(xml);
+    // zlib can reject the final chunk before emitting any of its bytes.
+    // Keep a full programme batch ahead of the damaged trailer in the
+    // multi-batch case, without changing the records or the DB snapshot.
+    const gzip = gzipSync(
+        scenario === 'gzip-corrupt' && programmeCount >= 1000
+            ? xml + ' '.repeat(128 * 1024)
+            : xml
+    );
     if (scenario === 'gzip-corrupt') gzip[gzip.length - 8] ^= 0xff;
     pausedFeed = xml;
     writeFileSync(
