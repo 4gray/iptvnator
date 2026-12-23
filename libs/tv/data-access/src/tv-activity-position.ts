@@ -25,6 +25,10 @@ function seriesId(item: Media, source: Source): string | undefined {
         /* incomplete parent identity remains local-only */
     }
 }
+function validEpisodeNumber(value: number | undefined) {
+    return Number.isSafeInteger(value) && (value ?? -1) >= 0;
+}
+
 /** Display labels are hints; never guess an episode's canonical parent or ID. */
 export function tvActivityPosition(
     source: Source,
@@ -63,10 +67,8 @@ export function tvActivityPosition(
     if (
         !parent ||
         seriesXtreamId === undefined ||
-        !Number.isSafeInteger(item.season) ||
-        !Number.isSafeInteger(item.episode) ||
-        (item.season ?? -1) < 0 ||
-        (item.episode ?? -1) < 0
+        !validEpisodeNumber(item.season) ||
+        !validEpisodeNumber(item.episode)
     )
         return;
     return {

@@ -50,14 +50,20 @@ Many contracts exceed 100 KB: list a document's headings first
 
 ## Validation and completion
 
-- Before finishing, assess affected projects and test impact. Bug fixes normally
-  include regression coverage that fails before the fix and passes afterwards.
-- Update stale tests, fixtures and E2E flows when behavior changes. Run targeted
-  unit checks and affected E2E for routing, persistence, playback and user flows.
+- Run the smallest checks that cover what you changed, once per change. Run the
+  full `pnpm run pr:check` once, on the final candidate before pushing a pull
+  request. Do not re-run passing checks, benchmark or compare builds unless asked
+  or the task is about performance. Migrations, playback engines, and bugs that
+  are hard to reproduce deserve as much checking as they need.
+- Do what was asked. List other problems you notice at the end of the report and
+  leave them alone.
+- Bug fixes normally include regression coverage that fails before the fix and
+  passes afterwards. Update stale tests, fixtures and E2E flows when behavior
+  changes; routing, persistence, playback and user flows need their affected E2E.
 - Electron-only IPC, database, packaging, players and filesystem changes need
   Electron E2E where available, otherwise CDP/manual validation with a reason.
-- Report checks and results, any skipped checks with reasons, documentation
-  changes, and whether a release note was added or why it was unnecessary.
+- Report the checks you ran with their results, skipped checks with reasons, and
+  whether documentation and a release note were needed.
 - Every user-visible change needs a note under `.changes/`; follow the
   [release-note format](.changes/README.md) and the repository release-notes skill.
   Docs, tests, CI and behavior-preserving refactors do not need a note. Apply
@@ -65,22 +71,17 @@ Many contracts exceed 100 KB: list a document's headings first
 - A PR with a visible UI change attaches at least one screenshot: English UI
   and only synthetic data from the local mock servers, never real sources. See
   [screenshots in pull requests](docs/development/agent-workflow.md#screenshots-in-pull-requests).
-- Validate notes with `pnpm run release:notes:validate`. Release publication has
-  separate ordered gates; follow the release-cut skill and release contract.
-- PR review and repair stay within the requested behavior. Findings must show
-  an introduced regression or unmet acceptance check; unrelated existing bugs are
-  follow-ups. Read [review scope](docs/development/agent-workflow.md#review-scope)
-  before reviewing or fixing findings, and track cumulative diff growth and rounds.
-- Use targeted checks during repair rounds and the full `pr:check` on the final
-  candidate before pushing or opening a PR; follow the
-  [local review gate](docs/development/agent-workflow.md#local-review-before-a-pull-request).
-  Re-review fixes within scope; a green unchanged candidate needs no fresh audit.
-- Serialize heavy local commands across chats with `pnpm run check:local --`;
-  `pr:check` already acquires that slot. Follow the
-  [local resource budget](docs/development/agent-workflow.md#local-resource-budget)
-  and [integration checkpoints](docs/development/agent-workflow.md#integration-checkpoints).
-- Keep a compact [task status and handoff](docs/development/agent-workflow.md#task-status-and-handoff)
-  with dependencies, tested SHAs and next action; update on meaningful transitions.
+- Judge review findings yourself, whichever bot or person wrote them: fix
+  confirmed defects the change introduced, decline the rest with a short reason,
+  and stop after two rounds. Read [review scope](docs/development/agent-workflow.md#review-scope)
+  before reviewing or fixing findings, and the
+  [local review gate](docs/development/agent-workflow.md#local-review-before-a-pull-request)
+  before opening a PR.
+- Several chats can share one machine. Run heavy local commands through
+  `pnpm run check:local --` so they do not compete; `pr:check` already takes
+  that slot ([local resource budget](docs/development/agent-workflow.md#local-resource-budget)).
+  When another branch touches the same contract, see
+  [integration checkpoints](docs/development/agent-workflow.md#integration-checkpoints).
 
 ## Performance threads
 
@@ -113,17 +114,15 @@ Many contracts exceed 100 KB: list a document's headings first
 - Add to this file only repository-wide rules and navigation. Implementation
   details, incident history and multi-step procedures belong in linked docs.
   Do not duplicate subsystem contracts here.
-- `AGENTS.md` is the single source of common rules for all agents, including
-  Claude Code. Limit: 200 lines / 16 KiB. Do not raise loading limits to fit
-  more prose. Claude Code setup is in the
-  [agent workflow](docs/development/agent-workflow.md#claude-code).
+- `AGENTS.md` is the single source of common rules for all agents. Limit: 200
+  lines / 16 KiB. Each `CLAUDE.md` only imports the `AGENTS.md` next to it, so
+  that Claude Code cloud sessions load it; put no rules there. See
+  [Claude Code](docs/development/agent-workflow.md#claude-code).
 - Read the [context map](docs/maintenance/agent-context-map.md) when ownership
   is unclear. Read each affected domain for cross-domain tasks, not the whole map's documents.
 - Preserve exceptions and rationale when moving knowledge. Correct stale facts
   against code; do not silently discard a contract. Maintenance details are in
   the [agent workflow](docs/development/agent-workflow.md).
-- Never run whole-file `prettier --write` on AGENTS.md or `docs/**`.
-  Edit only intended lines; upstream Markdown is not uniformly Prettier-clean.
 - After changing guidance, run `pnpm run agents:validate`; after editing a
   repository skill or a literal path it documents, run `pnpm run skills:validate`.
   Keep Claude skill symlinks pointing to the canonical `.agents/skills/` sources.

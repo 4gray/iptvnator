@@ -19,7 +19,7 @@ const choice = {
 };
 
 beforeEach(() => localStorage.clear());
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 it('persists a choice across service recreation and scopes it by source, provider, type and item', async () => {
     const matches = new TmdbMatchService();
@@ -55,9 +55,9 @@ it('persists provider-only and removes only this choice when automatic matching 
 it('refreshes only current registrations for the changed identity after its choice commits', async () => {
     const matches = new TmdbMatchService();
     const owner = {};
-    const retired = jest.fn();
-    const other = jest.fn();
-    const refresh = jest.fn(async () => {
+    const retired = vi.fn();
+    const other = vi.fn();
+    const refresh = vi.fn(async () => {
         expect(matches.read(identity)).toEqual(choice);
     });
     matches.register(owner, identity, retired);
@@ -72,9 +72,9 @@ it('refreshes only current registrations for the changed identity after its choi
 
 it('does not update the visible selection or version when persistence fails', async () => {
     const matches = new TmdbMatchService();
-    const refresh = jest.fn();
+    const refresh = vi.fn();
     matches.register({}, identity, refresh);
-    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('full');
     });
     await expect(matches.save(identity, choice)).rejects.toThrow('full');

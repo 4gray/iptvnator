@@ -2665,6 +2665,7 @@
                 "SEEK": "Avanzar o retroceder 5 segundos en MPV integrado",
                 "ADJUST_VOLUME": "Ajustar el volumen un 5%",
                 "MUTE_AUDIO": "Silenciar audio",
+                "TOGGLE_MINI_PLAYER": "Abrir o cerrar el minirreproductor",
                 "CLOSE_PLAYER_POPOVERS": "Cerrar ventanas emergentes de MPV integrado",
                 "COMMAND_PALETTE_NAVIGATION": "Mover la selección de la paleta de comandos",
                 "COMMAND_PALETTE_RUN": "Ejecutar el elemento seleccionado de la paleta de comandos",

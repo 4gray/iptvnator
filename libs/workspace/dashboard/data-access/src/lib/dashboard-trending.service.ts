@@ -88,7 +88,8 @@ export class DashboardTrendingService {
             }
 
             const matches = await this.titleMatch.matchTitles(
-                entries.map((entry) => entry.title)
+                entries.map((entry) => entry.title),
+                { includeStalker: true }
             );
             this.loaded.set({ entries, matches });
             this.loadedKey = key;

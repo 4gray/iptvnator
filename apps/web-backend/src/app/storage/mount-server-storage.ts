@@ -28,9 +28,9 @@ import { createCatalogueRouter } from './catalogue-router';
 import type { StoredCatalogueFetcher } from './catalogue-fetch';
 import { createTmdbTransferRouter } from '../tmdb-transfer/tmdb-transfer-router';
 
-export const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
+const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
 
-export interface ServerStorageMountOptions {
+interface ServerStorageMountOptions {
     readonly corsMiddleware: RequestHandler;
     readonly storage: ServerStorage | null;
     readonly accessToken: string | null;
@@ -82,7 +82,7 @@ export function mountConfiguredServerStorage(
  * the CORS headers apply to every route, so a cross-origin 401 stays
  * readable for the PWA in development.
  */
-export function mountServerStorage(
+function mountServerStorage(
     app: Express,
     options: ServerStorageMountOptions
 ): void {

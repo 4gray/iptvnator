@@ -1,5 +1,6 @@
 /** Database worker operations: TMDB metadata, title matching, VOD source pins, favorites, recent items and playback positions. */
 import type {
+    CatalogTitleMatchOptions,
     ElectronBridgeFavoriteReorderUpdate,
     ElectronBridgeRecentItemsBatchItem,
     ElectronBridgeXtreamDeferredLiveHistory,
@@ -38,7 +39,7 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
-import { matchTitles } from '../database/operations/title-match.operations';
+import { matchLibraryTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
     type FindTitleSourcesRequest,
@@ -83,8 +84,11 @@ export const LIBRARY_OPERATIONS: WorkerOperationTable = {
     DB_GET_TMDB_CACHE_STATS: ({ db }) => getTmdbCacheStats(db),
     DB_CLEAR_TMDB_METADATA: ({ db }) => clearTmdbMetadata(db),
     DB_MATCH_TITLES: ({ db, message }) => {
-        const payload = message.payload as { titles: string[] };
-        return matchTitles(db, payload.titles);
+        const payload = message.payload as {
+            titles: string[];
+            options?: CatalogTitleMatchOptions;
+        };
+        return matchLibraryTitles(db, payload.titles, payload.options);
     },
     DB_FIND_TITLE_SOURCES: ({ db, message }) => {
         const payload = message.payload as {

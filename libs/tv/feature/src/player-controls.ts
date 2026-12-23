@@ -1,6 +1,24 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isBackKey } from '@iptvnator/tv/util';
 import { backspaceEdits } from '@iptvnator/tv/ui';
+/** Back must cancel a pending action or reach a visible warning, not hide the controls. */
+export const playerNeedsAttention = (
+    tv: {
+        error: string;
+        progressSaveNotice: { message?: string };
+        replayPending: boolean;
+    },
+    vod: { activating: boolean },
+    sourceActions: { pending: boolean },
+    seriesDetails: { busy: boolean }
+) =>
+    vod.activating ||
+    sourceActions.pending ||
+    seriesDetails.busy ||
+    tv.replayPending ||
+    !!tv.error ||
+    !!tv.progressSaveNotice.message;
+
 /** Controls reappear on remote/pointer input; Back first hides visible controls. */
 export function usePlayerControls(
     fullscreen: boolean,
@@ -9,6 +27,9 @@ export function usePlayerControls(
 ) {
     const [visible, setVisible] = useState(true);
     const visibleRef = useRef(true);
+    // Read at key time: effects run after paint, later than a pending state shows.
+    const attention = useRef(requiresAttention);
+    attention.current = requiresAttention;
     const dismissed = useRef(false);
     const dismissedControl = useRef<HTMLElement | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -44,7 +65,7 @@ export function usePlayerControls(
                 if (
                     visibleRef.current &&
                     !event.repeat &&
-                    !requiresAttention &&
+                    !attention.current &&
                     !backspaceEdits(event) &&
                     !document.querySelector('[data-tv-modal]')
                 ) {
@@ -96,6 +117,6 @@ export function usePlayerControls(
             document.removeEventListener('keydown', key, true);
             document.removeEventListener('mousemove', pointer);
         };
-    }, [fullscreen, paused, requiresAttention]);
+    }, [fullscreen, paused]);
     return { visible, reveal };
 }

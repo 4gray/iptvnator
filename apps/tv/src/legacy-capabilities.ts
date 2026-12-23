@@ -3,7 +3,7 @@
  * callbacks and native transport requests. Legacy fetch and body reads also
  * reject on abort, although Chromium 53 may keep the network transfer alive.
  */
-export function installLegacyCapabilities(host: Window & typeof globalThis) {
+function installLegacyCapabilities(host: Window & typeof globalThis) {
     if (typeof host.AbortController !== 'function') {
         class LegacyAbortController {
             readonly signal =
@@ -181,9 +181,8 @@ function installLegacyFocus(doc: Document) {
         for (const element of focused)
             if (!chain.includes(element))
                 element.classList.remove('tv-focus-within');
-        for (const element of chain)
-            if (!focused.includes(element))
-                element.classList.add('tv-focus-within');
+        // A component that sets its own class drops ours: restore it on every move.
+        for (const element of chain) element.classList.add('tv-focus-within');
         focused = chain;
     };
     doc.addEventListener('focusin', update);

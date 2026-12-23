@@ -17,11 +17,7 @@ pnpm nx show projects --withTarget test
 pnpm nx show projects --withTarget e2e
 ```
 
-Discovery is authoritative. The current app groups are `web`,
-`electron-backend`, `web-backend`, `remote-control-web`, `website`, `web-e2e`,
-`electron-backend-e2e`, `stalker-mock-server`, and `xtream-mock-server`. Current
-tool projects are `eslint-tools`, `packaging`, `release-tools`, and
-`repository-skills`.
+Discovery is authoritative for project names and targets.
 
 ## Place Code by Ownership
 
