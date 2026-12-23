@@ -41,13 +41,14 @@ export function prepareEpgCoverage(
         return;
     }
 
-    // Page the immutable staging key directly. Seeking by the full unique
-    // key keeps tied starts across pages and leaves long titles inside SQLite.
+    // Bind all three key fields directly. A row-value subquery only seeks
+    // by channel and rescans earlier listings on every page. Fetch the title
+    // for the last row alone so even large titles stay out of page results.
     db.transaction(() => {
         db.exec('DELETE FROM temp.epg_import_coverage');
         const page = (after: string) =>
             db
-                .prepare<number[], [...Interval, sequence: number]>(
+                .prepare<(string | number)[], [...Interval, sequence: number]>(
                     `
                 SELECT channel_id, start_at, stop_at, sequence
                 FROM temp.epg_import_programmes
@@ -57,10 +58,12 @@ export function prepareEpgCoverage(
                 )
                 .raw();
         const first = page('');
-        const next = page(`AND (channel_id, start_at, title) > (
-            SELECT channel_id, start_at, title FROM temp.epg_import_programmes
-            WHERE sequence = ?
-        )`);
+        const next = page('AND (channel_id, start_at, title) > (?, ?, ?)');
+        const key = db
+            .prepare<[number], [string, number, string]>(
+                'SELECT channel_id, start_at, title FROM temp.epg_import_programmes WHERE sequence = ?'
+            )
+            .raw();
         const insert = db.prepare<Interval>(
             'INSERT INTO temp.epg_import_coverage (channel_id, start_at, stop_at) VALUES (?, ?, ?)'
         );
@@ -68,7 +71,10 @@ export function prepareEpgCoverage(
         let cursor = 0;
         for (;;) {
             checkCancellation();
-            const rows = cursor ? next.all(cursor) : first.all();
+            const after = cursor ? key.get(cursor) : undefined;
+            if (cursor && !after)
+                throw new Error('Missing staged EPG interval');
+            const rows = after ? next.all(...after) : first.all();
             if (!rows.length) break;
             cursor = rows[rows.length - 1][3];
             for (const [channel, start, stop] of rows) {

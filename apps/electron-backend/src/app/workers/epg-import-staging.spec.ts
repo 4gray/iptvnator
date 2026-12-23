@@ -397,6 +397,35 @@ describe('batched XMLTV publication', () => {
         ).toBe(false);
     });
 
+    it('seeks past the full index key on long single-channel schedules', () => {
+        const db = stagingDatabase();
+        const staging = new EpgImportStaging(
+            db,
+            () => undefined,
+            () => undefined,
+            () => undefined
+        );
+        staging.insertPrograms(Array.from({ length: 2001 }, (_, i) => slot(i)));
+        const prepare = jest.spyOn(db, 'prepare');
+        staging.commit();
+        const query = prepare.mock.calls.find(([sql]) =>
+            sql.includes('(channel_id, start_at, title) >')
+        )?.[0];
+        expect(query).toBeDefined();
+        // A row-value subquery looks equivalent, but seeks only by channel
+        // and scans from its first listing again on every page.
+        const plan = db
+            .prepare<unknown[], { detail: string }>(
+                'EXPLAIN QUERY PLAN ' + query
+            )
+            .all('ch-1', Date.parse(stamp(999)) / 1000, 'Show 999');
+        expect(
+            plan.some(({ detail }) =>
+                detail.includes('(channel_id,start_at,title)>(?,?,?)')
+            )
+        ).toBe(true);
+    });
+
     it('filters mixed full batches and merges equivalent fractional instants like single inserts', () => {
         const rows = Array.from({ length: 500 }, (_, i) => slot(i));
         rows[0] = { ...slot(0), start: '2099-01-01T01:00:00.125+01:00' };
