@@ -1,5 +1,5 @@
 import { ChannelVisibilityService } from '@iptvnator/m3u-state';
-import { signal, type TemplateRef } from '@angular/core';
+import { computed, signal, type TemplateRef } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -50,6 +50,7 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
     const page = signal(0);
     const channelVisibility = { hideChannel: jest.fn() };
     const itvChannels = signal(channels);
+    const hiddenIds = signal<string[]>([]);
     const searchPhrase = signal('');
     const itvFullListActive = signal(false);
     const itvSelectedCategoryFromCache = signal(false);
@@ -64,7 +65,9 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         selectedItvId: signal<string | undefined>(undefined),
         selectedItem: signal(null),
         itvChannels,
-        visibleItvChannels: itvChannels,
+        visibleItvChannels: computed(() =>
+            itvChannels().filter(({ id }) => !hiddenIds().includes(id))
+        ),
         radioChannels: signal<typeof channels>([]),
         searchPhrase,
         hasMoreChannels,
@@ -101,6 +104,7 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         hasMoreChannels.set(false);
         page.set(0);
         itvChannels.set(channels);
+        hiddenIds.set([]);
         searchPhrase.set('');
         itvFullListActive.set(false);
         itvSelectedCategoryFromCache.set(false);
@@ -341,6 +345,24 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         fixture.detectChanges();
 
         expect(component.isLoadingMore()).toBe(false);
+    });
+
+    it('loads on past pages that hold only hidden channels', async () => {
+        hasMoreChannels.set(true);
+        hiddenIds.set(channels.map(({ id }) => id));
+        fixture.detectChanges();
+        expect(component.visibleChannels()).toEqual([]);
+        await settle();
+        expect(store.setPage).toHaveBeenLastCalledWith(1);
+        expect(component.isLoadingMore()).toBe(true);
+
+        const third = { ...channels[0], id: 'channel-three', name: 'Three' };
+        hiddenIds.update((ids) => [...ids, third.id]);
+        page.set(1);
+        itvChannels.set([...channels, third]);
+        fixture.detectChanges();
+        await settle();
+        expect(store.setPage).toHaveBeenLastCalledWith(2);
     });
 
     it('shows the whole category under a blank panel search, whatever the sidebar searches', () => {

@@ -247,6 +247,12 @@ export class StalkerLiveStreamLayoutComponent
     );
     readonly itvChannels = this.stalkerStore.visibleItvChannels;
     readonly radioChannels = this.stalkerStore.radioChannels;
+    /** With hidden channels: a page of nothing else still has pages after it. */
+    private readonly loadedChannels = computed(() =>
+        this.isRadioMode()
+            ? this.radioChannels()
+            : this.stalkerStore.itvChannels()
+    );
     /**
      * The category in the chosen order. Sorting here, not on one view, keeps
      * the sidebar, the fullscreen panel and remote navigation in one order.
@@ -898,7 +904,7 @@ export class StalkerLiveStreamLayoutComponent
             // search may be what asked for that page — and every stamped
             // list gets its fill check; the sidebar copy's gate on its search
             // term lives in checkIfNeedsMoreContent.
-            if (this.channels().length > 0) {
+            if (this.loadedChannels().length > 0) {
                 this.isLoadingMore.set(false);
                 setTimeout(() => this.checkIfNeedsMoreContent(), 100);
             }
