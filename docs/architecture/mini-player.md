@@ -152,8 +152,21 @@ target (`injectStalkerSeriesResumeTarget`): the episode the window plays
 takes the path of the dashboard's "Resume episode", including the lazy
 season it may live in.
 
+### A title closed in place
+
 Closing a Stalker detail with its Back while it stays on the same route (the
-list of the same category) is not a navigation, so nothing is handed over.
+list of the same category), or a detail opened over Favorites and Recently
+viewed, is not a navigation the service could watch. Those Backs call
+`MiniPlayerService.closingInPlace()` before they remove the player. The
+service notes the current URL and history state as the place to return to,
+and the offer the dying player makes opens the window at once. It does so only when that state names the title (`openStalkerItem` or `openCollectionDetailItem`): a detail no page could open again, like the one over Stalker search, stops as before.
+
+Going back from the window then finds the user on the very page it would
+navigate to, which the router would skip. `expand()` publishes the state as
+`reopenInPlace` instead, and the page that knows it takes it
+(`takeReopenInPlace()`): `createStalkerCatalogHandoff` selects the item
+again, `createCollectionDetailState` pushes the detail's history entry
+again. The title then resumes exactly as after a navigation.
 
 An M3U movie keeps no position of its own. For it the service remembers the
 second the window reached when the user goes back
@@ -163,6 +176,33 @@ leaves that page.
 
 An MPV or VLC session started from any page (`PORTAL_EXTERNAL_PLAYBACK`)
 closes the window too, like a page player's stream does.
+
+## Next episode
+
+The window of an episode has a "Next episode" button, and the end of an
+episode moves on by itself (the window closes after the last one).
+`MiniPlayerService.advance()` asks the app for the stream through the
+optional `loadNextEpisode` import and replaces the session's
+playback, so the window's player starts over with a new key.
+
+`MiniPlayerNextEpisodeService` (`mini-player-next-episode.service.ts`)
+answers without any page: it rebuilds the series as a
+`UnifiedCollectionItem` (Xtream from `seriesXtreamId`, Stalker from the
+`openStalkerItem` row in the return state, a collection from its own
+history state) and reads the episode list and the stream with
+`SecondStreamVodService`, the lookup multiview uses. The service imports it on the first request, so
+the data-access code does not load with the shell.
+
+## Shortcut
+
+`I` (`isMiniPlayerShortcut`, listed in the shortcuts dialog as
+`toggle-mini-player`) is handled by `WorkspaceKeyboardShortcutsService`.
+With the window open it asks the window to go back to the page
+(`requestReturn()`; the window flushes its position first). On a page whose
+player has a stream (`pagePlaying`) it runs the page's Back, which hands the
+title over, or opens the dashboard when the page has no Back. It does
+nothing while typing, with the lab off, or while a dialog, a menu or a
+fullscreen player is up.
 
 ## Bundle
 
@@ -177,10 +217,11 @@ eagerly. The window and its player come from
   `mini-player-return.spec.ts`, `mini-player-placement.spec.ts`.
 - `apps/web-e2e/src/mini-player.e2e.ts`: episode, movie, channel and M3U
   entry through hand-over and back; the header Back from a playing movie;
-  close; paused player; lab off.
+  next episode by button and at the end; the `I` key; close; paused player;
+  lab off.
 - `apps/web-e2e/src/mini-player-stalker.e2e.ts`: Stalker episode and movie
   from the catalog, and an episode from Favorites, through hand-over and
-  back.
+  back; Back that closes a series over its list; next episode.
 - `embedded-mpv-session-handover.spec.ts`,
   `embedded-mpv-session-controller.handover.spec.ts`: park, claim, hold.
 - `apps/electron-backend-e2e/src/mini-player-mpv.e2e.ts`: one frame-copy
@@ -190,5 +231,5 @@ eagerly. The window and its player come from
 
 ## Planned
 
-A shortcut and a command, next episode in the window, the phone layout, native-view MPV, radio, and options (channels only, titles
+The phone layout, native-view MPV, radio, and options (channels only, titles
 only, reset position).

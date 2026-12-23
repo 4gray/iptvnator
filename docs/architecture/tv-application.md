@@ -45,7 +45,7 @@ a separate home-server setup.
   with the LG app. It serves the provider routes on loopback; see
   [Provider gateways](#provider-gateways).
 
-The Vite build targets `chrome68`, emits a single classic deferred IIFE and
+The Vite build lowers syntax and CSS to `chrome53`, emits a single classic deferred IIFE and
 relative assets for packaged `file://` launch. Runtime module inspection rejects
 Angular, NgRx, RxJS and Electron. TV client lint rejects Node/framework imports
 and existing domain/type constraints remain additive.
@@ -246,11 +246,11 @@ next reload. Retire the switch within two TV releases.
 `createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
 the gateway from the saved settings:
 
-| Mode | When | Requests |
-| --- | --- | --- |
-| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
+| Mode     | When                                                       | Requests                                                                      |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `server` | A backend URL is saved.                                    | `ProviderTransport` to the home server's provider routes, as above.           |
 | `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
-| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
+| `direct` | No backend and no device service.                          | The TV app requests Xtream and M3U endpoints itself.                          |
 
 A saved backend is never replaced silently. When it fails, requests fail and
 recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
@@ -769,7 +769,12 @@ requires a PIN. If that known protected library is offline at startup, keep the
 neutral picker and offer retry instead of exposing Default data. A verified list
 that no longer requires the lock clears the hint. A known enabled household can open the
 picker from the navigation rail; an unavailable list during an explicit switch
-keeps the existing verified owner rather than returning to Default.
+keeps the existing verified owner rather than returning to Default. An authenticated
+disabled household list while a named viewer is active checkpoints that viewer
+and returns to Default only if a fresh policy check still confirms disabled
+profiles at the transition. A failed checkpoint, unavailable policy or re-enabled
+household keeps the old owner and offers retry; enabled protected Default still
+requires verified PIN selection.
 
 Each profile card uses the verified server model and existing modal remote
 controls. The Default choice also goes through verified selection and any
@@ -883,7 +888,9 @@ The server catalogue route verifies its instance and linked account before
 and after bounded 40-title page requests; only the stored source ID, filters
 and paging parameters cross the route. A cancelled or failed request never
 falls back to downloading the local list. Revision changes restart the
-grid's page sequence. Update now explicitly rebuilds the current kind on the
+grid's page sequence. Live channels always retain provider order in both browsing
+modes, including Home and refresh; movie/series sort preferences are unchanged.
+Update now explicitly rebuilds the current kind on the
 server, at most one refresh per kind and two catalogue requests per provider.
 A successful refresh reloads page one of the visible query without requesting
 another rebuild; a failed rebuild retains the displayed page. In this mode,
@@ -1582,9 +1589,11 @@ explicitly dismissed by Back remain hidden across pause state changes until
 deliberate input. OK reveals the controls without activating them, restoring
 the dismissed control or falling back to play/pause if it is unavailable.
 
-Outside fullscreen, Back cancels an in-flight source connection or explicit
-backend setup/discovery. From Home it cancels without exiting the app; from
-other views it continues normal route navigation. Backend setup is cancellable
+Outside fullscreen, Back cancels an explicit backend setup/discovery from any
+view, and an in-flight source connection from Home only. From Home it cancels
+without exiting the app; from other views it continues normal route navigation
+and leaves the source connecting, since that is often its automatic start.
+Backend setup is cancellable
 through verification, but once verified settings are queued to storage, Back
 navigates normally and the save completes with its actual result. Cancelled
 source attempts cannot publish a late ready or failed state and offer manual

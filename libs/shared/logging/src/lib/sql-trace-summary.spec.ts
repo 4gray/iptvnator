@@ -26,7 +26,7 @@ describe('summarizeSqlStatementForTrace', () => {
             'WITH',
             `WITH credentials AS (SELECT 'with-secret') SELECT * FROM credentials`,
         ],
-    ])('returns only the %s statement type', (statementType, sql) => {
+    ])('returns only the %s statement type (case %#)', (statementType, sql) => {
         const summary = summarizeSqlStatementForTrace(sql);
         const serialized = JSON.stringify(summary);
 
@@ -50,7 +50,7 @@ describe('summarizeSqlStatementForTrace', () => {
         '',
         undefined,
         null,
-    ])('maps comments and unrecognized input to OTHER', (sql) => {
+    ])('maps comments and unrecognized input to OTHER (case %#)', (sql) => {
         expect(summarizeSqlStatementForTrace(sql)).toEqual({
             statementType: 'OTHER',
         });

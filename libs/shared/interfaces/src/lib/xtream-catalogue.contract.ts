@@ -3,7 +3,7 @@ export const XTREAM_CATALOGUE_CAPABILITY = 'xtream-catalogue-v1';
 export const XTREAM_CATALOGUE_PAGE_SIZE = 40;
 export const XTREAM_CATALOGUE_MAX_PAGE_SIZE = 100;
 export type XtreamCatalogueKind = 'movie' | 'series' | 'live';
-export type XtreamCatalogueSort = 'recent' | 'title' | 'provider';
+type XtreamCatalogueSort = 'recent' | 'title' | 'provider';
 export interface XtreamCatalogueQuery {
     kind: XtreamCatalogueKind;
     sort: XtreamCatalogueSort;

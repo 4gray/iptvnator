@@ -304,7 +304,8 @@ test('grid keeps a distant opening channel pinned when lazy pages later contain 
                 .locator('.grid-row-space')
                 .evaluate((element) => element.clientHeight)
         )
-        .toBeGreaterThanOrEqual(120 * 88);
+        // The second 40-channel page contains channel 75.
+        .toBeGreaterThanOrEqual(80 * 88);
     await expect(pinned).toHaveAttribute('aria-label', 'Pinned channel 75');
     await expect(pinned).toBeFocused();
     await expect(

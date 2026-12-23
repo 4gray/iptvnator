@@ -462,6 +462,40 @@ Collection origins use their existing history snapshots.
 
 Stalker details are represented by store state and inline detail rendering on the current screen.
 
+### Detail address from the local copy
+
+A portal cannot be asked for one title by id, so a Stalker detail has no
+route. Where the `stalkerCatalog` lab is on and the desktop app can read the
+local copy, the category route names its open detail in the address instead:
+`/workspace/stalker/:id/vod/:categoryId?item=<portal id>` (same for
+`series`). `catalog-item-address.ts` in the catalog feature owns it, through
+the optional `itemAddress` of `PortalCatalogFacade`.
+
+- The parameter follows `selectedItem`. It is written onto the current
+  history entry with `Location.replaceState`, not with a router navigation,
+  so the entry keeps its state (return markers, the Similar origin) and its
+  navigation id. Opening and closing a detail stays a change inside one
+  entry. The router does not know the parameter, so the helper writes it
+  again after every `NavigationEnd`.
+- Only a source that has a copy of the open section gets the parameter
+  (the sync snapshot lists that type). Reading does not wait for that
+  snapshot, which may still be loading after a reload.
+- A read that is still on its way is dropped when the view is destroyed:
+  the facade outlives the view.
+- A detail is opened from the address only when the user arrived at it: the
+  first navigation of the app (reload, pasted address) or `popstate`. A
+  navigation the app makes can carry the parameter along through
+  `queryParamsHandling` and must not reopen a title.
+- History state wins. The address is read only when the entry carries no
+  detail of its own (`openStalkerItem`, a collection handoff, the Similar
+  origin).
+- The category lock is rechecked for the row before it opens. A title the
+  copy does not hold, or one in a locked category, opens nothing and the
+  parameter is removed.
+- With the lab off, in the PWA, and on search, favorites and recent screens
+  nothing changes: the detail is a selection in memory and the handoffs below
+  carry the row in history state.
+
 Examples:
 
 - Category content sets `selectedItem` and renders details inline.
