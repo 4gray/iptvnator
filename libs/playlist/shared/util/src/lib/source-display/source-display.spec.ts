@@ -111,6 +111,18 @@ describe('sourceDisplayName', () => {
         }
     });
 
+    it('drops a name holding the password of a markerless Xtream URL', () => {
+        // `/<user>/<password>/<streamId>` with no `/live/` marker: the
+        // trailing numeric stream id marks it, so a title echoing the
+        // password still falls back to the host.
+        const url = 'http://origin.test/joe/hunter2/123.ts';
+        expect(sourceDisplayName({ title: 'Mine hunter2', url })).toBe(
+            'origin.test'
+        );
+        // The account name alone is shown by design, not treated as a secret.
+        expect(sourceDisplayName({ title: 'joe', url })).toBe('joe');
+    });
+
     it('drops a name holding a secret of a JSON config in the URL', () => {
         for (const json of [
             '{"password":"hunter2"}',

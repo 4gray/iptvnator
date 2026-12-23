@@ -175,6 +175,25 @@ describe('stripUrlCredentials', () => {
         ).toBe('https://cdn.test/live/list.m3u');
     });
 
+    it('drops both account parts of a markerless Xtream stream URL', () => {
+        // `/<user>/<password>/<streamId>`: no `/live/` marker, so the lone
+        // trailing numeric stream id is the only signal and the two segments
+        // before it are the account.
+        expect(stripUrlCredentials('http://host.tv/joe/hunter2/123.ts')).toBe(
+            'http://host.tv/123.ts'
+        );
+        expect(stripUrlCredentials('http://host.tv/joe/hunter2/123')).toBe(
+            'http://host.tv/123'
+        );
+        expect(
+            stripUrlCredentials('http://host.tv/joe/hunter2/123.ts')
+        ).not.toMatch(/joe|hunter2/);
+        // An ordinary three-segment path with no numeric id is left whole.
+        expect(stripUrlCredentials('http://host.tv/path/to/list.m3u')).toBe(
+            'http://host.tv/path/to/list.m3u'
+        );
+    });
+
     it('cleans a nested URL encoded more than once', () => {
         const origin = 'https://joe:hunter2@origin.test/a.m3u?token=tk98765';
         for (const rounds of [1, 2, 3]) {
