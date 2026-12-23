@@ -719,7 +719,17 @@ trigger. Lists with more than twelve choices offer a text filter. Dialogs use
 keys. Long detail descriptions expose a full-text dialog whose scroll region
 accepts Up/Down; closing it restores the description action.
 
-One `HTMLVideoElement` exists for preview and fullscreen. Focus movement never
+One `HTMLVideoElement` exists for preview and fullscreen. A native `play()` that
+rejects with `AbortError` may be interrupted by media startup: wait for
+readyState ≥ 2 for up to six seconds, retry that loaded source only once,
+and preserve the pending seek. Non-transient failures remain visible. Pause,
+stop, an explicit new play intent or changing the loaded media invalidates the
+retry. A replacement request retires the old native attempt before resolving
+the new URL, without stopping confirmed playback; an obsolete request cannot
+report a failure. A confirmed current
+`playing` event clears the native playback warning, but not a failed resolution
+of another requested title or the independent progress-save warning.
+Focus movement never
 switches streams. First OK starts live preview; repeated OK opens fullscreen.
 Fullscreen Back restores the opening control, and detail Back restores item
 identity and catalog page. Controls appear on demand; remote media keys and

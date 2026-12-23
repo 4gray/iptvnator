@@ -1161,10 +1161,10 @@
     },
     "libs/tv/feature/src/use-tv.ts": {
         "complexity": {
-            "Async function 'play'": [32]
+            "Async function 'play'": [28]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [371]
+            "Function 'useTv'": [370]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {

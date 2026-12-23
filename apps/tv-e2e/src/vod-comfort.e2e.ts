@@ -1003,6 +1003,14 @@ test('TV VOD comfort Next resolution failure preserves the current episode and r
         page.getByRole('button', { name: 'Retry playback', exact: true })
     ).toBeVisible();
     await expect(page.locator('.player-bottom')).toContainText('Episode 1');
+    // A later playing event for the previous episode must not clear the
+    // failure to resolve the next requested episode.
+    await page
+        .locator('video')
+        .evaluate((v) => v.dispatchEvent(new Event('playing')));
+    await expect(
+        page.getByRole('button', { name: 'Retry playback', exact: true })
+    ).toBeVisible();
     expect(attempts).toBe(1);
     fail = false;
     await page
