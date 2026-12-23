@@ -5,12 +5,33 @@ import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { catalogueWorkerBundlePath } from './catalogue-worker';
+import {
+    buildCatalogueInWorker,
+    catalogueWorkerBundlePath,
+} from './catalogue-worker';
 
 const worker = 'apps/web-backend/src/app/storage/catalogue-index.worker.ts';
 const launcher = 'apps/web-backend/src/app/storage/catalogue-worker.ts';
 
 describe('catalogue worker packaging', () => {
+    it('interrupts a real worker during its first batch without publishing an index', async () => {
+        const controller = new AbortController();
+        const cancelled = new Error('Synthetic cancellation');
+        const pending = buildCatalogueInWorker(
+            [{ stream_id: 1, name: 'Synthetic title' }],
+            [],
+            {
+                source: { kind: 'xtream', id: 'synthetic', title: 'Synthetic' },
+                kind: 'movie',
+                key: 'synthetic',
+                revision: 1,
+                now: Date.now(),
+            },
+            controller.signal
+        );
+        controller.abort(cancelled);
+        await expect(pending).rejects.toBe(cancelled);
+    });
     it('keeps a standalone backend worker beside its bundled main', () => {
         const root = join('dist', 'apps', 'web-backend');
         expect(catalogueWorkerBundlePath(root)).toBe(
