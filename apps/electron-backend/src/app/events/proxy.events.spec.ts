@@ -1,4 +1,4 @@
-import { PROXY_TEST } from '@iptvnator/shared/interfaces';
+import { PROXY_GET, PROXY_TEST } from '@iptvnator/shared/interfaces';
 import type { ProxyConfig, ResolvedProxy } from '@iptvnator/shared/interfaces';
 
 type IpcHandler = (event: unknown, config: ProxyConfig) => Promise<unknown>;
@@ -9,6 +9,7 @@ type IpcHandler = (event: unknown, config: ProxyConfig) => Promise<unknown>;
 const mockHandlers = new Map<string, IpcHandler>();
 const mockRequest = jest.fn();
 const mockResolveProxyConfig = jest.fn();
+const mockReadProxyConfigError = jest.fn<string | null, []>(() => null);
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -24,6 +25,7 @@ jest.mock('../util/validated-axios', () => ({
 jest.mock('../services/proxy-config', () => ({
     proxyPasswordIsSet: () => false,
     readProxyConfig: () => ({ mode: 'off' }),
+    readProxyConfigError: () => mockReadProxyConfigError(),
     resolveProxyConfig: (...args: unknown[]) => mockResolveProxyConfig(...args),
     writeProxyConfig: () => undefined,
 }));
@@ -98,5 +100,29 @@ describe('PROXY_TEST probe routing (issue #153, point 6 — P2-B)', () => {
         const call = lastCall();
         expect(overrideProxyOf(call)).toBe(resolved);
         expect(policyOf(call)).toEqual({});
+    });
+});
+
+describe('PROXY_GET state (issue #153, point 2 — corrupt-file surfacing)', () => {
+    function getState(): Promise<unknown> {
+        const handler = mockHandlers.get(PROXY_GET);
+        if (!handler) {
+            throw new Error('PROXY_GET handler was not registered');
+        }
+        return Promise.resolve(handler(undefined, {} as ProxyConfig));
+    }
+
+    beforeEach(() => {
+        mockReadProxyConfigError.mockReset();
+        mockReadProxyConfigError.mockReturnValue(null);
+    });
+
+    it('surfaces a null error when the stored file is valid', async () => {
+        expect(await getState()).toMatchObject({ error: null });
+    });
+
+    it('surfaces the read error so the Proxy section can show it', async () => {
+        mockReadProxyConfigError.mockReturnValue('PROXY.INCOMPATIBLE');
+        expect(await getState()).toMatchObject({ error: 'PROXY.INCOMPATIBLE' });
     });
 });

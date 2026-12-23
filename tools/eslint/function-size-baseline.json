@@ -157,7 +157,6 @@
     },
     "apps/electron-backend/src/app/events/url-safety.ts": {
         "complexity": {
-            "Async function 'validateRemoteUrl'": [21],
             "Function 'isPrivateOrReservedIpv4'": [27]
         }
     },
@@ -240,7 +239,7 @@
     },
     "apps/electron-backend/src/app/util/validated-axios.ts": {
         "complexity": {
-            "Async function 'requestWithValidatedRedirects'": [41]
+            "Async function 'requestWithValidatedRedirects'": [32]
         }
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {

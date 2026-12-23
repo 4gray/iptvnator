@@ -4,6 +4,17 @@
         <p>{{ 'SETTINGS.PROXY_SUBTITLE' | translate }}</p>
     </header>
 
+    @if (storedError()) {
+        <div
+            class="settings-card proxy-config-error"
+            role="alert"
+            data-test-id="proxy-config-error"
+        >
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <p>{{ 'SETTINGS.PROXY_CONFIG_ERROR' | translate }}</p>
+        </div>
+    }
+
     <section class="settings-section">
         <div class="settings-card">
             <div class="setting-item" data-setting-id="proxy-mode">

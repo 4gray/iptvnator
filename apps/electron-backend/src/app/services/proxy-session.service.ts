@@ -11,7 +11,7 @@ import { readProxyConfig, readResolvedProxy } from './proxy-config';
  */
 
 /** Translate the stored configuration into an Electron session proxy config. */
-export function toSessionProxyConfig(
+function toSessionProxyConfig(
     config: ProxyConfig | null
 ): Electron.ProxyConfig {
     if (!config || config.mode === 'system') {

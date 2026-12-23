@@ -78,6 +78,16 @@ export class SettingsProxySectionComponent implements OnInit {
     );
 
     /**
+     * An error from reading the saved proxy file at startup: the file was
+     * present but unreadable, so it was not applied. The banner tells the user
+     * and invites a re-save to repair it; this is distinct from the facade's
+     * `error` signal, which reports a failed save/test (issue #153, point 2).
+     */
+    protected readonly storedError = computed(
+        () => this.facade.state()?.error ?? null
+    );
+
+    /**
      * Whether the password field was edited this session. The store removes a
      * saved password only when handed `''`, and keeps it on `undefined`, so a
      * cleared-but-untouched field must stay `undefined` (issue #153, point 8c).

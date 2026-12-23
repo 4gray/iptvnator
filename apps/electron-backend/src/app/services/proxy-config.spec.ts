@@ -6,6 +6,8 @@ import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import {
     proxyPasswordIsSet,
     readProxyConfig,
+    readProxyConfigError,
+    readProxyMode,
     readResolvedProxy,
     resolveProxyConfig,
     writeProxyConfig,
@@ -169,5 +171,39 @@ describe('proxy-config store', () => {
         const future = new Date(Date.now() + 5000);
         utimesSync(file, future, future);
         expect(readProxyConfig()?.mode).toBe('system');
+    });
+
+    // A damaged proxy.json must not brick startup: the resolve paths return
+    // null (never throw, never a silent switch to direct) and the reason is
+    // surfaced so the Proxy section can show it and save over the file
+    // (issue #153, point 2).
+    it('reports a corrupt proxy.json without throwing and resolves to no proxy', () => {
+        writeFileSync(join(directory, 'proxy.json'), '{ this is not valid json');
+
+        expect(() => readProxyConfig()).not.toThrow();
+        expect(readProxyConfig()).toBeNull();
+        expect(readResolvedProxy()).toBeNull();
+        // Mode defaults to 'system' (follow the OS), not a silent 'off'/direct.
+        expect(readProxyMode()).toBe('system');
+        expect(readProxyConfigError()).toBe('PROXY.INCOMPATIBLE');
+    });
+
+    it('reports an incompatible file (valid JSON, unknown mode) as an error', () => {
+        writeFileSync(
+            join(directory, 'proxy.json'),
+            JSON.stringify({ mode: 'bogus' })
+        );
+
+        expect(readProxyConfig()).toBeNull();
+        expect(readProxyConfigError()).toBe('PROXY.INCOMPATIBLE');
+    });
+
+    it('saves over a damaged proxy.json to repair it', () => {
+        writeFileSync(join(directory, 'proxy.json'), 'not json at all');
+        expect(readProxyConfigError()).toBe('PROXY.INCOMPATIBLE');
+
+        expect(() => writeProxyConfig({ mode: 'off' })).not.toThrow();
+        expect(readProxyConfig()?.mode).toBe('off');
+        expect(readProxyConfigError()).toBeNull();
     });
 });

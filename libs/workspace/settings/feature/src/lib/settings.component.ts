@@ -272,6 +272,7 @@ export class SettingsComponent
         supportsRemoteControl: this.supportsRemoteControl,
         supportsServerStorage: this.supportsServerStorage,
         supportsAndroidSettings: !!this.androidSettingsControls,
+        supportsDesktop: this.isDesktop,
     }));
     get sectionNav(): SettingsSection[] {
         return this.sectionNavItems().filter((section) => section.visible);

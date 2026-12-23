@@ -81,6 +81,8 @@ export interface ResolvedProxy {
 export interface ProxyConfigState {
     config: ProxyConfig | null;
     passwordSet: boolean;
+    /** Why the present proxy file could not be read, or absent when it is valid (issue #153). */
+    error?: string | null;
 }
 
 /** Result of the settings "test" button for a proxy configuration. */

@@ -60,7 +60,12 @@ const filename = (): string => join(getIptvnatorDataRoot(), 'proxy.json');
  * stat-and-miss on every request.
  */
 let cache:
-    | { file: string; mtimeMs: number; value: StoredProxyConfig | null }
+    | {
+          file: string;
+          mtimeMs: number;
+          value: StoredProxyConfig | null;
+          error: string | null;
+      }
     | { miss: true }
     | undefined;
 
@@ -102,7 +107,17 @@ function parseStored(raw: string): StoredProxyConfig {
     return value;
 }
 
-function readStored(): StoredProxyConfig | null {
+/**
+ * Read and cache the stored configuration, recording any parse failure instead
+ * of throwing it. A corrupt `proxy.json` must neither brick startup nor block
+ * the save that would repair it (issue #153): callers that resolve a proxy see
+ * `null` (the pre-#153 default, never a silent switch to direct), and the
+ * Proxy section surfaces `error` so the user can see it and save over the file.
+ */
+function readStoredEntry(): {
+    value: StoredProxyConfig | null;
+    error: string | null;
+} {
     const file = filename();
     let mtimeMs: number;
     try {
@@ -110,9 +125,12 @@ function readStored(): StoredProxyConfig | null {
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
             cache = { miss: true };
-            return null;
+            return { value: null, error: null };
         }
-        throw new Error('PROXY.INCOMPATIBLE');
+        // A file that exists but cannot be stat'd is reported, not cached:
+        // the next read re-stats it.
+        cache = undefined;
+        return { value: null, error: 'PROXY.INCOMPATIBLE' };
     }
 
     if (
@@ -121,20 +139,37 @@ function readStored(): StoredProxyConfig | null {
         cache.file === file &&
         cache.mtimeMs === mtimeMs
     ) {
-        return cache.value;
+        return { value: cache.value, error: cache.error };
     }
 
     try {
         const value = parseStored(readFileSync(file, 'utf8'));
-        cache = { file, mtimeMs, value };
-        return value;
+        cache = { file, mtimeMs, value, error: null };
+        return { value, error: null };
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
             cache = { miss: true };
-            return null;
+            return { value: null, error: null };
         }
-        throw new Error('PROXY.INCOMPATIBLE');
+        // Cache the corrupt read keyed on mtime so the resolver does not
+        // re-parse a broken file on every outbound request; an external edit
+        // or a save changes the mtime and triggers a fresh read.
+        cache = { file, mtimeMs, value: null, error: 'PROXY.INCOMPATIBLE' };
+        return { value: null, error: 'PROXY.INCOMPATIBLE' };
     }
+}
+
+function readStored(): StoredProxyConfig | null {
+    return readStoredEntry().value;
+}
+
+/**
+ * The reason the stored proxy file could not be read, or `null` when it is
+ * absent or valid. The renderer shows this in the Proxy section so a corrupt
+ * `proxy.json` is visible and can be saved over (issue #153).
+ */
+export function readProxyConfigError(): string | null {
+    return readStoredEntry().error;
 }
 
 function decryptPassword(stored: StoredProxyConfig): string | undefined {

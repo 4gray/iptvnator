@@ -335,6 +335,117 @@ function headAddress(
  * Redirects are followed manually so each target passes through the same
  * private-network and protocol policy.
  */
+/**
+ * Choose the proxy for a request. An `overrideProxy` is one explicit selection
+ * that ignores the ambient resolver and mode provider; otherwise an explicit
+ * `manualProxy` wins and the main process's resolver supplies the rest. `off`
+ * mode forces direct even on the unpinned path, so no environment proxy is ever
+ * used (issue #153, point 6); `system` and an absent provider keep axios'
+ * environment-proxy handling. One factory is reused across hops, but each
+ * create call still makes its own agent, so no socket is shared between hops.
+ */
+function selectProxyForRequest(
+    overrideProxy: ValidatedAxiosRequestConfig['overrideProxy'],
+    manualProxy: ValidatedAxiosRequestConfig['manualProxy'],
+    timeout: number | undefined
+): {
+    effectiveProxy: ResolvedProxy | undefined;
+    offMode: boolean;
+    proxyFactory: ReturnType<typeof createProxyAgentFactory> | undefined;
+} {
+    const overriding = overrideProxy !== undefined;
+    const effectiveProxy = overriding
+        ? typeof overrideProxy === 'object'
+            ? overrideProxy
+            : undefined
+        : (manualProxy ?? manualProxyResolver?.() ?? undefined);
+    const offMode = overriding
+        ? overrideProxy === 'off'
+        : !effectiveProxy && proxyModeProvider?.() === 'off';
+    const proxyFactory = effectiveProxy
+        ? createProxyAgentFactory(effectiveProxy, timeout)
+        : undefined;
+    return { effectiveProxy, offMode, proxyFactory };
+}
+
+/**
+ * Build the axios config for one hop: pick the addresses to pin to, then decide
+ * the agent and proxy handling.
+ *
+ * Through the proxy axios' own environment-proxy handling is turned off (the
+ * agent is the proxy) and the connect observer is skipped: the observed socket
+ * is the proxy's, not the portal's. A direct hop sets `proxy: false` *before*
+ * the observer so the socket is still observed (it is the portal's) while the
+ * environment proxy is ignored; pinned hops already carry `proxy: false`.
+ * Direct is forced in off mode and whenever a manual proxy is configured: a hop
+ * reaching this branch with `effectiveProxy` set is a bypassed host, which must
+ * connect directly rather than fall through to a HTTP(S)_PROXY environment
+ * variable (issue #153, point 6). System mode with no manual proxy keeps axios'
+ * environment-proxy handling. `proxy: false` turns off only axios' env-proxy
+ * handling; an unpinned forced-direct hop with no agent would still take Node's
+ * native environment proxy via the global agent under `--use-env-proxy`, so it
+ * is also given an explicit native agent (issue #153, point 6 — P2-A).
+ */
+function buildHopConfig(input: {
+    requestConfig: ValidatedAxiosRequestConfig;
+    validatedUrl: URL;
+    targetAddresses: readonly string[] | undefined;
+    isInitialRequest: boolean;
+    initialOrigin: string | undefined;
+    initialAddresses: readonly string[] | undefined;
+    policy: RemoteUrlPolicy;
+    proxied: boolean;
+    proxyFactory: ReturnType<typeof createProxyAgentFactory> | undefined;
+    offMode: boolean;
+    effectiveProxy: ResolvedProxy | undefined;
+    onConnect: (() => void) | undefined;
+}): {
+    addresses: readonly string[] | undefined;
+    pinnedConfig: AxiosRequestConfig;
+} {
+    const {
+        requestConfig,
+        validatedUrl,
+        targetAddresses,
+        isInitialRequest,
+        initialOrigin,
+        initialAddresses,
+        policy,
+        proxied,
+        proxyFactory,
+        offMode,
+        effectiveProxy,
+        onConnect,
+    } = input;
+    const addresses =
+        !isInitialRequest &&
+        policy.allowPrivateNetworks &&
+        policy.allowPrivateNetworkRedirects === false &&
+        validatedUrl.origin === initialOrigin
+            ? initialAddresses
+            : targetAddresses;
+    const hopConfig =
+        proxied && proxyFactory
+            ? { ...requestConfig, agentFactory: proxyFactory }
+            : requestConfig;
+    const pinnedHop = pinRequestToValidatedAddresses(
+        hopConfig,
+        validatedUrl,
+        addresses
+    );
+    const forceDirect = offMode || Boolean(effectiveProxy);
+    const directHop = forceDirect
+        ? forceNativeDirectAgent(
+              { ...pinnedHop, proxy: false as const },
+              validatedUrl
+          )
+        : pinnedHop;
+    const pinnedConfig = proxied
+        ? { ...pinnedHop, proxy: false as const }
+        : observeHopConnections(directHop, validatedUrl, onConnect);
+    return { addresses, pinnedConfig };
+}
+
 export async function requestWithValidatedRedirects<T = unknown>(
     rawUrl: string,
     {
@@ -357,26 +468,11 @@ export async function requestWithValidatedRedirects<T = unknown>(
     let requestConfig = { ...config };
     let initialOrigin: string | undefined;
     let initialAddresses: readonly string[] | undefined;
-    // `overrideProxy` evaluates one selection and ignores the ambient resolver
-    // and mode provider; otherwise an explicit `manualProxy` wins and the main
-    // process's resolver supplies the rest.
-    const overriding = overrideProxy !== undefined;
-    const effectiveProxy = overriding
-        ? typeof overrideProxy === 'object'
-            ? overrideProxy
-            : undefined
-        : (manualProxy ?? manualProxyResolver?.() ?? undefined);
-    // Off mode forces direct even on the unpinned path, so no environment proxy
-    // is ever used (issue #153, point 6). System and an absent provider keep
-    // axios' environment-proxy handling. Only relevant with no manual proxy.
-    const offMode = overriding
-        ? overrideProxy === 'off'
-        : !effectiveProxy && proxyModeProvider?.() === 'off';
-    // One factory reused across hops; each create call still makes its own
-    // agent, so no socket is shared between hops.
-    const proxyFactory = effectiveProxy
-        ? createProxyAgentFactory(effectiveProxy, config.timeout)
-        : undefined;
+    const { effectiveProxy, offMode, proxyFactory } = selectProxyForRequest(
+        overrideProxy,
+        manualProxy,
+        config.timeout
+    );
 
     for (let redirectCount = 0; ; redirectCount += 1) {
         // Decide per hop: a redirect may land on a bypassed host, or on one the
@@ -400,47 +496,20 @@ export async function requestWithValidatedRedirects<T = unknown>(
             initialOrigin = validatedUrl.origin;
             initialAddresses = validatedTarget.addresses;
         }
-        const addresses =
-            !isInitialRequest &&
-            policy.allowPrivateNetworks &&
-            policy.allowPrivateNetworkRedirects === false &&
-            validatedUrl.origin === initialOrigin
-                ? initialAddresses
-                : validatedTarget.addresses;
-        const hopConfig =
-            proxied && proxyFactory
-                ? { ...requestConfig, agentFactory: proxyFactory }
-                : requestConfig;
-        const pinnedHop = pinRequestToValidatedAddresses(
-            hopConfig,
+        const { addresses, pinnedConfig } = buildHopConfig({
+            requestConfig,
             validatedUrl,
-            addresses
-        );
-        // Through the proxy axios' own environment-proxy handling is turned
-        // off (the agent is the proxy), and the connect observer is skipped:
-        // the observed socket is the proxy's, not the portal's. A direct hop
-        // sets `proxy: false` *before* the observer so the socket is still
-        // observed (it is the portal's) while the environment proxy is ignored;
-        // pinned hops already carry `proxy: false`. Direct is forced in off
-        // mode and whenever a manual proxy is configured: a hop reaching this
-        // branch with `effectiveProxy` set is a bypassed host, which must
-        // connect directly rather than fall through to a HTTP(S)_PROXY
-        // environment variable (issue #153, point 6). System mode with no
-        // manual proxy keeps axios' environment-proxy handling.
-        const forceDirect = offMode || Boolean(effectiveProxy);
-        // `proxy: false` turns off only axios' env-proxy handling; an unpinned
-        // forced-direct hop with no agent would still take Node's native
-        // environment proxy via the global agent under `--use-env-proxy`, so it
-        // is also given an explicit native agent (issue #153, point 6 — P2-A).
-        const directHop = forceDirect
-            ? forceNativeDirectAgent(
-                  { ...pinnedHop, proxy: false as const },
-                  validatedUrl
-              )
-            : pinnedHop;
-        const pinnedConfig = proxied
-            ? { ...pinnedHop, proxy: false as const }
-            : observeHopConnections(directHop, validatedUrl, onConnect);
+            targetAddresses: validatedTarget.addresses,
+            isInitialRequest,
+            initialOrigin,
+            initialAddresses,
+            policy,
+            proxied,
+            proxyFactory,
+            offMode,
+            effectiveProxy,
+            onConnect,
+        });
         const response = await axios<T>({
             ...withConditionalTag(pinnedConfig, validatedUrl, ifNoneMatch),
             maxRedirects: 0,

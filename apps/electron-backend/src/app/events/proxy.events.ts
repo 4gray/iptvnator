@@ -13,6 +13,7 @@ import {
 import {
     proxyPasswordIsSet,
     readProxyConfig,
+    readProxyConfigError,
     resolveProxyConfig,
     writeProxyConfig,
 } from '../services/proxy-config';
@@ -30,7 +31,11 @@ export default class ProxyEvents {
 }
 
 function currentState(): ProxyConfigState {
-    return { config: readProxyConfig(), passwordSet: proxyPasswordIsSet() };
+    return {
+        config: readProxyConfig(),
+        passwordSet: proxyPasswordIsSet(),
+        error: readProxyConfigError(),
+    };
 }
 
 ipcMain.handle(PROXY_GET, (): ProxyConfigState => currentState());

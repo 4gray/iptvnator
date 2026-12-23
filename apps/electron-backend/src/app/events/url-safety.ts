@@ -209,18 +209,8 @@ async function defaultResolveHostname(
     return records.map((record) => record.address);
 }
 
-/**
- * Validates a renderer-supplied remote URL before the Electron main process
- * fetches it, preventing SSRF to loopback / private / reserved network
- * targets (e.g. `http://127.0.0.1`, `http://169.254.169.254` metadata).
- *
- * Returns the parsed {@link URL} when allowed, otherwise throws
- * {@link UnsafeUrlError}.
- */
-export async function validateRemoteUrl(
-    rawUrl: string,
-    policy: RemoteUrlPolicy = {}
-): Promise<ValidatedRemoteUrl> {
+/** Parse a raw URL, rejecting anything but a credential-free http(s) URL. */
+function parseHttpUrl(rawUrl: string): URL {
     let url: URL;
     try {
         url = new URL(rawUrl);
@@ -236,19 +226,50 @@ export async function validateRemoteUrl(
         throw new UnsafeUrlError('URL credentials are not supported');
     }
 
+    return url;
+}
+
+/**
+ * The proxy branch: the proxy resolves and reaches the name, so only block an
+ * obviously private or local target unless private networks are allowed.
+ */
+function assertProxyTargetAllowed(
+    hostname: string,
+    policy: RemoteUrlPolicy
+): void {
+    if (
+        !policy.allowPrivateNetworks &&
+        (isLocalHostname(hostname) || isPrivateOrReservedIp(hostname))
+    ) {
+        throw new UnsafeUrlError(
+            'URL points to a private or local network address'
+        );
+    }
+}
+
+/**
+ * Validates a renderer-supplied remote URL before the Electron main process
+ * fetches it, preventing SSRF to loopback / private / reserved network
+ * targets (e.g. `http://127.0.0.1`, `http://169.254.169.254` metadata).
+ *
+ * Returns the parsed {@link URL} when allowed, otherwise throws
+ * {@link UnsafeUrlError}.
+ */
+export async function validateRemoteUrl(
+    rawUrl: string,
+    policy: RemoteUrlPolicy = {}
+): Promise<ValidatedRemoteUrl> {
+    const url = parseHttpUrl(rawUrl);
     const hostname = normalizeHostname(url.hostname);
+
+    // The proxy resolves and reaches the name itself.
     if (policy.resolveThroughProxy) {
-        if (
-            !policy.allowPrivateNetworks &&
-            (isLocalHostname(hostname) || isPrivateOrReservedIp(hostname))
-        ) {
-            throw new UnsafeUrlError(
-                'URL points to a private or local network address'
-            );
-        }
+        assertProxyTargetAllowed(hostname, policy);
         return { url };
     }
 
+    // The private-network branch: pin the allowed private host to the addresses
+    // it resolves to, so the later request cannot be re-pointed.
     if (policy.allowPrivateNetworks) {
         if (!policy.pinAllowedPrivateNetworkHosts) {
             return { url };
@@ -280,6 +301,8 @@ export async function validateRemoteUrl(
         };
     }
 
+    // The default branch: reject a private or local host, and reject a public
+    // name that resolves to a private or reserved address.
     if (isLocalHostname(hostname) || isPrivateOrReservedIp(hostname)) {
         throw new UnsafeUrlError(
             'URL points to a private or local network address'
@@ -290,36 +313,33 @@ export async function validateRemoteUrl(
         return { url, addresses: [hostname] };
     }
 
-    {
-        const resolveHostname =
-            policy.resolveHostname ?? defaultResolveHostname;
-        let addresses: readonly string[];
-        try {
-            addresses = await resolveHostname(hostname);
-        } catch {
-            throw new UnsafeUrlError('URL host could not be resolved');
-        }
-
-        if (
-            addresses.length === 0 ||
-            addresses.some((address) => {
-                const normalizedAddress = normalizeHostname(address);
-                return (
-                    isIP(normalizedAddress) === 0 ||
-                    isPrivateOrReservedIp(normalizedAddress)
-                );
-            })
-        ) {
-            throw new UnsafeUrlError(
-                'URL points to a private or local network address'
-            );
-        }
-
-        return {
-            url,
-            addresses: addresses.map((address) => normalizeHostname(address)),
-        };
+    const resolveHostname = policy.resolveHostname ?? defaultResolveHostname;
+    let addresses: readonly string[];
+    try {
+        addresses = await resolveHostname(hostname);
+    } catch {
+        throw new UnsafeUrlError('URL host could not be resolved');
     }
+
+    if (
+        addresses.length === 0 ||
+        addresses.some((address) => {
+            const normalizedAddress = normalizeHostname(address);
+            return (
+                isIP(normalizedAddress) === 0 ||
+                isPrivateOrReservedIp(normalizedAddress)
+            );
+        })
+    ) {
+        throw new UnsafeUrlError(
+            'URL points to a private or local network address'
+        );
+    }
+
+    return {
+        url,
+        addresses: addresses.map((address) => normalizeHostname(address)),
+    };
 }
 
 /**
