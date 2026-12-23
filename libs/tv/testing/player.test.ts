@@ -229,17 +229,19 @@ for (const scenario of [
             if (scenario === 'pause cancels retry') player.pause();
             if (scenario === 'stop cancels retry') player.stop();
             await opening;
-            const singleAttempt =
-                scenario === 'pending selection retires retry' ||
-                scenario === 'pause cancels retry' ||
-                scenario === 'stop cancels retry' ||
-                scenario === 'non-transient failure' ||
-                scenario === 'media error prevents retry';
+            const singleAttempt = [
+                'pending selection retires retry',
+                'pause cancels retry',
+                'stop cancels retry',
+                'non-transient failure',
+                'media error prevents retry',
+            ].includes(scenario);
             assert.equal(attempts, singleAttempt ? 1 : 2);
-            const failed =
-                scenario === 'retry fails' ||
-                scenario === 'non-transient failure' ||
-                scenario === 'media error prevents retry';
+            const failed = [
+                'retry fails',
+                'non-transient failure',
+                'media error prevents retry',
+            ].includes(scenario);
             assert.equal(errors.length, failed ? 1 : 0);
             if (scenario === 'replacement cancels retry')
                 assert.equal(player.item?.id, 'next');
@@ -252,10 +254,7 @@ for (const scenario of [
                 0,
                 'no progress saved until confirmed native playback/seek'
             );
-            if (
-                !scenario.includes('cancels') &&
-                scenario !== 'replacement cancels retry'
-            )
+            if (!scenario.includes('cancels'))
                 assert.equal(
                     loads,
                     2,
