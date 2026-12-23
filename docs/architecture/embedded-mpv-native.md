@@ -1562,6 +1562,19 @@ The patch builds the file for every Apple audio output and links Foundation
 for `ao_avfoundation`. The builder also passes `-Db_lundef=true` and fails if
 `nm -m -u` reports any `dynamically looked up` symbol in the runtime dylibs.
 
+Local entry `0004`: mpv's meson enables `videotoolbox-gl` only together with
+`gl-cocoa`, which needs the Cocoa window backend that this runtime disables.
+Without the interop `hwdec=auto` selects `videotoolbox-copy`, which downloads
+every decoded frame to system memory and uploads it again, and an explicit
+`hwdec=videotoolbox` falls back to software decoding. Measured on an M5 Pro
+with the frame-copy helper alone, 2160p60 HEVC costs about 1.2 W of CPU power
+with the copy and 0.1 to 0.25 W with a libmpv that has the interop. The patch
+enables `videotoolbox-gl` on macOS when `plain-gl` is built and links the
+OpenGL framework; `hwdec_mac_gl.c` only needs the embedder's CGL context. The
+builder passes `-Dvideotoolbox-gl=enabled`, so a build that loses the interop
+fails. Both engines link this libmpv. The helper reports the active decoder
+as `hwdec-current` on stderr.
+
 After building an LGPL-compatible prefix for a platform/architecture:
 
 ```bash

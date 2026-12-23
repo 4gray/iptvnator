@@ -1,0 +1,48 @@
+From: IPTVnator maintainers
+Subject: [PATCH] meson: allow the VideoToolbox OpenGL interop with plain-gl
+
+Local IPTVnator patch, not upstream. meson enables videotoolbox-gl only
+together with gl-cocoa (or ios-gl), and gl-cocoa needs the Cocoa window
+backend. A libmpv built with -Dcocoa=disabled for embedding through the
+render API therefore has no VideoToolbox interop at all: hwdec=auto
+selects videotoolbox-copy, which downloads every decoded frame to system
+memory and uploads it again, and an explicit hwdec=videotoolbox falls
+back to software decoding.
+
+video/out/hwdec/hwdec_mac_gl.c only needs the OpenGL framework and the
+caller's CGL context (CGLTexImageIOSurface2D). Enable videotoolbox-gl on
+macOS when plain-gl is built and the framework is found, and link it.
+---
+ meson.build | 17 +++++++++++++++--
+ 1 file changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/meson.build b/meson.build
+index be158beb0cbe019e6567cdf09124c69777773526..76111a27d9655e448fd8e0a4691035a4ff10fcb1 100644
+--- a/meson.build
++++ b/meson.build
+@@ -1505,11 +1505,23 @@ if features['vdpau'] and features['vdpau-gl-x11']
+     sources += files('video/out/opengl/hwdec_vdpau.c')
+ endif
+ 
++# The IOSurface interop needs the OpenGL framework and a GL renderer, not the
++# Cocoa window backend: a libmpv embedded through the render API brings its
++# own CGL context.
++videotoolbox_plain_gl = dependency('', required: false)
++if darwin and features['plain-gl'] and not features['gl-cocoa'] and not features['ios-gl']
++    videotoolbox_plain_gl = dependency('appleframeworks',
++                                       modules: ['OpenGL', 'IOSurface', 'CoreVideo'],
++                                       required: false)
++endif
+ videotoolbox_gl = get_option('videotoolbox-gl').require(
+-    features['gl-cocoa'] or features['ios-gl'],
+-    error_message: 'gl-cocoa nor ios-gl could be found!',
++    features['gl-cocoa'] or features['ios-gl'] or videotoolbox_plain_gl.found(),
++    error_message: 'gl-cocoa, ios-gl nor plain-gl with the OpenGL framework could be found!',
+ )
+ features += {'videotoolbox-gl': videotoolbox_gl.allowed()}
++if features['videotoolbox-gl'] and videotoolbox_plain_gl.found()
++    dependencies += videotoolbox_plain_gl
++endif
+ corevideo = dependency('appleframeworks', modules: ['CoreVideo'], required:
+     get_option('videotoolbox-pl').require(darwin))
+ videotoolbox_pl = get_option('videotoolbox-pl').require(
