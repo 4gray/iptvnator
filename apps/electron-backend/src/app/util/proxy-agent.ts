@@ -6,6 +6,7 @@ import { SocksProxyAgent } from 'socks-proxy-agent';
 import createDebug from 'debug';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 import type { ValidatedRequestAgentFactory } from './validated-axios';
+import { shouldRejectUnauthorizedForHost } from './secure-https';
 
 /**
  * Builds the proxy agents that the validated request layer injects when a
@@ -142,6 +143,31 @@ function isSocks(proxy: ResolvedProxy): boolean {
  * zero or missing timeout, or a synchronous `connect()` (already connected), is
  * left untouched.
  */
+/**
+ * Make a proxy agent carry `rejectUnauthorized` into its *target* TLS
+ * handshake. The proxy-agent libraries take the destination TLS options from
+ * the per-request `connect(req, opts)` call, not from the agent constructor
+ * (the constructor options configure only the socket to the proxy itself), so
+ * the per-host decision must be merged in here. This keeps a trusted
+ * self-signed portal reachable through a manual proxy exactly as on the direct
+ * path (issue #153, point 3); for any untrusted host `rejectUnauthorized`
+ * stays `true`, so the proxy never weakens certificate validation. Composed
+ * inside {@link withConnectDeadline}, whose wrapper forwards `connect`'s
+ * arguments unchanged.
+ */
+export function applyTargetTlsTrust<T>(
+    agent: T,
+    rejectUnauthorized: boolean
+): T {
+    const target = agent as unknown as {
+        connect: (req: unknown, opts: Record<string, unknown>) => unknown;
+    };
+    const negotiate = target.connect.bind(target);
+    target.connect = (req: unknown, opts: Record<string, unknown>): unknown =>
+        negotiate(req, { ...opts, rejectUnauthorized });
+    return agent;
+}
+
 export function withConnectDeadline<T>(agent: T, timeoutMs?: number): T {
     if (!timeoutMs || timeoutMs <= 0) return agent;
     const target = agent as unknown as {
@@ -187,32 +213,50 @@ export function withConnectDeadline<T>(agent: T, timeoutMs?: number): T {
 
 export function createProxyAgentFactory(
     proxy: ResolvedProxy,
-    negotiationTimeoutMs?: number
+    negotiationTimeoutMs?: number,
+    trustedInsecureTlsHosts: readonly string[] = []
 ): ValidatedRequestAgentFactory {
     const proxyUrl = proxyUrlWithCredentials(proxy);
 
+    // Only the HTTPS-creating path does a target TLS handshake worth guarding:
+    // an HTTP proxy's plaintext `createHttpAgent` hop never upgrades to TLS, so
+    // the per-host decision is applied only where `url` arrives (issue #153).
+    const makeTargetTlsAgent = <T>(agent: T, url: URL | undefined): T =>
+        withConnectDeadline(
+            applyTargetTlsTrust(
+                agent,
+                shouldRejectUnauthorizedForHost(url, trustedInsecureTlsHosts)
+            ),
+            negotiationTimeoutMs
+        );
+
     if (isSocks(proxy)) {
-        const makeAgent = () =>
-            withConnectDeadline(
-                new SocksProxyAgent(proxyUrl),
-                negotiationTimeoutMs
-            ) as unknown as HttpsAgent;
         return {
-            createHttpAgent: () => makeAgent() as unknown as HttpAgent,
-            createHttpsAgent: () => makeAgent(),
+            trustedInsecureTlsHosts,
+            createHttpAgent: () =>
+                withConnectDeadline(
+                    new SocksProxyAgent(proxyUrl),
+                    negotiationTimeoutMs
+                ) as unknown as HttpAgent,
+            createHttpsAgent: (_lookup, url) =>
+                makeTargetTlsAgent(
+                    new SocksProxyAgent(proxyUrl),
+                    url
+                ) as unknown as HttpsAgent,
         };
     }
 
     return {
+        trustedInsecureTlsHosts,
         createHttpAgent: () =>
             withConnectDeadline(
                 new HttpProxyAgent(proxyUrl),
                 negotiationTimeoutMs
             ) as unknown as HttpAgent,
-        createHttpsAgent: () =>
-            withConnectDeadline(
+        createHttpsAgent: (_lookup, url) =>
+            makeTargetTlsAgent(
                 new HttpsProxyAgent(proxyUrl),
-                negotiationTimeoutMs
+                url
             ) as unknown as HttpsAgent,
     };
 }

@@ -4,6 +4,7 @@ import { SocksProxyAgent } from 'socks-proxy-agent';
 import createDebug from 'debug';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 import {
+    applyTargetTlsTrust,
     createProxyAgentFactory,
     proxyAppliesToUrl,
     suppressProxyAgentDebug,
@@ -111,6 +112,74 @@ describe('createProxyAgentFactory', () => {
         const factory = createProxyAgentFactory(proxy(), 10000);
         expect(factory.createHttpsAgent?.()).toBeInstanceOf(HttpsProxyAgent);
         expect(factory.createHttpAgent?.()).toBeInstanceOf(HttpProxyAgent);
+    });
+
+    it('exposes the trusted hosts so a proxied hop reuses the direct policy', () => {
+        expect(
+            createProxyAgentFactory(proxy(), undefined, ['a.local'])
+                .trustedInsecureTlsHosts
+        ).toEqual(['a.local']);
+    });
+});
+
+describe('createProxyAgentFactory target TLS trust (#2579 MF3 / #153 point 3)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    async function connectThrough(target: URL): Promise<Record<string, unknown>> {
+        const spy = jest
+            .spyOn(HttpsProxyAgent.prototype, 'connect')
+            .mockResolvedValue({} as never);
+        const agent = createProxyAgentFactory(proxy(), undefined, [
+            'trusted.local',
+        ]).createHttpsAgent?.(undefined, target) as unknown as {
+            connect: (req: unknown, opts: unknown) => Promise<unknown>;
+        };
+        await agent.connect({}, { secureEndpoint: true });
+        return spy.mock.calls[0][1] as Record<string, unknown>;
+    }
+
+    it('keeps certificate validation on for an untrusted host', async () => {
+        const opts = await connectThrough(new URL('https://other.local/live'));
+        expect(opts).toMatchObject({ rejectUnauthorized: true });
+    });
+
+    it('relaxes validation for a host the user trusted', async () => {
+        const opts = await connectThrough(new URL('https://trusted.local/live'));
+        expect(opts).toMatchObject({ rejectUnauthorized: false });
+    });
+});
+
+describe('applyTargetTlsTrust (#2579 MF3)', () => {
+    it('merges rejectUnauthorized into the per-request connect options', () => {
+        const agent = {
+            connect: (_req: unknown, opts: unknown): unknown => opts,
+        };
+        applyTargetTlsTrust(agent, false);
+        expect(agent.connect({}, { secureEndpoint: true })).toEqual({
+            secureEndpoint: true,
+            rejectUnauthorized: false,
+        });
+    });
+
+    it('composes under withConnectDeadline, forwarding the merged options', async () => {
+        const seen: Record<string, unknown>[] = [];
+        const agent = {
+            connect: (
+                _req: unknown,
+                opts: Record<string, unknown>
+            ): Promise<string> => {
+                seen.push(opts);
+                return Promise.resolve('socket');
+            },
+        };
+        withConnectDeadline(applyTargetTlsTrust(agent, true), 1000);
+        await (
+            agent.connect as (r: unknown, o: unknown) => Promise<unknown>
+        )({}, { secureEndpoint: true });
+        expect(seen[0]).toEqual({
+            secureEndpoint: true,
+            rejectUnauthorized: true,
+        });
     });
 });
 

@@ -59,6 +59,13 @@ const SENSITIVE_HEADERS = new Set([
 export interface ValidatedRequestAgentFactory {
     createHttpAgent?(lookup?: LookupFunction): HttpAgent;
     createHttpsAgent?(lookup?: LookupFunction, url?: URL): HttpsAgent;
+    /**
+     * Hosts whose invalid TLS certificate the user has trusted. Carried on the
+     * factory so that when a manual proxy replaces it for a hop, the proxy
+     * agent keeps the same per-host `rejectUnauthorized` and a trusted
+     * self-signed portal still connects through the proxy (issue #153, point 3).
+     */
+    trustedInsecureTlsHosts?: readonly string[];
 }
 
 export type ValidatedAxiosRequestConfig = Omit<
@@ -347,7 +354,8 @@ function headAddress(
 function selectProxyForRequest(
     overrideProxy: ValidatedAxiosRequestConfig['overrideProxy'],
     manualProxy: ValidatedAxiosRequestConfig['manualProxy'],
-    timeout: number | undefined
+    timeout: number | undefined,
+    agentFactory: ValidatedRequestAgentFactory | undefined
 ): {
     effectiveProxy: ResolvedProxy | undefined;
     offMode: boolean;
@@ -363,7 +371,11 @@ function selectProxyForRequest(
         ? overrideProxy === 'off'
         : !effectiveProxy && proxyModeProvider?.() === 'off';
     const proxyFactory = effectiveProxy
-        ? createProxyAgentFactory(effectiveProxy, timeout)
+        ? createProxyAgentFactory(
+              effectiveProxy,
+              timeout,
+              agentFactory?.trustedInsecureTlsHosts
+          )
         : undefined;
     return { effectiveProxy, offMode, proxyFactory };
 }
@@ -471,7 +483,8 @@ export async function requestWithValidatedRedirects<T = unknown>(
     const { effectiveProxy, offMode, proxyFactory } = selectProxyForRequest(
         overrideProxy,
         manualProxy,
-        config.timeout
+        config.timeout,
+        config.agentFactory
     );
 
     for (let redirectCount = 0; ; redirectCount += 1) {

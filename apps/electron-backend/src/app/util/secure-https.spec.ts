@@ -3,6 +3,7 @@ import type { LookupFunction } from 'node:net';
 import {
     createPlaylistAgentFactory,
     isInsecureTlsAllowed,
+    shouldRejectUnauthorizedForHost,
 } from './secure-https';
 
 jest.mock('node:https', () => ({
@@ -75,6 +76,38 @@ describe('secure-https', () => {
 
         expect(agentConstructorMock).toHaveBeenCalledWith({
             rejectUnauthorized: true,
+        });
+    });
+
+    it('exposes the trusted hosts on the factory for the proxy path', () => {
+        const factory = createPlaylistAgentFactory({
+            trustedInsecureTlsHosts: ['playlist.local'],
+        });
+
+        expect(factory.trustedInsecureTlsHosts).toEqual(['playlist.local']);
+    });
+
+    describe('shouldRejectUnauthorizedForHost', () => {
+        it('enforces certificate validation by default', () => {
+            delete process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+
+            expect(
+                shouldRejectUnauthorizedForHost(new URL('https://a.local/'))
+            ).toBe(true);
+        });
+
+        it('relaxes for a trusted host or the global opt-in', () => {
+            delete process.env.IPTVNATOR_ALLOW_INSECURE_TLS;
+            expect(
+                shouldRejectUnauthorizedForHost(new URL('https://a.local/'), [
+                    'a.local',
+                ])
+            ).toBe(false);
+
+            process.env.IPTVNATOR_ALLOW_INSECURE_TLS = '1';
+            expect(
+                shouldRejectUnauthorizedForHost(new URL('https://b.local/'))
+            ).toBe(false);
         });
     });
 
