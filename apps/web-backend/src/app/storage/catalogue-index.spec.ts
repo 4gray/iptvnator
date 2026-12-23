@@ -3,7 +3,12 @@ import {
     cataloguePage,
     MAX_INDEX_BYTES,
 } from './catalogue-index';
-import { catalogueWorkerRow, catalogueRow } from './catalogue-row';
+import {
+    catalogueWorkerRow,
+    catalogueRow,
+    catalogueCategories,
+    MAX_CATEGORIES,
+} from './catalogue-row';
 import type {
     SourceDefinition,
     XtreamCatalogueQuery,
@@ -55,6 +60,123 @@ describe('bounded server catalogue index', () => {
                 'movie'
             )
         ).toBeUndefined();
+    });
+    it.each([
+        null,
+        [],
+        { name: 'Missing identity' },
+        { id: '', name: 'Empty identity' },
+        { id: 7, name: '   ' },
+        { id: 7, name: { invalid: true } },
+        { id: Number.NaN, name: 'Non-finite identity' },
+    ])('rejects malformed catalogue titles %o', (value) => {
+        expect(catalogueWorkerRow(value, 'movie')).toBeUndefined();
+    });
+
+    it('retains alternate numeric identity and title without leaking nested or oversized fields', () => {
+        expect(
+            catalogueWorkerRow(
+                {
+                    id: 7,
+                    title: 'Synthetic',
+                    year: 2026,
+                    plot: { invalid: true },
+                    country: 'x'.repeat(513),
+                },
+                'movie'
+            )
+        ).toEqual({ id: 7, title: 'Synthetic', year: 2026 });
+        expect(
+            catalogueWorkerRow(
+                { series_id: '9', stream_id: 7, title: 'Synthetic series' },
+                'series'
+            )
+        ).toMatchObject({ series_id: '9', title: 'Synthetic series' });
+        expect(
+            catalogueWorkerRow({ stream_id: 7, name: 'No series id' }, 'series')
+        ).toBeUndefined();
+    });
+
+    it.each([
+        'not a URL',
+        'ftp://art.invalid/poster.png',
+        'https://synthetic-user:synthetic-secret@art.invalid/poster.png',
+        'https://art.invalid/poster.png?API_KEY=other',
+        'https://art.invalid/poster.png?image=synthetic-secret',
+        'https://art.invalid/synthetic%2Dsecret/poster.png',
+        'https://art.invalid/%bad/poster.png',
+        'https://art.invalid/' + 'x'.repeat(2050),
+    ])('omits unsafe catalogue artwork %s', (stream_icon) => {
+        expect(
+            catalogueRow(
+                { stream_id: 7, name: 'Synthetic', stream_icon },
+                'movie',
+                source
+            )
+        ).toEqual({ stream_id: 7, name: 'Synthetic' });
+    });
+
+    it('rejects malformed or oversized categories and keeps only valid scalar identities', () => {
+        expect(
+            catalogueCategories([
+                null,
+                { category_id: '', category_name: 'No identity' },
+                { category_id: 1, category_name: { invalid: true } },
+                { category_id: 'x'.repeat(129), category_name: 'Too long' },
+                { category_id: 7, category_name: 'Synthetic' },
+            ])
+        ).toEqual([{ id: '7', name: 'Synthetic' }]);
+        expect(() => catalogueCategories(null)).toThrow(
+            'Server catalogue unavailable'
+        );
+        expect(() =>
+            catalogueCategories(new Array(MAX_CATEGORIES + 1))
+        ).toThrow('Server catalogue unavailable');
+    });
+    it('preserves harmless artwork query parameters and rejects malformed index input', () => {
+        const stream_icon = 'https://art.invalid/poster.png?size=123';
+        expect(
+            catalogueRow(
+                { stream_id: 7, name: 'Synthetic', stream_icon },
+                'movie',
+                source
+            )
+        ).toEqual({ stream_id: 7, name: 'Synthetic', stream_icon });
+        expect(() =>
+            buildCatalogueIndex(null, [], source, 'movie', 'synthetic-key', 1)
+        ).toThrow('Server catalogue unavailable');
+    });
+
+    it('applies a category condition together with literal title search and rejects punctuation-only queries', () => {
+        const index = buildCatalogueIndex(
+            [
+                { stream_id: 7, name: 'Synthetic title', category_id: '1' },
+                { stream_id: 8, name: 'Synthetic title', category_id: '2' },
+            ],
+            [
+                { category_id: '1', category_name: 'Synthetic category one' },
+                { category_id: '2', category_name: 'Synthetic category two' },
+            ],
+            source,
+            'movie',
+            'synthetic-key',
+            1
+        );
+        try {
+            expect(
+                cataloguePage(index, { ...query, q: 'Synthetic title' }).total
+            ).toBe(2);
+            expect(
+                cataloguePage(index, {
+                    ...query,
+                    q: 'Synthetic title',
+                    category: '1',
+                }).items.map((row) => row.stream_id)
+            ).toEqual([7]);
+            expect(cataloguePage(index, { ...query, q: '?!' }).total).toBe(0);
+        } finally {
+            index.db.close();
+        }
     });
     it('indexes a realistic large synthetic list once and serves a small sorted page without a whole-list sort', () => {
         const index = buildCatalogueIndex(
