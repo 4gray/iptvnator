@@ -184,7 +184,7 @@
                 mat-flat-button
                 type="button"
                 (click)="test()"
-                [disabled]="facade.busy() || form.invalid"
+                [disabled]="!ready() || facade.busy() || form.invalid"
                 data-test-id="proxy-test"
             >
                 @if (facade.busy()) {
@@ -199,7 +199,7 @@
                 class="settings-primary-button"
                 type="button"
                 (click)="save()"
-                [disabled]="facade.busy() || form.invalid"
+                [disabled]="!ready() || facade.busy() || form.invalid"
                 data-test-id="proxy-save"
             >
                 {{ 'SETTINGS.PROXY_SAVE' | translate }}

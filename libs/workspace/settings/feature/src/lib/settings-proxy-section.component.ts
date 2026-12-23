@@ -145,8 +145,12 @@ export class SettingsProxySectionComponent implements OnInit {
             SOCKS_URL_PATTERN.test(this.url().trim())
     );
 
-    /** Suppresses the draft/dirty listeners while the form is being hydrated. */
-    private hydrating = true;
+    /**
+     * Whether the saved settings are in the form. Until then the fields and
+     * buttons are locked, so an early Save cannot replace the stored proxy with
+     * the defaults, and the draft/dirty listeners stay quiet.
+     */
+    protected readonly ready = signal(false);
 
     constructor() {
         // URL validators apply only in Manual mode: a stale invalid URL must
@@ -158,9 +162,9 @@ export class SettingsProxySectionComponent implements OnInit {
         // is reset on completion (issue #153). Driven by the facade's `busy`
         // signal; `emitEvent: false` keeps it out of the draft/dirty listeners.
         effect(() => {
-            if (this.facade.busy()) {
+            if (this.facade.busy() || !this.ready()) {
                 this.form.disable({ emitEvent: false });
-            } else if (!this.hydrating) {
+            } else {
                 this.form.enable({ emitEvent: false });
             }
         });
@@ -168,13 +172,13 @@ export class SettingsProxySectionComponent implements OnInit {
         this.form.controls.password.valueChanges
             .pipe(takeUntilDestroyed())
             .subscribe(() => {
-                if (!this.hydrating) this.passwordDirty.set(true);
+                if (this.ready()) this.passwordDirty.set(true);
             });
 
         // Persist every edit so it survives a switch to another settings
         // section and back (issue #153, point 8b).
         this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-            if (!this.hydrating) this.persistDraft();
+            if (this.ready()) this.persistDraft();
         });
     }
 
@@ -207,7 +211,7 @@ export class SettingsProxySectionComponent implements OnInit {
         // Validators depend on the now-hydrated mode; the constructor effect
         // ran once against the default before the value was applied.
         this.applyUrlValidators(this.form.controls.mode.value);
-        this.hydrating = false;
+        this.ready.set(true);
     }
 
     private applyUrlValidators(mode: ProxyMode): void {
