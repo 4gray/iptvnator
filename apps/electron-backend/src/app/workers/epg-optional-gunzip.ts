@@ -105,7 +105,12 @@ async function decodeRemainingFile(
         return;
     }
 
-    const decoder = isGzip ? createGunzip() : new PassThrough();
+    // Larger output chunks keep more complete listings together for the
+    // streaming parser. Preserve zlib's default when fast import is disabled.
+    const fastImport = process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1';
+    const decoder = isGzip
+        ? createGunzip(fastImport ? { chunkSize: 128 * 1024 } : undefined)
+        : new PassThrough();
     pipeline(replay, decoder, output, (error) => {
         if (error) output.destroy(error);
     });

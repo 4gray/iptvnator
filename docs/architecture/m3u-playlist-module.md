@@ -1744,6 +1744,10 @@ After HTTP decoding, a streaming stage checks up to six leading bytes for gzip
 (`1F 8B`) or XZ (`FD 37 7A 58 5A 00`). A matching signature triggers exactly
 one file decompression; otherwise the body passes through unchanged. This also
 supports providers describing a single gzip layer with both metadata forms.
+For a gzip file, zlib uses 128 KiB output buffers so fewer listings straddle
+chunks. This applies to local and remote files. HTTP content decoding keeps
+its existing buffer sizes. `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores
+the default gzip file buffer size.
 XZ uses `xz-decompress`, a streaming WebAssembly decoder embedded in its
 JavaScript package; no native addon or separate WASM asset is required.
 
@@ -2418,6 +2422,9 @@ After SAX confirms a complete `</programme>` directly inside `<tv>`, the
 worker can read consecutive simple XML 1.0 listings from the same chunk.
 The match must start at the current cursor and cover the entire listing.
 The attributes may be ordered `start, stop, channel` or `channel, start, stop`.
+Both orders allow an omitted `stop`, represented by an empty string. Invalid
+nonempty stops still go through SAX. The unqualified empty tags `<desc/>`
+and `<category/>` produce one empty value each. Omitted fields produce none.
 After the title and optional description and category, the worker accepts
 one optional self-closing icon with a simple `src`, one optional
 `episode-num` with a `system` attribute, then an optional rating.

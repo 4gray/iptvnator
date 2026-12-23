@@ -255,6 +255,30 @@ describe('streamed XMLTV programme batches', () => {
         expect(parse([xml], true)).toStrictEqual(parse([xml], false));
     });
 
+    it('matches SAX across empty fields, missing stops and the next valid listing', () => {
+        const open = channelFirst('<title>Open</title>' + icon).replace(
+            ' stop="20280428130000 +0530"',
+            ''
+        );
+        const xml =
+            header +
+            plain +
+            open +
+            programme('<title>Empty</title><desc /><category/>') +
+            programme('<title>Mixed</title><desc lang="fr"/><category />') +
+            plain.replace('20280428130000', '20280230130000') +
+            detailed +
+            '</tv>';
+        const reference = parse([xml], false);
+        expect(parse([xml], true)).toStrictEqual(reference);
+        for (const marker of ['<category/>', '<desc />', 'Open']) {
+            const cut = xml.indexOf(marker) + 2;
+            expect(
+                parse([xml.slice(0, cut), xml.slice(cut)], true)
+            ).toStrictEqual(reference);
+        }
+    });
+
     it('matches SAX for adjacent slots, gaps and different UTC offsets', () => {
         const adjacent = illustrated
             .replace('130000 +0530', '140000 +0530')
