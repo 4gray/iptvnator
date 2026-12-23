@@ -102,6 +102,23 @@ export function verifyActivityEntry(
     return { address, state: entry.state };
 }
 
+function validateActivityCursor(
+    cursor: string | undefined,
+    entries: number,
+    seen: Set<string>
+) {
+    if (cursor === undefined) return;
+    if (
+        entries === 0 ||
+        typeof cursor !== 'string' ||
+        !cursor ||
+        cursor.length > 65536 ||
+        seen.has(cursor)
+    )
+        throw new Error('Invalid activity cursor.');
+    seen.add(cursor);
+}
+
 /** Current upstream activity protocol, independently verified from favorite/history incarnations. */
 export async function readServerActivity(
     client: Pick<
@@ -165,17 +182,7 @@ export async function readServerActivity(
             entries.push(entry);
         }
         cursor = page.cursor;
-        if (cursor !== undefined) {
-            if (
-                page.entries.length === 0 ||
-                typeof cursor !== 'string' ||
-                !cursor ||
-                cursor.length > 65536 ||
-                cursors.has(cursor)
-            )
-                throw new Error('Invalid activity cursor.');
-            cursors.add(cursor);
-        }
+        validateActivityCursor(cursor, page.entries.length, cursors);
     } while (cursor);
     // A replacement between account verification and the last page is not a valid snapshot.
     const final = verifyActivityContext(
