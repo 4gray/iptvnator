@@ -2665,6 +2665,7 @@
                 "SEEK": "Eingebettete MPV-Wiedergabe um 5 Sekunden spulen",
                 "ADJUST_VOLUME": "Lautstärke um 5 % anpassen",
                 "MUTE_AUDIO": "Audio stummschalten",
+                "TOGGLE_MINI_PLAYER": "Mini-Player öffnen oder schließen",
                 "CLOSE_PLAYER_POPOVERS": "Eingebettete MPV-Popovers schließen",
                 "COMMAND_PALETTE_NAVIGATION": "Auswahl in der Befehlspalette verschieben",
                 "COMMAND_PALETTE_RUN": "Ausgewählten Eintrag der Befehlspalette ausführen",

@@ -6,6 +6,10 @@
     "projectType": "library",
     "tags": ["scope:shared", "domain:shared-runtime", "type:data-access"],
     "targets": {
+        "test": {
+            "executor": "nx:run-commands",
+            "metadata": { "technologies": ["vitest"] }
+        },
         "lint": {
             "inputs": [
                 "default",

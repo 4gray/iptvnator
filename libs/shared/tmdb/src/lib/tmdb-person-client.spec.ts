@@ -8,10 +8,10 @@ const runtime = {
     language: () => 'ru-RU',
     appLanguage: () => 'ru',
 };
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 it('fetches combined credits once per person/language and forwards cancellation', async () => {
     const abort = new AbortController();
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockImplementation(async (input, options) => {
             expect(options?.signal).toBe(abort.signal);
@@ -34,13 +34,13 @@ it('fetches combined credits once per person/language and forwards cancellation'
     expect(fetch).toHaveBeenCalledTimes(2);
 });
 it('disabled/invalid lookups make no request, and API failures are sanitized and retryable', async () => {
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response('', { status: 401 }))
         .mockImplementation(async () => Response.json({ id: 10 }));
     const cache = new TmdbMemoryCache();
     const api = new TmdbApiClient();
-    const report = jest.fn();
+    const report = vi.fn();
     const client = new TmdbPersonClient(runtime, api, cache, report);
     expect(await client.getPersonDetails(-1)).toBeNull();
     expect(
@@ -56,7 +56,7 @@ it('disabled/invalid lookups make no request, and API failures are sanitized and
     expect(await client.getPersonDetails(10)).toMatchObject({ id: 10 });
 });
 it('rethrow passes a failed request on but keeps a 404 as null', async () => {
-    jest.spyOn(globalThis, 'fetch')
+    vi.spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response('', { status: 503 }))
         .mockResolvedValueOnce(new Response('', { status: 404 }));
     const client = new TmdbPersonClient(
