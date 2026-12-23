@@ -1,140 +1,14 @@
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import {
-    catalogueArtwork,
-    ServerCatalogueLibrary,
     createBrowsingProvider,
     disconnectLibrary,
     type ProviderGateway,
 } from '@iptvnator/tv/data-access';
-import {
-    identity,
-    initialData,
-    type Media,
-    type Source,
-} from '@iptvnator/tv/util';
+import { identity, initialData } from '@iptvnator/tv/util';
 
-const source = {
-    id: 'synthetic-tv-source',
-    provider: 'xtream',
-    libraryId: 'stored-source',
-    name: 'Synthetic source',
-    url: 'https://provider.test/',
-    username: 'synthetic-user',
-    password: 'synthetic-password',
-    searchBrowsing: 'server',
-} satisfies Source;
-const library = {
-    url: 'https://library.test/api',
-    instanceId: 'synthetic-instance',
-    token: 'synthetic-token',
-    originals: {},
-    lastSync: 0,
-};
-const fixture = (t: TestContext) => {
-    const requests: {
-        url: URL;
-        headers: Headers;
-        signal?: AbortSignal | null;
-    }[] = [];
-    const original = globalThis.fetch;
-    let capability = true,
-        account = source.password,
-        instance = library.instanceId;
-    let tag = 1;
-    const etag = () => '"generation-' + tag + '"';
-    let revision = 1,
-        fail = false;
-    globalThis.fetch = async (input, init) => {
-        const url = new URL(String(input));
-        requests.push({
-            url,
-            headers: new Headers(init?.headers),
-            signal: init?.signal,
-        });
-        if (url.pathname.endsWith('/instance'))
-            return Response.json({
-                service: 'iptvnator',
-                storage: 'server',
-                apiVersion: 1,
-                instanceId: instance,
-                auth: 'token',
-                capabilities: capability ? ['xtream-catalogue-v1'] : [],
-            });
-        if (url.pathname.endsWith('/playlists/stored-source'))
-            return Response.json(
-                {
-                    _id: 'stored-source',
-                    title: source.name,
-                    serverUrl: source.url,
-                    username: source.username,
-                    password: account,
-                },
-                { headers: { ETag: etag() } }
-            );
-        if (fail) return new Response(null, { status: 503 });
-        assert.ok(url.pathname.endsWith('/playlists/stored-source/catalog'));
-        assert.equal(new Headers(init?.headers).get('if-match'), etag());
-        const page = Number(url.searchParams.get('page'));
-        const kind = url.searchParams.get('kind');
-        const ids = JSON.parse(url.searchParams.get('ids') || 'null') as
-            string[] | null;
-        if (ids)
-            return Response.json({
-                items: ids.map((id) => ({
-                    stream_id: id,
-                    name: 'Different provider title',
-                    stream_icon:
-                        id === '2'
-                            ? 'https://art.test/cover?token=secret'
-                            : 'https://art.test/' + id + '.jpg',
-                })),
-                lookup: true,
-                total: ids.length,
-                page: 0,
-                limit: 40,
-                revision,
-                sourceEtag: etag(),
-                categories: [],
-            });
-        return Response.json({
-            items: Array.from({ length: 40 }, (_, i) => ({
-                [kind === 'series' ? 'series_id' : 'stream_id']:
-                    40 * page + i + 1,
-                name: 'Synthetic title ' + i,
-                category_id: '7',
-            })),
-            total: 120,
-            page,
-            limit: 40,
-            revision,
-            sourceEtag: etag(),
-            categories: [{ id: '7', name: 'Synthetic category' }],
-        });
-    };
-    t.after(() => {
-        globalThis.fetch = original;
-    });
-    return {
-        requests,
-        setCapability: (value: boolean) => {
-            capability = value;
-        },
-        setAccount: (value: string) => {
-            account = value;
-            tag++;
-        },
-        setInstance: (value: string) => {
-            instance = value;
-        },
-        setRevision: (value: number) => {
-            revision = value;
-        },
-        setFail: (value: boolean) => {
-            fail = value;
-        },
-    };
-};
+import { fixture, library, source } from './server-catalog-fixture';
+
 const gateway = (actions: string[]): ProviderGateway => ({
     clear() {
         /* stateless */
@@ -431,86 +305,54 @@ test('an A-to-B-to-A stored source change invalidates the page even when the acc
     }
 });
 
-test('saved artwork requests exact IDs in bounded batches and rejects unsafe or foreign data', async (t) => {
-    const { requests } = fixture(t);
-    const client = new ServerCatalogueLibrary(
-        library.url,
-        library.token,
-        library.instanceId
-    );
-    const items: Media[] = Array.from({ length: 42 }, (_, i) => ({
-        id: identity(source, 'movie', String(i + 1)),
-        sourceId: source.id,
-        providerId: String(i + 1),
-        kind: 'movie',
-        title: 'Saved name',
-        raw: {},
-    }));
-    items.push({ ...items[0], id: 'foreign', sourceId: 'other' });
-    const posters = new Map<string, string>();
-    await catalogueArtwork(
-        client,
+test('live Home pages, filtered channels and refresh retain provider order without overriding movie or series sort', async (t) => {
+    const f = fixture(t);
+    const provider = createBrowsingProvider(
         source,
-        items,
-        new AbortController().signal,
-        (batch) => batch.forEach((value, key) => posters.set(key, value))
+        gateway([]),
+        { library },
+        async () => undefined
     );
-    assert.equal(posters.size, 41);
-    assert.equal(posters.get(items[0].id), 'https://art.test/1.jpg');
-    assert.equal(posters.has(items[1].id), false);
-    assert.equal(posters.has('foreign'), false);
-    const queries = requests.filter((row) =>
-        row.url.pathname.endsWith('/catalog')
-    );
-    assert.deepEqual(
-        queries.map(
-            (row) => JSON.parse(row.url.searchParams.get('ids')!).length
-        ),
-        [40, 2]
-    );
-    assert.ok(queries.every((row) => row.url.searchParams.get('q') === ''));
-    await catalogueArtwork(
-        client,
-        { ...source, searchBrowsing: 'tv' },
-        items,
-        new AbortController().signal,
-        () => assert.fail('Direct mode lookup')
-    );
-    assert.equal(
-        requests.filter((row) => row.url.pathname.endsWith('/catalog')).length,
-        2
-    );
-});
-
-test('saved artwork never publishes a late result after account generation changes', async (t) => {
-    const controls = fixture(t);
-    const fetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
-        const result = await fetch(input, init);
-        if (new URL(String(input)).pathname.endsWith('/catalog'))
-            controls.setAccount('rotated');
-        return result;
-    };
-    const client = new ServerCatalogueLibrary(
-        library.url,
-        library.token,
-        library.instanceId
-    );
-    const item: Media = {
-        id: identity(source, 'movie', '1'),
-        sourceId: source.id,
-        providerId: '1',
-        kind: 'movie',
-        title: 'Saved',
-        raw: {},
-    };
-    await assert.rejects(
-        catalogueArtwork(
-            client,
-            source,
-            [item],
-            new AbortController().signal,
-            () => assert.fail('Late account artwork')
-        )
-    );
+    const signal = new AbortController().signal;
+    try {
+        const home = await provider.catalog('live', '', 0, '', signal);
+        const next = await provider.catalog(
+            'live',
+            '7',
+            1,
+            'title',
+            signal,
+            'title'
+        );
+        assert.equal(await provider.update?.('live'), true);
+        await provider.catalog('movie', '', 0, '', signal, 'title');
+        await provider.catalog('series', '', 0, '', signal, 'recent');
+        const requests = f.requests.filter(({ url }) =>
+            url.pathname.endsWith('/catalog')
+        );
+        assert.deepEqual(
+            requests.map(({ url }) => [
+                url.searchParams.get('kind'),
+                url.searchParams.get('sort'),
+                url.searchParams.get('refresh'),
+            ]),
+            [
+                ['live', 'provider', null],
+                ['live', 'provider', null],
+                ['live', 'provider', '1'],
+                ['movie', 'title', null],
+                ['series', 'recent', null],
+            ]
+        );
+        assert.deepEqual(
+            home.items.map((item) => item.providerId),
+            Array.from({ length: 40 }, (_, i) => String(i + 1))
+        );
+        assert.deepEqual(
+            next.items.map((item) => item.providerId),
+            Array.from({ length: 40 }, (_, i) => String(i + 41))
+        );
+    } finally {
+        provider.dispose();
+    }
 });

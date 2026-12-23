@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, type ServerResponse } from 'node:http';
 import { test, type TestContext } from 'node:test';
 import {
     ServerLibrary,
@@ -66,8 +66,47 @@ type Failure =
     | 'malformed'
     | 'healthy';
 
-async function fixture(t: TestContext, failure: Failure) {
-    fakeIndexedDb(t);
+function replyHistory(
+    mode: Failure,
+    source: LinkedSource,
+    reply: (body: unknown, status?: number) => void,
+    response: ServerResponse
+) {
+    if (mode === 'read-missing')
+        return reply(
+            {
+                code: 'profile_missing',
+                message: rawDetail,
+                credentials: rawDetail,
+            },
+            409
+        );
+    if (mode === 'disabled')
+        return reply(
+            { code: 'profiles_disabled', message: rawDetail },
+            409
+        );
+    if (mode === 'outage')
+        return reply(
+            { code: 'profile_missing', message: rawDetail },
+            503
+        );
+    if (mode === 'unknown')
+        return reply(
+            { code: 'unknown_refusal', message: rawDetail },
+            409
+        );
+    if (mode === 'malformed') {
+        response.writeHead(409, { 'Content-Type': 'text/plain' });
+        return response.end(rawDetail);
+    }
+    return reply({
+        scope: historyScope(source, a.scope),
+        state: emptyHistoryState(),
+    });
+}
+
+async function refusalServer(t: TestContext, failure: Failure) {
     let mode = failure;
     const errors: string[] = [];
     let readRequests = 0,
@@ -171,38 +210,7 @@ async function fixture(t: TestContext, failure: Failure) {
             assert.ok(path.pathname.includes('/history/sources/'));
             assert.equal(path.searchParams.get('scope'), a.scope);
             readRequests++;
-            if (mode === 'read-missing')
-                return reply(
-                    {
-                        code: 'profile_missing',
-                        message: rawDetail,
-                        credentials: rawDetail,
-                    },
-                    409
-                );
-            if (mode === 'disabled')
-                return reply(
-                    { code: 'profiles_disabled', message: rawDetail },
-                    409
-                );
-            if (mode === 'outage')
-                return reply(
-                    { code: 'profile_missing', message: rawDetail },
-                    503
-                );
-            if (mode === 'unknown')
-                return reply(
-                    { code: 'unknown_refusal', message: rawDetail },
-                    409
-                );
-            if (mode === 'malformed') {
-                response.writeHead(409, { 'Content-Type': 'text/plain' });
-                return response.end(rawDetail);
-            }
-            return reply({
-                scope: historyScope(source, a.scope),
-                state: emptyHistoryState(),
-            });
+            return replyHistory(mode, source, reply, response);
         } catch {
             errors.push('Synthetic server received unexpected request');
             reply({}, 500);
@@ -225,6 +233,18 @@ async function fixture(t: TestContext, failure: Failure) {
         lastSync: 0,
         originals: {},
     };
+    return {
+        library,
+        setMode: (value: Failure) => {
+            mode = value;
+        },
+        requests: () => ({ readRequests, applyRequests }),
+    };
+}
+
+async function fixture(t: TestContext, failure: Failure) {
+    fakeIndexedDb(t);
+    const { library, setMode, requests } = await refusalServer(t, failure);
     const consent = (scope: PersonalScope): HistoryReadConsent => ({
         url: library.url,
         instanceId: library.instanceId,
@@ -286,10 +306,8 @@ async function fixture(t: TestContext, failure: Failure) {
         statuses,
         library,
         repo,
-        setMode: (value: Failure) => {
-            mode = value;
-        },
-        requests: () => ({ readRequests, applyRequests }),
+        setMode,
+        requests,
     };
 }
 

@@ -101,7 +101,24 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     await nav(page, 'Home');
     for (const result of await Promise.all(cold)) {
         expect(result.ok()).toBe(true);
-        expect((await result.json()).items).toHaveLength(40);
+        const body = await result.json();
+        expect(body.items).toHaveLength(40);
+        const query = new URL(result.url()).searchParams;
+        if (query.get('kind') === 'live') {
+            expect(query.get('sort')).toBe('provider');
+            const local = await request.get(
+                xtream +
+                    '/player_api.php?username=large&password=large&action=get_live_streams'
+            );
+            expect(local.ok()).toBe(true);
+            expect(
+                body.items.map((row: { stream_id: number }) => row.stream_id)
+            ).toEqual(
+                (await local.json())
+                    .slice(0, 40)
+                    .map((row: { stream_id: number }) => row.stream_id)
+            );
+        }
     }
     expect(peak).toBe(2);
     expect(localLists).toEqual([]);
