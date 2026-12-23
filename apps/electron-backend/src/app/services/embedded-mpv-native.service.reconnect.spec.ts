@@ -414,13 +414,13 @@ describe('EmbeddedMpvNativeService reconnect', () => {
             poll('playing');
 
             const rejectedWarnings = warn.mock.calls.filter((call) =>
-                String(call[0]).includes('rejected extra option')
+                String(call[1]).includes('rejected extra option')
             );
             expect(rejectedWarnings).toHaveLength(1);
-            expect(rejectedWarnings[0][0]).toContain(
+            expect(rejectedWarnings[0][1]).toContain(
                 'http-header-fields, no-such-option'
             );
-            expect(rejectedWarnings[0][0]).toContain('session-1');
+            expect(rejectedWarnings[0][1]).toContain('session-1');
         } finally {
             warn.mockRestore();
         }
@@ -768,17 +768,66 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         }
     });
 
-    it('forwards frame visibility to the frame-copy adapter when one exists', () => {
-        const holder = service as unknown as { frameCopyAdapter?: unknown };
-        expect(() => service.setFrameVisible('s-fc', false)).not.toThrow();
-
+    it('forwards frame visibility to the active frame-copy engine', () => {
+        // Production path: frame-copy is selected by the engine opt-in and
+        // never stored in the native-addon cache.
         const setFrameVisible = jest.fn();
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        const holder = service as unknown as { frameCopyAdapter?: unknown };
+        holder.frameCopyAdapter = { ...addon, setFrameVisible };
+        process.env['IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY'] = '1';
+        mockIsFrameCopyRuntimeUsable.mockReturnValue(true);
+        try {
+            service.createSession(BOUNDS);
+            service.setFrameVisible('session-1', false);
+            expect(setFrameVisible).toHaveBeenCalledWith('session-1', false);
+            expect(setRenderVisible).not.toHaveBeenCalled();
+        } finally {
+            delete process.env['IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY'];
+            holder.frameCopyAdapter = undefined;
+        }
+    });
+
+    it('pauses native-view rendering while the window is hidden', () => {
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        service.createSession(BOUNDS);
+
+        service.setFrameVisible('session-1', false);
+        service.setFrameVisible('session-1', true);
+
+        expect(setRenderVisible.mock.calls).toEqual([
+            ['session-1', false],
+            ['session-1', true],
+        ]);
+    });
+
+    it('sends a native session to the native view even when a frame-copy adapter exists', () => {
+        const setRenderVisible = jest.fn();
+        const setFrameVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        const holder = service as unknown as { frameCopyAdapter?: unknown };
         holder.frameCopyAdapter = { setFrameVisible };
         try {
-            service.setFrameVisible('s-fc', false);
-            expect(setFrameVisible).toHaveBeenCalledWith('s-fc', false);
+            service.createSession(BOUNDS);
+            service.setFrameVisible('session-1', false);
+            expect(setRenderVisible).toHaveBeenCalledWith('session-1', false);
+            expect(setFrameVisible).not.toHaveBeenCalled();
         } finally {
             holder.frameCopyAdapter = undefined;
         }
+    });
+
+    it('ignores visibility reports for unknown sessions and older addons', () => {
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+
+        service.setFrameVisible('gone', false);
+        expect(setRenderVisible).not.toHaveBeenCalled();
+
+        delete (addon as { setRenderVisible?: unknown }).setRenderVisible;
+        service.createSession(BOUNDS);
+        expect(() => service.setFrameVisible('session-1', false)).not.toThrow();
     });
 });

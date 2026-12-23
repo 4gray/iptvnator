@@ -36,7 +36,7 @@ import type {
     SecondStreamOpenStream,
 } from './second-stream-open-stream';
 import { SecondStreamPickerRequest } from './second-stream-picker-request';
-import { SecondStreamPosition } from './second-stream-position';
+import { FLOATING_WINDOW, FloatingWindowPosition } from '../floating-window';
 import {
     sameStreamIdentity,
     type SecondStreamIdentity,
@@ -50,6 +50,7 @@ import { SecondStreamSplit } from './second-stream-split';
     templateUrl: './second-stream.component.html',
     styleUrl: './second-stream.component.scss',
     imports: [
+        FLOATING_WINDOW,
         SecondStreamFloatingDirective,
         MatIconModule,
         MatTooltipModule,
@@ -174,7 +175,7 @@ export class SecondStreamComponent implements OnDestroy {
     readonly focus = new SecondStreamFocus(
         () => this.fullscreenTarget() ?? this.element.nativeElement
     );
-    readonly placement = new SecondStreamPosition();
+    readonly placement = new FloatingWindowPosition();
     private readonly flash = new SecondStreamFlash();
     readonly flashSlot = this.flash.slot.asReadonly();
     readonly split = new SecondStreamSplit();

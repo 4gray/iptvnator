@@ -124,6 +124,12 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 export const SETTINGS_UPDATE = 'SETTINGS_UPDATE';
 export const DELETE_ALL_PLAYLISTS = 'DELETE_ALL_PLAYLISTS';
 
+// Proxy (issue #153): device-local proxy configuration read/write and a
+// reachability test, all handled in the main process.
+export const PROXY_GET = 'PROXY_GET';
+export const PROXY_SET = 'PROXY_SET';
+export const PROXY_TEST = 'PROXY_TEST';
+
 // Remote Control
 export const REMOTE_CONTROL_CHANGE_CHANNEL = 'REMOTE_CONTROL_CHANGE_CHANNEL';
 

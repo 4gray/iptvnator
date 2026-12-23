@@ -11,18 +11,18 @@ import {
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
-    StalkerStore,
     StalkerEpisodeResolver,
     type StalkerVodSource,
     type VodSeriesSeasonVm,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     CrossPortalSimilarService,
     DownloadsService,
     PlaybackPositionRuntimeBridgeService,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { EMPTY, of } from 'rxjs';
 import { StalkerSeriesViewComponent } from './stalker-series-view.component';
 const PLAYLIST_ID = 'playlist-1';

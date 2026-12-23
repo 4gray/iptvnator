@@ -3,15 +3,37 @@ import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { transformSync: babelTransform } = require('@babel/core') as {
+    transformSync(code: string, options: object): { code?: string } | null;
+};
+const unicodePropertyRegex = require('@babel/plugin-transform-unicode-property-regex');
 const workspace = process.cwd();
+const buildInfo = tvBuildInfo(workspace);
 const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
     .compilerOptions.paths as Record<string, string[]>;
 export default defineConfig({
     root: resolve(workspace, 'apps/tv'),
     base: './',
-    define: { __TV_BUILD_INFO__: JSON.stringify(tvBuildInfo(workspace)) },
+    define: { __TV_BUILD_INFO__: JSON.stringify(buildInfo) },
     plugins: [
         preact({ devToolsEnabled: false }),
+        {
+            name: 'tv-legacy-unicode-regex',
+            apply: 'build',
+            enforce: 'pre',
+            transform(code, id) {
+                if (!id.endsWith('.ts') || !code.includes('\\p{')) return;
+                return babelTransform(code, {
+                    filename: id,
+                    parserOpts: { plugins: ['typescript'] },
+                    plugins: [unicodePropertyRegex],
+                    configFile: false,
+                    babelrc: false,
+                })?.code;
+            },
+        },
         {
             name: 'tv-runtime-contract',
             apply: 'build',
@@ -33,7 +55,14 @@ export default defineConfig({
                 }
             },
             closeBundle() {
-                const file = resolve(workspace, 'dist/apps/tv/index.html');
+                const output = resolve(workspace, 'dist/apps/tv');
+                const manifest = resolve(output, 'appinfo.json');
+                const app = JSON.parse(readFileSync(manifest, 'utf8'));
+                app.id = buildInfo.appId;
+                app.title = buildInfo.title;
+                app.version = buildInfo.version;
+                writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
+                const file = resolve(output, 'index.html');
                 // Packaged file:// pages need a classic script, not a CORS module fetch.
                 writeFileSync(
                     file,
@@ -59,8 +88,10 @@ export default defineConfig({
     build: {
         outDir: '../../dist/apps/tv',
         emptyOutDir: true,
-        target: ['chrome68', 'es2018'],
-        cssTarget: 'chrome68',
+        // One classic bundle; syntax must parse before feature detection runs.
+        target: ['chrome53', 'es2016'],
+        // Older engines drop a whole declaration over one #rrggbbaa colour.
+        cssTarget: 'chrome53',
         modulePreload: false,
         rollupOptions: {
             output: { format: 'iife' },

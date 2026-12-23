@@ -183,6 +183,9 @@ test.describe('Theme tokens', () => {
                 // Form-field overrides must reach Material's --mat-* tokens
                 // (the retired --mdc-* names were ignored): the outline takes
                 // the app's 10px shape instead of the 4px M3 default.
+                // General's selects carry one; the loop's second pass starts
+                // on the page the label check below leaves open.
+                await openSettingsSection(page, 'general');
                 const outline = page
                     .locator(
                         'mat-form-field.mat-form-field-appearance-outline .mdc-notched-outline__leading'
@@ -205,24 +208,22 @@ test.describe('Theme tokens', () => {
                     `field outline contrast in ${theme} theme`
                 ).toBeGreaterThanOrEqual(3);
 
-                // A floated label inherits the field's text size and renders
-                // at 75% of it; it must stay legible. The settings selects
-                // have no floating label any more (the row title names
-                // them): the recording folder field on Playback keeps one,
-                // and focusing it floats the label.
-                await openSettingsSection(page, 'playback');
-                await page.locator('#recordingFolder').focus();
-                const floated = page
-                    .locator('mat-form-field .mdc-floating-label--float-above')
+                // A field label must stay legible. Settings fields are
+                // compact fields (`app-field`) with the label above the box;
+                // row controls hide it (the row title names them), the
+                // server address on Connectivity shows one.
+                await openSettingsSection(page, 'server');
+                const label = page
+                    .locator(
+                        'app-field:has([data-test-id="source-server-url"]) .app-field__label'
+                    )
                     .first();
-                await expect(floated).toBeVisible();
+                await expect(label).toBeVisible();
                 expect(
-                    await floated.evaluate((el) => {
-                        const style = getComputedStyle(el);
-                        const scale = new DOMMatrixReadOnly(style.transform).a;
-                        return parseFloat(style.fontSize) * scale;
-                    }),
-                    `floated label size in ${theme} theme`
+                    await label.evaluate((el) =>
+                        parseFloat(getComputedStyle(el).fontSize)
+                    ),
+                    `field label size in ${theme} theme`
                 ).toBeGreaterThanOrEqual(11);
 
                 // The typography tokens carry the font stack through

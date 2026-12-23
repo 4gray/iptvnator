@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -20,24 +21,24 @@ function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal(
         createEmptyControlsState()
     );
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
-        jumpToLiveEdge: jest.fn(),
-        setPictureAdjustments: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
@@ -90,7 +91,7 @@ describe('PlayerControlsComponent fullscreen media title', () => {
     afterEach(() => {
         fixture.destroy();
         surface.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('backs the fullscreen title with the shared top scrim', () => {
@@ -180,7 +181,7 @@ describe('PlayerControlsComponent fullscreen media title', () => {
     });
 
     it('follows the auto-hide visibility of the controls bar', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         fixture.componentRef.setInput('mediaTitle', {
             primary: 'Breaking Code',
             secondary: 'S01E02',
@@ -194,7 +195,7 @@ describe('PlayerControlsComponent fullscreen media title', () => {
 
         setState({ status: 'playing' });
         fixture.detectChanges();
-        jest.advanceTimersByTime(10000);
+        vi.advanceTimersByTime(10000);
         fixture.detectChanges();
 
         expect(component.controlsAreVisible()).toBe(false);

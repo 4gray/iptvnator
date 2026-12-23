@@ -74,17 +74,36 @@ function parseWallTime(
     return parseISO(normalized).getTime();
 }
 
-function parseEpgTimestamp(input: string): number {
+function parseEpgTimestamp(input: string, fastCompact = false): number {
     const value = input.trim();
     const compact = COMPACT_DATE_TIME.exec(value);
     if (compact) {
-        const [, year, month, day, hour, minute, second = '00', zone, annotations] =
-            compact;
-        return parseWallTime(
-            `${year}-${month}-${day}T${hour}:${minute}:${second}`,
+        const [
+            ,
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second = '00',
             zone,
-            annotations
-        );
+            annotations,
+        ] = compact;
+        const wallTime = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+        // Native parsing rolls impossible month-end dates forward. Leave
+        // those days and all non-standard zone spellings to the strict parser.
+        if (
+            fastCompact &&
+            day <= '28' &&
+            zone &&
+            !annotations &&
+            /^[+-]\d{4}$/.test(zone)
+        ) {
+            return Date.parse(
+                `${wallTime}${zone.slice(0, 3)}:${zone.slice(3)}`
+            );
+        }
+        return parseWallTime(wallTime, zone, annotations);
     }
     if (ISO_DATE.test(value)) return parseWallTime(`${value}T00:00:00`);
 
@@ -93,8 +112,8 @@ function parseEpgTimestamp(input: string): number {
 }
 
 /** Normalize feed timestamps to UTC before SQLite staging. */
-export function parseXmltvDate(input: string): string {
-    const epoch = parseEpgTimestamp(input);
+export function parseXmltvDate(input: string, fastCompact = false): string {
+    const epoch = parseEpgTimestamp(input, fastCompact);
     return Number.isFinite(epoch) ? new Date(epoch).toISOString() : '';
 }
 

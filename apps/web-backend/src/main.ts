@@ -26,6 +26,9 @@ import {
     type ServerStorage,
 } from './app/storage/server-storage';
 import { describeStorageError } from './app/storage/storage-route-errors';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('web-backend');
 
 type HostPort = {
     postMessage(message: HostedServerWorkerMessage): void;
@@ -39,27 +42,27 @@ const hostedAssets = parentPort && process.env.IPTVNATOR_HOSTED_ASSETS;
 async function start(): Promise<void> {
     const attemptTimeout = applyDefaultAutoSelectFamilyAttemptTimeout();
     if (attemptTimeout !== null) {
-        console.log(
-            `[web-backend] connection attempt timeout set to ${attemptTimeout} ms for IPv6->IPv4 fallback; pass ${AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_FLAG} via NODE_OPTIONS to override`
+        logger.info(
+            `connection attempt timeout set to ${attemptTimeout} ms for IPv6->IPv4 fallback; pass ${AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_FLAG} via NODE_OPTIONS to override`
         );
     }
 
     const config = readServerStorageConfig();
     const problem = serverStorageConfigProblem(config);
     if (problem) {
-        console.error(`[web-backend] ${problem}`);
+        logger.error(`${problem}`);
         process.exit(1);
     }
     let storage: ServerStorage | null = null;
     if (config.enabled) {
         try {
             storage = await openServerStorage();
-            console.log(
-                `[web-backend] server storage at ${storage.database.path}`
+            logger.info(
+                `server storage at ${storage.database.path}`
             );
         } catch (error) {
-            console.error(
-                `[web-backend] server storage could not open: ${describeStorageError(error)}. Check that IPTVNATOR_DATA_DIR is a writable volume.`
+            logger.error(
+                `server storage could not open: ${describeStorageError(error)}. Check that IPTVNATOR_DATA_DIR is a writable volume.`
             );
             process.exit(1);
         }
@@ -247,7 +250,7 @@ async function start(): Promise<void> {
     }
 
     const server = app.listen(port, () => {
-        console.log(
+        logger.info(
             `IPTVnator web backend listening on http://localhost:${port}`
         );
     });

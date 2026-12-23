@@ -19,7 +19,7 @@ export interface PhoneSettingsDefaults extends PlaybackDraft {
     epg: boolean;
     tmdb: { enabled: boolean; language: string; hasKey: boolean };
 }
-export const metadataLanguages = ['en', 'ru', 'de', 'uk', 'fr', 'es', 'it'];
+const metadataLanguages = ['en', 'ru', 'de', 'uk', 'fr', 'es', 'it'];
 const playbackFields = ['seriesAutoplay', 'playerUpNextCard'] as const;
 export function parseSettingsDraft(value: unknown): SettingsDraft {
     const raw = value as SettingsDraft | undefined;

@@ -1,4 +1,4 @@
-import { SecondStreamPosition } from '../second-stream/second-stream-position';
+import { FloatingWindowPosition } from '../floating-window/floating-window-position';
 import { SecondStreamSplit } from '../second-stream/second-stream-split';
 import {
     Component,
@@ -61,6 +61,7 @@ export class StubVjsPlayerComponent {
 })
 export class StubHtmlVideoPlayerComponent {
     readonly channel = input<unknown>();
+    readonly archiveSeek = input<unknown>();
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
     readonly upNext = input<unknown>(null);
@@ -85,6 +86,7 @@ export class StubHtmlVideoPlayerComponent {
 })
 export class StubArtPlayerComponent {
     readonly channel = input<unknown>();
+    readonly archiveSeek = input<unknown>();
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
     readonly upNext = input<unknown>(null);
@@ -135,6 +137,7 @@ export class StubEmbeddedMpvPlayerComponent {
     readonly support = signal<EmbeddedMpvSupport | null>(null);
     readonly session = signal<EmbeddedMpvSession | null>(null);
     readonly liveSubtitlesOff = model(false);
+    readonly showCaptions = input(true);
     readonly playback = input.required<unknown>();
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
@@ -165,7 +168,7 @@ export class StubEmbeddedMpvPlayerComponent {
 export class StubSecondStreamComponent {
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
     readonly recordingStopped = output<RecordingStoppedEvent>();
-    readonly placement = new SecondStreamPosition();
+    readonly placement = new FloatingWindowPosition();
     readonly split = new SecondStreamSplit();
     readonly active = signal(false);
     readonly primary = input<StubEmbeddedMpvPlayerComponent | null>(null);

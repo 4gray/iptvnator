@@ -16,8 +16,7 @@ claims in the final summary. Repo docs remain canonical regardless of authorship
 
 Keep AGENTS.md limited to repository-wide constraints and task routing. Do not
 add feature histories, method lists, schema inventories or troubleshooting
-procedures to it. All coding agents, including Claude Code, read AGENTS.md;
-do not create a second copy of the common instructions.
+procedures to it, and do not create a second copy of the common instructions.
 Use [the context map](../maintenance/agent-context-map.md) for the owning document
 and relevant skill. Read multiple contracts for cross-domain work. Add a new
 canonical document only when no existing owner fits; link it from the map.
@@ -30,28 +29,39 @@ Later normal edits maintain the canonical docs, not duplicate historical prose.
 
 ## Claude Code
 
-Use Claude Code **2.1.281 or newer** with its built-in AGENTS.md plugin enabled.
-Native support arrived in 2.1.277; 2.1.281 fixed availability for sessions with
-telemetry disabled and some cloud providers. See the
-[official instruction-loading documentation](https://code.claude.com/docs/en/memory#agentsmd).
+Rules live in AGENTS.md. The `CLAUDE.md` files at the root, in `apps/tv` and in
+`tv-shell` contain one line, an import of the AGENTS.md next to them. They exist
+because Claude Code reads AGENTS.md directly only from its working directory.
+Cloud project threads start one level above the checkout and add the repository
+as an additional directory, and from there
+[only CLAUDE.md loads](https://code.claude.com/docs/en/memory#where-agents-md-differs-from-claude-md).
+Without the import those sessions run with no repository rules.
 
-The repository uses AGENTS.md directly and does not need a CLAUDE.md wrapper.
-By default, CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md in the working
-directory or an ancestor prevents AGENTS.md loading. If you keep one locally,
-set **Project instructions** to **claude-md-and-agents-md** in `/config`.
-Personal ~/.claude/CLAUDE.md and .claude/rules/ can remain alongside AGENTS.md.
-Start a new session after upgrading and check the AGENTS.md loading notice.
+A CLAUDE.md in the working directory also turns off direct AGENTS.md loading,
+including nested files, so a new nested AGENTS.md needs its own one-line
+CLAUDE.md. To check a session, run `/context all` and look for AGENTS.md under
+**Memory files**. Keep personal instructions in an uncommitted CLAUDE.local.md.
+
+`.claude/settings.json` denies pushing all tags at once, because a pushed release
+tag starts publishing. Cloud project threads do not load settings from an
+additional directory, so the rule also stays in the release-cut skill. Add a deny
+rule only when a mistake cannot be undone; prefer a CI check for everything a
+check can catch.
 
 Repository skills are shared with Codex from `.agents/skills/`. Each skill has
 a relative directory symlink in `.claude/skills/`, so both agents load the same
 source. See [Repository skills](#repository-skills) for maintenance and checkout setup.
 
+When moving to a new model, run `/doctor prompt-audit`. Write rules as plain
+sentences with their reason, without capitals for emphasis, and leave out what
+the code already shows.
+
 ## Guidance validation
 
 Run `pnpm run agents:validate` after guidance changes. It checks line/byte budgets,
 root imports and local navigation links/anchors, including migration destinations.
-CLAUDE.md is optional; if present, it still has a 30-line / 2 KiB budget and
-must contain exactly one standalone AGENTS.md import.
+The root CLAUDE.md is required, has a 30-line / 2 KiB budget and must contain
+exactly one standalone AGENTS.md import.
 It cannot prove semantic equivalence; review changed contracts as well.
 
 How the validator parses Markdown (which strings count as paths, imports,
@@ -61,13 +71,9 @@ or decoding one of its errors, not for ordinary guidance edits: see the
 
 ## Protected Markdown edits
 
-Never run whole-file `prettier --write` on AGENTS.md or docs/**.
-Upstream formatting is not uniformly Prettier-clean: whole-file writes can
-corrupt nested list indentation or change a literal continuation into a bullet.
-Format only intended new lines. If accidental formatting occurred, reconstruct
-from the pre-edit version and reapply only intended changes; preserve unrelated
-user edits. Use the merge-base version only if it actually represents that
-pre-edit state. Review the diff rather than blindly restoring an older branch.
+`.prettierignore` excludes AGENTS.md and `docs/`, because a whole-file format
+can corrupt nested list indentation or turn a continuation line into a bullet.
+Do not bypass it with `--ignore-path`; format only the lines you add.
 
 ## Plans and completion reports
 
@@ -82,7 +88,7 @@ Markdown/link validation, not app unit/E2E tests. Tooling changes need their own
 
 A push to a pull-request branch can restart the CI matrix, and runs from
 several open pull requests can queue behind one another. Fix rounds happen
-locally: push only after checks pass and both reviews have been resolved under
+locally: push only after checks pass and review findings are resolved under
 the scope rules below.
 
 Greptile reviews committed work only. Commit first, then fetch the destination
@@ -107,60 +113,39 @@ These rules apply to reviewers and to agents fixing their findings. A request to
 review, fix findings or make a PR ready to merge is bounded by the requested
 behavior. It does not authorize a general subsystem audit or redesign.
 
-Before repairs, record the intended behavior, original PR head and comparison
-base, original diff size, and acceptance checks. Keep this brief in the working
-summary, along with cumulative review rounds and finding dispositions. Preserve
-it across chat continuations and compaction. Track the author's patch separately
-from agent follow-up changes; compare against the appropriate base so upstream
-merges are not counted as new feature work.
-
-For each finding, establish a concrete trigger, user impact and causal link to
-the reviewed diff. Inspect callers and unchanged code when needed to prove that
-link; a regression can appear outside changed lines. Compare with the baseline
-using a focused reproduction where feasible, otherwise give precise code-path
-evidence. A severity label or plausible edge case alone is not evidence.
+Judge each finding on its evidence, not on who reported it or its severity
+label. It needs a concrete trigger, user impact and a causal link to the diff.
+Inspect callers and unchanged code to prove that link; a regression can appear
+outside changed lines.
 
 - **Introduced regression or unmet acceptance check:** fix within the requested
   behavior, with focused regression coverage. Include regressions introduced by
-  the agent's own fixes.
-- **Pre-existing, unrelated defect or optional improvement:** record separately
-  as a follow-up; do not fix it or count it as a defect introduced by this PR.
-  An existing bug explicitly included in the user's task remains in scope.
-  Report serious risks promptly without silently expanding the implementation.
-- **Unsupported finding:** investigate only enough to establish the connection;
-  decline with evidence if it is false, or report uncertainty if unverified.
-  Do not implement speculative machinery to satisfy the reviewer.
+  your own fixes.
+- **Pre-existing, unrelated defect or optional improvement:** list it as a
+  follow-up; do not fix it. A bug included in the user's task stays in scope.
+  Report serious risks promptly.
+- **Unsupported finding or nit:** decline with a short reason, or say what you
+  could not verify. Do not build speculative machinery to satisfy a reviewer.
 
 Prefer the smallest complete fix. New queues, state machines, migrations or
-shared abstractions need a direct necessity for the original acceptance checks.
-When a follow-up fix creates another class of failures, first consider simplifying
-or reverting that agent-added expansion rather than layering more mechanisms.
-Preserve unrelated work and keep discarded experiments recoverable.
+shared abstractions need a direct necessity for the original request. When a fix
+creates another class of failures, simplify or revert it before adding more. If
+fixes more than double the production diff or exceed what the user asked for,
+present the minimal repair and the separate follow-up for a decision.
 
-After the second repair round with new confirmed defects, reassess the solution
-before patching again: simplify or revert agent-added machinery when feasible.
-Record why any retained expansion is necessary for the acceptance checks.
-After each repair round, compare the cumulative diff with the original scope.
-Report production, tests and docs separately; many test lines do not justify
-unrelated production changes. Treat a new subsystem or more than doubling the
-production diff as a scope checkpoint, not an automatic rejection or a line-count
-target. Explain the necessity and reduce unnecessary changes before proceeding.
-If the proposed behavior exceeds the user's existing authorization, present the
-minimal repair and the separate follow-up for a decision before implementing it.
-Ordinary in-scope fixes need no new approval.
+Two repair rounds is the limit for one task, local and GitHub reviews together.
+A new chat turn, a base update or "continue" does not reset the count. After the
+second round, report what remains and propose the next step.
 
-Review completion means no unresolved, confirmed defects attributable to the
-change or unmet acceptance checks, with every other finding explicitly disposed
-of. It does not mean repairing every problem discovered nearby. Keep required CI
-and repository checks intact; an unrelated failing gate still needs resolution
-through the repository's normal process, not a bypass.
+Review is complete when no confirmed defect of this change is open and every
+other finding has an answer. Required CI stays intact; an unrelated failing gate
+is resolved through the normal process, not bypassed.
 
 ### Checks during repairs and before publication
 
 During implementation and review repairs, run the smallest relevant unit,
-regression, lint/type and E2E checks from the validation map. Record the tested
-commit (or dirty diff), command, result and elapsed time. Do not repeat an
-unchanged check without a new failure, changed input or unresolved concern.
+regression, lint/type and E2E checks from the validation map. Do not repeat a
+passing check when nothing it covers has changed.
 
 Run the full gate once the scoped review findings are resolved, from a clean
 worktree on the final candidate using the fetched destination SHA from above.
@@ -211,48 +196,23 @@ and rerun the command.
   rules above to every finding; do not chase a score by adding unrelated changes.
   A non-zero exit means the review did not run, not that it found problems.
 
-For the first review use the fetched destination SHA above. For repair-only
-rounds, record the last reviewed head as `repair_base` and pass that SHA to
-`codex review --base "$repair_base"` and `greptile review -b "$repair_base"`.
-Keep the original scope, outstanding findings and acceptance checks available;
-a clean repair diff alone does not close an outstanding original finding.
-Inspect the cumulative PR diff against the original base after every round.
-If the base was integrated or the scope intentionally changed, identify the
-additional affected behavior explicitly rather than treating all upstream
-commits as author changes. The final full gate still uses the fetched PR
-destination SHA, never the repair-only comparison base.
+In the second round review only the repair: record the last reviewed head as
+`repair_base` and pass it to both reviewers instead of the destination SHA. The
+final full gate still uses the fetched PR destination SHA.
 
-1. Finish the change and its targeted checks, then commit. Record the comparison
-   base, original scope and acceptance checks before the first full diff review.
-2. Run both reviewers. Pass the scope and previous finding dispositions where
-   supported. Follow-up review checks the repair diff, its callers and affected
-   acceptance checks; it does not restart a general subsystem audit. If a CLI
-   can only review the entire PR, apply the same scope filter to its findings.
-3. Classify every finding using [review scope](#review-scope). Fix confirmed
-   in-scope defects, run their targeted checks and record evidence for declined
-   or separate follow-up items. Never weaken a test to clear a finding.
-4. Commit fixes and repeat scoped verification. Stop when both reviews on the
-   same commit have no unresolved in-scope findings. Also stop
-   after five cumulative rounds for the same task, or when a round repeats the
-   previous findings, and report what remains instead of pushing. A new turn,
-   compaction, automatic continuation, base update or generic "continue" does
-   not reset the count or expand scope. Beyond the limit, present the remaining
-   defects, diff growth and a bounded next step; resume further repair rounds
-   only when the user explicitly authorizes that proposal.
-5. Run `pnpm run pr:check "$review_base"` on that clean candidate before pushing.
-   If it fails, classify the failure and repair it with targeted checks and
-   review of the changed code, then repeat the full gate on the new candidate.
-   A passing gate without code changes does not require another broad review.
-6. Push, open the pull request, and name the reviewed commit, full-gate base/head
-   and any declined findings in the completion report. Required CI stays intact.
+1. Finish the change and its targeted checks, then commit.
+2. Run the available reviewers and classify every finding using
+   [review scope](#review-scope). Fix confirmed defects and run their targeted
+   checks. Never weaken a test to clear a finding.
+3. Run `pnpm run pr:check "$review_base"` on the clean final candidate. If it
+   fails, repair the failure with targeted checks, then run the gate again.
+   A passing gate needs no further review.
+4. Push and open the pull request. Name declined findings with their reasons.
 
-Check which commit each GitHub bot reviewed. After a push, request a fresh
-review if a bot still reports an older head. Comment `@codex review` for Codex
-or `@greptileai` for Greptile. Collect the whole round of bot findings and CI
-failures, apply the same scope classification, fix attributable defects locally,
-run targeted checks and resolve both reviews, then pass the final full gate
-and push once. Do not
-restart a broad audit merely because the reviewer ran on GitHub.
+Check which commit each GitHub bot reviewed. If a bot still reports an older
+head after a push, comment `@codex review` for Codex or `@greptileai` for
+Greptile. Collect a whole round of bot findings and CI failures, fix them
+locally, then push once.
 
 When reporting whether a PR is ready, distinguish the reviewed head from the
 base actually tested by CI. Query the live destination branch in the receiving
@@ -293,29 +253,27 @@ the before and after state when that makes the change easier to judge.
 - Seeded dashboards and artwork: the [cinematic demo](cinematic-demo.md).
   TV app screens: [synthetic TV screenshots](tv-development.md#synthetic-screenshots).
 - Attach images to the PR description; do not commit them to the repository.
-  If your tooling cannot upload images to GitHub, say so in the PR and hand the
-  files to the maintainer instead of skipping the screenshot.
+  Upload them with GitHub CLI: reference the local file in the body
+  (`![Storage section](shots/storage.png)`) and pass the same path with
+  `--attach` to `gh pr create` or `gh pr edit --body-file`; the CLI uploads
+  the file and rewrites the reference. `gh pr comment --attach` works too. See
+  [attaching files with GitHub CLI](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli).
+- `--attach` needs a recent GitHub CLI (check `gh pr edit --help`). If yours
+  lacks it and you cannot update, or uploads are blocked where you run, say so
+  in the PR and hand the files to the maintainer instead of skipping the
+  screenshot.
 
 ## CI failure triage and cancellation
 
-When monitoring an authorized PR task, stop obsolete validation work only after
-confirming a failure requires a new candidate commit. A red badge, retryable
-flake, download error, runner-capacity cancellation or unrelated baseline failure
-alone is not that confirmation. Read the failed job's final diagnostics first;
-keep independent jobs running when their results are needed to investigate.
+Read the failed job's final diagnostics first. Cancel obsolete runs only after
+confirming that the failure needs a new commit; a flake, download error, runner
+cancellation or unrelated baseline failure is not that. Keep jobs running when
+their results help the investigation, and save the links and artifacts you need,
+because a cancelled run may not finish its uploads.
 
-Before cancelling, save the failure/run/job links, relevant sanitized diagnostics,
-and any available artifacts needed for the repair in the task card. Record the
-reason a new commit is required and which remaining results are unnecessary.
-Wait for useful reports/artifacts before cancellation; a cancelled run may not
-finish its teardown, uploads or summary. Do not copy real provider data into notes.
-
-Cancel only explicitly identified validation-only runs for this task's open PR
-and current candidate. Immediately before each cancellation, re-read the live PR
-head and the run's repository, event, PR association, head SHA, run attempt and
-status. Match the exact PR, SHA and attempt inspected above; stop and reassess
-if anything changed or ownership is uncertain. This prevents cancelling a newer
-repair or another task. A branch name alone is insufficient evidence.
+Cancel only this task's own validation run. Immediately before, re-read the live
+PR head and match the run's PR, head SHA and attempt; a branch name alone is not
+enough, and a mismatch means the run may belong to a newer repair or another task.
 
 Use the available GitHub connector, or inspect with `gh api` / `gh run view` and
 cancel the verified run with:
@@ -332,12 +290,8 @@ In particular, `build-and-make.yaml` publishes rolling drafts even on PRs and
 is outside this rule. Do not use `--force` or cancel every run on a branch.
 Check the cancellation result; it is not immediate proof of a free runner slot.
 
-A cancelled candidate is not green and cannot be merged. After the repair,
-complete scoped local verification/review and the final pre-push gate, then
-require all applicable checks and reviews on the new candidate. For retryable
-infrastructure failures on an unchanged SHA, retry only failed/cancelled jobs
-and their dependants using the repository's normal process. Cancellation is a
-case-by-case agent action, not an automatic response to the first failed shard.
+A cancelled candidate is not green and cannot be merged. For infrastructure
+failures on an unchanged SHA, retry only the failed or cancelled jobs.
 
 ## Local resource budget
 
@@ -388,81 +342,28 @@ time; a chat's elapsed time is not its CPU time.
 
 ## Task status and handoff
 
-Keep one compact task card in the chat's working summary, alongside the scope
-and review-round record above. Update it when the phase, dependency, tested SHA
-or next action changes; preserve it across continuations and compaction. These
-are workflow phases, not app status flags. Do not create a second tracked task
-registry or a permanent coordinator just to maintain them.
+When work passes to another chat or person, leave a short handoff: the outcome
+asked for, branch and head SHA, checks with the SHA they ran on, open findings,
+blocking dependency, and the next action. Link evidence instead of copying logs.
+A green result belongs to its tested SHA, not to the branch name.
 
-| Phase | Meaning |
-| --- | --- |
-| Implementing | Editing or investigating the agreed behavior. |
-| Validating | Running named local checks; record their tested head or dirty diff. |
-| Reviewing | Reviewing the candidate or a repair diff; retain cumulative rounds. |
-| Waiting for local slot | A heavy command has not started; identify the slot owner. |
-| Waiting for CI | Identify the run and head; distinguish queued from running. |
-| Blocked by dependency | Name the prerequisite, owner, evidence and unblock condition. |
-| Ready to merge | Required checks and scoped review are resolved for the intended head/base. |
-| Done | The requested deliverable is complete; state whether it is local, published or merged. |
-
-Use a short handoff with these fields; link existing evidence instead of copying
-logs or another chat's history:
-
-```text
-Task / owner: <bounded outcome>; <responsible chat or person>
-State / next: <phase>; <next concrete action>
-Candidate: <worktree and branch>; head <SHA>; destination <branch and SHA>
-Dependency: none | <PR/branch + head>; <shared behavior>; <owner>; <unblock condition>
-Evidence: <checks and review results + tested head/base>; <log or CI links>
-Remaining: <open findings and cumulative rounds>; <follow-ups outside scope>
-```
-
-Keep the original scope/base and diff-growth record when the candidate changes.
-A green result belongs to its tested SHA, not to the branch name. A local commit
-is not a published PR; an agent finishing its turn is not proof of merge readiness.
-For docs-only or analysis tasks, omit irrelevant Git/CI fields and finish at the
-requested deliverable rather than manufacturing a merge workflow.
-
-When related tasks need combined validation, designate one integration owner
-in the card (normally the chat delivering that PR). Other tasks supply their
-bounded changes and evidence; they do not independently merge, rebase or repair
-the shared integration branch. Ownership does not grant extra authority or
-require creating another agent. Follow the dependency checks below.
-
-Prefer an available completion notification or wait tool for a known CI run or
-prerequisite. If unavailable, check that specific source at a bounded interval
-with backoff; do not repeatedly list or read every chat. On completion, failure,
-a changed dependency or required user action, update the card and choose the
-next step. Report meaningful transitions, not unchanged polling results. This
-does not create a standing monitor or authorize messages to other people.
+When related tasks need combined validation, one chat owns the integration
+branch, normally the one delivering that PR. The others supply their changes and
+do not merge, rebase or repair it.
 
 ## Integration checkpoints
 
-Check dependencies at task start, before the final full gate/push, and before
-merge or when new evidence shows an overlap. First inspect worktree/branch
-summaries and changed paths against the destination; use available chat titles
-and short status summaries only to identify relevant work. Read another chat's
-recent messages only when a shared file, contract, migration, dependency or
-reported failure is relevant. Do not continually reread all chat histories.
-If chat tools are unavailable, Git worktrees, PR diffs and CI provide the fallback.
+Before the final full gate and before merge, check whether other open work
+touches the same files, contract or migration, using changed paths and PR diffs.
+File overlap is a signal to inspect, not proof of conflict; a shared contract
+can create a dependency without file overlap. Confirm another chat's report
+against code or CI before relying on it.
 
-Keep dependencies in the [task card](#task-status-and-handoff): PR/branch and
-head, overlapping behavior, owner and required order/unblock condition. Record
-the base/head actually tested with the evidence. A neighboring chat's report
-is a lead, not proof: confirm the SHA and failure against code or CI. Existing
-failures on the base belong to the normal follow-up process; do not silently
-fold their repair into the current PR. A red unrelated CI job does not justify
-rebasing or blocking this task. File overlap is a signal to inspect, not proof
-of conflict; shared contracts can also create dependencies without file overlap.
-
-When a prerequisite must land first, prepare independent work while waiting;
-do not start a full gate on a knowingly obsolete combined tree. After it lands,
-fetch and integrate the intended base, reinstall per the bootstrap contract,
-and validate the affected combined behavior. Follow the merge-tree check above
-before merge. Non-overlapping base advances do not automatically invalidate all
-checks or authorize new review rounds. Do not edit, rebase or stop a neighboring
-worktree without authorization. Summarize a dependency only when it changes the
-next action; avoid routine cross-chat polling and duplicated status reports.
+When a prerequisite must land first, do independent work meanwhile and do not
+start a full gate on a tree you know is obsolete. After it lands, integrate the
+base, reinstall dependencies and validate the affected combined behavior. Base
+advances that do not overlap do not invalidate finished checks. Do not edit,
+rebase or stop another chat's worktree without authorization.
 
 ## Repository skills
 
@@ -505,7 +406,9 @@ a weekly review does not inherit approval from an earlier cleanup.
 
 Store local review history beneath the Codex home directory in
 `issue-triage/<owner>-<repository>/`, outside the tracked checkout. Resolve Codex
-home from CODEX_HOME, falling back to the user's home plus `.codex`. Keep dated
+home from CODEX_HOME, falling back to the user's home plus `.codex`. Claude cloud
+project threads use an `issue-triage/` folder in the shared project files
+instead, because their container is temporary. Keep dated
 JSON snapshots and reports, and replace `latest.json` only after a complete run.
 If access or pagination fails, retain the previous complete snapshot and mark
 the new report incomplete. A first run establishes the baseline.

@@ -153,23 +153,23 @@ describe('gaps in a guide', () => {
 });
 
 describe('EpgRefreshTimer', () => {
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('keeps one pending refresh and can be cancelled', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const timer = new EpgRefreshTimer();
-        const first = jest.fn();
-        const second = jest.fn();
+        const first = vi.fn();
+        const second = vi.fn();
 
         timer.schedule(1_000, first);
         timer.schedule(2_000, second);
-        jest.advanceTimersByTime(2_000);
+        vi.advanceTimersByTime(2_000);
         expect(first).not.toHaveBeenCalled();
         expect(second).toHaveBeenCalledTimes(1);
 
         timer.schedule(1_000, first);
         timer.cancel();
-        jest.advanceTimersByTime(5_000);
+        vi.advanceTimersByTime(5_000);
         expect(first).not.toHaveBeenCalled();
     });
 });

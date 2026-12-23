@@ -2,7 +2,7 @@ import type { Location } from '@angular/common';
 import type { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Router } from '@angular/router';
-import type { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import type { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import type { SourceActivityService } from '@iptvnator/services';
 import type { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 import {

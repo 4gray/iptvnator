@@ -118,6 +118,15 @@ for (const [player, channel] of CASES) {
         await expect(
             page.locator('[data-test-id="playback-diagnostic-banner"]')
         ).toBeHidden();
+        if (player === 'videojs') {
+            // Shared controls own the UI: Video.js builds no control bar,
+            // whose seek bar would otherwise poll every 30 ms.
+            await expect(page.locator('.vjs-control-bar')).toHaveCount(0);
+        }
+        if (player === 'artplayer') {
+            // Its loading icon animates through SMIL even while hidden.
+            await expect(page.locator('.art-loading animate')).toHaveCount(0);
+        }
         if (!recovers) {
             // A stream that plays today is never probed or restarted.
             expect(streamRequests).toHaveLength(1);

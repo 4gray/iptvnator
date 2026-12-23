@@ -72,8 +72,9 @@ describe('LazySnackBar', () => {
         await expect(service.open('Saved')).resolves.toBeNull();
 
         expect(error).toHaveBeenCalledWith(
+            '[Notifications]',
             'Could not open the snack-bar:',
-            expect.any(Error)
+            expect.objectContaining({ message: 'chunk failed' })
         );
         expect(snackBar.open).not.toHaveBeenCalled();
     });

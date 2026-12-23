@@ -40,12 +40,12 @@
                             "
                             (error)="presenter.markImageFailed(backdropUrl)"
                         />
-                        <!-- A channel logo is not a backdrop: it sits on the
-                             right as the slide's artwork. A title's poster
-                             only washes the stage, blurred. -->
+                        <!-- A new catalog title often has only a poster
+                             until its details have been opened. -->
                         @if (
                             slide.backdropSource === 'poster' &&
-                            slide.contentType === 'live'
+                            (slide.contentType === 'live' ||
+                                slide.kind === 'added')
                         ) {
                             <img
                                 class="hero__backdrop-keyart"

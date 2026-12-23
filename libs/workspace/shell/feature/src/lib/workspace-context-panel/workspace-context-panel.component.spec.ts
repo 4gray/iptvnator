@@ -5,16 +5,12 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
-import {
-    StalkerPortalError,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { StalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { WORKSPACE_CATEGORY_SORT_STORAGE_KEY } from '@iptvnator/portal/shared/util';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
-import {
-    XtreamContentLoadState,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamContentLoadState } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import {
     ParentalLockService,
@@ -277,9 +273,7 @@ describe('WorkspaceContextPanelComponent', () => {
 
         const actions = () =>
             Array.from(
-                fixture.nativeElement.querySelectorAll(
-                    '.context-header__action'
-                )
+                fixture.nativeElement.querySelectorAll('.rail-header__action')
             ) as HTMLButtonElement[];
         expect(actions()).toHaveLength(3);
         expect(actions().every((button) => button.disabled)).toBe(true);
@@ -447,53 +441,23 @@ describe('WorkspaceContextPanelComponent', () => {
         }
     );
 
-    it('uses translated category sort labels and distinct mode icons', () => {
+    it('shows the category sort mode as the sort action icon', () => {
         fixture.componentRef.setInput('section', 'vod');
         xtreamSelectedTypeContentState.set('ready');
         fixture.detectChanges();
 
-        const sortButton = Array.from(
-            fixture.nativeElement.querySelectorAll('.context-header__action')
-        ).at(1) as HTMLButtonElement | undefined;
+        const sortButton = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="category-rail-sort"]'
+            ) as HTMLButtonElement;
 
-        expect(sortButton?.getAttribute('aria-label')).toBe('Sort categories');
-        expect(fixture.componentInstance.categorySortLabelKey()).toBe(
-            'WORKSPACE.SORT_SERVER'
-        );
-        expect(fixture.componentInstance.categorySortIcon()).toBe('dns');
-        expect(
-            fixture.componentInstance.categorySortOptions.map((option) => ({
-                mode: option.mode,
-                translationKey: option.translationKey,
-                icon: option.icon,
-            }))
-        ).toEqual([
-            {
-                mode: 'server',
-                translationKey: 'WORKSPACE.SORT_SERVER',
-                icon: 'dns',
-            },
-            {
-                mode: 'name-asc',
-                translationKey: 'WORKSPACE.SORT_NAME_ASC',
-                icon: 'sort_by_alpha',
-            },
-            {
-                mode: 'name-desc',
-                translationKey: 'WORKSPACE.SORT_NAME_DESC',
-                icon: 'arrow_downward',
-            },
-        ]);
+        expect(sortButton().getAttribute('aria-label')).toBe('Sort categories');
+        expect(sortButton().textContent?.trim()).toBe('dns');
 
         fixture.componentInstance.setCategorySortMode('name-desc');
         fixture.detectChanges();
 
-        expect(fixture.componentInstance.categorySortLabelKey()).toBe(
-            'WORKSPACE.SORT_NAME_DESC'
-        );
-        expect(fixture.componentInstance.categorySortIcon()).toBe(
-            'arrow_downward'
-        );
+        expect(sortButton().textContent?.trim()).toBe('arrow_downward');
     });
 
     it('applies the category sort menu modes to stalker categories', () => {
@@ -711,7 +675,7 @@ describe('WorkspaceContextPanelComponent', () => {
             fixture.componentRef.setInput('presentation', 'popover');
             fixture.detectChanges();
             expect(fixture.componentInstance.focusTarget()).toBe(
-                fixture.nativeElement.querySelector('.context-header__action')
+                fixture.nativeElement.querySelector('.rail-header__action')
             );
 
             // Nothing loaded yet: no control at all, the caller falls back.
@@ -965,7 +929,7 @@ describe('WorkspaceContextPanelComponent', () => {
         fixture.detectChanges();
 
         const title = fixture.nativeElement.querySelector(
-            '.context-header h2'
+            '.rail-header__title'
         ) as HTMLElement;
         const categoryButton = fixture.nativeElement.querySelector(
             '.category-item'

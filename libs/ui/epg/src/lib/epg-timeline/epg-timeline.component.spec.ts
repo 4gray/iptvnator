@@ -50,9 +50,9 @@ describe('EpgTimelineComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -202,7 +202,7 @@ describe('EpgTimelineComponent', () => {
                 archiveDownloadAvailable: true,
                 archiveDays: 7,
             });
-            jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+            vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
                 afterClosed: () => of(action),
             } as never);
             const events: string[] = [];
@@ -233,7 +233,7 @@ describe('EpgTimelineComponent', () => {
                 archiveContextKey: 'source:channel-a',
             });
             const result = new BehaviorSubject<string | undefined>(undefined);
-            jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+            vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
                 afterClosed: () => result,
             } as never);
             const events: string[] = [];
@@ -258,10 +258,10 @@ describe('EpgTimelineComponent', () => {
             archiveDownloadAvailable: true,
             archiveDays: 7,
         });
-        jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
             afterClosed: () => of('download-catchup'),
         } as never);
-        const events = jest.fn();
+        const events = vi.fn();
         component.programActivated.subscribe(events);
         component.openDetails(
             component
@@ -279,6 +279,25 @@ describe('EpgTimelineComponent', () => {
         component.stepDay('next');
         expect(emitted).toHaveLength(1);
         expect(emitted[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('names the collapse toggle by its action and its visible text', () => {
+        for (const [collapsed, action] of [
+            [false, 'EPG.COLLAPSE_PANEL'],
+            [true, 'EPG.EXPAND_PANEL'],
+        ] as const) {
+            setInputs({ collapsed, channelName: 'Synthetic One' });
+            fixture.detectChanges();
+            const toggle: HTMLElement = fixture.nativeElement.querySelector(
+                '.epg-timeline__collapse'
+            );
+            // An `aria-label` on the button would replace the channel name.
+            expect(toggle.hasAttribute('aria-label')).toBe(false);
+            expect(toggle.textContent).toContain('Synthetic One');
+            expect(
+                toggle.querySelector('[role="img"]')?.getAttribute('aria-label')
+            ).toBe(action);
+        }
     });
 
     it('toggles the collapsed state through the output', () => {
@@ -388,7 +407,7 @@ describe('EpgTimelineComponent', () => {
             fixture.nativeElement.querySelector('.epg-timeline__guide')
         ).toBeNull();
 
-        const openGuide = jest.fn();
+        const openGuide = vi.fn();
         component.openGuide.subscribe(openGuide);
         setInputs({ guideAvailable: true });
         fixture.detectChanges();
@@ -435,9 +454,9 @@ describe('EpgTimelineComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -463,17 +482,17 @@ describe('EpgTimelineComponent toolbar action slot', () => {
 
 describe('EpgTimelineComponent across midnight', () => {
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('synchronizes the cached clock before focusing a new channel after midnight', () => {
-        jest.useFakeTimers({
+        vi.useFakeTimers({
             now: new Date(2026, 5, 28, 23, 59, 50).getTime(),
         });
         TestBed.configureTestingModule({
             imports: [EpgTimelineComponent],
             providers: [
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -497,7 +516,7 @@ describe('EpgTimelineComponent across midnight', () => {
 
         // setSystemTime changes the wall clock without running the 30-second
         // timer: selecting another channel must not use yesterday's cache.
-        jest.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
+        vi.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
         expect(timeline.nowMs()).toBe(staleClock);
         fixture.componentRef.setInput('programs', [
             programAt(-20, 60, 'Another live channel'),
@@ -509,13 +528,13 @@ describe('EpgTimelineComponent across midnight', () => {
         expect(timeline.isViewToday()).toBe(true);
     });
     it('recovers the live ribbon on a new-day channel even when no scroller exists', () => {
-        jest.useFakeTimers({
+        vi.useFakeTimers({
             now: new Date(2026, 5, 28, 23, 59, 50).getTime(),
         });
         TestBed.configureTestingModule({
             imports: [EpgTimelineComponent],
             providers: [
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -538,7 +557,7 @@ describe('EpgTimelineComponent across midnight', () => {
         expect(timeline.viewDayKey()).toBe('2026-06-28');
         expect(timeline.renderState()).toBe('ribbon');
 
-        jest.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
+        vi.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
         expect(timeline.nowMs()).not.toBe(Date.now());
         fixture.componentRef.setInput('programs', [
             programAt(0, 60, 'New-day channel'),
@@ -555,13 +574,13 @@ describe('EpgTimelineComponent across midnight', () => {
     });
 
     it('uses a fresh clock for the explicit Now button just after midnight', () => {
-        jest.useFakeTimers({
+        vi.useFakeTimers({
             now: new Date(2026, 5, 28, 23, 59, 50).getTime(),
         });
         TestBed.configureTestingModule({
             imports: [EpgTimelineComponent],
             providers: [
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -586,13 +605,13 @@ describe('EpgTimelineComponent across midnight', () => {
         ) as HTMLElement;
         expect(ribbon).not.toBeNull();
         Object.defineProperty(ribbon, 'clientWidth', { value: 500 });
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         Object.defineProperty(ribbon, 'scrollTo', { value: scrollTo });
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
         scrollTo.mockClear();
         ribbon.scrollLeft = 900;
 
-        jest.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
+        vi.setSystemTime(new Date(2026, 5, 29, 0, 0, 5).getTime());
         expect(timeline.nowMs()).not.toBe(Date.now());
         timeline.jumpToNow();
 
@@ -610,20 +629,20 @@ describe('EpgTimelineComponent across midnight', () => {
                 timeline.scale() -
                 ribbon.clientWidth / 2
         );
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
         expect(scrollTo).toHaveBeenCalledWith({
             left: expectedLeft,
             behavior: 'smooth',
         });
     });
     it('moves and recentres the ribbon when the clock crosses midnight', () => {
-        jest.useFakeTimers({
+        vi.useFakeTimers({
             now: new Date(2026, 5, 28, 23, 59, 45).getTime(),
         });
         TestBed.configureTestingModule({
             imports: [EpgTimelineComponent],
             providers: [
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -652,19 +671,19 @@ describe('EpgTimelineComponent across midnight', () => {
         const ribbon = fixture.nativeElement.querySelector(
             '.epg-timeline__ribbon'
         ) as HTMLElement;
-        const scrollTo = jest.fn(({ left }: ScrollToOptions) => {
+        const scrollTo = vi.fn(({ left }: ScrollToOptions) => {
             ribbon.scrollLeft = left ?? 0;
             ribbon.dispatchEvent(new Event('scroll'));
         });
         Object.defineProperty(ribbon, 'clientWidth', { value: 500 });
         Object.defineProperty(ribbon, 'scrollTo', { value: scrollTo });
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
         scrollTo.mockClear();
 
-        jest.advanceTimersByTime(30_000);
+        vi.advanceTimersByTime(30_000);
         fixture.detectChanges();
 
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
 
         expect(scrollTo).toHaveBeenCalledWith({
             left:

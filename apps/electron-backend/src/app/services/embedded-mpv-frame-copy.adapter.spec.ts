@@ -76,6 +76,39 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(child.stdin.written[0]).toBe('mpv-options\n');
     });
 
+    it.each([
+        [true, undefined, true],
+        [false, undefined, false],
+        [undefined, undefined, false],
+        [false, '1', true],
+        [true, '0', false],
+    ] as const)(
+        'video-size rendering: setting %s with env override %s -> flag %s',
+        (setting, override, expected) => {
+            if (override === undefined) {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            } else {
+                process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE =
+                    override;
+            }
+            try {
+                adapter.createSession(
+                    Buffer.alloc(0),
+                    { x: 0, y: 0, width: 640, height: 360 },
+                    'Title',
+                    0.8,
+                    [],
+                    setting
+                );
+            } finally {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--render-at-video-size')
+            ).toBe(expected);
+        }
+    );
+
     it('waits for native completion before confirming a volume change', async () => {
         const id = createSession();
         const finished = jest.fn();
@@ -303,8 +336,8 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             });
 
             expect(warn).toHaveBeenCalledTimes(1);
-            expect(warn.mock.calls[0][0]).toContain(sessionId);
-            expect(warn.mock.calls[0][0]).toContain(
+            expect(warn.mock.calls[0][1]).toContain(sessionId);
+            expect(warn.mock.calls[0][1]).toContain(
                 'rejected session option nonexistent-option'
             );
         } finally {

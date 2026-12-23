@@ -80,11 +80,36 @@ publishes the results together. A failed session waits for every sibling
 category request to settle before releasing its busy hold and cleaning up.
 
 Content initialization runs one sequential import sequence for enabled live,
-VOD and series types, in that order. Each type persists completion before
+VOD and series types, in that order, except that the route session passes the
+section on screen (`initializeContent(firstType)`) and that type goes first, so
+its first page does not wait for the others. Each type persists completion before
 publishing rows or starting the next type. Publication retains its distinct
 state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
+
+While a session imports, the workspace shell blocks only what waits for it.
+A Live TV, Movies or Series section is covered until its own entry in
+`contentLoadStateByType` is `ready`; Search and Recently added read every type
+and stay covered until the session ends. The import overlay is rendered inside
+the content frame (`contained`), so the rail, header and context panel remain
+usable. Refresh preparation removes the saved catalog: it uses the same
+contained overlay, and the category column of that source keeps its place but
+is frozen (dimmed and inert) until the refresh's re-import reopens the sections,
+so the content pane does not shift. During a refresh the sync panel calls a stored type "Saved" and says
+that sections reopen when the sync finishes. After a refresh the store reports `isAwaitingRestoreImport`
+until the parked user data is replayed: the content gate renders nothing and
+the contained overlay stays, instead of the error view. The remaining types
+are reported by the header sync button (`app-catalog-sync-indicator` from
+`@iptvnator/ui/components`), which `WorkspaceShellCatalogSyncService.view`
+feeds. During a remote import it is a progress ring with one row per enabled
+type (`WorkspaceShellXtreamImportService.catalogSyncView`) and a stop action.
+Where the SQLite catalog exists (Electron) the button stays afterwards as a
+sync icon: its panel lists the saved counts and the last sync time and offers
+Refresh source, and a check mark replaces the icon for a few seconds after a
+sync has finished. The browser build shows the button only during an import.
+`CatalogSyncView` carries localized strings only, so other providers can
+publish the same model.
 
 Persisted Xtream identity is playlist-scoped and content-type-aware:
 `playlist_id + content.type + xtream_id`. Mixed collection keys likewise
@@ -1528,14 +1553,21 @@ duplicate guard, queued choice), `serial-details-playback.service.spec.ts`
 while a launch is pending) and, for the external-player and reset rows,
 `libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts`.
 
-## Framework-free TV catalog recency
+## Catalog order and recency
 
-The provider client entrypoint exports `xtreamCatalogTimestamp` for the TV
-adapter. It uses the shared recently-added epoch validator, accepts ISO provider
-dates, and falls back to `last_modified` for series without a usable `added`
-value. It does not infer addition time from release dates or IDs. TV applies
-this timestamp before client pagination; see [TV application](tv-application.md).
-The Angular selection store's sort behavior is unchanged.
+Desktop, web, and TV Xtream movie and series catalogs offer Provider order
+and default to Date added (latest first). The API-backed catalogs keep response
+order. The desktop SQLite importer writes rows in that order, so the desktop
+catalog can recover it from local row IDs even when the cache is read by date.
+Titles with the same date keep the provider order.
+
+The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
+and falls back to `last_modified` for series without a usable `added` value.
+TV applies it before client pagination. Desktop and web catalog rows keep
+the timestamp in milliseconds as `catalog_added`, with zero for an undated
+item. The dashboard continues to rank by its legacy `added` field. Desktop
+caches from before the change use the existing date until a catalog refresh.
+See [TV application](tv-application.md).
 
 
 ## Optional shared favorites

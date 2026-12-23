@@ -8,7 +8,7 @@ import { SEARCH_PLAYLIST_PLACEHOLDER } from './workspace-shell-constants';
 export const SEARCH_GLOBAL_PLACEHOLDER =
     'WORKSPACE.SHELL.SEARCH_GLOBAL_PLACEHOLDER';
 /** The global search page, which the dashboard field hands its term to. */
-export const GLOBAL_SEARCH_ROUTE: readonly string[] = ['/workspace', 'search'];
+const GLOBAL_SEARCH_ROUTE: readonly string[] = ['/workspace', 'search'];
 
 export interface DashboardSearchInput {
     /** The active Xtream source, when it is the dashboard's rail context. */

@@ -353,6 +353,62 @@ describe('stalker-vod.utils regressions', () => {
         ).toEqual([]);
     });
 
+    describe('inline series markers', () => {
+        it.each([true, 1, '1', 'true', 'TRUE'] as const)(
+            'normalizes series=%p as a lazy series without embedded episodes',
+            (series) => {
+                const row = {
+                    id: '44',
+                    cmd: '/media/file_44.mpg',
+                    series,
+                };
+                const favorite = normalizeStalkerFavoriteItem(
+                    row as unknown as StalkerFavoriteItem
+                );
+
+                expect(buildStalkerSelectedVodItem(row)).toEqual(
+                    expect.objectContaining({
+                        is_series: true,
+                        series: undefined,
+                    })
+                );
+                expect(normalizeStalkerVodDetailsItem(row).is_series).toBe(
+                    true
+                );
+                expect(favorite.details.is_series).toBe(true);
+                expect(favorite.details.series).toBeUndefined();
+            }
+        );
+
+        it.each([false, 0, '0', 'false', '', undefined] as const)(
+            'keeps series=%p on the movie path',
+            (series) => {
+                const row = {
+                    id: '45',
+                    cmd: '/media/file_45.mpg',
+                    series,
+                };
+
+                expect(
+                    buildStalkerSelectedVodItem(row).is_series
+                ).toBeUndefined();
+                expect(
+                    normalizeStalkerVodDetailsItem(row).is_series
+                ).toBeUndefined();
+            }
+        );
+
+        it('keeps an embedded episode list as episodes', () => {
+            const selected = buildStalkerSelectedVodItem({
+                id: '46',
+                series: [1, 2],
+            });
+
+            expect(selected.series).toEqual([1, 2]);
+            expect(selected.is_series).toBeUndefined();
+        });
+    });
+
     describe('temporary-link flags survive normalization', () => {
         // `buildStalkerSelectedVodItem` is a whitelist, so a field it forgets
         // is silently gone. For these two that fails OPEN: playback and

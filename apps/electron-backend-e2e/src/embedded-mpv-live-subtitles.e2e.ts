@@ -13,6 +13,7 @@ import {
     openSettingsSection,
     openWorkspaceSection,
     saveSettings,
+    setSwitch,
     test,
     workspaceRoot,
 } from './electron-test-fixtures';
@@ -126,6 +127,11 @@ for (const engine of ['native', 'frame-copy'] as const) {
             await openSettingsSection(page, 'playback');
             await page.getByTestId('select-video-player').click();
             await page.getByTestId('embedded-mpv').click();
+            // Exercise the remembered live choice with global captions enabled.
+            await setSwitch(
+                page.getByTestId('show-captions-toggle').getByRole('switch'),
+                true
+            );
             await saveSettings(page);
             await goToDashboard(page);
             await installEmbeddedMpvSessionCapture(app);

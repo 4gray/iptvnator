@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type Artplayer from 'artplayer';
 import type { LegacyPlayerShortcuts } from '../player-controls';
 import { attachArtPlayerLegacyShortcuts } from './art-player-legacy-shortcuts';
@@ -11,7 +12,7 @@ interface MockArt {
     fullscreenWeb: boolean;
     forward: number | null;
     backward: number | null;
-    toggle: jest.Mock;
+    toggle: Mock;
 }
 
 describe('attachArtPlayerLegacyShortcuts', () => {
@@ -30,7 +31,7 @@ describe('attachArtPlayerLegacyShortcuts', () => {
             fullscreenWeb: false,
             forward: null,
             backward: null,
-            toggle: jest.fn(),
+            toggle: vi.fn(),
         };
         shortcuts = attachArtPlayerLegacyShortcuts({
             player: () => art as unknown as Artplayer,

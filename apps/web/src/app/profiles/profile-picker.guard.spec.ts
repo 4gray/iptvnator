@@ -11,9 +11,10 @@ import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
 import {
     writeActiveProfileId,
     writeProfilesStart,
-} from '../services/profiles-preferences';
-import { ProfileSwitchService } from '../services/profile-switch.service';
-import { ProfilesRuntime } from '../services/profiles-runtime';
+    ProfileSwitchService,
+    ProfilesRuntime,
+    writeKidsLast,
+} from '@iptvnator/workspace/runtime/data-access';
 import {
     PROFILES_GUARD_TIMEOUT_MS,
     profilePickerGuard,
@@ -24,14 +25,13 @@ import {
     resetProfilePickedForTests,
 } from './profile-picker-route';
 import { ParentalLockService } from '@iptvnator/services';
-import { writeKidsLast } from '../services/profiles-preferences';
 import {
     ADULT_ID,
     KIDS_ID,
     fakeRuntime,
     PIN_ID,
     syntheticProfile,
-} from './profiles.stub';
+} from '@iptvnator/workspace/runtime/data-access/testing';
 
 const NAS = 'synthetic-nas';
 

@@ -2,6 +2,7 @@ import {
     normalizeContentMetadataPatch,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
+import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
 import {
     collectionSnapshotMatchesContent,
     collectionKey,
@@ -72,6 +73,10 @@ export function normalizePwaCatalogContent(
             ...item,
             ...normalizeCollectionIdentity(item as XtreamContentItem),
             added: item.added ?? item.last_modified ?? '',
+            catalog_added:
+                type === 'live'
+                    ? undefined
+                    : xtreamCatalogTimestamp(item, type === 'series'),
             category_id: item.category_id ?? '',
             id: xtreamId,
             name: item.name ?? title,
@@ -181,7 +186,7 @@ export function enrichPwaContentMetadata(
 }
 
 /** Duplicate provider IDs can have distinct category rows; fill metadata in each row. */
-export function enrichPwaCatalogMetadata(
+function enrichPwaCatalogMetadata(
     current: XtreamContentItem,
     patch: ContentMetadataPatch
 ): XtreamContentItem {

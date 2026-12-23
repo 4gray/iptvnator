@@ -1,5 +1,6 @@
 import {
     createVjsPlayerOptions,
+    VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
     exitOwnedVjsFullscreen,
     hasVjsMpegTsModeChanged,
     hasVjsPlaybackInputChanged,
@@ -72,6 +73,47 @@ describe('Video.js player setup', () => {
         );
     });
 
+    describe('Video.js own controls under shared controls', () => {
+        afterEach(() => localStorage.clear());
+
+        it('omits the hidden control bar and live tracker', () => {
+            expect(createVjsPlayerOptions({}, false, true)).toEqual(
+                expect.objectContaining({
+                    controlBar: false,
+                    liveTracker: false,
+                })
+            );
+            expect(createVjsPlayerOptions({}, false, false)).not.toHaveProperty(
+                'controlBar'
+            );
+        });
+
+        it('keeps them when the kill switch is off', () => {
+            localStorage.setItem(
+                VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
+                'off'
+            );
+            const options = createVjsPlayerOptions({}, false, true);
+            expect(options).not.toHaveProperty('controlBar');
+            expect(options).not.toHaveProperty('liveTracker');
+        });
+
+        it('skips the control-bar quality button', () => {
+            const qualitySelectorHls = vi.fn();
+            const player = { qualitySelectorHls } as unknown as VideoJsPlayer;
+
+            initializeVjsQualitySelector(player, true);
+            expect(qualitySelectorHls).not.toHaveBeenCalled();
+
+            localStorage.setItem(
+                VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
+                'off'
+            );
+            initializeVjsQualitySelector(player, true);
+            expect(qualitySelectorHls).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('detects source identity and explicit reload changes', () => {
         const source = {
             src: 'https://example.test/movie.mp4',
@@ -142,7 +184,7 @@ describe('Video.js player setup', () => {
     });
 
     it('combines source identity and raw MPEG-TS live-mode changes', () => {
-        const isMpegTsSource = jest.fn(() => true);
+        const isMpegTsSource = vi.fn(() => true);
 
         expect(
             shouldChangeVjsSource(
@@ -163,10 +205,12 @@ describe('Video.js player setup', () => {
     });
 
     it('contains a failure from the optional quality selector', () => {
-        const qualitySelectorHls = jest.fn(() => {
+        const qualitySelectorHls = vi.fn(() => {
             throw new Error('quality failed');
         });
-        const warn = jest.spyOn(console, 'warn').mockImplementation();
+        const warn = vi
+            .spyOn(console, 'warn')
+            .mockImplementation(() => undefined);
 
         initializeVjsQualitySelector({
             qualitySelectorHls,
@@ -176,8 +220,9 @@ describe('Video.js player setup', () => {
             displayCurrentQuality: true,
         });
         expect(warn).toHaveBeenCalledWith(
+            '[VideoPlayer]',
             'qualitySelectorHls plugin failed to initialize:',
-            expect.any(Error)
+            expect.objectContaining({ message: 'quality failed' })
         );
         warn.mockRestore();
     });
@@ -193,8 +238,8 @@ describe('Video.js player setup', () => {
         );
         const surface = document.createElement('div');
         let fullscreenElement: Element | null = document.createElement('div');
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
-        const reportError = jest.fn();
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
+        const reportError = vi.fn();
 
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,

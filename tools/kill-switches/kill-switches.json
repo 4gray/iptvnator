@@ -1,0 +1,174 @@
+{
+    "$comment": "Every kill switch in production code, with the release it must be gone by. Rule: AGENTS.md, remove within two releases. `removeIn` is the first version that must not contain it; `null` marks a switch that stays on purpose (`reason` says why). Checked by tools/kill-switches/check-kill-switches.mjs.",
+    "switches": [
+        {
+            "name": "iptvnator.tv.useSixtyTitlePages",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_CONNECTIVITY_GUARD",
+            "kind": "env",
+            "added": "0.23.0",
+            "removeIn": null,
+            "reason": "The only off switch of the self-hosted server's shared guard; desktop has the portalConnectivityGuard setting."
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EPG_BATCH_FAST_PATH",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EPG_WAL_TUNING",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EPG_READ_WORKER",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_DB_WORKER_LONG_BUSY_TIMEOUT",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_PLAYLIST_FTS_SEARCH",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_TITLE_INDEX_REBUILD_AT_STARTUP",
+            "kind": "env",
+            "added": "0.26.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "activity-sync:outbox-coalescing",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "m3u-channel-list:epg-fast-path",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "m3u-channel-list:epg-visible-rows",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "xtream-import:project-content-fields",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "ui:rail-chevron-blur",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "ui:skeleton-shimmer",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_COMPACT_M3U_METADATA",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_M3U_SEARCH_INDEX",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EXTERNAL_MPV_HWDEC",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "embedded-mpv:hidden-render-pause",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "embedded-mpv:native-hidden-render-pause",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "video-js:shared-controls-lean",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "artplayer:shared-controls-lean",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "dashboard:m3u-favorite-loads",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.hlsPausedLiveStopLoad",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EPG_FAST_IMPORT",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        }
+    ]
+}

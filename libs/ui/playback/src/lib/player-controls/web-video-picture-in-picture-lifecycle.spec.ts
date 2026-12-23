@@ -126,7 +126,7 @@ function installWebKitPresentation(video: HTMLVideoElement, initial: string) {
         mode = next;
         video.dispatchEvent(new Event('webkitpresentationmodechanged'));
     };
-    const setMode = jest.fn(change);
+    const setMode = vi.fn(change);
     Object.defineProperties(video, {
         webkitPresentationMode: { get: () => mode },
         webkitSetPresentationMode: { value: setMode },

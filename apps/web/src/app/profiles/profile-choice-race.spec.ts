@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -16,19 +15,25 @@ import {
     PROFILES_CAPABILITY,
     type PersonalScope,
 } from '@iptvnator/shared/interfaces/profiles';
-import { ProfilesKidsLock } from '../services/profiles-kids-lock';
-import { readActiveProfileId } from '../services/profiles-preferences';
-import { PROFILES_REQUEST } from '../services/profiles-request.token';
-import { ProfilesRuntime } from '../services/profiles-runtime';
-import { ADULT_ID, syntheticProfile } from './profiles.stub';
+import {
+    ProfilesKidsLock,
+    PROFILES_REQUEST,
+    ProfilesRuntime,
+    readActiveProfileId,
+} from '@iptvnator/workspace/runtime/data-access';
+import * as runtimeLibrary from '@iptvnator/workspace/runtime/data-access';
+import {
+    ADULT_ID,
+    syntheticProfile,
+} from '@iptvnator/workspace/runtime/data-access/testing';
 
 const loadProfileSwitch = jest.fn();
-jest.unstable_mockModule(
-    fileURLToPath(
-        new URL('../services/profiles-runtime.providers.ts', import.meta.url)
-    ),
-    () => ({ loadProfileSwitch })
-);
+// The subject imports the library after this mock, so it sees the stub
+// loader; the spec's own imports above keep the real one.
+jest.unstable_mockModule('@iptvnator/workspace/runtime/data-access', () => ({
+    ...runtimeLibrary,
+    loadProfileSwitch,
+}));
 const { ProfileChoiceService } = await import('./profile-choice.service');
 
 const SERVER = 'synthetic-server';

@@ -22,7 +22,10 @@
 } @else {
     <div class="grid-container" data-collection-scroll="grid">
         @for (item of filteredItems(); track trackByUid($index, item)) {
+            @let watch = watchProgress.progressFor(item);
             <app-content-card
+                [progress]="watch.progress"
+                [watchState]="watch.watchState"
                 [allowPostersOnly]="!hasActiveSearch() && !isUnavailable(item)"
                 [disabled]="isUnavailable(item)"
                 [statusLabel]="

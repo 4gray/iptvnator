@@ -41,7 +41,7 @@
 .all-channels-header__top {
     @include layout.list-header-row($actions: true);
 
-    h2 {
+    .all-channels-title {
         @include layout.list-header-title-type;
         flex: 1;
         min-width: 0;

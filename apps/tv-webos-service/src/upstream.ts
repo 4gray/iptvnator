@@ -23,7 +23,7 @@ export interface UpstreamOptions {
     readonly cancel: Cancellation;
 }
 
-export interface UpstreamResponse {
+interface UpstreamResponse {
     readonly status: number;
     readonly body: Buffer;
     /** Address of the hop that ended the redirect chain. */
@@ -36,7 +36,7 @@ export interface UpstreamResponse {
  * for inactivity, the size limit, a dropped connection or cancellation) and
  * no `end`. Cancelling the request's {@link Cancellation} stops the download.
  */
-export interface UpstreamStream {
+interface UpstreamStream {
     readonly status: number;
     readonly body: Readable;
     /** Address of the hop that ended the redirect chain. */
@@ -279,7 +279,7 @@ export const openUpstream: UpstreamOpen = async (target, options) => {
 };
 
 /** Reads a whole body; its stream errors (inactivity, size, cancellation) reject. */
-export function readAll(body: NodeJS.ReadableStream): Promise<Buffer> {
+function readAll(body: NodeJS.ReadableStream): Promise<Buffer> {
     return new Promise((resolve, reject) => {
         const chunks: Buffer[] = [];
         body.on('data', (chunk: Buffer) => chunks.push(chunk));

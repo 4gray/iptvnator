@@ -1,11 +1,11 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
+import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
-    CatalogTitleMatchService,
     TmdbEnrichmentService,
     type TmdbMatchChoice,
     type TmdbMatchIdentity,
     type TmdbMatchService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,
@@ -32,6 +32,9 @@ import {
     toCandidates,
     trustedReleaseYear,
 } from './dashboard-recommendations.util';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 interface LoadedRecommendations {
     candidates: readonly RecommendationCandidate[];
@@ -59,7 +62,7 @@ interface SeedRecommendations {
  * Fewer confident matches than this hides the rail entirely — a rail of
  * two cards reads worse than no rail.
  */
-export const MIN_RECOMMENDATION_MATCHES = 5;
+const MIN_RECOMMENDATION_MATCHES = 5;
 const MAX_SEEDS = 3;
 const MAX_ITEMS = 18;
 
@@ -229,7 +232,7 @@ export class DashboardRecommendationsService {
                 }
             }
         } catch (error) {
-            console.warn('Dashboard recommendations load failed:', error);
+            logger.warn('Dashboard recommendations load failed:', error);
         } finally {
             this.loading.set(false);
         }
@@ -555,7 +558,9 @@ export class DashboardRecommendationsService {
                 queryTitles.push(candidate.originalTitle);
             }
         }
-        const matches = await this.titleMatch.matchTitles(queryTitles);
+        const matches = await this.titleMatch.matchTitles(queryTitles, {
+            includeStalker: true,
+        });
         return { candidates, matches };
     }
 }

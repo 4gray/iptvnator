@@ -79,7 +79,7 @@ async function afterPackHook(params, { targetNames = params.targets } = {}) {
         await fs.chmod(executable, 0o755);
     } catch (error) {
         log(`failed to create launcher wrapper: ${error.message}`);
-        throw new Error('Failed to create launcher wrapper');
+        throw new Error('Failed to create launcher wrapper', { cause: error });
     }
 
     log('Linux launcher sandbox fix applied');

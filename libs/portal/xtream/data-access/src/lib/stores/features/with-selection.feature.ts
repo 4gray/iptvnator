@@ -19,7 +19,6 @@ import {
     CatalogScrollState,
     SelectionState,
     XtreamCategorySortMode,
-    XtreamSelectionCategory,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
@@ -38,7 +37,6 @@ export {
 } from './with-selection.models';
 export type {
     SelectionState,
-    CatalogScrollState,
     XtreamCategorySortMode,
 } from './with-selection.models';
 export {
@@ -114,10 +112,14 @@ export function withSelection() {
                 const content = getVisibleContentForType(categoryType);
 
                 if (categoryType === 'vod' || categoryType === 'series') {
-                    return sortByMode(content, sortMode, categoryType);
+                    return sortByMode(
+                        content,
+                        sortMode,
+                        runtime.supportsXtreamSqliteDataSource
+                    );
                 }
 
-                return sortByMode(content, 'date-desc', categoryType);
+                return sortByMode(content, 'date-desc');
             });
 
             // ---------------------------------------------------------------------------
@@ -180,7 +182,11 @@ export function withSelection() {
                     filtered = filterBySearchTerm(filtered, searchTerm);
                     filtered = filterByMinRating(filtered, minRating);
                     return categoryId || searchTerm || minRating
-                        ? sortByMode(filtered, sortMode, categoryType)
+                        ? sortByMode(
+                              filtered,
+                              sortMode,
+                              runtime.supportsXtreamSqliteDataSource
+                          )
                         : filtered;
                 }
 

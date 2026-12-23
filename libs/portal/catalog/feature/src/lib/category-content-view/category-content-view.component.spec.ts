@@ -116,6 +116,8 @@ describe('CategoryContentViewComponent', () => {
         retryContent: jest.fn(),
         contentSortMode,
         supportsRatingSort: true,
+        sortModes: undefined as readonly PortalCatalogSortMode[] | undefined,
+        supportsProviderOrder: true,
         hideWatched: undefined as PortalCatalogHideWatched | undefined,
         supportsWatchStateFilter: false,
         watchStateFilter,
@@ -167,6 +169,8 @@ describe('CategoryContentViewComponent', () => {
         categoryItemCount.set(0);
         contentSortMode.set(null);
         catalog.supportsRatingSort = true;
+        catalog.sortModes = undefined;
+        catalog.supportsProviderOrder = true;
         minRating.set(null);
         hasMore.set(false);
         isAppending.set(false);
@@ -320,6 +324,17 @@ describe('CategoryContentViewComponent', () => {
         expect(title?.textContent?.trim()).toBe('PORTALS.ALL_ITEMS');
     });
 
+    it('names the page h1 after the category, or as unnamed when blank', () => {
+        const title = (): HTMLElement | null =>
+            fixture.nativeElement.querySelector('h1.category-title');
+        fixture.detectChanges();
+        expect(title()?.textContent?.trim()).toBe('Movies');
+
+        catalog.selectedCategoryTitle.set('   ');
+        fixture.detectChanges();
+        expect(title()?.textContent?.trim()).toBe('PORTALS.UNNAMED_CATEGORY');
+    });
+
     it('counts items with the translated singular and plural keys', () => {
         isPaginatedContentLoading.set(false);
         categoryItemCount.set(1);
@@ -429,6 +444,16 @@ describe('CategoryContentViewComponent', () => {
         expect(catalog.setMinRating).toHaveBeenCalledWith(null);
     });
 
+    it('omits provider order when the catalog facade does not support it', () => {
+        catalog.supportsProviderOrder = false;
+        contentSortMode.set('date-desc');
+        fixture.detectChanges();
+
+        expect(
+            fixture.componentInstance.sortOptions().map((option) => option.mode)
+        ).not.toContain('provider');
+    });
+
     it('hides rating refinements when the catalog facade does not support rating sorting', () => {
         catalog.supportsRatingSort = false;
         contentSortMode.set('date-desc');
@@ -448,6 +473,11 @@ describe('CategoryContentViewComponent', () => {
     it.each([
         ['date-desc', 'WORKSPACE.SORT_CHIP.NEWEST', 'WORKSPACE.SORT_DATE_DESC'],
         ['date-asc', 'WORKSPACE.SORT_CHIP.OLDEST', 'WORKSPACE.SORT_DATE_ASC'],
+        [
+            'provider',
+            'WORKSPACE.SORT_CHIP.PROVIDER',
+            'WORKSPACE.SORT_PROVIDER_ORDER',
+        ],
         ['name-asc', 'WORKSPACE.SORT_NAME_ASC', 'WORKSPACE.SORT_NAME_ASC'],
         ['name-desc', 'WORKSPACE.SORT_NAME_DESC', 'WORKSPACE.SORT_NAME_DESC'],
         [
@@ -550,6 +580,7 @@ describe('CategoryContentViewComponent', () => {
         expect(checkedLabels(groups[0])).toEqual([
             'false WORKSPACE.SORT_DATE_DESC',
             'false WORKSPACE.SORT_DATE_ASC',
+            'false WORKSPACE.SORT_PROVIDER_ORDER',
             'false WORKSPACE.SORT_NAME_ASC',
             'true WORKSPACE.SORT_NAME_DESC',
             'false WORKSPACE.SORT_TOP_RATED',
@@ -591,10 +622,37 @@ describe('CategoryContentViewComponent', () => {
                 document.querySelectorAll('.refine-menu [mat-menu-item]'),
                 (row) => row.getAttribute('aria-checked')
             )
-        ).toEqual(['true', 'false', 'false', 'false']);
+        ).toEqual(['true', 'false', 'false', 'false', 'false']);
+        expect(document.body.textContent).toContain(
+            'WORKSPACE.SORT_PROVIDER_ORDER'
+        );
         expect(document.body.textContent).not.toContain(
             'WORKSPACE.SORT_TOP_RATED'
         );
+    });
+
+    it('offers only the sort orders a server-sorted provider lists', () => {
+        catalog.supportsRatingSort = false;
+        catalog.sortModes = ['date-desc', 'name-asc', 'provider'];
+        contentSortMode.set('provider');
+        categoryItemCount.set(12);
+        fixture.detectChanges();
+
+        expect(
+            fixture.componentInstance.sortOptions().map((option) => option.mode)
+        ).toEqual(['date-desc', 'provider', 'name-asc']);
+        expect(fixture.componentInstance.activeSortLabels().chipLabelKey).toBe(
+            'WORKSPACE.SORT_CHIP.PROVIDER'
+        );
+    });
+
+    it('keeps provider order out of catalogs that cannot keep it', () => {
+        catalog.supportsProviderOrder = false;
+        fixture.detectChanges();
+
+        expect(
+            fixture.componentInstance.sortOptions().map((option) => option.mode)
+        ).not.toContain('provider');
     });
 
     it('preserves query params when navigating from an item to Xtream details', () => {

@@ -2,7 +2,7 @@ import { PlayerContentInfo } from './portal-playback.interface';
 
 export type ExternalPlayerName = 'mpv' | 'vlc';
 
-export type ExternalPlayerSessionStatus =
+type ExternalPlayerSessionStatus =
     'launching' | 'opened' | 'playing' | 'error' | 'closed';
 
 /**

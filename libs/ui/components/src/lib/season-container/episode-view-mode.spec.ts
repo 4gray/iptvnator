@@ -5,7 +5,7 @@ import {
 
 describe('episode view mode', () => {
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         localStorage.removeItem('iptvnator_episode_view_mode');
     });
 
@@ -16,10 +16,10 @@ describe('episode view mode', () => {
     });
 
     it('falls back to list and keeps going when storage is unavailable', () => {
-        jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
             throw new Error('blocked');
         });
-        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
             throw new Error('blocked');
         });
 

@@ -5,7 +5,7 @@ import type {
     PortalWatchStateFilter,
 } from './portal-watch-state';
 
-export type PortalCatalogProvider = 'xtream' | 'stalker';
+type PortalCatalogProvider = 'xtream' | 'stalker';
 
 export type PortalCatalogSortMode =
     | 'date-desc'
@@ -13,7 +13,8 @@ export type PortalCatalogSortMode =
     | 'name-asc'
     | 'name-desc'
     | 'rating-desc'
-    | 'rating-asc';
+    | 'rating-asc'
+    | 'provider';
 
 export interface PortalCatalogPlaylistMeta {
     id: string;
@@ -48,6 +49,19 @@ export interface PortalCatalogHideWatched {
     retryPositions(): void;
     pauseAutomaticLoading(): void;
     continueLoading(): void;
+}
+
+/**
+ * A catalog that can read one title back by its id, which lets the open
+ * detail be named in the address and reopened from it.
+ */
+export interface PortalCatalogItemAddress<TItem, TSelectedItem> {
+    /** False while titles cannot be read back (no local copy to ask). */
+    readonly enabled: Signal<boolean>;
+    /** The id the address carries for this detail; empty when it has none. */
+    idOf(item: TSelectedItem | null | undefined): string;
+    /** The list row behind the id, or `null` when it is not known. */
+    resolve(id: string): Promise<TItem | null>;
 }
 
 export interface PortalCatalogFacade<
@@ -101,6 +115,13 @@ export interface PortalCatalogFacade<
      * sort options + minimum-rating filter hide themselves in the UI.
      */
     readonly supportsRatingSort?: boolean;
+    readonly supportsProviderOrder?: boolean;
+    /**
+     * Optional: the only sort modes this provider can apply, e.g. a
+     * server-sorted catalog. Unset offers every client-side mode, with
+     * provider order only where `supportsProviderOrder` is set.
+     */
+    readonly sortModes?: readonly PortalCatalogSortMode[];
     readonly minRating?: Signal<number | null>;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;
@@ -125,6 +146,8 @@ export interface PortalCatalogFacade<
      * background. No-op for providers whose selections are always fresh.
      */
     refreshSnapshotSelection?(): void;
+    /** Absent where an inline detail has no address of its own. */
+    readonly itemAddress?: PortalCatalogItemAddress<TItem, TSelectedItem>;
     getItemProgress(item: TItem): PortalCatalogItemProgress;
 }
 
@@ -174,9 +197,3 @@ export interface StalkerPortalCatalogFacade<
 export const PORTAL_CATALOG_FACADE = new InjectionToken<PortalCatalogFacade>(
     'PORTAL_CATALOG_FACADE'
 );
-
-export function isStalkerPortalCatalogFacade(
-    facade: PortalCatalogFacade
-): facade is StalkerPortalCatalogFacade {
-    return facade.provider === 'stalker';
-}

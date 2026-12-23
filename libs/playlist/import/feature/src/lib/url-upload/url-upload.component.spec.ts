@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import { MockModule } from 'ng-mocks';
@@ -23,7 +22,6 @@ describe('UrlUploadComponent', () => {
             imports: [
                 UrlUploadComponent,
                 MockModule(FormsModule),
-                MockModule(MatFormFieldModule),
                 MockModule(ReactiveFormsModule),
                 TranslateModule.forRoot(),
                 NoopAnimationsModule,
@@ -137,11 +135,45 @@ describe('UrlUploadComponent form', () => {
         return (
             (fixture.nativeElement as HTMLElement)
                 .querySelector(`[formcontrolname="${controlName}"]`)
-                ?.closest('mat-form-field')
+                ?.closest('app-field')
                 ?.textContent?.replace(/\s+/g, ' ')
                 .trim() ?? ''
         );
     }
+
+    it('labels every native field from above, without Material form fields', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const inputs = Array.from(
+            root.querySelectorAll<HTMLInputElement>('input.app-field__control')
+        );
+
+        expect(root.querySelector('mat-form-field')).toBeNull();
+        expect(
+            inputs.map((input) => input.getAttribute('formcontrolname'))
+        ).toEqual(['playlistUrl', 'playlistName', 'userAgent']);
+        for (const input of inputs) {
+            const label = root.querySelector(`label[for="${input.id}"]`);
+            expect(label?.closest('app-field')).toBe(
+                input.closest('app-field')
+            );
+        }
+    });
+
+    it('shows an example value in every empty field instead of repeating its label', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const placeholder = (controlName: string) =>
+            root
+                .querySelector(`[formcontrolname="${controlName}"]`)
+                ?.getAttribute('placeholder');
+
+        expect(placeholder('playlistUrl')).toBe(
+            'https://provider.example/playlist.m3u8'
+        );
+        expect(placeholder('playlistName')).toBe(
+            'HOME.XTREAM_PLAYLIST.TITLE_PLACEHOLDER'
+        );
+        expect(placeholder('userAgent')).toBe('VLC/3.0.20 LibVLC/3.0.20');
+    });
 
     it('labels the name field like the other add-source forms', () => {
         expect(fieldText('playlistName')).toContain(
@@ -198,16 +230,16 @@ describe('UrlUploadComponent form', () => {
 
         url.setValue('playlist.m3u');
         fixture.detectChanges();
-        expect(root.querySelector('mat-error')).toBeNull();
+        expect(root.querySelector('.app-field__error')).toBeNull();
 
         url.markAsTouched();
         fixture.detectChanges();
-        expect(root.querySelector('mat-error')?.textContent?.trim()).toBe(
-            'HOME.URL_UPLOAD.URL_VALIDATION_ERROR'
-        );
+        expect(
+            root.querySelector('.app-field__error')?.textContent?.trim()
+        ).toBe('HOME.URL_UPLOAD.URL_VALIDATION_ERROR');
 
         url.setValue('https://example.org/playlist.m3u');
         fixture.detectChanges();
-        expect(root.querySelector('mat-error')).toBeNull();
+        expect(root.querySelector('.app-field__error')).toBeNull();
     });
 });

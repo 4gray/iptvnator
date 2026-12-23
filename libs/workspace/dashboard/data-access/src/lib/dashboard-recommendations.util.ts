@@ -1,14 +1,11 @@
-import {
-    extractYear,
-    groupTitleMatchesByKey,
-    pickTitleMatch,
-    tmdbPosterUrl,
-} from '@iptvnator/services';
+import { extractYear } from '@iptvnator/shared/interfaces';
+import { groupTitleMatchesByKey, pickTitleMatch } from '@iptvnator/services';
+import { tmdbPosterUrl } from '@iptvnator/shared/tmdb-runtime';
+import type { CatalogTitleLookup } from '@iptvnator/services';
 import type {
-    CatalogTitleLookup,
     TmdbMatchIdentity,
     TmdbSearchResult,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,
@@ -141,7 +138,7 @@ function candidateKeySets(candidate: RecommendationCandidate): CandidateKeys[] {
  * `pickTitleMatch` folds aliases that normalize to one key, so passing
  * both unconditionally is safe.
  */
-export function candidateLookup(
+function candidateLookup(
     candidate: RecommendationCandidate
 ): CatalogTitleLookup {
     return {
@@ -274,7 +271,12 @@ export function buildRecommendationItems(
         if (!match) {
             continue;
         }
-        const rowKey = `${match.playlistId}:${match.type}:${match.xtreamId}`;
+        // Every Stalker row carries xtreamId 0: its section and portal id
+        // tell them apart (ids are only unique within a section)
+        const rowId = match.stalker
+            ? `${match.stalker.section}:${match.stalker.providerId}`
+            : match.xtreamId;
+        const rowKey = `${match.playlistId}:${match.type}:${rowId}`;
         if (claimedRows.has(rowKey)) {
             continue;
         }

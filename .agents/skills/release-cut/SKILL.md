@@ -70,7 +70,7 @@ git push upstream v0.25.1
 Master and `v*` pushes can publish Docker images. The tag build creates a draft
 GitHub release. Run `pnpm run release:verify:draft` — it waits for the tag
 build, then checks draft status, warns on an empty authored body, and verifies
-the complete 27-asset set documented in `docs/architecture/release-pipeline.md`.
+the complete 28-asset set documented in `docs/architecture/release-pipeline.md`.
 It is read-only, and fails on an already-published release. Still review the
 authored text and generated commits by eye.
 
@@ -86,5 +86,3 @@ never use the development/nightly version for this pin.
 Missing CHANGELOG section: verify the exact failed tag and target, remove that
 unpublished tag locally and remotely, regenerate, commit, then retag. Never publish a
 draft until the source archive and Snap contract pass.
-
-Canonical source: `.agents/skills/`; Claude Code follows a symlink.

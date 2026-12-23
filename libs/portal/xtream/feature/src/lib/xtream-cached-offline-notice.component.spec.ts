@@ -5,8 +5,8 @@ import {
     PortalStatusType,
     XtreamContentInitBlockReason,
     XtreamPlaylistData,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { DataService } from '@iptvnator/services';
 import { CONNECTIVITY_GUARD_RESET } from '@iptvnator/shared/interfaces';
 import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-notice.component';

@@ -2,6 +2,9 @@ import { BrowserWindow, ipcMain } from 'electron';
 import * as http from 'http';
 import { httpServer } from '../server/http-server';
 import { store } from '../services/store.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Remote control');
 
 interface RemoteControlCommand {
     type:
@@ -246,7 +249,7 @@ export class RemoteControlEvents {
      * Change to the previous channel in the playback list
      */
     private changeChannelUp(): void {
-        console.log('Channel UP requested');
+        logger.info('Channel UP requested');
         this.sendChannelChangeToRenderer('up');
     }
 
@@ -254,7 +257,7 @@ export class RemoteControlEvents {
      * Change to the next channel in the playback list
      */
     private changeChannelDown(): void {
-        console.log('Channel DOWN requested');
+        logger.info('Channel DOWN requested');
         this.sendChannelChangeToRenderer('down');
     }
 
@@ -265,9 +268,9 @@ export class RemoteControlEvents {
         const windows = BrowserWindow.getAllWindows();
         if (windows.length > 0) {
             windows[0].webContents.send('CHANNEL_CHANGE', { direction });
-            console.log(`Sent CHANNEL_CHANGE ${direction} to renderer`);
+            logger.info(`Sent CHANNEL_CHANGE ${direction} to renderer`);
         } else {
-            console.warn('No browser windows found to send channel change');
+            logger.warn('No browser windows found to send channel change');
         }
     }
 
@@ -275,11 +278,11 @@ export class RemoteControlEvents {
         const windows = BrowserWindow.getAllWindows();
         if (windows.length > 0) {
             windows[0].webContents.send('REMOTE_CONTROL_COMMAND', command);
-            console.log(
+            logger.info(
                 `Sent REMOTE_CONTROL_COMMAND ${command.type} to renderer`
             );
         } else {
-            console.warn('No browser windows found to send remote command');
+            logger.warn('No browser windows found to send remote command');
         }
     }
 

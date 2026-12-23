@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { type PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
 import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
@@ -11,14 +12,14 @@ function picture(
 
 describe('EmbeddedMpvPictureSettings', () => {
     let resolveCall: (() => void) | null;
-    let target: { setPictureAdjustments: jest.Mock };
+    let target: { setPictureAdjustments: Mock };
     const values = signal(DEFAULT_PICTURE_ADJUSTMENTS);
 
     beforeEach(() => {
         resolveCall = null;
         values.set(DEFAULT_PICTURE_ADJUSTMENTS);
         target = {
-            setPictureAdjustments: jest.fn(
+            setPictureAdjustments: vi.fn(
                 () =>
                     new Promise<void>((resolve) => {
                         resolveCall = resolve;

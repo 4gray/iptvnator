@@ -372,9 +372,25 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             '--app-status-danger': '#ff8d9b',
         };
 
+        // jsdom 31 substitutes var() in computed custom properties (as
+        // browsers do); older jsdom kept the reference. Compare resolved
+        // values and pin the references in the stylesheet below.
+        const resolved = (value: string): string =>
+            value.startsWith('var(') ? token(value.slice(4, -1)) : value;
+
         expect(alternatives.classList).toContain('dark-theme');
         for (const [name, value] of Object.entries(expectedTokens)) {
-            expect(token(name)).toBe(value);
+            expect(resolved(token(name))).toBe(resolved(value));
+        }
+        for (const status of ['ok', 'warn', 'bad'] as const) {
+            const hue = { ok: 'success', warn: 'warning', bad: 'danger' }[
+                status
+            ];
+            expect(PANEL_STYLE_SOURCE).toMatch(
+                new RegExp(
+                    `--playback-diagnostic-source-${status}-foreground:\\s*var\\(--app-status-${hue}\\)`
+                )
+            );
         }
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-on-surface:\s*var\(--playback-diagnostic-source-foreground\)/

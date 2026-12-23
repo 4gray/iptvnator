@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     programsFocusKey,
@@ -87,7 +88,7 @@ describe('TimelineScrollController', () => {
 
         it('centres the midpoint of the current programme', () => {
             const controller = controllerWith([currentBlock]);
-            const scrollSpy = jest
+            const scrollSpy = vi
                 .spyOn(controller, 'scrollToOffset')
                 .mockImplementation(() => undefined);
 
@@ -117,7 +118,7 @@ describe('TimelineScrollController', () => {
                 commitDay: () => undefined,
                 hasProgramsForDay: () => true,
             });
-            const scrollSpy = jest
+            const scrollSpy = vi
                 .spyOn(controller, 'scrollToOffset')
                 .mockImplementation(() => undefined);
 
@@ -131,7 +132,7 @@ describe('TimelineScrollController', () => {
             const controller = controllerWith([
                 { ...currentBlock, when: 'future' },
             ]);
-            const scrollSpy = jest
+            const scrollSpy = vi
                 .spyOn(controller, 'scrollToOffset')
                 .mockImplementation(() => undefined);
 
@@ -144,17 +145,23 @@ describe('TimelineScrollController', () => {
     describe('maybeAutoFocus (channel-select centring)', () => {
         let programs: EpgProgram[];
         let controller: TimelineScrollController;
-        let scrollSpy: jest.SpyInstance;
-        let commitDaySpy: jest.Mock;
-        let dateNowSpy: jest.SpyInstance;
+        let ribbon: HTMLElement | undefined;
+        let frames: FrameRequestCallback[];
+        let scrollSpy: MockInstance;
+        let commitDaySpy: Mock;
+        let dateNowSpy: MockInstance;
 
         beforeEach(() => {
             programs = [];
+            frames = [];
+            vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) =>
+                frames.push(cb)
+            );
             const nowMs = Date.now();
-            dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(nowMs);
-            commitDaySpy = jest.fn();
+            dateNowSpy = vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+            commitDaySpy = vi.fn();
             controller = new TimelineScrollController({
-                ribbon: () => undefined,
+                ribbon: () => ribbon,
                 scale: () => 1,
                 axis: () => buildTimelineAxis(programs, nowMs),
                 blocks: () =>
@@ -169,9 +176,7 @@ describe('TimelineScrollController', () => {
                 hasProgramsForDay: (dayKey) =>
                     hasProgramsForDateKey(programs, dayKey),
             });
-            scrollSpy = jest
-                .spyOn(controller, 'scrollToOffset')
-                .mockImplementation(() => undefined);
+            scrollSpy = vi.spyOn(controller, 'scrollToOffset');
         });
 
         afterEach(() => dateNowSpy.mockRestore());
@@ -181,6 +186,7 @@ describe('TimelineScrollController', () => {
             next: EpgProgram[] = programs
         ): void {
             programs = next; // keep axis/blocks accessors in sync with the arg
+            ribbon = scroller;
             controller.maybeAutoFocus(scroller, next);
         }
 
@@ -206,9 +212,18 @@ describe('TimelineScrollController', () => {
             // scrollLeft 0, so re-centre the viewed programme — but WITHOUT
             // committing a day, so a user parked on another day is not snapped.
             const p = [programAt(0, 120, 'Now')];
-            focus({} as HTMLElement, p); // initial mount → focus #1
-            focus(undefined, p); // collapse: ribbon unmounts
-            focus({} as HTMLElement, p); // expand: new element → restore
+            const initial = document.createElement('div');
+            const restored = document.createElement('div');
+            initial.scrollTo = vi.fn();
+            restored.scrollTo = vi.fn();
+            focus(initial, p);
+            focus(undefined, p); // Collapse before the pending frame runs.
+            frames[0](0);
+            expect(initial.scrollTo).not.toHaveBeenCalled();
+
+            focus(restored, p);
+            frames[1](16);
+            expect(restored.scrollTo).toHaveBeenCalledTimes(1);
             expect(scrollSpy).toHaveBeenCalledTimes(2);
             expect(commitDaySpy).toHaveBeenCalledTimes(1); // only the initial focus
         });
@@ -237,7 +252,7 @@ describe('TimelineScrollController', () => {
             // must trust it rather than re-checking the raw dates itself.
             const nowMs = Date.now();
             const p = [programAt(3 * 1440, 60)];
-            const commitDay = jest.fn();
+            const commitDay = vi.fn();
             const offsetAware = new TimelineScrollController({
                 ribbon: () => undefined,
                 scale: () => 1,
@@ -249,7 +264,7 @@ describe('TimelineScrollController', () => {
                 commitDay,
                 hasProgramsForDay: () => true,
             });
-            const scroll = jest
+            const scroll = vi
                 .spyOn(offsetAware, 'scrollToOffset')
                 .mockImplementation(() => undefined);
 
@@ -266,13 +281,13 @@ describe('TimelineScrollController', () => {
     });
 
     describe('onRibbonScroll (gap-day handling)', () => {
-        let rafSpy: jest.SpyInstance;
+        let rafSpy: MockInstance;
         let nowMs: number;
         let programs: EpgProgram[];
         let scroller: { scrollLeft: number; clientWidth: number };
 
         beforeEach(() => {
-            rafSpy = jest
+            rafSpy = vi
                 .spyOn(window, 'requestAnimationFrame')
                 .mockImplementation((cb: FrameRequestCallback) => {
                     cb(0);
@@ -292,7 +307,7 @@ describe('TimelineScrollController', () => {
 
         function controllerWith(
             hasProgramsForDay: (dayKey: string) => boolean,
-            commitDay: jest.Mock
+            commitDay: Mock
         ): TimelineScrollController {
             return new TimelineScrollController({
                 ribbon: () => scroller as unknown as HTMLElement,
@@ -312,13 +327,13 @@ describe('TimelineScrollController', () => {
         }
 
         it('commits the centred day when it has programmes', () => {
-            const commitDay = jest.fn();
+            const commitDay = vi.fn();
             controllerWith(() => true, commitDay).onRibbonScroll();
             expect(commitDay).toHaveBeenCalledTimes(1);
         });
 
         it('does not commit a gap day (keeps the ribbon mounted mid-scroll)', () => {
-            const commitDay = jest.fn();
+            const commitDay = vi.fn();
             controllerWith(() => false, commitDay).onRibbonScroll();
             expect(commitDay).not.toHaveBeenCalled();
         });

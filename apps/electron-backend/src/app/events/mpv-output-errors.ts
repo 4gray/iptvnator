@@ -4,10 +4,13 @@ import {
     sendPlayerErrorNotification,
     traceExternalPlayer,
 } from './external-player-runtime';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
+
+const logger = createLogger('MPV');
 
 export function markMpvExitFailure(sessionId: string, code: number): void {
     const message = `MPV player closed unexpectedly (exit code: ${code})`;
-    console.error(message);
+    logger.error(message);
     sendPlayerErrorNotification('MPV', message, 'closed-unexpectedly');
     externalPlayerSessions.markError(sessionId, message, {
         code: 'closed-unexpectedly',
@@ -18,62 +21,71 @@ function shouldIgnoreMpvStdoutLine(line: string): boolean {
     return /^(\(Paused\)\s*)?AV:\s/.test(line);
 }
 
-/**
- * Reports what a reusable MPV child prints: stream errors on stdout or stderr
- * reach the renderer as player errors; the periodic status line is ignored.
- */
+// Each pipe can split a URL anywhere, including inside a credential or UTF-8 character.
+const MAX_LINE_CHARS = 16 * 1024;
+
+function readMpvLines(
+    stream: ChildProcess['stdout'],
+    report: (line: string) => void
+): void {
+    if (!stream) return;
+    let pending = '';
+    let discard = false;
+    function finishLine() {
+        const line = pending.trim();
+        pending = '';
+        discard = false;
+        if (line) report(String(redactSensitiveData(line)));
+    }
+
+    stream.setEncoding('utf8');
+    stream.on('data', (chunk: string) => {
+        const parts = chunk.split(/[\r\n]/);
+        for (const [index, part] of parts.entries()) {
+            if (index > 0) finishLine();
+            if (discard) continue;
+            if (pending.length + part.length > MAX_LINE_CHARS) {
+                // A tail without its URL prefix cannot be safely redacted.
+                pending = '';
+                discard = true;
+            } else {
+                pending += part;
+            }
+        }
+    });
+    stream.once('end', finishLine);
+}
+
+function isMpvError(output: string): boolean {
+    return (
+        output.includes('Failed to open') ||
+        output.includes('Error opening') ||
+        output.includes('Protocol not found') ||
+        output.includes('Connection refused') ||
+        output.includes('error') ||
+        output.includes('403') ||
+        output.includes('404')
+    );
+}
+
 export function attachMpvOutputHandlers(proc: ChildProcess): void {
-    if (proc.stdout) {
-        proc.stdout.on('data', (data) => {
-            const lines = data
-                .toString()
-                .split('\n')
-                .map((line) => line.trim())
-                .filter(Boolean);
+    readMpvLines(proc.stdout, (output) => {
+        if (shouldIgnoreMpvStdoutLine(output)) return;
+        traceExternalPlayer('mpv stdout', { output });
+        if (isMpvError(output)) {
+            logger.error('ERROR from stdout:', output);
+            sendPlayerErrorNotification('MPV', output);
+        }
+    });
 
-            for (const output of lines) {
-                if (shouldIgnoreMpvStdoutLine(output)) {
-                    continue;
-                }
-
-                traceExternalPlayer('mpv stdout', { output });
-
-                if (
-                    output.includes('Failed to open') ||
-                    output.includes('Error opening') ||
-                    output.includes('Protocol not found') ||
-                    output.includes('Connection refused') ||
-                    output.includes('error') ||
-                    output.includes('403') ||
-                    output.includes('404')
-                ) {
-                    console.error('[MPV ERROR from stdout]:', output);
-                    sendPlayerErrorNotification('MPV', output);
-                }
-            }
-        });
-    }
-
-    if (proc.stderr) {
-        proc.stderr.on('data', (data) => {
-            const output = data.toString().trim();
-            if (output) {
-                console.error('[MPV stderr]:', output);
-
-                if (
-                    output.includes('Failed to open') ||
-                    output.includes('Exiting... (Errors when loading file)') ||
-                    output.includes('Error opening') ||
-                    output.includes('Protocol not found') ||
-                    output.includes('Connection refused') ||
-                    output.includes('error') ||
-                    output.includes('403') ||
-                    output.includes('404')
-                ) {
-                    console.error('[MPV ERROR]:', output);
-                    sendPlayerErrorNotification('MPV', output);
-                }
-            }
-        });
-    }
+    readMpvLines(proc.stderr, (output) => {
+        logger.error('stderr:', output);
+        if (
+            isMpvError(output) ||
+            output.includes('Exiting... (Errors when loading file)')
+        ) {
+            logger.error('ERROR:', output);
+            sendPlayerErrorNotification('MPV', output);
+        }
+    });
 }

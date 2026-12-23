@@ -5,12 +5,11 @@
         "outDir": "../../../../dist/out-tsc",
         "module": "preserve",
         "target": "es2016",
-        "types": ["jest", "node"],
+        "types": ["vitest/globals", "node"],
         "moduleResolution": "bundler"
     },
-    "files": ["src/test-setup.ts", "../../../../global.d.ts"],
+    "files": ["../../../../global.d.ts"],
     "include": [
-        "jest.config.ts",
         "src/**/*.test.ts",
         "src/**/*.spec.ts",
         "src/**/*.d.ts"

@@ -12,13 +12,13 @@ export const GUIDE_GROUPS: GuideGroup[] = [
     id: 'getting-started',
     title: 'Getting started',
     description: 'Connect your first source. Start with the kind of access you already have.',
-    posts: ['m3u-playlist-epg-setup-guide', 'xtream-codes-setup-guide', 'stalker-portal-setup-guide', 'self-hosted-server-storage-guide', 'lg-webos-install-guide'],
+    posts: ['m3u-playlist-epg-setup-guide', 'xtream-codes-setup-guide', 'stalker-portal-setup-guide', 'self-hosted-server-storage-guide', 'tv-without-server-guide', 'android-tv-fire-tv-guide'],
   },
   {
     id: 'live-tv-epg',
     title: 'Live TV & EPG',
     description: 'Find what is on, get the schedule right, and change channels from the sofa.',
-    posts: ['m3u-programme-guide', 'epg-guide', 'epg-wrong-program-fix', 'remote-control-guide'],
+    posts: ['catch-up-archive-guide', 'm3u-programme-guide', 'epg-guide', 'epg-wrong-program-fix', 'remote-control-guide'],
   },
   {
     id: 'playback',

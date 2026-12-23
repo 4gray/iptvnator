@@ -9,7 +9,7 @@ export const WORKER_PERFORMANCE_INVALID_REASON = {
         'overlapping-database-worker-requests',
 } as const;
 
-export type WorkerPerformanceInvalidReason =
+type WorkerPerformanceInvalidReason =
     (typeof WORKER_PERFORMANCE_INVALID_REASON)[keyof typeof WORKER_PERFORMANCE_INVALID_REASON];
 
 export const WORKER_PERFORMANCE_UNAVAILABLE_REASON = {
@@ -23,7 +23,7 @@ export const WORKER_PERFORMANCE_UNAVAILABLE_REASON = {
     THREAD_CPU_USAGE_UNAVAILABLE: 'thread-cpu-usage-unavailable',
 } as const;
 
-export type WorkerPerformanceUnavailableReason =
+type WorkerPerformanceUnavailableReason =
     (typeof WORKER_PERFORMANCE_UNAVAILABLE_REASON)[keyof typeof WORKER_PERFORMANCE_UNAVAILABLE_REASON];
 
 export type WorkerPerformanceMetricUnavailableReason =

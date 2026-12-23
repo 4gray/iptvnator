@@ -12,8 +12,7 @@ import {
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
     StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
-import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
+} from '@iptvnator/portal/stalker/data-access/store';
 import { AudioPlayerComponent } from '@iptvnator/ui/playback';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -43,6 +42,7 @@ import {
     StubAudioPlayerComponent,
     StubChannelListItemComponent,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     liveCategoriesPopoverProvider,
     StubPortalEmptyStateComponent,
     StubResizableDirective,
@@ -340,8 +340,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
                     imports: [
                         ChannelListItemComponent,
                         AudioPlayerComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         PortalEmptyStateComponent,
                         ResizableDirective,
                         TranslatePipe,
@@ -363,6 +361,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(StalkerLiveStreamLayoutComponent);
@@ -530,7 +529,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(
             fixture.nativeElement
                 .querySelector('.epg')
@@ -544,14 +543,14 @@ describe('StalkerLiveStreamLayoutComponent', () => {
     });
 
     it('persists live EPG panel toggle changes', () => {
-        component.onLiveEpgPanelCollapsedChange(true);
+        component.epgPanel.setCollapsed(true);
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'collapsed'
         );
 
-        component.onLiveEpgPanelCollapsedChange(false);
+        component.epgPanel.setCollapsed(false);
 
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'expanded'

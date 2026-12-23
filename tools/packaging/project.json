@@ -59,6 +59,7 @@
                 "{workspaceRoot}/tools/embedded-mpv/linux-runtime-manifest.cjs",
                 "{workspaceRoot}/tools/embedded-mpv/linux-runtime-manifest.test.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/macos-source-patches.mjs",
+                "{workspaceRoot}/tools/embedded-mpv/macos-runtime-symbols.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/macos-source-patches.test.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/patches/**/*",
                 "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
@@ -98,6 +99,7 @@
                 "{workspaceRoot}/tools/embedded-mpv/download-pinned-source.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/download-pinned-source.test.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/macos-source-patches.mjs",
+                "{workspaceRoot}/tools/embedded-mpv/macos-runtime-symbols.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/macos-source-patches.test.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.cjs",
                 "{workspaceRoot}/tools/embedded-mpv/linux-source-archive-contract.d.cts",
@@ -108,7 +110,7 @@
                 "{workspaceRoot}/tools/embedded-mpv/windows-runtime-pin.mjs",
                 "{workspaceRoot}/tools/embedded-mpv/windows-runtime-pin.test.mjs"
             ],
-            "command": "eslint \"tools/packaging/**/*.{js,cjs,mjs,ts}\" \"tools/embedded-mpv/build-macos-runtime.mjs\" \"tools/embedded-mpv/build-linux-runtime.{mjs,test.mjs}\" \"tools/embedded-mpv/download-pinned-source.{mjs,test.mjs}\" \"tools/embedded-mpv/macos-source-patches.{mjs,test.mjs}\" \"tools/embedded-mpv/generate-linux-runtime-notices.{cjs,test.mjs}\" \"tools/embedded-mpv/linux-source-archive-contract.cjs\" \"tools/embedded-mpv/runtime-probe-contract.cjs\" \"tools/embedded-mpv/stage-windows-runtime-archive.mjs\" \"tools/embedded-mpv/update-windows-runtime-pin.mjs\" \"tools/embedded-mpv/windows-runtime-pin.{mjs,test.mjs}\""
+            "command": "eslint \"tools/packaging/**/*.{js,cjs,mjs,ts}\" \"tools/embedded-mpv/build-macos-runtime.mjs\" \"tools/embedded-mpv/build-linux-runtime.{mjs,test.mjs}\" \"tools/embedded-mpv/download-pinned-source.{mjs,test.mjs}\" \"tools/embedded-mpv/macos-source-patches.{mjs,test.mjs}\" \"tools/embedded-mpv/macos-runtime-symbols.mjs\" \"tools/embedded-mpv/generate-linux-runtime-notices.{cjs,test.mjs}\" \"tools/embedded-mpv/linux-source-archive-contract.cjs\" \"tools/embedded-mpv/runtime-probe-contract.cjs\" \"tools/embedded-mpv/stage-windows-runtime-archive.mjs\" \"tools/embedded-mpv/update-windows-runtime-pin.mjs\" \"tools/embedded-mpv/windows-runtime-pin.{mjs,test.mjs}\""
         }
     },
     "tags": ["scope:tools", "domain:packaging", "type:tool"]

@@ -274,7 +274,7 @@ describe('content.operations', () => {
         expect(run).toHaveBeenCalled();
     });
 
-    it('does not persist far-future provider timestamps as valid recently-added dates', async () => {
+    it('stores separate movie catalog dates while preserving recently-added ranking', async () => {
         const dateNowSpy = jest
             .spyOn(Date, 'now')
             .mockReturnValue(Date.parse('2026-05-19T00:00:00.000Z'));
@@ -328,6 +328,7 @@ describe('content.operations', () => {
                     },
                     {
                         added: '1779062400',
+                        last_modified: '1779148800',
                         category_id: '201',
                         name: 'Fresh Movie',
                         stream_id: '101',
@@ -346,14 +347,17 @@ describe('content.operations', () => {
                 expect.objectContaining({
                     title: 'Future Movie',
                     added: '',
+                    catalogAdded: 0,
                 }),
                 expect.objectContaining({
                     title: 'Fresh Movie',
                     added: '1779062400',
+                    catalogAdded: 1779062400000,
                 }),
                 expect.objectContaining({
                     title: 'Modified Movie',
                     added: '1778976000',
+                    catalogAdded: 0,
                 }),
             ]);
         } finally {
@@ -384,6 +388,14 @@ describe('content.operations', () => {
         const result = await getGlobalRecentlyAdded(db, 'all', 20, 'xtream');
 
         expect(select).toHaveBeenCalledTimes(2);
+        expect(select).toHaveBeenCalledWith(
+            expect.objectContaining({
+                backdrop_url: schema.content.backdropUrl,
+                tmdb_id: schema.content.tmdbId,
+                release_year: schema.content.releaseYear,
+                original_title: schema.content.originalTitle,
+            })
+        );
         expect(eqMock).toHaveBeenCalledWith(schema.content.type, 'movie');
         expect(eqMock).toHaveBeenCalledWith(schema.content.type, 'series');
         expect(inArrayMock).not.toHaveBeenCalledWith(
@@ -729,93 +741,6 @@ describe('content.operations', () => {
         expect(matchSqlCall?.[1]).toContain('"cafe"');
     });
 
-    it('uses a stable max candidate limit for M3U playlist payload searches', async () => {
-        const limit = jest.fn().mockResolvedValue([]);
-        const orderedQuery = {
-            limit,
-            then: (resolve: (value: unknown[]) => void) => resolve([]),
-        };
-        const orderBy = jest.fn().mockReturnValue(orderedQuery);
-        const where = jest.fn().mockReturnValue({ orderBy });
-        const from = jest.fn().mockReturnValue({
-            leftJoin: () => ({ where }),
-        });
-        const select = jest.fn().mockReturnValue({ from });
-        const db = {
-            select,
-        } as unknown as AppDatabase;
-
-        await globalSearch(db, 'news', ['live'], false, ['m3u'], {
-            limit: 10,
-            offset: 100,
-        });
-
-        expect(orderBy).toHaveBeenCalledWith(
-            schema.playlists.name,
-            schema.playlists.id
-        );
-        expect(limit).toHaveBeenCalledWith(5000);
-    });
-
-    it.each([false, true])(
-        'uses the M3U search prefilter for disabled=%s',
-        async (disabled) => {
-            const env = { ...process.env };
-            delete env['IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER'];
-            if (disabled) {
-                env['IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER'] = '1';
-            }
-            const replacement = jest.replaceProperty(process, 'env', env);
-            try {
-                const limit = jest.fn().mockResolvedValue([]);
-                const orderedQuery = {
-                    limit,
-                    then: (resolve: (value: unknown[]) => void) => resolve([]),
-                };
-                const orderBy = jest.fn().mockReturnValue(orderedQuery);
-                const where = jest.fn().mockReturnValue({ orderBy });
-                const from = jest.fn().mockReturnValue({
-                    leftJoin: () => ({ where }),
-                });
-                const select = jest.fn().mockReturnValue({ from });
-                const db = {
-                    select,
-                } as unknown as AppDatabase;
-
-                await globalSearch(db, 'news', ['live'], false, ['m3u'], {
-                    limit: 10,
-                });
-
-                const searchPatterns = sqlMock.mock.calls
-                    .flatMap(([, ...values]) => values)
-                    .filter(
-                        (value): value is string =>
-                            typeof value === 'string' &&
-                            value.toLocaleLowerCase().includes('news')
-                    );
-
-                expect(searchPatterns.length).toBeGreaterThan(0);
-                if (disabled) {
-                    expect(searchPatterns).not.toContain('%news%');
-                    expect(
-                        searchPatterns.every((pattern) =>
-                            /"name"|"title"/.test(pattern)
-                        )
-                    ).toBe(true);
-                } else {
-                    expect(searchPatterns).toContain('%news%');
-                    expect(
-                        searchPatterns.some((pattern) =>
-                            /"name"|"title"/.test(pattern)
-                        )
-                    ).toBe(false);
-                }
-            } finally {
-                replacement.restore();
-            }
-        }
-    );
-
     it('finds compound-word channels anywhere in M3U channel names (issue #1161)', () => {
         const makeChannel = (id: string, name: string) => ({
             id,
@@ -1073,99 +998,5 @@ describe('content.operations', () => {
         expect(all).toHaveBeenCalledTimes(2);
         expect(select).toHaveBeenCalledTimes(1);
         expect(results.map((item) => item.title)).toEqual(['A&E', 'US: A&E']);
-    });
-
-    it('adds compound contains patterns to the M3U payload prefilter', async () => {
-        const replacement = jest.replaceProperty(process, 'env', {
-            ...process.env,
-            IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER: '1',
-        });
-        const limit = jest.fn().mockResolvedValue([]);
-        const orderedQuery = {
-            limit,
-            then: (resolve: (value: unknown[]) => void) => resolve([]),
-        };
-        const orderBy = jest.fn().mockReturnValue(orderedQuery);
-        const where = jest.fn().mockReturnValue({ orderBy });
-        const from = jest.fn().mockReturnValue({
-            leftJoin: () => ({ where }),
-        });
-        const select = jest.fn().mockReturnValue({ from });
-        const db = {
-            select,
-        } as unknown as AppDatabase;
-
-        try {
-            await globalSearch(db, 'A&E', ['live'], false, ['m3u'], {
-                limit: 10,
-            });
-        } finally {
-            replacement.restore();
-        }
-
-        const searchPatterns = sqlMock.mock.calls
-            .flatMap(([, ...values]) => values)
-            .filter(
-                (value): value is string =>
-                    typeof value === 'string' &&
-                    value.toLocaleLowerCase().includes('a&e')
-            );
-
-        expect(searchPatterns).toEqual(
-            expect.arrayContaining([
-                expect.stringContaining('"name":"%a&e%"'),
-                expect.stringContaining('"title":"%a&e%"'),
-            ])
-        );
-    });
-
-    it('keeps accented M3U payload text field variants in SQL prefilters', async () => {
-        const replacement = jest.replaceProperty(process, 'env', {
-            ...process.env,
-            IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER: '1',
-        });
-        const limit = jest.fn().mockResolvedValue([]);
-        const orderedQuery = {
-            limit,
-            then: (resolve: (value: unknown[]) => void) => resolve([]),
-        };
-        const orderBy = jest.fn().mockReturnValue(orderedQuery);
-        const where = jest.fn().mockReturnValue({ orderBy });
-        const from = jest.fn().mockReturnValue({
-            leftJoin: () => ({ where }),
-        });
-        const select = jest.fn().mockReturnValue({ from });
-        const db = {
-            select,
-        } as unknown as AppDatabase;
-
-        try {
-            await globalSearch(db, 'Café', ['live'], false, ['m3u'], {
-                limit: 10,
-            });
-        } finally {
-            replacement.restore();
-        }
-
-        const searchPatterns = sqlMock.mock.calls
-            .flatMap(([, ...values]) => values)
-            .filter(
-                (value): value is string =>
-                    typeof value === 'string' &&
-                    value.toLocaleLowerCase().includes('caf')
-            );
-
-        expect(searchPatterns).toEqual(
-            expect.arrayContaining([
-                expect.stringContaining('café'),
-                expect.stringContaining('cafe'),
-            ])
-        );
-        expect(
-            searchPatterns.every(
-                (pattern) =>
-                    pattern.includes('"name"') || pattern.includes('"title"')
-            )
-        ).toBe(true);
     });
 });

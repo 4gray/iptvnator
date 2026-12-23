@@ -1,10 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    CatalogTitleMatchService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
-import type { TmdbTrendingEntry } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
+import type { TmdbTrendingEntry } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import { DashboardTrendingService } from './dashboard-trending.service';
@@ -112,6 +110,10 @@ describe('DashboardTrendingService', () => {
         expect(service.items()).toHaveLength(1);
         expect(service.items()[0].match?.playlistName).toBe('My Portal');
         expect(service.loading()).toBe(false);
+        // Finished Stalker local copies are asked too
+        expect(matchTitles).toHaveBeenCalledWith(['The Matrix'], {
+            includeStalker: true,
+        });
     });
 
     it('drops the library match of a category the lock withholds, on read', async () => {

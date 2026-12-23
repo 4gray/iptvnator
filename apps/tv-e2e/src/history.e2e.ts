@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { addSource, nav, start, cardAction } from './helpers';
+import { backFromPlayback, addSource, nav, start, cardAction } from './helpers';
 import type { Progress, UserData } from '@iptvnator/tv/util';
 
 async function seed(page: Page, extra = 0) {
@@ -291,7 +291,7 @@ test('History bounds each page and restores its page and Details focus after sou
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(
         page
             .locator('.resume-entry')
@@ -319,7 +319,7 @@ test('History activates the saved source for playback and Details, then restores
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(entry.locator('.resume-card')).toBeFocused();
     await cardAction(page, entry.locator('.resume-card'), 'Details');
     await expect(page.locator('.detail-hero')).toBeVisible();
@@ -345,7 +345,7 @@ test('History reveals a reordered cover after playback through Details', async (
                 .evaluate((video: HTMLVideoElement) => video.currentTime)
         )
         .toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.detail-hero')).toBeVisible();
     await page.keyboard.press('Escape');
     const returned = page.locator('.resume-card').filter({ hasText: title });

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ControlsMenuState } from './controls-menu-state';
 import { ControlsSettings } from './controls-settings';
@@ -15,7 +16,7 @@ describe('ControlsSettings', () => {
     let capabilities: WritableSignal<PlayerControlsCapabilities>;
     let showControls: WritableSignal<boolean>;
     let menus: ControlsMenuState;
-    let reveal: jest.Mock;
+    let reveal: Mock;
     let settings: ControlsSettings;
 
     const setState = (overrides: Partial<PlayerControlsState>) =>
@@ -28,7 +29,7 @@ describe('ControlsSettings', () => {
         capabilities = signal({ ...DEFAULT_PLAYER_CAPABILITIES });
         showControls = signal(true);
         menus = new ControlsMenuState();
-        reveal = jest.fn();
+        reveal = vi.fn();
         settings = new ControlsSettings({
             state,
             capabilities,

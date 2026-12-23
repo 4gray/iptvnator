@@ -1,11 +1,11 @@
 import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import { ComponentHarness } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatInputHarness } from '@angular/material/input/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
     FavoriteFolderNameError,
@@ -29,6 +29,31 @@ const movie: UnifiedCollectionItem = {
 };
 const list = { id: 'weekend', name: 'Weekend' };
 const prefix = 'WORKSPACE.FAVORITE_LISTS.';
+
+/** The dialog's native name field (`app-field`), as MatInputHarness was. */
+class NameFieldHarness extends ComponentHarness {
+    static hostSelector = 'input[appFieldControl]';
+
+    async getValue(): Promise<string> {
+        return (await this.host()).getProperty<string>('value');
+    }
+
+    async getPlaceholder(): Promise<string | null> {
+        return (await this.host()).getAttribute('placeholder');
+    }
+
+    async setValue(value: string): Promise<void> {
+        const input = await this.host();
+        await input.clear();
+        await input.sendKeys(value);
+    }
+
+    async isInvalid(): Promise<boolean> {
+        return (
+            (await (await this.host()).getAttribute('aria-invalid')) === 'true'
+        );
+    }
+}
 
 describe('FavoriteVodListDialogs', () => {
     const lists = {
@@ -65,7 +90,10 @@ describe('FavoriteVodListDialogs', () => {
         const result = service.create([movie]);
         const panel = await dialog();
         expect(await panel.getText()).toContain(movie.name);
-        const field = await panel.getHarness(MatInputHarness);
+        const field = await panel.getHarness(NameFieldHarness);
+        expect(await field.getPlaceholder()).toBe(
+            prefix + 'LIST_NAME_PLACEHOLDER'
+        );
         const create = await panel.getHarness(
             MatButtonHarness.with({
                 text: 'WORKSPACE.FAVORITE_FOLDERS.CREATE_CONFIRM',
@@ -76,8 +104,10 @@ describe('FavoriteVodListDialogs', () => {
         await create.click();
         expect(await panel.getText()).toContain(prefix + 'NAME_DUPLICATE');
         expect(await field.getValue()).toBe(list.name);
+        expect(await field.isInvalid()).toBe(true);
 
         await field.setValue('Rainy days');
+        expect(await field.isInvalid()).toBe(false);
         await create.click();
         await expect(result).resolves.toBe('new-id');
         expect(lists.create).toHaveBeenLastCalledWith('Rainy days', [movie]);
@@ -96,7 +126,7 @@ describe('FavoriteVodListDialogs', () => {
         lists.rename.mockResolvedValueOnce(undefined);
         const result = service.rename(list);
         const panel = await dialog();
-        const field = await panel.getHarness(MatInputHarness);
+        const field = await panel.getHarness(NameFieldHarness);
         expect(await field.getValue()).toBe(list.name);
 
         await field.setValue('Long weekend');

@@ -34,6 +34,7 @@ import PlaylistEvents from '../events/playlist.events';
 import ParentalLockEvents from '../events/parental-lock.events';
 import RemoteControlEvents from '../events/remote-control.events';
 import SettingsEvents from '../events/settings.events';
+import ProxyEvents from '../events/proxy.events';
 import SharedEvents from '../events/shared.events';
 import StalkerEvents from '../events/stalker.events';
 import XtreamEvents from '../events/xtream.events';
@@ -42,6 +43,7 @@ import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.
 import { AppUpdateService } from '../services/app-update.service';
 import {
     onAppUpdateChannelChange,
+    readStoredAppUpdateCheckOnStartup,
     readStoredAppUpdateChannel,
 } from '../services/app-update-channel';
 import {
@@ -74,6 +76,7 @@ export function bootstrapDeferredEvents(
         app,
         appVersion: context.appVersion,
         channel: readStoredAppUpdateChannel(),
+        checkOnStartup: readStoredAppUpdateCheckOnStartup,
         getMainWindow: () => App.mainWindow,
         updater: () => autoUpdater,
         // quitAndInstall() closes the windows before 'before-quit' fires
@@ -91,6 +94,7 @@ export function bootstrapDeferredEvents(
     SharedEvents.bootstrapSharedEvents();
     PlayerEvents.bootstrapPlayerEvents();
     SettingsEvents.bootstrapSettingsEvents();
+    ProxyEvents.bootstrapProxyEvents();
     ParentalLockEvents.bootstrapParentalLockEvents();
     StalkerEvents.bootstrapStalkerEvents();
     XtreamEvents.bootstrapXtreamEvents();

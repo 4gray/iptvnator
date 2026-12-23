@@ -7,15 +7,18 @@ import type {
     ElectronBridgeRecentItemsBatchItem,
     ElectronBridgeXtreamDeferredLiveHistory,
 } from '@iptvnator/shared/interfaces';
-import { handleWorkerRequest } from './worker-events.utils';
+import {
+    handleBridgeWorkerRequest,
+    handleWorkerRequest,
+} from './worker-events.utils';
 
 // Persist the renderer's deferred history edits before the native write can
 // acknowledge removals from a source without a recovery journal.
 const flushDeferredHistory = (event: Electron.IpcMainInvokeEvent): void =>
     event.sender.session.flushStorageData();
 
-handleWorkerRequest('DB_GET_RECENTLY_VIEWED', () => ({}));
-handleWorkerRequest(
+handleBridgeWorkerRequest('DB_GET_RECENTLY_VIEWED', () => ({}));
+handleBridgeWorkerRequest(
     'DB_CLEAR_RECENTLY_VIEWED',
     () => ({}),
     flushDeferredHistory
@@ -44,7 +47,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
     (playlistId: string) => ({
         playlistId,
@@ -52,7 +55,7 @@ handleWorkerRequest(
     flushDeferredHistory
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_REMOVE_RECENT_ITEM',
     (contentId: number, playlistId: string) => ({
         contentId,
@@ -60,7 +63,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_REMOVE_RECENT_ITEMS_BATCH',
     (items: ElectronBridgeRecentItemsBatchItem[]) => ({ items }),
     flushDeferredHistory

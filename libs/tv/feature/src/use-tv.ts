@@ -4,13 +4,13 @@ import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
 import { useFavoritesSync } from './use-favorites-sync';
 import { useBackend } from './use-backend';
-import { firstRoute, isSavedView, type View } from './navigation';
+import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
 import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
 import { useUserData } from './user-data';
 import { useContent } from './use-content';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useProvider } from './use-provider';
+import { cancelConnectionOnBack, useProvider } from './use-provider';
 import { useSourceNavigation } from './use-source-navigation';
 import {
     LatestRequest,
@@ -57,16 +57,17 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     const library = useLibrary(data, storageReady, !!playing, update);
     const favoritesSync = useFavoritesSync(user, !!playing);
     const backend = useBackend(data, storageReady, update);
+    const connection = useProvider(data, storageReady, retry, {
+        update,
+        report: reportConnection,
+        reset: () => {
+            stop();
+            setSelected(undefined);
+            player.current?.clearDiagnostic();
+        },
+    });
     const { provider, ready, providerFailed, busy, connectionKey, enabled } =
-        useProvider(data, storageReady, retry, {
-            update,
-            report: reportConnection,
-            reset: () => {
-                stop();
-                setSelected(undefined);
-                player.current?.clearDiagnostic();
-            },
-        });
+        connection;
     const content = useContent(
         route,
         provider,
@@ -121,12 +122,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         setRoute({
             ...firstRoute(),
             view,
-            kind:
-                view === 'live'
-                    ? 'live'
-                    : view === 'series'
-                      ? 'series'
-                      : 'movie',
+            kind: catalogKind(view),
         });
         restoreFocus(`nav:${view}`, '', 0);
     }
@@ -278,6 +274,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         }
     }
     function back() {
+        if (cancelConnectionOnBack(backend, connection, route.view, fullscreen))
+            return;
         if (fullscreen) {
             const savedLive =
                 playing?.kind === 'live' &&

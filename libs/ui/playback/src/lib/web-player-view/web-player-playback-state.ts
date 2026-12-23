@@ -4,6 +4,7 @@ import {
     type PlaybackUrlSourceKind,
 } from '@iptvnator/playback/util';
 import type {
+    ArchiveSeekSource,
     Channel,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
@@ -87,9 +88,11 @@ export function createVideoJsOptions(options: {
     readonly reloadToken: number;
     /** Engine learned from the response; wins over the URL shape. */
     readonly sourceKind?: PlaybackUrlSourceKind;
+    readonly archiveSeek?: ArchiveSeekSource;
 }): {
     readonly isLive: boolean;
     readonly reloadToken: number;
+    readonly archiveSeek?: ArchiveSeekSource;
     readonly sources: readonly {
         readonly src: string;
         readonly type: string;
@@ -109,6 +112,7 @@ export function createVideoJsOptions(options: {
     return {
         isLive: options.isLive,
         reloadToken: options.reloadToken,
+        ...(options.archiveSeek ? { archiveSeek: options.archiveSeek } : {}),
         sources: [{ src: options.streamUrl, type }],
     };
 }

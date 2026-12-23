@@ -4,11 +4,10 @@ import {
     PortalCatalogSortMode,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
-import {
-    XtreamPlaylistData,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
+import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
 const PLAYLIST_ONE: XtreamPlaylistData = {
     id: 'playlist-1',
@@ -223,6 +222,38 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.appendError()).toBe(false);
     });
 
+    it('drops a requested order its navigation never used', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
+        const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        TestBed.inject(XtreamCatalogSortOverride).request('date-desc');
+        now.mockReturnValue(60_000);
+
+        service.initialize('42');
+
+        expect(xtreamStore.setContentSortMode).toHaveBeenLastCalledWith(
+            'name-asc'
+        );
+        now.mockRestore();
+    });
+
+    it('opens once in a requested order without saving it', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
+        TestBed.inject(XtreamCatalogSortOverride).request('date-desc');
+
+        service.initialize('42');
+        expect(xtreamStore.setContentSortMode).toHaveBeenLastCalledWith(
+            'date-desc'
+        );
+        expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
+            'name-asc'
+        );
+
+        service.initialize('42');
+        expect(xtreamStore.setContentSortMode).toHaveBeenLastCalledWith(
+            'name-asc'
+        );
+    });
+
     it('restores saved sort mode, sets the selected category, and refreshes positions on each catalog entry', () => {
         localStorage.setItem('xtream-category-sort-mode', 'name-asc');
 
@@ -294,6 +325,26 @@ describe('XtreamCatalogFacadeService', () => {
         expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
             'name-desc'
         );
+    });
+
+    it('restores provider order for Xtream movies and series only', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'provider');
+        contentType.set('live');
+
+        service.initialize();
+
+        expect(service.supportsProviderOrder).toBe(false);
+        expect(service.contentSortMode()).toBe('date-desc');
+
+        contentType.set('series');
+        service.initialize();
+
+        expect(service.supportsProviderOrder).toBe(true);
+        expect(service.contentSortMode()).toBe('provider');
+
+        contentType.set('live');
+
+        expect(service.contentSortMode()).toBe('date-desc');
     });
 
     it('keeps rating sort modes out of live content', () => {

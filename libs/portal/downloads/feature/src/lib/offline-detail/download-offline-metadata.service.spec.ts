@@ -5,12 +5,14 @@ import {
     DownloadsService,
     PlaylistsService,
     SettingsStore,
+    type XtreamContent,
+} from '@iptvnator/services';
+import {
     TMDB_DETAILS_CACHE_TTL_MS,
     TmdbEnrichmentService,
     type TmdbMovieDetails,
     type TmdbTvDetails,
-    type XtreamContent,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import type {
     DownloadMetadataSnapshot,
     Playlist,

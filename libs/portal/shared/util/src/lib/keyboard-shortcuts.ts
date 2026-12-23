@@ -9,22 +9,20 @@ import type {
 } from './keyboard-shortcut-definitions';
 
 export { APP_KEYBOARD_SHORTCUTS };
-export type { KeyboardShortcutGroupId };
-
-export interface KeyboardShortcutDisplayItem {
+interface KeyboardShortcutDisplayItem {
     id: string;
     labelKey: string;
     icon: string;
     chords: readonly KeyboardShortcutDisplayChord[];
 }
 
-export interface KeyboardShortcutDisplayChord {
+interface KeyboardShortcutDisplayChord {
     id: string;
     ariaLabel: string;
     keys: readonly KeyboardShortcutDisplayKey[];
 }
 
-export interface KeyboardShortcutDisplayKey {
+interface KeyboardShortcutDisplayKey {
     id: string;
     label: string;
     ariaLabel: string;
@@ -90,6 +88,17 @@ export function isKeyboardShortcutHelpTrigger(event: KeyboardEvent): boolean {
     }
 
     return event.key === '?' || (event.key === '/' && event.shiftKey);
+}
+
+/** True for the mini player key: a plain `I`, on any layout that has it. */
+export function isMiniPlayerShortcut(event: KeyboardEvent): boolean {
+    return (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.repeat &&
+        event.key.toLowerCase() === 'i'
+    );
 }
 
 /**

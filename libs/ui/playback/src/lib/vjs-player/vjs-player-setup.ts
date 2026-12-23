@@ -3,6 +3,35 @@ import type {
     VideoPlayerOptions,
     VideoPlayerSource,
 } from './vjs-player.types';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('VideoPlayer');
+
+/**
+ * Set to `off` in localStorage to keep Video.js's own control bar, live
+ * tracker and quality button under the shared controls.
+ */
+export const VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY =
+    'video-js:shared-controls-lean';
+
+/**
+ * Under shared controls Video.js's own control bar is never shown, yet its
+ * seek bar and the live tracker each run a 30 ms interval (the seek bar also
+ * requests an animation frame per update) for as long as a live stream plays,
+ * paused or hidden included. The shared controls read none of it.
+ */
+function omitsVjsOwnControls(sharedControls: boolean): boolean {
+    if (!sharedControls) return false;
+    try {
+        return (
+            globalThis.localStorage?.getItem(
+                VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY
+            ) !== 'off'
+        );
+    } catch {
+        return true;
+    }
+}
 
 export function createVjsPlayerOptions(
     options: VideoPlayerOptions,
@@ -33,6 +62,9 @@ export function createVjsPlayerOptions(
             ...options.spatialNavigation,
             enabled: false,
         },
+        ...(omitsVjsOwnControls(sharedControls)
+            ? { controlBar: false, liveTracker: false }
+            : {}),
     };
 }
 
@@ -82,11 +114,16 @@ export function shouldChangeVjsSource(
     );
 }
 
-export function initializeVjsQualitySelector(player: VideoJsPlayer): void {
+/** The plugin only adds a button to Video.js's own control bar. */
+export function initializeVjsQualitySelector(
+    player: VideoJsPlayer,
+    sharedControls = false
+): void {
+    if (omitsVjsOwnControls(sharedControls)) return;
     try {
         player.qualitySelectorHls?.({ displayCurrentQuality: true });
     } catch (error) {
-        console.warn('qualitySelectorHls plugin failed to initialize:', error);
+        logger.warn('qualitySelectorHls plugin failed to initialize:', error);
     }
 }
 

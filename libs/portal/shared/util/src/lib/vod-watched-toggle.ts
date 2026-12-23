@@ -10,7 +10,7 @@ import { buildWatchedVodPosition } from './portal-watch-state';
 
 export type VodWatchedToggleFeedback = 'marked' | 'unmarked' | 'failed';
 
-export interface VodWatchedToggleTarget {
+interface VodWatchedToggleTarget {
     playlistId: string;
     contentXtreamId: number;
     /** Runtime the detail view knows; the stored row's duration wins over it. */

@@ -1,5 +1,9 @@
+import type { Mock } from 'vitest';
 import type Artplayer from 'artplayer';
-import type { ChannelDrm } from '@iptvnator/shared/interfaces';
+import type {
+    ArchiveSeekSource,
+    ChannelDrm,
+} from '@iptvnator/shared/interfaces';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { WebVideoControlsAdapter } from '../player-controls';
 import type { ShakaModuleLoader } from '../shaka-engine/shaka-module.types';
@@ -28,17 +32,17 @@ export class MockHls {
         MANIFEST_LOADING: 'manifestLoading',
     };
 
-    static isSupported = jest.fn(() => true);
+    static isSupported = vi.fn(() => true);
 
     readonly handlers = new Map<string, Array<(...args: unknown[]) => void>>();
-    readonly on = jest.fn(
+    readonly on = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             handlers.push(handler);
             this.handlers.set(event, handlers);
         }
     );
-    readonly off = jest.fn(
+    readonly off = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             this.handlers.set(
@@ -47,9 +51,9 @@ export class MockHls {
             );
         }
     );
-    readonly attachMedia = jest.fn();
-    readonly loadSource = jest.fn();
-    readonly destroy = jest.fn();
+    readonly attachMedia = vi.fn();
+    readonly loadSource = vi.fn();
+    readonly destroy = vi.fn();
     audioTracks: Array<{ name?: string; lang?: string }> = [];
     audioTrack = 0;
     subtitleTracks: Array<{ name?: string; lang?: string }> = [];
@@ -69,48 +73,48 @@ export class MockHls {
 
 export class MockMpegTsPlayer {
     readonly handlers = new Map<string, (...args: unknown[]) => void>();
-    readonly attachMediaElement = jest.fn();
-    readonly on = jest.fn(
+    readonly attachMediaElement = vi.fn();
+    readonly on = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             this.handlers.set(event, handler);
         }
     );
-    readonly off = jest.fn(
+    readonly off = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             if (this.handlers.get(event) === handler) {
                 this.handlers.delete(event);
             }
         }
     );
-    readonly load = jest.fn();
-    readonly play = jest.fn(() => undefined as Promise<void> | void);
-    readonly pause = jest.fn();
-    readonly unload = jest.fn();
-    readonly detachMediaElement = jest.fn();
-    readonly destroy = jest.fn();
+    readonly load = vi.fn();
+    readonly play = vi.fn(() => undefined as Promise<void> | void);
+    readonly pause = vi.fn();
+    readonly unload = vi.fn();
+    readonly detachMediaElement = vi.fn();
+    readonly destroy = vi.fn();
 
     constructor() {
         mpegTsInstances.push(this);
     }
 }
 
-export const createMpegTsPlayer = jest.fn(() => new MockMpegTsPlayer());
+export const createMpegTsPlayer = vi.fn(() => new MockMpegTsPlayer());
 
 const actualHlsModule =
-    jest.requireActual<typeof import('hls.js')>('hls.js');
+    await vi.importActual<typeof import('hls.js')>('hls.js');
 
-jest.unstable_mockModule('hls.js', () => ({
+vi.doMock('hls.js', () => ({
     ...actualHlsModule,
     default: MockHls,
     ErrorDetails: actualHlsModule.ErrorDetails,
     ErrorTypes: actualHlsModule.ErrorTypes,
 }));
 
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
         createPlayer: createMpegTsPlayer,
-        isSupported: jest.fn(() => true),
+        isSupported: vi.fn(() => true),
     },
 }));
 
@@ -120,9 +124,8 @@ let sessionConstructor:
 
 /** Loads the session module after the engine mocks above are registered. */
 export async function initArtPlayerSourceSessionModule(): Promise<void> {
-    ({ ArtPlayerSourceSession: sessionConstructor } = await import(
-        './art-player-source-session'
-    ));
+    ({ ArtPlayerSourceSession: sessionConstructor } =
+        await import('./art-player-source-session'));
 }
 
 export function resetArtPlayerSourceFixtures(): void {
@@ -141,6 +144,7 @@ export function createSession({
     emitPlaybackIssue = () => undefined,
     getDrm,
     loadShaka,
+    archiveSeek,
 }: {
     sharedControls: boolean;
     isLive?: boolean;
@@ -148,15 +152,16 @@ export function createSession({
     emitPlaybackIssue?: (issue: PlaybackDiagnostic) => void;
     getDrm?: () => ChannelDrm | undefined;
     loadShaka?: ShakaModuleLoader;
+    archiveSeek?: ArchiveSeekSource;
 }): {
     session: ArtPlayerSourceSessionInstance;
     player: Artplayer;
     video: HTMLVideoElement;
     adapter: WebVideoControlsAdapter;
-    settingAdd: jest.Mock;
+    settingAdd: Mock;
 } {
     const video = document.createElement('video');
-    const settingAdd = jest.fn();
+    const settingAdd = vi.fn();
     const player = {
         video,
         setting: { add: settingAdd },
@@ -173,6 +178,7 @@ export function createSession({
             emitPlaybackIssue,
             getDrm,
             loadShaka,
+            archiveSeek: () => archiveSeek,
         }),
         player,
         video,

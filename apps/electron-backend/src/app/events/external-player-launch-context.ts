@@ -9,11 +9,12 @@ import {
     defaultExternalPlayerPaths,
     VLC_CASKROOM_PATH,
 } from './external-player-default-paths';
+import { externalMpvHwdecArguments } from './external-mpv-hwdec';
 
 export type PathExists = (path: string) => boolean;
-export type ReadDirectory = (path: string) => string[];
+type ReadDirectory = (path: string) => string[];
 
-export type ExternalPlayerLaunchMode = 'direct' | 'flatpak-host';
+type ExternalPlayerLaunchMode = 'direct' | 'flatpak-host';
 
 export interface PlayerPathOptions {
     platform?: NodeJS.Platform;
@@ -190,7 +191,7 @@ const MPV_FORCE_WINDOW_ARGUMENT = '--force-window=yes';
  * user argument decides the question itself: IPTVnator must not append its
  * own value after one, because mpv keeps the last occurrence.
  */
-export function mpvArgumentsSetForceWindow(
+function mpvArgumentsSetForceWindow(
     customArguments: ExternalPlayerArgumentsInput
 ): boolean {
     return parseExternalPlayerArguments(customArguments).some(
@@ -207,7 +208,7 @@ export function mpvArgumentsSetForceWindow(
  * first `loadfile`: with `once`, mpv exits when that stream ends or fails, so
  * no windowless player is left behind and the exit handler sees the failure.
  */
-export function mpvIdleArgument(keepAlive: boolean): string {
+function mpvIdleArgument(keepAlive: boolean): string {
     return keepAlive ? '--idle=yes' : '--idle=once';
 }
 
@@ -222,6 +223,8 @@ export function buildFreshMpvArgs(
         title: string;
         startTime?: number;
         customArguments?: ExternalPlayerArgumentsInput;
+        /** Locates a Windows `portable_config` for the hwdec default. */
+        playerPath?: string;
     }
 ): string[] {
     const {
@@ -232,6 +235,7 @@ export function buildFreshMpvArgs(
         title,
         startTime,
         customArguments,
+        playerPath,
     } = options;
     return [
         ...(socketPath
@@ -249,6 +253,10 @@ export function buildFreshMpvArgs(
         ...(headerArgument ? [`--http-header-fields=${headerArgument}`] : []),
         ...(title ? [`--force-media-title=${title}`] : []),
         ...(startTime ? [`--start=${startTime}`] : []),
+        ...externalMpvHwdecArguments(customArguments, {
+            playerPath,
+            isFlatpak: isRunningInFlatpak(),
+        }),
     ];
 }
 

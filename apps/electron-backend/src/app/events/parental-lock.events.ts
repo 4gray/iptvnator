@@ -6,6 +6,9 @@ import {
     setParentalLockActiveState,
 } from '../services/parental-lock-state';
 import { PARENTAL_LOCK_ENABLED, store } from '../services/store.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Parental lock');
 
 /**
  * Parental lock IPC.
@@ -30,13 +33,13 @@ export async function applyParentalLockState(active: boolean): Promise<void> {
             getParentalLockActive()
         );
     } catch (error) {
-        console.error('Failed to update parental lock state:', error);
+        logger.error('Failed to update parental lock state:', error);
         throw error;
     }
 }
 
 /** The state a renderer that has not announced itself yet must get. */
-export function defaultParentalLockState(): boolean {
+function defaultParentalLockState(): boolean {
     return store.get(PARENTAL_LOCK_ENABLED, false) === true;
 }
 

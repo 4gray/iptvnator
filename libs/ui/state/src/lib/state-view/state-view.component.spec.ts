@@ -41,17 +41,27 @@ describe('StateViewComponent', () => {
         expect(buttons()).toHaveLength(0);
     });
 
-    it('uses a level-3 heading and the panel class in a panel', () => {
+    it('keeps the heading level in a panel and adds the panel class', () => {
         fixture.componentRef.setInput('size', 'panel');
         fixture.detectChanges();
 
-        expect(host.querySelector('h3')).not.toBeNull();
+        expect(host.querySelector('h2')).not.toBeNull();
         expect(host.classList).toContain('app-state-view--panel');
     });
 
+    it.each([1, 2, 3, 4] as const)('renders an h%i on request', (level) => {
+        fixture.componentRef.setInput('headingLevel', level);
+        fixture.detectChanges();
+
+        const headings = host.querySelectorAll('h1, h2, h3, h4');
+        expect(headings).toHaveLength(1);
+        expect(headings[0].tagName).toBe(`H${level}`);
+        expect(headings[0].classList).toContain('app-state-view__title');
+    });
+
     it('leads an error with Retry and emits retry', () => {
-        const retry = jest.fn();
-        const action = jest.fn();
+        const retry = vi.fn();
+        const action = vi.fn();
         fixture.componentInstance.retry.subscribe(retry);
         fixture.componentInstance.action.subscribe(action);
         fixture.componentRef.setInput('variant', 'error');
@@ -90,7 +100,7 @@ describe('StateViewComponent', () => {
     });
 
     it('shows at most two actions', () => {
-        const secondary = jest.fn();
+        const secondary = vi.fn();
         fixture.componentInstance.secondaryAction.subscribe(secondary);
         fixture.componentRef.setInput('variant', 'error');
         fixture.componentRef.setInput('retryable', true);

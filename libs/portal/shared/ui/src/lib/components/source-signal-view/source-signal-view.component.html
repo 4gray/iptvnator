@@ -1,0 +1,47 @@
+<canvas
+    #screen
+    class="source-signal__picture"
+    width="240"
+    height="134"
+    aria-hidden="true"
+></canvas>
+<div class="source-signal__roll" aria-hidden="true"></div>
+<div class="source-signal__scrim" aria-hidden="true"></div>
+
+<div class="source-signal__mascot" aria-hidden="true">
+    <img
+        class="source-signal__mascot-image"
+        src="assets/images/mascot/no-signal.webp"
+        alt=""
+        width="960"
+        height="960"
+        decoding="async"
+    />
+</div>
+
+<div class="source-signal__scroller">
+    <section class="source-signal__copy">
+        <!-- Announced once: the ticking note below stays out of the alert. -->
+        <div role="alert">
+            <p class="source-signal__plate">
+                <span class="source-signal__lamp" aria-hidden="true"></span>
+                <span>{{ plate() }}</span>
+                @if (sourceName(); as name) {
+                    <span aria-hidden="true">·</span>
+                    <span class="source-signal__plate-name">{{ name }}</span>
+                }
+            </p>
+            <!-- The signal replaces the whole source, so it names the page. -->
+            <h1 class="source-signal__title">{{ heading() }}</h1>
+            @if (description(); as description) {
+                <p class="source-signal__description">{{ description }}</p>
+            }
+        </div>
+        @if (note(); as note) {
+            <p class="source-signal__note">{{ note }}</p>
+        }
+        <div class="source-signal__actions">
+            <ng-content />
+        </div>
+    </section>
+</div>

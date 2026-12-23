@@ -1,10 +1,14 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,
     titleYearsCompatible,
 } from '@iptvnator/shared/interfaces';
 import { ParentalLockService } from './parental-lock/parental-lock.service';
+import { SettingsStore } from './settings-store.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Title match');
 
 /** What one caller is looking for, in catalog-match terms */
 export interface CatalogTitleLookup {
@@ -123,6 +127,7 @@ const LOCK_CHANGED = Symbol('lock changed');
 @Injectable({ providedIn: 'root' })
 export class CatalogTitleMatchService {
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly injector = inject(Injector);
 
     get isAvailable(): boolean {
         return (
@@ -131,7 +136,15 @@ export class CatalogTitleMatchService {
         );
     }
 
-    async matchTitles(titles: string[]): Promise<CatalogTitleMatch[]> {
+    /**
+     * `includeStalker`: also match the local copies of Stalker catalogs
+     * (the "Stalker local catalog" lab). Only for a caller that opens a
+     * match through `match.stalker`; the others get Xtream rows alone.
+     */
+    async matchTitles(
+        titles: string[],
+        options: { includeStalker?: boolean } = {}
+    ): Promise<CatalogTitleMatch[]> {
         // The worker filters locked rows by its own lock state and index;
         // while the lock withholds everything (store unreadable, or a
         // bridge without the worker filter) neither can be trusted.
@@ -157,7 +170,10 @@ export class CatalogTitleMatchService {
         // lock list), the earlier answers were filtered under the old state
         // and the batch starts over.
         for (let attempt = 0; attempt < TITLE_MATCH_LOCK_ATTEMPTS; attempt++) {
-            const matches = await this.matchUnderOneLockState(unique);
+            const matches = await this.matchUnderOneLockState(
+                unique,
+                options.includeStalker === true && this.stalkerCopiesOn()
+            );
             if (matches !== LOCK_CHANGED) {
                 return matches;
             }
@@ -165,8 +181,17 @@ export class CatalogTitleMatchService {
         return [];
     }
 
+    /** Asked for on first use: most callers never need the settings. */
+    private stalkerCopiesOn(): boolean {
+        return (
+            this.injector.get(SettingsStore, null)?.stalkerCatalogLab?.() ===
+            true
+        );
+    }
+
     private async matchUnderOneLockState(
-        titles: readonly string[]
+        titles: readonly string[],
+        stalker: boolean
     ): Promise<CatalogTitleMatch[] | typeof LOCK_CHANGED> {
         const lockVersion = this.parentalLock.version();
         const matches: CatalogTitleMatch[] = [];
@@ -178,13 +203,14 @@ export class CatalogTitleMatchService {
             try {
                 matches.push(
                     ...(await window.electron.dbMatchTitles(
-                        titles.slice(start, start + TITLE_MATCH_REQUEST_SIZE)
+                        titles.slice(start, start + TITLE_MATCH_REQUEST_SIZE),
+                        ...(stalker ? [{ stalker: true }] : [])
                     ))
                 );
             } catch (error) {
                 // All or nothing, as with one request: callers treat an
                 // empty answer as a failed lookup they may run again.
-                console.warn('Cross-playlist title matching failed:', error);
+                logger.warn('Cross-playlist title matching failed:', error);
                 return [];
             }
             // The lock can close while a request runs, the last one too.
@@ -206,6 +232,13 @@ export class CatalogTitleMatchService {
      * locked title or its playlist name.
      */
     isWithheld(match: CatalogTitleMatch): boolean {
+        if (match.stalker) {
+            return this.parentalLock.isStalkerCategoryLocked(
+                match.playlistId,
+                match.stalker.section,
+                match.stalker.categoryId
+            );
+        }
         return this.parentalLock.isXtreamCategoryLocked(
             match.playlistId,
             match.type === 'movie' ? 'movies' : 'series',

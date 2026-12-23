@@ -53,10 +53,15 @@ import { StalkerCatalogVodPosition } from './stalker-catalog-vod-position';
 import { startStalkerVodDownload } from './stalker-vod-download';
 import { createStalkerVodWatchedToggle } from '../stalker-vod-watched-toggle';
 import {
+    reopenStalkerItemFromMiniPlayer,
+    resumeStalkerVodFromMiniPlayer,
+} from '../stalker-vod-mini-player-resume';
+import {
     createStalkerVodDetailActions,
     beginTrackedExternalLaunch,
 } from '../stalker-vod-detail-actions';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import {
     STALKER_DETAIL_SIMILAR_PROVIDERS,
     StalkerDetailSimilar,
@@ -106,6 +111,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
     readonly providerOnly = input(false);
     private readonly similar = inject(StalkerDetailSimilar);
+    private readonly miniPlayer = inject(MiniPlayerService);
     readonly playbackSessionKey = computed(() => {
         const sourceId = this.catalog.playlist()?.id;
         const contentId = normalizeStalkerEntityId(this.selectedItem()?.id);
@@ -222,6 +228,13 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
             },
         });
         this.vodPosition.connect();
+        reopenStalkerItemFromMiniPlayer(this.selectedItem);
+        resumeStalkerVodFromMiniPlayer({
+            item: this.vodDetailsItem,
+            positionLoaded: this.positionLoaded,
+            positionSeconds: this.selectedVodPlaybackPosition,
+            play: (item, position) => this.onVodPlay(item, position),
+        });
 
         effect(() => {
             const ownerKey = this.playbackOwnerKey();
@@ -318,6 +331,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
         // Closing the detail is unconditional: a `none` decision (no return
         // target, or a marker left by an earlier handoff) still returns the
         // user to the category list — it only suppresses the navigation.
+        this.miniPlayer.closingInPlace();
         this.closeInlinePlayer();
         this.catalog.clearSelectedItem();
 

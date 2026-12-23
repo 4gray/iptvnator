@@ -1,3 +1,7 @@
+import {
+    M3U_SEARCH_FTS_TABLE_SQL,
+    M3U_SEARCH_INDEX_TABLE_SQL,
+} from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -16,6 +20,11 @@ describe('M3U global search on SQLite', () => {
         sqlite.exec(
             'CREATE TABLE playlist_payloads (playlist_id TEXT PRIMARY KEY, payload TEXT NOT NULL)'
         );
+        sqlite.exec(
+            'CREATE TABLE playlist_document_meta (playlist_id TEXT PRIMARY KEY, meta TEXT NOT NULL)'
+        );
+        sqlite.exec(M3U_SEARCH_INDEX_TABLE_SQL);
+        sqlite.exec(M3U_SEARCH_FTS_TABLE_SQL);
         db = drizzle(sqlite, { schema });
         const env = { ...process.env };
         delete env['IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER'];

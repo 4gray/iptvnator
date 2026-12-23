@@ -48,7 +48,10 @@ describe('StreamResolverService EPG display offset', () => {
                 { provide: XtreamApiService, useValue: xtreamApi },
                 {
                     provide: XtreamUrlService,
-                    useValue: { constructLiveUrl: jest.fn() },
+                    useValue: {
+                        constructLiveUrl: jest.fn(),
+                        constructAutoLiveTsUrl: jest.fn(),
+                    },
                 },
                 { provide: DataService, useValue: { sendIpcEvent: jest.fn() } },
                 {

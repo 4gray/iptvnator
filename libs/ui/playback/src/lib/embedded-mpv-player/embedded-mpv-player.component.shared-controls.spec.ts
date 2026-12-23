@@ -81,8 +81,8 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
             'fullscreenElement',
             fullscreenElementDescriptor
         );
-        jest.useRealTimers();
-        jest.restoreAllMocks();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
     });
 
     function restoreProperty(
@@ -196,10 +196,10 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
 
     it('applies the Live TV subtitle choice on Retry without restarting the current stream', () => {
         const { fixture, component, controller } = render();
-        const startSession = jest
+        const startSession = vi
             .spyOn(controller, 'startSession')
-            .mockReturnValue(jest.fn());
-        const setSubtitleTrack = jest
+            .mockReturnValue(vi.fn());
+        const setSubtitleTrack = vi
             .spyOn(controller, 'setSubtitleTrack')
             .mockResolvedValue(undefined);
         const electronDescriptor = Object.getOwnPropertyDescriptor(
@@ -208,7 +208,7 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         );
         Object.defineProperty(window, 'electron', {
             configurable: true,
-            value: { createEmbeddedMpvSession: jest.fn() },
+            value: { createEmbeddedMpvSession: vi.fn() },
         });
         try {
             const live = {
@@ -247,11 +247,96 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         }
     });
 
+    it('starts VOD with subtitles off when Show captions is off, on when it is on (#2576)', () => {
+        const { fixture, controller } = render();
+        const startSession = vi
+            .spyOn(controller, 'startSession')
+            .mockReturnValue(vi.fn());
+        const electronDescriptor = Object.getOwnPropertyDescriptor(
+            window,
+            'electron'
+        );
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { createEmbeddedMpvSession: vi.fn() },
+        });
+        try {
+            const vod = {
+                streamUrl: 'https://example.test/movie.mp4',
+                title: 'A movie',
+                isLive: false,
+            };
+
+            // Show captions off: VOD starts with subtitles disabled. Before
+            // the fix the off state reached live only, so this stayed false.
+            fixture.componentRef.setInput('showCaptions', false);
+            fixture.componentRef.setInput('playback', vod);
+            fixture.detectChanges();
+            expect(startSession).toHaveBeenLastCalledWith(
+                expect.any(HTMLElement),
+                vod,
+                expect.any(Number),
+                true
+            );
+
+            // Show captions on: subtitles stay on for VOD (the default). A new
+            // stream URL re-runs the session effect so the change is observed.
+            const vod2 = {
+                ...vod,
+                streamUrl: 'https://example.test/movie2.mp4',
+            };
+            fixture.componentRef.setInput('showCaptions', true);
+            fixture.componentRef.setInput('playback', vod2);
+            fixture.detectChanges();
+            expect(startSession).toHaveBeenLastCalledWith(
+                expect.any(HTMLElement),
+                vod2,
+                expect.any(Number),
+                false
+            );
+        } finally {
+            restoreProperty(window, 'electron', electronDescriptor);
+        }
+    });
+
+    it('starts live with subtitles off when Show captions is off (#2576)', () => {
+        const { fixture, controller } = render();
+        const startSession = vi
+            .spyOn(controller, 'startSession')
+            .mockReturnValue(vi.fn());
+        const electronDescriptor = Object.getOwnPropertyDescriptor(
+            window,
+            'electron'
+        );
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { createEmbeddedMpvSession: vi.fn() },
+        });
+        try {
+            const live = {
+                streamUrl: 'https://example.test/live.ts',
+                title: 'Live channel',
+                isLive: true,
+            };
+            fixture.componentRef.setInput('showCaptions', false);
+            fixture.componentRef.setInput('playback', live);
+            fixture.detectChanges();
+            expect(startSession).toHaveBeenLastCalledWith(
+                expect.any(HTMLElement),
+                live,
+                expect.any(Number),
+                true
+            );
+        } finally {
+            restoreProperty(window, 'electron', electronDescriptor);
+        }
+    });
+
     it('preserves the host previous and next episode guards', () => {
         const { fixture, component } = render();
         const controls = sharedControls(fixture);
-        const previous = jest.fn();
-        const next = jest.fn();
+        const previous = vi.fn();
+        const next = vi.fn();
         component.previousEpisodeRequested.subscribe(previous);
         component.nextEpisodeRequested.subscribe(next);
 
@@ -356,7 +441,7 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
 
     it('syncs bounds on fullscreen changes without revealing legacy state', () => {
         const { fixture, component, controller } = render();
-        const triggerBoundsSync = jest.spyOn(controller, 'triggerBoundsSync');
+        const triggerBoundsSync = vi.spyOn(controller, 'triggerBoundsSync');
         component.controlsVisible.set(false);
         fullscreenElement = root(fixture);
 
@@ -381,7 +466,7 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
     it('owns fullscreen on the host-supplied target instead of its own root', async () => {
         const { fixture, component } = render();
         const target = document.createElement('div');
-        const requestFullscreen = jest.fn(async () => {
+        const requestFullscreen = vi.fn(async () => {
             fullscreenElement = target;
             document.dispatchEvent(new Event('fullscreenchange'));
         });
@@ -392,7 +477,7 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         );
         Object.defineProperty(document, 'exitFullscreen', {
             configurable: true,
-            value: jest.fn(async () => {
+            value: vi.fn(async () => {
                 fullscreenElement = null;
                 document.dispatchEvent(new Event('fullscreenchange'));
             }),
@@ -443,8 +528,8 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
 
     it('never renders both control systems across engine transitions', () => {
         const { fixture, controller } = render();
-        jest.useFakeTimers();
-        const togglePaused = jest
+        vi.useFakeTimers();
+        const togglePaused = vi
             .spyOn(controller, 'togglePaused')
             .mockResolvedValue(undefined);
         expect(sharedControls(fixture)).not.toBeNull();
@@ -467,12 +552,12 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         expect(
             fixture.debugElement.query(By.css('.embedded-mpv-player__controls'))
         ).toBeNull();
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(togglePaused).not.toHaveBeenCalled();
     });
 
     it('clears a native volume-close timer during a frame-copy handoff', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { fixture, component, controller } = render('native');
         component.onVolumeHoverEnter();
         component.onVolumeHoverLeave();
@@ -483,13 +568,13 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         fixture.detectChanges();
         component.menus.open('volume');
 
-        jest.advanceTimersByTime(220);
+        vi.advanceTimersByTime(220);
 
         expect(component.menus.volumeOpen()).toBe(true);
     });
 
     it('does not render or revive legacy feedback across a frame-copy handoff', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { fixture, component, controller } = render('native');
         component.feedback.flash('forward_10', '+10s', 5000);
         fixture.detectChanges();
@@ -544,7 +629,7 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         'uses exactly one recording interval for the %s engine',
         (engine) => {
             const { fixture, controller } = render(engine);
-            const setInterval = jest.spyOn(window, 'setInterval');
+            const setInterval = vi.spyOn(window, 'setInterval');
 
             controller.session.update((session) =>
                 session
@@ -571,7 +656,7 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
             isLive: true,
         });
         fixture.detectChanges();
-        const startRecording = jest.spyOn(controller, 'startRecording');
+        const startRecording = vi.spyOn(controller, 'startRecording');
 
         component.sharedControls.commands.toggleRecording();
 

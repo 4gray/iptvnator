@@ -4,6 +4,10 @@ import {
     registerEpgChannelKeyFoldFunction,
     registerEpgTimestampFunction,
 } from '@iptvnator/shared/database/epg-time';
+import {
+    closeEpgReader,
+    epgReader,
+} from '@iptvnator/shared/database/epg-cache';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import { parentPort, workerData } from 'worker_threads';
 import { resolveWorkerBusyTimeoutMs } from './database-worker-busy-timeout';
@@ -63,16 +67,19 @@ function getDrizzleFactory(): (typeof import('drizzle-orm/better-sqlite3'))['dri
 
 export const Database = loadBetterSqlite3();
 const startup = workerData as
-    | { epgSearchOnly?: boolean; epgDatabasePath?: string }
-    | undefined;
+    { epgSearchOnly?: boolean; epgDatabasePath?: string } | undefined;
 export const isEpgSearchWorker = startup?.epgSearchOnly === true;
 
-let db: AppDatabase | null = null;
+let db: (AppDatabase & { $client: BetterSqlite3.Database }) | null = null;
 let sqlite: BetterSqlite3.Database | null = null;
+
+const sqlTrace = isSqlTraceEnabled()
+    ? (sql?: unknown) => traceSqlStatement('sql-worker', sql)
+    : undefined;
 
 export function getWorkerSqlite(): BetterSqlite3.Database {
     if (!sqlite) throw new Error('Worker database is unavailable');
-    return sqlite;
+    return isEpgSearchWorker ? epgReader(sqlite, sqlTrace) : sqlite;
 }
 
 /**
@@ -110,6 +117,10 @@ export function flushWorkerSqlStatementCount(): void {
 
 export async function getWorkerDatabase(): Promise<AppDatabase> {
     if (db) {
+        // A long-lived reader can predate the first import.
+        if (isEpgSearchWorker && sqlite && db.$client !== getWorkerSqlite()) {
+            db = getDrizzleFactory()(getWorkerSqlite(), { schema });
+        }
         return db;
     }
 
@@ -119,9 +130,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     if (!filePath) throw new Error('EPG database path is required');
     sqlite = new Database(filePath, {
         readonly: isEpgSearchWorker,
-        verbose: isSqlTraceEnabled()
-            ? (sql: string) => traceSqlStatement('sql-worker', sql)
-            : undefined,
+        verbose: sqlTrace,
     });
     if (sqlStatementCount) {
         countSqlStatementExecutions(sqlite, sqlStatementCount.record);
@@ -137,7 +146,9 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
         `busy_timeout = ${resolveWorkerBusyTimeoutMs(isEpgSearchWorker)}`
     );
     sqlite.pragma('cache_size = -64000');
-    sqlite.pragma(isEpgSearchWorker ? 'temp_store = FILE' : 'temp_store = MEMORY');
+    sqlite.pragma(
+        isEpgSearchWorker ? 'temp_store = FILE' : 'temp_store = MEMORY'
+    );
     sqlite.pragma('mmap_size = 268435456');
 
     if (isSqlTraceEnabled()) {
@@ -146,7 +157,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
         });
     }
 
-    db = getDrizzleFactory()(sqlite, { schema });
+    db = getDrizzleFactory()(getWorkerSqlite(), { schema });
     return db;
 }
 
@@ -161,6 +172,7 @@ export function closeWorkerDatabase(): void {
         // Optimize is advisory; never block close on it.
     }
 
+    closeEpgReader(sqlite);
     sqlite.close();
 
     if (isSqlTraceEnabled()) {

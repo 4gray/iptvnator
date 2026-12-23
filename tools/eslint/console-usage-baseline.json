@@ -1,0 +1,7 @@
+{
+    "apps/electron-backend/src/app/events/mpv-session.service.ts": 2,
+    "apps/electron-backend/src/app/events/vlc-reusable-process.ts": 1,
+    "apps/remote-control-web/src/main.ts": 1,
+    "apps/tv/build-info.ts": 1,
+    "libs/tv/ui/src/platform.ts": 2
+}

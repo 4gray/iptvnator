@@ -25,6 +25,6 @@ export async function historyLocalOperation(
     } catch (error) {
         if (error instanceof Error && error.message === 'history_cas_conflict')
             return { conflict: true };
-        throw new Error('History storage failed');
+        throw new Error('History storage failed', { cause: error });
     }
 }

@@ -6,6 +6,7 @@ import {
 import type { XtreamCredentials } from '@iptvnator/portal/xtream/data-access';
 import {
     isCatalogUnavailable,
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     resolvePortalActivityWatchKind,
@@ -135,7 +136,8 @@ export function dashboardStalkerSeriesMode(
         stalkerItem: raw,
     }) === 'series'
         ? 'regular'
-        : isStalkerSeriesFlag(raw?.is_series)
+        : isStalkerSeriesFlag(raw?.is_series) ||
+            isStalkerInlineSeriesFlag(raw?.series)
           ? 'lazy'
           : 'embedded';
 }

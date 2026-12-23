@@ -293,7 +293,8 @@ describe('M3U playlist documents outside the playlists row', () => {
         expect(reconcilePlaylistPayloadTable(sqlite)).toBe('failed');
         expect(stored('list')).toEqual({ inline: legacy, moved: null });
         expect(warn).toHaveBeenCalledWith(
-            '[DB] playlist document reconcile failed:',
+            '[DB]',
+            'playlist document reconcile failed:',
             'synthetic failure'
         );
     });

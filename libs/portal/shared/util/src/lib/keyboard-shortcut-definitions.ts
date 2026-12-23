@@ -1,7 +1,7 @@
 export type KeyboardShortcutGroupId =
     'global' | 'navigation' | 'playback' | 'dialogs';
 
-export interface PlatformShortcutChord {
+interface PlatformShortcutChord {
     mac: readonly string[];
     other: readonly string[];
 }
@@ -199,6 +199,15 @@ export const APP_KEYBOARD_SHORTCUTS: readonly KeyboardShortcutDefinition[] = [
         icon: 'volume_off',
         keys: ['M'],
         order: 50,
+    },
+    {
+        // Listed for everyone; the key only acts while the lab is on.
+        id: 'toggle-mini-player',
+        group: 'playback',
+        labelKey: 'WORKSPACE.SHORTCUTS.ITEMS.TOGGLE_MINI_PLAYER',
+        icon: 'picture_in_picture_alt',
+        keys: ['I'],
+        order: 55,
     },
     {
         id: 'close-player-popovers',

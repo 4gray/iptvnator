@@ -106,7 +106,7 @@ describe('ChannelContextMenuComponent', () => {
         ['move', 'MOVE_TITLE'],
     ])('offers the %s folder action', async (action, label) => {
         const menu = render({ favoriteFolderAction: action });
-        const selected = jest.fn();
+        const selected = vi.fn();
         menu.favoriteFolderRequested.subscribe(selected);
 
         await openAt(10, 20);
@@ -123,7 +123,7 @@ describe('ChannelContextMenuComponent', () => {
         const origin = document.createElement('button');
         fixture.nativeElement.appendChild(origin);
         origin.addEventListener('click', (event) => menu.open(event));
-        const focusBeforePicker = jest.fn();
+        const focusBeforePicker = vi.fn();
         menu.favoriteFolderRequested.subscribe(() =>
             focusBeforePicker(document.activeElement)
         );

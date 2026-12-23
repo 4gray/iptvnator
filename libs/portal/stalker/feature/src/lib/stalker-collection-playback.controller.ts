@@ -8,10 +8,8 @@ import type {
     PortalPlayer,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import {
-    firstNonBlankStalkerIdText,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { firstNonBlankStalkerIdText } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {

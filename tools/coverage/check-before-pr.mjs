@@ -30,7 +30,7 @@ function checkWorktreeInstall() {
         installedLock = readFileSync('node_modules/.pnpm/lock.yaml', 'utf8');
     } catch (error) {
         if (error.code !== 'ENOENT') throw error;
-        throw new Error(`The installed dependencies are missing. ${installHint}`);
+        throw new Error(`The installed dependencies are missing. ${installHint}`, { cause: error });
     }
 
     const repositoryLock = readFileSync('pnpm-lock.yaml', 'utf8');

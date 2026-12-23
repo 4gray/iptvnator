@@ -6,6 +6,7 @@ import {
     type APIRequestContext,
 } from '@playwright/test';
 import {
+    backFromPlayback,
     fillTvField,
     chooseTv,
     addSource,
@@ -125,7 +126,7 @@ test('source replacement leaves stale details and keeps new playback under the r
     await expect
         .poll(async () => (await snapshot(page)).history[0]?.item.sourceId)
         .toBe(replacement);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="detail-play"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(
@@ -162,7 +163,9 @@ test('library removal of the active source resets Live categories for the replac
     const original = (await snapshot(page)).activeId;
     await nav(page, 'TV', false);
     await page.locator('.live-category').nth(1).click();
-    await expect(page.locator('.channel-pane-header')).toBeVisible();
+    await expect(
+        page.locator('.channel-pane .channel-pane-header')
+    ).toBeVisible();
     expect(
         (
             await request.delete(`${server}/v1/playlists/xtream`, { headers })
@@ -178,9 +181,9 @@ test('library removal of the active source resets Live categories for the replac
     await expect(page.locator('[data-focus="live-category:"]')).toBeFocused();
     await page.locator('[data-focus="live-category:"]').click();
     await expect(page.locator('.channel').first()).toBeVisible();
-    await expect(page.locator('.channel-pane-header')).toContainText(
-        'All channels'
-    );
+    await expect(
+        page.locator('.channel-pane .channel-pane-header')
+    ).toContainText('All channels');
 });
 test('renaming a retained server source preserves MAG identity; an explicit MAC edit normalizes it', async ({
     page,
@@ -467,7 +470,7 @@ test('a library reply cannot interrupt playback or reconnect after disconnect', 
     await expect
         .poll(async () => (await snapshot(page)).sources[0].name)
         .toBe('Shared xtream');
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Settings');
     await page
         .getByRole('tab', { name: 'Library & sync', exact: false })
@@ -525,7 +528,7 @@ test('repointing a server row separates old favorites and resume from the new ac
     await expect
         .poll(async () => (await snapshot(page)).history[0]?.item.sourceId)
         .toBe(original);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.detail-hero')).toBeVisible();
     const savedFavorite = (await snapshot(page)).favorites[0];
     await put(request, 'account', {

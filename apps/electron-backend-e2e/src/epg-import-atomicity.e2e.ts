@@ -7,6 +7,14 @@ import {
     test,
 } from './electron-test-fixtures';
 
+function fixtureAddress(server: ReturnType<typeof createServer>) {
+    const address = server.address();
+    if (!address || typeof address === 'string') {
+        throw new Error('No fixture port');
+    }
+    return address;
+}
+
 function feed(title: string, count = 1): string {
     const date = (offset: number) =>
         new Date(Date.now() + offset)
@@ -59,9 +67,7 @@ for (const failure of ['xml', 'gzip', 'remove'] as const) {
         await new Promise<void>((resolve) =>
             server.listen(0, '127.0.0.1', resolve)
         );
-        const address = server.address();
-        if (!address || typeof address === 'string')
-            throw new Error('No fixture port');
+        const address = fixtureAddress(server);
         const source = `http://127.0.0.1:${address.port}/guide.xml`;
         const otherSource = `http://127.0.0.1:${address.port}/other.xml`;
         const app = await launchElectronApp(dataDir);
@@ -174,10 +180,7 @@ test('@epg @electron cancels an active replacement import from the progress pane
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
     );
-    const address = server.address();
-    if (!address || typeof address === 'string') {
-        throw new Error('No fixture port');
-    }
+    const address = fixtureAddress(server);
     const source = `http://127.0.0.1:${address.port}/guide.xml`;
     const queuedSource = `http://127.0.0.1:${address.port}/queued.xml`;
     const app = await launchElectronApp(dataDir);
@@ -236,6 +239,59 @@ test('@epg @electron cancels an active replacement import from the progress pane
         held?.destroy();
         await pendingReplacement?.catch(() => undefined);
         await pendingQueued?.catch(() => undefined);
+        await closeElectronApp(app);
+        server.closeAllConnections();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+});
+
+test('@epg @electron revalidates only committed feeds and forgets the validator on clear', async ({
+    dataDir,
+}) => {
+    const seen: (string | undefined)[] = [];
+    const server = createServer((request, response) => {
+        seen.push(request.headers['if-none-match']);
+        if (seen.length === 2) {
+            response.writeHead(304, { ETag: '"one"' });
+            response.end();
+            return;
+        }
+        response.setHeader('ETag', seen.length === 1 ? '"one"' : '"two"');
+        if (seen.length === 3) response.end('<tv><broken>');
+        else response.end(feed(seen.length === 1 ? 'Previous' : 'Current'));
+    });
+    await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
+    );
+    const address = fixtureAddress(server);
+    const source = `http://127.0.0.1:${address.port}/guide.xml`;
+    const app = await launchElectronApp(dataDir);
+    try {
+        const load = () =>
+            app.mainWindow.evaluate(
+                (url) => window.electron.forceFetchEpg(url),
+                source
+            );
+        const titles = () =>
+            app.mainWindow.evaluate(async () =>
+                (await window.electron.getChannelPrograms('atomic')).map(
+                    (row) => row.title
+                )
+            );
+        expect(await load()).toMatchObject({ success: true });
+        expect(await load()).toMatchObject({ success: true });
+        expect(await titles()).toEqual(['Previous 0']);
+        expect(await load()).toMatchObject({ success: false });
+        expect(await titles()).toEqual(['Previous 0']);
+        expect(await load()).toMatchObject({ success: true });
+        expect(await titles()).toEqual(['Current 0']);
+        await app.mainWindow.evaluate(
+            (url) => window.electron.clearEpgDataForSource(url),
+            source
+        );
+        expect(await load()).toMatchObject({ success: true });
+        expect(seen).toEqual([undefined, '"one"', '"one"', '"one"', undefined]);
+    } finally {
         await closeElectronApp(app);
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));

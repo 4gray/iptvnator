@@ -10,6 +10,7 @@ import {
     pickTitleMatch,
 } from './catalog-title-match.service';
 import { ParentalLockService } from './parental-lock/parental-lock.service';
+import { SettingsStore } from './settings-store.service';
 
 describe('catalog title matching', () => {
     const match = (
@@ -258,6 +259,46 @@ describe('CatalogTitleMatchService parental lock', () => {
         locked.set(new Set(['pl-1:movies:7']));
         expect(visible()).toEqual([show]);
     });
+
+    it('asks the Stalker lock about a row of a Stalker local copy', () => {
+        const isStalkerCategoryLocked = jest.fn(
+            (_playlistId: string, _section: string, categoryId: unknown) =>
+                categoryId === '9'
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: ParentalLockService,
+                    useValue: { isStalkerCategoryLocked },
+                },
+            ],
+        });
+        const service = TestBed.inject(CatalogTitleMatchService);
+        const row = (categoryId: string | null) => ({
+            queryTitle: 'Dune',
+            playlistId: 'st-1',
+            playlistName: 'Portal',
+            categoryId: 0,
+            xtreamId: 0,
+            type: 'series' as const,
+            trailingYear: null,
+            stalker: {
+                section: 'vod' as const,
+                providerId: '1',
+                categoryId,
+                item: {},
+            },
+        });
+
+        expect(service.visibleMatches([row('9'), row('4')])).toEqual([
+            row('4'),
+        ]);
+        expect(isStalkerCategoryLocked).toHaveBeenCalledWith(
+            'st-1',
+            'vod',
+            '9'
+        );
+    });
 });
 
 describe('CatalogTitleMatchService requests', () => {
@@ -317,6 +358,36 @@ describe('CatalogTitleMatchService requests', () => {
             titles(count)
         );
     });
+
+    it.each([
+        ['on', true, true],
+        ['off', false, false],
+        ['on but the caller did not ask', true, false],
+    ])(
+        'adds Stalker local copies only for a caller that asks, lab %s',
+        async (_name, lab, expected) => {
+            const dbMatchTitles = jest.fn().mockResolvedValue([]);
+            TestBed.configureTestingModule({
+                providers: [
+                    {
+                        provide: SettingsStore,
+                        useValue: { stalkerCatalogLab: signal(lab) },
+                    },
+                ],
+            });
+            const service = setUp(dbMatchTitles);
+
+            await service.matchTitles(
+                ['Dune'],
+                _name.includes('did not ask') ? {} : { includeStalker: true }
+            );
+
+            expect(dbMatchTitles).toHaveBeenCalledWith(
+                ['Dune'],
+                ...(expected ? [{ stalker: true }] : [])
+            );
+        }
+    );
 
     it('drops duplicates and blanks and keeps the overall title cap', async () => {
         const dbMatchTitles = jest.fn(async (batch: string[]) =>

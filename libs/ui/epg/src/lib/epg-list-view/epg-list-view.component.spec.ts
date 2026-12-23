@@ -55,9 +55,9 @@ describe('EpgListViewComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -250,7 +250,7 @@ describe('EpgListViewComponent', () => {
             archiveContextKey: 'source:channel-a',
         });
         const result = new BehaviorSubject<string | undefined>(undefined);
-        jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
             afterClosed: () => result,
         } as never);
         const events: string[] = [];
@@ -271,6 +271,24 @@ describe('EpgListViewComponent', () => {
         component.stepDay('next');
         expect(emitted).toHaveLength(1);
         expect(emitted[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('names the collapse toggle by its action and its visible text', () => {
+        for (const [collapsed, action] of [
+            [false, 'EPG.COLLAPSE_PANEL'],
+            [true, 'EPG.EXPAND_PANEL'],
+        ] as const) {
+            setInputs({ collapsed, channelName: 'Synthetic One' });
+            fixture.detectChanges();
+            const toggle: HTMLElement =
+                fixture.nativeElement.querySelector('.g-collapse');
+            // An `aria-label` on the button would replace the channel name.
+            expect(toggle.hasAttribute('aria-label')).toBe(false);
+            expect(toggle.textContent).toContain('Synthetic One');
+            expect(
+                toggle.querySelector('[role="img"]')?.getAttribute('aria-label')
+            ).toBe(action);
+        }
     });
 
     it('toggles the collapsed state through the output', () => {
@@ -299,7 +317,7 @@ describe('EpgListViewComponent', () => {
 
         fixture.componentRef.setInput('guideAvailable', true);
         fixture.detectChanges();
-        const openGuide = jest.fn();
+        const openGuide = vi.fn();
         component.openGuide.subscribe(openGuide);
         const button = fixture.nativeElement.querySelector(
             '.g-guide'
@@ -349,9 +367,9 @@ describe('EpgListViewComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -377,17 +395,17 @@ describe('EpgListViewComponent toolbar action slot', () => {
 
 describe('EpgListViewComponent across midnight', () => {
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('focuses the new on-air row when the clock crosses midnight', () => {
-        jest.useFakeTimers({
+        vi.useFakeTimers({
             now: new Date(2026, 5, 28, 23, 59, 45).getTime(),
         });
         TestBed.configureTestingModule({
             imports: [EpgListViewComponent],
             providers: [
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -416,15 +434,15 @@ describe('EpgListViewComponent across midnight', () => {
         const list = fixture.nativeElement.querySelector(
             '.g-list'
         ) as HTMLElement;
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         Object.defineProperty(list, 'scrollTo', { value: scrollTo });
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
         scrollTo.mockClear();
         list.scrollTop = 500;
 
-        jest.advanceTimersByTime(30_000);
+        vi.advanceTimersByTime(30_000);
         fixture.detectChanges();
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
 
         expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
         expect(emitted).toEqual(['2026-06-29']);

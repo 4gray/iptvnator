@@ -1,11 +1,11 @@
 import {
     TmdbEnrichmentService,
-    extractYear,
     loadTmdbMergers,
     mergeEpisodesWithTmdb,
     tmdbSeasonPosterUrl,
     type TmdbMatchIdentity,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import {
     XtreamSerieDetails,
     XtreamVodDetails,
@@ -13,6 +13,9 @@ import {
     resolveEnrichmentSeasonNumber,
 } from '@iptvnator/shared/interfaces';
 import { preserveXtreamProviderIdentity } from '../xtream-content-metadata.util';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('TMDB');
 
 /**
  * Async TMDB enrichment of the currently selected Xtream detail item.
@@ -131,7 +134,7 @@ export async function enrichVodSelectionWithTmdb<TItem extends SelectionRecord>(
         } as unknown as TItem);
     } catch (error) {
         // Never degrade provider data over a malformed payload shape
-        console.warn('[TMDB] VOD merge failed:', error);
+        logger.warn('VOD merge failed:', error);
     }
 }
 
@@ -241,7 +244,7 @@ export async function enrichSerialSelectionWithTmdb<
             ),
         } as unknown as TItem);
     } catch (error) {
-        console.warn('[TMDB] series merge failed:', error);
+        logger.warn('series merge failed:', error);
     }
 }
 
@@ -386,6 +389,6 @@ export async function enrichSerialSeasonWithTmdb<TItem extends SelectionRecord>(
                 : {}),
         } as unknown as TItem);
     } catch (error) {
-        console.warn('[TMDB] season merge failed:', error);
+        logger.warn('season merge failed:', error);
     }
 }

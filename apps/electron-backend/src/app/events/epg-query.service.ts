@@ -1,4 +1,5 @@
 import { epgLogger } from '../util/epg-logger';
+import type { Database } from 'better-sqlite3';
 import {
     and,
     asc,
@@ -17,6 +18,7 @@ import {
     EpgChannelMetadata,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
+import type { ElectronBridgeEpgChannelListResult } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database/database.types';
 import { isEpgBatchFastPathEnabled } from '../database/operations/epg-mapping.operations';
 import { chunkValues } from '../database/operations/operation-control';
@@ -29,6 +31,8 @@ import {
 } from './epg-channel-candidate-index.util';
 import { epgTimePrefilterBounds } from './epg-guide-window.util';
 import {
+    rankedCurrentPrograms,
+    useCurrentTimeIndex,
     epgProgrammeSlotKey,
     epgSlotInstant,
     epgSlotUtc,
@@ -51,7 +55,7 @@ interface EpgProgramSelectRow {
     episodeNum: string | null;
 }
 
-type EpgDatabase = AppDatabase;
+type EpgDatabase = AppDatabase & { $client?: Database };
 type EpgChannelRow = typeof schema.epgChannels.$inferSelect;
 
 /**
@@ -67,8 +71,9 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
 
 /**
  * Bound parameters every current-programme query adds besides the channel ids:
- * the exact and widened airing bounds plus the LIMIT. The source scope adds one per
- * source URL, or the single `''` of the legacy-source condition.
+ * the exact and widened airing bounds plus the LIMIT. The indexed query
+ * binds now three times instead of twice for its UTC prefilter and BETWEEN.
+ * Source scope adds one per URL, or the legacy-source condition's single `''`.
  */
 const CURRENT_PROGRAM_FIXED_PARAMETERS = 7;
 
@@ -187,7 +192,7 @@ export class EpgQueryService {
                 error
             );
             if (options?.rejectOnError === true)
-                throw new Error('XMLTV schedule unavailable');
+                throw new Error('XMLTV schedule unavailable', { cause: error });
             return [];
         }
     }
@@ -364,10 +369,7 @@ export class EpgQueryService {
         }
     }
 
-    async getAllChannels(): Promise<{
-        channels: Array<{ id: string; displayName: string }>;
-        programs: never[];
-    }> {
+    async getAllChannels(): Promise<ElectronBridgeEpgChannelListResult> {
         try {
             const db = await this.getDb();
             const channels = await db
@@ -660,12 +662,14 @@ export class EpgQueryService {
         // Scoped reads bind the ids once to seek by (source_url, channel_id).
         // Unscoped reads bind the ids inside each start range.
         const scoped = sourceUrls.length > 0;
+        const indexed = useCurrentTimeIndex(db.$client, scoped);
         const scopeParameters = options.legacyOnly ? 1 : sourceUrls.length;
         const chunkSize = Math.max(
             1,
             Math.floor(
                 (SQLITE_MAX_BOUND_PARAMETERS -
                     CURRENT_PROGRAM_FIXED_PARAMETERS -
+                    (indexed ? 1 : 0) -
                     scopeParameters) /
                     (scoped ? 1 : 3)
             )
@@ -680,39 +684,33 @@ export class EpgQueryService {
         const chunkRows: EpgProgramSelectRow[][] = [];
         for (const chunk of chunkValues(channelIds, chunkSize)) {
             const channels = inArray(schema.epgPrograms.channelId, chunk);
-            chunkRows.push(
-                await db
-                    .select({
-                        ...getTableColumns(schema.epgPrograms),
-                        start: epgSlotUtc(startTime),
-                        stop: epgSlotUtc(stopTime),
-                    })
-                    .from(schema.epgPrograms)
-                    .where(
-                        this.withProgramSourceScope(
-                            and(
-                                scoped ? channels : undefined,
-                                epgStartBelowBound(
-                                    schema.epgPrograms.start,
-                                    toSlackIso,
-                                    scoped ? undefined : channels
-                                ),
-                                epgStopAboveBound(
-                                    schema.epgPrograms.stop,
-                                    fromSlackIso
-                                ),
-                                this.isAiringAt(startTime, stopTime, now)
-                            ) as SQL,
-                            sourceUrls,
-                            options
-                        )
-                    )
-                    // One current row per channel so duplicate cross-source
-                    // slots don't consume the per-channel cap and starve
-                    // other channels.
-                    .groupBy(schema.epgPrograms.channelId)
-                    .limit(chunk.length)
+            const where = this.withProgramSourceScope(
+                and(
+                    scoped ? channels : undefined,
+                    epgStartBelowBound(
+                        schema.epgPrograms.start,
+                        toSlackIso,
+                        scoped ? undefined : channels
+                    ),
+                    epgStopAboveBound(schema.epgPrograms.stop, fromSlackIso),
+                    indexed
+                        ? undefined
+                        : this.isAiringAt(startTime, stopTime, now)
+                ) as SQL,
+                sourceUrls,
+                options
             );
+            const query = db
+                .select({
+                    ...getTableColumns(schema.epgPrograms),
+                    start: epgSlotUtc(startTime),
+                    stop: epgSlotUtc(stopTime),
+                })
+                .from(schema.epgPrograms);
+            const rows = indexed
+                ? query.where(rankedCurrentPrograms(where, now))
+                : query.where(where).groupBy(schema.epgPrograms.channelId);
+            chunkRows.push(await rows.limit(chunk.length));
         }
         return chunkRows.flat();
     }

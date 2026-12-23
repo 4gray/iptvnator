@@ -1,8 +1,8 @@
-const createPlayerMock = jest.fn();
-const isSupportedMock = jest.fn(() => true);
+const createPlayerMock = vi.fn();
+const isSupportedMock = vi.fn(() => true);
 let VjsMpegTsSession: typeof import('./vjs-mpegts-session').VjsMpegTsSession;
 
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
         createPlayer: createPlayerMock,
@@ -96,7 +96,7 @@ describe('VjsMpegTsSession', () => {
     });
 
     it('handles an asynchronous autoplay rejection', () => {
-        const catchRejection = jest.fn();
+        const catchRejection = vi.fn();
         const mpegTsPlayer = createMpegTsPlayer();
         mpegTsPlayer.play.mockReturnValue({
             catch: catchRejection,
@@ -219,10 +219,7 @@ describe('VjsMpegTsSession', () => {
             .mockReturnValueOnce(secondPlayer);
         const firstVideo = document.createElement('video');
         const secondVideo = document.createElement('video');
-        const removeEventListener = jest.spyOn(
-            firstVideo,
-            'removeEventListener'
-        );
+        const removeEventListener = vi.spyOn(firstVideo, 'removeEventListener');
         const { session } = createSession({ isLive: false });
 
         session.start('https://example.test/archive/one.ts', firstVideo);
@@ -269,21 +266,109 @@ describe('VjsMpegTsSession', () => {
         expect(mpegTsPlayer.detachMediaElement).toHaveBeenCalledTimes(1);
         expect(mpegTsPlayer.destroy).toHaveBeenCalledTimes(1);
     });
+
+    it('seeks an MPEG-TS archive by reopening the stream at a later start', () => {
+        const engines = [createMpegTsPlayer(), createMpegTsPlayer()];
+        createPlayerMock
+            .mockReturnValueOnce(engines[0])
+            .mockReturnValueOnce(engines[1]);
+        const archiveSeek = {
+            durationSeconds: 600,
+            stepSeconds: 60,
+            urls: Array.from(
+                { length: 10 },
+                (_, minute) => `https://example.test/archive/${minute}.ts`
+            ),
+        };
+        const { session } = createSession({ isLive: false, archiveSeek });
+        const video = document.createElement('video');
+
+        expect(session.timeline()).toBeNull();
+        session.start(archiveSeek.urls[0], video);
+        const timeline = session.timeline();
+        expect(timeline?.duration()).toBe(600);
+
+        timeline?.seekTo(5 * 60);
+
+        expect(createPlayerMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ url: archiveSeek.urls[5] })
+        );
+        expect(engines[0].destroy).toHaveBeenCalled();
+        // jsdom's element is paused, so the reopened stream stays paused.
+        expect(engines[1].play).not.toHaveBeenCalled();
+        expect(video.autoplay).toBe(false);
+        expect(session.timeline()?.position()).toBe(300);
+
+        session.destroy();
+        expect(session.timeline()).toBeNull();
+    });
+
+    it('applies the resume point once per opened archive, on the archive clock', () => {
+        const engines = [createMpegTsPlayer(), createMpegTsPlayer()];
+        createPlayerMock
+            .mockReturnValueOnce(engines[0])
+            .mockReturnValueOnce(engines[1]);
+        const archiveSeek = {
+            durationSeconds: 600,
+            stepSeconds: 60,
+            urls: Array.from(
+                { length: 10 },
+                (_, minute) => `https://example.test/archive/${minute}.ts`
+            ),
+        };
+        const { session } = createSession({ isLive: false, archiveSeek });
+        const seekElement = vi.fn();
+
+        session.resumeAt(30, seekElement);
+        expect(seekElement).toHaveBeenCalledWith(30);
+
+        session.start(archiveSeek.urls[0], document.createElement('video'));
+        session.resumeAt(4 * 60, seekElement);
+        expect(createPlayerMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ url: archiveSeek.urls[4] })
+        );
+        session.resumeAt(4 * 60, seekElement);
+        session.resumeAt(0, seekElement);
+
+        expect(createPlayerMock).toHaveBeenCalledTimes(2);
+        expect(seekElement).toHaveBeenCalledTimes(1);
+        session.destroy();
+    });
+
+    it('offers no archive timeline for live TS', () => {
+        createPlayerMock.mockReturnValueOnce(createMpegTsPlayer());
+        const { session } = createSession({
+            isLive: true,
+            archiveSeek: { durationSeconds: 60, stepSeconds: 60, urls: ['x'] },
+        });
+        session.start(
+            'https://example.test/live.ts',
+            document.createElement('video')
+        );
+        expect(session.timeline()).toBeNull();
+        session.destroy();
+    });
 });
 
-function createSession(options: { isLive?: boolean } = {}) {
+function createSession(
+    options: {
+        isLive?: boolean;
+        archiveSeek?: import('@iptvnator/shared/interfaces').ArchiveSeekSource;
+    } = {}
+) {
     let currentDuration = Number.POSITIVE_INFINITY;
-    const duration = jest.fn((value?: number) => {
+    const duration = vi.fn((value?: number) => {
         if (value !== undefined) {
             currentDuration = value;
         }
         return currentDuration;
     });
-    const emitPlaybackIssue = jest.fn();
+    const emitPlaybackIssue = vi.fn();
     const session = new VjsMpegTsSession({
         player: () => ({ duration }),
         isLive: () => options.isLive ?? true,
         emitPlaybackIssue,
+        archiveSeek: () => options.archiveSeek,
     });
 
     return { duration, emitPlaybackIssue, session };
@@ -292,24 +377,22 @@ function createSession(options: { isLive?: boolean } = {}) {
 function createMpegTsPlayer() {
     const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
     return {
-        attachMediaElement: jest.fn(),
-        load: jest.fn(),
-        play: jest.fn(),
-        pause: jest.fn(),
-        unload: jest.fn(),
-        detachMediaElement: jest.fn(),
-        destroy: jest.fn(),
-        on: jest.fn((event: string, listener: (...args: unknown[]) => void) => {
+        attachMediaElement: vi.fn(),
+        load: vi.fn(),
+        play: vi.fn(),
+        pause: vi.fn(),
+        unload: vi.fn(),
+        detachMediaElement: vi.fn(),
+        destroy: vi.fn(),
+        on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
             const eventListeners =
                 listeners.get(event) ?? new Set<(...args: unknown[]) => void>();
             eventListeners.add(listener);
             listeners.set(event, eventListeners);
         }),
-        off: jest.fn(
-            (event: string, listener: (...args: unknown[]) => void) => {
-                listeners.get(event)?.delete(listener);
-            }
-        ),
+        off: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
+            listeners.get(event)?.delete(listener);
+        }),
         emit: (event: string, ...args: unknown[]) => {
             for (const listener of listeners.get(event) ?? []) {
                 listener(...args);

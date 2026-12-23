@@ -16,10 +16,8 @@ import {
     createLogger,
     createPendingPlaybackStart,
 } from '@iptvnator/portal/shared/util';
-import {
-    resolveXtreamVodPlaybackSource,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
     ExternalPlayerName,
@@ -32,6 +30,10 @@ import {
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
+import {
+    MiniPlayerService,
+    resumeFromMiniPlayer,
+} from '@iptvnator/ui/playback/mini-player';
 import {
     closeRunningExternalSession,
     runningExternalSession,
@@ -72,6 +74,8 @@ export interface VodDetailsPlaybackBindings {
     reportExternalLaunchFailure?: (error: unknown) => void;
     /** The copy the page's actions act on, for telling a pending reset's copy apart. */
     resetTarget?: Signal<VodResetTarget | null>;
+    /** The page's primary Play / Continue, for a return from the mini player. */
+    resumeFromMiniPlayer?: () => void;
 }
 
 /**
@@ -156,6 +160,11 @@ export class VodDetailsPlaybackService {
             this.positions.reset();
             refreshPosition();
         };
+        // Back from the mini player: the page's own Play / Continue.
+        resumeFromMiniPlayer(
+            () => !!this.bindings()?.vodInfo() && this.positionLoaded(),
+            () => this.bindings()?.resumeFromMiniPlayer?.()
+        );
         const stopActivityUpdates = observeActivityChanges(refreshPosition);
         window.addEventListener('iptvnator-profile-switched', switched);
         const unsubscribePositionUpdates =
@@ -268,6 +277,16 @@ export class VodDetailsPlaybackService {
     closeInlinePlayer(): void {
         this.inlinePlayback.set(null);
         this.positionWriter.reset();
+    }
+
+    private readonly miniPlayer = inject(MiniPlayerService);
+
+    /**
+     * Before the page's own Back. With the mini player on, the player stays
+     * until the route goes, so a playing title can move into the window.
+     */
+    closeBeforeLeaving(): void {
+        if (!this.miniPlayer.enabled()) this.closeInlinePlayer();
     }
 
     private readonly positionWriter = createInlinePlaybackPositionWriter({

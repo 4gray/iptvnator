@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -37,11 +38,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { VodDetailsComponent as VodDetailsComponentInstance } from './vod-details.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 /**
  * Stand-in for the inline player. The real one imports
@@ -110,10 +111,10 @@ describe('VodDetailsComponent offline playback', () => {
     let VodDetailsComponent: typeof import('./vod-details.component').VodDetailsComponent;
     let fixture: ComponentFixture<VodDetailsComponentInstance>;
     let downloads: ReturnType<typeof signal<DownloadItem[]>>;
-    let playDownload: jest.Mock;
-    let closeSession: jest.Mock;
-    let playClicked: jest.Mock;
-    let resumeClicked: jest.Mock;
+    let playDownload: Mock;
+    let closeSession: Mock;
+    let playClicked: Mock;
+    let resumeClicked: Mock;
 
     const matchingDownload = (
         xtreamId: number,
@@ -187,8 +188,8 @@ describe('VodDetailsComponent offline playback', () => {
         fixture.componentRef.setInput('externalPlayback', externalPlayback);
         fixture.componentRef.setInput('providerOnly', providerOnly);
         fixture.componentRef.setInput('isWatched', isWatched);
-        playClicked = jest.fn();
-        resumeClicked = jest.fn();
+        playClicked = vi.fn();
+        resumeClicked = vi.fn();
         fixture.componentInstance.playClicked.subscribe(playClicked);
         fixture.componentInstance.resumeClicked.subscribe(resumeClicked);
         await fixture.whenStable();
@@ -236,8 +237,8 @@ describe('VodDetailsComponent offline playback', () => {
 
     beforeEach(async () => {
         downloads = signal<DownloadItem[]>([]);
-        playDownload = jest.fn().mockResolvedValue({ success: true });
-        closeSession = jest.fn().mockResolvedValue(undefined);
+        playDownload = vi.fn().mockResolvedValue({ success: true });
+        closeSession = vi.fn().mockResolvedValue(undefined);
 
         await TestBed.configureTestingModule({
             imports: [VodDetailsComponent, TranslateModule.forRoot()],
@@ -247,7 +248,7 @@ describe('VodDetailsComponent offline playback', () => {
                     useValue: {
                         downloads,
                         isAvailable: signal(true),
-                        isDownloaded: jest.fn(
+                        isDownloaded: vi.fn(
                             (
                                 xtreamId: number,
                                 playlistId: string,
@@ -264,9 +265,9 @@ describe('VodDetailsComponent offline playback', () => {
                                     contentType
                                 )?.fileAvailability !== 'missing'
                         ),
-                        isDownloading: jest.fn(() => false),
-                        isPaused: jest.fn(() => false),
-                        getDownloadedFilePath: jest.fn(
+                        isDownloading: vi.fn(() => false),
+                        isPaused: vi.fn(() => false),
+                        getDownloadedFilePath: vi.fn(
                             (
                                 xtreamId: number,
                                 playlistId: string,
@@ -284,15 +285,15 @@ describe('VodDetailsComponent offline playback', () => {
                             }
                         ),
                         playDownload,
-                        resumeDownloadByContent: jest.fn(),
+                        resumeDownloadByContent: vi.fn(),
                     },
                 },
                 {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: false,
-                        matchRecommendations: jest.fn().mockResolvedValue([]),
-                        buildLink: jest.fn(),
+                        matchRecommendations: vi.fn().mockResolvedValue([]),
+                        buildLink: vi.fn(),
                         visible: <T>(items: T[]) => items,
                     },
                 },
@@ -301,7 +302,7 @@ describe('VodDetailsComponent offline playback', () => {
                     useValue: {
                         activeSession: signal(null),
                         visibleSession: signal(null),
-                        dismissActiveSession: jest.fn(),
+                        dismissActiveSession: vi.fn(),
                         closeSession,
                     },
                 },
@@ -316,7 +317,7 @@ describe('VodDetailsComponent offline playback', () => {
                 {
                     provide: Router,
                     useValue: {
-                        navigate: jest.fn(),
+                        navigate: vi.fn(),
                     },
                 },
             ],
@@ -635,7 +636,7 @@ describe('VodDetailsComponent offline playback', () => {
 
         it('offers Mark as Watched and emits the desired state', async () => {
             await render({ playbackPosition: 600 });
-            const watchedToggled = jest.fn();
+            const watchedToggled = vi.fn();
             fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
 
             expect(watchedLabel()).toBe('Mark as Watched');
@@ -652,7 +653,7 @@ describe('VodDetailsComponent offline playback', () => {
 
         it('shows Play instead of Resume once the movie is watched', async () => {
             await render({ playbackPosition: 5400, isWatched: true });
-            const watchedToggled = jest.fn();
+            const watchedToggled = vi.fn();
             fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
 
             expect(buttonText(primaryButton())).toContain('Play');
@@ -710,7 +711,7 @@ describe('VodDetailsComponent offline playback', () => {
             ],
         ])('disables the toggle while %s', async (_label, arrange) => {
             await render();
-            const watchedToggled = jest.fn();
+            const watchedToggled = vi.fn();
             fixture.componentInstance.watchedToggled.subscribe(watchedToggled);
             arrange();
             fixture.detectChanges();

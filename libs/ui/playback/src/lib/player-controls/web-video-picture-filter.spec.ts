@@ -38,9 +38,10 @@ describe('web video picture filter', () => {
         const controller = new WebVideoPictureController();
         controller.attach(video, { ...DEFAULT_PICTURE_ADJUSTMENTS, hue: 10 });
 
-        expect(video.style.getPropertyValue('filter')).toBe(
-            `url(#${PICTURE_FILTER_ID})`
-        );
+        // jsdom 31 serializes url() with quotes, as browsers do.
+        expect(
+            video.style.getPropertyValue('filter').replace(/["']/g, '')
+        ).toBe(`url(#${PICTURE_FILTER_ID})`);
         const filter = document.getElementById(PICTURE_FILTER_ID);
         expect(filter?.children).toHaveLength(4);
         expect(filter?.children[0].getAttribute('values')).toBe('18');

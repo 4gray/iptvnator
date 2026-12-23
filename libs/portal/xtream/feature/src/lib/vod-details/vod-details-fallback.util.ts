@@ -30,7 +30,7 @@ type XtreamVodDetailsContext = XtreamVodDetails &
         readonly xtream_id?: string | number;
     };
 
-export interface XtreamVodFallbackFact {
+interface XtreamVodFallbackFact {
     readonly labelKey: string;
     readonly monospace?: boolean;
     readonly value: string;

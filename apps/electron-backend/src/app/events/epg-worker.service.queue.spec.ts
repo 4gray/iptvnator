@@ -55,7 +55,10 @@ describe('EPG import queue', () => {
         jest.spyOn(console, 'error').mockImplementation();
         service = new EpgWorkerService('[queue test]', 1000);
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
 
     it('waits for the previous worker exit and deduplicates a queued forced source with its trust options', async () => {
         const first = service.fetchEpgFromUrl(firstUrl, {}, true);
@@ -200,6 +203,130 @@ describe('EPG import queue', () => {
         await Promise.all([local, remote, queued]);
         expect(beforeClear).toBe(1);
         expect(mockWorkers).toHaveLength(2);
+    });
+
+    it('holds a source clear only until another import has opened its guide', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const importing = mockWorkers[0];
+        importing.emit('message', { type: 'READY' });
+        const clear = service.clearEpgDataForSource(queuedUrl);
+        await flush();
+        const clearing = mockWorkers[1];
+        clearing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
+        jest.advanceTimersByTime(600);
+        expect(clearing.terminate).not.toHaveBeenCalled();
+        expect(clearing.postMessage).not.toHaveBeenCalled();
+        importing.emit('message', { type: 'EPG_DATABASE_READY' });
+        await flush();
+        expect(clearing.postMessage).toHaveBeenCalledWith({
+            type: 'CLEAR_EPG_SOURCE',
+            sourceUrl: queuedUrl,
+        });
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        importing.emit('message', { type: 'EPG_COMPLETE' });
+        await fetch;
+    });
+
+    it('fails an admitted waiter if migration shutdown fails and allows a later retry', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const timedOut = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[0];
+        importing.terminate.mockRejectedValue(new Error('still running'));
+        importing.emit('message', { type: 'READY' });
+        const clear = service.clearEpgDataForSource(queuedUrl);
+        const outcome = jest.fn();
+        void clear.then(
+            () => outcome('completed'),
+            (error: Error) => outcome(error.message)
+        );
+        await flush();
+        const clearing = mockWorkers[1];
+        clearing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(1000);
+        await expect(timedOut).resolves.toContain('timed out');
+        await flush();
+        expect(outcome).toHaveBeenCalledWith('still running');
+        expect(clearing.postMessage).not.toHaveBeenCalled();
+        expect(clearing.terminate).toHaveBeenCalledTimes(1);
+        importing.terminate.mockResolvedValue(0);
+        const retry = service.clearEpgDataForSource(queuedUrl);
+        await flush();
+        complete(mockWorkers[2]);
+        await retry;
+    });
+
+    it('rechecks failed shutdowns registered while a ready fetch waits on another clear', async () => {
+        const clear = service.clearEpgDataForSource(firstUrl);
+        await flush();
+        const clearing = mockWorkers[0];
+        clearing.emit('message', { type: 'READY' });
+        const fetch = service.fetchEpgFromUrl(queuedUrl, {}, true);
+        const importing = mockWorkers[1];
+        importing.emit('message', { type: 'READY' });
+        let finish!: () => void;
+        clearing.terminate.mockImplementationOnce(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                })
+        );
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await flush();
+        importing.terminate.mockRejectedValue(new Error('still running'));
+        await expect(service.clearEpgDataForSource(queuedUrl)).rejects.toThrow(
+            'still running'
+        );
+        finish();
+        await clear;
+        await flush();
+        expect(importing.postMessage).not.toHaveBeenCalled();
+        await expect(fetch).resolves.toBeUndefined();
+    });
+
+    it('keeps migration heartbeats active after a failed cancellation', async () => {
+        jest.useFakeTimers();
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const outcome = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[0];
+        importing.emit('message', { type: 'READY' });
+        importing.terminate.mockRejectedValueOnce(new Error('still running'));
+        await expect(service.cancelFetch(firstUrl)).rejects.toThrow(
+            'still running'
+        );
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_DATABASE_READY' });
+        importing.emit('message', { type: 'EPG_COMPLETE' });
+        await expect(outcome).resolves.toBeUndefined();
+        expect(service.hasFetchedUrl(firstUrl)).toBe(true);
+    });
+
+    it('gives a fetch its full timeout after a pending clear releases the guide', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const clear = service.clearEpgDataForSource(firstUrl);
+        await flush();
+        const clearing = mockWorkers[0];
+        clearing.emit('message', { type: 'READY' });
+        const fetch = service.fetchEpgFromUrl(queuedUrl, {}, true);
+        const outcome = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[1];
+        importing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(600);
+        expect(importing.postMessage).not.toHaveBeenCalled();
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        await flush();
+        expect(importing.postMessage).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(999);
+        expect(importing.terminate).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(1);
+        await expect(outcome).resolves.toContain('timed out');
     });
 
     it('emits cancelled immediately for a queued in-flight source when cleared while another import is active', async () => {

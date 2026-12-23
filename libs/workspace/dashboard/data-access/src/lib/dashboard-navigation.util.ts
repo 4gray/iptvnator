@@ -1,5 +1,6 @@
 import { ownPersonalNavigationState } from '@iptvnator/services/profiles';
 import {
+    CatalogTitleMatch,
     PlaylistMeta,
     PlaybackPositionData,
     PortalActivityType,
@@ -114,7 +115,7 @@ export function getRecentItemResumeNavigation(
     };
 }
 
-export function buildRecentSeriesResumeTarget(
+function buildRecentSeriesResumeTarget(
     item: PortalRecentItem,
     playbackPosition?: PlaybackPositionData | null
 ): SeriesResumeTarget | null {
@@ -240,4 +241,32 @@ export function getRecentlyAddedNavigationState(
         title: item.title,
         imageUrl: item.poster_url,
     }).state;
+}
+
+/**
+ * Where a title found by name in a catalog opens: the Xtream detail route,
+ * or, for a row of a Stalker local copy, its category with the row handed
+ * over (a Stalker detail is not addressable without it).
+ */
+export function getTitleMatchNavigation(
+    match: CatalogTitleMatch
+): WorkspaceNavigationTarget {
+    if (match.stalker) {
+        return buildStalkerDetailNavigationTarget({
+            playlistId: match.playlistId,
+            type: match.stalker.section === 'vod' ? 'movie' : 'series',
+            categoryId: match.stalker.categoryId,
+            item: match.stalker.item,
+            returnTo: '/workspace/dashboard',
+        });
+    }
+    return {
+        link: [
+            '/workspace/xtreams',
+            match.playlistId,
+            match.type === 'movie' ? 'vod' : 'series',
+            String(match.categoryId),
+            String(match.xtreamId),
+        ],
+    };
 }

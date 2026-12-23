@@ -30,14 +30,19 @@ const categories = [
     { category_id: '2', category_name: 'Two' },
 ];
 
-function provider(initialCategories = categories) {
+function provider(
+    initialCategories = categories,
+    sourceRows = rows,
+    onRead = () => undefined
+) {
     const actions: string[] = [];
     const reads = { title: 0, artwork: 0 };
     let currentCategories = initialCategories;
-    const movies = rows.map((row) => ({
+    const movies = sourceRows.map((row) => ({
         ...row,
         get name() {
             reads.title++;
+            onRead();
             return row.name;
         },
         get stream_icon() {
@@ -96,7 +101,8 @@ async function allPages(
             sort
         );
         titles.push(...result.items.map((m) => m.title));
-        if ((page + 1) * 60 >= result.total)
+        assert.equal(result.pageSize, 40);
+        if ((page + 1) * 40 >= result.total)
             return { titles, total: result.total };
     }
 }
@@ -131,15 +137,50 @@ test('Xtream catalog pages reuse the row order and expand only the requested pag
     const { client, store, reads } = provider();
     const signal = new AbortController().signal;
     const first = await client.catalog('movie', '', 0, '', signal, 'title');
-    assert.equal(reads.artwork, 60, 'only page one reads artwork');
+    assert.equal(reads.artwork, 40, 'only page one reads artwork');
     reads.title = 0;
     const second = await client.catalog('movie', '', 1, '', signal, 'title');
-    assert.equal(reads.artwork, 120);
-    assert.equal(reads.title, 60, 'page two reads titles only for its items');
+    assert.equal(reads.artwork, 80);
+    assert.equal(reads.title, 40, 'page two reads titles only for its items');
     assert.notEqual(second.items[0].id, first.items[0].id);
     assert.equal(store.reads, 1, 'the list is loaded once');
     const resorted = await client.catalog('movie', '', 0, '', signal, 'recent');
     assert.equal(resorted.items[0].title, rows[rows.length - 1].name);
+});
+
+test('a rapid query change interrupts the large Xtream filter and the new query works', async () => {
+    const controller = new AbortController();
+    let started = false;
+    const large = Array.from({ length: 10000 }, (_, i) => ({
+        ...rows[i % rows.length],
+        stream_id: i + 1,
+        name: i === 9999 ? 'Unique final title' : 'Movie ' + i,
+    }));
+    const { client, reads } = provider(categories, large, () => {
+        if (!started) {
+            started = true;
+            setTimeout(() => controller.abort(), 0);
+        }
+    });
+    await assert.rejects(
+        client.catalog('movie', '', 0, 'Movie', controller.signal, 'title'),
+        { name: 'AbortError' }
+    );
+    assert.equal(
+        reads.title,
+        1024,
+        'the abandoned scan stops after its first chunk'
+    );
+    const latest = await client.catalog(
+        'movie',
+        '',
+        0,
+        'Unique final',
+        new AbortController().signal,
+        'title'
+    );
+    assert.equal(latest.total, 1);
+    assert.equal(latest.items[0].title, 'Unique final title');
 });
 
 test('Xtream keeps each list order while Home loads the other lists', async () => {
@@ -256,4 +297,49 @@ test('an updated Xtream list lets the replaced one go', async () => {
     await new Promise((resolve) => setImmediate(resolve));
     gc();
     assert.equal(first.deref(), undefined, 'the replaced list is not kept');
+});
+
+test('60-title rollback remains consistent across the provider lifetime', async () => {
+    const previousWindow = globalThis.window;
+    let rollback = '1';
+    Object.assign(globalThis, {
+        window: {
+            localStorage: {
+                getItem: (key: string) =>
+                    key === 'iptvnator.tv.useSixtyTitlePages' ? rollback : null,
+            },
+        },
+    });
+    try {
+        const { client } = provider();
+        const signal = new AbortController().signal;
+        const first = await client.catalog('movie', '', 0, '', signal, 'title');
+        rollback = '0';
+        const second = await client.catalog(
+            'movie',
+            '',
+            1,
+            '',
+            signal,
+            'title'
+        );
+        assert.equal(first.pageSize, 60);
+        assert.equal(second.pageSize, 60);
+        assert.equal(
+            new Set([...first.items, ...second.items].map((item) => item.id))
+                .size,
+            120
+        );
+        const fresh = await provider().client.catalog(
+            'movie',
+            '',
+            0,
+            '',
+            signal,
+            'title'
+        );
+        assert.equal(fresh.pageSize, 40);
+    } finally {
+        Object.assign(globalThis, { window: previousWindow });
+    }
 });

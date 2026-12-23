@@ -1,5 +1,6 @@
 export * from './lib/xtream-content-selection/xtream-content-selection.component';
 export * from './lib/import-progress/import-progress.component';
+export * from './lib/catalog-sync-indicator/catalog-sync-indicator.component';
 export * from './lib/channel-list-container/channel-list-container.component';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-context-menu/m3u-favorite-folder-menu';
@@ -45,11 +46,14 @@ export * from './lib/window-controls/window-controls.component';
 export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
 export * from './lib/scroll-position/create-scroll-position-preserver';
 export * from './lib/category-lock-menu/category-lock-menu.component';
+export * from './lib/category-editor/category-editor.component';
+export * from './lib/category-rail-header/category-rail-header.component';
 export * from './lib/menu-item-radio/menu-item-radio.directive';
 
 export * from './lib/detail-ui/cast-crew.util';
 export * from './lib/detail-ui/cast-crew-row.component';
 export * from './lib/detail-ui/detail-credits.component';
+export * from './lib/detail-ui/explore-menu-entry';
 export * from './lib/detail-ui/detail-icon-button.component';
 export * from './lib/detail-ui/detail-action-button.component';
 export * from './lib/detail-ui/detail-rail.component';
@@ -64,6 +68,7 @@ export * from './lib/detail-ui/trailer-dialog-state';
 export * from './lib/detail-ui/vod-more-menu.component';
 export * from './lib/detail-ui/vod-more-menu.model';
 export * from './lib/detail-ui/series-hero.state';
+export * from './lib/detail-ui/series-detail-tags.component';
 export * from './lib/detail-ui/hero-trailer-backdrop.component';
 // The dialog shell lives in @iptvnator/ui/dialog so lower UI libraries
 // (the EPG dialogs) can use it; re-exported here for existing consumers.

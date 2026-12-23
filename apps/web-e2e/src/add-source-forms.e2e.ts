@@ -51,7 +51,7 @@ test('@sources @pwa adds an Xtream source through the dialog', async ({
     ).toBeVisible();
     await setInputValue(serverUrl, 'panel.example');
     await serverUrl.blur();
-    await expect(dialog.locator('mat-error')).toHaveText(
+    await expect(dialog.locator('.app-field__error')).toHaveText(
         'Enter a valid http:// or https:// URL.'
     );
     // The field used to borrow the EPG source error.
@@ -62,7 +62,7 @@ test('@sources @pwa adds an Xtream source through the dialog', async ({
         'Dialog Xtream Source'
     );
     await setInputValue(serverUrl, XTREAM_MOCK_SERVER);
-    await expect(dialog.locator('mat-error')).toHaveCount(0);
+    await expect(dialog.locator('.app-field__error')).toHaveCount(0);
     await setInputValue(dialog.locator('#username'), pwaMocks.username);
     await setInputValue(dialog.locator('#password'), 'pass1');
     await expectPasswordToggle(dialog);
@@ -90,7 +90,7 @@ test('@sources @pwa explains an invalid M3U playlist URL', async ({ page }) => {
     await setInputValue(url, 'playlist.m3u');
     await url.blur();
 
-    await expect(dialog.locator('mat-error')).toHaveText(
+    await expect(dialog.locator('.app-field__error')).toHaveText(
         'Enter a valid http:// or https:// URL.'
     );
     await expect(

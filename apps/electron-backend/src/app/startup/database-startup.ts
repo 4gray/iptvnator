@@ -1,3 +1,6 @@
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Database');
 /**
  * Opens the database at startup and runs the recovery passes for downloads
  * and recordings a previous session left behind.
@@ -10,7 +13,7 @@
  * the downloads and recordings this process owns. If every attempt fails
  * the passes are left to the next launch.
  */
-export const DATABASE_STARTUP_RETRY_DELAYS_MS: readonly number[] = [
+const DATABASE_STARTUP_RETRY_DELAYS_MS: readonly number[] = [
     1_000, 3_000, 10_000,
 ];
 
@@ -57,7 +60,7 @@ async function runRecoveryPasses(deps: DatabaseStartupDeps): Promise<true> {
         try {
             await pass();
         } catch (error) {
-            console.error(
+            logger.error(
                 'Startup recovery pass failed:',
                 describeStartupError(error)
             );
@@ -90,7 +93,7 @@ export function reportDatabaseStartupFailure(
     error: unknown,
     showMessageBox: (options: StartupFailureDialog) => Promise<unknown>
 ): void {
-    console.error(
+    logger.error(
         'Database could not be opened at startup:',
         describeStartupError(error)
     );

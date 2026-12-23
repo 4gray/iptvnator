@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import {
     EmbeddedMpvSession,
@@ -40,35 +41,35 @@ describe('EmbeddedMpvSessionController devicePixelRatio watch', () => {
 
     let electron: {
         platform: string;
-        getEmbeddedMpvSupport: jest.Mock;
-        prepareEmbeddedMpv: jest.Mock;
-        createEmbeddedMpvSession: jest.Mock;
-        loadEmbeddedMpvPlayback: jest.Mock;
-        disposeEmbeddedMpvSession: jest.Mock;
-        setEmbeddedMpvBounds: jest.Mock;
-        onEmbeddedMpvSessionUpdate: jest.Mock;
+        getEmbeddedMpvSupport: Mock;
+        prepareEmbeddedMpv: Mock;
+        createEmbeddedMpvSession: Mock;
+        loadEmbeddedMpvPlayback: Mock;
+        disposeEmbeddedMpvSession: Mock;
+        setEmbeddedMpvBounds: Mock;
+        onEmbeddedMpvSessionUpdate: Mock;
     };
     let mediaQueries: FakeMediaQueryList[];
 
     beforeEach(() => {
         // See `waitFor`: the startup chain is drained on a virtual clock so a
         // loaded machine cannot change the outcome.
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         electron = {
             platform: 'win32',
-            getEmbeddedMpvSupport: jest
+            getEmbeddedMpvSupport: vi
                 .fn()
                 .mockResolvedValue({ supported: true, platform: 'win32' }),
-            prepareEmbeddedMpv: jest
+            prepareEmbeddedMpv: vi
                 .fn()
                 .mockResolvedValue({ supported: true, platform: 'win32' }),
-            createEmbeddedMpvSession: jest
+            createEmbeddedMpvSession: vi
                 .fn()
                 .mockResolvedValue(createSession()),
-            loadEmbeddedMpvPlayback: jest.fn().mockResolvedValue(undefined),
-            disposeEmbeddedMpvSession: jest.fn().mockResolvedValue(undefined),
-            setEmbeddedMpvBounds: jest.fn().mockResolvedValue(undefined),
-            onEmbeddedMpvSessionUpdate: jest.fn(() => jest.fn()),
+            loadEmbeddedMpvPlayback: vi.fn().mockResolvedValue(undefined),
+            disposeEmbeddedMpvSession: vi.fn().mockResolvedValue(undefined),
+            setEmbeddedMpvBounds: vi.fn().mockResolvedValue(undefined),
+            onEmbeddedMpvSessionUpdate: vi.fn(() => vi.fn()),
         };
         Object.defineProperty(window, 'electron', {
             configurable: true,
@@ -91,8 +92,8 @@ describe('EmbeddedMpvSessionController devicePixelRatio watch', () => {
         Object.defineProperty(globalThis, 'ResizeObserver', {
             configurable: true,
             value: class MockResizeObserver {
-                observe = jest.fn();
-                disconnect = jest.fn();
+                observe = vi.fn();
+                disconnect = vi.fn();
             },
         });
         Object.defineProperty(window, 'requestAnimationFrame', {
@@ -115,8 +116,8 @@ describe('EmbeddedMpvSessionController devicePixelRatio watch', () => {
         TestBed.resetTestingModule();
         delete (window as unknown as { electron?: unknown }).electron;
         delete (window as unknown as { matchMedia?: unknown }).matchMedia;
-        jest.useRealTimers();
-        jest.restoreAllMocks();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
     });
 
     it('re-syncs bounds and re-arms the query when devicePixelRatio changes', async () => {
@@ -221,7 +222,7 @@ async function waitFor(
             return;
         }
         await Promise.resolve();
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
     }
     throw new Error(`Timed out waiting for ${description}`);
 }

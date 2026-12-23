@@ -21,9 +21,9 @@ export const DEFAULT_SUBTITLE_STYLE: PlayerSubtitleStyle = {
     color: null,
 };
 
-export const SUBTITLE_DELAY_LIMIT_SECONDS = 60;
-export const SUBTITLE_SIZE_MIN_PERCENT = 25;
-export const SUBTITLE_SIZE_MAX_PERCENT = 400;
+const SUBTITLE_DELAY_LIMIT_SECONDS = 60;
+const SUBTITLE_SIZE_MIN_PERCENT = 25;
+const SUBTITLE_SIZE_MAX_PERCENT = 400;
 
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { TmdbMatchChoice } from '@iptvnator/services';
+import type { TmdbMatchChoice } from '@iptvnator/shared/tmdb-runtime';
 import type { GlobalRecentItem } from '@iptvnator/workspace/dashboard/data-access';
 import { createContinueWatchingPosters } from './dashboard-continue-watching-posters';
 import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';

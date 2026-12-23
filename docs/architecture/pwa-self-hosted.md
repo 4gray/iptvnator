@@ -185,12 +185,6 @@ The renderer warms the M3U player route and the configured web engine after the
 first route settles and a saved source is available. An empty workspace waits
 for a source. Each web engine also loads on demand when playback needs it.
 The PWA service worker can fetch the same assets independently for offline use.
-To restore eager loading in Electron, PWA or the Android shell, set
-`localStorage.setItem('iptvnator.eagerPlayerLoading', '1')` in that runtime's
-developer console and reload. Bootstrap then waits for the player route and all
-web engines before rendering Angular. Remove the key and reload to restore the
-default. Blocked storage leaves the default enabled. This temporary rollback is
-introduced for 0.25 and must be removed by 0.27 (within two releases).
 
 ## Service Worker Build
 
@@ -260,8 +254,8 @@ Docker serves `/ngsw.json` and `/ngsw-worker.js` without HTTP caching or the
 SPA fallback. A missing manifest returns 503 so a temporary deployment
 problem preserves Angular's existing worker and cache.
 
-Angular service worker 22.2.2 is pinned with
-`patches/@angular__service-worker@22.2.2.patch`. A failed candidate download
+Angular service worker 22.3.4 is pinned with
+`patches/@angular__service-worker@22.3.4.patch`. A failed candidate download
 previously moved the driver to `EXISTING_CLIENTS_ONLY`, making a subsequent
 offline navigation return an empty 504 even though the installed version was
 healthy. The patch retains the previous driver state after a failed candidate;
@@ -361,7 +355,10 @@ storage: 'server' | 'none', auth: 'none' | 'token' }`
   M3U bodies; collection `ETag` and conditional `304` reads
 - `GET /v1/sources/:id`: complete definition, including uploaded M3U text
 - `PUT /v1/sources/:id`: create with `If-None-Match: *`; matching source
-  fingerprints return the existing source and its ID
+  fingerprints return the existing source and its ID. M3U URL imports preserve
+  path slashes and fragments. Clients reject an older server's remap to a
+  different M3U URL before merging local activity. Persisted activity
+  fingerprints retain their original format.
 - `PATCH|DELETE /v1/sources/:id`: require the current `If-Match` revision;
   stale edits return `412`, missing revisions `428`
 - `DELETE /v1/sources`: requires the collection revision
@@ -742,8 +739,10 @@ PWA and Electron now use the [shared source library](#shared-source-library).
 Viewing activity is local by default; the separate
 [activity synchronization](#viewing-activity-synchronization) consent enables
 progress and watched marks. The existing user-state API remains compatible
-for explicit consumers. Do not re-enable automatic activity uploads by adding
-`provideServerStorage()` alongside source sync.
+for explicit consumers. The app-side provider set (`provideServerStorage()`)
+and its startup migration prompt and dialog were removed as unreachable
+code; do not bring back automatic activity uploads alongside source sync.
+The paragraphs below describe the removed bootstrap for historical context.
 
 `main.ts` probes `GET /v1/instance` before bootstrapping, and only when the
 deployment wrote a runtime `BACKEND_URL` into `window.__IPTVNATOR_CONFIG__`
@@ -759,7 +758,7 @@ an empty browser library. Until that reload it sends no writes
 is null for an unverified instance): the address may lead to another
 server or database by then, which the reload's probe finds out. An answer without server storage, or a 404 from
 an older backend, forgets it (`server-storage-start.ts`). Everything else of the
-client lives behind the `@iptvnator/services/server-storage` sub-entry, so
+client lives behind the `@iptvnator/shared/server-storage` sub-entry, so
 other builds never load it; `ServerStorageStatusService` and the token
 helpers stay in the main `@iptvnator/services` barrel because the rail,
 settings and guards read them in every build.
@@ -1280,7 +1279,7 @@ The implementation uses narrow entry points, outside the eager main barrels:
   session/reset rules and local transactions;
 - `@iptvnator/shared/database/activity-sync`: SQLite local state/outbox and
   server state/idempotency receipts;
-- `@iptvnator/services/activity-sync`: client delivery, IndexedDB and Electron
+- `@iptvnator/shared/sync/activity`: client delivery, IndexedDB and Electron
   local-store adapters;
 - `@iptvnator/services/activity-events`: explicit playback begin/checkpoint and
   Stalker alias registration; a no-op without consent.
@@ -2280,7 +2279,7 @@ the worker at once, before the settings have loaded (the first catalog read is f
 It is never persisted and never mirrored into the settings or electron-conf. While it is
 on, Settings > Parental lock disables the switch with an explanation, replacing the PIN
 needs the current one (`setupPin` verifies it), and turning the lock off still needs the
-PIN. `ProfilesKidsLock` (`services/profiles-kids-lock.ts`) drives it: forced while the
+PIN. `ProfilesKidsLock` (`libs/workspace/runtime/data-access/src/lib/profiles-kids-lock.ts`) drives it: forced while the
 active profile is kids, or while the device cannot tell yet.
 
 **Slow start.** The device remembers per server instance that the last profile was kids

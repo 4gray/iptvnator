@@ -19,16 +19,17 @@ export * from './lib/playlist-refresh.service';
 export * from './lib/playlists.service';
 export * from './lib/playlist-storage-backend';
 export * from './lib/portal-status.service';
+export * from './lib/provider-catch-up.service';
 export * from './lib/runtime-capabilities.service';
 export * from './lib/settings-store.service';
 export * from './lib/sort.service';
-export * from './lib/tmdb';
 export * from './lib/xtream-pending-restore.service';
 export * from './lib/stream-probe.service';
 export * from './lib/vod-source-pin.service';
 
 export * from './lib/epg-source-settings.service';
 export * from './lib/epg-preferences.service';
+export * from './lib/sports';
 
 export * from './lib/xtream-connection-test.service';
 export * from './lib/xtream-connection-test-state';

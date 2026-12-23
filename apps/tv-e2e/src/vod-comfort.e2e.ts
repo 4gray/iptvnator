@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import {
+    backFromPlayback,
     addSource,
     cardAction,
     chooseTv,
@@ -74,7 +75,7 @@ test('TV VOD comfort completed movie never says Resume after historical schema-1
     page,
 }) => {
     await playMovie(page);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await editSaved(page, 'complete');
     await page.reload();
     await nav(page, 'Movies');
@@ -98,7 +99,7 @@ test('TV VOD comfort clears a failed checkpoint after marking the movie watched'
             throw new DOMException('Synthetic quota', 'QuotaExceededError');
         };
     });
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     const retry = page.getByRole('button', { name: 'Retry saving progress' });
     await expect(retry).toBeVisible();
     await moreAction(page, 'Mark watched');
@@ -194,7 +195,7 @@ test('TV VOD comfort manual marks commit before display, recover from quota and 
     page,
 }) => {
     await playMovie(page);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await editSaved(page, 'historical');
     await page.reload();
     await nav(page, 'Movies');
@@ -440,13 +441,93 @@ test('TV Up next can be reached again by remote and Back dismisses it first', as
     await expect(card).toBeHidden();
     await expect(player).toBeVisible();
     await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(player).toHaveCount(0);
 
     await page.locator('[data-focus="detail-play"]').click();
     await expect(card).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('.player-bottom')).toContainText('The crossing');
+});
+
+/** Commit the next reset of a viewing position, but hold back its completion. */
+async function holdReplaySave(page: Page) {
+    await page.evaluate(() => {
+        const state = window as unknown as {
+            replaySaveHeld?: boolean;
+            releaseReplaySave?: () => void;
+        };
+        const put = IDBObjectStore.prototype.put;
+        const assign = Object.getOwnPropertyDescriptor(
+            IDBTransaction.prototype,
+            'oncomplete'
+        )!.set!;
+        IDBObjectStore.prototype.put = function (value, key) {
+            if (
+                key === 'user' &&
+                Object.values(value.data.positions).some(
+                    (position) => (position as { reset?: boolean }).reset
+                )
+            ) {
+                IDBObjectStore.prototype.put = put;
+                Object.defineProperty(this.transaction, 'oncomplete', {
+                    configurable: true,
+                    set(callback: (event: Event) => void) {
+                        assign.call(this, (event: Event) => {
+                            state.replaySaveHeld = true;
+                            state.releaseReplaySave = () =>
+                                callback.call(this, event);
+                        });
+                    },
+                });
+            }
+            return put.call(this, value, key);
+        };
+    });
+}
+
+async function replaySaveHeld(page: Page) {
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    !!(
+                        window as unknown as {
+                            replaySaveHeld?: boolean;
+                        }
+                    ).replaySaveHeld
+            )
+        )
+        .toBe(true);
+}
+
+test('TV Back cancels a pending Watch again', async ({ page }) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.locator('[data-focus="detail-play"]').click();
+    const player = page.locator('.native-player.fullscreen');
+    const video = page.locator('video');
+    await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.1);
+    await endedUnknown(page);
+    const toggle = page.locator('[data-focus="player-toggle"]');
+    await expect(toggle).toContainText('Watch again');
+    await holdReplaySave(page);
+    await toggle.click();
+    await replaySaveHeld(page);
+
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveCount(0);
+    await page.evaluate(() =>
+        (
+            window as unknown as { releaseReplaySave: () => void }
+        ).releaseReplaySave()
+    );
+    await page.waitForTimeout(500);
+    await expect(player).toHaveCount(0);
 });
 
 for (const replay of [false, true])
@@ -470,7 +551,7 @@ for (const replay of [false, true])
             page.locator('[data-focus="player-up-next"]')
         ).toBeVisible();
         await page.keyboard.press('Escape');
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(page.locator('.native-player.fullscreen')).toHaveCount(0);
         let release!: () => void;
         const gate = new Promise<void>((resolve) => (release = resolve));
@@ -495,56 +576,9 @@ for (const replay of [false, true])
                 'Finding the next episode'
             );
             if (replay) {
-                await page.evaluate(() => {
-                    const state = window as unknown as {
-                        replaySaveHeld?: boolean;
-                        releaseReplaySave?: () => void;
-                    };
-                    const put = IDBObjectStore.prototype.put;
-                    const assign = Object.getOwnPropertyDescriptor(
-                        IDBTransaction.prototype,
-                        'oncomplete'
-                    )!.set!;
-                    IDBObjectStore.prototype.put = function (value, key) {
-                        if (
-                            key === 'user' &&
-                            Object.values(value.data.positions).some(
-                                (position) =>
-                                    (position as { reset?: boolean }).reset
-                            )
-                        ) {
-                            IDBObjectStore.prototype.put = put;
-                            Object.defineProperty(
-                                this.transaction,
-                                'oncomplete',
-                                {
-                                    configurable: true,
-                                    set(callback: (event: Event) => void) {
-                                        assign.call(this, (event: Event) => {
-                                            state.replaySaveHeld = true;
-                                            state.releaseReplaySave = () =>
-                                                callback.call(this, event);
-                                        });
-                                    },
-                                }
-                            );
-                        }
-                        return put.call(this, value, key);
-                    };
-                });
+                await holdReplaySave(page);
                 await page.locator('[data-focus="player-toggle"]').click();
-                await expect
-                    .poll(() =>
-                        page.evaluate(
-                            () =>
-                                !!(
-                                    window as unknown as {
-                                        replaySaveHeld?: boolean;
-                                    }
-                                ).replaySaveHeld
-                        )
-                    )
-                    .toBe(true);
+                await replaySaveHeld(page);
             } else {
                 await page.evaluate(() => {
                     Object.defineProperty(document, 'hidden', {
@@ -617,7 +651,7 @@ test('TV VOD comfort series Start, ended, explicit Next and Home advance across 
         'Episode finished'
     );
     await expect(video).toHaveAttribute('src', firstUrl!);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(primary).toContainText('Continue · S1 · E4');
     await nav(page, 'Home');
     await expect(page.locator('.resume-card')).toHaveCount(1);
@@ -645,7 +679,7 @@ test('TV VOD comfort series Start, ended, explicit Next and Home advance across 
     await expect(page.locator('.player-bottom')).toContainText(
         'No next episode was supplied'
     );
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.resume-card')).toHaveCount(0);
     await nav(page, 'Series');
     await page.locator('.poster-card').first().click();
@@ -671,7 +705,7 @@ test('TV VOD comfort Home finds the successor of an old unnamed episode when its
                 .evaluate((video: HTMLVideoElement) => video.currentTime)
         )
         .toBeGreaterThan(0.1);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await editSaved(page, 'historical-complete');
     let held = false;
     let release!: () => void;
@@ -737,12 +771,12 @@ test('TV VOD comfort pending sequence lookup is canceled by Back and late result
         await route.fulfill({ response });
     });
     // Re-enter playback after clearing the sequence's cache through a reload.
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await page.reload();
     await expect(page.locator('.resume-card')).toBeVisible();
     await cardAction(page, page.locator('.resume-card'));
     await expect.poll(() => held).toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     release();
     await expect(page.locator('video[src],video source')).toHaveCount(0);
     await expect(page.locator('.detail-hero')).toHaveCount(0);
@@ -787,6 +821,7 @@ test('TV VOD comfort lazy Ministra Next crosses seasons, resolves on demand and 
         await next.click();
         await expect.poll(() => links).toBe(1);
         await page.keyboard.press('Escape');
+        await expect(page.locator('.native-player.fullscreen')).toHaveCount(0);
         release();
         await expect(page.locator('video[src],video source')).toHaveCount(0);
         await expect(page.locator('.episode').last()).toBeFocused();
@@ -904,7 +939,7 @@ test('TV VOD comfort failed sequence lookup keeps playback and Retry finds the a
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(0.1);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     let fail = true;
     await page.route('**/xtream?**', (route) => {
         if (
@@ -1051,7 +1086,7 @@ test('TV VOD comfort remote arrows move along the episode rail, reach its option
     await expect
         .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
         .toBeGreaterThanOrEqual(8);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.episode').nth(1)).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(options).toHaveAttribute(
@@ -1064,7 +1099,7 @@ test('TV VOD comfort remote arrows move along the episode rail, reach its option
         .getByRole('button', { name: 'Start over', exact: true })
         .click();
     await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.episode').nth(1)).toBeFocused();
 });
 
@@ -1139,7 +1174,7 @@ for (const replay of [
                     )
             )
             .toBe(true);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(origin).toBeFocused();
         // The replayed episode is in progress again.
         await expect(origin).toContainText(/ min (left|watched)/);

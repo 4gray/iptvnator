@@ -136,6 +136,24 @@ describe('EpgWorkerService timeout and progress reporting', () => {
             );
         });
 
+        it('keeps the watchdog alive through migration without counting copied rows', async () => {
+            jest.useFakeTimers();
+            const service = new EpgWorkerService('[Test EPG]', 100);
+            const progress = jest.spyOn(service, 'sendProgressToRenderer');
+            const fetch = service.fetchEpgFromUrl(url);
+            const outcome = fetch.catch((e: Error) => e.message);
+            const worker = mockWorkerInstances[0];
+            worker.emit('message', { type: 'READY' });
+            progress.mockClear();
+            jest.advanceTimersByTime(60);
+            worker.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
+            jest.advanceTimersByTime(60);
+            expect(worker.terminate).not.toHaveBeenCalled();
+            expect(progress).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(60);
+            await expect(outcome).resolves.toContain('timed out');
+        });
+
         it('reschedules the timeout only when progress moves forward', async () => {
             jest.useFakeTimers();
 

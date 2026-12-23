@@ -47,7 +47,7 @@ export interface PlayerControlsCapabilities {
 
 // Canonical shape lives in @iptvnator/shared/interfaces so the Electron main
 // process validates IPC payloads against the identical contract.
-export type { PlayerPictureAdjustments, PlayerSubtitleStyle };
+export type { PlayerSubtitleStyle };
 
 export interface PlayerTrack {
     id: number;

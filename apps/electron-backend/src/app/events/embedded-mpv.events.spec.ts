@@ -24,6 +24,11 @@ jest.mock('../services/embedded-mpv-hls-redirect', () => ({
     resolveHlsRedirectForEmbeddedMpv: (playback: { streamUrl: string }) =>
         mockResolveHlsRedirect(playback),
 }));
+const mockAdaptUserAgent = jest.fn(async <T>(request: T) => request);
+jest.mock('./external-player-playback-request', () => ({
+    adaptExternalStreamUserAgent: (request: unknown) =>
+        mockAdaptUserAgent(request),
+}));
 const mockSessionOptions = {
     extraOptions: ['network-timeout=10', 'hwdec=no', 'sid=auto'],
     autoReconnect: false,
@@ -105,6 +110,61 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
                 streamUrl: 'https://redirect.example.com/channel',
                 title: 'Channel',
             }
+        );
+    });
+
+    it('plays and reconnects with the short MAG UA a stream server demands', async () => {
+        mockEmbeddedMpvService.loadPlayback.mockReset();
+        mockResolveHlsRedirect.mockClear();
+        const shortUa = 'MAG200 stbapp ver: 2 rev: 250';
+        mockAdaptUserAgent.mockImplementationOnce(async (request) => ({
+            ...(request as object),
+            userAgent: shortUa,
+            headers: { Cookie: 'mac=00:1A:79:00:00:01', 'User-Agent': shortUa },
+        }));
+        const handler = getIpcMainHandler(EMBEDDED_MPV_LOAD_PLAYBACK);
+
+        await handler({}, 'ua-session', {
+            streamUrl: 'http://stream.example.com/live/1',
+            title: 'Channel',
+            userAgent: 'Mozilla/5.0 (QtEmbedded; U; Linux; C) MAG250',
+            headers: {
+                Cookie: 'mac=00:1A:79:00:00:01',
+                'User-Agent': 'Mozilla/5.0 (QtEmbedded; U; Linux; C) MAG250',
+            },
+        });
+
+        const adapted = {
+            streamUrl: 'http://stream.example.com/live/1',
+            title: 'Channel',
+            userAgent: shortUa,
+            headers: { Cookie: 'mac=00:1A:79:00:00:01', 'User-Agent': shortUa },
+        };
+        expect(mockResolveHlsRedirect).toHaveBeenCalledWith(adapted);
+        expect(mockEmbeddedMpvService.loadPlayback).toHaveBeenCalledWith(
+            'ua-session',
+            adapted,
+            adapted
+        );
+    });
+
+    it('never probes a DRM stream for its User-Agent', async () => {
+        mockEmbeddedMpvService.loadPlayback.mockReset();
+        mockAdaptUserAgent.mockClear();
+        const playback = {
+            streamUrl: 'https://example.com/manifest.mpd',
+            title: 'DRM',
+            drm: { type: 'clearkey', keys: {} },
+        };
+        const handler = getIpcMainHandler(EMBEDDED_MPV_LOAD_PLAYBACK);
+
+        await handler({}, 'drm-session', playback);
+
+        expect(mockAdaptUserAgent).not.toHaveBeenCalled();
+        expect(mockEmbeddedMpvService.loadPlayback).toHaveBeenCalledWith(
+            'drm-session',
+            playback,
+            playback
         );
     });
 
@@ -418,8 +478,9 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
 
             await expect(handler({})).rejects.toThrow('addon failed to load');
             expect(consoleErrorSpy).toHaveBeenCalledWith(
+                '[Embedded MPV]',
                 expect.stringContaining(EMBEDDED_MPV_SUPPORT),
-                expect.any(Error)
+                expect.objectContaining({ message: 'addon failed to load' })
             );
         } finally {
             consoleErrorSpy.mockRestore();

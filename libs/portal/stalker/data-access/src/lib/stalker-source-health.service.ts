@@ -15,6 +15,7 @@ import {
     getStalkerPortalIdentityFromPlaylist,
 } from './stalker-session.service';
 import { StalkerAuthApi } from './stalker-auth.api';
+import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { parseStalkerDate } from './stalker-account-info.service';
 import {
     executeStalkerRequest,
@@ -25,12 +26,16 @@ import {
 export class StalkerSourceHealthService {
     private readonly data = inject(DataService);
     private readonly session = inject(StalkerSessionService);
+    private readonly portalRepair = inject(StalkerPortalRepairService);
 
     async check(
-        playlist: PlaylistMeta,
+        source: PlaylistMeta,
         probe: SourceProbeContext,
         signal?: AbortSignal
     ): Promise<SourceHealthResult> {
+        // Never starts a repair, but checks the mode a catalog repair proved:
+        // the inventory can still hold the pre-repair row.
+        const playlist = this.portalRepair.applyOverride(source);
         const dataService = withSourceProbe(this.data, probe, signal);
         let response: { js?: Record<string, unknown> };
         if (isFullStalkerPortalPlaylist(playlist)) {

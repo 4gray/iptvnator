@@ -507,14 +507,161 @@ adding one favorite; "row" is the same build with the kill switch):
 | 50,000 | 89.1 -> 33.0 ms | 168.6 -> 104.4 ms | 25.0 MB -> 4 KB |
 | 100,000 | 188.5 -> 70.0 ms | 377.1 -> 224.7 ms | 50.0 MB -> 4 KB |
 
-What remains scales with the playlist because every mutation is followed by
-`DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`, which parses the whole document in
-the worker; the write waits behind such a read. That read is the next
-bottleneck, not the write.
+What remained scaled with the playlist because the dashboard's favorites
+rail (`DashboardDataService`, alive once the dashboard has been opened)
+answered every mutation with three `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`
+reads, each parsing the whole document in the worker, the first of them
+queued ahead of the write. `M3uFavoriteLoadCoalescer`
+(`dashboard-m3u-favorite-loads.ts`) now shares one read between requests
+with the same fingerprint and delays a refresh of a list that is already
+shown by 150 ms, so the write goes first:
+
+| Channels | Write handler | Click to acknowledgement | Database calls per mutation |
+| --- | --- | --- | --- |
+| 1,000 | 2.2 -> 1.4 ms | 7.9 -> 7.0 ms | 8 -> 4 |
+| 10,000 | 8.0 -> 1.3 ms | 13.7 -> 7.2 ms | 8 -> 4 |
+| 50,000 | 33.0 -> 1.3 ms | 39.3 -> 7.8 ms | 8 -> 4 |
+| 100,000 | 70.0 -> 1.2 ms | 76.3 -> 8.1 ms | 8 -> 4 |
+
+The one remaining read still parses the document (about 70 ms for 100,000
+channels, in the worker, after the acknowledgement), and because of the
+delay it ends about 150 ms later than before for small playlists
+(`clickToDatabaseWorkEndMs` 13 -> 161 ms at 1,000 channels, 225 -> 231 ms
+at 100,000). `localStorage['dashboard:m3u-favorite-loads'] = 'off'` restores
+a read per request. Remove within two releases.
+
+Finding the favorite channels in the document text instead of parsing it
+was tried and dropped: one pass over the `"id":` and `"url":` keys of
+`playlist.items` with a fallback to the parse took 61 ms against 77 ms at
+100,000 channels and was slower than the parse at 10,000 (7.8 against
+6.4 ms). The larger cost left in this area is every other M3U metadata
+change (hidden groups, history removal, favorites edited outside the
+channel list, playlist settings): `PlaylistsService` read the whole
+document into the renderer and wrote it back (next section).
 
 `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` at Electron launch keeps new
 documents in the row and skips the move; documents already moved stay
 readable. Remove within two releases.
+
+## M3U document fields without the channels (Electron)
+
+A settings, favorites or history change of an M3U playlist used to read the
+whole document into the renderer, change one field and write all of it
+back. `PlaylistsService.openForMetaWrite` now asks the worker for the
+document without `playlist.items` (`DB_GET_M3U_DOCUMENT_META`), applies the
+same renderer logic as before (`mergePlaylistMeta`, `mutateFavoritePlaylist`,
+`mutatePlaylistHistory`) and saves the result with
+`DB_SAVE_M3U_DOCUMENT_META`, which updates the row's columns and the
+playlist's row in `playlist_document_meta`
+(`playlist-document-meta-table.ts`). It is used by `updatePlaylistMeta`,
+`transformPlaylistFavorites` and the history remove/clear/add fallback.
+
+- A `playlist_document_meta` row supersedes every field of the document in
+  `playlist_payloads` except the channels; `parseAppPlaylist(row, meta)`
+  merges them, and `selectPlaylistRows` and the standalone source reader
+  pass the row to it. Column-backed fields keep their existing precedence.
+- A write of the document itself (import, refresh, restore, a previous
+  release) makes it current again: triggers on `playlist_payloads` delete
+  the fields row, and a document found in the `playlists.payload` column is
+  read without it and clears it at the next startup move.
+- Both operations answer `null` for anything they do not cover (another
+  source type, a missing playlist, a document still in the row); the
+  service then uses the whole-document path, as it does on the self-hosted
+  server, in the PWA and while a favorites or history sync projection is
+  the authority (those resolve entries against the channels).
+- A playlist read this way has no `playlist.items`. `save` from
+  `openForMetaWrite` is the only way to persist it;
+  `persistPlaylistMutation` throws on a document whose `playlist` has no
+  channel list, so it cannot overwrite the stored channels.
+
+One change, read plus write in the worker with a structured clone in each
+direction (a local harness, 2026-12-10, Electron as Node, 10-core Mac):
+
+| Channels | Whole document | Without channels | Crossing IPC, each way | WAL growth |
+| --- | --- | --- | --- | --- |
+| 1,000 | 4.2 ms | 0.39 ms | 0.5 MB -> 460 B | 0.6 MB -> 58 KB |
+| 10,000 | 42.7 ms | 0.44 ms | 5.3 MB -> 462 B | 5.7 MB -> 58 KB |
+| 100,000 | 445.6 ms | 0.39 ms | 53.8 MB -> 463 B | 57.7 MB -> 58 KB |
+
+The first such change after a whole-document write parses the stored
+document once in the worker to derive the fields (69 ms for 100,000
+channels); nothing crosses IPC for it.
+
+`IPTVNATOR_DISABLE_COMPACT_M3U_METADATA=1` at Electron launch sends these
+changes through the whole-document path again; fields already saved stay in
+effect. Remove within two releases.
+
+## M3U channel search index (Electron)
+
+Global search used to parse the document of every M3U playlist whose text
+contained the term, on every search and every further page. It now reads a
+channel index next to the documents, which stay the source of truth.
+
+- `m3u_search_fts` (FTS5, trigram) holds one row per channel: name,
+  `tvg.name` and group title folded by `normalizeSearchMatchText`, and the
+  channel as search returns it (no `raw`). A playlist's rows are one
+  contiguous rowid range, recorded in `m3u_search_index` with a state
+  (`m3u-search-index-table.ts` in the shared database library).
+- `searchM3uChannels` (`m3u-search-index.operations.ts`) answers in one SQL
+  statement: channels of playlists with a ready index, plus every other
+  M3U playlist with its document when the document prefilter matches.
+  Those are scored from the document as before. Both go through
+  `scoreSearchTextMatch` and keep the first 5,000 matches in playlist
+  (name, id) and channel order, so ranking and paging are unchanged.
+- The index query can only return too much: a match needs every folded
+  token of the term inside one field, and the trigram query asks for the
+  tokens of three characters or more anywhere in the row. A term with
+  shorter tokens only uses LIKE on the same fields. Because the index is
+  folded, a term without accents now finds an accented name ("eclair" finds
+  "Éclair"), which the scorer always accepted but the document prefilter
+  (ASCII-only LIKE) did not let through. A playlist read from its document
+  still has that limit.
+- Triggers on `playlist_payloads` mark a playlist's range stale on every
+  insert, update of the document and delete, including by a release that
+  does not know the index. A document in the `playlists.payload` column is
+  never read from the index. Hidden groups come from
+  `playlist_document_meta` when present, otherwise from the copy taken at
+  build time.
+- The database worker builds in the background
+  (`workers/m3u-search-index-build.ts`, `M3uSearchIndexBuilder`): a
+  playlist document write or a search that met an unindexed playlist
+  signals it, and two seconds after the last signal it removes stale
+  ranges and indexes playlists in steps of 5,000 channels, answering
+  requests between steps. Deleting a playlist signals it too, so the
+  removed playlist's channels do not stay in the index. A playlist is `Building` from before its
+  document is read; a write in between flips it to stale and the build
+  starts over. Nothing runs at startup: after an update the first search
+  reads documents and starts the build.
+
+Measured with `journeys-search-large` (40 M3U playlists, 192,000 channels,
+next to the large Xtream catalogs; medians of five, 10-core Mac,
+2026-12-10), same build with and without the kill switch:
+
+| | Documents | Index |
+| --- | ---: | ---: |
+| `dbGlobalSearch` duration | 353 ms | 11 ms |
+| Last key to results settled (includes the 300 ms debounce) | 718 ms | 383 ms |
+
+In the worker alone, on 13 playlists with 300,000 channels (one search,
+first page; the second page costs the same):
+
+| Term | Documents | Index |
+| --- | ---: | ---: |
+| Common word | 511 ms | 16 ms |
+| Two words | 650 ms | 31 ms |
+| One channel | 241 ms | 0.8 ms |
+| No match | 176 ms | 0.1 ms |
+| Two characters | 545 ms | 48 ms |
+| Group title and a short number | 630 ms | 199 ms |
+
+Building those 300,000 channels took 1.8 s in 74 steps (median 27 ms,
+longest 85 ms: parsing the 100,000-channel document) and added 179 MB to a
+171 MB database. The last row is the remaining cost: a term whose only
+long token is in every row ("group") is scored row by row until 5,000
+match.
+
+`IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1` at Electron launch reads every
+playlist from its document and builds nothing. Remove within two releases.
 
 ## Playlist Refresh And Startup Auto-Update (Electron)
 
@@ -768,7 +915,6 @@ selectFavorites; // Favorite channel URLs
 selectAllPlaylistsMeta; // All playlists
 selectActivePlaylistId; // Selected playlist ID
 selectActivePlaylist; // Active playlist object
-selectPlaylistTitle; // Title with "Global favorites" fallback
 
 // EPG selectors
 selectIsEpgAvailable; // EPG data available flag
@@ -980,6 +1126,17 @@ Logo resolution is runtime-only and follows this rule:
 2. matched XMLTV `<channel><icon src="...">`
 3. generic `live_tv` fallback in the list item component
 
+With the EPG setting `preferEpgChannelLogos` on, 1 and 2 swap
+(`pickChannelLogo` in `@iptvnator/epg/data-access`), and the container asks
+for icons of every channel instead of only those without `tvg-logo`. The
+player timeline logo and the EPG guide dialog follow the same rule. The guide
+and Xtream live lists read icons through `EpgChannelLogoService`: it is
+handed the ids of the rows on screen, batches the unanswered ones into one
+metadata read per microtask, and caches answers (empty included) until the
+EPG sources change or an import completes. Guide rows read the late logo
+through the optional `EpgGuideSource.channelLogo`, so `channels()` keeps its
+identity and loaded programmes stay valid.
+
 EPG lookup keys use the same precedence in both program and icon paths:
 
 1. `tvg-id`
@@ -1015,11 +1172,14 @@ views**, chosen by the **`epgViewMode`** setting (`'timeline'` default, or
 Both are shared by all four live surfaces: the M3U video player, the unified live
 tab, and the Xtream and Stalker live-stream layouts (replacing the former
 vertical `app-epg-list` / `app-epg-view`). `EpgListViewComponent` mirrors
-`EpgTimelineComponent`'s input/output contract **1:1**, so each host swaps them
-with a plain `@if (epgViewMode() === 'list') { <app-epg-list-view … /> } @else {
-<app-epg-timeline … /> }` — identical bindings in both branches. Hosts read
-`epgViewMode` from `SettingsStore` (a signal), so flipping the setting swaps the
-panel live. The setting flows end-to-end (`Settings.epgViewMode` →
+`EpgTimelineComponent`'s input/output contract **1:1**, so hosts bind one
+`<app-live-epg-panel [viewMode]="epgPanel.viewMode()" … />`
+(`libs/ui/epg/src/lib/live-epg-panel/`) that renders whichever view is chosen
+with the same bindings and passes an `[epgToolbarAction]` child through. The
+panel's collapsed state, selected day and view mode come from
+`createLiveEpgPanelState()` (`libs/portal/shared/ui/src/lib/live-epg-panel/`),
+which reads `epgViewMode` from `SettingsStore` (a signal), so flipping the
+setting swaps the panel live. The setting flows end-to-end (`Settings.epgViewMode` →
 `DEFAULT_SETTINGS` → `SettingsStore`/`StorageMap` → the segmented control in
 `settings-epg-section`) and needs no backend change. The control and the
 offset below are the EPG page's display rows: they render wherever a guide
@@ -1189,10 +1349,26 @@ action is reachable whichever view the setting selects.
   midnight still keeps the ribbon on "today" while it airs, matching the sidebar
   (which matches by "airing now"); a start-date-only check used to drop to
   `empty-day` after midnight even though the programme was on air.
+- **One lane per channel.** `buildTimelineBlocks` reduces the listing to a
+  single lane before anything is positioned (`resolveTimelineLane`,
+  `epg-timeline-lane.util.ts`), for the ribbon, the multi-channel guide and the
+  fullscreen panel alike. Providers sometimes merge a second schedule into one
+  channel (a regional variant, or the same feed shifted by minutes); drawn by
+  time, those cards sat on top of each other at every zoom. The lane keeps the
+  non-overlapping set that covers the most air time (weighted interval
+  scheduling; ties go to programmes that follow each other without a gap and
+  carry more metadata). An overrun of up to five minutes (and never more than half
+  of the programme) is not a conflict: the earlier programme is shortened to
+  the next start. A schedule without overlaps
+  passes through untouched.
 - **Short-programme strategy.** In a proportional ribbon a 5-minute programme
   would be an unreadable sliver, so `buildTimelineRenderItems`
   (`epg-timeline.utils.ts`) applies a layered fix: (A) a **minimum block width**
-  (`TIMELINE_MIN_BLOCK_WIDTH_PX`); (B) width-adaptive **content tiers** —
+  (`TIMELINE_MIN_BLOCK_WIDTH_PX`), taken from free air or from at most a fifth
+  of the next block's width (that block's left edge moves, its end stays on the
+  axis), never drawn over a neighbour; a short block with no room shrinks to a
+  12px marker, and to a 2px sliver once it is itself a minimum width behind its
+  time, so a long run of shorts cannot keep delaying what follows; (B) width-adaptive **content tiers** —
   `wide` (title + time, 3-line clamp) → `med` (one-line ellipsis) → `narrow`
   (**vertical title**, no time) → `micro` (just a marker); (C) a **hover/focus
   popover** revealing the full title + time + description for any non-`wide`
@@ -1375,6 +1551,9 @@ These URLs are playlist-scoped by default:
   (`EpgQueryService.isAiringAt`) at the same precision as the schedule. The
   returned timestamps are UTC, including for previously stored zone-less rows.
   The query filters on widened raw bounds before normalizing cached timestamps.
+  For unscoped reads in the separate guide, the time-index query ranks
+  matching slots by start and title per channel. For the same slot it takes
+  the row with the latest end, then source URL and row ID to break ties.
   After the scoped + legacy
   candidate queries, any candidate that resolved by id/display-name but still has
   no in-scope current programme is retried once **unscoped** (all sources),
@@ -1744,21 +1923,21 @@ chronological order regardless of the offset in the stored time.
   alone are not enough.
 - M3U catch-up support is resolved in `@iptvnator/shared/m3u-utils` from channel metadata and
   the archived program start time.
-- Supported replay precedence:
-    1. `catchup.source` if it is an HTTP(S) URL. IPTVNator rewrites or appends
-       standard `utc` and `lutc` query params on that URL.
-    2. Legacy same-stream shift playback when `catchup.type === 'shift'`. In
-       that case IPTVNator rewrites or appends `utc` and `lutc` on `channel.url`.
-    3. Legacy same-stream shift fallback when no explicit catch-up mode is
-       declared, archive-day metadata exists (`tvg.rec`, `timeshift`, or
-       `catchup.days`), and `channel.url` itself is an HTTP(S) stream URL. This
-       covers providers that only advertise archive retention such as
-       `tvg-rec="7"` but still expect standard `utc` and `lutc` query params on
-       the live URL.
-- `tvg.rec`, `timeshift`, and `catchup.days` still define the archive window
-  shown in the EPG, but replay remains unavailable when the provider declares a
-  different explicit catch-up scheme that IPTVNator does not understand or when
-  the stream URL itself is not an HTTP(S) replay target.
+- Both full and streaming imports apply `#EXTM3U` defaults to each channel.
+  Channel settings take precedence. The parser omits `catchup-type` (an alias
+  of `catchup`) and `catchup-enable`, so import reads them from the retained
+  `#EXTINF` line. A channel switching to `shift` skips an inherited `append`
+  template. `catchup="none"` or `catchup-enable="0"` disables replay.
+- The first nonblank `catchup-days`, `timeshift` or `tvg-rec` sets the archive
+  window. An explicit zero disables replay even with a source. An omitted
+  window allows a full HTTP(S) `catchup-source` or an `append` suffix on an
+  HTTP(S) stream. The EPG treats zero days as unbounded only when the channel
+  separately reports replay support.
+- Sources support Kodi placeholders and TiviMate-style start and end times
+  such as `${(b)yyyyMMddHHmmss|UTC}` and `${(e)yyyyMMddHHmmss|UTC}`. An end
+  or duration requires a programme stop. Sources without recognised templates
+  use `utc` and `lutc`. Without a source, shift (including the implicit
+  same-stream fallback) and Flussonic require positive archive days.
 - Active replay is stored separately from the selected channel in
   `playlistState.activePlaybackUrl`. Inline and external players use
   `activePlaybackUrl ?? activeChannel.url`, and returning to live playback
@@ -1818,9 +1997,8 @@ in the main process (manual mappings first, then the metadata lookup shared
 with the sidebar) and return programmes keyed by the requested key. Queries
 are unscoped, like the timeline.
 
-Row ids are not channel ids: `createChannel` falls back to the stream URL for
-an entry without an explicit id, so one stream listed in two groups yields two
-channels sharing an id. The adapter therefore builds SCOPE-LOCAL row ids by
+Two groups can list the same stream with the same channel id.
+The adapter builds a unique row id within each scope by
 prefixing every row with its position in the scope (`<index>:<channel id>`) —
 the guide keys its programme, coverage and selection maps by row id, so
 without that both copies lit up as playing and activating either one played
@@ -1872,13 +2050,13 @@ keyboard — and the `G` key additionally ignores a press raised inside a
 `.cdk-overlay-pane`, `[role="menu"]` or `[role="dialog"]`, the same surfaces
 the PageUp/PageDown zapping yields to. Inside the guide: single click on a row or an
 "on now" card switches the channel and keeps the guide open, double-click or
-Enter switches and closes, other cards open the programme dialog; ↑/↓ ←/→
+Enter (or Space on a card) switches and closes, other cards open the programme dialog; ↑/↓ ←/→
 navigate, I details, N now, PgUp/PgDn day, Esc close — the keyboard controller
 ignores keys on any element matching its interactive-target selector
 (inputs, buttons, menu/option items, links, editable content) unless that
 element carries `data-epg-guide-grid`, which the guide's own channel cells and
-programme cards set so their `role="button"` does not shadow the grid's own
-keys; a real control nested inside one (the catch-up button) still wins.
+programme card buttons set so that being a button does not shadow the grid's own
+keys; the catch-up button beside a card does not carry it and keeps its keys.
 Density (`epg-guide:density`, comfortable 60 px / compact 44 px), zoom
 (`epg-guide:zoom`, 120–480 px per hour, default 240) and the "Only with EPG"
 toggle (`epg-guide:only-with-epg`) persist in localStorage; coverage is loaded
@@ -1978,7 +2156,7 @@ does not change the saved player preference. Clear DASH needs this routing too.
   engine: lazy `import('shaka-player')` on first use (the module is a separate
   lazy chunk, ~223 kB estimated transfer), `drm.clearKeys` configuration, and
   an operation queue + generation guard against channel-switch races. The DOM-free Shaka
-  `5.2.19` public-error boundary lives in `libs/playback/util`; it version-locks
+  `5.3.8` public-error boundary lives in `libs/playback/util`; it version-locks
   its allowlisted
   severity/category/code values, emits only structured sanitized
   `PlaybackDiagnosticSource.Shaka` evidence, ignores recoverable error events,
@@ -2222,19 +2400,85 @@ Routes live in `libs/playlist/m3u/feature-player/src/lib/m3u-workspace.routes.ts
 
 ### XMLTV source lifecycle
 
-The parser worker stages incoming channel and programme batches in
-connection-private, file-backed SQLite temporary tables. It publishes the new
-guide only after the stream and XML parser finish successfully with at least one
-channel. Source replacement, channel provenance/freshness, programmes and FTS
-updates commit in one immediate SQLite transaction. It acquires the writer
-lock after staging and before reading the live cache, so it can wait for
-another writer without using a stale WAL snapshot. An insert failure rolls
-back the entire replacement. A truncated stream, invalid XML, empty feed or
-worker terminated before publication leaves the previous guide available.
-Temporary rows disappear
-when the worker connection closes. Downloads do not hold the live database write lock, and the
-final commit reads bounded batches instead of loading the whole feed into JS
-memory. The existing source isolation and seven-day archive policy still apply.
+On desktop the first XMLTV import moves the guide into a
+[profile-local SQLite file](../../libs/shared/database/README.md#desktop-xmltv-cache).
+The parser worker keeps channels and programmes in file-backed temporary
+tables until the complete stream passes validation and supplies at least one
+channel. A full parser batch of 1,000 listings takes four bound inserts
+into the temporary table. The final partial group uses the same upsert
+one row at a time. Invalid times are filtered and repeated keys keep
+the last payload and the last nonempty end. The worker memoizes at most
+4,096 short timestamps per import and uses the shared date parser for every
+cache miss.
+Each new cache key is copied so a short attribute cannot retain its input
+chunk. The worker limits the V8 young generation to 16 MiB for the transient
+XML objects. This is independent of SQLite's file-backed staging tables.
+
+After SAX confirms a complete `</programme>` directly inside `<tv>`, the
+worker can read consecutive simple XML 1.0 listings from the same chunk.
+The match must start at the current cursor and cover the entire listing.
+Entities, other field layouts, split records and XML 1.1 stay with SAX.
+Both paths use the same validation, batch and progress rules. Compact dates
+with numeric offsets can use native ISO parsing through day 28. The strict
+parser checks month ends to prevent rollover of invalid dates.
+
+For an empty dedicated guide and at least 10,000 staged programmes the
+worker builds the existing secondary programme indexes after insertion,
+inside the same transaction. The unique programme key stays in force.
+
+Before publication the worker orders the deduplicated intervals by channel
+and start using the staging key. A file-backed snapshot contains only these
+two fields and the end time. The worker merges touching and overlapping
+intervals in pages of 1,000, preserving gaps and checking cancellation
+between pages. Start-only listings do not extend coverage. The snapshot
+is dropped before acquiring the guide write lock.
+
+During publication SQLite streams each source in staging sequence order
+through one `INSERT … SELECT`. A connection-local, direct-only SQL function
+checks cancellation after every 1,000 staged rows. Progress
+still advances every 10,000 rows even if the entire source is unchanged.
+Triggers on `epg_programs` can make SQLite buffer the input before writing.
+With such triggers the worker keeps separate statements of up to 1,000 rows
+and checks cancellation between them.
+
+The cache writer reads the profile's archive settings through a temporary
+catalogue attachment. It detaches the catalogue before publication. Both
+archive retention and metadata restoration seek each successive channel
+using the source and channel prefix of `idx_epg_programs_source_time_range`.
+Older databases without this index fall back to `SELECT DISTINCT`.
+
+On a source-aware cache the worker records expired, overlapping, unchanged
+and rescheduled listings in one file-backed temporary table keyed by action,
+staging sequence and cached ID. A zero sequence denotes a missing incoming
+row. When no matching programme changes its end, the upsert omits `stop`
+from the update clause so payload edits leave the three end-time indexes
+alone. If up to 10,000 rows change their end and other rows also need
+writing, the worker updates those rows and their metadata first by cached
+ID. The ordered insert still visits those keys to preserve AUTOINCREMENT
+behavior. Its payload guard skips the second update. Larger groups and
+changes consisting entirely of reschedules use the full upsert.
+New rows always include their end. Legacy timestamp spellings,
+ambiguous ends, an old index or an intervening cache commit select the full
+reconciliation path, including updates to `stop`. If every
+staged programme matches, the worker skips the programme upserts only
+after rechecking `main.data_version` under the write lock. Channel refresh,
+expiry, overlap removal, cancellation checks and progress still run.
+Metadata, aliases, freshness, archive changes and programmes commit in one
+IMMEDIATE transaction on the guide file. Parse failures, cancellation and
+failed writes leave the previous guide visible. Closing the connection
+discards all temporary rows.
+
+An HTTP 200 with a bounded strong ETag records the tag, the digest of the
+final URL, programme counts and the archive cutoff in the publication
+transaction. Conditional GETs still validate every hop. Only a hop with
+the same URL receives `If-None-Match`. A matching 304 updates freshness
+without parsing XML or touching programmes. A different archive boundary
+or overlapping channel ownership requires a full response for archive
+expiry and last-writer reconciliation. A failed or cancelled publication
+retains the previous tag. Clearing a source also clears its tag.
+Source reconciliation uses indexed seeks to enumerate programme owners
+without scanning each listing on the main thread.
+
 Every XMLTV `<display-name>` is stored as a source-scoped channel alias in
 `epg_channel_names`; `epg_channels.display_name` remains the primary name. The
 alias table is created by the normal additive database initialization, and each
@@ -2246,13 +2490,13 @@ UTF-8 decoding retains partial code points across decoded stream chunks. Progres
 counts describe staged rows, not visible rows; success is sent only after commit
 and connection close. An empty feed remains an error. Channel-only feeds keep
 the existing replacement semantics.
-memory. Before publication the worker builds per-channel coverage in file-backed
+Before publication the worker builds per-channel coverage in file-backed
 temporary tables by merging only overlapping or adjacent incoming programmes.
 Uncovered listings remain available, including listings from channels omitted
 by the refresh and feeds with channels but no programmes. An omitted channel's
 snapshot retains its last known name for that source until its cached listings
-expire. It carries no freshness timestamp. The seven-day archive expiry uses
-the cached start in UTC and prunes rows with unparseable starts for the
+expire. It carries no freshness timestamp. Archive expiry uses the source retention window
+(seven days by default) and the cached start in UTC and prunes rows with unparseable starts for the
 refreshed source. Listings are replaced only when they overlap the incoming
 coverage for the same source and channel. Listings present under the same
 deduplication key use the existing metadata upsert, which skips unchanged rows.
@@ -2304,12 +2548,10 @@ raw programme count, while saving and completion report the deduplicated
 staged count. Success is sent only after commit and
 connection close. A feed with no channels remains an error.
 
-Temporary storage grows with the serialized feed (in addition to live database
-and WAL space); its SQLite page cache is capped at 2 MiB, not its disk usage.
-The final publication holds the writer transaction for the complete replacement,
-so other writers can wait up to their busy timeout or fail and retry. The
-database worker waits 60 s, the main process 5 s (see the SQLite concurrency
-rules in `sqlite-db-worker.md`). `epg_programs` has no full-text index:
+Temporary storage grows with the staged data in addition to cache and WAL
+space. The temporary page cache is capped at 2 MiB. During publication
+other guide writers wait, while catalogue writes and guide reads continue.
+`epg_programs` has no full-text index:
 programme search matches substrings with LIKE, and the `epg_programs_fts`
 table earlier releases maintained through triggers was never read, so
 startup drops it. WAL readers

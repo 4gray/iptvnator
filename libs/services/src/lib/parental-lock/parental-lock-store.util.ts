@@ -7,6 +7,7 @@ import {
     ParentalLockStore,
     ParentalLockXtreamCategoryType,
 } from '@iptvnator/shared/interfaces';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * A full replacement list, or an edit of the CURRENT list. The edit form is
@@ -112,7 +113,7 @@ export function lockRemovalGate(
         if (!removes || mayRemove()) {
             return true;
         }
-        console.warn('A parental lock edit was refused: the app is locked.');
+        logger.warn('A parental lock edit was refused: the app is locked.');
         return false;
     };
 }

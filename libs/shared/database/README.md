@@ -5,11 +5,8 @@ Shared database library for IPTVnator providing Drizzle ORM schema and connectio
 ## Usage
 
 ```typescript
-// Full access (electron-backend)
+// Connection
 import { getDatabase, initDatabase } from '@iptvnator/shared/database';
-
-// Read-only access (agent-backend)
-import { getReadOnlyDatabase } from '@iptvnator/shared/database';
 
 // Schema and types
 import { content, categories, playlists, type Content } from '@iptvnator/shared/database';
@@ -22,9 +19,10 @@ import { content, categories, playlists, type Content } from '@iptvnator/shared/
 - **Types**: `Playlist`, `Category`, `Content`, `RecentlyViewed`, `Favorite` (and `New*` variants)
 
 ### Connection (`connection.ts`)
-- `getDatabase(options?)` - Full read-write access
-- `getReadOnlyDatabase()` - Read-only access for agent queries
-- `initDatabase(options?)` - Initialize with custom options
+- `getDatabase(options?)` and `initDatabase(options?)` share one connection.
+  The first call opens it for reading and writing by default. Pass
+  `{ readonly: true }` on that first call for read-only access. Later calls
+  reuse the existing connection and cannot change its access mode.
 - A failed initialization does not stick: the attempt closes any handle it
   opened and is forgotten, so every caller of that attempt sees its rejection
   and the next `getDatabase()`/`initDatabase()` call opens the file again.
@@ -100,7 +98,48 @@ Electron selects a separate database when connected to a source server:
 The main process chooses this profile before opening a database or starting
 its worker. Disconnecting returns to the retained standalone database.
 
+## Desktop XMLTV cache
+
+The Electron parser worker moves the four guide tables to `epg-<id>.db`
+beside the selected profile's `iptvnator.db`. The main database retains
+manual bindings, playlists, history, favorites and settings. Its normal
+startup migrations still run first, including the legacy source backfill.
+A profile without a published cache continues to read its existing guide.
+
+`epg-cache-migration.ts` reserves a random file ID in `app_state` under
+`epg-cache:pending:v1`. A deferred transaction writes only to the new file,
+copying the guide rows, programme IDs, channel ownership and alias metadata
+before building indexes. The file also owns `epg_http_cache` for HTTP
+validators. A fresh file uses its rollback journal with FULL synchronization
+during the initial bulk copy to avoid writing the new archive twice. The
+version marker commits with the data. The worker verifies WAL mode on the
+guide file before switching the key to `epg-cache:v1` and clearing all four
+old tables in one catalogue transaction. The original remains authoritative
+until commit. Other catalogue writers may briefly wait during this handoff.
+The bulk copy uses an 8 MiB page cache to limit index sorting memory.
+The private catalogue connection keeps memory mapping off during cleanup
+because truncation visits the old archive's pages in a single pass.
+
+An incomplete legacy source backfill keeps the catalogue authoritative
+until startup retries it successfully. A failed copy rolls back. A failed
+switch can reuse the completed copy on retry. The worker reports progress
+while copying programmes in ID order and building indexes. A clear of one
+source or the whole guide discards an unpublished file before editing the
+catalogue, so cleanup does not require space for a second archive. The first move still needs room for the guide, its indexes,
+temporary sorting files and journals alongside the existing catalogue.
+Freed catalogue pages are reusable and can be reclaimed through Compact.
+
+Keep both database files together when moving a closed desktop profile.
+Playlist backups continue to omit guide data. If the cache file is missing,
+the next import recreates it. The programme reader uses a separate read-only
+connection with the catalogue attached for bindings and access checks. The
+writable catalogue connection never attaches the guide.
+
 ## Upgrade Compatibility And Migrations
+
+Xtream Date added sorting uses a nullable `content.catalog_added` timestamp
+in milliseconds. Existing rows keep `content.added` for date ordering until the
+next catalog refresh. Newly imported undated rows store zero in `catalog_added`.
 
 Xtream startup refresh records the latest server order in nullable
 `categories.provider_order` so retained categories can keep their SQLite IDs.
@@ -204,6 +243,24 @@ table for every runtime. `reconcilePlaylistPayloadTable()` is not part of
 `runMigrations()`: the Electron main process calls it after `initDatabase()`,
 and the self-hosted server never does, so its documents stay in
 `playlists.payload`, as do Xtream and Stalker documents everywhere.
+
+`playlist_document_meta` holds an M3U document's fields without its
+channels, written by settings, favorites and history changes
+(`playlist-document-meta-table.ts`). Where a row exists it supersedes the
+fields of the document in `playlist_payloads`; `parseAppPlaylist` takes it
+as its second argument. Triggers on `playlist_payloads` delete the row
+whenever the document itself is written, so a release that does not know
+the table cannot leave stale fields behind. Both are created by
+`CREATE_TABLE_STATEMENTS`; there is nothing to migrate, an existing profile
+simply has no rows.
+
+`m3u_search_index` and the FTS5 table `m3u_search_fts`
+(`m3u-search-index-table.ts`) are the channel index of global search over
+M3U playlists, derived from the documents in `playlist_payloads` by the
+Electron database worker. Triggers on `playlist_payloads` mark a
+playlist's rows stale whenever its document is written or removed. The
+tables are created empty by `CREATE_TABLE_STATEMENTS`; other runtimes never
+fill or read them.
 
 - The move copies each M3U row's `payload` into the table and sets the column
   to NULL in one transaction. It probes first, so later starts pay one read.

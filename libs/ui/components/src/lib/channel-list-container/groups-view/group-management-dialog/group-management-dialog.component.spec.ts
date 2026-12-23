@@ -9,7 +9,7 @@ import {
 } from './group-management-dialog.component';
 
 describe('GroupManagementDialogComponent', () => {
-    const dialogRef = { close: jest.fn() };
+    const dialogRef = { close: vi.fn() };
     const parentalLock = { active: signal(false) };
 
     async function create(
@@ -37,7 +37,7 @@ describe('GroupManagementDialogComponent', () => {
     ];
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         parentalLock.active.set(false);
     });
 
@@ -84,5 +84,36 @@ describe('GroupManagementDialogComponent', () => {
         fixture.detectChanges();
 
         expect(dialogRef.close).toHaveBeenCalledWith(undefined);
+    });
+
+    it('returns hidden and locked group keys on save', async () => {
+        const fixture = await create({
+            groups,
+            hiddenGroupTitles: ['News'],
+            lockedGroupTitles: [],
+        });
+        const dialog = fixture.componentInstance;
+        dialog.categories.update((rows) =>
+            rows.map((row) =>
+                row.id === 'Adult' ? { ...row, lockedDraft: true } : row
+            )
+        );
+
+        dialog.save();
+
+        expect(dialogRef.close).toHaveBeenCalledWith({
+            hiddenGroupTitles: ['News'],
+            lockedGroupTitles: ['Adult'],
+        });
+    });
+
+    it('leaves the lock list out of the result without lock toggles', async () => {
+        const fixture = await create({ groups, hiddenGroupTitles: [] });
+
+        fixture.componentInstance.save();
+
+        expect(dialogRef.close).toHaveBeenCalledWith({
+            hiddenGroupTitles: [],
+        });
     });
 });

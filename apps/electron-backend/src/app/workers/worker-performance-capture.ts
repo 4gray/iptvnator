@@ -28,14 +28,11 @@ export {
 } from './worker-performance-capture.model';
 export type {
     WorkerEventLoopDelayHistogram,
-    WorkerEventLoopDelayMetrics,
     WorkerPerformanceCapture,
     WorkerPerformanceCaptureOptions,
     WorkerPerformanceCaptureResult,
     WorkerPerformanceCaptureRuntime,
     WorkerPerformanceExecutionResult,
-    WorkerPerformanceInvalidReason,
-    WorkerPerformanceUnavailableReason,
 } from './worker-performance-capture.model';
 
 export function startWorkerPerformanceCapture(

@@ -38,8 +38,8 @@ export interface StalkerPortalItem {
     /** Radio marker returned by some Stalker portals for radio station lists. */
     radio?: boolean | number | string;
     is_series?: boolean | number | string;
-    /** Embedded VOD-series episode numbers preserved for VOD favorites. */
-    series?: unknown[];
+    /** Embedded episode numbers, or a scalar series marker on some panels. */
+    series?: unknown;
     added_at?: string | number;
     cmd?: string;
 }

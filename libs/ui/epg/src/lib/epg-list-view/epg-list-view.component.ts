@@ -31,6 +31,7 @@ import { EpgItemDialogAction } from '../epg-item-description/epg-item-descriptio
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { epgDialogActionFor } from '../epg-timeline/epg-archive.util';
+import { EPG_SCHEDULE_ONLY_NOTICE_KEY } from '../epg-timeline/epg-schedule-notice.component';
 import {
     EpgTimelineSummary,
     summaryHasTimeRange,
@@ -83,6 +84,8 @@ export class EpgListViewComponent {
      * "Programme guide", for hosts that pass no label (M3U, unified tab). */
     readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    /** Text of the notice shown when archive playback is unavailable. */
+    readonly archiveNoticeKey = input(EPG_SCHEDULE_ONLY_NOTICE_KEY);
     /** Source/channel identity captured by programme details, independent of playback. */
     readonly archiveDownloadAvailable = input(false);
     readonly archiveContextKey = input<string | null>(null);

@@ -1,4 +1,7 @@
 import type Database from 'better-sqlite3';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DB');
 
 /**
  * The title FTS index (`content_title_fts`) and its upgrades.
@@ -267,7 +270,7 @@ export function prepareContentTitleFts(
         })();
         return 'deferred';
     } catch (error) {
-        console.warn(
+        logger.warn(
             `Content title FTS upgrade failed (continuing): ${errorMessage(error)}`
         );
         return 'failed';

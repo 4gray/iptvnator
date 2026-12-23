@@ -4,7 +4,7 @@ type ElectronProcessWindow = Window & {
     };
 };
 
-export interface ElectronRemoteProcess {
+interface ElectronRemoteProcess {
     argv: string[];
     platform:
         | 'aix'

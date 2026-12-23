@@ -1259,6 +1259,24 @@ describe('EpgService', () => {
         );
     });
 
+    it('answers an empty map, not a map of nulls, when the metadata read fails', async () => {
+        settingsStore.getSettings.mockReturnValue({
+            epgUrl: ['https://global.example.com/guide.xml'],
+            trustedPrivateNetworkEpgUrls: [],
+            trustedInsecureTlsHosts: [],
+        });
+        epgBridge.supportsChannelMetadata = true;
+        epgBridge.getChannelMetadata = jest.fn().mockResolvedValue({});
+
+        const result = await firstValueFrom(
+            service.getChannelMetadataForChannels(['guide-news'], {
+                sourceUrls: ['https://playlist.example.com/guide.xml'],
+            })
+        );
+
+        expect(result.size).toBe(0);
+    });
+
     it('emits epgDataRefreshed$ when refreshEpgData invalidates cached EPG data', () => {
         let notifications = 0;
         const sub = service.epgDataRefreshed$.subscribe(() => {

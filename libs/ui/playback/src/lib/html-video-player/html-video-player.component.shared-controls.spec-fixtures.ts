@@ -18,7 +18,7 @@ type HlsListener = (event: string, data: unknown) => void;
 export type SharedControlsFixture =
     ComponentFixture<HtmlVideoPlayerComponentInstance>;
 
-export interface ControlsSource {
+interface ControlsSource {
     kind: 'native' | 'mpegts' | 'hls' | 'shaka';
 }
 
@@ -55,7 +55,7 @@ export class MockHls {
         SUBTITLE_TRACK_SWITCH: 'subtitleTrackSwitch',
         MANIFEST_LOADING: 'manifestLoading',
     };
-    static readonly isSupported = jest.fn(() => true);
+    static readonly isSupported = vi.fn(() => true);
 
     readonly audioTracks = [{ name: 'English' }, { name: 'Deutsch' }];
     readonly subtitleTracks = [{ name: 'English CC' }];
@@ -64,22 +64,22 @@ export class MockHls {
     subtitleDisplay = true;
     private readonly listeners = new Map<string, Set<HlsListener>>();
 
-    readonly on = jest.fn((event: string, listener: HlsListener) => {
+    readonly on = vi.fn((event: string, listener: HlsListener) => {
         lifecycle.push(`on:${event}`);
         const listeners = this.listeners.get(event) ?? new Set<HlsListener>();
         listeners.add(listener);
         this.listeners.set(event, listeners);
     });
-    readonly off = jest.fn((event: string, listener: HlsListener) => {
+    readonly off = vi.fn((event: string, listener: HlsListener) => {
         lifecycle.push(`off:${event}`);
         this.listeners.get(event)?.delete(listener);
     });
-    readonly attachMedia = jest.fn(() => lifecycle.push('hls:attachMedia'));
-    readonly loadSource = jest.fn(() => {
+    readonly attachMedia = vi.fn(() => lifecycle.push('hls:attachMedia'));
+    readonly loadSource = vi.fn(() => {
         lifecycle.push('hls:loadSource');
         this.emit(MockHls.Events.MANIFEST_LOADING);
     });
-    readonly destroy = jest.fn(() => lifecycle.push('hls:destroy'));
+    readonly destroy = vi.fn(() => lifecycle.push('hls:destroy'));
 
     constructor() {
         hlsInstances.push(this);
@@ -97,10 +97,10 @@ export class MockMpegTsPlayer {
         string,
         Set<(...args: unknown[]) => void>
     >();
-    readonly attachMediaElement = jest.fn(() =>
+    readonly attachMediaElement = vi.fn(() =>
         lifecycle.push('mpegts:attachMedia')
     );
-    readonly on = jest.fn(
+    readonly on = vi.fn(
         (event: string, listener: (...args: unknown[]) => void) => {
             const listeners =
                 this.listeners.get(event) ??
@@ -109,11 +109,11 @@ export class MockMpegTsPlayer {
             this.listeners.set(event, listeners);
         }
     );
-    readonly load = jest.fn(() => lifecycle.push('mpegts:load'));
-    readonly pause = jest.fn();
-    readonly unload = jest.fn();
-    readonly detachMediaElement = jest.fn();
-    readonly destroy = jest.fn();
+    readonly load = vi.fn(() => lifecycle.push('mpegts:load'));
+    readonly pause = vi.fn();
+    readonly unload = vi.fn();
+    readonly detachMediaElement = vi.fn();
+    readonly destroy = vi.fn();
 
     constructor() {
         mpegTsInstances.push(this);
@@ -126,19 +126,19 @@ export class MockMpegTsPlayer {
     }
 }
 
-export const mpegTsCreatePlayer = jest.fn(() => new MockMpegTsPlayer());
-export const mpegTsIsSupported = jest.fn(() => false);
+export const mpegTsCreatePlayer = vi.fn(() => new MockMpegTsPlayer());
+export const mpegTsIsSupported = vi.fn(() => false);
 
 const actualHlsModule =
-    jest.requireActual<typeof import('hls.js')>('hls.js');
+    await vi.importActual<typeof import('hls.js')>('hls.js');
 
-jest.unstable_mockModule('hls.js', () => ({
+vi.doMock('hls.js', () => ({
     ...actualHlsModule,
     default: MockHls,
     ErrorDetails: actualHlsModule.ErrorDetails,
     ErrorTypes: actualHlsModule.ErrorTypes,
 }));
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
         createPlayer: mpegTsCreatePlayer,
@@ -169,10 +169,10 @@ export async function configureSharedControlsTests(
         .mockImplementation(() => new MockMpegTsPlayer());
     Object.defineProperty(window, 'electron', {
         configurable: true,
-        value: { setUserAgent: jest.fn().mockResolvedValue(true) },
+        value: { setUserAgent: vi.fn().mockResolvedValue(true) },
     });
-    jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
         () => undefined
     );
 
@@ -182,7 +182,7 @@ export async function configureSharedControlsTests(
             {
                 provide: DataService,
                 useValue: {
-                    sendIpcEvent: jest.fn().mockResolvedValue(undefined),
+                    sendIpcEvent: vi.fn().mockResolvedValue(undefined),
                 },
             },
             { provide: WEB_PLAYER_SHARED_CONTROLS, useValue: true },
@@ -197,7 +197,7 @@ export function cleanupSharedControlsTests(
         fixture.destroy();
     }
     delete (window as unknown as { electron?: unknown }).electron;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 }
 
 export function renderSharedControls(
@@ -249,7 +249,7 @@ export function observeBridgeSourceBinding(
         throw new Error('Expected initialized HTML player controls bridge');
     }
     const setSource = bridge.setSource.bind(bridge);
-    return jest.spyOn(bridge, 'setSource').mockImplementation((source) => {
+    return vi.spyOn(bridge, 'setSource').mockImplementation((source) => {
         lifecycle.push(`bridge:${source.kind}`);
         setSource(source);
     });

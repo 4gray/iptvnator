@@ -1,3 +1,4 @@
+import { signalM3uSearchIndexWork } from './m3u-search-index-signal';
 import { reconcileCompletedFavoriteCatalog } from './favorite-catalog';
 import {
     beginHistoryRecovery,
@@ -228,7 +229,30 @@ export async function upsertAppPlaylists(
 
 export async function getAppPlaylists(db: AppDatabase) {
     const rows = await selectPlaylistRows(db);
-    return rows.map((row) => parseAppPlaylist(row));
+    return rows.map((row) => parseAppPlaylist(row, row.documentMeta));
+}
+
+/**
+ * The Stalker connection fields that live in the payload: without them a
+ * `portal.php` portal that needs a token reads as token-free (URL fallback),
+ * and source health probes it without authentication.
+ */
+function parseStalkerConnectionMeta(
+    value: string | null
+): Record<string, string | boolean> {
+    const stored = parseJsonValue<Record<string, unknown> | null>(value, null);
+    if (!stored) return {};
+    const meta: Record<string, string | boolean> = {};
+    // json_type() reports the stored JSON boolean as 'true' or 'false'.
+    if (stored['isFullStalkerPortal'] === 'true')
+        meta['isFullStalkerPortal'] = true;
+    if (stored['isFullStalkerPortal'] === 'false')
+        meta['isFullStalkerPortal'] = false;
+    for (const [key, field] of Object.entries(stored)) {
+        if (key !== 'isFullStalkerPortal' && typeof field === 'string')
+            meta[key] = field;
+    }
+    return meta;
 }
 
 export async function getAppPlaylistMetas(db: AppDatabase) {
@@ -265,6 +289,9 @@ export async function getAppPlaylistMetas(db: AppDatabase) {
             hiddenStalkerCategories: sql<
                 string | null
             >`CASE WHEN ${schema.playlists.type} = 'stalker' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN CASE WHEN json_type(${schema.playlists.payload}, '$.hiddenStalkerCategories') = 'object' THEN json_extract(${schema.playlists.payload}, '$.hiddenStalkerCategories') END END END`,
+            stalkerConnection: sql<
+                string | null
+            >`CASE WHEN ${schema.playlists.type} = 'stalker' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN json_object('isFullStalkerPortal', json_type(${schema.playlists.payload}, '$.isFullStalkerPortal'), 'stalkerSerialNumber', json_extract(${schema.playlists.payload}, '$.stalkerSerialNumber'), 'stalkerDeviceId1', json_extract(${schema.playlists.payload}, '$.stalkerDeviceId1'), 'stalkerDeviceId2', json_extract(${schema.playlists.payload}, '$.stalkerDeviceId2'), 'stalkerSignature1', json_extract(${schema.playlists.payload}, '$.stalkerSignature1'), 'stalkerSignature2', json_extract(${schema.playlists.payload}, '$.stalkerSignature2')) END END`,
             xtreamContentTypes: sql<
                 string | null
             >`CASE WHEN ${schema.playlists.type} = 'xtream' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN CASE WHEN json_type(${schema.playlists.payload}, '$.xtreamContentTypes') = 'array' THEN json_extract(${schema.playlists.payload}, '$.xtreamContentTypes') END END END`,
@@ -281,6 +308,7 @@ export async function getAppPlaylistMetas(db: AppDatabase) {
             ...(isHiddenStalkerCategories(hidden)
                 ? { hiddenStalkerCategories: hidden }
                 : {}),
+            ...parseStalkerConnectionMeta(row.stalkerConnection),
             ...(row.xtreamContentTypes == null
                 ? {}
                 : {
@@ -308,7 +336,8 @@ export async function getAppPlaylist(
               (value) => ({ itemCount: value.length })
           )
         : await read();
-    const deserialize = () => (rows[0] ? parseAppPlaylist(rows[0]) : null);
+    const deserialize = () =>
+        rows[0] ? parseAppPlaylist(rows[0], rows[0].documentMeta) : null;
 
     return capturePhase
         ? capturePhase.captureSync(
@@ -573,5 +602,6 @@ export async function deleteAllPlaylists(
 
     deleteHistoryRecovery(db);
     deleteExplicitCategoryVisibility(db);
+    signalM3uSearchIndexWork();
     return { success: true };
 }

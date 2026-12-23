@@ -20,7 +20,7 @@ export interface EmbeddedMpvExtraOption {
  * and `terminal` are refused because the embedded player deliberately runs
  * with an isolated configuration and no terminal.
  */
-export const EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS: readonly string[] = [
+const EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS: readonly string[] = [
     'wid',
     'vo',
     'force-window',

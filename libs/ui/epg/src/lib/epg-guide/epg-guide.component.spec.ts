@@ -70,11 +70,10 @@ describe('EpgGuideComponent', () => {
     const revision = signal(0);
     let schedule: EpgProgram[];
     let covered: Set<string>;
-    const activate = jest.fn();
-    const setScope = jest.fn();
-    const dialogOpen = jest.fn<
-        Observable<EpgItemDialogAction | undefined>,
-        [EpgItemDialogData]
+    const activate = vi.fn();
+    const setScope = vi.fn();
+    const dialogOpen = vi.fn<
+        (data: EpgItemDialogData) => Observable<EpgItemDialogAction | undefined>
     >(() => of(undefined));
 
     beforeEach(() => {
@@ -154,7 +153,7 @@ describe('EpgGuideComponent', () => {
         await settle(fixture);
         const row = component.rows()[0];
         const source = fixture.debugElement.injector.get(EPG_GUIDE_SOURCE);
-        const retry = jest.fn(() => true);
+        const retry = vi.fn(() => true);
         source.retryActive = retry;
 
         component.activateRow(row);
@@ -203,7 +202,7 @@ describe('EpgGuideComponent', () => {
 
     it('emits activate on click and activate + close on double click / Enter', async () => {
         await settle(fixture);
-        const close = jest.fn();
+        const close = vi.fn();
         component.close.subscribe(close);
         activate.mockImplementation((id: string) => activeChannelId.set(id));
         component.pointerRow(component.rows()[2]);
@@ -228,7 +227,7 @@ describe('EpgGuideComponent', () => {
         'keeps a committed channel visible until its host confirms playback (%s)',
         async (index) => {
             await settle(fixture);
-            const close = jest.fn();
+            const close = vi.fn();
             component.close.subscribe(close);
             const source = fixture.debugElement.injector.get(EPG_GUIDE_SOURCE);
             Object.assign(source, { closeOnPlaybackConfirmation: true });
@@ -247,7 +246,7 @@ describe('EpgGuideComponent', () => {
         'uses the same tune for double-click, including when it confirms early (%s)',
         async (early) => {
             await settle(fixture);
-            const close = jest.fn();
+            const close = vi.fn();
             component.close.subscribe(close);
             const source = fixture.debugElement.injector.get(EPG_GUIDE_SOURCE);
             Object.assign(source, { closeOnPlaybackConfirmation: true });
@@ -415,7 +414,7 @@ describe('EpgGuideComponent', () => {
 
     it('closes on Escape and steps days with PageUp/PageDown', async () => {
         await settle(fixture);
-        const close = jest.fn();
+        const close = vi.fn();
         component.close.subscribe(close);
         const before = component.dayKey();
         component.onKeydown(new KeyboardEvent('keydown', { key: 'PageDown' }));
@@ -429,7 +428,7 @@ describe('EpgGuideComponent', () => {
 
     it('ignores guide keys aimed at a toolbar control', async () => {
         await settle(fixture);
-        const close = jest.fn();
+        const close = vi.fn();
         component.close.subscribe(close);
         activate.mockClear();
         const button: HTMLButtonElement = fixture.debugElement.query(
@@ -453,8 +452,8 @@ describe('EpgGuideComponent', () => {
         const viewportEl: HTMLElement = fixture.debugElement.query(
             By.css('cdk-virtual-scroll-viewport')
         ).nativeElement;
-        viewportEl.scrollTo = jest.fn() as unknown as HTMLElement['scrollTo'];
-        const close = jest.fn();
+        viewportEl.scrollTo = vi.fn() as unknown as HTMLElement['scrollTo'];
+        const close = vi.fn();
         component.close.subscribe(close);
         const outside = document.createElement('div');
         document.body.appendChild(outside);
@@ -498,7 +497,7 @@ describe('EpgGuideComponent', () => {
         expect(component.rows().map((row) => row.id)).toEqual(['a', 'c']);
         expect(component.focus()).toEqual({ row: 1, block: 0 });
         const card = fixture.nativeElement.querySelector(
-            '.epg-guide-row__block[tabindex="0"]'
+            '.epg-guide-row__card[tabindex="0"]'
         ) as HTMLElement;
         expect(document.activeElement).toBe(card);
         component.onKeydown(keydown('i', card));
@@ -526,7 +525,7 @@ describe('EpgGuideComponent', () => {
         const viewportEl: HTMLElement = fixture.debugElement.query(
             By.css('cdk-virtual-scroll-viewport')
         ).nativeElement;
-        viewportEl.scrollTo = jest.fn() as unknown as HTMLElement['scrollTo'];
+        viewportEl.scrollTo = vi.fn() as unknown as HTMLElement['scrollTo'];
 
         component.openSearchResult({
             channelId: 'c',
@@ -559,9 +558,9 @@ describe('EpgGuideComponent', () => {
         const input: HTMLInputElement = toolbar.query(
             By.css('.guide-toolbar__input input')
         ).nativeElement;
-        const cleared = jest.fn();
+        const cleared = vi.fn();
         toolbar.componentInstance.filterChange.subscribe(cleared);
-        const blur = jest.spyOn(input, 'blur');
+        const blur = vi.spyOn(input, 'blur');
 
         input.dispatchEvent(
             new KeyboardEvent('keydown', {
@@ -590,7 +589,7 @@ describe('EpgGuideComponent', () => {
         const viewportEl: HTMLElement = fixture.debugElement.query(
             By.css('cdk-virtual-scroll-viewport')
         ).nativeElement;
-        viewportEl.scrollTo = jest.fn() as unknown as HTMLElement['scrollTo'];
+        viewportEl.scrollTo = vi.fn() as unknown as HTMLElement['scrollTo'];
         const cells = (): HTMLElement[] =>
             fixture.debugElement
                 .queryAll(By.css('.epg-guide-row__channel'))
@@ -629,6 +628,17 @@ describe('EpgGuideComponent', () => {
         expect(document.activeElement).toBe(viewportEl);
     });
 
+    // The CDK viewport renders the first row after the initial Angular render.
+    async function firstProgrammeCard() {
+        await settle(fixture);
+        return vi.waitUntil(() => {
+            fixture.detectChanges();
+            return fixture.debugElement.query(
+                By.css('app-epg-guide-row .epg-guide-row__card')
+            );
+        });
+    }
+
     it.each([
         [true, false, false],
         [false, false, false],
@@ -639,10 +649,8 @@ describe('EpgGuideComponent', () => {
     ] as const)(
         'restores focus after a programme reload (present: %s, row moved: %s, first load fails: %s)',
         async (present, moved, failed) => {
-            await settle(fixture);
-            const card = fixture.nativeElement.querySelector(
-                '.epg-guide-row__block'
-            ) as HTMLElement;
+            const card = (await firstProgrammeCard())
+                .nativeElement as HTMLElement;
             component.focusCell(0, 0);
             await settle(fixture);
             card.focus();
@@ -655,7 +663,7 @@ describe('EpgGuideComponent', () => {
             const reload = new Promise<void>((resolve) => {
                 release = resolve;
             });
-            jest.spyOn(source, 'loadPrograms').mockImplementation(
+            vi.spyOn(source, 'loadPrograms').mockImplementation(
                 async (window) => {
                     await reload;
                     if (fail) throw new Error('Synthetic schedule failure');
@@ -688,9 +696,7 @@ describe('EpgGuideComponent', () => {
             const target = fixture.nativeElement
                 .querySelectorAll('app-epg-guide-row')
                 [row].querySelector(
-                    present
-                        ? '.epg-guide-row__block'
-                        : '.epg-guide-row__channel'
+                    present ? '.epg-guide-row__card' : '.epg-guide-row__channel'
                 ) as HTMLElement;
             expect(card.isConnected).toBe(false);
             expect(target.getAttribute('tabindex')).toBe('0');
@@ -700,7 +706,7 @@ describe('EpgGuideComponent', () => {
 
     it('recentres the viewport when the guide follows today across midnight', async () => {
         fixture.destroy();
-        jest.useFakeTimers({ now: new Date(2026, 5, 28, 23, 59, 45) });
+        vi.useFakeTimers({ now: new Date(2026, 5, 28, 23, 59, 45) });
         try {
             fixture = TestBed.createComponent(EpgGuideComponent);
             component = fixture.componentInstance;
@@ -708,16 +714,16 @@ describe('EpgGuideComponent', () => {
             const viewport: HTMLElement = fixture.debugElement.query(
                 By.css('cdk-virtual-scroll-viewport')
             ).nativeElement;
-            const scrollTo = jest.fn();
+            const scrollTo = vi.fn();
             viewport.scrollTo = scrollTo;
             Object.defineProperty(viewport, 'clientWidth', { value: 900 });
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
             fixture.detectChanges();
             scrollTo.mockClear();
             viewport.scrollLeft = 1200;
             component.view.scrollLeft.set(1200);
 
-            await jest.advanceTimersByTimeAsync(60_000);
+            await vi.advanceTimersByTimeAsync(60_000);
             fixture.detectChanges();
 
             expect(component.dayKey()).toBe('2026-06-29');
@@ -726,7 +732,7 @@ describe('EpgGuideComponent', () => {
             );
         } finally {
             fixture.destroy();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -735,7 +741,7 @@ describe('EpgGuideComponent', () => {
         const viewportEl: HTMLElement = fixture.debugElement.query(
             By.css('cdk-virtual-scroll-viewport')
         ).nativeElement;
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         viewportEl.scrollTo = scrollTo as unknown as HTMLElement['scrollTo'];
         // jsdom reports a zero-sized lane, so this programme counts as hidden.
         component.focusCell(0, 0);
@@ -754,10 +760,7 @@ describe('EpgGuideComponent', () => {
     });
 
     it('moves the roving focus to a clicked programme card', async () => {
-        await settle(fixture);
-        const card = fixture.debugElement.query(
-            By.css('app-epg-guide-row .epg-guide-row__block')
-        );
+        const card = await firstProgrammeCard();
         expect(card).toBeTruthy();
 
         card.nativeElement.click();

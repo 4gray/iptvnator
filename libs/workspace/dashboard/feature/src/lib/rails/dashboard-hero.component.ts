@@ -3,6 +3,7 @@ import {
     Component,
     computed,
     DestroyRef,
+    effect,
     inject,
     linkedSignal,
     signal,
@@ -11,11 +12,10 @@ import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MetaChipComponent } from '@iptvnator/ui/components';
+import { REDUCED_MOTION_QUERY } from '@iptvnator/ui/motion';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /**
  * Cinematic dashboard hero: a full-bleed backdrop that rotates between an
@@ -108,6 +108,16 @@ export class DashboardHeroComponent {
     );
 
     constructor() {
+        effect(() => {
+            const slide = this.activeSlide();
+            if (
+                !this.documentHidden() &&
+                slide?.kind === 'added' &&
+                slide.backdropSource === 'fallback'
+            ) {
+                this.presenter.requestMissingArtwork(this.activeIndex());
+            }
+        });
         if (typeof document !== 'undefined') {
             const onVisibility = () =>
                 this.documentHidden.set(document.visibilityState === 'hidden');

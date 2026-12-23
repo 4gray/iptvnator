@@ -12,12 +12,19 @@
             class="g-collapse"
             (click)="toggleCollapsed()"
             [attr.aria-expanded]="!collapsed()"
-            [attr.aria-label]="
-                (collapsed() ? 'EPG.EXPAND_PANEL' : 'EPG.COLLAPSE_PANEL')
-                    | translate
-            "
         >
-            <span class="cc"><mat-icon>keyboard_arrow_down</mat-icon></span>
+            <!-- The icon names the action and the text beside it stays in the
+                 button's name, so voice control can use what it shows. -->
+            <span
+                class="cc"
+                role="img"
+                [attr.aria-label]="
+                    (collapsed() ? 'EPG.EXPAND_PANEL' : 'EPG.COLLAPSE_PANEL')
+                        | translate
+                "
+            >
+                <mat-icon>keyboard_arrow_down</mat-icon>
+            </span>
             <span class="gt">
                 <b>{{ channelName() }}</b>
                 <span class="src">{{
@@ -151,9 +158,7 @@
         @if (state === 'list' && !archivePlaybackAvailable()) {
             <div class="g-notice" role="note">
                 <mat-icon>info</mat-icon>
-                <span>{{
-                    'EPG.TIMELINE.SCHEDULE_ONLY_NOTICE' | translate
-                }}</span>
+                <span>{{ archiveNoticeKey() | translate }}</span>
             </div>
         }
 

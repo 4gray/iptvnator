@@ -158,12 +158,12 @@ test('a device provider service found over Luna carries Stalker without a home s
     // The web backend stands in for the webOS JS service: both serve the
     // same provider routes. The stub answers like the Luna bus on a TV.
     await page.addInitScript(
-        ({ port }) => {
+        ({ port, channel }) => {
             class Bridge {
                 onservicecallback: (text: string) => void = () => undefined;
                 call(uri: string) {
                     const reply = uri.startsWith(
-                        'luna://com.iptvnator.tv.prototype.service/'
+                        `luna://com.iptvnator.tv.${channel}.service/`
                     )
                         ? {
                               returnValue: true,
@@ -184,7 +184,10 @@ test('a device provider service found over Luna carries Stalker without a home s
                 window as unknown as { PalmServiceBridge: unknown }
             ).PalmServiceBridge = Bridge;
         },
-        { port: tvPorts.backend }
+        {
+            port: tvPorts.backend,
+            channel: process.env.TV_NIGHTLY_VERSION ? 'nightly' : 'prototype',
+        }
     );
     const tokens: (string | undefined)[] = [];
     page.on('request', (request) => {

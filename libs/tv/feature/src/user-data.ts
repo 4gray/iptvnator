@@ -14,6 +14,7 @@ import {
     type WatchAction,
     UserData,
     Media,
+    applyTvTheme,
 } from '@iptvnator/tv/util';
 /** Persisted state is published only after its transaction commits. */
 export function useUserData(
@@ -28,6 +29,10 @@ export function useUserData(
     const [data, setData] = useState(initialData);
     const [storageReady, setStorageReady] = useState(false);
     const [storageError, setStorageError] = useState('');
+    // The saved colour theme, on the root so every screen follows it.
+    useEffect(() => {
+        applyTvTheme(data.theme, document.documentElement.style);
+    }, [data.theme]);
     const loading = useRef(false);
     const storage = useRef(new UserDataStorage());
     const repo = useRef<UserDataRepository>();

@@ -59,10 +59,10 @@ import {
     mountServerStorage,
 } from './storage/mount-server-storage';
 import type { ServerStorage } from './storage/server-storage';
-export type {
-    WebBackendHttpClient,
-    WebBackendHttpGetOptions,
-} from './validated-http-client';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('web-backend');
+export type { WebBackendHttpClient } from './validated-http-client';
 
 interface PlaylistParseError {
     readonly message: string;
@@ -109,8 +109,8 @@ export function createWebBackendApp(
             // Host and port only — the provider URL's query string routinely
             // carries Xtream credentials and must never reach a log.
             onOpen: (host) =>
-                console.warn(
-                    `[web-backend] ${host} is not answering; skipping requests to it for a short while`
+                logger.warn(
+                    `${host} is not answering; skipping requests to it for a short while`
                 ),
         });
     const clientOrigins = options.clientOrigins ?? getClientOrigins();

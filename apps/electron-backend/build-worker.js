@@ -143,6 +143,11 @@ async function buildWorker() {
                             __dirname,
                             '../../libs/shared/interfaces/src/lib/xtream-category-visibility.ts'
                         ),
+                    '@iptvnator/shared/interfaces/xtream-catalog-timestamp':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/xtream-catalog-timestamp.ts'
+                        ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'
@@ -162,6 +167,10 @@ async function buildWorker() {
                     '@iptvnator/shared/database/path-utils': path.join(
                         __dirname,
                         '../../libs/shared/database/src/lib/path-utils.ts'
+                    ),
+                    '@iptvnator/shared/database/epg-cache': path.join(
+                        __dirname,
+                        '../../libs/shared/database/src/lib/epg-cache.ts'
                     ),
                     '@iptvnator/shared/database/epg-time': path.join(
                         __dirname,

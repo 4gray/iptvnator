@@ -9,6 +9,19 @@ import {
 } from './playlists-table';
 import { PLAYLIST_PAYLOADS_TABLE_SQL } from './playlist-payloads-table';
 import {
+    M3U_SEARCH_FTS_TABLE_SQL,
+    M3U_SEARCH_INDEX_TABLE_SQL,
+    M3U_SEARCH_INDEX_TRIGGERS_SQL,
+} from './m3u-search-index-table';
+import {
+    STALKER_CATALOG_ITEMS_TABLE_SQL,
+    STALKER_CATALOG_STATE_TABLE_SQL,
+} from './stalker-catalog-table';
+import {
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+} from './playlist-document-meta-table';
+import {
     ensureDurableFavorites,
     favoritesTableSql,
     FAVORITES_RECEIPT_CLEANUP_TRIGGER,
@@ -27,18 +40,25 @@ import {
  *
  * Provides two connection modes:
  * - Full access (for electron-backend): creates tables, read-write
- * - Read-only access (for agent-backend): no table creation, read-only queries
+ * - Read-only access skips table creation and migrations.
  */
 
 import Database from 'better-sqlite3';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import {
+    createLogger,
     redactSensitiveData,
     summarizeSqlStatementForTrace,
 } from '@iptvnator/shared/logging';
 import * as schema from './schema';
-import { prepareSmallEpgStartSearchIndex } from './epg-start-index';
+import {
+    EPG_CACHE_SCHEMA,
+    EPG_CACHE_SOURCE_INDEXES,
+    EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY,
+    closeEpgReader,
+    prepareGuideSearchIndex,
+} from './epg-cache';
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
@@ -46,6 +66,8 @@ import {
     registerEpgChannelKeyFoldFunction,
     registerEpgTimestampFunction,
 } from './epg-time';
+
+const logger = createLogger('DB');
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
     $client: Database.Database;
@@ -60,8 +82,6 @@ let initPromise: Promise<DatabaseInstance> | null = null;
 const XTREAM_ADDED_EPOCH_MILLISECONDS_THRESHOLD = 10_000_000_000;
 const XTREAM_ADDED_EPOCH_SECONDS_MIGRATION_KEY =
     'migration:xtream-content-added-epoch-seconds:v1';
-const EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY =
-    'migration:epg-program-source-url-backfill:v1';
 const TMDB_SEARCH_LOOKUP_V2_CACHE_CLEANUP_MIGRATION_KEY =
     'migration:tmdb-search-lookup-v2-cache-cleanup:v1';
 const TMDB_SEARCH_LOOKUP_V3_CACHE_CLEANUP_MIGRATION_KEY =
@@ -85,10 +105,12 @@ function isSqlTraceEnabled(): boolean {
 
 function traceSql(scope: string, message: string, payload?: unknown): void {
     if (payload === undefined) {
+        // eslint-disable-next-line no-console -- opt-in trace sink: E2E and CDP tooling parse the bare `[IPTVnator Trace]` line; the payload is redacted below
         console.log(`[IPTVnator Trace][${scope}] ${message}`);
         return;
     }
 
+    // eslint-disable-next-line no-console -- opt-in trace sink, see above
     console.log(
         `[IPTVnator Trace][${scope}] ${message} ${JSON.stringify(
             redactSensitiveData(payload)
@@ -155,6 +177,13 @@ const RECORDINGS_INDEX_STATEMENTS = [
 const CREATE_TABLE_STATEMENTS = [
     playlistsTableSql('playlists'),
     PLAYLIST_PAYLOADS_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    ...PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+    M3U_SEARCH_INDEX_TABLE_SQL,
+    M3U_SEARCH_FTS_TABLE_SQL,
+    ...M3U_SEARCH_INDEX_TRIGGERS_SQL,
+    STALKER_CATALOG_ITEMS_TABLE_SQL,
+    STALKER_CATALOG_STATE_TABLE_SQL,
     `CREATE TABLE IF NOT EXISTS app_state (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -178,6 +207,7 @@ const CREATE_TABLE_STATEMENTS = [
       title TEXT NOT NULL,
       rating TEXT,
       added TEXT,
+      catalog_added INTEGER,
       poster_url TEXT,
       backdrop_url TEXT,
       tmdb_id INTEGER,
@@ -228,59 +258,7 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_viewed_idx ON recently_viewed(playlist_id, viewed_at DESC)`,
     `CREATE INDEX IF NOT EXISTS recently_viewed_chronology_idx ON recently_viewed(${RECENTLY_VIEWED_CHRONOLOGY})`,
     `CREATE INDEX IF NOT EXISTS recently_viewed_playlist_chronology_idx ON recently_viewed(playlist_id, ${RECENTLY_VIEWED_CHRONOLOGY})`,
-    // EPG tables
-    `CREATE TABLE IF NOT EXISTS epg_channels (
-      id TEXT PRIMARY KEY,
-      display_name TEXT NOT NULL,
-      icon_url TEXT,
-      url TEXT,
-      source_url TEXT NOT NULL,
-      updated_at TEXT DEFAULT (datetime('now'))
-  )`,
-    `CREATE TABLE IF NOT EXISTS epg_channel_sources (
-      channel_id TEXT NOT NULL,
-      source_url TEXT NOT NULL,
-      display_name TEXT NOT NULL,
-      icon_url TEXT,
-      url TEXT,
-      updated_at TEXT DEFAULT (datetime('now')),
-      write_order INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (channel_id, source_url),
-      FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
-  )`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_source ON epg_channel_sources(source_url)`,
-    `CREATE TABLE IF NOT EXISTS epg_channel_names (
-      channel_id TEXT NOT NULL,
-      source_url TEXT NOT NULL,
-      display_name TEXT NOT NULL,
-      PRIMARY KEY (channel_id, source_url, display_name),
-      FOREIGN KEY (channel_id, source_url)
-        REFERENCES epg_channel_sources(channel_id, source_url) ON DELETE CASCADE
-  )`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_channel_names_source ON epg_channel_names(source_url)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_channel_names_display_name ON epg_channel_names(display_name)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_name ON epg_channel_sources(display_name, source_url)`,
-    `CREATE TABLE IF NOT EXISTS epg_programs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      channel_id TEXT NOT NULL,
-      start TEXT NOT NULL,
-      stop TEXT NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT,
-      category TEXT,
-      icon_url TEXT,
-      rating TEXT,
-      episode_num TEXT,
-      source_url TEXT,
-      FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
-  )`,
-    // EPG indexes
-    `CREATE INDEX IF NOT EXISTS idx_epg_channels_source ON epg_channels(source_url)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_channels_name ON epg_channels(display_name)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_channel ON epg_programs(channel_id)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_start ON epg_programs(start)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_stop ON epg_programs(stop)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_time_range ON epg_programs(channel_id, start, stop)`,
+    ...EPG_CACHE_SCHEMA,
     // EPG channel mappings (manual user overrides)
     `CREATE TABLE IF NOT EXISTS epg_channel_mappings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -373,6 +351,7 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE content ADD COLUMN tmdb_id INTEGER`,
     `ALTER TABLE content ADD COLUMN release_year INTEGER`,
     `ALTER TABLE content ADD COLUMN original_title TEXT`,
+    `ALTER TABLE content ADD COLUMN catalog_added INTEGER`,
     // v1.7.1: Scope XMLTV programs to their source URL for playlist-local EPG lookup
     `ALTER TABLE epg_programs ADD COLUMN source_url TEXT`,
     // Preserve writer order independently of wall-clock precision or changes.
@@ -403,8 +382,7 @@ const INDEX_MIGRATION_STATEMENTS = [
     // v1.6.0 -> v1.7.0: Query global favorites in stable display order
     `CREATE INDEX IF NOT EXISTS favorites_playlist_position_idx ON favorites(playlist_id, position, added_at DESC)`,
     // v1.7.1 -> v1.7.2: Query playlist-scoped EPG by source URL and channel/time
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_source ON epg_programs(source_url)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop)`,
+    ...EPG_CACHE_SOURCE_INDEXES,
 ];
 
 export const __databaseConnectionTestHooks = {
@@ -635,7 +613,7 @@ function normalizeXtreamContentAddedEpochs(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `Xtream added timestamp normalization failed (continuing): ${message}`
         );
     }
@@ -706,7 +684,7 @@ function backfillEpgProgramSourceUrls(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `EPG program source URL backfill failed (continuing): ${message}`
         );
     }
@@ -733,7 +711,7 @@ function runMigrationStatements(
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Migration failed (continuing): ${compactStmt} :: ${message}`
             );
         }
@@ -762,11 +740,11 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
             sqliteDb.prepare(TMDB_METADATA_INDEX_SQL).run();
         });
         rebuild();
-        console.log(
-            '[DB] Rebuilt tmdb_metadata cache with widened media_type CHECK'
+        logger.info(
+            'Rebuilt tmdb_metadata cache with widened media_type CHECK'
         );
     } catch (error) {
-        console.warn('[DB] tmdb_metadata CHECK widening failed:', error);
+        logger.warn('tmdb_metadata CHECK widening failed:', error);
     }
 }
 
@@ -851,7 +829,7 @@ function cleanupLegacyTmdbSearchCache(sqliteDb: Database.Database): void {
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Legacy TMDB search cache cleanup failed (continuing): ${message}`
             );
         }
@@ -975,9 +953,9 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
         });
 
         rebuild();
-        console.log('[DB] Rebuilt downloads table with local ownership schema');
+        logger.info('Rebuilt downloads table with local ownership schema');
     } catch (error) {
-        console.warn('[DB] downloads ownership migration failed:', error);
+        logger.warn('downloads ownership migration failed:', error);
     }
 }
 
@@ -986,7 +964,7 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
  * of any size inside `initDatabase()`, on the calling thread, as 0.23-0.26
  * did. Remove after 0.28.
  */
-export const CONTENT_TITLE_FTS_STARTUP_REBUILD_ENV =
+const CONTENT_TITLE_FTS_STARTUP_REBUILD_ENV =
     'IPTVNATOR_TITLE_INDEX_REBUILD_AT_STARTUP';
 
 function prepareContentTitleFtsAtStartup(sqliteDb: Database.Database): void {
@@ -1024,13 +1002,15 @@ function dropEpgProgrammeFts(sqliteDb: Database.Database): void {
                 // programme write.
                 for (const { type, name } of leftovers) {
                     if (type === 'trigger')
-                        sqliteDb.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
+                        sqliteDb
+                            .prepare(`DROP TRIGGER IF EXISTS ${name}`)
+                            .run();
                 }
                 sqliteDb.prepare('DROP TABLE IF EXISTS epg_programs_fts').run();
             })
             .immediate();
     } catch (error) {
-        console.warn('[DB] Dropping the unused EPG programme index failed:', error);
+        logger.warn('Dropping the unused EPG programme index failed:', error);
     }
 }
 
@@ -1057,7 +1037,7 @@ function runMigrations(sqliteDb: Database.Database): void {
 }
 
 export interface DatabaseOptions {
-    /** Open database in read-only mode (for agent-backend) */
+    /** Open database in read-only mode */
     readonly?: boolean;
     /** Skip table creation (useful for read-only connections) */
     skipTableCreation?: boolean;
@@ -1112,7 +1092,13 @@ export async function initDatabase(
         if (!readonly && !skipTableCreation) {
             createTables(sqlite);
             runMigrations(sqlite);
-            prepareSmallEpgStartSearchIndex(sqlite);
+            try {
+                prepareGuideSearchIndex(sqlite);
+            } catch {
+                logger.warn(
+                    'Optional EPG indexing failed. Will retry at next startup.'
+                );
+            }
         }
 
         const database = drizzle(sqlite, { schema });
@@ -1156,14 +1142,6 @@ export async function getDatabase(
 }
 
 /**
- * Get a read-only database connection
- * Used by agent-backend for safe read-only queries
- */
-export async function getReadOnlyDatabase(): Promise<DatabaseInstance> {
-    return getDatabase({ readonly: true, skipTableCreation: true });
-}
-
-/**
  * Whether initialization left the title index build to the database worker
  * (`buildContentTitleFtsBatch`). The main process then asks the worker to
  * run it.
@@ -1188,6 +1166,7 @@ export function closeDatabase(): void {
             // Optimize is advisory; never block close on it.
         }
 
+        closeEpgReader(sqlite);
         sqlite.close();
 
         if (isSqlTraceEnabled()) {

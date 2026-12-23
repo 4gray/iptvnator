@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
@@ -32,7 +33,7 @@ function createChannel(id: string, name: string, url: string): Channel {
 describe('RecentViewComponent', () => {
     let fixture: ComponentFixture<RecentViewComponent>;
     let component: RecentViewComponent;
-    let dialog: { open: jest.Mock };
+    let dialog: { open: Mock };
 
     const primaryChannel = createChannel(
         'channel-1',
@@ -48,7 +49,7 @@ describe('RecentViewComponent', () => {
 
     beforeEach(async () => {
         dialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         await TestBed.configureTestingModule({
@@ -80,9 +81,9 @@ describe('RecentViewComponent', () => {
     });
 
     it('stores context-menu coordinates and opens channel details for the selected recent channel', async () => {
-        const openMenuSpy = jest
+        const openMenuSpy = vi
             .spyOn(component.channelContextMenu(), 'open')
-            .mockImplementation();
+            .mockImplementation(() => undefined);
 
         component.onChannelContextMenu(primaryChannel, {
             clientX: 104,
@@ -108,9 +109,9 @@ describe('RecentViewComponent', () => {
     });
 
     it('emits the selected channel URL when removing from the context menu', async () => {
-        const removed = jest.fn();
+        const removed = vi.fn();
         component.removeRecent.subscribe(removed);
-        jest.spyOn(component.channelContextMenu(), 'open').mockImplementation();
+        vi.spyOn(component.channelContextMenu(), 'open').mockImplementation(() => undefined);
 
         component.onChannelContextMenu(primaryChannel, {
             clientX: 104,

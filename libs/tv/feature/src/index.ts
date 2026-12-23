@@ -7,3 +7,4 @@ export { useCatalogSync } from './use-catalog-sync';
 export { useReconnect } from './use-reconnect';
 export type { TvModel } from './use-tv';
 export type { VodSequence } from './use-vod-sequence';
+export { usePlayerControls } from './player-controls';

@@ -21,11 +21,16 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SEARCH_CONTENT',
     'DB_SEARCH_EPG_PROGRAMS',
     'DB_GET_CURRENT_EPG_PROGRAMS',
+    'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
+    'DB_FIND_EPG_AIRINGS',
+    'DB_FIND_SPORTS_GUIDE',
     'DB_GLOBAL_SEARCH',
     'DB_CREATE_PLAYLIST',
     'DB_UPSERT_APP_PLAYLIST',
     'DB_MUTATE_M3U_FAVORITES',
     'DB_TOUCH_M3U_HISTORY',
+    'DB_GET_M3U_DOCUMENT_META',
+    'DB_SAVE_M3U_DOCUMENT_META',
     'DB_UPSERT_APP_PLAYLISTS',
     'DB_MIGRATE_APP_PLAYLISTS',
     'DB_GET_APP_PLAYLISTS',
@@ -73,6 +78,8 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_TMDB_METADATA',
     'DB_GET_TMDB_CACHE_STATS',
     'DB_CLEAR_TMDB_METADATA',
+    'DB_GET_STORAGE_USAGE',
+    'DB_COMPACT_DATABASE',
     'DB_MATCH_TITLES',
     'DB_FIND_TITLE_SOURCES',
     'DB_GET_VOD_SOURCE_PIN',
@@ -81,6 +88,11 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_VOD_SOURCE_PIN',
     'DB_CLEAR_VOD_SOURCE_PIN',
     'DB_REPLACE_VOD_SOURCE_PINS',
+    'DB_GET_STALKER_CATALOG_STATE',
+    'DB_SAVE_STALKER_CATALOG_PAGE',
+    'DB_CLEAR_STALKER_CATALOG',
+    'DB_SEARCH_STALKER_CATALOG',
+    'DB_GET_STALKER_CATALOG_ITEM',
 ] as const;
 
 export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
@@ -93,7 +105,7 @@ export const DB_OPERATION_NAMES = {
     DELETE_ALL_PLAYLISTS: 'delete-all-playlists',
 } as const;
 
-export type DbOperationName =
+type DbOperationName =
     (typeof DB_OPERATION_NAMES)[keyof typeof DB_OPERATION_NAMES];
 
 export const DB_OPERATION_PHASES = {
@@ -112,7 +124,7 @@ export const DB_OPERATION_PHASES = {
     RESTORING_RECENTLY_VIEWED: 'restoring-recently-viewed',
 } as const;
 
-export type DbOperationStatus =
+type DbOperationStatus =
     'started' | 'progress' | 'completed' | 'cancelled' | 'error';
 
 export interface DbOperationEvent {
@@ -127,7 +139,7 @@ export interface DbOperationEvent {
     error?: string;
 }
 
-export interface SerializedWorkerError {
+interface SerializedWorkerError {
     name?: string;
     message: string;
     stack?: string;
@@ -140,7 +152,7 @@ export interface DbWorkerRequestMessage<TPayload = unknown> {
     payload: TPayload;
 }
 
-export interface DbWorkerCancelMessage {
+interface DbWorkerCancelMessage {
     type: 'cancel';
     operationId: string;
 }
@@ -150,7 +162,7 @@ export interface DbWorkerCancelMessage {
  * parental lock filter. Ordered with the requests on the same port, so a
  * read posted after it observes the new state.
  */
-export interface DbWorkerParentalLockMessage {
+interface DbWorkerParentalLockMessage {
     type: 'parental-lock';
     active: boolean;
 }
@@ -161,7 +173,7 @@ export interface DbWorkerParentalLockMessage {
  * between requests and answers nothing; a second message while it runs is
  * ignored.
  */
-export interface DbWorkerContentTitleFtsBuildMessage {
+interface DbWorkerContentTitleFtsBuildMessage {
     type: 'content-title-fts-build';
 }
 
@@ -170,15 +182,15 @@ export interface DbWorkerContentTitleFtsBuildMessage {
  * closes SQLite (checkpointing the WAL) and exits. The client terminates it
  * if it does not exit in time.
  */
-export interface DbWorkerCloseMessage {
+interface DbWorkerCloseMessage {
     type: 'close';
 }
 
-export interface DbWorkerReadyMessage {
+interface DbWorkerReadyMessage {
     type: 'ready';
 }
 
-export interface DbWorkerEventMessage {
+interface DbWorkerEventMessage {
     type: 'event';
     requestId: string;
     event: DbOperationEvent;
@@ -219,12 +231,26 @@ export type DbWorkerMessage =
  * their connection cannot write, and the writable worker never serves them.
  */
 export const EPG_READ_WORKER_OPERATIONS: ReadonlySet<DbWorkerOperation> =
-    new Set(['DB_SEARCH_EPG_PROGRAMS', 'DB_GET_CURRENT_EPG_PROGRAMS']);
+    new Set([
+        'DB_SEARCH_EPG_PROGRAMS',
+        'DB_GET_CURRENT_EPG_PROGRAMS',
+        'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
+        'DB_FIND_EPG_AIRINGS',
+        'DB_FIND_SPORTS_GUIDE',
+    ]);
 
 /**
  * Operations with no renderer channel of their own: main dispatches them from
  * another IPC handler (`GET_CURRENT_PROGRAMS_BATCH` resolves manual channel
- * mappings first), so the preload bridge does not expose them.
+ * mappings first, the `STORAGE_*` handlers add what lives outside the database),
+ * so the preload bridge does not expose them.
  */
 export const MAIN_DISPATCHED_DB_WORKER_OPERATIONS: readonly DbWorkerOperation[] =
-    ['DB_GET_CURRENT_EPG_PROGRAMS'];
+    [
+        'DB_GET_CURRENT_EPG_PROGRAMS',
+        'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
+        'DB_FIND_EPG_AIRINGS',
+        'DB_FIND_SPORTS_GUIDE',
+        'DB_GET_STORAGE_USAGE',
+        'DB_COMPACT_DATABASE',
+    ];

@@ -48,6 +48,8 @@ import {
     playlistDisplayLabel,
     XtreamCategory,
     XtreamItem,
+    NameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import {
     ChannelListItemComponent,
@@ -59,12 +61,11 @@ import {
     createLogger,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
-    PortalChannelSortMode,
-    sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
+import { EpgChannelLogoService } from '@iptvnator/epg/data-access';
 import { FavoritesService } from '@iptvnator/portal/xtream/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgPreferencesService,
     EpgSourceSettingsService,
@@ -87,6 +88,7 @@ import {
 } from './epg-refresh-coordinator.service';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -127,9 +129,20 @@ interface XtreamCategoryLike {
 export class PortalChannelsListComponent implements OnDestroy {
     readonly playClicked = output<XtreamChannelListItem>();
     readonly playbackRequested = output<XtreamChannelListItem>();
-    readonly sortMode = input<PortalChannelSortMode>('server');
+    readonly sortMode = input<NameSortMode>('server');
     readonly channelsOverride = input<XtreamChannelListItem[] | null>(null);
     readonly searchTermInput = input('');
+    /**
+     * How many rows the list shows now. The layout words its header count
+     * ("0 of 40") and its content-area prompt from it.
+     */
+    readonly visibleCountChange = output<number>();
+    /**
+     * The host owns the search (the shell's header box): an empty result then
+     * names the term and offers to clear it through `clearSearchRequested`.
+     */
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     /**
      * The fullscreen channel panel stamps a second instance of this list
      * beside the sidebar's. Only the sidebar's pane may carry the
@@ -147,6 +160,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly favoritesService = inject(FavoritesService);
     private readonly favoriteMarks = inject(XtreamFavoriteMarksService);
     private readonly epgQueueService = inject(EpgQueueService);
+    private readonly epgLogos = inject(EpgChannelLogoService);
     private readonly route = inject(ActivatedRoute);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
@@ -186,11 +200,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     readonly sortedChannels = computed(() => {
         const mode = this.sortMode();
         const channels = this.channels();
-        return sortPortalChannelItems(
-            channels,
-            mode,
-            (item) => item.title ?? item.name
-        );
+        return sortByName(channels, mode, (item) => item.title ?? item.name);
     });
     readonly filteredChannels = computed(() => {
         const term = foldSearchText(this.searchTermInput().trim());
@@ -236,6 +246,9 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
+        effect(() =>
+            this.visibleCountChange.emit(this.filteredChannels().length)
+        );
         void this.folderStore.load().catch(() => undefined);
         this.watchVisibleRowsForEpg();
         this.subscriptions.add(
@@ -324,7 +337,7 @@ export class PortalChannelsListComponent implements OnDestroy {
                 // user's first keyboard scroll after a pointer selection.
                 return;
             }
-            viewport.scrollToIndex(selectedIndex, 'smooth');
+            viewport.scrollToIndex(selectedIndex, smoothScrollBehavior());
         });
 
         effect(() => {
@@ -480,14 +493,41 @@ export class PortalChannelsListComponent implements OnDestroy {
                 .pipe(debounceTime(300))
                 .subscribe(() => {
                     if (
-                        !this.runtime.supportsProviderEpg ||
                         this.xtreamStore.selectedContentType() !== 'live' ||
                         !this.viewport()
                     ) {
                         return;
                     }
-                    this.loadEpgForVisibleChannels(this.visibleChannelsNow());
+                    const visible = this.visibleChannelsNow();
+                    // Guide logos follow the same rows: cached per XMLTV id,
+                    // so a scroll back costs nothing.
+                    this.epgLogos.requestFor(
+                        visible.map((item) => ({
+                            logo: this.providerLogo(item),
+                            epgId: item.epg_channel_id,
+                        })),
+                        this.preferEpgLogos()
+                    );
+                    if (!this.runtime.supportsProviderEpg) return;
+                    this.loadEpgForVisibleChannels(visible);
                 })
+        );
+    }
+
+    private readonly preferEpgLogos = computed(
+        () => this.settingsStore.preferEpgChannelLogos?.() ?? false
+    );
+
+    private providerLogo(item: XtreamChannelListItem): string {
+        return item.stream_icon?.trim() || item.poster_url?.trim() || '';
+    }
+
+    /** Provider logo, or the XMLTV `<icon>` per `preferEpgChannelLogos`. */
+    logoFor(item: XtreamChannelListItem): string {
+        return this.epgLogos.logoFor(
+            this.providerLogo(item),
+            item.epg_channel_id,
+            this.preferEpgLogos()
         );
     }
 

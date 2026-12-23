@@ -73,6 +73,22 @@ const vodSourceRequest = {
     year: 1999,
     excludePlaylistId: playlistId,
 };
+const stalkerCatalogPage = {
+    type: 'vod',
+    status: 'running',
+    run: 1,
+    nextPage: 2,
+    total: 40,
+    items: [
+        {
+            providerId: '7',
+            title: 'Sample',
+            categoryId: '3',
+            added: null,
+            payload: { id: '7' },
+        },
+    ],
+};
 const vodSourceMatchKeys = ['tmdb:603', 'title:the matrix:1999'];
 const vodSourcePin = {
     matchKey: 'tmdb:603',
@@ -132,15 +148,33 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbMutateM3uFavorites',
-        args: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+        args: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
         channel: 'DB_MUTATE_M3U_FAVORITES',
-        forwardedArgs: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+        forwardedArgs: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
     },
     {
         method: 'dbTouchM3uHistory',
         args: [playlistId, m3uHistoryItem],
         channel: 'DB_TOUCH_M3U_HISTORY',
         forwardedArgs: [playlistId, m3uHistoryItem],
+    },
+    {
+        method: 'dbGetM3uDocumentMeta',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_DOCUMENT_META',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbSaveM3uDocumentMeta',
+        args: [playlist],
+        channel: 'DB_SAVE_M3U_DOCUMENT_META',
+        forwardedArgs: [playlist],
     },
     {
         method: 'dbUpsertAppPlaylist',
@@ -280,7 +314,14 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSaveCategories',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds, [[17, 42]]],
+        args: [
+            playlistId,
+            categories,
+            'live',
+            categoryIds,
+            categoryIds,
+            [[17, 42]],
+        ],
         channel: 'DB_SAVE_CATEGORIES',
         forwardedArgs: [
             playlistId,
@@ -702,6 +743,36 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [vodSourceMatchKeys],
         channel: 'DB_CLEAR_VOD_SOURCE_PIN',
         forwardedArgs: [vodSourceMatchKeys],
+    },
+    {
+        method: 'dbGetStalkerCatalogState',
+        args: ['playlist-1'],
+        channel: 'DB_GET_STALKER_CATALOG_STATE',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSaveStalkerCatalogPage',
+        args: ['playlist-1', stalkerCatalogPage],
+        channel: 'DB_SAVE_STALKER_CATALOG_PAGE',
+        forwardedArgs: ['playlist-1', stalkerCatalogPage],
+    },
+    {
+        method: 'dbClearStalkerCatalog',
+        args: ['playlist-1'],
+        channel: 'DB_CLEAR_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSearchStalkerCatalog',
+        args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+        channel: 'DB_SEARCH_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+    },
+    {
+        method: 'dbGetStalkerCatalogItem',
+        args: ['playlist-1', 'vod', '42'],
+        channel: 'DB_GET_STALKER_CATALOG_ITEM',
+        forwardedArgs: ['playlist-1', 'vod', '42'],
     },
 ];
 

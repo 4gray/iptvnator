@@ -14,7 +14,7 @@ import { PROFILE_COLOURS } from '@iptvnator/shared/interfaces/profile-colours';
 import { ServerProfileHousehold } from './server-profile-household';
 
 /** The only household until a household level is added above profiles. */
-export const DEFAULT_HOUSEHOLD_ID = 'default';
+const DEFAULT_HOUSEHOLD_ID = 'default';
 const DEFAULT_NAME = 'Default';
 
 interface ProfileRow {

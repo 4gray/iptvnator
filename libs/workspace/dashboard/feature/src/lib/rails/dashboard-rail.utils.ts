@@ -1,5 +1,6 @@
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { isPortalAccountPlaylist } from '@iptvnator/shared/interfaces';
+import { favoriteIcon } from '@iptvnator/ui/components/app-icons';
 import {
     buildCollectionViewState,
     COLLECTION_VIEW_STATE_KEY,
@@ -23,10 +24,7 @@ export const SKELETON_CARDS_PER_RAIL = [1, 2, 3, 4, 5, 6] as const;
 export const SKELETON_RAILS = [1, 2, 3] as const;
 
 export type DashboardSourceActionId =
-    | 'refresh'
-    | 'playlist-info'
-    | 'account-info'
-    | 'remove';
+    'refresh' | 'playlist-info' | 'account-info' | 'remove';
 
 export function buildDashboardSourceActions(
     playlist: PlaylistMeta,
@@ -70,9 +68,7 @@ export function buildDashboardSourceActions(
 }
 
 export type DashboardContinueWatchingActionId =
-    | 'resume'
-    | 'mark-watched'
-    | 'remove-from-history';
+    'resume' | 'mark-watched' | 'remove-from-history';
 
 /**
  * ⋮ menu for Continue Watching cards (issue #1441). The default card click is
@@ -109,6 +105,52 @@ export function buildDashboardContinueWatchingActions(options: {
         destructive: true,
         separatorBefore: actions.length > 0,
     });
+
+    return actions;
+}
+
+export type DashboardRecentLiveActionId =
+    'open-in-source' | 'toggle-favorite' | 'remove-from-history';
+
+/**
+ * ⋮ / right-click menu for "Recently watched live TV" cards. The card itself
+ * plays the channel inside its source's history; the menu adds the way to
+ * its place in the source, the favorite toggle, and, set apart, the same
+ * destructive "Remove from history" Continue Watching cards end with.
+ * `openInSourceName` is null when the channel cannot be located in its
+ * source (Stalker radio, rows without an id); the entry is left out then.
+ */
+export function buildDashboardRecentLiveActions(options: {
+    openInSourceName: string | null;
+    isFavorite: boolean;
+}): DashboardRailAction[] {
+    const actions: DashboardRailAction[] = [];
+
+    if (options.openInSourceName !== null) {
+        actions.push({
+            id: 'open-in-source',
+            icon: 'open_in_new',
+            labelKey: 'PORTALS.VIEW_IN_PORTAL_TOOLTIP',
+            labelParams: { name: options.openInSourceName },
+        });
+    }
+
+    actions.push(
+        {
+            id: 'toggle-favorite',
+            icon: favoriteIcon(options.isFavorite),
+            labelKey: options.isFavorite
+                ? 'CHANNELS.REMOVE_FAVORITE'
+                : 'CHANNELS.ADD_FAVORITE',
+        },
+        {
+            id: 'remove-from-history',
+            icon: 'delete',
+            labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
+            destructive: true,
+            separatorBefore: true,
+        }
+    );
 
     return actions;
 }
@@ -209,4 +251,30 @@ export function shouldShowLiveFavoritesSkeleton(
     input: DashboardLiveFavoritesSkeletonInput
 ): boolean {
     return rails.liveFavorites && input.globalFavoritesLoading;
+}
+
+export interface DashboardFavoritesStandbyInput {
+    /** Every rail's data has loaded (favorites, history, Xtream arrivals). */
+    readonly dashboardReady: boolean;
+    readonly favoriteCount: number;
+}
+
+/**
+ * Nothing saved yet while a favorites rail is on: one standby strip stands
+ * in for both favorites rails. It waits until every rail has its data: a
+ * saved favorite never flashes the empty strip, and no rail appears above
+ * it afterwards and moves it (launch journey layout shift).
+ */
+export function shouldShowFavoritesStandby(
+    rails: Pick<
+        DashboardRailsSettings,
+        'liveFavorites' | 'favoriteMoviesAndSeries'
+    >,
+    input: DashboardFavoritesStandbyInput
+): boolean {
+    return (
+        (rails.liveFavorites || rails.favoriteMoviesAndSeries) &&
+        input.dashboardReady &&
+        input.favoriteCount === 0
+    );
 }

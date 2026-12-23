@@ -4,7 +4,6 @@ export * from './lib/xtream-history-recovery';
 export type { XtreamCategoryVisibility } from './lib/xtream-category-visibility';
 export * from './lib/channel-drm.interface';
 export * from './lib/channel.interface';
-export * from './lib/channel.model';
 export * from './lib/content-metadata.interface';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
@@ -21,9 +20,8 @@ export * from './lib/autoplay-streak.util';
 export * from './lib/macos-traffic-lights';
 export * from './lib/electron-api.interface';
 export * from './lib/epg-channel-metadata.model';
-export * from './lib/epg-channel-with-programs.interface';
-export * from './lib/epg-channel.model';
 export * from './lib/epg-display-offset.util';
+export * from './lib/epg-time-range.util';
 export * from './lib/epg-item.interface';
 export * from './lib/epg-mapping-key.util';
 export * from './lib/epg-program.model';
@@ -34,7 +32,6 @@ export * from './lib/external-player-session.interface';
 export * from './lib/global-search-result.interface';
 export * from './lib/host-connectivity.util';
 export * from './lib/indexed-db.config';
-export * from './lib/ipc-command.class';
 export * from './lib/ipc-commands';
 export * from './lib/language.enum';
 export * from './lib/m3u-favorite-channel.interface';
@@ -58,11 +55,7 @@ export * from './lib/portal-activity-item.interface';
 export * from './lib/portal-debug.interface';
 export * from './lib/playlist-display-label.util';
 export * from './lib/portal-playback.interface';
-export type {
-    ProviderImportCandidate,
-    ProviderImportConfidence,
-    ProviderImportKind,
-} from './lib/provider-import-detection.util';
+export type { ProviderImportCandidate } from './lib/provider-import-detection.util';
 export * from './lib/source-type-icons.util';
 export * from './lib/provider-overview.util';
 export * from './lib/random-id.util';
@@ -70,7 +63,9 @@ export * from './lib/recording-metadata.interface';
 export * from './lib/recording-program-overlap.util';
 export * from './lib/renderer-reload-route.util';
 export * from './lib/security-policy-error.utils';
+export * from './lib/labs-settings';
 export * from './lib/settings.interface';
+export * from './lib/sports-guide.interface';
 export * from './lib/stalker-auth-failure.util';
 export * from './lib/stalker-cmd-encoding.util';
 export * from './lib/stalker-portal-actions.enum';
@@ -85,8 +80,11 @@ export * from './lib/theme-presets';
 export * from './lib/season-marker.util';
 export * from './lib/search-text-fold.util';
 export * from './lib/stalker-account-info-dialog-data.interface';
+export * from './lib/epg-name-normalization.util';
 export * from './lib/title-normalization.util';
+export * from './lib/storage-usage.interface';
 export * from './lib/tmdb.interface';
+export * from './lib/stalker-catalog.interface';
 export * from './lib/vod-source.interface';
 export * from './lib/vod-source-language.util';
 export * from './lib/vod-source-match-key.util';
@@ -95,7 +93,6 @@ export * from './lib/xtream-category.interface';
 export * from './lib/xtream-code-actions';
 export * from './lib/xtream-item.interface';
 export * from './lib/xtream-live-stream.interface';
-export * from './lib/xtream-response.interface';
 export * from './lib/xtream-portal.utils';
 export * from './lib/xtream-restore-state.util';
 export * from './lib/xtream-favorite.interface';
@@ -121,7 +118,6 @@ export * from './lib/stalker-stb-profile.const';
 export * from './lib/stalker-request-url.util';
 export * from './lib/stalker-portal-item.interface';
 export * from './lib/stalker-stream-profile.util';
-export * from './lib/stalker-serial-details.interface';
 export * from './lib/stalker-vod-details.interface';
 
 // Unified VOD details (discriminated union + adapters)
@@ -142,10 +138,11 @@ export * from './lib/hosted-server.interface';
 
 export { sourceIdentity } from './lib/playlist-source-identity.util';
 
-export type {
-    ContentCertification,
-    AgeRatingDisplay,
-} from './lib/content-certification';
+export type { ContentCertification } from './lib/content-certification';
+export * from './lib/proxy-config.interface';
 
 export * from './lib/m3u-favorite-mutation';
 export * from './lib/m3u-history-mutation';
+export * from './lib/electron-bridge-invoke-channels';
+export * from './lib/name-sort.util';
+export * from './lib/sports-guide-filter.util';

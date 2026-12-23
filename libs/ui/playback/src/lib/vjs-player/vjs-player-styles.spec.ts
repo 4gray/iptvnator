@@ -1,11 +1,11 @@
 import { CSP_NONCE, DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-const videoJs = jest.fn();
+const videoJs = vi.fn();
 const vendorStyles = '.video-js { display: block; }';
 
-jest.unstable_mockModule('video.js', () => ({ default: videoJs }));
-jest.unstable_mockModule('video.js/dist/video-js.min.css', () => ({
+vi.doMock('video.js', () => ({ default: videoJs }));
+vi.doMock('video.js/dist/video-js.min.css', () => ({
     default: vendorStyles,
 }));
 

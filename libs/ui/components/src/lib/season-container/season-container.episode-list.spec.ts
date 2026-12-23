@@ -63,9 +63,9 @@ describe('SeasonContainerComponent episode list', () => {
                         downloads: signal([]),
                     },
                 },
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 SeasonDownloadCoordinator,
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
             ],
         }).compileComponents();
 
@@ -221,5 +221,39 @@ describe('SeasonContainerComponent episode list', () => {
                 '[data-testid="season-description"]'
             )?.textContent
         ).toContain('A season of its own.');
+    });
+
+    it('jumps to the playing episode in its season under reduced motion', () => {
+        vi.useFakeTimers();
+        const original = window.matchMedia;
+        window.matchMedia = vi.fn((query: string) => ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+        })) as unknown as typeof window.matchMedia;
+        try {
+            setRequiredInputs({
+                '1': [createEpisode()],
+                '2': [createEpisode({ id: '202', season: 2 })],
+            });
+            fixture.componentRef.setInput('playingEpisodeId', 202);
+            fixture.detectChanges();
+            const scrollIntoView = vi.fn();
+            Element.prototype.scrollIntoView = scrollIntoView;
+
+            component.scrollToPlayingEpisode();
+            vi.runOnlyPendingTimers();
+
+            expect(component.selectedSeason()).toBe('2');
+            expect(scrollIntoView.mock.contexts[0]).toBe(
+                fixture.nativeElement.querySelector('[data-episode-id="202"]')
+            );
+            expect(scrollIntoView).toHaveBeenCalledWith({
+                block: 'center',
+                behavior: 'auto',
+            });
+        } finally {
+            window.matchMedia = original;
+            delete (Element.prototype as Partial<Element>).scrollIntoView;
+            vi.useRealTimers();
+        }
     });
 });

@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -6,7 +7,6 @@ import {
     EmbeddedMpvSession,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import { videoFitModes } from '../player-controls/video-fit';
 import { HIDDEN_BOUNDS } from './embedded-mpv-format.utils';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvPlayerComponent } from './embedded-mpv-player.component';
@@ -45,7 +45,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     let fixture: ComponentFixture<DockPanelsHostComponent>;
     let player: EmbeddedMpvPlayerComponent;
     let controller: EmbeddedMpvSessionController;
-    let boundsProviderSpy: jest.SpyInstance;
+    let boundsProviderSpy: MockInstance;
     const overlayActive = signal(false);
 
     const boundsProvider = (): EmbeddedMpvBoundsProvider =>
@@ -104,7 +104,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
 
     beforeEach(async () => {
         overlayActive.set(false);
-        boundsProviderSpy = jest.spyOn(
+        boundsProviderSpy = vi.spyOn(
             EmbeddedMpvSessionController.prototype,
             'setBoundsProvider'
         );
@@ -134,10 +134,11 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     afterEach(() => {
         fixture.destroy();
         boundsProviderSpy.mockRestore();
+        localStorage.removeItem('playerVideoFit');
     });
 
     it('forwards image settings from the shared frame-copy panel', () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.update((support) =>
@@ -167,7 +168,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
 
     it('forwards fit through the session controller to the canonical native session', async () => {
         const previous = Object.getOwnPropertyDescriptor(window, 'electron');
-        const setEmbeddedMpvVideoFit = jest
+        const setEmbeddedMpvVideoFit = vi
             .fn()
             .mockResolvedValue(controller.session());
         Object.defineProperty(window, 'electron', {
@@ -187,7 +188,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('does not reset configured native fit when controls first mount', () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.update((support) =>
@@ -204,9 +205,16 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         player.selectVideoFit('crop');
         fixture.detectChanges();
         expect(setVideoFit).toHaveBeenCalledWith('crop');
+        controller.sessionId.set('session-2');
+        fixture.detectChanges();
+        expect(setVideoFit.mock.calls).toEqual([['crop'], ['crop']]);
         player.selectVideoFit('original');
         fixture.detectChanges();
         expect(setVideoFit).toHaveBeenLastCalledWith('original');
+        controller.sessionId.set('session-3');
+        fixture.detectChanges();
+        expect(setVideoFit).toHaveBeenCalledTimes(3);
+        expect(localStorage.getItem('playerVideoFit')).toBeNull();
     });
 
     it('keeps full host bounds while every control menu is open', () => {
@@ -262,7 +270,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('selects an audio chip, closes the panel, and restores the row', async () => {
-        const setAudioTrack = jest
+        const setAudioTrack = vi
             .spyOn(controller, 'setAudioTrack')
             .mockResolvedValue(undefined);
 
@@ -279,7 +287,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('renders the subtitles-off chip first and maps it to track -1', async () => {
-        const setSubtitleTrack = jest
+        const setSubtitleTrack = vi
             .spyOn(controller, 'setSubtitleTrack')
             .mockResolvedValue(undefined);
 
@@ -308,10 +316,10 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('selects speed and aspect presets from horizontal chip rows', async () => {
-        const setSpeed = jest
+        const setSpeed = vi
             .spyOn(controller, 'setSpeed')
             .mockResolvedValue(undefined);
-        const setAspect = jest
+        const setAspect = vi
             .spyOn(controller, 'setAspect')
             .mockResolvedValue(undefined);
 
@@ -332,7 +340,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('picks video fit from in-dock chips without a CDK overlay', async () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.set({
@@ -387,17 +395,18 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         companion.componentRef.setInput('multiviewSlot', 2);
         companion.detectChanges();
 
-        expect(companion.componentInstance.videoFitOwner()).not.toBe(stage);
         expect(companion.componentInstance.videoFitMode()).toBe('original');
         companion.componentInstance.selectVideoFit('crop');
         fixture.detectChanges();
         companion.detectChanges();
         expect(player.videoFitMode()).toBe('stretch');
         expect(companion.componentInstance.videoFitMode()).toBe('crop');
-        expect(videoFitModes.get(stage)).toBe('stretch');
-        expect(
-            videoFitModes.get(companion.componentInstance.videoFitOwner()!)
-        ).toBe('crop');
+        expect(localStorage.getItem('playerVideoFit')).toBe('stretch');
+        player.selectVideoFit('original');
+        fixture.detectChanges();
+        companion.detectChanges();
+        expect(companion.componentInstance.videoFitMode()).toBe('crop');
+        expect(localStorage.getItem('playerVideoFit')).toBeNull();
         companion.destroy();
 
         const reopened = TestBed.createComponent(EmbeddedMpvPlayerComponent);
@@ -413,7 +422,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('restores Linux fit only after each playback process becomes ready', () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.update((support) =>
@@ -480,7 +489,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('blocks seek and volume arrow shortcuts while a chip panel is open', () => {
-        const seekBy = jest.spyOn(controller, 'seekBy').mockResolvedValue(true);
+        const seekBy = vi.spyOn(controller, 'seekBy').mockResolvedValue(true);
         const volumeBefore = player.volume();
 
         query('[data-embedded-mpv-menu-button="audio"]').nativeElement.click();
@@ -509,5 +518,116 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
             })
         );
         expect(seekBy).toHaveBeenCalledWith(5);
+    });
+
+    it('folds rarely used actions into More on a narrow player', async () => {
+        const setSpeed = vi
+            .spyOn(controller, 'setSpeed')
+            .mockResolvedValue(undefined);
+        player.dockLayout.width.set(560);
+        fixture.detectChanges();
+
+        const root = query('.embedded-mpv-player');
+        expect(root.classes['embedded-mpv-player--dock-compact']).toBe(true);
+        expect(query('[data-embedded-mpv-menu-button="speed"]')).toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="aspect"]')).toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="audio"]')).not.toBeNull();
+        expect(
+            query('[data-embedded-mpv-menu-button="subtitle"]')
+        ).not.toBeNull();
+
+        query('[data-embedded-mpv-menu-button="more"]').nativeElement.click();
+        fixture.detectChanges();
+
+        const chips = queryAll('.embedded-mpv-dock-panel__chip');
+        expect(chips.map((chip) => chip.attributes['role'])).toEqual([
+            'menuitem',
+            'menuitem',
+        ]);
+        expect(chips[0].nativeElement.getAttribute('aria-checked')).toBeNull();
+        expect(chips[0].nativeElement.textContent).toContain(
+            'EMBEDDED_MPV.PLAYER.PLAYBACK_SPEED'
+        );
+        expect(chips[1].nativeElement.textContent).toContain(
+            'EMBEDDED_MPV.PLAYER.ASPECT_RATIO'
+        );
+
+        chips[0].nativeElement.click();
+        fixture.detectChanges();
+        expect(player.menus.speedOpen()).toBe(true);
+        expect(player.menus.moreOpen()).toBe(false);
+        queryAll('.embedded-mpv-dock-panel__chip')[4].nativeElement.click();
+        await fixture.whenStable();
+        expect(setSpeed).toHaveBeenCalledWith(1.5);
+    });
+
+    it('keeps only play, time, volume, More and fullscreen when narrow', () => {
+        player.dockLayout.width.set(340);
+        fixture.detectChanges();
+
+        expect(
+            query('.embedded-mpv-player').classes[
+                'embedded-mpv-player--dock-compact'
+            ]
+        ).toBe(true);
+        for (const kind of ['audio', 'subtitle', 'speed', 'aspect']) {
+            expect(
+                query(`[data-embedded-mpv-menu-button="${kind}"]`)
+            ).toBeNull();
+        }
+        // The keyboard arrows still seek; the ±10 buttons leave the row.
+        const transportButtons = queryAll(
+            '.embedded-mpv-player__transport button'
+        );
+        expect(transportButtons).toHaveLength(1);
+        expect(query('.embedded-mpv-player__slider')).not.toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="more"]')).not.toBeNull();
+    });
+
+    it('shows no More button while every action fits', () => {
+        player.dockLayout.width.set(1200);
+        fixture.detectChanges();
+        expect(query('[data-embedded-mpv-menu-button="more"]')).toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="speed"]')).not.toBeNull();
+    });
+
+    it('closes More once a wider player has nothing folded', async () => {
+        document.body.appendChild(fixture.nativeElement);
+        player.dockLayout.width.set(560);
+        fixture.detectChanges();
+        query('[data-embedded-mpv-menu-button="more"]').nativeElement.click();
+        fixture.detectChanges();
+        expect(player.menus.moreOpen()).toBe(true);
+
+        player.dockLayout.width.set(1200);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(player.menus.anyOpen()).toBe(false);
+        // The More button is gone too, so focus lands on play instead.
+        expect(document.activeElement).toBe(
+            query('.embedded-mpv-player__transport button').nativeElement
+        );
+    });
+
+    it('returns focus to More after a folded panel closes', async () => {
+        document.body.appendChild(fixture.nativeElement);
+        player.dockLayout.width.set(560);
+        fixture.detectChanges();
+        query('[data-embedded-mpv-menu-button="more"]').nativeElement.click();
+        fixture.detectChanges();
+        queryAll('.embedded-mpv-dock-panel__chip')[0].nativeElement.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        query(
+            '[data-test-id="embedded-mpv-dock-panel-back"]'
+        ).nativeElement.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(
+            query('[data-embedded-mpv-menu-button="more"]').nativeElement
+        );
     });
 });

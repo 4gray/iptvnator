@@ -172,10 +172,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     private readonly visibleEpgKeys = inject(VisibleEpgKeys);
     private epgVisibleFetchSubscription?: Subscription;
     private readonly visibleEpgKeyChanges = this.visibleEpgKeys.changes
-        .pipe(
-            debounceTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS),
-            takeUntilDestroyed()
-        )
+        .pipe(debounceTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS), takeUntilDestroyed())
         .subscribe(() => this.fetchMissingVisiblePrograms());
     private epgMetadataFetchSubscription?: Subscription;
 
@@ -219,8 +216,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         return JSON.stringify({
             globalUrls: Array.from(new Set(globalUrls)).sort(),
             playlistUrls: Array.from(new Set(playlistUrls)).sort(),
+            // Preferring guide logos widens the icon lookup to channels that
+            // carry their own tvg-logo, so a change refetches the metadata.
+            preferEpgLogos: this.preferEpgLogos(),
         });
     });
+    private readonly preferEpgLogos = computed(
+        () => this.settingsStore.preferEpgChannelLogos?.() ?? false
+    );
     readonly openStreamOnDoubleClick = computed(() =>
         this.settingsStore.openStreamOnDoubleClick()
     );
@@ -248,6 +251,11 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      * the sidebar's persisted choice.
      */
     readonly compact = input(false);
+    /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
     /**
      * A second list instance beside the sidebar (the fullscreen channel
      * panel) must not stop playback when it unmounts; only the page's own
@@ -645,11 +653,18 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             this.channelEpgMap.set(new Map());
         }
 
+        // Without the preference only logo-less channels need the guide's
+        // icon; with it every channel does. The main process answers either
+        // in one batched, indexed read.
+        const preferEpgLogos = this.preferEpgLogos();
         const metadataChannelIds = Array.from(
             new Set(
                 channels
                     .filter(
-                        (channel) => !fastPath || !channel.tvg?.logo?.trim()
+                        (channel) =>
+                            !fastPath ||
+                            preferEpgLogos ||
+                            !channel.tvg?.logo?.trim()
                     )
                     .map((channel) => resolveChannelEpgLookupKey(channel))
                     .filter((id) => !!id)

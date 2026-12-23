@@ -13,7 +13,7 @@ export type PanelTimelineLoad = (
 ) => Promise<Map<string, EpgProgram[] | null>>;
 
 /** Rows per request; the M3U programme IPC caps a read at 100 keys. */
-export const PANEL_TIMELINE_LOAD_CHUNK = 100;
+const PANEL_TIMELINE_LOAD_CHUNK = 100;
 /** Quiet time after a scroll before the visible rows are requested. */
 export const PANEL_TIMELINE_LOAD_DEBOUNCE_MS = 150;
 
@@ -109,7 +109,7 @@ export class EpgPanelTimelineLoader {
         this.patch(wanted.map((row) => [row.id, 'loading'] as const));
         for (let i = 0; i < wanted.length; i += PANEL_TIMELINE_LOAD_CHUNK) {
             const chunk = wanted.slice(i, i + PANEL_TIMELINE_LOAD_CHUNK);
-            let result: Map<string, EpgProgram[] | null> | null = null;
+            let result: Map<string, EpgProgram[] | null> | null;
             try {
                 result = await load({
                     channels: chunk,

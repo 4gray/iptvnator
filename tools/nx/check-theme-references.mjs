@@ -36,7 +36,7 @@ const EXTERNAL_PROPERTIES = new Map([['--art-subtitle-bottom', 'artplayer']]);
  * Resolves the "system" theme setting to the app class; the one place that
  * may ask for the OS colour scheme.
  */
-const COLOR_SCHEME_RESOLVER = 'apps/web/src/app/services/settings.service.ts';
+const COLOR_SCHEME_RESOLVER = 'libs/workspace/runtime/data-access/src/lib/settings.service.ts';
 
 const NAME = '--[A-Za-z0-9_-]+';
 const READ = new RegExp(`var\\(\\s*(${NAME})`, 'g');

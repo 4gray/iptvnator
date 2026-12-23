@@ -1,9 +1,12 @@
 import { epgLogger } from '../util/epg-logger';
+import { setProxyModeProvider } from '../util/validated-proxy';
 import type BetterSqlite3 from 'better-sqlite3';
 import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
+    RequestProxyMode,
+    ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
 import type { Readable } from 'node:stream';
@@ -93,6 +96,15 @@ interface WorkerResponse {
 // Worker threads keep their own Node networking defaults; see the helper.
 applyElectronNetworkDefaults();
 
+// Like the playlist worker, the EPG worker cannot read the proxy store, so the
+// mode is handed over at spawn alongside the resolved proxy. Without it `off`
+// mode with no manual proxy would fall through to the environment proxy here
+// instead of being forced direct (issue #153, point 6).
+setProxyModeProvider(
+    () =>
+        (workerData as { proxyMode?: RequestProxyMode })?.proxyMode ?? 'system'
+);
+
 const loggerLabel = '[EPG Worker]';
 
 // Batch size for database inserts
@@ -110,7 +122,10 @@ async function fetchAndParseEpgStreaming(
     epgLogger.log(loggerLabel, 'Fetching EPG source');
 
     // Create database connection in worker
-    const epgDb = new EpgDatabase(Database);
+    const epgDb = new EpgDatabase(Database, true, () =>
+        parentPort?.postMessage({ type: 'EPG_MIGRATION_PROGRESS' })
+    );
+    parentPort?.postMessage({ type: 'EPG_DATABASE_READY' });
 
     let decodedStream: Readable | undefined;
     let stats: ReturnType<StreamingEpgParser['finish']>;
@@ -131,9 +146,20 @@ async function fetchAndParseEpgStreaming(
               ) === EPG_CANCEL_SIGNAL_STATES.Running
             : true;
 
-    try {
-        decodedStream = await openEpgSourceStream(url, options);
-        const staged = epgDb.createImport(url);
+    const refresh = async () => {
+        const validation = epgDb.revalidation(url);
+        decodedStream = await openEpgSourceStream(
+            url,
+            options,
+            validation,
+            (workerData as { manualProxy?: ResolvedProxy })?.manualProxy
+        );
+        if (!decodedStream) {
+            if (!validation) throw new Error('Missing EPG response');
+            if (isCancelRequested()) throw new EpgImportCancelledError();
+            return validation.confirm(tryEnterCommit);
+        }
+        const staged = epgDb.createImport(url, validation);
 
         const parser = new StreamingEpgParser(
             (channels) => staged.insertChannels(channels),
@@ -153,33 +179,33 @@ async function fetchAndParseEpgStreaming(
         // Decode after decompression, retaining partial UTF-8 sequences
         // between chunks and flushing the decoder before the end event.
         const dataStream = decodedStream.setEncoding('utf8');
-        stats = await new Promise<ReturnType<StreamingEpgParser['finish']>>(
-            (resolve, reject) => {
-                dataStream.on('data', (chunk: string) => {
-                    try {
-                        parser.write(chunk);
-                    } catch (err) {
-                        epgLogger.error(loggerLabel, 'Parse error:', err);
-                        reject(err);
-                        dataStream.destroy();
-                    }
-                });
-
-                dataStream.on('end', () => {
-                    try {
-                        resolve(parser.finish());
-                    } catch (err) {
-                        reject(err);
-                    }
-                });
-
-                dataStream.on('error', (err) => {
-                    epgLogger.error(loggerLabel, 'Stream error:', err);
+        const parsed = await new Promise<
+            ReturnType<StreamingEpgParser['finish']>
+        >((resolve, reject) => {
+            dataStream.on('data', (chunk: string) => {
+                try {
+                    parser.write(chunk);
+                } catch (err) {
+                    epgLogger.error(loggerLabel, 'Parse error:', err);
                     reject(err);
-                });
-            }
-        );
-        if (stats.totalChannels === 0) {
+                    dataStream.destroy();
+                }
+            });
+
+            dataStream.on('end', () => {
+                try {
+                    resolve(parser.finish());
+                } catch (err) {
+                    reject(err);
+                }
+            });
+
+            dataStream.on('error', (err) => {
+                epgLogger.error(loggerLabel, 'Stream error:', err);
+                reject(err);
+            });
+        });
+        if (parsed.totalChannels === 0) {
             throw new Error(
                 'EPG parse produced 0 channels — feed may be unreachable or unsupported'
             );
@@ -193,7 +219,7 @@ async function fetchAndParseEpgStreaming(
         // to saving before SQLite deletes stale rows, then emit commit
         // heartbeats every 10k rows so both the watchdog and progress bar move.
         const savingStats = {
-            ...stats,
+            ...parsed,
             totalPrograms: staged.countProgrammes(),
         };
         const commitStartResponse: WorkerResponse = {
@@ -212,10 +238,17 @@ async function fetchAndParseEpgStreaming(
             },
             {
                 shouldAbort: isCancelRequested,
-                onBeforeCommit: tryEnterCommit,
+                onBeforeCommit: () => {
+                    validation?.save(savingStats);
+                    return tryEnterCommit();
+                },
             }
         );
-        stats = savingStats;
+        return savingStats;
+    };
+
+    try {
+        stats = await refresh();
     } catch (error) {
         if (error instanceof EpgImportCancelledError) {
             cancelled = true;
@@ -280,7 +313,7 @@ function toEpgFetchError(
  * Runs in worker thread to avoid blocking main thread
  */
 function clearAllEpgData(): void {
-    const clearOperation = new EpgDatabaseClearOperation(Database);
+    const clearOperation = new EpgDatabaseClearOperation(Database, true);
 
     try {
         epgLogger.log(loggerLabel, 'Clearing all EPG data...');
@@ -304,7 +337,7 @@ function clearAllEpgData(): void {
 }
 
 function clearEpgDataForSource(sourceUrl: string): void {
-    const clearOperation = new EpgDatabaseSourceClearOperation(Database);
+    const clearOperation = new EpgDatabaseSourceClearOperation(Database, true);
 
     try {
         epgLogger.log(loggerLabel, 'Clearing EPG data for source...');

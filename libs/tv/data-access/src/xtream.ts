@@ -5,6 +5,7 @@ import {
 } from '@iptvnator/portal/xtream/client';
 import {
     Catalog,
+    tvCatalogPageSize,
     CatalogSort,
     Kind,
     Media,
@@ -39,6 +40,7 @@ export class XtreamProvider implements ProviderClient {
     private client: XtreamClient;
     private lists: CatalogLists;
     private order = new XtreamCatalogOrder();
+    private readonly pageSize = tvCatalogPageSize();
     constructor(
         private source: Source,
         transport: ProviderGateway,
@@ -99,9 +101,11 @@ export class XtreamProvider implements ProviderClient {
         const key = `${type}:categories`;
         try {
             // A page or an error object is no answer: only a list replaces the last one.
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             const value = validList(
                 await this.client.request(`get_${type}_categories`, {}, signal)
             );
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             this.lists.remember(key, value);
             return value;
         } catch (error) {
@@ -160,16 +164,17 @@ export class XtreamProvider implements ProviderClient {
             id: text(r.category_id),
             name: text(r.category_name),
         }));
-        const sorted = this.order.rows(
+        const sorted = await this.order.rows(
             type,
             data,
             { kind, category, query, sort },
+            signal,
             () => !signal.aborted && this.lists.peek(type) === data
         );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
             items: sorted
-                .slice(page * 60, (page + 1) * 60)
+                .slice(page * this.pageSize, (page + 1) * this.pageSize)
                 .map((raw) =>
                     this.media(
                         raw,
@@ -178,6 +183,7 @@ export class XtreamProvider implements ProviderClient {
                     )
                 ),
             total: sorted.length,
+            pageSize: this.pageSize,
             page,
             categories,
         };

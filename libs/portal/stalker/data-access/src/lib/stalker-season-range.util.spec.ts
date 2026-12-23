@@ -1,6 +1,16 @@
+import { SEASON_WORD_ALTERNATIVES } from '@iptvnator/shared/interfaces';
 import { hasSeasonRangeInTitle } from './stalker-season-range.util';
 
 describe('hasSeasonRangeInTitle', () => {
+    it.each(SEASON_WORD_ALTERNATIVES.split('|'))(
+        'keeps the static range marker aligned with %s',
+        (word) => {
+            expect(hasSeasonRangeInTitle('Synthetic ' + word + ' 1-3')).toBe(
+                true
+            );
+            expect(hasSeasonRangeInTitle('Synthetic 1-3 ' + word)).toBe(true);
+        }
+    );
     it.each([
         'Synthetic Series Alpha (1-9 season)',
         'Synthetic Series Alpha (1–9 season)',

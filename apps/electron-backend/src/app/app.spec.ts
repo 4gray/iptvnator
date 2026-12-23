@@ -36,6 +36,7 @@ jest.mock('./services/store.service', () => ({
         get: jest.fn(),
         set: jest.fn(),
     },
+    EMBEDDED_MPV_SELECTED: 'EMBEDDED_MPV_SELECTED',
     STARTUP_WINDOW_MODE: 'startupWindowMode',
     WINDOW_BOUNDS: 'windowBounds',
     ZOOM_LEVEL: 'zoomLevel',
@@ -176,6 +177,17 @@ describe('Electron app security helpers', () => {
         );
     });
 
+    it('tells the preload whether Embedded MPV is the recorded player', () => {
+        expect(getMainWindowWebPreferences()?.additionalArguments).toEqual([]);
+
+        (store.get as jest.Mock).mockImplementation(
+            (key: string) => key === 'EMBEDDED_MPV_SELECTED'
+        );
+        expect(getMainWindowWebPreferences()?.additionalArguments).toEqual([
+            '--iptvnator-embedded-mpv-selected',
+        ]);
+    });
+
     it('keeps the renderer sandboxed when frame-copy is requested without a usable runtime', () => {
         process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY = '1';
         mockIsEmbeddedMpvFeatureEnabled.mockReturnValue(true);
@@ -311,8 +323,9 @@ describe('Electron app security helpers', () => {
             expect.stringContaining('index.html')
         );
         expect(warnSpy).toHaveBeenCalledWith(
+            '[App]',
             'Failed to clear Electron service worker storage:',
-            expect.any(Error)
+            expect.objectContaining({ name: 'Error' })
         );
 
         warnSpy.mockRestore();

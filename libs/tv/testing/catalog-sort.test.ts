@@ -79,10 +79,10 @@ test('Xtream sorts the whole catalog before slicing, keeps filters and never reo
         const first = await provider.catalog(kind, '', 0, '', signal);
         const next = await provider.catalog(kind, '', 1, '', signal);
         assert.equal(first.items[0].providerId, '125');
-        assert.equal(next.items[0].providerId, '65');
+        assert.equal(next.items[0].providerId, '85');
         assert.equal(
             new Set([...first.items, ...next.items].map((x) => x.id)).size,
-            120
+            80
         );
         assert.equal(
             (await provider.catalog(kind, 'odd', 0, '', signal)).items[0]
@@ -269,7 +269,7 @@ test('M3U without added metadata retains source order for recent and sorts title
     assert.equal(
         (await provider.catalog('movie', '', 1, '', signal, 'title')).items[0]
             .title,
-        'Title 60'
+        'Title 40'
     );
     provider.dispose();
 });

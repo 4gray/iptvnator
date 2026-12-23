@@ -7,8 +7,8 @@ import { StalkerPortalItem } from './stalker-portal-item.interface';
 export const PLAYLIST_BACKUP_KIND = 'iptvnator-playlist-backup';
 export const PLAYLIST_BACKUP_VERSION = 1;
 
-export type PlaylistBackupPortalType = 'm3u' | 'xtream' | 'stalker';
-export type M3uBackupSourceKind = 'url' | 'file' | 'text';
+type PlaylistBackupPortalType = 'm3u' | 'xtream' | 'stalker';
+type M3uBackupSourceKind = 'url' | 'file' | 'text';
 export type XtreamBackupContentType = 'live' | 'movie' | 'series';
 export type XtreamBackupCategoryType = 'live' | 'movies' | 'series';
 
@@ -16,7 +16,7 @@ export interface PlaylistBackupSettings {
     epgUrls: string[];
 }
 
-export interface PlaylistBackupBaseEntry {
+interface PlaylistBackupBaseEntry {
     portalType: PlaylistBackupPortalType;
     exportedId: string;
     title: string;
@@ -104,7 +104,7 @@ export interface XtreamBackupCollectionItem {
     [field: string]: unknown;
 }
 
-export interface XtreamBackupUserState {
+interface XtreamBackupUserState {
     hiddenCategories: XtreamBackupHiddenCategory[];
     favorites: XtreamBackupFavoriteItem[];
     recentlyViewed: XtreamBackupRecentlyViewedItem[];

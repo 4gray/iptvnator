@@ -11,12 +11,12 @@ import {
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
-    StalkerStore,
     StalkerEpisodeResolver,
     type StalkerMappedEpisode,
     type StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
-import { TmdbEnrichmentService } from '@iptvnator/services';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { AutoplayStreakService } from '@iptvnator/ui/playback';
 import { StalkerSeriesViewComponent } from './stalker-series-view.component';

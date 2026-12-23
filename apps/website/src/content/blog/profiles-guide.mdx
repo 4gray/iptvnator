@@ -1,0 +1,126 @@
+---
+title: Profiles for the Whole Household - Set Up, Switch, Kids and PIN
+description: Give everyone at home their own IPTVnator profile with their own favorites, history and progress. Turn profiles on, add people, switch between them, set up a kids profile and a PIN.
+pubDate: 2026-12-12
+author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-profiles-whos-watching.webp
+tags:
+    - guide
+draft: false
+faq:
+    - q: I don't have a Profiles section in Settings. Why?
+      a: Profiles are stored on an IPTVnator server. Connect the app to one in Settings → Connectivity first; without a server the section stays hidden.
+    - q: What is shared between profiles?
+      a: Playlists, sources and settings are shared by everyone. Favorites, recently watched and playback progress are kept per profile, as long as their sync with the server is on for that device.
+    - q: Is the PIN secure?
+      a: No, and it doesn't try to be. A profile PIN is a light lock that stops the wrong person from opening a profile by accident. Anyone with access to the server can still reach its data.
+    - q: How many profiles can I have?
+      a: Up to 12 per server. The Default profile is always there and can't be deleted or turned into a kids profile.
+    - q: I forgot a profile PIN. What now?
+      a: Changing or removing a PIN needs the current one. After several wrong tries the app makes you wait a little before the next attempt.
+---
+
+import Alert from '../../components/blog/Alert.astro';
+import ContentDisclaimer from '../../components/blog/ContentDisclaimer.astro';
+import StepRail from '../../components/blog/StepRail.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+
+One library, several people. Until now that meant one shared Continue Watching row, where your
+series sat next to your partner's crime show and the kids' cartoons. Since 0.26 everyone can
+have **their own profile** with their own favorites, history and progress.
+
+<ContentDisclaimer />
+
+<Alert type="info" title="You need an IPTVnator server">
+Profiles live on an IPTVnator server, so every device connected to it sees the same people.
+If you don't use one yet, start one in the desktop app, see
+[Share your library from your computer](/iptvnator/blog/host-server-pairing-guide/), or run
+[IPTVnator in Docker](/iptvnator/download/docker/) on a NAS.
+</Alert>
+
+## 1. Turn profiles on
+
+Open **Settings → Profiles** and switch on **Use profiles**. It applies to every device that uses
+this server.
+
+![Profiles settings with Use profiles turned off](/iptvnator/blog/guides/screenshots/guide-profiles-settings-off.webp)
+
+Right below, the page asks **Keep each profile's data separate?** Press **Turn on all three**. This turns
+on sync for favorites, recently watched and playback progress on this device, which is what keeps
+each person's data apart.
+
+![Profiles settings asking to keep each profile's data separate](/iptvnator/blog/guides/screenshots/guide-profiles-consent.webp)
+
+## 2. Add a profile
+
+<StepRail
+  title="Settings → Profiles → Add profile"
+  steps={[
+    'Type a name.',
+    'Pick a colour and, if you like, one emoji. It replaces the first letter on the avatar.',
+    'Optionally set a PIN of 4 to 8 digits.',
+    'Press Save.',
+  ]}
+/>
+
+![Add profile dialog with a name, colour, emoji and PIN](/iptvnator/blog/guides/screenshots/guide-profiles-add.webp)
+
+Repeat for everyone at home. Use the arrows in the list to change their order, and Edit to change a
+profile later.
+
+![Household members list with four profiles](/iptvnator/blog/guides/screenshots/guide-profiles-household.webp)
+
+## 3. Choose who's watching
+
+Under **On start-up** each device picks its own behaviour:
+
+- **Ask who's watching** shows the profile picker every time the app opens. Good for a shared
+  laptop or the living-room computer.
+- **Use the last profile** opens straight into the last one. Good for your own device.
+
+![Who's watching? screen with household profiles](/iptvnator/blog/guides/screenshots/guide-profiles-whos-watching.webp)
+
+A profile with a PIN asks for it before it opens.
+
+![PIN dialog for a profile](/iptvnator/blog/guides/screenshots/guide-profiles-pin.webp)
+
+## 4. Switch profiles
+
+Press your avatar at the bottom of the left rail, just above the settings gear. The menu lists everyone; pick a name and the app reloads
+favorites, history and Continue Watching for that person. **Manage profiles** takes you back to
+Settings.
+
+![Profile switcher open in the left rail](/iptvnator/blog/guides/screenshots/guide-profiles-switcher.webp)
+
+## 5. Set up a kids profile
+
+<StepRail
+  title="A profile for the kids"
+  steps={[
+    'Add a profile and turn on "Kids profile".',
+    'Save. If this device has no parental PIN yet, the app asks you to set one now.',
+    'Lock grown-up categories: open a source, press Manage categories (the tune icon above the list) and toggle the lock on each row.',
+  ]}
+/>
+
+![Add profile dialog with Kids profile turned on](/iptvnator/blog/guides/screenshots/guide-profiles-add-kids.webp)
+
+![Set parental PIN dialog](/iptvnator/blog/guides/screenshots/guide-profiles-parental-pin.webp)
+
+While the kids profile is open, the **parental lock** is always on, so locked categories and their
+titles are hidden everywhere in the app. Leaving the kids profile asks for the **parental PIN**,
+so the kids can't just switch to yours.
+
+![Leave the kids profile dialog asking for the parental PIN](/iptvnator/blog/guides/screenshots/guide-profiles-leave-kids.webp)
+
+A kids profile has no profile PIN of its own; the parental PIN does that job.
+
+## Related
+
+<LinkCards
+  links={[
+    { label: 'Share your library from your computer', href: '/iptvnator/blog/host-server-pairing-guide/', hint: 'Run an IPTVnator server and pair your devices with it.', icon: 'docs' },
+    { label: 'What is new in 0.26', href: '/iptvnator/blog/v0-26-release-notes/', hint: 'Profiles, multiview, lists and the rest of the release.', icon: 'docs' },
+    { label: 'Download IPTVnator', href: '/iptvnator/download/', hint: 'The desktop app for Windows, macOS and Linux.', icon: 'download' },
+  ]}
+/>

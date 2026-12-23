@@ -1,10 +1,10 @@
 /**
- * Public Shaka error values audited against the locked 5.2.19 runtime.
+ * Public Shaka error values audited against the locked 5.3.9 runtime.
  *
  * Keep the version assertion in the contract spec: a Shaka upgrade must stop
  * here for a new audit instead of silently accepting new error layouts.
  */
-export const SHAKA_DIAGNOSTIC_VERSION = 'v5.2.19';
+export const SHAKA_DIAGNOSTIC_VERSION = 'v5.3.9';
 
 export const SHAKA_ERROR_SEVERITY = {
     RECOVERABLE: 1,
@@ -99,7 +99,6 @@ export const SHAKA_ERROR_CODE = {
     DASH_MSE_ENCRYPTED_LEGACY_APPLE_MEDIA_KEYS_NOT_SUPPORTED: 4054,
     WEBTRANSPORT_NOT_AVAILABLE: 4056,
     WEBTRANSPORT_INITIALIZATION_FAILED: 4057,
-    DASH_INVALID_JSON: 4061,
     DASH_UNSUPPORTED_ESSENTIAL_PROPERTY: 4063,
     STREAMING_ENGINE_STARTUP_INVALID_STATE: 5006,
     NO_RECOGNIZED_KEY_SYSTEMS: 6000,
@@ -123,7 +122,7 @@ export const SHAKA_ERROR_CODE = {
     MISSING_EME_SUPPORT: 6020,
     LOAD_INTERRUPTED: 7000,
 } as const;
-/** Shaka 5.2.19 public NetworkingEngine request types used by diagnostics. */
+/** Shaka 5.3.9 public NetworkingEngine request types used by diagnostics. */
 export const SHAKA_REQUEST_TYPE = {
     MANIFEST: 0,
     SEGMENT: 1,

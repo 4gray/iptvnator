@@ -42,6 +42,7 @@ import {
     createXtreamMeasuredTransformResponse,
 } from './xtream-performance';
 import { cancelXtreamSessionRequests } from './xtream-session-cancellation';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 export default class XtreamEvents {
     static bootstrapXtreamEvents(): Electron.IpcMain {
@@ -311,11 +312,11 @@ ipcMain.handle(
             // Format error response
             if (axios.isAxiosError(error)) {
                 if (payload.probe) {
-                    if (typeof error.response?.status === 'number')
-                        throw new Error(`HTTP Error ${error.response.status}`);
-                    throw new Error(
-                        error.message || 'Xtream network request failed'
-                    );
+                    const message =
+                        typeof error.response?.status === 'number'
+                            ? `HTTP Error ${error.response.status}`
+                            : error.message || 'Xtream network request failed';
+                    throw new Error(message, { cause: error });
                 }
                 const errorResponse = {
                     type: 'ERROR',
@@ -349,8 +350,9 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle(
-    XTREAM_CANCEL_SESSION,
+handleBridgeInvoke(
+    ipcMain,
+    'xtreamCancelSession',
     async (
         _event,
         sessionId: string

@@ -8,10 +8,11 @@ import {
 import { NavigationEnd, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { ChannelActions, selectActive } from '@iptvnator/m3u-state';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     ParentalLockLockStore,
     ParentalLockService,
+    ParentalLockXtreamCatalogs,
+    type ParentalLockXtreamCatalog,
 } from '@iptvnator/services';
 import {
     parentalLockSetKey,
@@ -19,6 +20,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DeferredExternalSessions } from './parental-lock-external-sessions.deferred';
 import { PlaybackKeepAwakeService } from './playback-keep-awake.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Parental lock');
 
 const XTREAM_ROUTE =
     /^\/workspace\/xtreams\/([^/?#]+)\/(live|vod|series)(?:\/(\d+))?/;
@@ -36,7 +40,9 @@ export const STALKER_ROUTE =
 export class ParentalLockEnforcementService {
     private readonly parentalLock = inject(ParentalLockService);
     private readonly lockStore = inject(ParentalLockLockStore);
-    private readonly xtreamStore = inject(XtreamStore);
+    // The Xtream catalogs register themselves: injecting XtreamStore here
+    // would put the whole Xtream data layer on the initial bundle.
+    private readonly xtreamCatalogs = inject(ParentalLockXtreamCatalogs);
     private readonly injector = inject(EnvironmentInjector);
     private readonly router = inject(Router);
     private readonly store = inject(Store);
@@ -128,7 +134,7 @@ export class ParentalLockEnforcementService {
         this.applyChain = this.applyChain
             .then(() => this.apply())
             .catch((error) => {
-                console.error(
+                logger.error(
                     'Failed to apply the parental lock change.',
                     error
                 );
@@ -145,16 +151,14 @@ export class ParentalLockEnforcementService {
     private failClosedNow(): void {
         this.applyM3u();
         this.failClosedStalkerNow();
-        const playlistId = this.xtreamStore.playlistId?.();
-        if (!playlistId) {
-            return;
+        for (const catalog of this.xtreamCatalogs.withPlaylist()) {
+            this.stepOffLockedXtreamSelection(
+                catalog,
+                XTREAM_ROUTE.exec(this.router.url)
+            );
+            catalog.withholdCatalog();
+            catalog.clearSearchResults();
         }
-        this.stepOffLockedXtreamSelection(
-            playlistId,
-            XTREAM_ROUTE.exec(this.router.url)
-        );
-        this.xtreamStore.withholdCatalog?.();
-        this.xtreamStore.clearSearchResults?.();
     }
 
     private async apply(): Promise<void> {
@@ -169,7 +173,9 @@ export class ParentalLockEnforcementService {
     }
 
     private async applyXtream(version: number): Promise<void> {
-        const playlistId = this.xtreamStore.playlistId?.();
+        // No catalog registered means the Xtream store was never created
+        // (or was destroyed): there is nothing in memory to reload.
+        const playlistId = this.xtreamCatalogs.withPlaylist()[0]?.playlistId();
         if (!playlistId) return;
         const { reloadXtreamCatalogAfterLock } =
             await import('./parental-lock-xtream-reload');
@@ -191,18 +197,22 @@ export class ParentalLockEnforcementService {
      * hang, so it is cleared too: fail closed.
      */
     private stepOffLockedXtreamSelection(
-        playlistId: string,
+        catalog: ParentalLockXtreamCatalog,
         match: RegExpExecArray | null
     ): void {
+        const playlistId = catalog.playlistId();
+        if (!playlistId) {
+            return;
+        }
         const categoryType = toParentalLockXtreamCategoryType(match?.[2]);
-        const selectedItem = this.xtreamStore.selectedItem?.() as {
+        const selectedItem = catalog.selectedItem() as {
             category_id?: string | number;
         } | null;
         const categoryId = Number(selectedItem?.category_id);
         if (!categoryType || !selectedItem || !Number.isFinite(categoryId)) {
             return;
         }
-        const category = this.xtreamStore
+        const category = catalog
             .getCategoriesBySelectedType()
             .find(
                 (candidate) =>
@@ -223,7 +233,7 @@ export class ParentalLockEnforcementService {
         ) {
             return;
         }
-        this.xtreamStore.setSelectedItem(null);
+        catalog.setSelectedItem(null);
         if (match && match[1] === playlistId) {
             void this.router.navigate([
                 '/workspace',
@@ -289,7 +299,7 @@ export class ParentalLockEnforcementService {
             // the Stalker route. Its route session clears the selection and
             // the live layout stops playback on the way out, so no locked
             // channel keeps playing; the Xtream step still runs afterwards.
-            console.error(
+            logger.error(
                 'The parental lock Stalker step could not be loaded.',
                 error
             );

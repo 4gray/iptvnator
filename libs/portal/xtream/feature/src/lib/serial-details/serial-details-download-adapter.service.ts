@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import type { SeasonEpisodeDownloadAdapter } from '@iptvnator/portal/shared/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { createXtreamSeriesDownloadMetadataContext } from './serial-download-metadata';
 import { createXtreamSeriesDownloadAdapter } from './xtream-series-download.adapter';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
@@ -11,9 +11,8 @@ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 export class SerialDetailsDownloadAdapterService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly translateService = inject(TranslateService);
-    private readonly selectedItem = signal<Signal<XtreamSerieDetailsView | null> | null>(
-        null
-    );
+    private readonly selectedItem =
+        signal<Signal<XtreamSerieDetailsView | null> | null>(null);
 
     bind(selectedItem: Signal<XtreamSerieDetailsView | null>): void {
         this.selectedItem.set(selectedItem);

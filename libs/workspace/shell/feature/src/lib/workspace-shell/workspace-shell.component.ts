@@ -15,7 +15,9 @@ import { Router, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
-import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components';
+import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components/external-playback-dock';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
+import { MiniPlayerComponent } from '@iptvnator/ui/playback/mini-player-window';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
 import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
 import {
@@ -30,6 +32,8 @@ import { WorkspaceShellServerBannerComponent } from './components/workspace-shel
 import { LayoutSlideDirective } from './layout-slide.directive';
 import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
+import { WorkspaceShellCatalogSyncService } from './services/workspace-shell-catalog-sync.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './services/workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './services/workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
@@ -48,6 +52,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
     imports: [
         CdkTrapFocus,
         ExternalPlaybackDockComponent,
+        MiniPlayerComponent,
         LayoutSlideDirective,
         TranslatePipe,
         PlaylistDropOverlayComponent,
@@ -70,6 +75,8 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         WorkspaceShellSearchService,
         WorkspaceShellHeaderService,
         WorkspaceShellXtreamImportService,
+        WorkspaceShellCatalogSyncService,
+        WorkspaceShellStalkerCatalogSyncService,
         WorkspaceShellCommandPaletteService,
         WorkspaceKeyboardShortcutsService,
         // Mouse Back, the Back chord and the Electron window gestures; the
@@ -85,6 +92,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
 })
 export class WorkspaceShellComponent {
     readonly facade = inject(WorkspaceShellFacade);
+    readonly miniPlayer = inject(MiniPlayerService);
     readonly keyboardShortcuts = inject(WorkspaceKeyboardShortcutsService);
     readonly contextDrawer = inject(WorkspaceShellContextDrawerService);
     private readonly mpvOverlayVisibility = inject(

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+    copyFileSync,
     existsSync,
     mkdirSync,
     mkdtempSync,
@@ -18,11 +19,20 @@ import { JSDOM } from 'jsdom';
 
 const workspaceRoot = fileURLToPath(new URL('../../', import.meta.url));
 
-it('collects coverage and separate JUnit failures for inferred Jest and explicit commands', () => {
+function assertSpecClassname(test, project) {
+    // Vitest uses forward slashes on Windows, while jest-junit uses native paths.
+    assert.equal(
+        test.getAttribute('classname')?.replaceAll('\\', '/'),
+        path.posix.join(project.sourceRoot, 'runtime.spec.ts')
+    );
+}
+
+it('collects coverage and separate JUnit failures for Jest and Vitest targets', () => {
     const root = realpathSync.native(
         mkdtempSync(path.join(tmpdir(), 'iptvnator-junit-'))
     );
     const projects = [
+        { name: 'vitest-lib', root: 'libs/vitest-lib' },
         { name: 'inferred-jest', root: 'libs/inferred-jest' },
         { name: 'commands', root: 'apps/commands', jestRootMode: 'workspace' },
     ].map((project) => ({ ...project, sourceRoot: `${project.root}/src` }));
@@ -50,6 +60,11 @@ it('collects coverage and separate JUnit failures for inferred Jest and explicit
                 ).version,
             },
         });
+        writeJson('tsconfig.base.json', { compilerOptions: { paths: {} } });
+        copyFileSync(
+            path.join(workspaceRoot, 'libs/shared/testing/vitest.config.mts'),
+            path.join(root, 'vitest.config.mts')
+        );
         writeJson('nx.json', {
             plugins: [
                 {
@@ -83,6 +98,31 @@ it('collects coverage and separate JUnit failures for inferred Jest and explicit
 
         for (const project of projects) {
             mkdirSync(path.join(root, project.sourceRoot), { recursive: true });
+            if (project.name === 'vitest-lib') {
+                writeJson(`${project.root}/project.json`, {
+                    name: project.name,
+                    sourceRoot: project.sourceRoot,
+                    targets: {
+                        test: {
+                            executor: 'nx:run-commands',
+                            metadata: { technologies: ['vitest'] },
+                            options: {
+                                command: 'vitest run --config vitest.config.mts',
+                                env: { IPTVNATOR_TEST_ROOT: '{projectRoot}' },
+                            },
+                        },
+                    },
+                });
+                writeFileSync(
+                    path.join(root, project.sourceRoot, 'runtime.spec.ts'),
+                    "import { runtime } from './runtime'; test('runtime value', () => expect(runtime()).toBe(42));\n"
+                );
+                writeFileSync(
+                    path.join(root, project.sourceRoot, 'runtime.ts'),
+                    'export function runtime() { return 42; }\n'
+                );
+                continue;
+            }
             const jestConfig = `${project.root}/jest.config.cjs`;
             writeFileSync(
                 path.join(root, jestConfig),
@@ -145,7 +185,7 @@ it('collects coverage and separate JUnit failures for inferred Jest and explicit
                         workspaceRoot,
                         'tools/coverage/run-tier-a-coverage.mjs'
                     ),
-                    '--concurrency=2',
+                    '--concurrency=3',
                     '--max-workers=2',
                 ],
                 {
@@ -179,10 +219,7 @@ it('collects coverage and separate JUnit failures for inferred Jest and explicit
             );
             const report = new JSDOM(xml, { contentType: 'text/xml' }).window
                 .document;
-            assert.equal(
-                report.getElementsByTagName('testcase')[0].getAttribute('classname'),
-                path.join(project.sourceRoot, 'runtime.spec.ts')
-            );
+            assertSpecClassname(report.getElementsByTagName('testcase')[0], project);
         }
         for (const script of [
             'check-coverage-policy.mjs',
@@ -246,10 +283,7 @@ it('collects coverage and separate JUnit failures for inferred Jest and explicit
                 .document;
             assert.equal(report.documentElement.getAttribute('failures'), '1');
             const test = report.getElementsByTagName('testcase')[0];
-            assert.equal(
-                test.getAttribute('classname'),
-                path.join(project.sourceRoot, 'runtime.spec.ts')
-            );
+            assertSpecClassname(test, project);
             assert.equal(
                 test.getAttribute('name').trim(),
                 'reportable failure'
@@ -257,7 +291,7 @@ it('collects coverage and separate JUnit failures for inferred Jest and explicit
             assert.ok(test.hasAttribute('time'));
             assert.match(
                 test.getElementsByTagName('failure')[0].textContent,
-                /Expected: 2/
+                project.name === 'vitest-lib' ? /expected 1 to be 2/i : /Expected: 2/
             );
         }
         assert.match(output, /--reporters=default --reporters=jest-junit/);
