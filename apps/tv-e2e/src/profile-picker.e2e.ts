@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { tvOrigins } from '../ports';
+import { readNamedState } from './profile-picker-storage';
 import { prepareLiveMedia } from './live-media';
 import { nav, start, xtream, stalker, backend, fillTvField } from './helpers';
 import {
@@ -344,28 +345,8 @@ test('legacy server without profile capability starts Default normally', async (
     expect(stats.profileReads()).toBe(0);
 });
 
-async function savedNamed(
-    page: Page,
-    profile: ServerProfile
-): Promise<ProfilePersonalState> {
-    return page.evaluate(
-        (binding) =>
-            new Promise((resolve, reject) => {
-                const request = indexedDB.open('iptvnator-tv-user-data', 1);
-                request.onerror = () => reject(request.error);
-                request.onsuccess = () => {
-                    const db = request.result;
-                    const tx = db.transaction('state');
-                    const row = tx.objectStore('state').get(binding);
-                    tx.oncomplete = () => {
-                        db.close();
-                        resolve(row.result?.data);
-                    };
-                    tx.onabort = () => reject(tx.error);
-                };
-            }),
-        key(profile)
-    );
+async function savedNamed(page: Page, profile: ServerProfile) {
+    return readNamedState(page, key(profile));
 }
 
 test('Back owns a pending picker selection after the focused control is disabled', async ({
