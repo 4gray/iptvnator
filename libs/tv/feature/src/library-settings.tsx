@@ -1,4 +1,5 @@
 import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
+import { phonePairingAvailable } from '@iptvnator/tv/util';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
@@ -58,14 +59,10 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
                 >
                     Connect library
                 </button>
-                <button
-                    type="button"
-                    data-focus="library:pair"
+                <PairWithPhone
                     disabled={!url.trim() || tv.library.busy || !!tv.playing}
-                    onClick={() => setPairing(url)}
-                >
-                    Pair with phone
-                </button>
+                    pair={() => setPairing(url)}
+                />
             </form>
             {pairing && (
                 <DevicePairingDialog
@@ -267,5 +264,25 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                 </TvDialog>
             ) : null}
         </section>
+    );
+}
+
+function PairWithPhone({
+    disabled,
+    pair,
+}: {
+    disabled: boolean;
+    pair: () => void;
+}) {
+    if (!phonePairingAvailable(location.protocol)) return null;
+    return (
+        <button
+            type="button"
+            data-focus="library:pair"
+            disabled={disabled}
+            onClick={pair}
+        >
+            Pair with phone
+        </button>
     );
 }
