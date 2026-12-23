@@ -4,11 +4,11 @@ import { StalkerContentItem } from '../../models';
 import { StalkerContentTypes } from '../../stalker-content-types';
 import { StalkerContentType } from '../stalker-store.contracts';
 import {
-    executeStalkerRequest,
     filterItvChannelsByGenre,
     toStalkerContentItem,
     withoutWithheldStalkerItems,
 } from '../utils';
+import { requestStalkerContentPage } from './with-stalker-content.local';
 import { publishStalkerContentPage } from './with-stalker-content.publish';
 import {
     catalogSortBy,
@@ -17,7 +17,6 @@ import {
 import {
     buildEmptyContentPatch,
     getCategoriesByType,
-    StalkerOrderedListResponse,
     stalkerPlaylistKey,
     withheldStalkerCategoryIds,
 } from './with-stalker-content.state';
@@ -115,12 +114,14 @@ export async function loadStalkerContentPage(
             appendError: null,
         });
 
-        const response =
-            await executeStalkerRequest<StalkerOrderedListResponse>(
-                runtime.requestDeps,
-                playlist,
-                buildContentQuery(params, categoryParam)
-            );
+        const response = await requestStalkerContentPage(
+            runtime,
+            playlist,
+            params,
+            categoryParam,
+            buildContentQuery(params, categoryParam),
+            isCurrentRequest
+        );
 
         if (!isCurrentRequest()) {
             return [];

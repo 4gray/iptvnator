@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     Catalog,
+    tvCatalogPageSize,
     CatalogSort,
     Kind,
     Media,
@@ -47,8 +48,9 @@ export class StalkerProvider implements ProviderClient {
     ) {
         this.session = new StalkerSession(source, transport, save);
         this.bulk = new StalkerEpgBulk(this.session);
-        this.pages = new StalkerPagedCatalog((params, signal) =>
-            this.session.request(params, signal)
+        this.pages = new StalkerPagedCatalog(
+            (params, signal) => this.session.request(params, signal),
+            tvCatalogPageSize()
         );
     }
     connect(signal: AbortSignal) {

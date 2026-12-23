@@ -50,6 +50,7 @@ import {
     DashboardTrendingService,
     GlobalRecentItem,
     getRecentLivePlaylistNavigation,
+    getTitleMatchNavigation,
     resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
@@ -668,16 +669,12 @@ export class WorkspaceDashboardRailsComponent {
             imageUrl: item.posterUrl ?? undefined,
             icon: item.mediaType === 'movie' ? 'movie' : 'video_library',
             contentType: item.mediaType === 'movie' ? 'movie' : 'series',
-            link: item.match
-                ? [
-                      '/workspace/xtreams',
-                      item.match.playlistId,
-                      item.match.type === 'movie' ? 'vod' : 'series',
-                      String(item.match.categoryId),
-                      String(item.match.xtreamId),
-                  ]
-                : ['/workspace/search'],
-            ...(item.match ? {} : { queryParams: { q: item.title } }),
+            ...(item.match
+                ? getTitleMatchNavigation(item.match)
+                : {
+                      link: ['/workspace/search'],
+                      queryParams: { q: item.title },
+                  }),
         };
     }
 
@@ -698,13 +695,7 @@ export class WorkspaceDashboardRailsComponent {
             imageUrl: item.posterUrl ?? undefined,
             icon: item.mediaType === 'movie' ? 'movie' : 'video_library',
             contentType: item.mediaType === 'movie' ? 'movie' : 'series',
-            link: [
-                '/workspace/xtreams',
-                item.match.playlistId,
-                item.match.type === 'movie' ? 'vod' : 'series',
-                String(item.match.categoryId),
-                String(item.match.xtreamId),
-            ],
+            ...getTitleMatchNavigation(item.match),
         };
     }
 

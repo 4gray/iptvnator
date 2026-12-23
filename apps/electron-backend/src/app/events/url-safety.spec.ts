@@ -121,4 +121,13 @@ describe('url-safety', () => {
             expect(isPrivateNetworkUrlAccessAllowed()).toBe(true);
         });
     });
+
+    it.each(['http://localhost.:8080/', 'http://app.localhost./'])(
+        'rejects %s through a proxy, which would resolve it to loopback',
+        async (url) => {
+            await expect(
+                validateRemoteUrl(url, { resolveThroughProxy: true })
+            ).rejects.toThrow('private or local network address');
+        }
+    );
 });

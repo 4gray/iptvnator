@@ -183,7 +183,8 @@ function readLinuxRuntimeManifest() {
         throw new Error(
             `Invalid JSON in Linux runtime manifest ${manifestPath}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
 

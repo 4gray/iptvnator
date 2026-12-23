@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { NEVER, of } from 'rxjs';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
@@ -54,10 +55,10 @@ function block(
 
 interface Harness {
     controller: EpgGuideDialogController;
-    open: jest.Mock;
-    focusRow: jest.Mock;
-    activate: jest.Mock;
-    watch: jest.Mock;
+    open: Mock;
+    focusRow: Mock;
+    activate: Mock;
+    watch: Mock;
     offsetMinutes: number;
 }
 
@@ -65,10 +66,10 @@ function harness(
     offsetMinutes = 0,
     isChannelVisible?: (epgKey: string) => boolean
 ): Harness {
-    const open = jest.fn(() => of(undefined));
-    const focusRow = jest.fn();
-    const activate = jest.fn();
-    const watch = jest.fn();
+    const open = vi.fn(() => of(undefined));
+    const focusRow = vi.fn();
+    const activate = vi.fn();
+    const watch = vi.fn();
     const catchUp: EpgGuideCatchUp = { canWatch: () => true, watch };
     const state = { offsetMinutes };
     const host: EpgGuideDialogHost = {

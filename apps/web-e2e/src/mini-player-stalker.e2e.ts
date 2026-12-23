@@ -152,4 +152,73 @@ test.describe('@stalker mini player', () => {
 
         await expect(episodes.nth(1)).toContainClass('episode-item--playing');
     });
+
+    test('moves to the mini player when Back closes the series over its list', async ({
+        page,
+    }) => {
+        await page.goto(page.url().replace(/\/vod.*$/, '/series'));
+        const categories = page.locator('.category-item');
+        await expect(categories.first()).toBeVisible({ timeout: 10_000 });
+        await categories.nth(1).click();
+        const cards = page.locator('app-grid-list mat-card');
+        await cards.first().click();
+        const episodes = page.locator('.episode-item');
+        await episodes.nth(1).locator('.episode-item__target').click();
+        await playFrom12(page);
+
+        // Back closes the detail in place: the list of the same category.
+        await page.locator('[data-test-id="workspace-header-back"]').click();
+        await expect(cards.first()).toBeVisible();
+        const mini = page.locator(miniPlayer);
+        await expect(mini).toBeVisible();
+        await expect
+            .poll(() => currentTime(page, `${miniPlayer} video`))
+            .toBeGreaterThan(13);
+
+        // Still on that page: the title opens again and plays there.
+        await mini.click({ position: { x: 160, y: 90 } });
+        await expect(page.locator(inlineVideo)).toBeVisible();
+        await expect(mini).toHaveCount(0);
+        await expect(episodes.nth(1)).toContainClass('episode-item--playing');
+        await expect
+            .poll(() => currentTime(page, inlineVideo))
+            .toBeGreaterThan(13);
+    });
+
+    test('plays the next episode of a series in the window', async ({
+        page,
+    }) => {
+        await page.goto(page.url().replace(/\/vod.*$/, '/series'));
+        const categories = page.locator('.category-item');
+        await expect(categories.first()).toBeVisible({ timeout: 10_000 });
+        await categories.nth(1).click();
+        await page.locator('app-grid-list mat-card').first().click();
+        const episodes = page.locator('.episode-item');
+        await episodes.nth(1).locator('.episode-item__target').click();
+        await playFrom12(page);
+        const detailUrl = page.url();
+
+        await page.locator('a[href="/workspace/dashboard"]').first().click();
+        await page.waitForURL(/\/workspace\/dashboard/);
+        const mini = page.locator(miniPlayer);
+        await expect(mini).toBeVisible();
+        await expect
+            .poll(() => currentTime(page, `${miniPlayer} video`))
+            .toBeGreaterThan(13);
+
+        // The next episode starts from its beginning.
+        await mini.hover();
+        await mini.locator('[data-test-id="mini-player-next"]').click();
+        await expect
+            .poll(() => currentTime(page, `${miniPlayer} video`))
+            .toBeLessThan(10);
+        await expect
+            .poll(() => currentTime(page, `${miniPlayer} video`))
+            .toBeGreaterThan(0.5);
+
+        await mini.click({ position: { x: 160, y: 90 } });
+        await page.waitForURL(detailUrl);
+        await expect(mini).toHaveCount(0);
+        await expect(episodes.nth(2)).toContainClass('episode-item--playing');
+    });
 });

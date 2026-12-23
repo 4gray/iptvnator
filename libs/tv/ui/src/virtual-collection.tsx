@@ -1,5 +1,6 @@
 import { cloneElement, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { measureVirtualGrid, type VirtualLayout } from './virtual-grid-metrics';
 
 const windowRow = (index: number, columns: number) =>
     Math.max(0, Math.floor(index / columns) - 2);
@@ -20,7 +21,7 @@ export function VirtualCollection<T extends { id: string }>({
     render,
 }: {
     items: T[];
-    layout?: 'posters' | 'channels' | 'episodes' | 'stations';
+    layout?: VirtualLayout;
     more?: boolean;
     busy?: boolean;
     error?: string;
@@ -81,28 +82,9 @@ export function VirtualCollection<T extends { id: string }>({
             !!restoreKey;
         const measure = () => {
             const current = latest.current;
-            // Measure an item without focus: the focused card is scaled.
-            const first =
-                grid.current?.querySelector<HTMLElement>(
-                    '[data-virtual-index]:not(:focus):not(:focus-within)'
-                ) ??
-                grid.current?.querySelector<HTMLElement>(
-                    '[data-virtual-index]'
-                );
-            if (!first || !element.offsetWidth || !root.clientHeight) return;
-            const style = getComputedStyle(grid.current!);
-            const columns =
-                layout === 'channels'
-                    ? 1
-                    : style.gridTemplateColumns.split(' ').filter(Boolean)
-                          .length;
-            const gap =
-                parseFloat(style.rowGap) || (layout === 'channels' ? 9 : 0);
-            const track =
-                layout === 'episodes' ? parseFloat(style.gridAutoRows) : NaN;
-            const step =
-                (track > 0 ? track : first.getBoundingClientRect().height) +
-                gap;
+            const metrics = measureVirtualGrid(grid.current, layout);
+            if (!metrics || !element.offsetWidth || !root.clientHeight) return;
+            const { columns, step } = metrics;
             if (restoreChannel) {
                 const index = current.items.findIndex(
                     (item) => item.id === restoreKey

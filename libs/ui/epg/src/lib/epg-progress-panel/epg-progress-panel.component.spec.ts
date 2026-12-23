@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import {
     ComponentFixture,
@@ -19,8 +20,8 @@ describe('EpgProgressPanelComponent', () => {
     const queuedCount = signal(0);
     let canCancel = true;
     let cancellingUrl: string | null = null;
-    let cancelSpy: jest.Mock;
-    let dismissSpy: jest.Mock;
+    let cancelSpy: Mock;
+    let dismissSpy: Mock;
     let fixture: ComponentFixture<EpgProgressPanelComponent>;
 
     function setImports(items: EpgImportProgress[]): void {
@@ -41,8 +42,8 @@ describe('EpgProgressPanelComponent', () => {
     async function configure(
         deferBlockBehavior = DeferBlockBehavior.Playthrough
     ): Promise<void> {
-        cancelSpy = jest.fn();
-        dismissSpy = jest.fn();
+        cancelSpy = vi.fn();
+        dismissSpy = vi.fn();
         await TestBed.configureTestingModule({
             imports: [EpgProgressPanelComponent, TranslateModule.forRoot()],
             providers: [
@@ -59,8 +60,8 @@ describe('EpgProgressPanelComponent', () => {
                         isCancelling: (url: string) => cancellingUrl === url,
                         cancel: cancelSpy,
                         dismiss: dismissSpy,
-                        dismissAll: jest.fn(),
-                        retry: jest.fn(),
+                        dismissAll: vi.fn(),
+                        retry: vi.fn(),
                     },
                 },
             ],

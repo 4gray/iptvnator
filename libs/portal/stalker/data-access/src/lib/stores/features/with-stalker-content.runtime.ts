@@ -28,6 +28,10 @@ export interface StalkerContentRuntime {
     };
     readonly itvCache: StalkerItvCacheService;
     readonly parentalLock: ParentalLockService;
+    /** Whether the experimental local catalog copy may answer. */
+    readonly localCatalog: () => boolean | undefined;
+    /** Which side answered page 1 of each list being paged through. */
+    readonly catalogPageSources: Map<string, 'local' | 'portal'>;
     lastLivePageKey: string;
     // Withheld row ids seen while accumulating
     // the current list. A page that adds only withheld ids still
@@ -50,6 +54,7 @@ export function createStalkerContentRuntime(deps: {
     portalRepair: StalkerPortalRepairService;
     itvCache: StalkerItvCacheService;
     parentalLock: ParentalLockService;
+    localCatalog?: () => boolean | undefined;
 }): StalkerContentRuntime {
     const { store, parentalLock } = deps;
     return {
@@ -62,6 +67,8 @@ export function createStalkerContentRuntime(deps: {
         },
         itvCache: deps.itvCache,
         parentalLock,
+        localCatalog: deps.localCatalog ?? (() => false),
+        catalogPageSources: new Map(),
         lastLivePageKey: '',
         withheldSeenKey: '',
         withheldSeenIds: new Set<string>(),

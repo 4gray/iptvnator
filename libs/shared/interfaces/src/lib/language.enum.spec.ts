@@ -9,7 +9,7 @@ describe('normalizeAppLanguage', () => {
         ['de', Language.GERMAN],
         ['unsupported', Language.ENGLISH],
         [undefined, Language.ENGLISH],
-    ])('normalizes saved language %p', (input, expected) => {
+    ])('normalizes saved language %o', (input, expected) => {
         expect(normalizeAppLanguage(input)).toBe(expected);
         expect(normalizeAppLanguage(expected)).toBe(expected);
     });

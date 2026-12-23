@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import {
     EpgGuideKeyboardController,
     EpgGuideKeyboardHost,
@@ -15,22 +16,24 @@ function key(
 }
 
 describe('EpgGuideKeyboardController', () => {
-    let host: jest.Mocked<EpgGuideKeyboardHost>;
+    let host: Mocked<EpgGuideKeyboardHost>;
     let controller: EpgGuideKeyboardController;
 
     beforeEach(() => {
         host = {
-            rowCount: jest.fn(() => 5),
-            blockCount: jest.fn((_row: number) => 3),
-            activeRow: jest.fn(() => 2),
-            isBlocked: jest.fn(() => false),
-            isOwnedTarget: jest.fn((_target: EventTarget | null) => true),
-            play: jest.fn(),
-            details: jest.fn(),
-            revealFocus: jest.fn(),
-            jumpNow: jest.fn(),
-            stepDay: jest.fn(),
-            close: jest.fn(),
+            rowCount: vi.fn(() => 5),
+            blockCount: vi.fn<EpgGuideKeyboardHost['blockCount']>(() => 3),
+            activeRow: vi.fn(() => 2),
+            isBlocked: vi.fn(() => false),
+            isOwnedTarget: vi.fn<EpgGuideKeyboardHost['isOwnedTarget']>(
+                () => true
+            ),
+            play: vi.fn(),
+            details: vi.fn(),
+            revealFocus: vi.fn(),
+            jumpNow: vi.fn(),
+            stepDay: vi.fn(),
+            close: vi.fn(),
         };
         controller = new EpgGuideKeyboardController(host);
     });

@@ -186,6 +186,8 @@ export interface SettingsSectionVisibility {
     labs?: unknown;
     /** The desktop bridge measures disk usage. */
     supportsStorageUsage?: boolean;
+    /** Running in the Electron desktop shell (gates desktop-only sections). */
+    supportsDesktop?: boolean;
 }
 
 export function buildSettingsSectionNavItems({
@@ -196,6 +198,7 @@ export function buildSettingsSectionNavItems({
     supportsProfiles = false,
     labs,
     supportsStorageUsage = false,
+    supportsDesktop = false,
 }: SettingsSectionVisibility): SettingsSection[] {
     const capabilities = {
         'epg-display': supportsEpg,
@@ -205,6 +208,7 @@ export function buildSettingsSectionNavItems({
         profiles: supportsProfiles,
         ...labCapabilities(labs),
         'storage-usage': supportsStorageUsage,
+        desktop: supportsDesktop,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,

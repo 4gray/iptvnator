@@ -119,8 +119,8 @@ describe('CategoryEditorComponent', () => {
     });
 
     it('blocks submissions while loading or saving and emits each footer action when ready', () => {
-        const save = jest.fn();
-        const cancel = jest.fn();
+        const save = vi.fn();
+        const cancel = vi.fn();
         editor.saveRequested.subscribe(save);
         editor.cancelled.subscribe(cancel);
         fixture.componentRef.setInput('isLoading', true);

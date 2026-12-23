@@ -2,8 +2,8 @@ import { EpgGuideSearchHit } from './epg-guide-source';
 import { EpgGuideSearchController } from './epg-guide-search.controller';
 
 describe('EpgGuideSearchController', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('publishes matches and progress while the provider is still scanning', async () => {
         const match: EpgGuideSearchHit = {
@@ -23,7 +23,7 @@ describe('EpgGuideSearchController', () => {
             return new Promise((resolve) => (finish = resolve));
         });
         controller.setQuery('sample');
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         expect(controller.results()).toEqual([match]);
         expect(controller.progress()).toEqual({ checked: 1, total: 4000 });
         expect(controller.status()).toBe('loading');
@@ -42,10 +42,10 @@ describe('EpgGuideSearchController', () => {
             return new Promise((resolve) => complete.push(resolve));
         });
         controller.setQuery('sample');
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         controller.setQuery('another');
         controller.setQuery('sample');
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         expect(signals[0].aborted).toBe(true);
         complete[0]([]);
         await Promise.resolve();
@@ -58,16 +58,16 @@ describe('EpgGuideSearchController', () => {
     });
 
     it('distinguishes a failed provider search from a successful search with no results', async () => {
-        const search = jest
-            .fn<Promise<EpgGuideSearchHit[]>, unknown[]>()
+        const search = vi
+            .fn<() => Promise<EpgGuideSearchHit[]>>()
             .mockRejectedValue(new Error('synthetic outage'));
         const controller = new EpgGuideSearchController(search);
         controller.setQuery('sample');
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         expect(controller.status()).toBe('error');
         search.mockResolvedValue([]);
         controller.setQuery('sample');
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         expect(controller.status()).toBe('idle');
         expect(controller.results()).toEqual([]);
         controller.destroy();

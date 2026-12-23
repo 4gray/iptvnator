@@ -1,7 +1,10 @@
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import { PassThrough, Readable, pipeline } from 'stream';
-import { ElectronBridgeTrustOptions } from '@iptvnator/shared/interfaces';
+import {
+    ElectronBridgeTrustOptions,
+    ResolvedProxy,
+} from '@iptvnator/shared/interfaces';
 import { isPrivateNetworkUrlAccessAllowed } from '../events/url-safety';
 import { epgLogger } from '../util/epg-logger';
 import { resolveLocalEpgSourcePath } from '../util/epg-local-source-path';
@@ -50,12 +53,14 @@ export function openEpgSourceStream(
 export function openEpgSourceStream(
     url: string,
     options: EpgWorkerFetchOptions,
-    validation: EpgRevalidation | undefined
+    validation: EpgRevalidation | undefined,
+    manualProxy?: ResolvedProxy
 ): Promise<Readable | undefined>;
 export async function openEpgSourceStream(
     url: string,
     options: EpgWorkerFetchOptions = {},
-    validation?: EpgRevalidation
+    validation?: EpgRevalidation,
+    manualProxy?: ResolvedProxy
 ): Promise<Readable | undefined> {
     const localPath = resolveLocalEpgSourcePath(url);
     if (localPath) {
@@ -64,7 +69,7 @@ export async function openEpgSourceStream(
         }
         return openLocalEpgSource(localPath);
     }
-    return openRemoteEpgSource(url, options, validation);
+    return openRemoteEpgSource(url, options, validation, undefined, manualProxy);
 }
 
 async function openLocalEpgSource(filePath: string): Promise<Readable> {
@@ -74,7 +79,9 @@ async function openLocalEpgSource(filePath: string): Promise<Readable> {
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === 'ENOENT' || code === 'ENOTDIR') {
-            throw new Error(`EPG file not found: ${filePath}`);
+            throw new Error(`EPG file not found: ${filePath}`, {
+                cause: error,
+            });
         }
         throw error;
     }
@@ -99,7 +106,8 @@ async function openRemoteEpgSource(
     url: string,
     options: ElectronBridgeTrustOptions,
     validation?: EpgRevalidation,
-    conditional = !!validation
+    conditional = !!validation,
+    manualProxy?: ResolvedProxy
 ): Promise<Readable | undefined> {
     // EPG URLs can originate from an untrusted M3U `url-tvg` attribute.
     // Validate every redirect and require an explicit operator opt-in for
@@ -119,6 +127,8 @@ async function openRemoteEpgSource(
                 (status >= 200 && status < 300) ||
                 (conditional && status === 304),
             responseType: 'stream',
+            // Handed in from workerData; the worker cannot resolve it (#153).
+            manualProxy,
         },
         {
             allowPrivateNetworks:
@@ -130,7 +140,7 @@ async function openRemoteEpgSource(
         response.data.destroy();
         if (validation.canReuse(response.finalUrl, response.headers.etag))
             return undefined;
-        return openRemoteEpgSource(url, options, validation, false);
+        return openRemoteEpgSource(url, options, validation, false, manualProxy);
     }
     if (response.status === 200)
         validation?.receive(response.finalUrl, response.headers.etag);

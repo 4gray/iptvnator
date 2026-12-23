@@ -1,7 +1,7 @@
 import { checkHorizontalRail } from './horizontal-rail';
 import { playLive } from './live-media';
 import { expect, test } from '@playwright/test';
-import { addSource, backend, start } from './helpers';
+import { backFromPlayback, addSource, backend, start } from './helpers';
 
 for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
     test(`${provider} fullscreen channels keep native playback, switch only on OK and restore focus`, async ({
@@ -59,7 +59,7 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
             20
         );
         await page.keyboard.press('Escape');
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(page.locator('.native-player.preview')).toBeVisible();
     });
 }
@@ -168,7 +168,7 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
     expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-focus="player-guide"]')).toBeFocused();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await page.getByRole('button', { name: 'Expand guide' }).click();
     await expect(guide).toBeVisible();
     await page.keyboard.press('Escape');
@@ -287,7 +287,7 @@ test('channel drawer restores a playing row beyond its first window and preserve
     );
     await addSource(page, 'm3u');
     const video = await playLive(page);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="live-fullscreen"]')).toBeFocused();
     await page.locator('.channel').first().focus();
     for (let i = 0; i < 75; i++) await page.keyboard.press('ArrowDown');

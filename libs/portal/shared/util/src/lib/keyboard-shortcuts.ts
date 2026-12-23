@@ -90,6 +90,17 @@ export function isKeyboardShortcutHelpTrigger(event: KeyboardEvent): boolean {
     return event.key === '?' || (event.key === '/' && event.shiftKey);
 }
 
+/** True for the mini player key: a plain `I`, on any layout that has it. */
+export function isMiniPlayerShortcut(event: KeyboardEvent): boolean {
+    return (
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.repeat &&
+        event.key.toLowerCase() === 'i'
+    );
+}
+
 /**
  * True for the Back chord: Cmd+[ on macOS, Alt+← elsewhere (the browser's
  * own chords). On macOS the key position counts as well (`BracketLeft`), so

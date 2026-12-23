@@ -87,7 +87,7 @@ class ColumnHostComponent {}
 class BrowseHostComponent {}
 
 describe('DialogShellComponent', () => {
-    const close = jest.fn();
+    const close = vi.fn();
 
     async function render<T>(
         host: Type<T>,

@@ -545,7 +545,7 @@ export function specificityOf(selector) {
     for (const { compound } of compoundsOf(selector)) {
         for (const simple of simplesOf(compound) ?? []) {
             const [, name, argument] = FUNCTIONAL.exec(simple) ?? [];
-            let add = [0, 0, 0];
+            let add;
             const of = /^nth-(?:last-)?child$/i.test(name ?? '')
                 ? /\sof\s+([\s\S]+)$/i.exec(argument)?.[1]
                 : undefined;

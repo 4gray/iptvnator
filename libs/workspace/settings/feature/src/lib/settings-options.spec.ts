@@ -123,6 +123,7 @@ describe('buildSettingsSectionNavItems', () => {
             'general',
             'appearance',
             'playback',
+            'proxy',
             'epg',
             'dashboard',
             'tmdb',
@@ -160,6 +161,19 @@ describe('buildSettingsSectionNavItems', () => {
                 supportsServerStorage: true,
                 supportsStorageUsage,
             }).find((item) => item.id === 'storage')?.visible;
+
+        expect(visible(true)).toBe(true);
+        expect(visible(false)).toBe(false);
+    });
+
+    it('shows Proxy only in the desktop shell', () => {
+        const visible = (supportsDesktop: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
+                supportsDesktop,
+            }).find((item) => item.id === 'proxy')?.visible;
 
         expect(visible(true)).toBe(true);
         expect(visible(false)).toBe(false);

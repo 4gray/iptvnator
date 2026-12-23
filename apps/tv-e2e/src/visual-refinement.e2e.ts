@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { addSource, backend, nav, start, cardAction } from './helpers';
+import {
+    backFromPlayback,
+    addSource,
+    backend,
+    nav,
+    start,
+    cardAction,
+} from './helpers';
 
 test('compact page headers leave room for posters and remove prototype chrome at TV widths', async ({
     page,
@@ -133,7 +140,7 @@ test('continue watching includes a loaded poster, real progress and the same res
         .toBeGreaterThan(1);
     await page.getByLabel('Playback position').fill('8');
     await page.getByRole('button', { name: 'Pause', exact: false }).click();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await page.reload();
     const resume = page.locator('.resume-card').first();
     await expect(resume).toBeVisible();
@@ -160,7 +167,7 @@ test('continue watching includes a loaded poster, real progress and the same res
                 .evaluate((e: HTMLVideoElement) => e.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(resume).toBeFocused();
 });
 

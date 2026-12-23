@@ -1,3 +1,4 @@
+import { SEASON_WORD_ALTERNATIVES } from '@iptvnator/shared/interfaces';
 import {
     hasEpisodeMarker,
     isLikelyM3uMovie,
@@ -11,6 +12,13 @@ const movie = (url: string, name = 'Some Movie', radio = '') => ({
 });
 
 describe('isLikelyM3uVod', () => {
+    it.each(SEASON_WORD_ALTERNATIVES.split('|'))(
+        'keeps the static episode marker aligned with %s',
+        (word) => {
+            expect(hasEpisodeMarker('Synthetic ' + word + ' 2')).toBe(true);
+            expect(hasEpisodeMarker('Synthetic 2 ' + word)).toBe(true);
+        }
+    );
     it.each([
         'http://host/movie.mp4',
         'http://host/episode.MKV?token=test',
@@ -54,14 +62,17 @@ describe('isLikelyM3uVod', () => {
         'http://host/live/user/pass/1234?ext=mkv',
         'http://host/live/user/pass/1234.mkv',
         'http://host/live/1234.webm',
-    ])('treats an Xtream-style live path %s as live, not VOD (#2429)', (url) => {
-        expect(isLikelyM3uVod(movie(url))).toBe(false);
-    });
+    ])(
+        'treats an Xtream-style live path %s as live, not VOD (#2429)',
+        (url) => {
+            expect(isLikelyM3uVod(movie(url))).toBe(false);
+        }
+    );
 
     it('still recognizes a genuine /movie/ path with a VOD extension (#2429)', () => {
-        expect(isLikelyM3uVod(movie('http://host/movie/user/pass/1234.mp4'))).toBe(
-            true
-        );
+        expect(
+            isLikelyM3uVod(movie('http://host/movie/user/pass/1234.mp4'))
+        ).toBe(true);
     });
 
     // `live` winning on any segment would turn these movies into live

@@ -59,7 +59,7 @@ export function fakeServer(
         return answer({ tag: tagOf(value) });
     };
     const api = {
-        getJson: jest.fn(async () => {
+        getJson: vi.fn(async () => {
             const tags: Record<string, Record<string, string>> = {};
             for (const [namespace, entries] of Object.entries(state)) {
                 tags[namespace] = Object.fromEntries(
@@ -71,7 +71,7 @@ export function fakeServer(
             }
             return { entries: structuredClone(state), tags };
         }),
-        sendJson: jest.fn(
+        sendJson: vi.fn(
             async (
                 _method: string,
                 path: string,
@@ -79,12 +79,12 @@ export function fakeServer(
                 headers: Record<string, string> = {}
             ) => write(path, headers, body.value)
         ),
-        request: jest.fn(
+        request: vi.fn(
             async (path: string, init: { headers?: Record<string, string> }) =>
                 write(path, init.headers ?? {})
         ),
-        readJson: jest.fn((response: Response) => response.json()),
-        sendKeepalive: jest.fn(
+        readJson: vi.fn((response: Response) => response.json()),
+        sendKeepalive: vi.fn(
             async (
                 _method: string,
                 path: string,

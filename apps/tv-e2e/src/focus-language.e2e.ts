@@ -112,3 +112,22 @@ test('text and titles render in the bundled fonts', async ({ page }) => {
         /Atkinson Hyperlegible Next Variable/
     );
 });
+
+test('remote directional press moves once and release ends repeat', async ({
+    page,
+}) => {
+    await start(page);
+    const navigation = page.getByRole('navigation');
+    const buttons = navigation.getByRole('button');
+    await buttons.nth(0).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(buttons.nth(1)).toBeFocused();
+    await page.keyboard.down('ArrowDown');
+    await expect(buttons.nth(2)).toBeFocused();
+    await page.waitForTimeout(100);
+    await page.keyboard.down('ArrowDown');
+    await expect(buttons.nth(3)).toBeFocused();
+    await page.keyboard.up('ArrowDown');
+    await page.waitForTimeout(180);
+    await expect(buttons.nth(3)).toBeFocused();
+});

@@ -9,7 +9,21 @@ if (!project) {
     throw new Error('Run this configuration through pnpm nx test <project>.');
 }
 const src = `${project}/src`;
-const angular = project === 'libs/ui/playback';
+const projectSetup = ['libs/ui/epg', 'libs/ui/playback'].includes(project);
+const compileComponents = [
+    'libs/ui/components',
+    'libs/ui/dialog',
+    'libs/ui/epg',
+    'libs/ui/playback',
+    'libs/ui/state',
+].includes(project);
+const useTestBed =
+    compileComponents ||
+    [
+        'libs/playlist/shared/util',
+        'libs/shared/server-storage',
+        'libs/shared/tmdb-runtime',
+    ].includes(project);
 
 // Vite's per-file tsconfig lookup misses projects without spec references.
 // Match sub-entrypoints before their parent barrels.
@@ -18,7 +32,7 @@ const paths: Record<string, string[]> = JSON.parse(
 ).compilerOptions.paths;
 
 export default defineConfig({
-    plugins: angular
+    plugins: compileComponents
         ? [
               (await import('@analogjs/vite-plugin-angular')).default({
                   tsconfig: `${project}/tsconfig.spec.json`,
@@ -44,15 +58,15 @@ export default defineConfig({
         restoreMocks: true,
         unstubEnvs: true,
         include: [`${src}/**/*.{spec,test}.ts`],
-        environment: angular ? 'jsdom' : 'node',
-        setupFiles: angular
+        environment: useTestBed ? 'jsdom' : 'node',
+        setupFiles: useTestBed
             ? [
                   'libs/shared/testing/angular-test-setup.ts',
-                  `${src}/test-setup.ts`,
+                  ...(projectSetup ? [`${src}/test-setup.ts`] : []),
               ]
             : [],
         // Preserve the workspace ESM timeout for slower CI workers.
-        ...(angular ? { testTimeout: 15_000 } : {}),
+        ...(compileComponents ? { testTimeout: 15_000 } : {}),
         coverage: {
             provider: 'istanbul',
             reportsDirectory: `coverage/${project}`,

@@ -2,6 +2,7 @@ import { createAppMenuListener } from './app-menu-listener';
 import type {
     XtreamCatalogStateCondition,
     XtreamStartupRefreshCondition,
+    ProxyConfig,
 } from '@iptvnator/shared/interfaces';
 import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
 import { createElectronBridgeInvokers } from '@iptvnator/shared/interfaces';
@@ -415,6 +416,10 @@ const electronApi: ElectronBridgeApi = {
         dbSaveContentProgressListeners.clear();
     },
     platform: process.platform,
+    // Set by getMainWindowWebPreferences from the main-process store.
+    embeddedMpvSelectedAtLaunch: process.argv.includes(
+        '--iptvnator-embedded-mpv-selected'
+    ),
     xtreamStartupRefreshVersion: 1,
     onAppUpdateStatusChange: (
         callback: (status: ElectronBridgeAppUpdateStatus) => void
@@ -760,6 +765,11 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('EPG_MAPPING_DELETE', { channelKey }),
     searchEpgChannels: (searchTerm: string, limit?: number) =>
         ipcRenderer.invoke('EPG_CHANNEL_SEARCH', { searchTerm, limit }),
+    getProxyConfig: () => ipcRenderer.invoke('PROXY_GET'),
+    setProxyConfig: (config: ProxyConfig) =>
+        ipcRenderer.invoke('PROXY_SET', config),
+    testProxyConfig: (config: ProxyConfig) =>
+        ipcRenderer.invoke('PROXY_TEST', config),
     stalkerRequest: (payload: {
         probe?: SourceProbeContext;
         url: string;

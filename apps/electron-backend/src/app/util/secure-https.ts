@@ -34,6 +34,24 @@ function shouldTrustInvalidCertificateForHost(
 }
 
 /**
+ * Whether TLS certificate validation should be enforced for a request to
+ * `url`. Validation stays on unless insecure TLS is globally opted in
+ * (see {@link isInsecureTlsAllowed}) or the host is one whose invalid
+ * certificate the user has explicitly trusted. The proxy agent reuses this so
+ * a trusted self-signed portal still connects through a manual proxy exactly
+ * as it does on the direct path (issue #153, point 3).
+ */
+export function shouldRejectUnauthorizedForHost(
+    url: URL | undefined,
+    trustedHosts: readonly string[] = []
+): boolean {
+    return (
+        !isInsecureTlsAllowed() &&
+        !shouldTrustInvalidCertificateForHost(url, trustedHosts)
+    );
+}
+
+/**
  * Builds the agent factory used for remote playlist fetches.
  *
  * Certificates are validated unless insecure TLS has been explicitly opted in
@@ -50,12 +68,16 @@ export function createPlaylistAgentFactory(
     const trustedHosts = options.trustedInsecureTlsHosts ?? [];
 
     return {
+        // Carried so a manual proxy, which replaces this factory for the hop,
+        // can keep the same per-host TLS decision (issue #153, point 3).
+        trustedInsecureTlsHosts: trustedHosts,
         createHttpsAgent: (lookup, url) =>
             new Agent({
                 lookup,
-                rejectUnauthorized:
-                    !isInsecureTlsAllowed() &&
-                    !shouldTrustInvalidCertificateForHost(url, trustedHosts),
+                rejectUnauthorized: shouldRejectUnauthorizedForHost(
+                    url,
+                    trustedHosts
+                ),
             }),
     };
 }

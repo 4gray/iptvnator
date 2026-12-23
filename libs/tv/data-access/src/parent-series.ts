@@ -5,6 +5,11 @@ import {
     Source,
     seriesForEpisode,
 } from '@iptvnator/tv/util';
+import { catalogLookupPageLimit } from './catalog-lookup-limit';
+
+const throwIfAborted = (signal: AbortSignal) => {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+};
 
 /** Recover the exact provider parent; title queries narrow the lookup, never choose it. */
 export async function findParentSeries(
@@ -14,7 +19,7 @@ export async function findParentSeries(
     signal: AbortSignal
 ): Promise<Media | undefined> {
     if (episode.sourceId !== source.id || episode.kind !== 'episode') return;
-    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    throwIfAborted(signal);
     const saved = seriesForEpisode(episode);
     if (saved) return saved;
     let identity: unknown;
@@ -41,9 +46,9 @@ export async function findParentSeries(
         const seen = new Set<string>();
         let complete = false;
         try {
-            for (let page = 0; page < 20; page++) {
-                if (signal.aborted)
-                    throw new DOMException('Aborted', 'AbortError');
+            let limit = catalogLookupPageLimit();
+            for (let page = 0; page < limit; page++) {
+                throwIfAborted(signal);
                 const result = await provider.catalog(
                     kind,
                     '',
@@ -52,8 +57,8 @@ export async function findParentSeries(
                     signal,
                     'provider'
                 );
-                if (signal.aborted)
-                    throw new DOMException('Aborted', 'AbortError');
+                if (page === 0) limit = catalogLookupPageLimit(result.pageSize);
+                throwIfAborted(signal);
                 const parent = result.items.find(
                     (item) =>
                         item.id === episode.parentId &&

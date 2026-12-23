@@ -170,7 +170,7 @@ describe('CatalogSyncIndicatorComponent', () => {
     });
 
     it('emits the action and disables it on request', () => {
-        const requested = jest.fn();
+        const requested = vi.fn();
         fixture.componentInstance.actionRequested.subscribe(requested);
         trigger().click();
         fixture.detectChanges();
@@ -195,7 +195,7 @@ describe('CatalogSyncIndicatorComponent', () => {
     });
 
     it('offers a quieter second action and tells the two apart', () => {
-        const requested = jest.fn();
+        const requested = vi.fn();
         fixture.componentInstance.actionRequested.subscribe(requested);
         fixture.componentRef.setInput('view', {
             ...view,

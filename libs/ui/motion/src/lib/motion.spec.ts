@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { prefersReducedMotion, smoothScrollBehavior } from './motion';
 
 describe('reduced motion', () => {

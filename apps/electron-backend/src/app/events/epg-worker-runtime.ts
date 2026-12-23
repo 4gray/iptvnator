@@ -5,6 +5,7 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { Worker } from 'worker_threads';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
+import { readProxyMode, readResolvedProxy } from '../services/proxy-config';
 
 interface ClearWorkerMessage {
     type: 'CLEAR_EPG' | 'CLEAR_EPG_SOURCE';
@@ -252,6 +253,12 @@ export class EpgWorkerRuntime {
             workerData: {
                 nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,
                 ...(cancelSignal ? { cancelSignal } : {}),
+                // The worker cannot reach the proxy store, so hand it the
+                // resolved proxy and the mode at spawn (issue #153). The mode
+                // lets `off` force direct instead of falling through to the
+                // environment proxy, matching the playlist worker (point 6).
+                manualProxy: readResolvedProxy() ?? undefined,
+                proxyMode: readProxyMode(),
             },
         });
     }

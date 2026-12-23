@@ -32,12 +32,12 @@ describe('Xtream recently-added timestamp helpers', () => {
         String(expected / 1000),
         '2025-10-02',
         '2025-10-02T00:00:00Z',
-    ])('normalizes the provider date %p', (added) => {
+    ])('normalizes the provider date %o', (added) => {
         expect(xtreamCatalogTimestamp({ added }, false, now)).toBe(expected);
     });
 
     it.each(['N/A', -1, Infinity, '2099-01-01'])(
-        'ignores invalid or future catalog dates: %p',
+        'ignores invalid or future catalog dates: %o',
         (added) => {
             expect(xtreamCatalogTimestamp({ added }, false, now)).toBe(0);
         }

@@ -84,7 +84,7 @@ describe('ResizableDirective', () => {
     afterEach(() => {
         fixtures.splice(0).forEach((fixture) => fixture.destroy());
         localStorage.clear();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('clamps a shared width for rendering without writing it back', () => {
@@ -178,7 +178,7 @@ describe('ResizableDirective', () => {
     it('drags from the width it set when the CSS width is not a length', () => {
         localStorage.setItem('sidebar-width', '300');
         const aside = render();
-        jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+        vi.spyOn(window, 'getComputedStyle').mockReturnValue({
             width: 'auto',
         } as CSSStyleDeclaration);
 
@@ -200,7 +200,7 @@ describe('ResizableDirective', () => {
 
     /** A responsive CSS `max-width` narrower than the directive's `maxWidth`. */
     function capRenderedWidth(cap: number): void {
-        jest.spyOn(window, 'getComputedStyle').mockImplementation(
+        vi.spyOn(window, 'getComputedStyle').mockImplementation(
             (element: Element) =>
                 ({
                     width: `${Math.min(

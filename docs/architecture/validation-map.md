@@ -100,8 +100,8 @@ images.
 over every `tsconfig.spec.json` under `apps/`, `libs/` and `tools/`, a few
 programs at a time (`--concurrency=N` or `SPEC_TYPECHECK_CONCURRENCY`; a
 positional argument filters by path), and fails on any diagnostic. ts-jest
-transpiles with `isolatedModules`, and `tsx` and Playwright strip types without
-checking them, so this is the only check that catches a spec or harness file
+transpiles with `isolatedModules`. Vitest, `tsx` and Playwright also run without
+type checking, so this is the only check that catches a spec or harness file
 whose types drifted from the code it exercises. CI runs it in the
 `unit-and-typecheck` job; entry-point `typecheck:ci` runs earlier in `Lint`.
 Conventions the gate relies on:
@@ -118,8 +118,8 @@ Conventions the gate relies on:
   type-checked by `apps/web/tsconfig.spec.json`, the config
   `jest.web-esm.workspace.ts` hands to ts-jest; add a new ESM-tested library's
   spec globs there. `apps/web/src/jest-esm.d.ts` types `jest.unstable_mockModule`.
-- The `ui-playback` Vitest pilot has its own `libs/ui/playback/tsconfig.spec.json`
-  with Vitest globals. Keep its specs out of the web Jest program.
+- Each Vitest library has its own `tsconfig.spec.json` with `vitest/globals`.
+  Keep these specs out of the web Jest program.
   `libs/shared/testing/tsconfig.spec.json` checks the runner config and setup.
 - `apps/electron-backend-e2e/tsconfig.spec.json` type-checks the performance
   harness, which `test-performance-harness` (`tsx --test`) and the journeys'
@@ -217,11 +217,12 @@ Jest targets remain classified even when `project.json` has no explicit `test`.
 Project-local Jest configs and the existing workspace-root Angular ESM
 config keep separate source-glob roots, with coverage reports written to the
 same workspace output paths and JUnit classnames relative to the repository.
-The `ui-playback` test target declares `vitest` in `metadata.technologies`.
-`pnpm run coverage:unit:ci --projects=ui-playback --max-workers=2` runs it
-with Istanbul and the built-in JUnit reporter. The same production TypeScript
-inventory check applies. Istanbul instruments scripts, so the Jest transform's
-one-line HTML template entries do not appear in this report.
+Tier A detects [Vitest projects](nx-workspace-boundaries.md) through
+`vitest` in the test target's `metadata.technologies`. For example,
+`pnpm run coverage:unit:ci --projects=components,ui-playback --max-workers=2`
+runs both with Istanbul and the built-in JUnit reporter. The same production
+TypeScript inventory check applies. Istanbul instruments scripts, so the Jest
+transform's one-line HTML template entries do not appear in these reports.
 Migrated Jest commands keep the workspace working directory for subprocess and
 file-based test contracts, independently of the Jest config's root directory.
 Docs-only changes (Markdown, `docs/`, `.plans/`, `.codex/`, `.claude/`) and
@@ -351,8 +352,9 @@ The merged report is written to `coverage/merged/` as HTML, LCOV, Cobertura,
 and JSON summary output. CI uploads the merged Tier A report to Codecov with the
 `unit` flag and keeps the HTML report as a GitHub artifact.
 
-Each Tier A Jest run also writes `coverage/<projectRoot>/junit.xml` through
-`jest-junit`, with file paths as test class names for Codecov Test Analytics.
+Each Tier A run writes `coverage/<projectRoot>/junit.xml` through `jest-junit`
+or Vitest's JUnit reporter. Both use repository-relative file paths as test
+class names for Codecov Test Analytics.
 The report lives inside the test target's coverage output so Nx cache restores
 include it, and concurrent projects cannot overwrite one another's results.
 CI uploads available JUnit reports with `codecov-action@v7` and

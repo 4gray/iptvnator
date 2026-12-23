@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import { TimelineRenderBlock } from './epg-timeline.utils';
 
@@ -49,9 +49,9 @@ describe('EpgTimelineTrackComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: () => new BehaviorSubject(''),
                         stream: () => new BehaviorSubject(''),
                         instant: (key: string) => key,
@@ -413,7 +413,7 @@ describe('EpgTimelineTrackComponent', () => {
             'leaves Enter and Space on %s to the button',
             (name) => {
                 const { events, get } = renderCatchUp();
-                const onDocument = jest.fn();
+                const onDocument = vi.fn();
                 document.addEventListener('keydown', onDocument);
                 document.body.appendChild(fixture.nativeElement);
                 const press = (key: string) => {
