@@ -424,3 +424,5 @@ export * from './confirmed-live-channels';
 export * from './platform';
 export * from './backend-unavailable';
 export { loadHomeCatalogues } from './home-catalogue-requests';
+
+export { createDiagnosticsTimeFormatter } from './diagnostics-time';

@@ -437,6 +437,12 @@ not acquire an invented series hierarchy. XMLTV and DRM are excluded.
 
 Settings › Diagnostics shows what the TV did recently, newest first, so a tester
 can read or photograph it on the screen; there is no other log collection.
+Each rendered log lazily reuses a localized clock and short-date formatter,
+capturing the day boundary once per render. A refresh uses the device's current
+locale and timezone; unavailable formatters fall back to native Date formatting.
+The temporary local-storage rollback
+`iptvnator.tv.disableDiagnosticsFormatterCache` (set to `1`) uses the former
+per-entry formatting path.
 `tvLog()` (`libs/tv/data-access/src/tv-log.ts`) keeps the newest 400 entries
 and saves them in local storage (`iptvnator.tv.log`) two seconds after a change
 and when the app is hidden, so they survive a restart. Clear log empties it and
