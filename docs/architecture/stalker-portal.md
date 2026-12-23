@@ -1790,10 +1790,11 @@ library features over a whole catalog instead of one server page.
   A title the copy does not hold opens no detail and the list stays.
 - **Title matching.** `DB_MATCH_TITLES` takes an optional
   `{ stalker: true }` and then also answers from finished copies
-  (`stalker-title-match.operations.ts`): one pass per request over the rows
-  that contain the longest words of a requested title, confirmed by the
-  Xtream matcher's rules against the row's title and original title
-  (`o_name`). A Stalker row comes back with `match.stalker` (section,
+  (`stalker-title-match.operations.ts`): one pass per request reads the two
+  names of the rows that contain the longest words of a requested title,
+  they are confirmed by the Xtream matcher's rules against the row's title
+  and original title (`o_name`), and only the confirmed rows are read in
+  full. A Stalker row comes back with `match.stalker` (section,
   provider id, category id, the list row) and is opened by handing the row
   over, as a collection does. Hidden categories are left out in the worker,
   the parental lock is applied by `CatalogTitleMatchService`. A caller opts

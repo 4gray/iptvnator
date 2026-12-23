@@ -152,6 +152,37 @@ describe('Title matching against Stalker local copies', () => {
         ]);
     });
 
+    it('recognizes a show among the movies by any of its shapes', async () => {
+        await store('one', 'vod', [
+            row('1', 'Fargo', '7', { series: [1, 2, 3] }),
+            row('2', 'Fargo', '7', { series: '1' }),
+            row('3', 'Fargo', '7', { series: [] }),
+        ]);
+
+        expect(
+            (await found('Fargo')).map(({ id, type }) => [id, type])
+        ).toEqual([
+            ['1', 'series'],
+            ['2', 'series'],
+            ['3', 'movie'],
+        ]);
+    });
+
+    it('finds a title whatever else the same request brings', async () => {
+        await store(
+            'odd',
+            'vod',
+            Array.from({ length: 1500 }, (_, index) =>
+                row(String(index), `Sun rising part ${index}`, '7')
+            )
+        );
+        await store('one', 'vod', [row('1', 'Moon', '7')]);
+
+        expect(await found('Sun', 'Moon')).toEqual([
+            expect.objectContaining({ query: 'Moon', id: '1' }),
+        ]);
+    });
+
     it('answers from every finished copy and from no unfinished one', async () => {
         await store('one', 'vod', [row('1', 'Heat', '7')]);
         await store('two', 'vod', [row('1', 'Heat', '7')], 'running');
