@@ -24,9 +24,8 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
     const saved = tv.data.library;
     const [url, setUrl] = useState(saved?.url ?? '');
     const [token, setToken] = useState(saved?.token ?? '');
-    const [sourceId, setSourceId] = useState('');
     const [pairing, setPairing] = useState<string>();
-    const local = tv.data.sources.filter((s) => !s.libraryId);
+    const [sourceId, setSourceId] = useState('');
     useLayoutEffect(() => {
         setUrl(saved?.url ?? '');
         setToken(saved?.token ?? '');
@@ -126,50 +125,64 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                         removes its linked TV entry after refresh; viewing data
                         is retained.
                     </p>
-                    {local.length ? (
-                        <form
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                void tv.library.upload(sourceId);
-                            }}
-                        >
-                            <label>
-                                Local source to copy to server
-                                <TvSelect
-                                    label="Local source to copy to server"
-                                    focusKey="library:source"
-                                    value={sourceId}
-                                    options={[
-                                        { value: '', label: 'Choose a source' },
-                                        ...local.map((s) => ({
-                                            value: s.id,
-                                            label: s.name,
-                                        })),
-                                    ]}
-                                    onChange={setSourceId}
-                                />
-                            </label>
-                            <p class="muted">
-                                Copies connection details to this server.
-                                Existing server sources are kept; favorites and
-                                history are not uploaded.
-                            </p>
-                            <button
-                                data-focus="library:upload"
-                                disabled={
-                                    !sourceId || tv.library.busy || !!tv.playing
-                                }
-                            >
-                                Copy source to server
-                            </button>
-                        </form>
-                    ) : null}
+                    <LocalSourceCopy
+                        tv={tv}
+                        sourceId={sourceId}
+                        setSourceId={setSourceId}
+                    />
                     <LibrarySharingSettings tv={tv} />
                     <BrowsingSettings tv={tv} />
                 </>
             ) : null}
         </section>
     );
+}
+
+function LocalSourceCopy({
+    tv,
+    sourceId,
+    setSourceId,
+}: {
+    tv: TvModel;
+    sourceId: string;
+    setSourceId: (id: string) => void;
+}) {
+    const local = tv.data.sources.filter((s) => !s.libraryId);
+    return local.length ? (
+        <form
+            onSubmit={(event) => {
+                event.preventDefault();
+                void tv.library.upload(sourceId);
+            }}
+        >
+            <label>
+                Local source to copy to server
+                <TvSelect
+                    label="Local source to copy to server"
+                    focusKey="library:source"
+                    value={sourceId}
+                    options={[
+                        { value: '', label: 'Choose a source' },
+                        ...local.map((s) => ({
+                            value: s.id,
+                            label: s.name,
+                        })),
+                    ]}
+                    onChange={setSourceId}
+                />
+            </label>
+            <p class="muted">
+                Copies connection details to this server. Existing server
+                sources are kept; favorites and history are not uploaded.
+            </p>
+            <button
+                data-focus="library:upload"
+                disabled={!sourceId || tv.library.busy || !!tv.playing}
+            >
+                Copy source to server
+            </button>
+        </form>
+    ) : null;
 }
 
 function LibrarySharingSettings({ tv }: { tv: TvModel }) {

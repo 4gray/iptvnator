@@ -40,17 +40,8 @@ export function useContent(
     const home = homeState.key === key ? homeState.value : [];
     const setHome = (value: Media[]) => setHomeState({ key, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
-    const [guideState, setGuideState] = useState<{
-        id?: string;
-        programs: Program[];
-    }>({ programs: [] });
-    const epg = guideState.id === selected?.id ? guideState.programs : [];
-    const setEpg = (programs: Program[]) =>
-        setGuideState({ id: selected?.id, programs });
-    const [epgError, setEpgError] = useState('');
     const [busy, setBusy] = useState(false);
     const browse = useRef(new LatestRequest());
-    const guide = useRef(new LatestRequest());
     const finishFocus = () => {
         if (!pendingFocus.current) return;
         restoreFocus(
@@ -173,6 +164,50 @@ export function useContent(
         ready,
         sourceId,
     ]);
+    const { epg, epgError } = useProgrammeGuide(
+        selected,
+        provider,
+        ready,
+        epgEnabled
+    );
+    const catalog = useCatalog(
+        route,
+        provider,
+        ready,
+        sourceId,
+        finishFocus,
+        route.kind === 'movie' || route.kind === 'series'
+            ? sorts[route.kind]
+            : 'provider',
+        setError
+    );
+    return {
+        ...catalog,
+        finishFocus,
+        cancelBrowse: () => browse.current.cancel(),
+        home,
+        episodes,
+        epg,
+        epgError,
+        busy: busy || catalog.catalogBusy,
+    };
+}
+
+function useProgrammeGuide(
+    selected: Media | undefined,
+    provider: { current?: ProviderClient },
+    ready: number,
+    epgEnabled: boolean
+) {
+    const [guideState, setGuideState] = useState<{
+        id?: string;
+        programs: Program[];
+    }>({ programs: [] });
+    const epg = guideState.id === selected?.id ? guideState.programs : [];
+    const setEpg = (programs: Program[]) =>
+        setGuideState({ id: selected?.id, programs });
+    const [epgError, setEpgError] = useState('');
+    const guide = useRef(new LatestRequest());
     useEffect(() => {
         const lane = guide.current;
         const job = lane.start();
@@ -199,25 +234,5 @@ export function useContent(
             lane.cancel();
         };
     }, [selected?.id, epgEnabled, ready]);
-    const catalog = useCatalog(
-        route,
-        provider,
-        ready,
-        sourceId,
-        finishFocus,
-        route.kind === 'movie' || route.kind === 'series'
-            ? sorts[route.kind]
-            : 'provider',
-        setError
-    );
-    return {
-        ...catalog,
-        finishFocus,
-        cancelBrowse: () => browse.current.cancel(),
-        home,
-        episodes,
-        epg,
-        epgError,
-        busy: busy || catalog.catalogBusy,
-    };
+    return { epg, epgError };
 }
