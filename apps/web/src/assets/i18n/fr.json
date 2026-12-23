@@ -2665,6 +2665,7 @@
                 "SEEK": "Avancer ou reculer la lecture MPV intégrée de 5 secondes",
                 "ADJUST_VOLUME": "Ajuster le volume de 5 %",
                 "MUTE_AUDIO": "Couper le son",
+                "TOGGLE_MINI_PLAYER": "Ouvrir ou fermer le mini-lecteur",
                 "CLOSE_PLAYER_POPOVERS": "Fermer les popovers MPV intégrés",
                 "COMMAND_PALETTE_NAVIGATION": "Déplacer la sélection dans la palette de commandes",
                 "COMMAND_PALETTE_RUN": "Exécuter l’élément sélectionné dans la palette de commandes",

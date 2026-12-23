@@ -235,7 +235,7 @@ describe('ExploreGraphService', () => {
     };
 
     function setup(options: { matcher: boolean; tmdb?: boolean }) {
-        const searchMulti = jest
+        const searchMulti = vi
             .fn()
             .mockResolvedValue([
                 { id: 1, media_type: 'person', name: 'Anna Vell' },
@@ -250,7 +250,7 @@ describe('ExploreGraphService', () => {
                     provide: CatalogTitleMatchService,
                     useValue: {
                         isAvailable: options.matcher,
-                        matchTitles: jest.fn().mockResolvedValue([catalogRow]),
+                        matchTitles: vi.fn().mockResolvedValue([catalogRow]),
                         visibleMatches: (rows: CatalogTitleMatch[]) => rows,
                     },
                 },

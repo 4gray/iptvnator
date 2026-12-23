@@ -205,8 +205,7 @@ export async function validateAgentGuidance({ rootDir }) {
             markdown = await readFile(resolve(rootDir, source), 'utf8');
         } catch (error) {
             if (error.code !== 'ENOENT') throw error;
-            if (source !== 'CLAUDE.md')
-                diagnostics.push(`${source}: required guidance file is missing`);
+            diagnostics.push(`${source}: required guidance file is missing`);
             continue;
         }
         checkedFiles++;

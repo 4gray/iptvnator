@@ -40,6 +40,34 @@ function failureMessage(error: unknown, backend: string) {
         : 'The request failed. Check your source and this TV’s network, then retry.';
 }
 
+/** A change to any of these needs a new connection. */
+const sourceFingerprint = (source: Source, library: UserData['library']) =>
+    JSON.stringify([
+        source.id,
+        source.provider,
+        source.url,
+        source.username,
+        source.password,
+        source.macAddress,
+        source.serialNumber,
+        source.deviceId1,
+        source.deviceId2,
+        source.signature1,
+        source.signature2,
+        source.userAgent,
+        source.referrer,
+        source.origin,
+        source.searchBrowsing,
+        ...(source.searchBrowsing === 'server'
+            ? [
+                  source.libraryId,
+                  library?.url,
+                  library?.token,
+                  library?.instanceId,
+              ]
+            : []),
+    ]);
+
 export function useProvider(
     data: UserData,
     storageReady: boolean,
@@ -64,33 +92,7 @@ export function useProvider(
     const callbacks = useRef(options);
     callbacks.current = options;
     const active = data.sources.find((s) => s.id === data.activeId);
-    const fingerprint = active
-        ? JSON.stringify([
-              active.id,
-              active.provider,
-              active.url,
-              active.username,
-              active.password,
-              active.macAddress,
-              active.serialNumber,
-              active.deviceId1,
-              active.deviceId2,
-              active.signature1,
-              active.signature2,
-              active.userAgent,
-              active.referrer,
-              active.origin,
-              active.searchBrowsing,
-              ...(active.searchBrowsing === 'server'
-                  ? [
-                        active.libraryId,
-                        data.library?.url,
-                        data.library?.token,
-                        data.library?.instanceId,
-                    ]
-                  : []),
-          ])
-        : '';
+    const fingerprint = active ? sourceFingerprint(active, data.library) : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
     const enabled = storageReady && !!active;
     // Stored lists of removed sources, or saved under old credentials, are deleted.
@@ -218,20 +220,21 @@ export function useProvider(
     };
 }
 
-/** Cancel pending setup without trapping Back on a page. Only Home consumes it. */
+/**
+ * Back cancels a server setup from any page, but a source connection only from
+ * Home, where Back has no page to leave. Elsewhere Back just navigates and the
+ * source, often still starting on its own, keeps connecting. True means Back
+ * was used up.
+ */
 export function cancelConnectionOnBack(
     backend: { cancelPending: () => boolean },
     connection: Pick<ReturnType<typeof useProvider>, 'cancel'>,
     view: string,
     fullscreen: boolean
 ) {
-    if (
-        !fullscreen &&
-        (backend.cancelPending() || connection.cancel()) &&
-        view === 'home'
-    ) {
-        restoreFocus('nav:home');
-        return true;
-    }
-    return false;
+    if (fullscreen) return false;
+    const setup = backend.cancelPending();
+    if (view !== 'home' || !(setup || connection.cancel())) return false;
+    restoreFocus('nav:home');
+    return true;
 }

@@ -24,6 +24,7 @@ import {
     canRenderCollectionDetailOnRoute,
 } from './unified-collection-detail-navigation';
 import { UnifiedCollectionDetailContext } from './unified-collection-detail.directive';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 
 export interface CollectionDetailState {
     readonly item: WritableSignal<UnifiedCollectionItem | null>;
@@ -108,7 +109,11 @@ export function createCollectionDetailState(options: {
         clearNavigationStateKeys([OPEN_COLLECTION_DETAIL_STATE_KEY]);
     };
 
+    const miniPlayer = inject(MiniPlayerService);
     const requestClose = (): void => {
+        // The detail closes in place: a playing title moves to the mini
+        // player, which returns with the history state of this entry.
+        miniPlayer.closingInPlace();
         if (
             getOpenCollectionDetailItemState(
                 currentPersonalNavigationState(window.history.state)
@@ -178,6 +183,18 @@ export function createCollectionDetailState(options: {
     effect(() => {
         options.items();
         if (!options.isLoading()) untracked(syncFromHistory);
+    });
+
+    // "Back to the player" while the user is still on this list: the detail
+    // gets its history entry back and opens from it.
+    effect(() => {
+        if (!miniPlayer.reopenInPlace()) return;
+        untracked(() => {
+            const state = miniPlayer.takeReopenInPlace();
+            if (!getOpenCollectionDetailItemState(state)) return;
+            window.history.pushState(state, document.title);
+            syncFromHistory();
+        });
     });
 
     return {

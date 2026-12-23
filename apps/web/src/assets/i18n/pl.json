@@ -2665,6 +2665,7 @@
                 "SEEK": "Przewiń osadzony MPV o 5 sekund",
                 "ADJUST_VOLUME": "Zmień głośność o 5%",
                 "MUTE_AUDIO": "Wycisz dźwięk",
+                "TOGGLE_MINI_PLAYER": "Otwórz lub zamknij miniodtwarzacz",
                 "CLOSE_PLAYER_POPOVERS": "Zamknij wyskakujące okna osadzonego MPV",
                 "COMMAND_PALETTE_NAVIGATION": "Przenieś zaznaczenie w palecie poleceń",
                 "COMMAND_PALETTE_RUN": "Uruchom zaznaczoną pozycję palety poleceń",

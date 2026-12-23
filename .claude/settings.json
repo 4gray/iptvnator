@@ -1,1 +1,5 @@
-{}
+{
+    "permissions": {
+        "deny": ["Bash(git push --tags*)", "Bash(git push * --tags*)"]
+    }
+}

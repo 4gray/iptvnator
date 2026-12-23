@@ -732,4 +732,9 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
             query: { type: 'vod', term: 'matrix', page: 1 },
         },
     },
+    {
+        operation: 'DB_GET_STALKER_CATALOG_ITEM',
+        args: ['playlist-1', 'vod', '42'],
+        payload: { playlistId: 'playlist-1', type: 'vod', providerId: '42' },
+    },
 ];

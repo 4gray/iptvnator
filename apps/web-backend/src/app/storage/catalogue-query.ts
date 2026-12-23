@@ -10,6 +10,11 @@ const invalid = () =>
         'invalid_catalogue_query',
         'Invalid catalogue query.'
     );
+function containsControl(value: string) {
+    return [...value].some(
+        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+    );
+}
 function scalar(
     input: Record<string, unknown>,
     key: string,
@@ -20,9 +25,7 @@ function scalar(
     if (
         typeof value !== 'string' ||
         value.length > max ||
-        [...value].some(
-            (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
-        )
+        containsControl(value)
     )
         throw invalid();
     return value;
@@ -81,7 +84,7 @@ export function catalogueQuery(
                         typeof id !== 'string' ||
                         !id.length ||
                         id.length > 128 ||
-                        /[\u0000-\u001f\u007f]/.test(id)
+                        containsControl(id)
                 ) ||
                 new Set(parsed).size !== parsed.length
             )

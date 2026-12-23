@@ -2665,6 +2665,7 @@
                 "SEEK": "Ugrás 5 másodperccel előre vagy vissza a beágyazott MPV-ben",
                 "ADJUST_VOLUME": "Hangerő módosítása 5%-kal",
                 "MUTE_AUDIO": "Hang némítása",
+                "TOGGLE_MINI_PLAYER": "Minilejátszó megnyitása vagy bezárása",
                 "CLOSE_PLAYER_POPOVERS": "A beágyazott MPV előugró paneljeinek bezárása",
                 "COMMAND_PALETTE_NAVIGATION": "Kijelölés mozgatása a parancspalettán",
                 "COMMAND_PALETTE_RUN": "A parancspalettán kijelölt művelet végrehajtása",

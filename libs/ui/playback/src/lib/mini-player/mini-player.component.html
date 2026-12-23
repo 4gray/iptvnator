@@ -26,7 +26,7 @@
             [playerOverride]="current.player ?? null"
             [startTime]="current.isLive ? 0 : current.position"
             (timeUpdate)="onTimeUpdate($event)"
-            (playbackEnded)="close()"
+            (playbackEnded)="next(true)"
         />
         <div class="mini-player__chrome mini-player__top">
             <span>{{ current.playback.title }}</span>
@@ -66,6 +66,21 @@
                 >
                     <mat-icon>{{ paused() ? 'play_arrow' : 'pause' }}</mat-icon>
                 </button>
+                @if (service.canAdvance()) {
+                    <button
+                        type="button"
+                        data-test-id="mini-player-next"
+                        (click)="next()"
+                        [matTooltip]="
+                            'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
+                        "
+                        [attr.aria-label]="
+                            'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
+                        "
+                    >
+                        <mat-icon>skip_next</mat-icon>
+                    </button>
+                }
                 <button
                     type="button"
                     data-test-id="mini-player-mute"

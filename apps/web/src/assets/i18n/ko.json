@@ -2665,6 +2665,7 @@
                 "SEEK": "Embedded MPV 재생 위치를 5초 이동",
                 "ADJUST_VOLUME": "볼륨을 5%씩 조절",
                 "MUTE_AUDIO": "오디오 음소거",
+                "TOGGLE_MINI_PLAYER": "미니 플레이어 열기 또는 닫기",
                 "CLOSE_PLAYER_POPOVERS": "Embedded MPV 팝오버 닫기",
                 "COMMAND_PALETTE_NAVIGATION": "명령 팔레트 선택 이동",
                 "COMMAND_PALETTE_RUN": "선택한 명령 팔레트 항목 실행",
