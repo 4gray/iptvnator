@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideMockStore } from '@ngrx/store/testing';
+import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
@@ -12,6 +12,7 @@ import {
     DataService,
     ParentalLockService,
     PlaylistsService,
+    readPwaXtreamVisibility,
     RuntimeCapabilitiesService,
     SourceActivityService,
     USER_DATA_STORAGE,
@@ -32,6 +33,15 @@ describe('ChannelEditorCatalogService', () => {
     const isLocked = (...args: unknown[]) => locked.has(String(args.at(-1)));
     const updatePlaylistMeta = jest.fn(() => of({}));
     const updateCategoryVisibility = jest.fn(async () => true);
+    const updateStalkerCategoryVisibility = jest.fn(() =>
+        of({ hiddenStalkerCategories: { itv: ['1', '2'] } })
+    );
+    const xtreamStore = {
+        currentPlaylist: jest.fn((): { id: string } | null => null),
+        reloadCategories: jest.fn(async () => undefined),
+        reloadCachedContent: jest.fn(async () => undefined),
+    };
+    const runtime = { supportsXtreamSqliteDataSource: true };
     const dataSource = {
         getPlaylist: jest.fn(async () => ({ id: sourceId })),
         getCategories: jest.fn(async () => []),
@@ -57,6 +67,7 @@ describe('ChannelEditorCatalogService', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         locked = new Set();
+        runtime.supportsXtreamSqliteDataSource = true;
         TestBed.configureTestingModule({
             providers: [
                 provideMockStore(),
@@ -65,6 +76,7 @@ describe('ChannelEditorCatalogService', () => {
                     useValue: {
                         getPlaylistById: () => of(playlist),
                         updatePlaylistMeta,
+                        updateStalkerCategoryVisibility,
                     },
                 },
                 {
@@ -79,7 +91,7 @@ describe('ChannelEditorCatalogService', () => {
                 { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
                 {
                     provide: XtreamStore,
-                    useValue: { currentPlaylist: () => null },
+                    useValue: xtreamStore,
                 },
                 {
                     provide: DatabaseService,
@@ -93,7 +105,7 @@ describe('ChannelEditorCatalogService', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { supportsXtreamSqliteDataSource: true },
+                    useValue: runtime,
                 },
                 { provide: USER_DATA_STORAGE, useValue: localStorage },
                 { provide: StalkerItvCacheService, useValue: portal },
@@ -264,6 +276,35 @@ describe('ChannelEditorCatalogService', () => {
                 catalog.setCategoriesHidden(['7'], false)
             ).rejects.toThrow();
         });
+
+        it('keeps category choices of the browser and refreshes an open source', async () => {
+            localStorage.clear();
+            runtime.supportsXtreamSqliteDataSource = false;
+            xtreamStore.currentPlaylist.mockReturnValue({ id: sourceId });
+            dataSource.getContent.mockResolvedValue([
+                { stream_id: 11, category_id: '7', name: 'Alpha' },
+            ]);
+            const catalog = await load();
+            expect(channelsOf(catalog)).toEqual([['Alpha', '7']]);
+            await catalog.setCategoriesHidden(['7'], true);
+            expect(updateCategoryVisibility).not.toHaveBeenCalled();
+            expect(
+                readPwaXtreamVisibility(localStorage, sourceId)
+            ).toContainEqual(
+                expect.objectContaining({ categoryType: 'live', xtreamId: 7 })
+            );
+            expect(xtreamStore.reloadCategories).toHaveBeenCalled();
+            expect(xtreamStore.reloadCachedContent).toHaveBeenCalled();
+            xtreamStore.currentPlaylist.mockReturnValue(null);
+            localStorage.clear();
+        });
+
+        it('fails without credentials', async () => {
+            dataSource.getPlaylist.mockResolvedValueOnce(
+                null as unknown as { id: string }
+            );
+            await expect(load()).rejects.toThrow('Source unavailable');
+        });
     });
 
     describe('Stalker', () => {
@@ -303,6 +344,30 @@ describe('ChannelEditorCatalogService', () => {
                 stalkerId: '31',
                 stalkerCmd: 'x',
             });
+        });
+
+        it('leaves out locked genres and saves the hidden ones', async () => {
+            locked.add('2');
+            const dispatch = jest.spyOn(TestBed.inject(MockStore), 'dispatch');
+            const catalog = await load();
+            expect(channelsOf(catalog)).toEqual([['Alpha', '1']]);
+            expect(catalog.allCategoryKeys).toEqual(['1', '2']);
+            await catalog.setCategoriesHidden(['1'], true);
+            expect(updateStalkerCategoryVisibility).toHaveBeenLastCalledWith(
+                sourceId,
+                { itv: { hide: ['1'], show: [] } }
+            );
+            expect(dispatch).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    playlistId: sourceId,
+                    hiddenStalkerCategories: { itv: ['1', '2'] },
+                })
+            );
+            await catalog.setCategoriesHidden(['1'], false);
+            expect(updateStalkerCategoryVisibility).toHaveBeenLastCalledWith(
+                sourceId,
+                { itv: { hide: [], show: ['1'] } }
+            );
         });
 
         it('tells an unsupported portal from a failed load', async () => {

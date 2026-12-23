@@ -204,4 +204,207 @@ describe('ChannelEditorPageComponent', () => {
         expect(heading()).toContain('CHANNEL_VISIBILITY.UNSUPPORTED');
         expect(heading()).not.toContain('RETRY');
     });
+
+    describe('by pointer', () => {
+        const all = (id: string) =>
+            Array.from(
+                document.querySelectorAll<HTMLElement>(`[data-test-id="${id}"]`)
+            );
+        const click = async (
+            element: Element | null | undefined,
+            init: MouseEventInit = {}
+        ) => {
+            expect(element).toBeTruthy();
+            element?.dispatchEvent(
+                new MouseEvent('click', { bubbles: true, ...init })
+            );
+            await fixture.whenStable();
+        };
+        const row = (name: string) =>
+            all('channel-editor-row').find((item) =>
+                item.textContent?.includes(name)
+            );
+        const within = (element: Element | undefined, id: string) =>
+            element?.querySelector(`[data-test-id="${id}"]`);
+        const button = (label: string) =>
+            Array.from(document.querySelectorAll('button')).find((item) =>
+                item.textContent?.includes(label)
+            );
+        const selection = () => [...view().selection()];
+        const hidden = () =>
+            editorCatalog()
+                .channels.filter(store().isHidden())
+                .map(({ key }) => key);
+
+        beforeEach(async () => {
+            // JSDOM has no layout, so the windows of rows would stay empty.
+            Object.assign(globalThis, {
+                ResizeObserver: class {
+                    constructor(private readonly run: () => void) {}
+                    observe = () => queueMicrotask(this.run);
+                    disconnect = () => undefined;
+                },
+            });
+            for (const side of ['clientHeight', 'clientWidth'] as const)
+                jest.spyOn(HTMLElement.prototype, side, 'get').mockReturnValue(
+                    900
+                );
+            await open();
+            await new Promise(requestAnimationFrame);
+            await fixture.whenStable();
+        });
+        afterEach(() => jest.restoreAllMocks());
+
+        it('selects rows and hides one with its eye', async () => {
+            await click(row('Alpha HD'));
+            await click(row('Beta'), { shiftKey: true });
+            expect(selection()).toEqual(['n1', 'n2', 'n3']);
+            await click(row('Alpha SD'), { ctrlKey: true });
+            expect(selection()).toEqual(['n1', 'n3']);
+            await click(within(row('Delta'), 'channel-editor-pick'));
+            expect(selection()).toEqual(['n1', 'n3', 's2']);
+            await click(within(row('Gamma SD'), 'channel-editor-toggle'));
+            expect(hidden()).toEqual(['s1']);
+            expect(selection()).toHaveLength(3);
+        });
+
+        it('acts on the selection from the strip', async () => {
+            await click(row('Alpha HD'));
+            await click(find('channel-editor-hide'));
+            expect(hidden()).toEqual(['n1']);
+            await click(find('channel-editor-show'));
+            expect(hidden()).toEqual([]);
+            await click(find('channel-editor-keep-only'));
+            expect(hidden()).toEqual(['n2', 'n3']);
+            expect(selection()).toEqual([]);
+            await click(find('channel-editor-undo'));
+            expect(hidden()).toEqual([]);
+            expect(document.activeElement).toBe(
+                find('channel-editor-channels')
+            );
+        });
+
+        it('edits the active channel in the details', async () => {
+            await click(row('Alpha HD'));
+            await click(
+                find('channel-editor-details-visible')?.querySelector('button')
+            );
+            expect(hidden()).toEqual(['n1']);
+            await click(find('channel-editor-similar'));
+            expect(view().shown()).toHaveLength(2);
+        });
+
+        it('hides and shows categories in the rail', async () => {
+            const box = (index: number) =>
+                all('channel-editor-category')[index].querySelector(
+                    'mat-checkbox'
+                );
+            const shown = () =>
+                ['news', 'sports', 'kids'].filter(
+                    (key) => !store().isCategoryHidden(key)
+                );
+            await click(box(0));
+            expect(shown()).toEqual(['sports']);
+            await click(box(1), { shiftKey: true });
+            expect(shown()).toEqual([]);
+            await click(find('channel-editor-show-categories'));
+            expect(shown()).toEqual(['news', 'sports', 'kids']);
+            await click(find('channel-editor-hide-categories'));
+            expect(shown()).toEqual([]);
+        });
+
+        it('acts on one category from its menu', async () => {
+            const choose = async (index: number) => {
+                await click(all('channel-editor-column-menu')[0]);
+                await click(
+                    document.querySelectorAll('[role="menuitem"]')[index]
+                );
+            };
+            await choose(0);
+            expect(hidden()).toEqual(['n1', 'n2', 'n3']);
+            await choose(1);
+            expect(hidden()).toEqual([]);
+            await choose(2);
+            expect(store().isOnlySelected('news')).toBe(true);
+            await choose(3);
+            expect(store().isCategoryHidden('news')).toBe(true);
+        });
+
+        it('searches and leaves the field for the channels', async () => {
+            const field = find('channel-editor-search') as HTMLInputElement;
+            const type = async (text: string) => {
+                field.value = text;
+                field.dispatchEvent(new Event('input'));
+                await fixture.whenStable();
+            };
+            const escape = () =>
+                field.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Escape' })
+                );
+            await press('/', { code: 'Slash' });
+            expect(document.activeElement).toBe(field);
+            await type('sd');
+            expect(view().shown()).toHaveLength(2);
+            await click(button('close'));
+            expect(view().query()).toBe('');
+            await type('nothing like this');
+            expect(fixture.nativeElement.textContent).toContain(
+                'CHANNELS.NO_CHANNELS_FOUND'
+            );
+            escape();
+            expect(view().query()).toBe('');
+            escape();
+            await fixture.whenStable();
+            expect(document.activeElement).toBe(
+                find('channel-editor-channels')
+            );
+        });
+
+        it('shows a hidden category by its spine and scrolls sideways', async () => {
+            await click(find('channel-editor-hidden-categories'));
+            await click(find('channel-editor-spine'));
+            expect(store().isCategoryHidden('kids')).toBe(false);
+
+            const board = find('channel-editor-board') as HTMLElement;
+            const wheel = (deltaX: number, deltaY: number) =>
+                board.dispatchEvent(
+                    new WheelEvent('wheel', { deltaX, deltaY, bubbles: true })
+                );
+            wheel(50, 10);
+            expect(board.scrollLeft).toBe(0);
+            wheel(0, 40);
+            expect(board.scrollLeft).toBe(40);
+        });
+
+        it('folds the categories of the list', async () => {
+            const headings = () =>
+                all('channel-editor-list-heading').map((heading) =>
+                    heading
+                        .querySelector('[data-test-id="channel-editor-fold"]')
+                        ?.getAttribute('aria-expanded')
+                );
+            const pinned = () => find('channel-editor-list-pinned');
+            view().layout.set('list');
+            await fixture.whenStable();
+            await new Promise(requestAnimationFrame);
+            await fixture.whenStable();
+            expect(headings()).toEqual(['true', 'true']);
+            expect(pinned()?.textContent).toContain('News');
+
+            await click(within(pinned() ?? undefined, 'channel-editor-fold'));
+            expect(headings()).toEqual(['false', 'true']);
+            expect(view().shown()).toHaveLength(2);
+
+            // Opening a category from the rail unfolds it.
+            await click(
+                all('channel-editor-category')[0].querySelector(
+                    'button.editor-rail__name'
+                )
+            );
+            expect(headings()).toEqual(['true', 'true']);
+            await click(find('channel-editor-fold-all'));
+            expect(headings()).toEqual(['false', 'false']);
+            expect(view().shown()).toEqual([]);
+        });
+    });
 });
