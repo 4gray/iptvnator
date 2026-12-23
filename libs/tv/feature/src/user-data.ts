@@ -27,18 +27,9 @@ export function useUserData(
     const { player, owns } = view;
     const liveChannels = useRef(new ConfirmedLiveChannels());
     const progressSaveNotice = useProgressSaveNotice();
-    const callbacks = useRef({
-        report,
-        tick,
-        progressSaveNotice,
-        clearPlaybackNotice,
-    });
-    callbacks.current = {
-        report,
-        tick,
-        progressSaveNotice,
-        clearPlaybackNotice,
-    };
+    const latest = { report, tick, progressSaveNotice, clearPlaybackNotice };
+    const callbacks = useRef(latest);
+    callbacks.current = latest;
     const update = view.update;
     async function updateProgress(
         itemId: string,
