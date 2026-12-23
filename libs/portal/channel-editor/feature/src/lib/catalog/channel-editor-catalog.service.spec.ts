@@ -18,7 +18,7 @@ import {
     USER_DATA_STORAGE,
 } from '@iptvnator/services';
 import type { Playlist } from '@iptvnator/shared/interfaces';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import {
     ChannelListUnsupportedError,
     type EditorCatalog,
@@ -203,6 +203,21 @@ describe('ChannelEditorCatalogService', () => {
             expect(updatePlaylistMeta).toHaveBeenCalledWith({
                 _id: sourceId,
                 hiddenGroupTitles: ['Sports', 'News', 'News '],
+            });
+        });
+
+        it('does not save a rejected change with the next one', async () => {
+            const catalog = await load();
+            updatePlaylistMeta.mockReturnValueOnce(
+                throwError(() => new Error('Synthetic write failure'))
+            );
+            await expect(
+                catalog.setCategoriesHidden(['News'], true)
+            ).rejects.toThrow();
+            await catalog.setCategoriesHidden([''], true);
+            expect(updatePlaylistMeta).toHaveBeenLastCalledWith({
+                _id: sourceId,
+                hiddenGroupTitles: ['Sports', ''],
             });
         });
     });

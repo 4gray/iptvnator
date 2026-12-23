@@ -57,7 +57,7 @@ export class M3uEditorCatalogLoader {
                 guideId: identity.tvgId,
             });
         }
-        const hiddenTitles = new Set(playlist.hiddenGroupTitles ?? []);
+        let hiddenTitles = new Set(playlist.hiddenGroupTitles ?? []);
         const categories: EditorCategory[] = [...titles].map(
             ([key, spellings]) => ({
                 key,
@@ -105,14 +105,17 @@ export class M3uEditorCatalogLoader {
                 const item = raw.get(key);
                 return item ? resolveChannelEpgLookupKey(item) || null : null;
             },
-            setCategoriesHidden: (keys, hidden) => {
+            setCategoriesHidden: async (keys, hidden) => {
+                const next = new Set(hiddenTitles);
                 for (const key of keys) {
                     for (const title of titles.get(key) ?? []) {
-                        if (hidden) hiddenTitles.add(title);
-                        else hiddenTitles.delete(title);
+                        if (hidden) next.add(title);
+                        else next.delete(title);
                     }
                 }
-                return this.saveHiddenGroups(playlist._id, [...hiddenTitles]);
+                await this.saveHiddenGroups(playlist._id, [...next]);
+                // A failed save must not ride along with the next one.
+                hiddenTitles = next;
             },
         };
     }
