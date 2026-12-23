@@ -32,7 +32,7 @@ export class XtreamCatalogOrder {
         string,
         { key: string; data: Row[]; order: Row[] }
     >();
-    rows(
+    async rows(
         type: string,
         data: Row[],
         filter: {
@@ -41,8 +41,13 @@ export class XtreamCatalogOrder {
             query: string;
             sort: CatalogSort;
         },
+        signal: AbortSignal,
         keep: () => boolean
     ) {
+        const check = () => {
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        };
+        check();
         const { kind, category, query } = filter;
         const order = kind === 'live' ? 'provider' : filter.sort;
         const key = JSON.stringify([kind, category, query, order]);
@@ -50,7 +55,13 @@ export class XtreamCatalogOrder {
         if (cached?.data === data && cached.key === key) return cached.order;
         const matchesTitle = catalogTitleMatcher(query);
         const matching = [];
-        for (const raw of data) {
+        for (let i = 0; i < data.length; i++) {
+            // Yield to key input, navigation and abort handlers on older TVs.
+            if (i && i % 1024 === 0) {
+                await new Promise<void>((resolve) => setTimeout(resolve, 0));
+                check();
+            }
+            const raw = data[i];
             if (category && text(raw.category_id) !== category) continue;
             const title = text(raw.name ?? raw.title);
             if (!matchesTitle(title)) continue;
@@ -63,7 +74,9 @@ export class XtreamCatalogOrder {
                         : undefined,
             });
         }
+        check();
         const sorted = sortCatalog(matching, order).map(({ raw }) => raw);
+        check();
         if (this.reuse && keep())
             this.orders.set(type, { key, data, order: sorted });
         return sorted;

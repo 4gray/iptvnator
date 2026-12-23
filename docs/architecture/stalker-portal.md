@@ -1780,8 +1780,31 @@ library features over a whole catalog instead of one server page.
       portal; the portal's page of the same number holds other titles.
     - A copy is as fresh as its last pass: a title the portal added since
       shows up after the next refresh from the sync panel.
-- **Not yet.** The dashboard, a detail page with its own address and the
-  second-stream picker's untyped listing still ask the portal; playback does not pause the crawl, and there is no
+- **Detail address.** With the lab on, an open movie or series detail on a
+  category route writes its portal id into the address (`?item=<id>`) and is
+  reopened from it after a reload, a pasted address, browser Back or
+  Forward. The row comes from `DB_GET_STALKER_CATALOG_ITEM`
+  (`stalker-catalog-item.operations.ts`), a primary-key read that also
+  answers from a copy that is still being filled. See
+  [Portal Detail Navigation](./portal-detail-navigation.md) for the rules.
+  A title the copy does not hold opens no detail and the list stays.
+- **Title matching.** `DB_MATCH_TITLES` takes an optional
+  `{ stalker: true }` and then also answers from finished copies
+  (`stalker-title-match.operations.ts`): one pass per request reads the two
+  names of the rows that contain the longest words of a requested title,
+  they are confirmed by the Xtream matcher's rules against the row's title
+  and original title (`o_name`), and only the confirmed rows are read in
+  full. A Stalker row comes back with `match.stalker` (section,
+  provider id, category id, the list row) and is opened by handing the row
+  over, as a collection does. Hidden categories are left out in the worker,
+  the parental lock is applied by `CatalogTitleMatchService`. A caller opts
+  in with `matchTitles(titles, { includeStalker: true })`, which the
+  service honours only while the lab is on. The actor page's "All portals"
+  scope and the dashboard's recommendation and trending rails do (their
+  cards open through `getTitleMatchNavigation`); Explore and the
+  cross-portal "Similar" list still match Xtream alone.
+- **Not yet.** The
+  second-stream picker's untyped listing still asks the portal; playback does not pause the crawl, and there is no
   scheduled refresh.
 
 ## VOD/Series Modes

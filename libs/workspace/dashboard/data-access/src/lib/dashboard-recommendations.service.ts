@@ -558,7 +558,9 @@ export class DashboardRecommendationsService {
                 queryTitles.push(candidate.originalTitle);
             }
         }
-        const matches = await this.titleMatch.matchTitles(queryTitles);
+        const matches = await this.titleMatch.matchTitles(queryTitles, {
+            includeStalker: true,
+        });
         return { candidates, matches };
     }
 }

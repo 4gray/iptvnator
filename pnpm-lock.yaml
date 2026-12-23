@@ -277,6 +277,9 @@ importers:
       '@babel/core':
         specifier: 7.29.7
         version: 7.29.7
+      '@babel/plugin-transform-unicode-property-regex':
+        specifier: 7.29.17
+        version: 7.29.17(@babel/core@7.29.7)
       '@electron/asar':
         specifier: 4.3.4
         version: 4.3.4

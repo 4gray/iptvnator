@@ -9,7 +9,7 @@ it('keeps atomic restore receipts local across server reads, edits and reload', 
     const storage = new ServerUserDataStorage(
         server.api as never,
         local,
-        jest.fn()
+        vi.fn()
     );
     await storage.hydrate();
     const state = {
@@ -43,7 +43,7 @@ it('keeps atomic restore receipts local across server reads, edits and reload', 
     const reloaded = new ServerUserDataStorage(
         server.api as never,
         local,
-        jest.fn()
+        vi.fn()
     );
     await reloaded.hydrate();
     const progress = new PwaXtreamRestoreProgress(reloaded, 'p1', state);
@@ -67,7 +67,7 @@ it('does not acknowledge restore progress only in memory when browser quota reje
     const storage = new ServerUserDataStorage(
         server.api as never,
         local,
-        jest.fn()
+        vi.fn()
     );
     await storage.hydrate();
     const set = local.setItem;

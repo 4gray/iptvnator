@@ -17,7 +17,7 @@ it.each(['none', 'remove', 'readd', 'add'] as const)(
         const server = fakeServer({ 'xtream-favorites': { p1: ['live:1'] } });
         const send = server.api.sendJson;
         let conflict = true;
-        server.api.sendJson = jest.fn(
+        server.api.sendJson = vi.fn(
             async (...args: Parameters<typeof send>) => {
                 if (conflict && args[1].includes('/xtream-favorites/p1')) {
                     conflict = false;
@@ -33,7 +33,7 @@ it.each(['none', 'remove', 'readd', 'add'] as const)(
         let storage = new ServerUserDataStorage(
             server.api as never,
             local,
-            jest.fn()
+            vi.fn()
         );
         const state: XtreamPendingRestoreState = {
             favoritesRestoreId: 'restore',
@@ -122,7 +122,7 @@ it.each(['none', 'remove', 'readd', 'add'] as const)(
         storage = new ServerUserDataStorage(
             server.api as never,
             local,
-            jest.fn()
+            vi.fn()
         );
         await new PwaXtreamBackupStorage(storage).restore('p1', state);
         expect(server.state['xtream-favorites']['p1']).toEqual(
@@ -164,7 +164,7 @@ it('keeps a failed receipt compaction pending and preserves a later explicit rem
     const storage = new ServerUserDataStorage(
         server.api as never,
         local,
-        jest.fn()
+        vi.fn()
     );
     const state: XtreamPendingRestoreState = {
         favoritesRestoreId: 'ack',

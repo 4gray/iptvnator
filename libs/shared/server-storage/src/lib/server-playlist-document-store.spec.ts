@@ -31,10 +31,10 @@ describe('ServerPlaylistDocumentStore', () => {
 
     function setup() {
         const api = {
-            request: jest.fn(),
-            getJson: jest.fn(),
-            readJson: jest.fn((response: Response) => response.json()),
-            sendJson: jest.fn(),
+            request: vi.fn(),
+            getJson: vi.fn(),
+            readJson: vi.fn((response: Response) => response.json()),
+            sendJson: vi.fn(),
         };
         return { api, store: new ServerPlaylistDocumentStore(api as never) };
     }
@@ -269,13 +269,13 @@ describe('ServerPlaylistDocumentStore', () => {
     it('runs deletes through the user-data hold', async () => {
         const order: string[] = [];
         const api = {
-            request: jest.fn(async (path: string) => {
+            request: vi.fn(async (path: string) => {
                 order.push(`DELETE ${path}`);
                 return fakeResponse(200, { success: true });
             }),
-            getJson: jest.fn(),
-            readJson: jest.fn(),
-            sendJson: jest.fn(),
+            getJson: vi.fn(),
+            readJson: vi.fn(),
+            sendJson: vi.fn(),
         };
         const store = new ServerPlaylistDocumentStore(
             api as never,

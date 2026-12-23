@@ -1,6 +1,7 @@
 import { isLikelyM3uVod } from '@iptvnator/shared/m3u-utils';
 import {
     Catalog,
+    tvCatalogPageSize,
     CatalogSort,
     sortCatalog,
     catalogTitleMatcher,
@@ -30,6 +31,7 @@ export class M3uProvider implements ProviderClient {
     private items: Media[] = [];
     private built?: Record<string, unknown>[];
     private lists: CatalogLists;
+    private readonly pageSize = tvCatalogPageSize();
     constructor(
         private source: Source,
         transport: ProviderGateway,
@@ -131,8 +133,9 @@ export class M3uProvider implements ProviderClient {
             items: sortCatalog(
                 items,
                 kind === 'live' ? 'provider' : sort
-            ).slice(page * 60, (page + 1) * 60),
+            ).slice(page * this.pageSize, (page + 1) * this.pageSize),
             total: items.length,
+            pageSize: this.pageSize,
             categories,
             page,
         };

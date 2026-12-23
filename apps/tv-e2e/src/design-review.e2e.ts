@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { addSource, nav, start } from './helpers';
+import { backFromPlayback, addSource, nav, start } from './helpers';
 import { prepareLiveMedia } from './live-media';
 import { enableMarketingTmdb } from './marketing-tmdb';
 
@@ -166,7 +166,7 @@ test.describe('TV design review capture', () => {
         await page.getByLabel('Playback position').focus();
         await shot(page, '32-movie-player-controls');
         await page.getByRole('button', { name: 'Pause', exact: false }).click();
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         // The 30 s sample may have ended during the captures, so play it once
         // more from the start and stop at 8 s for a meaningful resume state.
         // Start over exists while in progress; a finished sample offers Watch again.
@@ -186,7 +186,7 @@ test.describe('TV design review capture', () => {
             .toBeGreaterThanOrEqual(8);
         // Back stops playback and saves the position.
         await page.mouse.move(1900, 1070);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(page.locator('.detail-hero h1')).toBeVisible();
         await page.locator('[data-focus="detail-play"]').focus();
         await shot(page, '33-movie-detail-resume-state');
