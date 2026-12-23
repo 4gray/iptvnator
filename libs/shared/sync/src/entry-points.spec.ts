@@ -1,7 +1,7 @@
 import * as activity from './activity-sync';
-import * as history from './history-sync';
 
 // Consumers import these entries, not the files behind them.
+// History exports are verified with the original-runtime coverage in history-local.spec.ts.
 describe('shared-sync entry points', () => {
     it('exposes the activity sync client and stores', () => {
         expect(activity.ActivitySyncClient).toBeDefined();
@@ -16,11 +16,5 @@ describe('shared-sync entry points', () => {
         expect(
             new activity.IndexedDbActivityLocalStore('instance-1')
         ).toBeInstanceOf(activity.IndexedDbActivityLocalStore);
-    });
-
-    it('exposes the history sync client and store', () => {
-        expect(history.HistorySyncClient).toBeDefined();
-        expect(history.IndexedDbHistoryStore).toBeDefined();
-        expect(history.ElectronHistoryStore).toBeDefined();
     });
 });
