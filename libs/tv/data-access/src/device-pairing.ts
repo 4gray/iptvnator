@@ -1,7 +1,9 @@
-import { backendJson, backendUrl } from './backend';
+import { backendJson, backendUrl, BackendRequestError } from './backend';
 
 export interface TvDeviceClaim {
     backend: string;
+    instanceId: string;
+    expiresAt: number;
     claimId: string;
     claimSecret: string;
     confirmationCode: string;
@@ -20,12 +22,14 @@ const checkAbort = (signal: AbortSignal) => {
     if (signal.aborted)
         throw new DOMException('Pairing cancelled.', 'AbortError');
 };
+const MAX_CLAIM_MS = 300000;
 
 async function pairingPost(
     backend: string,
     action: 'start' | 'complete',
     body: object,
-    signal: AbortSignal
+    signal: AbortSignal,
+    timeout = 15000
 ) {
     checkAbort(signal);
     const reply = await backendJson(
@@ -37,10 +41,62 @@ async function pairingPost(
             body: JSON.stringify(body),
             credentials: 'omit',
         },
-        15000
+        timeout
     );
     checkAbort(signal);
     return reply;
+}
+
+async function pairingInstance(backend: string, signal: AbortSignal) {
+    checkAbort(signal);
+    const info = await backendJson(backend + '/v1/instance', signal, {
+        credentials: 'omit',
+    });
+    checkAbort(signal);
+    if (
+        info?.service !== 'iptvnator' ||
+        info.apiVersion !== 1 ||
+        info.storage !== 'server' ||
+        typeof info.instanceId !== 'string' ||
+        !info.instanceId ||
+        !['none', 'token'].includes(info.auth)
+    )
+        throw new Error(
+            'This server does not offer a compatible shared library.'
+        );
+    return info.instanceId as string;
+}
+
+async function verifiedApprovalUrl(
+    backend: string,
+    instanceId: string,
+    claimId: string,
+    approvalUrl: unknown,
+    signal: AbortSignal
+) {
+    const origin = new URL(backend).origin;
+    const path = '/approve-device/' + claimId;
+    if (approvalUrl != null && typeof approvalUrl !== 'string')
+        throw new Error('Invalid pairing approval address.');
+    const url = new URL(approvalUrl ?? path, origin);
+    const mismatch = () =>
+        new Error('Pairing approval address does not match this server.');
+    if (
+        url.pathname !== path ||
+        url.search ||
+        url.hash ||
+        url.username ||
+        url.password
+    )
+        throw mismatch();
+    if (url.origin !== origin) {
+        if (url.protocol !== 'https:') throw mismatch();
+        // Never send the claim secret, bearer token or cookies to another origin.
+        // backendJson also refuses redirects during public instance discovery.
+        const remoteId = await pairingInstance(url.origin + '/api', signal);
+        if (remoteId !== instanceId) throw mismatch();
+    }
+    return url.href;
 }
 
 /** The QR contains the public claim identifier only, never its secret. */
@@ -49,6 +105,8 @@ export async function startDevicePairing(
     signal: AbortSignal
 ): Promise<TvDeviceClaim> {
     const backend = backendUrl(address);
+    const instanceId = await pairingInstance(backend, signal);
+    const deadline = Date.now() + MAX_CLAIM_MS;
     const reply = await pairingPost(
         backend,
         'start',
@@ -59,51 +117,59 @@ export async function startDevicePairing(
         !opaque(reply?.claimId) ||
         !opaque(reply?.claimSecret) ||
         typeof reply.confirmationCode !== 'string' ||
-        !/^\d{6}$/.test(reply.confirmationCode)
+        !/^\d{6}$/.test(reply.confirmationCode) ||
+        typeof reply.expiresAt !== 'string'
     )
         throw new Error('Invalid device pairing response.');
-    const origin = new URL(backend).origin;
-    const path = '/approve-device/' + reply.claimId;
-    const url = new URL(reply.approvalUrl ?? path, origin);
-    if (
-        url.origin !== origin ||
-        url.pathname !== path ||
-        url.search ||
-        url.hash ||
-        url.username ||
-        url.password
-    )
-        throw new Error('Pairing approval address does not match this server.');
+    const expiresAt = Math.min(deadline, Date.parse(reply.expiresAt));
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now())
+        throw new Error('Pairing claim has expired.');
+    const approvalUrl = await verifiedApprovalUrl(
+        backend,
+        instanceId,
+        reply.claimId,
+        reply.approvalUrl,
+        signal
+    );
     return {
         backend,
+        instanceId,
+        expiresAt,
         claimId: reply.claimId,
         claimSecret: reply.claimSecret,
         confirmationCode: reply.confirmationCode,
-        approvalUrl: url.href,
+        approvalUrl,
     };
+}
+
+export function retryableDevicePairingFailure(error: unknown) {
+    return error instanceof BackendRequestError && error.retryable;
 }
 
 export async function completeDevicePairing(
     claim: TvDeviceClaim,
     signal: AbortSignal
 ): Promise<TvPairedDevice | undefined> {
+    checkAbort(signal);
+    const remaining = claim.expiresAt - Date.now();
+    if (remaining <= 0) throw new Error('Pairing claim has expired.');
     const reply = await pairingPost(
         claim.backend,
         'complete',
         { claimId: claim.claimId, claimSecret: claim.claimSecret },
-        signal
+        signal,
+        Math.min(15000, remaining)
     );
     if (reply?.status === 'pending') return undefined;
     if (
         reply?.status !== 'approved' ||
         !opaque(reply.token) ||
-        typeof reply.instanceId !== 'string' ||
-        !reply.instanceId
+        reply.instanceId !== claim.instanceId
     )
         throw new Error('Invalid device pairing completion.');
     return {
         backend: claim.backend,
-        instanceId: reply.instanceId,
+        instanceId: claim.instanceId,
         token: reply.token,
     };
 }
