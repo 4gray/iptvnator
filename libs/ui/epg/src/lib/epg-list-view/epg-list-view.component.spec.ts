@@ -55,9 +55,9 @@ describe('EpgListViewComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -250,7 +250,7 @@ describe('EpgListViewComponent', () => {
             archiveContextKey: 'source:channel-a',
         });
         const result = new BehaviorSubject<string | undefined>(undefined);
-        jest.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
             afterClosed: () => result,
         } as never);
         const events: string[] = [];
@@ -317,7 +317,7 @@ describe('EpgListViewComponent', () => {
 
         fixture.componentRef.setInput('guideAvailable', true);
         fixture.detectChanges();
-        const openGuide = jest.fn();
+        const openGuide = vi.fn();
         component.openGuide.subscribe(openGuide);
         const button = fixture.nativeElement.querySelector(
             '.g-guide'
@@ -367,9 +367,9 @@ describe('EpgListViewComponent toolbar action slot', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                     },
                 },
@@ -395,17 +395,17 @@ describe('EpgListViewComponent toolbar action slot', () => {
 
 describe('EpgListViewComponent across midnight', () => {
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('focuses the new on-air row when the clock crosses midnight', () => {
-        jest.useFakeTimers({
+        vi.useFakeTimers({
             now: new Date(2026, 5, 28, 23, 59, 45).getTime(),
         });
         TestBed.configureTestingModule({
             imports: [EpgListViewComponent],
             providers: [
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
                     useValue: {
@@ -434,15 +434,15 @@ describe('EpgListViewComponent across midnight', () => {
         const list = fixture.nativeElement.querySelector(
             '.g-list'
         ) as HTMLElement;
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         Object.defineProperty(list, 'scrollTo', { value: scrollTo });
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
         scrollTo.mockClear();
         list.scrollTop = 500;
 
-        jest.advanceTimersByTime(30_000);
+        vi.advanceTimersByTime(30_000);
         fixture.detectChanges();
-        jest.advanceTimersByTime(40);
+        vi.advanceTimersByTime(40);
 
         expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
         expect(emitted).toEqual(['2026-06-29']);

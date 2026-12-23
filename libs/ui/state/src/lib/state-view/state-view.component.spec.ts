@@ -60,8 +60,8 @@ describe('StateViewComponent', () => {
     });
 
     it('leads an error with Retry and emits retry', () => {
-        const retry = jest.fn();
-        const action = jest.fn();
+        const retry = vi.fn();
+        const action = vi.fn();
         fixture.componentInstance.retry.subscribe(retry);
         fixture.componentInstance.action.subscribe(action);
         fixture.componentRef.setInput('variant', 'error');
@@ -100,7 +100,7 @@ describe('StateViewComponent', () => {
     });
 
     it('shows at most two actions', () => {
-        const secondary = jest.fn();
+        const secondary = vi.fn();
         fixture.componentInstance.secondaryAction.subscribe(secondary);
         fixture.componentRef.setInput('variant', 'error');
         fixture.componentRef.setInput('retryable', true);

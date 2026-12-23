@@ -42,13 +42,13 @@ describe('EpgPanelTimelineComponent', () => {
         channel('b', 'Beta'),
         channel('c', 'Gamma'),
     ];
-    const load = jest.fn(
+    const load = vi.fn(
         async (window: EpgGuideWindow) =>
             new Map<string, EpgProgram[] | null>(
                 window.channels.map((row) => [row.id, [nowProgram(row.id)]])
             )
     );
-    const dialogOpen = jest.fn(() => of(undefined));
+    const dialogOpen = vi.fn(() => of(undefined));
 
     beforeEach(() => {
         load.mockClear();

@@ -4,19 +4,19 @@ import { epgTodayKey, followEpgTodayRollover } from './epg-today';
 
 describe('followEpgTodayRollover', () => {
     beforeEach(() => {
-        jest.useFakeTimers({
+        vi.useFakeTimers({
             now: new Date(2026, 5, 28, 23, 59, 30).getTime(),
         });
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     function setup(viewDay: string) {
         const nowMs = signal(Date.now());
         const day = signal(viewDay);
-        const commit = jest.fn((key: string) => day.set(key));
+        const commit = vi.fn((key: string) => day.set(key));
         const today = TestBed.runInInjectionContext(() => {
             const key = epgTodayKey(nowMs);
             followEpgTodayRollover(key, () => day(), commit);
@@ -24,7 +24,7 @@ describe('followEpgTodayRollover', () => {
         });
         TestBed.flushEffects();
         const tick = (ms: number) => {
-            jest.advanceTimersByTime(ms);
+            vi.advanceTimersByTime(ms);
             nowMs.set(Date.now());
             TestBed.flushEffects();
         };

@@ -28,9 +28,9 @@ function setup() {
         blocksFor: () => blocks,
         activeRow: () => 1,
         isBlocked: () => false,
-        play: jest.fn(),
-        details: jest.fn(),
-        reveal: jest.fn(),
+        play: vi.fn(),
+        details: vi.fn(),
+        reveal: vi.fn(),
         element: () => root,
     };
     const keyboard = createPanelTimelineKeyboard(host);
@@ -44,9 +44,9 @@ function keydownOn(target: HTMLElement, key: string): KeyboardEvent {
 }
 
 describe('createPanelTimelineKeyboard', () => {
-    beforeEach(() => jest.useFakeTimers());
+    beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         document.body.innerHTML = '';
     });
 
@@ -59,7 +59,7 @@ describe('createPanelTimelineKeyboard', () => {
         expect(keyboard.handle(keydownOn(cell, 'ArrowRight'))).toBe(true);
         expect(keyboard.handle(keydownOn(cell, 'ArrowRight'))).toBe(true);
         expect(keyboard.focus()).toEqual({ row: 1, block: 1 });
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(document.activeElement).toBe(
             root.querySelectorAll(
                 '[data-panel-row="1"] .epg-guide-row__card'
