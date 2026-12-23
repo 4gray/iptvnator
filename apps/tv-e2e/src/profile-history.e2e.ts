@@ -397,7 +397,7 @@ test('late history response from old profile cannot appear in new owner and offl
             const response = await route.fetch();
             held();
             await gate;
-            await route.fulfill({ response }).catch(() => {});
+            await route.fulfill({ response }).catch(() => undefined);
         } else await route.continue();
     });
     await enable(page, robin, false);
