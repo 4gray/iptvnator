@@ -77,7 +77,10 @@ import {
     ResolvedPortalPlayback,
 } from './portal-playback.interface';
 import { PortalDebugEvent } from './portal-debug.interface';
-import { CatalogTitleMatch } from './catalog-title-match.interface';
+import {
+    CatalogTitleMatch,
+    CatalogTitleMatchOptions,
+} from './catalog-title-match.interface';
 import {
     StreamProbeHeaders,
     VodSourceCandidateRow,
@@ -1401,7 +1404,10 @@ export interface ElectronBridgeApi {
     storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
     storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
-    dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
+    dbMatchTitles: (
+        titles: string[],
+        options?: CatalogTitleMatchOptions
+    ) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
