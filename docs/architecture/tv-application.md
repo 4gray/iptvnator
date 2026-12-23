@@ -761,7 +761,12 @@ requires a PIN. If that known protected library is offline at startup, keep the
 neutral picker and offer retry instead of exposing Default data. A verified list
 that no longer requires the lock clears the hint. A known enabled household can open the
 picker from the navigation rail; an unavailable list during an explicit switch
-keeps the existing verified owner rather than returning to Default.
+keeps the existing verified owner rather than returning to Default. An authenticated
+disabled household list while a named viewer is active checkpoints that viewer
+and returns to Default only if a fresh policy check still confirms disabled
+profiles at the transition. A failed checkpoint, unavailable policy or re-enabled
+household keeps the old owner and offers retry; enabled protected Default still
+requires verified PIN selection.
 
 Each profile card uses the verified server model and existing modal remote
 controls. The Default choice also goes through verified selection and any

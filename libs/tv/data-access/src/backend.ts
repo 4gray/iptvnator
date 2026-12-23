@@ -22,6 +22,14 @@ export function backendUrl(value: string) {
         throw new Error('Use a backend address without query or fragment.');
     return url.href.replace(/\/$/, '');
 }
+export class BackendRequestError extends Error {
+    constructor(
+        message: string,
+        readonly retryable: boolean
+    ) {
+        super(message);
+    }
+}
 /** Caller cancellation stays an AbortError; other failures get a status a viewer can act on. */
 function requestFailure(
     error: unknown,
@@ -30,13 +38,15 @@ function requestFailure(
 ) {
     if (caller.aborted) return error;
     if (typeof navigator !== 'undefined' && navigator.onLine === false)
-        return new Error(
-            'This TV is offline. Check its network connection, then retry.'
+        return new BackendRequestError(
+            'This TV is offline. Check its network connection, then retry.',
+            true
         );
-    return new Error(
+    return new BackendRequestError(
         timedOut
             ? 'Backend did not respond in time. Check the address and that the server is running.'
-            : 'Backend is unreachable. Check the address and that the server is running.'
+            : 'Backend is unreachable. Check the address and that the server is running.',
+        true
     );
 }
 export async function backendJson(
@@ -63,10 +73,11 @@ export async function backendJson(
             throw requestFailure(error, signal, abort.signal.aborted);
         }
         if (!response.ok)
-            throw new Error(
+            throw new BackendRequestError(
                 response.status === 401
                     ? 'Enter a valid backend access token.'
-                    : 'Backend request failed.'
+                    : 'Backend request failed.',
+                response.status === 429 || response.status >= 500
             );
         try {
             return await response.json();
