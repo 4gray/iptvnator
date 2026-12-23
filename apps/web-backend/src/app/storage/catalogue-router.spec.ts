@@ -16,6 +16,12 @@ import type { XtreamCataloguePage } from '@iptvnator/shared/interfaces';
 import { MAX_CATALOGUE_ROWS } from './catalogue-row';
 import type { ServerStorage } from './server-storage';
 
+// These HTTP integration tests start real tsx/SQLite workers (up to eight
+// per test). Under parallel CI load, a 5s Jest timeout may abandon a live
+// callback before it closes the shared test database, corrupting the next
+// fixture. Keep the timeout local and bounded; do not shorten worker tests.
+jest.setTimeout(30_000);
+
 const source = {
     _id: 'synthetic',
     title: 'Synthetic source',
@@ -487,11 +493,16 @@ describe('stored Xtream catalogue HTTP boundary', () => {
                     });
                 const x = get(0),
                     y = get(1);
-                await both;
-                const refused = await get(2);
-                expect(refused.status).toBe(503);
-                expect(calls).toHaveLength(2);
-                release();
+                try {
+                    // Unexpected early HTTP errors must fail now, not hang the gate.
+                    expect(await Promise.race([both, x, y])).toBeUndefined();
+                    const refused = await get(2);
+                    expect(refused.status).toBe(503);
+                    expect(calls).toHaveLength(2);
+                } finally {
+                    release();
+                    await Promise.allSettled([x, y]);
+                }
                 expect((await x).status).toBe(200);
                 expect((await y).status).toBe(200);
                 for (let i = 2; i < 6; i++)
