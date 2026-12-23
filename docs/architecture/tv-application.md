@@ -10,6 +10,22 @@ Samsung Tizen TV uses the same client/build, with a minimum of Tizen 5.5
 The [community device report](../development/tv-tizen-validation.md#community-device-test)
 records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks.
 
+## Older Chromium compatibility
+
+The standard TV package keeps a single classic script, lowered to ES2016 so
+older Chromium 53 engines can parse it before checking runtime capabilities.
+Missing browser APIs (including string padding) and focus-within behavior are
+installed conditionally. Legacy focus classes expand the navigation rail only
+in remote mode; in pointer mode the rail follows its explicit open state even
+when focus stays on the selected button. Where AbortController is missing, the
+legacy fetch wrapper rejects both the pending request and body reader on abort, preserving
+application deadlines even if the browser cannot stop the underlying transfer;
+Flexbox layouts apply only when Grid is unavailable. Chromium 68 and newer
+retain their native implementations and existing Grid layout. Compatibility
+does not add a new server API or certify codecs, device authorization, or
+the native provider service on older webOS; older service runtimes may need
+a separate home-server setup.
+
 ## Runtime and ownership
 
 - `tv-feature`: shell, sources/settings forms, cinematic home, catalogs, live
@@ -29,7 +45,7 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
   with the LG app. It serves the provider routes on loopback; see
   [Provider gateways](#provider-gateways).
 
-The Vite build targets `chrome68`, emits a single classic deferred IIFE and
+The Vite build lowers syntax and CSS to `chrome53`, emits a single classic deferred IIFE and
 relative assets for packaged `file://` launch. Runtime module inspection rejects
 Angular, NgRx, RxJS and Electron. TV client lint rejects Node/framework imports
 and existing domain/type constraints remain additive.

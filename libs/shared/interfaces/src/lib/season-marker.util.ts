@@ -13,27 +13,22 @@
  */
 export const SEASON_WORD_ALTERNATIVES = 'season|сезон|staffel|temporada|saison';
 
-const SEASON_WORD = `(?:${SEASON_WORD_ALTERNATIVES})`;
-
 /**
  * "Season 2", "season_02", "season2", "сезон 2". The leading guard blocks
  * word-internal matches ("postseason 3"); the digit lookahead rejects
  * 3+-digit numbers, which are never season markers.
  */
-const WORD_FIRST_MARKER = new RegExp(
-    `(?:^|[^\\p{L}])${SEASON_WORD}[\\s_.-]*(\\d{1,2})(?!\\d)`,
-    'iu'
-);
+// Keep these literals aligned with the shared vocabulary so the TV build can lower Unicode escapes.
+const WORD_FIRST_MARKER =
+    /(?:^|[^\p{L}])(?:season|сезон|staffel|temporada|saison)[\s_.-]*(\d{1,2})(?!\d)/iu;
 
 /**
  * "2 season", "2nd Season", "2 сезон", "2-й сезон". The digit guard keeps
  * long numbers out ("2001 season" never yields season 20/01), the trailing
  * lookahead rejects plurals ("The Four Seasons", "2 Seasons").
  */
-const NUMBER_FIRST_MARKER = new RegExp(
-    `(?:^|[^\\d])(\\d{1,2})\\s*(?:st|nd|rd|th|-?й|-?я|-?ой)?[\\s_.-]+${SEASON_WORD}(?!\\p{L})`,
-    'iu'
-);
+const NUMBER_FIRST_MARKER =
+    /(?:^|[^\d])(\d{1,2})\s*(?:st|nd|rd|th|-?й|-?я|-?ой)?[\s_.-]+(?:season|сезон|staffel|temporada|saison)(?!\p{L})/iu;
 
 /**
  * "S02", "s2" — and the season half of "S02E05". Tightly bounded on both

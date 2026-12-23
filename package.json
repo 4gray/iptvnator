@@ -252,6 +252,7 @@
         "@astrojs/mdx": "7.0.7",
         "@astrojs/sitemap": "3.7.8",
         "@babel/core": "7.29.7",
+        "@babel/plugin-transform-unicode-property-regex": "7.29.17",
         "@electron/asar": "4.3.4",
         "@eslint/eslintrc": "3.3.7",
         "@eslint/js": "^10.0.1",
