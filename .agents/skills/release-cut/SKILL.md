@@ -86,5 +86,3 @@ never use the development/nightly version for this pin.
 Missing CHANGELOG section: verify the exact failed tag and target, remove that
 unpublished tag locally and remotely, regenerate, commit, then retag. Never publish a
 draft until the source archive and Snap contract pass.
-
-Canonical source: `.agents/skills/`; Claude Code follows a symlink.
