@@ -24,3 +24,21 @@ export function usePlaybackOrigin() {
             restoreFocus(saved.current.focus, fallback, saved.current.scroll),
     };
 }
+
+export interface ResolutionRetry {
+    retry: () => void;
+    label?: string;
+}
+
+/** The notice for playback whose address could not be resolved. */
+export const resolutionFailure = (
+    restarted: boolean,
+    { retry, label = 'Retry playback' }: ResolutionRetry
+) =>
+    [
+        restarted
+            ? 'Playback could not be restarted.'
+            : 'Playback could not be resolved. Check the source and retry.',
+        retry,
+        label,
+    ] as const;
