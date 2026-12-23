@@ -32,6 +32,25 @@ const query: XtreamCatalogueQuery = {
 };
 
 describe('bounded server catalogue index', () => {
+    it('keeps provider order deterministic when normalized title comparisons tie', () => {
+        const index = buildCatalogueIndex(
+            [
+                { stream_id: 2, name: 'Synthetic Title' },
+                { stream_id: 1, name: 'synthetic title' },
+            ],
+            [],
+            source,
+            'movie',
+            'synthetic-key',
+            1
+        );
+        try {
+            const result = cataloguePage(index, { ...query, sort: 'title' });
+            expect(result.items.map((row) => row.stream_id)).toEqual([2, 1]);
+        } finally {
+            index.db.close();
+        }
+    });
     it('clones only bounded scalar catalogue fields and preserves invalid-ID rejection', () => {
         const raw = {
             stream_id: 7,
