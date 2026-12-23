@@ -44,15 +44,6 @@
     &--done {
         color: #4ade80;
     }
-
-    // Starts playback like the primary button beside it, as a square.
-    &--primary {
-        @include actions.light-primary-button;
-
-        justify-content: center;
-        padding: 0;
-        border-radius: 10px;
-    }
 }
 
 @keyframes icon-btn-pulse {

@@ -629,7 +629,6 @@ describe('VodDetailsComponent offline playback', () => {
 
         // Only Continue carries text; the icon is named by its tooltip label.
         const button = byTestId('vod-start-over');
-        expect(button?.classList).toContain('icon-btn--primary');
         expect(button?.getAttribute('aria-label')).toBeTruthy();
         button?.click();
         await fixture.whenStable();
