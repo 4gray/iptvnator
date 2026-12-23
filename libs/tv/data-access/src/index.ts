@@ -92,4 +92,3 @@ export * from './favorites-import';
 
 export { hydrateStalkerFavorite } from './favorites-stalker';
 export { ProfileRuntime, ProfileCheckpointError } from './profile-runtime';
-export type { PlayerSaveScope } from './player-save-scope';
