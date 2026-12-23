@@ -19,6 +19,14 @@
 export type ProxyMode = 'off' | 'system' | 'manual';
 
 /**
+ * The mode the request layer and the workers act on. `blocked` is never stored
+ * or offered to the user: it means `proxy.json` exists but cannot be read, so
+ * the chosen proxy is unknown and requests must fail instead of connecting
+ * directly and revealing the user's address.
+ */
+export type RequestProxyMode = ProxyMode | 'blocked';
+
+/**
  * The persisted proxy configuration.
  *
  * `scope` is fixed to `'global'` for now. It is present so a later per-source

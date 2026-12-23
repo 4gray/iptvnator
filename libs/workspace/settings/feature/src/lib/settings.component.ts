@@ -456,14 +456,12 @@ export class SettingsComponent
 
         if (choice === 'save') return this.persistSettings();
 
-        if (choice === 'discard') {
-            // Also reverts the live theme preview — leaving must not keep a
-            // theme the store never saved.
-            this.discardChanges();
-            return true;
-        }
+        if (choice !== 'discard') return false;
 
-        return false;
+        // Also reverts the live theme preview — leaving must not keep a
+        // theme the store never saved.
+        this.discardChanges();
+        return true;
     }
 
     /** @returns whether saved/applied settings include every current edit */

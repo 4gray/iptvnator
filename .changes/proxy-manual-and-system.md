@@ -4,8 +4,7 @@ area: proxy
 issues: [153]
 ---
 
-Desktop can now route its network requests through a proxy. Pick your system
-proxy settings, enter a manual HTTP, HTTPS or SOCKS5 proxy with optional
-credentials, or turn proxying off entirely — and test the connection before
-you save it. Useful for reaching providers that block your region or that you
-only reach over a VPN.
+The desktop app can use a proxy: follow the system, turn it off, or enter an
+HTTP, HTTPS or SOCKS5 proxy with an optional login and test it before saving.
+It covers playlists, EPG, portals and the built-in web player. mpv, VLC and
+Embedded MPV still connect directly for now.

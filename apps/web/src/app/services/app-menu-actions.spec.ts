@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { NotificationService } from '@iptvnator/services/notifications';
 import type { ElectronBridgeAppMenuAction } from '@iptvnator/shared/interfaces';
 import { startAppMenuActions } from './app-menu-actions';
 
@@ -8,13 +9,16 @@ describe('desktop menu actions', () => {
     let navigate: jest.Mock;
     let action: (value: ElectronBridgeAppMenuAction) => void | Promise<void>;
     let unsubscribe: jest.Mock;
+    let error: jest.Mock;
 
     beforeEach(() => {
         navigate = jest.fn().mockResolvedValue(true);
         unsubscribe = jest.fn();
+        error = jest.fn();
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: { navigateByUrl: navigate } },
+                { provide: NotificationService, useValue: { error } },
             ],
         });
         window.electron = {
@@ -50,6 +54,24 @@ describe('desktop menu actions', () => {
         expect(window.electron.checkForAppUpdate).toHaveBeenCalledTimes(1);
         TestBed.resetTestingModule();
         expect(unsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports an unreadable proxy file and links to the Proxy page', async () => {
+        TestBed.runInInjectionContext(startAppMenuActions);
+        await action('proxy-unreadable');
+
+        expect(error).toHaveBeenCalledWith(
+            'SETTINGS.PROXY_BLOCKED',
+            undefined,
+            expect.objectContaining({
+                action: expect.objectContaining({
+                    labelKey: 'SETTINGS.PROXY_OPEN',
+                }),
+            })
+        );
+        expect(navigate).not.toHaveBeenCalled();
+        error.mock.calls[0][2].action.run();
+        expect(navigate).toHaveBeenCalledWith('/workspace/settings/proxy');
     });
 
     it('ignores a command still loading when its owner is destroyed', async () => {

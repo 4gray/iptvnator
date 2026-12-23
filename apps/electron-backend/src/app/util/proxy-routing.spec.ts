@@ -1,10 +1,8 @@
 import { AddressInfo } from 'node:net';
 import * as http from 'node:http';
 import * as net from 'node:net';
-import {
-    requestWithValidatedRedirects,
-    setProxyModeProvider,
-} from './validated-axios';
+import { requestWithValidatedRedirects } from './validated-axios';
+import { setProxyModeProvider } from './validated-proxy';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 
 function port(server: http.Server | net.Server): number {
@@ -76,7 +74,10 @@ describe('requestWithValidatedRedirects through a manual proxy', () => {
 
         const response = await requestWithValidatedRedirects<string>(
             `http://127.0.0.1:${port(target)}/`,
-            { method: 'GET', manualProxy: proxy(`socks5h://127.0.0.1:${port(socks)}`) },
+            {
+                method: 'GET',
+                manualProxy: proxy(`socks5h://127.0.0.1:${port(socks)}`),
+            },
             PRIVATE
         );
 
@@ -113,7 +114,10 @@ describe('requestWithValidatedRedirects through a manual proxy', () => {
 
         const response = await requestWithValidatedRedirects<string>(
             `http://127.0.0.1:${port(target)}/`,
-            { method: 'GET', manualProxy: proxy(`http://127.0.0.1:${port(httpProxy)}`) },
+            {
+                method: 'GET',
+                manualProxy: proxy(`http://127.0.0.1:${port(httpProxy)}`),
+            },
             PRIVATE
         );
 
@@ -312,8 +316,7 @@ describe('requestWithValidatedRedirects through a manual proxy', () => {
             createConnection: unknown;
         };
         const originalCreateConnection = globalAgent.createConnection;
-        globalAgent.createConnection = () =>
-            net.connect(deadPort, '127.0.0.1');
+        globalAgent.createConnection = () => net.connect(deadPort, '127.0.0.1');
         setProxyModeProvider(() => 'off');
 
         try {
@@ -326,6 +329,36 @@ describe('requestWithValidatedRedirects through a manual proxy', () => {
         } finally {
             setProxyModeProvider(undefined);
             globalAgent.createConnection = originalCreateConnection;
+        }
+    });
+
+    it('fails instead of connecting directly while the saved proxy is unreadable', async () => {
+        let hits = 0;
+        const target = await listen(
+            http.createServer((_req, res) => {
+                hits += 1;
+                res.end('ok');
+            })
+        );
+        servers.push(target);
+        const url = `http://127.0.0.1:${port(target)}/`;
+        setProxyModeProvider(() => 'blocked');
+
+        try {
+            await expect(
+                requestWithValidatedRedirects(url, { method: 'GET' }, PRIVATE)
+            ).rejects.toThrow('Saved proxy settings could not be read');
+            expect(hits).toBe(0);
+
+            // The settings test names its own selection, so it still works.
+            const response = await requestWithValidatedRedirects<string>(
+                url,
+                { method: 'GET', overrideProxy: 'off' },
+                PRIVATE
+            );
+            expect(response.data).toBe('ok');
+        } finally {
+            setProxyModeProvider(undefined);
         }
     });
 });

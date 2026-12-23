@@ -8,46 +8,18 @@ import type { LookupAddress } from 'node:dns';
 import { Agent as HttpAgent, type ClientRequest } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import { isIP, LookupFunction, SocketAddress } from 'node:net';
-import { observeAgentSocketConnections } from '@iptvnator/shared/host-health';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 import {
     RemoteUrlPolicy,
     UnsafeUrlError,
     validateRemoteUrl,
 } from '../events/url-safety';
-import { createProxyAgentFactory, proxyAppliesToUrl } from './proxy-agent';
-import { forceNativeDirectAgent, environmentProxiesUrl } from './validated-direct-agent';
-
-/**
- * How the request layer finds the manual proxy when a caller does not pass one
- * (issue #153). The main process installs this at startup so that every
- * main-process axios call site is proxied without each having to thread the
- * config through. Worker threads cannot reach `safeStorage`, so they never
- * install a resolver; they pass `manualProxy` explicitly from `workerData`
- * instead. A caller's explicit `manualProxy` always wins over the resolver.
- */
-let manualProxyResolver: (() => ResolvedProxy | null) | undefined;
-
-export function setManualProxyResolver(
-    resolver: (() => ResolvedProxy | null) | undefined
-): void {
-    manualProxyResolver = resolver;
-}
-
-/**
- * How the request layer learns the proxy *mode* when no manual proxy is in
- * play (issue #153, point 6). `off` must ignore the `HTTP_PROXY` / `HTTPS_PROXY`
- * environment variables entirely, so direct is forced even on the unpinned
- * path; `system` (and an unknown/absent provider) keep axios' environment-proxy
- * handling. The main process installs this alongside the manual resolver.
- */
-let proxyModeProvider: (() => 'off' | 'system' | 'manual') | undefined;
-
-export function setProxyModeProvider(
-    provider: (() => 'off' | 'system' | 'manual') | undefined
-): void {
-    proxyModeProvider = provider;
-}
+import type { createProxyAgentFactory } from './proxy-agent';
+import {
+    forceNativeDirectAgent,
+    observeHopConnections,
+} from './validated-direct-agent';
+import { proxyCoversUrl, selectProxyForRequest } from './validated-proxy';
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SENSITIVE_HEADERS = new Set([
@@ -244,44 +216,6 @@ function pinRequestToValidatedAddresses(
     };
 }
 
-
-function observeHopConnections(
-    config: AxiosRequestConfig,
-    url: URL,
-    onConnect: (() => void) | undefined
-): AxiosRequestConfig {
-    if (!onConnect) {
-        return config;
-    }
-    // Unpinned requests keep axios' environment proxy support. Through a
-    // proxy the observed socket connects to the proxy, not the portal, and a
-    // proxy that accepts TCP but cannot reach the portal would then pass as
-    // the portal answering. No observer there: such requests keep reporting
-    // their timeouts as host-level, exactly as before the hook existed.
-    if (config.proxy !== false && environmentProxiesUrl(url)) {
-        return config;
-    }
-
-    if (url.protocol === 'https:') {
-        return {
-            ...config,
-            httpsAgent: observeAgentSocketConnections(
-                config.httpsAgent ?? new HttpsAgent(),
-                onConnect
-            ),
-        };
-    }
-
-    return {
-        ...config,
-        httpAgent: observeAgentSocketConnections(
-            config.httpAgent ?? new HttpAgent(),
-            onConnect
-        ),
-    };
-}
-
-
 function getRedirectValidationPolicy(
     currentUrl: string,
     initialOrigin: string | undefined,
@@ -309,15 +243,6 @@ function getRedirectValidationPolicy(
     };
 }
 
-/** Whether the manual proxy carries `rawUrl`; a bad URL is left for validation. */
-function proxyCoversUrl(proxy: ResolvedProxy, rawUrl: string): boolean {
-    try {
-        return proxyAppliesToUrl(proxy, new URL(rawUrl));
-    } catch {
-        return false;
-    }
-}
-
 /** The pinned address a HEAD actually connected to, or throws if unverifiable. */
 function headAddress(
     response: AxiosResponse<unknown>,
@@ -342,44 +267,6 @@ function headAddress(
  * Redirects are followed manually so each target passes through the same
  * private-network and protocol policy.
  */
-/**
- * Choose the proxy for a request. An `overrideProxy` is one explicit selection
- * that ignores the ambient resolver and mode provider; otherwise an explicit
- * `manualProxy` wins and the main process's resolver supplies the rest. `off`
- * mode forces direct even on the unpinned path, so no environment proxy is ever
- * used (issue #153, point 6); `system` and an absent provider keep axios'
- * environment-proxy handling. One factory is reused across hops, but each
- * create call still makes its own agent, so no socket is shared between hops.
- */
-function selectProxyForRequest(
-    overrideProxy: ValidatedAxiosRequestConfig['overrideProxy'],
-    manualProxy: ValidatedAxiosRequestConfig['manualProxy'],
-    timeout: number | undefined,
-    agentFactory: ValidatedRequestAgentFactory | undefined
-): {
-    effectiveProxy: ResolvedProxy | undefined;
-    offMode: boolean;
-    proxyFactory: ReturnType<typeof createProxyAgentFactory> | undefined;
-} {
-    const overriding = overrideProxy !== undefined;
-    const effectiveProxy = overriding
-        ? typeof overrideProxy === 'object'
-            ? overrideProxy
-            : undefined
-        : (manualProxy ?? manualProxyResolver?.() ?? undefined);
-    const offMode = overriding
-        ? overrideProxy === 'off'
-        : !effectiveProxy && proxyModeProvider?.() === 'off';
-    const proxyFactory = effectiveProxy
-        ? createProxyAgentFactory(
-              effectiveProxy,
-              timeout,
-              agentFactory?.trustedInsecureTlsHosts
-          )
-        : undefined;
-    return { effectiveProxy, offMode, proxyFactory };
-}
-
 /**
  * Build the axios config for one hop: pick the addresses to pin to, then decide
  * the agent and proxy handling.

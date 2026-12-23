@@ -12,6 +12,7 @@ import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import type {
     ProxyConfig,
     ProxyMode,
+    RequestProxyMode,
     ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 
@@ -111,8 +112,9 @@ function parseStored(raw: string): StoredProxyConfig {
  * Read and cache the stored configuration, recording any parse failure instead
  * of throwing it. A corrupt `proxy.json` must neither brick startup nor block
  * the save that would repair it (issue #153): callers that resolve a proxy see
- * `null` (the pre-#153 default, never a silent switch to direct), and the
- * Proxy section surfaces `error` so the user can see it and save over the file.
+ * `null` while {@link readProxyMode} reports `blocked`, so nothing connects
+ * around the chosen proxy, and the Proxy section surfaces `error` so the user
+ * can see it and save over the file.
  */
 function readStoredEntry(): {
     value: StoredProxyConfig | null;
@@ -222,10 +224,14 @@ export function proxyPasswordIsSet(): boolean {
  * The stored proxy mode, for callers that must tell `off` from `system` without
  * resolving a manual proxy (the request layer forces direct in `off`, issue
  * #153, point 6). Defaults to `system` when nothing is stored, so existing
- * installs keep following the OS/environment proxy.
+ * installs keep following the OS/environment proxy. A file that exists but
+ * cannot be read is `blocked`: the user may have chosen a manual proxy, so
+ * falling back to `system` could silently connect directly.
  */
-export function readProxyMode(): ProxyMode {
-    return readStored()?.mode ?? 'system';
+export function readProxyMode(): RequestProxyMode {
+    const { value, error } = readStoredEntry();
+    if (error) return 'blocked';
+    return value?.mode ?? 'system';
 }
 
 /**

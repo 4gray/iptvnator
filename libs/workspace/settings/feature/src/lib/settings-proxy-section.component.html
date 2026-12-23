@@ -1,17 +1,17 @@
 <section class="settings-group" id="proxy" [formGroup]="form">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.NAV_PROXY' | translate }}</h2>
+        <h1>{{ 'SETTINGS.NAV_PROXY' | translate }}</h1>
         <p>{{ 'SETTINGS.PROXY_SUBTITLE' | translate }}</p>
     </header>
 
     @if (storedError()) {
         <div
-            class="settings-card proxy-config-error"
+            class="settings-callout settings-callout--warn"
             role="alert"
             data-test-id="proxy-config-error"
         >
-            <mat-icon aria-hidden="true">error_outline</mat-icon>
-            <p>{{ 'SETTINGS.PROXY_CONFIG_ERROR' | translate }}</p>
+            <mat-icon>warning</mat-icon>
+            <div>{{ 'SETTINGS.PROXY_CONFIG_ERROR' | translate }}</div>
         </div>
     }
 
@@ -19,135 +19,184 @@
         <div class="settings-card">
             <div class="setting-item" data-setting-id="proxy-mode">
                 <div class="setting-item__meta">
-                    <div class="setting-item__title" id="proxy-mode-label">
+                    <div class="setting-item__title">
                         {{ 'SETTINGS.PROXY_MODE' | translate }}
                     </div>
-                    <p id="proxy-mode-description">
-                        {{ 'SETTINGS.PROXY_MODE_DESCRIPTION' | translate }}
-                    </p>
+                    <p>{{ 'SETTINGS.PROXY_MODE_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
-                    <mat-radio-group
-                        formControlName="mode"
-                        aria-labelledby="proxy-mode-label"
-                        data-test-id="proxy-mode"
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #modeField="appField"
+                        [label]="'SETTINGS.PROXY_MODE' | translate"
                     >
-                        <mat-radio-button value="off">
-                            {{ 'SETTINGS.PROXY_MODE_OFF' | translate }}
-                        </mat-radio-button>
-                        <mat-radio-button value="system">
-                            {{ 'SETTINGS.PROXY_MODE_SYSTEM' | translate }}
-                        </mat-radio-button>
-                        <mat-radio-button value="manual">
-                            {{ 'SETTINGS.PROXY_MODE_MANUAL' | translate }}
-                        </mat-radio-button>
-                    </mat-radio-group>
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="mode"
+                                [aria-labelledby]="modeField.labelId"
+                                data-test-id="proxy-mode"
+                            >
+                                <mat-option value="off">
+                                    {{ 'SETTINGS.PROXY_MODE_OFF' | translate }}
+                                </mat-option>
+                                <mat-option value="system">
+                                    {{
+                                        'SETTINGS.PROXY_MODE_SYSTEM' | translate
+                                    }}
+                                </mat-option>
+                                <mat-option value="manual">
+                                    {{
+                                        'SETTINGS.PROXY_MODE_MANUAL' | translate
+                                    }}
+                                </mat-option>
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
                 </div>
             </div>
+
+            @if (isManual()) {
+                <div class="setting-item" data-setting-id="proxy-url">
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PROXY_URL' | translate }}
+                        </div>
+                        <p>{{ 'SETTINGS.PROXY_URL_HINT' | translate }}</p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            class="settings-text-field"
+                            [label]="'SETTINGS.PROXY_URL' | translate"
+                            [error]="
+                                (form.controls.url.hasError('required')
+                                    ? 'SETTINGS.PROXY_URL_REQUIRED'
+                                    : 'SETTINGS.PROXY_URL_INVALID'
+                                ) | translate
+                            "
+                            errorTestId="proxy-url-error"
+                        >
+                            <input
+                                appFieldControl
+                                formControlName="url"
+                                placeholder="socks5://127.0.0.1:1080"
+                                data-test-id="proxy-url"
+                            />
+                        </app-field>
+                    </div>
+                </div>
+
+                <div class="setting-item" data-setting-id="proxy-username">
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PROXY_USERNAME' | translate }}
+                        </div>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            class="settings-text-field"
+                            [label]="'SETTINGS.PROXY_USERNAME' | translate"
+                        >
+                            <input
+                                appFieldControl
+                                formControlName="username"
+                                autocomplete="off"
+                                data-test-id="proxy-username"
+                            />
+                        </app-field>
+                    </div>
+                </div>
+
+                <div class="setting-item" data-setting-id="proxy-password">
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PROXY_PASSWORD' | translate }}
+                        </div>
+                        <p>{{ 'SETTINGS.PROXY_PASSWORD_HINT' | translate }}</p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            class="settings-text-field"
+                            [label]="'SETTINGS.PROXY_PASSWORD' | translate"
+                        >
+                            <input
+                                appFieldControl
+                                type="password"
+                                formControlName="password"
+                                autocomplete="off"
+                                [placeholder]="
+                                    passwordSet()
+                                        ? ('SETTINGS.PROXY_PASSWORD_STORED'
+                                          | translate)
+                                        : ''
+                                "
+                                data-test-id="proxy-password"
+                            />
+                        </app-field>
+                    </div>
+                </div>
+
+                @if (socksAuthWarning()) {
+                    <div
+                        class="settings-callout settings-callout--info proxy-note"
+                        data-test-id="proxy-socks-note"
+                    >
+                        <mat-icon>info</mat-icon>
+                        <div>
+                            {{ 'SETTINGS.PROXY_SOCKS_AUTH_NOTE' | translate }}
+                        </div>
+                    </div>
+                }
+
+                <div class="setting-item" data-setting-id="proxy-bypass">
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PROXY_BYPASS' | translate }}
+                        </div>
+                        <p>{{ 'SETTINGS.PROXY_BYPASS_HINT' | translate }}</p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            class="settings-text-field"
+                            [label]="'SETTINGS.PROXY_BYPASS' | translate"
+                        >
+                            <textarea
+                                appFieldControl
+                                rows="2"
+                                formControlName="bypass"
+                                placeholder="localhost, *.lan"
+                                data-test-id="proxy-bypass"
+                            ></textarea>
+                        </app-field>
+                    </div>
+                </div>
+            }
         </div>
     </section>
 
-    @if (isManual()) {
-        <section class="settings-section">
-            <div class="settings-card">
-                <mat-form-field>
-                    <mat-label>{{ 'SETTINGS.PROXY_URL' | translate }}</mat-label>
-                    <input
-                        matInput
-                        formControlName="url"
-                        placeholder="socks5://127.0.0.1:1080"
-                        data-test-id="proxy-url"
-                    />
-                    <mat-hint>{{ 'SETTINGS.PROXY_URL_HINT' | translate }}</mat-hint>
-                    @if (form.controls.url.hasError('required')) {
-                        <mat-error>
-                            {{ 'SETTINGS.PROXY_URL_REQUIRED' | translate }}
-                        </mat-error>
-                    } @else if (form.controls.url.hasError('pattern')) {
-                        <mat-error>
-                            {{ 'SETTINGS.PROXY_URL_INVALID' | translate }}
-                        </mat-error>
-                    }
-                </mat-form-field>
-
-                <mat-form-field>
-                    <mat-label>
-                        {{ 'SETTINGS.PROXY_USERNAME' | translate }}
-                    </mat-label>
-                    <input
-                        matInput
-                        formControlName="username"
-                        autocomplete="off"
-                        data-test-id="proxy-username"
-                    />
-                </mat-form-field>
-
-                <mat-form-field>
-                    <mat-label>
-                        {{ 'SETTINGS.PROXY_PASSWORD' | translate }}
-                    </mat-label>
-                    <input
-                        matInput
-                        type="password"
-                        formControlName="password"
-                        autocomplete="off"
-                        [placeholder]="
-                            passwordSet()
-                                ? ('SETTINGS.PROXY_PASSWORD_STORED' | translate)
-                                : ''
-                        "
-                        data-test-id="proxy-password"
-                    />
-                    <mat-hint>
-                        {{ 'SETTINGS.PROXY_PASSWORD_HINT' | translate }}
-                    </mat-hint>
-                </mat-form-field>
-
-                @if (socksAuthWarning()) {
-                    <p class="proxy-socks-note" data-test-id="proxy-socks-note">
-                        <mat-icon>info</mat-icon>
-                        {{ 'SETTINGS.PROXY_SOCKS_AUTH_NOTE' | translate }}
-                    </p>
-                }
-
-                <mat-form-field>
-                    <mat-label>
-                        {{ 'SETTINGS.PROXY_BYPASS' | translate }}
-                    </mat-label>
-                    <textarea
-                        matInput
-                        rows="3"
-                        formControlName="bypass"
-                        placeholder="localhost, *.lan"
-                        data-test-id="proxy-bypass"
-                    ></textarea>
-                    <mat-hint>
-                        {{ 'SETTINGS.PROXY_BYPASS_HINT' | translate }}
-                    </mat-hint>
-                </mat-form-field>
-            </div>
-        </section>
-    }
-
     <section class="settings-section">
-        <div class="settings-actions">
+        <div class="proxy-actions">
             <button
-                mat-stroked-button
+                mat-flat-button
                 type="button"
                 (click)="test()"
                 [disabled]="facade.busy() || form.invalid"
                 data-test-id="proxy-test"
             >
                 @if (facade.busy()) {
-                    <mat-progress-spinner diameter="18" mode="indeterminate" />
+                    <mat-spinner diameter="16" />
                 } @else {
-                    <mat-icon>wifi_tethering</mat-icon>
+                    <mat-icon>network_check</mat-icon>
                 }
                 {{ 'SETTINGS.PROXY_TEST' | translate }}
             </button>
             <button
                 mat-flat-button
-                color="primary"
+                class="settings-primary-button"
                 type="button"
                 (click)="save()"
                 [disabled]="facade.busy() || form.invalid"
@@ -157,26 +206,41 @@
             </button>
         </div>
 
-        @if (facade.testResult(); as result) {
-            <p class="proxy-test-result" data-test-id="proxy-test-result">
-                @if (result.ok) {
-                    <mat-icon class="proxy-test-result__ok">check_circle</mat-icon>
-                    {{ 'SETTINGS.PROXY_TEST_OK' | translate }}
-                    ({{ result.status }})
-                } @else {
-                    <mat-icon class="proxy-test-result__error">error</mat-icon>
-                    {{ 'SETTINGS.PROXY_TEST_FAILED' | translate }}
-                    {{ result.error }}
-                }
-            </p>
-        }
+        <div aria-live="polite">
+            @if (facade.testResult(); as result) {
+                <p
+                    class="proxy-result"
+                    [class.proxy-result--error]="!result.ok"
+                    data-test-id="proxy-test-result"
+                >
+                    @if (result.ok) {
+                        <mat-icon>check_circle</mat-icon>
+                        <span>
+                            {{ 'SETTINGS.PROXY_TEST_OK' | translate }}
+                            ({{ result.status }})
+                        </span>
+                    } @else {
+                        <mat-icon>error</mat-icon>
+                        <span>
+                            {{ 'SETTINGS.PROXY_TEST_FAILED' | translate }}
+                            {{ result.error }}
+                        </span>
+                    }
+                </p>
+            }
 
-        @if (facade.error(); as error) {
-            <p class="proxy-test-result" data-test-id="proxy-save-error">
-                <mat-icon class="proxy-test-result__error">error</mat-icon>
-                {{ 'SETTINGS.PROXY_SAVE_FAILED' | translate }}
-                {{ error }}
-            </p>
-        }
+            @if (facade.error(); as error) {
+                <p
+                    class="proxy-result proxy-result--error"
+                    data-test-id="proxy-save-error"
+                >
+                    <mat-icon>error</mat-icon>
+                    <span>
+                        {{ 'SETTINGS.PROXY_SAVE_FAILED' | translate }}
+                        {{ error }}
+                    </span>
+                </p>
+            }
+        </div>
     </section>
 </section>

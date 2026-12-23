@@ -1,6 +1,14 @@
-import { app, session } from 'electron';
-import type { ProxyConfig } from '@iptvnator/shared/interfaces';
-import { readProxyConfig, readResolvedProxy } from './proxy-config';
+import { app, session, type BrowserWindow } from 'electron';
+import {
+    APP_MENU_ACTION,
+    type ElectronBridgeAppMenuAction,
+    type ProxyConfig,
+} from '@iptvnator/shared/interfaces';
+import {
+    readProxyConfig,
+    readProxyConfigError,
+    readResolvedProxy,
+} from './proxy-config';
 
 /**
  * Applies the manual proxy to the renderer (issue #153): the HTML5 player,
@@ -9,6 +17,13 @@ import { readProxyConfig, readResolvedProxy } from './proxy-config';
  * factory; this module only drives the renderer session and answers its proxy
  * authentication.
  */
+
+/**
+ * Where the renderer is sent while `proxy.json` cannot be read: the discard
+ * port on loopback, so every remote request fails instead of leaving directly.
+ * Chromium never proxies loopback and `file:` URLs, so the app itself loads.
+ */
+const BLOCKED_PROXY_RULES = 'http://127.0.0.1:9';
 
 /** Translate the stored configuration into an Electron session proxy config. */
 function toSessionProxyConfig(
@@ -48,7 +63,25 @@ function toSessionProxyConfig(
 export async function applyProxyToSession(
     sess: Electron.Session = session.defaultSession
 ): Promise<void> {
-    await sess.setProxy(toSessionProxyConfig(readProxyConfig()));
+    await sess.setProxy(
+        readProxyConfigError()
+            ? { proxyRules: BLOCKED_PROXY_RULES }
+            : toSessionProxyConfig(readProxyConfig())
+    );
+}
+
+/**
+ * Tell the user after each window load that requests are blocked by an
+ * unreadable `proxy.json`. This reuses the menu channel because its preload
+ * listener already holds an action until Angular subscribes, so a healthy
+ * start costs no extra call.
+ */
+export function announceUnreadableProxy(window: BrowserWindow): void {
+    window.webContents.on('did-finish-load', () => {
+        if (window.isDestroyed() || !readProxyConfigError()) return;
+        const action: ElectronBridgeAppMenuAction = 'proxy-unreadable';
+        window.webContents.send(APP_MENU_ACTION, action);
+    });
 }
 
 let loginRegistered = false;

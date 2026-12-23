@@ -1,6 +1,8 @@
 import type { AxiosRequestConfig } from 'axios';
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
+import { observeAgentSocketConnections } from '@iptvnator/shared/host-health';
+import { getProxyForUrl } from 'proxy-from-env';
 
 /**
  * Give a forced-direct hop its own native agent when it has none, so the
@@ -33,8 +35,6 @@ export function forceNativeDirectAgent(
         : { ...config, httpAgent: new HttpAgent() };
 }
 
-import { getProxyForUrl } from 'proxy-from-env';
-
 /**
  * Whether axios would route `url` through an environment proxy. The very
  * resolution axios' http adapter performs (`proxy-from-env`, the same pinned
@@ -42,6 +42,43 @@ import { getProxyForUrl } from 'proxy-from-env';
  * lowercase-then-uppercase fallback, and `no_proxy` exemptions honoured — a
  * LAN portal listed there connects directly and keeps its observer.
  */
-export function environmentProxiesUrl(url: URL): boolean {
+function environmentProxiesUrl(url: URL): boolean {
     return getProxyForUrl(url.href) !== '';
+}
+
+/** Report the hop's own connection, unless an environment proxy carries it. */
+export function observeHopConnections(
+    config: AxiosRequestConfig,
+    url: URL,
+    onConnect: (() => void) | undefined
+): AxiosRequestConfig {
+    if (!onConnect) {
+        return config;
+    }
+    // Unpinned requests keep axios' environment proxy support. Through a
+    // proxy the observed socket connects to the proxy, not the portal, and a
+    // proxy that accepts TCP but cannot reach the portal would then pass as
+    // the portal answering. No observer there: such requests keep reporting
+    // their timeouts as host-level, exactly as before the hook existed.
+    if (config.proxy !== false && environmentProxiesUrl(url)) {
+        return config;
+    }
+
+    if (url.protocol === 'https:') {
+        return {
+            ...config,
+            httpsAgent: observeAgentSocketConnections(
+                config.httpsAgent ?? new HttpsAgent(),
+                onConnect
+            ),
+        };
+    }
+
+    return {
+        ...config,
+        httpAgent: observeAgentSocketConnections(
+            config.httpAgent ?? new HttpAgent(),
+            onConnect
+        ),
+    };
 }

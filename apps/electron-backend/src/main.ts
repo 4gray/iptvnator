@@ -20,9 +20,10 @@ import { applyElectronNetworkDefaults } from './app/util/network-defaults';
 import {
     setManualProxyResolver,
     setProxyModeProvider,
-} from './app/util/validated-axios';
+} from './app/util/validated-proxy';
 import { readProxyMode, readResolvedProxy } from './app/services/proxy-config';
 import {
+    announceUnreadableProxy,
     applyProxyToSession,
     registerProxyLogin,
 } from './app/services/proxy-session.service';
@@ -189,6 +190,7 @@ export default class Main {
             App.onMainWindowCreated(listener)
         );
         App.onMainWindowCreated(installApplicationMenu);
+        App.onMainWindowCreated(announceUnreadableProxy);
         registerStaticHeaderShims();
         // Before the renderer loads, so cached artwork never races a 404.
         handleDownloadArtworkProtocol();

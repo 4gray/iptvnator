@@ -183,8 +183,8 @@ describe('proxy-config store', () => {
         expect(() => readProxyConfig()).not.toThrow();
         expect(readProxyConfig()).toBeNull();
         expect(readResolvedProxy()).toBeNull();
-        // Mode defaults to 'system' (follow the OS), not a silent 'off'/direct.
-        expect(readProxyMode()).toBe('system');
+        // The user may have chosen a manual proxy, so nothing may go around it.
+        expect(readProxyMode()).toBe('blocked');
         expect(readProxyConfigError()).toBe('PROXY.INCOMPATIBLE');
     });
 
@@ -205,5 +205,11 @@ describe('proxy-config store', () => {
         expect(() => writeProxyConfig({ mode: 'off' })).not.toThrow();
         expect(readProxyConfig()?.mode).toBe('off');
         expect(readProxyConfigError()).toBeNull();
+        expect(readProxyMode()).toBe('off');
+    });
+
+    it('does not block requests when no proxy.json exists', () => {
+        expect(readProxyConfigError()).toBeNull();
+        expect(readProxyMode()).toBe('system');
     });
 });

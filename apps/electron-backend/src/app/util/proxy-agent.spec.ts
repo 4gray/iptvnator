@@ -135,7 +135,7 @@ describe('createProxyAgentFactory target TLS trust (#2579 MF3 / #153 point 3)', 
             connect: (req: unknown, opts: unknown) => Promise<unknown>;
         };
         await agent.connect({}, { secureEndpoint: true });
-        return spy.mock.calls[0][1] as Record<string, unknown>;
+        return spy.mock.calls[0][1] as unknown as Record<string, unknown>;
     }
 
     it('keeps certificate validation on for an untrusted host', async () => {

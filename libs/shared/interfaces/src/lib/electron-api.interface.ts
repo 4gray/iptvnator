@@ -12,7 +12,11 @@ import type {
     HostedDeviceCommand,
     HostedDeviceResults,
 } from './hosted-server.interface';
-export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
+export type ElectronBridgeAppMenuAction =
+    | 'settings'
+    | 'check-for-updates'
+    // Not a menu item: sent after a load while `proxy.json` cannot be read.
+    | 'proxy-unreadable';
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';

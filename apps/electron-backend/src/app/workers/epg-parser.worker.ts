@@ -1,10 +1,11 @@
 import { epgLogger } from '../util/epg-logger';
+import { setProxyModeProvider } from '../util/validated-proxy';
 import type BetterSqlite3 from 'better-sqlite3';
 import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
-    ProxyMode,
+    RequestProxyMode,
     ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
@@ -16,7 +17,6 @@ import {
 } from './epg-database';
 import { openEpgSourceStream } from './epg-source-stream';
 import { applyElectronNetworkDefaults } from '../util/network-defaults';
-import { setProxyModeProvider } from '../util/validated-axios';
 import { StreamingEpgParser } from './epg-streaming-parser';
 import {
     EPG_CANCEL_SIGNAL_STATES,
@@ -101,7 +101,8 @@ applyElectronNetworkDefaults();
 // mode with no manual proxy would fall through to the environment proxy here
 // instead of being forced direct (issue #153, point 6).
 setProxyModeProvider(
-    () => (workerData as { proxyMode?: ProxyMode })?.proxyMode ?? 'system'
+    () =>
+        (workerData as { proxyMode?: RequestProxyMode })?.proxyMode ?? 'system'
 );
 
 const loggerLabel = '[EPG Worker]';

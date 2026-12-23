@@ -10,7 +10,7 @@ import type {
     Playlist,
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
-    ProxyMode,
+    RequestProxyMode,
     ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import type {
@@ -22,10 +22,8 @@ import {
     getHostnameFromErrorUrl,
     isInvalidTlsCertificateError,
 } from '../util/security-errors';
-import {
-    requestWithValidatedRedirects,
-    setProxyModeProvider,
-} from '../util/validated-axios';
+import { requestWithValidatedRedirects } from '../util/validated-axios';
+import { setProxyModeProvider } from '../util/validated-proxy';
 import { applyElectronNetworkDefaults } from '../util/network-defaults';
 import { PLAYLIST_FETCH_TIMEOUT_MS } from '../events/playlist-source';
 import {
@@ -48,7 +46,8 @@ applyElectronNetworkDefaults();
 // environment proxy here (issue #153, point 6): with no manual proxy and an
 // `off` mode, the request layer forces a direct connection.
 setProxyModeProvider(
-    () => (workerData as { proxyMode?: ProxyMode })?.proxyMode ?? 'system'
+    () =>
+        (workerData as { proxyMode?: RequestProxyMode })?.proxyMode ?? 'system'
 );
 
 const activeRefreshes = new Map<string, ActiveRefreshState>();

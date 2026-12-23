@@ -8,18 +8,17 @@ import {
     signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import {
-    FormBuilder,
-    ReactiveFormsModule,
-    Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatRadioModule } from '@angular/material/radio';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import type { ProxyConfig, ProxyMode } from '@iptvnator/shared/interfaces';
 import { SettingsProxyFacade } from './settings-proxy.facade';
@@ -36,16 +35,55 @@ const SOCKS_URL_PATTERN = /^socks(5h?)?:\/\//i;
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
+        FieldControlDirective,
         ReactiveFormsModule,
         MatButtonModule,
         MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
         MatProgressSpinnerModule,
-        MatRadioModule,
+        MatSelectModule,
         TranslateModule,
     ],
-    styles: [':host { display: contents; }'],
+    styles: [
+        `
+            :host {
+                display: contents;
+            }
+
+            .proxy-note {
+                margin: 0 16px 16px;
+            }
+
+            .proxy-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                justify-content: flex-end;
+            }
+
+            .proxy-result {
+                align-items: flex-start;
+                display: flex;
+                font-size: var(--app-text-sm);
+                gap: 6px;
+                margin: 12px 0 0;
+                overflow-wrap: anywhere;
+
+                mat-icon {
+                    color: var(--app-selection-color);
+                    flex-shrink: 0;
+                    font-size: 18px;
+                    height: 18px;
+                    width: 18px;
+                }
+            }
+
+            .proxy-result--error mat-icon {
+                color: var(--mat-sys-error);
+            }
+        `,
+    ],
 })
 export class SettingsProxySectionComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
