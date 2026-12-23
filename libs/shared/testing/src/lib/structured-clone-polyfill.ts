@@ -10,19 +10,9 @@
  * Loaded through `setupFiles` by both Jest presets, as a TypeScript file: a
  * `.cjs` setup file there made Angular component specs lose their templates.
  */
-function clone(value: unknown, seen: Map<object, unknown>): unknown {
-    if (typeof value === 'function' || typeof value === 'symbol') {
-        throw new DOMException(
-            `${String(value)} could not be cloned.`,
-            'DataCloneError'
-        );
-    }
-    if (value === null || typeof value !== 'object') {
-        return value;
-    }
-    if (seen.has(value)) {
-        return seen.get(value);
-    }
+
+/** Clones the value types that hold no nested clonable values. */
+function cloneLeaf(value: object): unknown {
     if (value instanceof Date) {
         return new Date(value.getTime());
     }
@@ -44,6 +34,28 @@ function clone(value: unknown, seen: Map<object, unknown>): unknown {
     }
     if (typeof Blob !== 'undefined' && value instanceof Blob) {
         return value;
+    }
+    return undefined;
+}
+
+function clone(value: unknown, seen: Map<object, unknown>): unknown {
+    if (typeof value === 'function' || typeof value === 'symbol') {
+        throw new DOMException(
+            `${String(value)} could not be cloned.`,
+            'DataCloneError'
+        );
+    }
+    if (value === null || typeof value !== 'object') {
+        return value;
+    }
+    if (seen.has(value)) {
+        return seen.get(value);
+    }
+    const leaf = cloneLeaf(value);
+    if (leaf !== undefined) {
+        // Recorded like containers: two references to one Date stay one Date.
+        seen.set(value, leaf);
+        return leaf;
     }
     if (value instanceof Map) {
         const result = new Map<unknown, unknown>();
