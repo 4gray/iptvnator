@@ -4,8 +4,8 @@ import { CouchZones } from './couch-zones';
 describe('CouchZones', () => {
     let zones: CouchZones;
 
-    const element = (selector: string) =>
-        document.querySelector<HTMLElement>(selector) as HTMLElement;
+    const element = <T extends HTMLElement = HTMLElement>(selector: string) =>
+        document.querySelector<T>(selector) as T;
     const next = () => zones.selectNext(zones.zoneOf(document.activeElement));
     const walk = (steps: number) =>
         Array.from({ length: steps }, () => {
@@ -98,6 +98,14 @@ describe('CouchZones', () => {
         element('#latest-watch').remove();
         element('#playing').focus();
         expect(walk(2)).toEqual(['picture', 'latest']);
+    });
+
+    it('falls back to an earlier programme when the latest cannot take the focus', () => {
+        // A short block hides its button: the browser cannot focus it.
+        element<HTMLButtonElement>('#latest-watch').disabled = true;
+        element('#playing').focus();
+
+        expect(walk(2)).toEqual(['picture', 'old-watch']);
     });
 
     it('returns to the channel left when none of the rows shown plays', () => {

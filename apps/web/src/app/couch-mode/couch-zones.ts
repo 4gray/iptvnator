@@ -75,17 +75,21 @@ export class CouchZones {
             this.selection.selectSectionIcon();
             return this.zoneOf(this.doc.activeElement) === 'rail';
         }
-        const item = this.target(zone);
-        if (!item) return false;
-        item.focus();
-        item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-        return this.doc.activeElement === item;
+        // A programme whose button is not shown (a short block hides it) cannot
+        // take the focus: the next candidate does.
+        const candidates =
+            zone === 'archive' ? this.archiveTargets() : [this.target(zone)];
+        for (const item of candidates) {
+            if (!item) continue;
+            item.focus();
+            item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+            if (this.doc.activeElement === item) return true;
+        }
+        return false;
     }
 
     /** What is in use there, else what was left there, else a sensible start. */
-    private target(
-        zone: 'categories' | 'list' | 'archive'
-    ): HTMLElement | null {
+    private target(zone: 'categories' | 'list'): HTMLElement | null {
         const remembered = () => this.left.get(zone)?.find(this.doc) ?? null;
         switch (zone) {
             case 'categories':
@@ -106,22 +110,28 @@ export class CouchZones {
                     this.find(within(CHANNEL_LISTS, CHANNEL)) ??
                     this.find('app-grid-list mat-card, [class*="episode"]')
                 );
-            case 'archive':
-                // The programme replayed, else the latest one that can be.
-                return (
-                    this.control(
-                        this.find(
-                            '.epg-timeline__block.is-playing, app-epg-list-view-row.playing'
-                        ),
-                        'button'
-                    ) ??
-                    remembered() ??
-                    this.control(
-                        this.latestReplayable(),
-                        '.epg-timeline__watch, button.watch'
-                    )
-                );
         }
+    }
+
+    /**
+     * The programme replayed, else the one left, else the replayable ones from
+     * the latest back.
+     */
+    private archiveTargets(): (HTMLElement | null)[] {
+        return [
+            this.control(
+                this.find(
+                    '.epg-timeline__block.is-playing, app-epg-list-view-row.playing'
+                ),
+                'button'
+            ),
+            this.left.get('archive')?.find(this.doc) ?? null,
+            ...this.replayable()
+                .reverse()
+                .map((row) =>
+                    this.control(row, '.epg-timeline__watch, button.watch')
+                ),
+        ];
     }
 
     /**
@@ -137,17 +147,13 @@ export class CouchZones {
         return block.querySelector<HTMLElement>(selector) ?? block;
     }
 
-    /** Programmes are in time order, so the last one is the most recent. */
-    private latestReplayable(): HTMLElement | null {
+    /** The programmes that can be replayed, in time order: the last is the most recent. */
+    private replayable(): HTMLElement[] {
         const rows = this.doc.querySelectorAll<HTMLElement>(
             '.epg-timeline__block.is-past, app-epg-list-view-row[data-when="past"]'
         );
-        return (
-            Array.from(rows)
-                .filter((row) =>
-                    row.querySelector('.epg-timeline__watch, button.watch')
-                )
-                .pop() ?? null
+        return Array.from(rows).filter((row) =>
+            row.querySelector('.epg-timeline__watch, button.watch')
         );
     }
 
