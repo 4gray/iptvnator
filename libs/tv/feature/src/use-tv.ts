@@ -173,8 +173,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     ) {
         if (!ready || item.sourceId !== data.activeId || signal?.aborted)
             return false;
-        const originAtStart =
-            typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
+        const originAtStart = playerOrigin.at(origin);
         cancelPlayback();
         failedResolution.current = undefined;
         if (!forceRestart && playing?.id === item.id && item.kind === 'live') {
@@ -195,7 +194,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         try {
             const resolved = await provider.current!.resolve(item, job.signal);
             if (!lane.owns(job)) return false;
-            if (resolved.media?.id === item.id) item = resolved.media;
+            item = resolved.media ?? item;
             playerOrigin.remember(originAtStart);
             setPlaying(item);
             if (item.kind === 'live') {
