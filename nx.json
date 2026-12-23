@@ -118,7 +118,11 @@
                         "ui-epg",
                         "ui-motion",
                         "ui-playback",
-                        "ui-state"
+                        "ui-state",
+                        "workspace-profiles-ui",
+                        "workspace-profiles-util",
+                        "workspace-release-notes-ui",
+                        "workspace-settings-feature"
                     ]
                 },
                 "cache": true,

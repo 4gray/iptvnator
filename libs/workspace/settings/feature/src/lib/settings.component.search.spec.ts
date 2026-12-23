@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import type { Mock } from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import {
@@ -38,20 +39,20 @@ describe('SettingsComponent search', () => {
     let component: SettingsComponent;
     let settingsSearch: SettingsSearchService;
     let settingsCtx: SettingsContextService;
-    let scrollIntoView: jest.Mock;
+    let scrollIntoView: Mock;
     const originalElectron = window.electron;
     const originalScrollIntoView = Element.prototype.scrollIntoView;
 
     const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const query = (selector: string) => element().querySelector(selector);
 
-    beforeEach(waitForAsync(() => {
-        configureSettingsComponentTestBed(createEpgBridgeStub());
-    }));
+    beforeEach(async () => {
+        await configureSettingsComponentTestBed(createEpgBridgeStub());
+    });
 
     beforeEach(async () => {
         window.electron = createElectronStub();
-        scrollIntoView = jest.fn();
+        scrollIntoView = vi.fn();
         Element.prototype.scrollIntoView = scrollIntoView;
 
         fixture = TestBed.createComponent(SettingsComponent);
@@ -59,7 +60,7 @@ describe('SettingsComponent search', () => {
         settingsSearch = TestBed.inject(SettingsSearchService);
         settingsCtx = TestBed.inject(SettingsContextService);
         stubSettingsSideEffects(component);
-        const loadSettings = jest.spyOn(component.form, 'loadSettings');
+        const loadSettings = vi.spyOn(component.form, 'loadSettings');
         fixture.detectChanges();
         await loadSettings.mock.results[0].value;
         await fixture.whenStable();
@@ -67,7 +68,7 @@ describe('SettingsComponent search', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         window.electron = originalElectron;
         Element.prototype.scrollIntoView = originalScrollIntoView;
     });
@@ -96,8 +97,8 @@ describe('SettingsComponent search', () => {
     });
 
     it('follows Embedded MPV support only while the page is open', () => {
-        const stopFollowing = jest.fn();
-        const follow = jest
+        const stopFollowing = vi.fn();
+        const follow = vi
             .spyOn(settingsSearch, 'followEmbeddedMpvSupport')
             .mockReturnValue(stopFollowing);
 
@@ -132,7 +133,7 @@ describe('SettingsComponent search', () => {
     });
 
     it('reveals the chosen result through the settings search service', () => {
-        const reveal = jest.spyOn(settingsSearch, 'reveal');
+        const reveal = vi.spyOn(settingsSearch, 'reveal');
         setSettingsSearchQuery('theme');
         fixture.detectChanges();
 
@@ -149,7 +150,7 @@ describe('SettingsComponent search', () => {
     });
 
     it('scrolls to, focuses and briefly highlights a revealed row', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         setSettingsSection('appearance');
         fixture.detectChanges();
@@ -163,7 +164,7 @@ describe('SettingsComponent search', () => {
         expect(document.activeElement).toBe(row);
         expect(settingsSearch.pendingReveal()).toBeNull();
 
-        jest.runOnlyPendingTimers();
+        vi.runOnlyPendingTimers();
         expect(row.classList).not.toContain(SETTINGS_REVEALED_CLASS);
     });
 

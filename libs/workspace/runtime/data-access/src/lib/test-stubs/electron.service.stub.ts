@@ -1,8 +1,10 @@
+import { mockFn } from './mock-fn';
+
 export class ElectronServiceStub {
     ipcRenderer = {
-        send: jest.fn(),
-        on: jest.fn(),
-        removeAllListeners: jest.fn(),
+        send: mockFn(),
+        on: mockFn(),
+        removeAllListeners: mockFn(),
     };
     remote = {
         process: {
@@ -10,7 +12,7 @@ export class ElectronServiceStub {
             argv: [0, 1],
         },
         app: {
-            getVersion: jest.fn(() => '1.0.0'),
+            getVersion: mockFn(() => '1.0.0'),
         },
     };
 

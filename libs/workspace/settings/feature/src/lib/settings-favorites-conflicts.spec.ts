@@ -49,7 +49,7 @@ describe('identifiable per-item favorite conflicts', () => {
                 pending: [],
             },
         }));
-        const resolve = jest.fn(async () => undefined);
+        const resolve = vi.fn(async () => undefined);
         const runtime = {
             enabled: signal(true),
             busy: signal(false),

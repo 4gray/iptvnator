@@ -37,8 +37,8 @@ describe('SettingsLabsSectionComponent', () => {
         const on = signal(enabled);
         const facade = {
             busy: signal(false),
-            isEnabled: jest.fn(() => on()),
-            setEnabled: jest.fn(async (_id: string, value: boolean) => {
+            isEnabled: vi.fn(() => on()),
+            setEnabled: vi.fn(async (_id: string, value: boolean) => {
                 if (saved) on.set(value);
                 return saved;
             }),
