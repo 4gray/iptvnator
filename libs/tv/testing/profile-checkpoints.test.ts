@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import {
     NativePlayer,
+    ProfileCheckpointError,
     ProfileRuntime,
     type UserDataRepository,
 } from '@iptvnator/tv/data-access';
@@ -58,6 +59,12 @@ function checkpointRuntime(repo: UserDataRepository) {
     };
 }
 
+function isCheckpointError(error: unknown): boolean {
+    assert.ok(error instanceof ProfileCheckpointError);
+    assert.match(error.message, /progress could not be saved/i);
+    return true;
+}
+
 const checkpoint = {
     item: { ...liveItem, kind: 'movie' as const },
     seconds: 35,
@@ -74,7 +81,7 @@ test('failed final Default checkpoint blocks activation and can be explicitly re
     db.failRequest = (operation) => operation === 'put';
     await assert.rejects(
         playback.runtime.activate(bId, '', signal()),
-        /progress could not be saved/i
+        isCheckpointError
     );
     assert.equal(repo.owner, owner);
     assert.equal(playback.retired, 0);
@@ -110,15 +117,12 @@ test('named final and earlier failed checkpoints stay retryable after stop, even
     };
     db.failRequest = (operation) => operation === 'put';
     await assert.rejects(current.save(previous));
-    await assert.rejects(
-        playback.runtime.returnToDefault(),
-        /progress could not be saved/i
-    );
+    await assert.rejects(playback.runtime.returnToDefault(), isCheckpointError);
     assert.equal(repo.owner, owner);
     assert.equal(playback.retired, 1);
     await assert.rejects(
         playback.runtime.activate(bId, '', signal()),
-        /progress could not be saved/i
+        isCheckpointError
     );
     assert.equal(repo.activeProfile?.id, aId);
     assert.equal(current.owns(), true);
@@ -223,7 +227,7 @@ test('actual native player final-save notice retries the original named checkpoi
         db.failRequest = (operation) => operation === 'put';
         await assert.rejects(
             runtime.activate(bId, '', signal()),
-            /progress could not be saved/i
+            isCheckpointError
         );
         assert.ok(retry);
         assert.equal(repo.owner, owner);
