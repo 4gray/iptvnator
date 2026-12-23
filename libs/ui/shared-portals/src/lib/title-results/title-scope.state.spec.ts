@@ -69,7 +69,10 @@ describe('createTitleScopeState', () => {
         subject.set('a');
         TestBed.configureTestingModule({
             providers: [
-                { provide: Router, useValue: { navigate } },
+                {
+                    provide: Router,
+                    useValue: { navigate, url: '/workspace/person/7' },
+                },
                 {
                     provide: CatalogTitleMatchService,
                     useValue: {
@@ -193,7 +196,12 @@ describe('createTitleScopeState', () => {
         state.openItem(heat);
         expect(navigate).toHaveBeenLastCalledWith(
             ['/workspace', 'stalker', 'st-3', 'vod', '9'],
-            { state: { openStalkerItem: row } }
+            {
+                state: {
+                    openStalkerItem: row,
+                    stalkerReturnTo: '/workspace/person/7',
+                },
+            }
         );
     });
 

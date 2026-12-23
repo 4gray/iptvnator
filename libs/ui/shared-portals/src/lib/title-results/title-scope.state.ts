@@ -198,6 +198,8 @@ export function createTitleScopeState<T extends ScopedTitle>(
                     type: match.stalker.section === 'vod' ? 'movie' : 'series',
                     categoryId: match.stalker.categoryId,
                     item: match.stalker.item,
+                    // Back on the card returns here, as it does for Xtream
+                    returnTo: router.url,
                 });
                 void router.navigate(target.link, { state: target.state });
                 return;
