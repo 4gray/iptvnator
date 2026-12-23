@@ -263,7 +263,15 @@ export function TvApp({
 }
 
 function profileNav(session: ProfileSession) {
+    const profile =
+        session.repo.current?.activeProfile ??
+        session.profiles?.profiles.find((item) => item.id === 'default');
     return session.canChoose
-        ? { name: session.profileName, open: session.openPicker }
+        ? {
+              name: session.profileName,
+              colour: profile?.colour,
+              emoji: profile?.emoji,
+              open: session.openPicker,
+          }
         : undefined;
 }

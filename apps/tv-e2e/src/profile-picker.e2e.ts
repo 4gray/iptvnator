@@ -105,6 +105,7 @@ async function seed(
         unavailable?: boolean;
         shared?: boolean;
         stalker?: boolean;
+        marketing?: boolean;
     } = {}
 ) {
     await start(page);
@@ -200,7 +201,13 @@ async function seed(
                         url: stalker + '/server/load.php',
                         macAddress: '00:1a:79:00:00:03',
                     }
-                  : source,
+                  : options.marketing
+                    ? {
+                          ...source,
+                          username: 'marketing',
+                          password: 'marketing',
+                      }
+                    : source,
         ],
         activeId: source.id,
         backend,
@@ -1075,4 +1082,121 @@ for (const barrier of ['checkpoint', 'target-read'] as const) {
             );
         }
     });
+}
+
+test('compact profile rail screenshot', async ({ page }, testInfo) => {
+    await seed(page, true, { marketing: true });
+    const dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Household/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Movies');
+    const poster = page.locator('.poster-card').first();
+    await expect(poster).toBeVisible();
+    await expect
+        .poll(() =>
+            poster
+                .locator('img')
+                .evaluate((img: HTMLImageElement) => img.naturalWidth)
+        )
+        .toBeGreaterThan(0);
+    await page.keyboard.press('ArrowDown');
+    await page.locator('[data-focus="nav:home"]').focus();
+    await expect(page.locator('[data-focus="nav:home"] .nav-label')).toHaveCSS(
+        'opacity',
+        '1'
+    );
+    await page.screenshot({
+        path:
+            process.env['TV_RAIL_SCREENSHOT'] ||
+            testInfo.outputPath('rail.png'),
+    });
+    await poster.focus();
+    await expect(page.locator('[data-focus="nav:home"] .nav-label')).toHaveCSS(
+        'opacity',
+        '0'
+    );
+    await page.screenshot({
+        path:
+            process.env['TV_RAIL_COLLAPSED_SCREENSHOT'] ||
+            testInfo.outputPath('rail-collapsed.png'),
+    });
+});
+
+for (const viewport of [
+    { width: 1920, height: 1080, rail: 88, expanded: 200 },
+    { width: 800, height: 720, rail: 64, expanded: 176 },
+]) {
+    test(
+        'compact profile rail remote and pointer at ' + viewport.width,
+        async ({ page }) => {
+            await page.setViewportSize({
+                width: viewport.width,
+                height: viewport.height,
+            });
+            await seed(page, true, { marketing: true });
+            let dialog = await picker(page);
+            await dialog.getByRole('button', { name: /Household/ }).click();
+            await expect(dialog).toHaveCount(0);
+            await nav(page, 'Movies');
+
+            const rail = page.locator('aside');
+            const home = page.locator('[data-focus="nav:home"]');
+            const profile = page.getByRole('button', {
+                name: 'Switch profile: Household',
+            });
+            const poster = page.locator('.poster-card').first();
+            await expect(poster).toBeVisible();
+            await expect(profile.locator('.nav-label')).toHaveText('Household');
+            await expect(profile.locator('.nav-profile-avatar')).toHaveText(
+                'H'
+            );
+            const profileBox = await profile.boundingBox();
+            const homeBox = await home.boundingBox();
+            if (!profileBox || !homeBox)
+                throw new Error('Missing rail entries');
+            expect(profileBox.y).toBeLessThan(homeBox.y);
+            await poster.focus();
+            await page.keyboard.press('ArrowLeft');
+            await expect(home).toBeFocused();
+            await expect(profile.locator('.nav-label')).toHaveCSS(
+                'opacity',
+                '1'
+            );
+            await expect(rail).toHaveCSS('width', viewport.rail + 'px');
+            await page.keyboard.press('ArrowUp');
+            await expect(profile).toBeFocused();
+            await page.keyboard.press('ArrowDown');
+            await expect(home).toBeFocused();
+            await page.keyboard.press('ArrowUp');
+            await page.keyboard.press('Enter');
+            dialog = await picker(page);
+            await dialog.getByRole('button', { name: /Taylor/ }).click();
+            await expect(dialog).toHaveCount(0);
+            const switched = page.getByRole('button', {
+                name: 'Switch profile: Taylor',
+            });
+            await expect(switched.locator('.nav-profile-avatar')).toHaveText(
+                'T'
+            );
+
+            const content = await page.locator('main').boundingBox();
+            await page.mouse.move(3, 3);
+            await expect(rail).toHaveCSS('width', viewport.expanded + 'px');
+            await expect(switched.locator('.nav-label')).toHaveCSS(
+                'opacity',
+                '1'
+            );
+            expect(await page.locator('main').boundingBox()).toEqual(content);
+            await page.mouse.move(viewport.expanded + 25, 15);
+            await expect(rail).toHaveCSS('width', viewport.rail + 'px');
+            await expect(switched.locator('.nav-label')).toHaveCSS(
+                'opacity',
+                '0'
+            );
+            await page.mouse.move(3, 3);
+            await expect(rail).toHaveCSS('width', viewport.expanded + 'px');
+            await switched.click({ position: { x: 90, y: 25 } });
+            await picker(page);
+        }
+    );
 }
