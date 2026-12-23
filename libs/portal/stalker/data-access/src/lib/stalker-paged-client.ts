@@ -13,12 +13,16 @@ type Sender = (
 export class StalkerPagedCatalog {
     private shapes = new Map<string, number>();
     private pages = new Map<string, StalkerWirePage>();
-    constructor(private send: Sender) {}
+    constructor(
+        private send: Sender,
+        private clientPageSize = 60
+    ) {}
     private async serverPage(
         params: Record<string, string | number>,
         page: number,
         signal: AbortSignal
     ) {
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         const key = JSON.stringify([params, page]);
         const cached = this.pages.get(key);
         if (cached) return cached;
@@ -34,6 +38,7 @@ export class StalkerPagedCatalog {
                   }
                 | unknown[];
         };
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         const js = response?.js;
         const data = Array.isArray(js) ? js : js?.data;
         if (!Array.isArray(data))
@@ -79,7 +84,7 @@ export class StalkerPagedCatalog {
             if (this.shapes.size > 8)
                 this.shapes.delete(this.shapes.keys().next().value!);
         }
-        const pageSize = Math.min(60, serverSize);
+        const pageSize = Math.min(this.clientPageSize, serverSize);
         let offset = page * pageSize;
         const data: StalkerWireRow[] = [];
         let total = Infinity;
@@ -90,6 +95,7 @@ export class StalkerPagedCatalog {
                 Math.floor(offset / serverSize) + 1,
                 signal
             );
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             total = response.totalKnown ? response.total : Infinity;
             const slice = response.data.slice(
                 offset % serverSize,

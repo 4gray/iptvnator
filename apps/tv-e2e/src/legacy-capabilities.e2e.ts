@@ -48,7 +48,7 @@ test('one TV bundle leaves native modern browser capabilities and Grid untouched
     });
     await addSource(page, 'xtream', { username: 'large', password: 'large' });
     await nav(page, 'Movies');
-    await expect(page.locator('.poster-card')).toHaveCount(60);
+    await expect(page.locator('.poster-card')).toHaveCount(40);
     await expect(page.locator('.poster-grid')).toHaveCSS('display', 'grid');
     await expect(
         page.locator('[data-focus="nav:movies"] .nav-label')
@@ -148,7 +148,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
     await addSource(page, 'xtream', { username: 'large', password: 'large' });
     await nav(page, 'Movies');
     await expect(page.locator('.poster-grid')).toHaveCSS('display', 'flex');
-    await expect(page.locator('.poster-card')).toHaveCount(60);
+    await expect(page.locator('.poster-card')).toHaveCount(40);
     const columns = await page.locator('.poster-grid').evaluate((grid) => {
         const cards = Array.from(grid.children) as HTMLElement[];
         return cards.filter((card) => card.offsetTop === cards[0].offsetTop)
@@ -166,7 +166,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
     });
     await expect(page.locator('.virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
 });
 

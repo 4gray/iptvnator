@@ -52,10 +52,10 @@ test('movie and series sorting defaults to recent, survives append/detail/relaun
     });
     await expect(page.locator('.virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
-    const card = page.locator('.poster-card[data-virtual-index="80"]');
-    await expect(card.locator('strong')).toHaveText('Title 044');
+    const card = page.locator('.poster-card[data-virtual-index="50"]');
+    await expect(card.locator('strong')).toHaveText('Title 074');
     await card.click();
     await expect(page.locator('.detail-hero')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -188,10 +188,10 @@ test('changing sort cancels an old append and a late reply cannot mix catalog or
         release();
         await expect(page.locator('.virtual-collection')).toHaveAttribute(
             'data-loaded',
-            '60'
+            '40'
         );
         await expect(page.locator('.poster-card strong').last()).toHaveText(
-            'Title 059'
+            'Title 039'
         );
     } finally {
         release();

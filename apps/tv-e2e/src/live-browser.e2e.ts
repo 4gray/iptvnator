@@ -227,7 +227,7 @@ test('Live category round trip restores a scrolled channel window without starti
     });
     await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
     // Capture a visible card's identity; the rendered window may move on append.
     const id = await page.locator('.channels').evaluate((root) => {

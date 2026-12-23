@@ -1015,7 +1015,7 @@
     },
     "libs/tv/data-access/src/parent-series.ts": {
         "complexity": {
-            "Async function 'findParentSeries'": [28]
+            "Async function 'findParentSeries'": [26]
         }
     },
     "libs/tv/data-access/src/player.ts": {
