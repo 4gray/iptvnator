@@ -99,6 +99,12 @@ describe('findSportsGuide', () => {
         expect(guide.guideSources).toBe(2);
         expect(guide.selection).toBe('confirmed');
         expect(guide.matches).toHaveLength(1);
+        // Under the cap the screen counts its own menus.
+        expect(guide.facets).toBeUndefined();
+        // A filtered answer still names the whole day's sports.
+        const other = findSportsGuide(sqlite, request({ sport: 'hockey' }));
+        expect(other.matches).toHaveLength(0);
+        expect(other.facets?.sports).toEqual([{ sport: 'soccer', count: 1 }]);
         const [match] = guide.matches;
         expect(match.title).toBe('Port Vega — Rif');
         expect(match.sport).toBe('soccer');
@@ -400,6 +406,15 @@ describe('findSportsGuide', () => {
                 playlistId: 7,
                 selection: 'everything',
                 lockedM3uGroups: { a: ['x', 5], b: 'no' },
+                sport: ' hockey ',
+                query: ' Willow ',
+                liveOnly: true,
+                mineOnly: true,
+                follows: {
+                    teams: ['n:willow', 99],
+                    leagues: ['Q1'],
+                    pins: ['n:bay/n:willow@2031-04-04'],
+                },
                 sql: 'DROP TABLE',
             })
         ).toEqual({
@@ -411,6 +426,125 @@ describe('findSportsGuide', () => {
             lockedM3uGroups: { a: ['x'] },
             withholdCatalog: false,
             refresh: false,
+            sport: 'hockey',
+            query: 'Willow',
+            liveOnly: true,
+            mineOnly: true,
+            follows: {
+                teams: ['n:willow'],
+                leagues: ['Q1'],
+                pins: ['n:bay/n:willow@2031-04-04'],
+            },
         });
+    });
+
+    it('applies sport, search, liveOnly, and mineOnly filters before the 400-match cap', () => {
+        // Fill 405 earlier soccer matches so a later hockey match sits past the 400 cap.
+        const syll = [
+            'Alba',
+            'Bora',
+            'Cove',
+            'Dune',
+            'Elms',
+            'Fern',
+            'Glen',
+            'Haze',
+            'Isle',
+            'Jade',
+            'Kelp',
+            'Lark',
+            'Mist',
+            'Noon',
+            'Oaks',
+            'Peak',
+            'Quay',
+            'Reed',
+            'Sage',
+            'Tide',
+            'Vale',
+            'Wave',
+        ];
+        const insert = sqlite.prepare(
+            'INSERT INTO epg_programs (channel_id, source_url, start, stop, title) VALUES (?, ?, ?, ?, ?)'
+        );
+        const batch = sqlite.transaction(() => {
+            for (let i = 0; i < 405; i++) {
+                const start = 10 + (i % 500);
+                const home = `${syll[Math.floor(i / 22)]} ${syll[i % 22]}`;
+                const away = `${syll[Math.floor((i + 7) / 22) % 22]} ${syll[(i + 13) % 22]}`;
+                insert.run(
+                    'arena.one',
+                    ALPHA,
+                    iso(start),
+                    iso(start + 90),
+                    `Football: ${home} vs ${away}`
+                );
+            }
+            insert.run(
+                'arena.one',
+                ALPHA,
+                iso(1300),
+                iso(1390),
+                'Hockey: LateFrost vs NightStar LIVE'
+            );
+        });
+        batch();
+
+        const unfiltered = findSportsGuide(
+            sqlite,
+            request({ selection: 'all', refresh: true })
+        );
+        expect(unfiltered.matches).toHaveLength(400);
+        expect(unfiltered.truncated).toBe(true);
+        // Pre-cap facets expose sports past the 400-match slice.
+        expect(unfiltered.facets?.sports).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ sport: 'hockey', count: 2 }),
+            ])
+        );
+
+        const bySport = findSportsGuide(
+            sqlite,
+            request({ selection: 'all', sport: 'hockey' })
+        );
+        expect(bySport.truncated).toBe(false);
+        expect(bySport.matches.map((m) => m.title)).toContain(
+            'LateFrost — NightStar'
+        );
+
+        const byQuery = findSportsGuide(
+            sqlite,
+            request({ selection: 'all', query: 'nightstar' })
+        );
+        expect(byQuery.truncated).toBe(false);
+        expect(byQuery.matches).toHaveLength(1);
+        expect(byQuery.matches[0].title).toBe('LateFrost — NightStar');
+
+        const byLive = findSportsGuide(
+            sqlite,
+            request({
+                selection: 'all',
+                sport: 'hockey',
+                liveOnly: true,
+                nowMs: DAY + 1310 * MINUTE,
+            })
+        );
+        expect(byLive.matches.map((m) => m.title)).toContain(
+            'LateFrost — NightStar'
+        );
+
+        const targetMatch = byQuery.matches[0];
+        const teamKey = targetMatch.sides?.[0]?.key ?? '';
+        const byMine = findSportsGuide(
+            sqlite,
+            request({
+                selection: 'all',
+                mineOnly: true,
+                follows: { teams: [teamKey], leagues: [], pins: [] },
+            })
+        );
+        expect(byMine.truncated).toBe(false);
+        expect(byMine.matches).toHaveLength(1);
+        expect(byMine.matches[0].title).toBe('LateFrost — NightStar');
     });
 });

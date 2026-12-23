@@ -1758,9 +1758,54 @@ library features over a whole catalog instead of one server page.
   (`AppStalkerPlaylistConnectionEditorService`): the copy belongs to the
   connection that read it. An edit that arrives from another device through
   source sync does not remove it yet.
-- **Not yet.** Category pages (and so sorting), the dashboard and the
-  second-stream picker's untyped listing still ask the portal; playback does not pause the crawl, and there is no
-  scheduled refresh, so a copy is as fresh as its last pass.
+- **Category pages.** Movie and series lists go through
+  `requestStalkerContentPage` (`with-stalker-content.local.ts`), called by
+  the content loader in place of the portal request. With the lab on and a
+  finished copy it sends the same `DB_SEARCH_STALKER_CATALOG` with a
+  `listing` (`categoryId`, `*` for all; `sortBy` `added` or `name`), the
+  list's search phrase as the term, 100 titles per page. The answer is put
+  into the portal's response shape, so mapping, parental lock, hidden
+  categories and paging are the code the portal path uses. Rules:
+    - The provider order (`sortBy` null), live TV and radio always ask the
+      portal: the copy does not store the portal's own order.
+    - The copy filters by the row's `category_id`. A category it has no rows
+      for answers `null` (with or without a search phrase) and the portal is
+      asked, so a portal whose rows
+      carry another id than its category list loses nothing.
+    - A copy in which no row has an `added` date does not answer the
+      date order: such a portal lists in an order of its own.
+    - Page 1 decides for the list (`runtime.catalogPageSources`, per list
+      key of source, type, category, search and sort). When the copy stops
+      answering on a later page, the list restarts from page 1 at the
+      portal; the portal's page of the same number holds other titles.
+    - A copy is as fresh as its last pass: a title the portal added since
+      shows up after the next refresh from the sync panel.
+- **Detail address.** With the lab on, an open movie or series detail on a
+  category route writes its portal id into the address (`?item=<id>`) and is
+  reopened from it after a reload, a pasted address, browser Back or
+  Forward. The row comes from `DB_GET_STALKER_CATALOG_ITEM`
+  (`stalker-catalog-item.operations.ts`), a primary-key read that also
+  answers from a copy that is still being filled. See
+  [Portal Detail Navigation](./portal-detail-navigation.md) for the rules.
+  A title the copy does not hold opens no detail and the list stays.
+- **Title matching.** `DB_MATCH_TITLES` takes an optional
+  `{ stalker: true }` and then also answers from finished copies
+  (`stalker-title-match.operations.ts`): one pass per request reads the two
+  names of the rows that contain the longest words of a requested title,
+  they are confirmed by the Xtream matcher's rules against the row's title
+  and original title (`o_name`), and only the confirmed rows are read in
+  full. A Stalker row comes back with `match.stalker` (section,
+  provider id, category id, the list row) and is opened by handing the row
+  over, as a collection does. Hidden categories are left out in the worker,
+  the parental lock is applied by `CatalogTitleMatchService`. A caller opts
+  in with `matchTitles(titles, { includeStalker: true })`, which the
+  service honours only while the lab is on. The actor page's "All portals"
+  scope and the dashboard's recommendation and trending rails do (their
+  cards open through `getTitleMatchNavigation`); Explore and the
+  cross-portal "Similar" list still match Xtream alone.
+- **Not yet.** The
+  second-stream picker's untyped listing still asks the portal; playback does not pause the crawl, and there is no
+  scheduled refresh.
 
 ## VOD/Series Modes
 

@@ -379,7 +379,7 @@
     },
     "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-handoff.ts": {
         "complexity": {
-            "Function 'open'": [30]
+            "Function 'open'": [25]
         }
     },
     "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-hide-watched.cases.ts": {
@@ -818,10 +818,10 @@
     },
     "libs/services/src/lib/settings-store.service.ts": {
         "complexity": {
-            "Async method 'updateSettings'": [23]
+            "Async method 'updateSettings'": [22]
         },
         "max-lines-per-function": {
-            "Arrow function": [225]
+            "Arrow function": [221]
         }
     },
     "libs/services/src/lib/source-sync/legacy-playlist-activity.ts": {
@@ -863,7 +863,7 @@
             "Async method 'replace'": [79]
         },
         "max-lines-per-function": {
-            "Async method 'replace'": [315]
+            "Async method 'replace'": [311]
         }
     },
     "libs/services/src/lib/xtream-user-data-keys.ts": {
@@ -1014,7 +1014,7 @@
     },
     "libs/tv/data-access/src/parent-series.ts": {
         "complexity": {
-            "Async function 'findParentSeries'": [28]
+            "Async function 'findParentSeries'": [26]
         }
     },
     "libs/tv/data-access/src/player.ts": {
@@ -1112,7 +1112,7 @@
     },
     "libs/tv/feature/src/use-backend.ts": {
         "max-lines-per-function": {
-            "Function 'useBackend'": [172]
+            "Function 'useBackend'": [171]
         }
     },
     "libs/tv/feature/src/use-catalog.ts": {
@@ -1164,7 +1164,7 @@
             "Async function 'play'": [32]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [373]
+            "Function 'useTv'": [371]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
@@ -1189,10 +1189,10 @@
     },
     "libs/tv/ui/src/virtual-collection.tsx": {
         "complexity": {
-            "Arrow function": [29, 24]
+            "Arrow function": [24, 21]
         },
         "max-lines-per-function": {
-            "Function 'VirtualCollection'": [309]
+            "Function 'VirtualCollection'": [291]
         }
     },
     "libs/tv/util/src/detail-metadata.ts": {
@@ -1222,7 +1222,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
-            "Constructor": [215]
+            "Constructor": [190]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {

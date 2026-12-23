@@ -83,6 +83,28 @@ interface Category {
     id: string;
     name: string;
 }
+// This module also reaches the Node-only backend via TV setup. Model only the
+// guarded browser property it reads, without depending on DOM ambient types.
+declare const window:
+    | {
+          localStorage: { getItem(key: string): string | null };
+      }
+    | undefined;
+/** Page size is selected once per provider so appends keep the same boundary. */
+const TV_CATALOG_PAGE_SIZE_KILL_SWITCH = 'iptvnator.tv.useSixtyTitlePages';
+export function tvCatalogPageSize(): number {
+    try {
+        if (
+            typeof window !== 'undefined' &&
+            window.localStorage.getItem(TV_CATALOG_PAGE_SIZE_KILL_SWITCH) ===
+                '1'
+        )
+            return 60;
+    } catch {
+        // Storage might be unavailable on packaged TVs.
+    }
+    return 40;
+}
 export interface Catalog {
     items: Media[];
     total: number;

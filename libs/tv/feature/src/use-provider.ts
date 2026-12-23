@@ -1,3 +1,4 @@
+import { restoreFocus } from '@iptvnator/tv/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogFingerprint,
@@ -39,6 +40,25 @@ function failureMessage(error: unknown, backend: string) {
         : 'The request failed. Check your source and this TV’s network, then retry.';
 }
 
+/** A change to any of these needs a new connection. */
+const sourceFingerprint = (source: Source) =>
+    JSON.stringify([
+        source.id,
+        source.provider,
+        source.url,
+        source.username,
+        source.password,
+        source.macAddress,
+        source.serialNumber,
+        source.deviceId1,
+        source.deviceId2,
+        source.signature1,
+        source.signature2,
+        source.userAgent,
+        source.referrer,
+        source.origin,
+    ]);
+
 export function useProvider(
     data: UserData,
     storageReady: boolean,
@@ -58,27 +78,11 @@ export function useProvider(
     }>();
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
+    const pending = useRef<AbortController>();
     const callbacks = useRef(options);
     callbacks.current = options;
     const active = data.sources.find((s) => s.id === data.activeId);
-    const fingerprint = active
-        ? JSON.stringify([
-              active.id,
-              active.provider,
-              active.url,
-              active.username,
-              active.password,
-              active.macAddress,
-              active.serialNumber,
-              active.deviceId1,
-              active.deviceId2,
-              active.signature1,
-              active.signature2,
-              active.userAgent,
-              active.referrer,
-              active.origin,
-          ])
-        : '';
+    const fingerprint = active ? sourceFingerprint(active) : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
     const enabled = storageReady && !!active;
     // Stored lists of removed sources, or saved under old credentials, are deleted.
@@ -105,6 +109,7 @@ export function useProvider(
             return;
         }
         const abort = new AbortController();
+        pending.current = abort;
         const snapshot = { ...active };
         const client = createProvider(
             snapshot,
@@ -164,10 +169,12 @@ export function useProvider(
                 }
             })
             .finally(() => {
+                if (pending.current === abort) pending.current = undefined;
                 if (!abort.signal.aborted) setBusy(false);
             });
         return () => {
             abort.abort();
+            if (pending.current === abort) pending.current = undefined;
             client.dispose();
         };
     }, [
@@ -179,6 +186,19 @@ export function useProvider(
         retry,
     ]);
     return {
+        cancel: () => {
+            const attempt = pending.current;
+            if (!attempt || attempt.signal.aborted) return false;
+            pending.current = undefined;
+            attempt.abort();
+            provider.current?.dispose();
+            setBusy(false);
+            callbacks.current.report(
+                'Connection cancelled. Retry when ready.',
+                false
+            );
+            return true;
+        },
         provider,
         ready: status === 'ready' ? retry + 1 : 0,
         providerFailed: status === 'failed',
@@ -186,4 +206,23 @@ export function useProvider(
         connectionKey,
         enabled,
     };
+}
+
+/**
+ * Back cancels a server setup from any page, but a source connection only from
+ * Home, where Back has no page to leave. Elsewhere Back just navigates and the
+ * source, often still starting on its own, keeps connecting. True means Back
+ * was used up.
+ */
+export function cancelConnectionOnBack(
+    backend: { cancelPending: () => boolean },
+    connection: Pick<ReturnType<typeof useProvider>, 'cancel'>,
+    view: string,
+    fullscreen: boolean
+) {
+    if (fullscreen) return false;
+    const setup = backend.cancelPending();
+    if (view !== 'home' || !(setup || connection.cancel())) return false;
+    restoreFocus('nav:home');
+    return true;
 }

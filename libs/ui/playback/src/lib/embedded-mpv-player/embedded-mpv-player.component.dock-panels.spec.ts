@@ -519,4 +519,115 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         );
         expect(seekBy).toHaveBeenCalledWith(5);
     });
+
+    it('folds rarely used actions into More on a narrow player', async () => {
+        const setSpeed = vi
+            .spyOn(controller, 'setSpeed')
+            .mockResolvedValue(undefined);
+        player.dockLayout.width.set(560);
+        fixture.detectChanges();
+
+        const root = query('.embedded-mpv-player');
+        expect(root.classes['embedded-mpv-player--dock-compact']).toBe(true);
+        expect(query('[data-embedded-mpv-menu-button="speed"]')).toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="aspect"]')).toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="audio"]')).not.toBeNull();
+        expect(
+            query('[data-embedded-mpv-menu-button="subtitle"]')
+        ).not.toBeNull();
+
+        query('[data-embedded-mpv-menu-button="more"]').nativeElement.click();
+        fixture.detectChanges();
+
+        const chips = queryAll('.embedded-mpv-dock-panel__chip');
+        expect(chips.map((chip) => chip.attributes['role'])).toEqual([
+            'menuitem',
+            'menuitem',
+        ]);
+        expect(chips[0].nativeElement.getAttribute('aria-checked')).toBeNull();
+        expect(chips[0].nativeElement.textContent).toContain(
+            'EMBEDDED_MPV.PLAYER.PLAYBACK_SPEED'
+        );
+        expect(chips[1].nativeElement.textContent).toContain(
+            'EMBEDDED_MPV.PLAYER.ASPECT_RATIO'
+        );
+
+        chips[0].nativeElement.click();
+        fixture.detectChanges();
+        expect(player.menus.speedOpen()).toBe(true);
+        expect(player.menus.moreOpen()).toBe(false);
+        queryAll('.embedded-mpv-dock-panel__chip')[4].nativeElement.click();
+        await fixture.whenStable();
+        expect(setSpeed).toHaveBeenCalledWith(1.5);
+    });
+
+    it('keeps only play, time, volume, More and fullscreen when narrow', () => {
+        player.dockLayout.width.set(340);
+        fixture.detectChanges();
+
+        expect(
+            query('.embedded-mpv-player').classes[
+                'embedded-mpv-player--dock-compact'
+            ]
+        ).toBe(true);
+        for (const kind of ['audio', 'subtitle', 'speed', 'aspect']) {
+            expect(
+                query(`[data-embedded-mpv-menu-button="${kind}"]`)
+            ).toBeNull();
+        }
+        // The keyboard arrows still seek; the ±10 buttons leave the row.
+        const transportButtons = queryAll(
+            '.embedded-mpv-player__transport button'
+        );
+        expect(transportButtons).toHaveLength(1);
+        expect(query('.embedded-mpv-player__slider')).not.toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="more"]')).not.toBeNull();
+    });
+
+    it('shows no More button while every action fits', () => {
+        player.dockLayout.width.set(1200);
+        fixture.detectChanges();
+        expect(query('[data-embedded-mpv-menu-button="more"]')).toBeNull();
+        expect(query('[data-embedded-mpv-menu-button="speed"]')).not.toBeNull();
+    });
+
+    it('closes More once a wider player has nothing folded', async () => {
+        document.body.appendChild(fixture.nativeElement);
+        player.dockLayout.width.set(560);
+        fixture.detectChanges();
+        query('[data-embedded-mpv-menu-button="more"]').nativeElement.click();
+        fixture.detectChanges();
+        expect(player.menus.moreOpen()).toBe(true);
+
+        player.dockLayout.width.set(1200);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(player.menus.anyOpen()).toBe(false);
+        // The More button is gone too, so focus lands on play instead.
+        expect(document.activeElement).toBe(
+            query('.embedded-mpv-player__transport button').nativeElement
+        );
+    });
+
+    it('returns focus to More after a folded panel closes', async () => {
+        document.body.appendChild(fixture.nativeElement);
+        player.dockLayout.width.set(560);
+        fixture.detectChanges();
+        query('[data-embedded-mpv-menu-button="more"]').nativeElement.click();
+        fixture.detectChanges();
+        queryAll('.embedded-mpv-dock-panel__chip')[0].nativeElement.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        query(
+            '[data-test-id="embedded-mpv-dock-panel-back"]'
+        ).nativeElement.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(
+            query('[data-embedded-mpv-menu-button="more"]').nativeElement
+        );
+    });
 });

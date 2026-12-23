@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ServerApiClient, ServerApiError } from './server-api-client';
 
 // jsdom has Headers but no Response or fetch.
@@ -13,19 +14,19 @@ function response(status: number, body?: unknown) {
 
 describe('ServerApiClient', () => {
     const status = {
-        reportSuccess: jest.fn(),
-        reportOffline: jest.fn(),
-        reportAccessDenied: jest.fn(),
+        reportSuccess: vi.fn(),
+        reportOffline: vi.fn(),
+        reportAccessDenied: vi.fn(),
     };
     let token: string | null = null;
-    const onWriteFailure = jest.fn();
+    const onWriteFailure = vi.fn();
 
     afterEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         token = null;
     });
 
-    function client(fetchFn: jest.Mock) {
+    function client(fetchFn: Mock) {
         return new ServerApiClient({
             baseUrl: '/api/',
             status,
@@ -37,7 +38,7 @@ describe('ServerApiClient', () => {
 
     it('calls /v1 with the token and reports success', async () => {
         token = 't';
-        const fetchFn = jest
+        const fetchFn = vi
             .fn()
             .mockResolvedValue(response(200, { ok: true }));
 
@@ -52,7 +53,7 @@ describe('ServerApiClient', () => {
     });
 
     it('reports offline on a network error and announces failed writes', async () => {
-        const fetchFn = jest
+        const fetchFn = vi
             .fn()
             .mockRejectedValue(new TypeError('Failed to fetch'));
 
@@ -65,7 +66,7 @@ describe('ServerApiClient', () => {
 
     it('reports offline when a proxy answers for a down backend', async () => {
         for (const code of [502, 503, 504]) {
-            const fetchFn = jest
+            const fetchFn = vi
                 .fn()
                 .mockResolvedValue(response(code, 'Bad Gateway'));
 
@@ -79,14 +80,14 @@ describe('ServerApiClient', () => {
         status.reportOffline.mockClear();
         await expect(
             client(
-                jest.fn().mockResolvedValue(response(500, { code: 'x' }))
+                vi.fn().mockResolvedValue(response(500, { code: 'x' }))
             ).getJson('/user-state')
         ).rejects.toMatchObject({ status: 500 });
         expect(status.reportOffline).not.toHaveBeenCalled();
     });
 
     it('gives up on a keepalive write the server never answers', async () => {
-        const hanging = jest.fn(
+        const hanging = vi.fn(
             (_url: string, init: RequestInit) =>
                 new Promise<Response>((_resolve, reject) => {
                     init.signal?.addEventListener('abort', () =>
@@ -111,7 +112,7 @@ describe('ServerApiClient', () => {
     });
 
     it('reports a keepalive answer cut off after its headers as offline', async () => {
-        const cutOff = jest.fn().mockResolvedValue({
+        const cutOff = vi.fn().mockResolvedValue({
             ...response(200),
             json: async () => {
                 throw new TypeError('body cut off');
@@ -129,7 +130,7 @@ describe('ServerApiClient', () => {
 
     it('reports a keepalive write refused by the access guard', async () => {
         token = 'old';
-        const refused = jest.fn().mockResolvedValue(response(401));
+        const refused = vi.fn().mockResolvedValue(response(401));
 
         await expect(
             client(refused).sendKeepalive('PUT', '/user-state/a/b', {
@@ -141,7 +142,7 @@ describe('ServerApiClient', () => {
     });
 
     it('reports a gateway answering for a down backend on a keepalive write', async () => {
-        const down = jest.fn().mockResolvedValue(response(502));
+        const down = vi.fn().mockResolvedValue(response(502));
 
         await expect(
             client(down).sendKeepalive('PUT', '/user-state/a/b', { value: 1 })
@@ -150,13 +151,13 @@ describe('ServerApiClient', () => {
     });
 
     it('reports how a keepalive write ended', async () => {
-        const ok = jest.fn().mockResolvedValue(response(200, { tag: 't2' }));
+        const ok = vi.fn().mockResolvedValue(response(200, { tag: 't2' }));
         await expect(
             client(ok).sendKeepalive('PUT', '/user-state/a/b', { value: 1 })
         ).resolves.toEqual({ status: 'saved', tag: 't2' });
         expect(ok.mock.calls[0][1]).toMatchObject({ keepalive: true });
 
-        const conflict = jest.fn().mockResolvedValue(
+        const conflict = vi.fn().mockResolvedValue(
             response(412, {
                 code: 'conflict',
                 message: 'changed',
@@ -172,7 +173,7 @@ describe('ServerApiClient', () => {
             current: { value: [2], tag: 't3' },
         });
 
-        const gone = jest
+        const gone = vi
             .fn()
             .mockResolvedValue(
                 response(404, { code: 'playlist_missing', message: 'gone' })
@@ -181,7 +182,7 @@ describe('ServerApiClient', () => {
             client(gone).sendKeepalive('PUT', '/user-state/a/b', { value: 1 })
         ).resolves.toEqual({ status: 'gone' });
 
-        const refused = jest
+        const refused = vi
             .fn()
             .mockRejectedValue(new TypeError('body too large'));
         await expect(
@@ -190,7 +191,7 @@ describe('ServerApiClient', () => {
     });
 
     it('holds writes, not reads, until the instance is checked', async () => {
-        const fetchFn = jest.fn().mockResolvedValue(response(200, {}));
+        const fetchFn = vi.fn().mockResolvedValue(response(200, {}));
         const held = new ServerApiClient({
             baseUrl: '/api',
             status,
@@ -220,7 +221,7 @@ describe('ServerApiClient', () => {
         } as unknown as Response;
 
         await expect(
-            client(jest.fn().mockResolvedValue(cut)).getJson('/user-state')
+            client(vi.fn().mockResolvedValue(cut)).getJson('/user-state')
         ).rejects.toMatchObject({ status: 0, code: 'network' });
         expect(status.reportOffline).toHaveBeenCalled();
 
@@ -233,14 +234,14 @@ describe('ServerApiClient', () => {
             },
         } as unknown as Response;
         await expect(
-            client(jest.fn().mockResolvedValue(malformed)).getJson('/x')
+            client(vi.fn().mockResolvedValue(malformed)).getJson('/x')
         ).rejects.toBeInstanceOf(SyntaxError);
         expect(status.reportOffline).not.toHaveBeenCalled();
     });
 
     it('reports the refused token on 401', async () => {
         token = 'old';
-        const fetchFn = jest
+        const fetchFn = vi
             .fn()
             .mockResolvedValue(response(401, { code: 'unauthorized' }));
 
@@ -253,7 +254,7 @@ describe('ServerApiClient', () => {
     });
 
     it('passes 304 through and maps error bodies', async () => {
-        const fetchFn = jest
+        const fetchFn = vi
             .fn()
             .mockResolvedValueOnce(response(304))
             .mockResolvedValueOnce(

@@ -77,7 +77,10 @@ import {
     ResolvedPortalPlayback,
 } from './portal-playback.interface';
 import { PortalDebugEvent } from './portal-debug.interface';
-import { CatalogTitleMatch } from './catalog-title-match.interface';
+import {
+    CatalogTitleMatch,
+    CatalogTitleMatchOptions,
+} from './catalog-title-match.interface';
 import {
     StreamProbeHeaders,
     VodSourceCandidateRow,
@@ -88,6 +91,7 @@ import type {
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
     StalkerCatalogSearchQuery,
+    StalkerCatalogType,
     StalkerCatalogTypeState,
 } from './stalker-catalog.interface';
 import {
@@ -848,6 +852,11 @@ export interface ElectronBridgeApi {
     ) => () => void;
     getAppVersion: () => Promise<string>;
     platform: string;
+    /**
+     * Whether the main process had Embedded MPV recorded as the saved player
+     * when this window was created.
+     */
+    embeddedMpvSelectedAtLaunch?: boolean;
     /** Version of the guarded Xtream Live TV startup replacement protocol. */
     xtreamStartupRefreshVersion?: number;
     getAppUpdateStatus: () => Promise<ElectronBridgeAppUpdateStatus>;
@@ -1406,7 +1415,10 @@ export interface ElectronBridgeApi {
     storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
     storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
-    dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
+    dbMatchTitles: (
+        titles: string[],
+        options?: CatalogTitleMatchOptions
+    ) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
@@ -1459,6 +1471,15 @@ export interface ElectronBridgeApi {
         playlistId: string,
         query: StalkerCatalogSearchQuery
     ) => Promise<StalkerCatalogSearchPage | null>;
+    /**
+     * One title of the local copy by its portal id, as the portal listed it;
+     * `null` when the copy does not hold it.
+     */
+    dbGetStalkerCatalogItem: (
+        playlistId: string,
+        type: StalkerCatalogType,
+        providerId: string
+    ) => Promise<unknown>;
     onChannelChange?: (
         callback: (data: { direction: 'up' | 'down' }) => void
     ) => () => void;

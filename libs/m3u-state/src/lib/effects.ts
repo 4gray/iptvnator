@@ -72,6 +72,7 @@ import {
 } from './external-player-payload.util';
 import { resolvePlaylistScopedEpgFetchPlan } from './playlist-scoped-epg-fetch.util';
 import { resolveActiveEpgProgramAction } from './resolve-active-epg-program.util';
+import { resolveAdjacentChannel } from './adjacent-channel.util';
 import { persistPlaylistUpdate } from './playlist-update.effect-handler';
 import { createLogger } from '@iptvnator/shared/logging';
 
@@ -625,24 +626,15 @@ export class PlaylistEffects {
                 this.#store.select(selectChannels),
                 this.#store.select(selectActive)
             ),
-            map(([action, channels, activeChannel]) => {
-                let adjacentChannel;
-                const index = channels.findIndex(
-                    (channel) => channel.id === activeChannel?.id
-                );
-                if (action.direction === 'next') {
-                    if (index === channels.length - 1)
-                        adjacentChannel = activeChannel;
-                    adjacentChannel = channels[index + 1];
-                } else if (action.direction === 'previous') {
-                    if (index === -1 || index === 0)
-                        adjacentChannel = activeChannel;
-                    adjacentChannel = channels[index - 1];
-                }
-                return ChannelActions.setActiveChannelSuccess({
-                    channel: adjacentChannel!,
-                });
-            })
+            map(([action, channels, activeChannel]) =>
+                ChannelActions.setActiveChannelSuccess({
+                    channel: resolveAdjacentChannel(
+                        channels,
+                        activeChannel,
+                        action.direction
+                    )!,
+                })
+            )
         );
     });
 

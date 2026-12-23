@@ -120,9 +120,21 @@ export function createFixtureFromDom(
             }),
         });
     }
-    window.eval(
-        `(${journeyRendererProbeScript.toString()})(${JSON.stringify(options)})`
-    );
+    // The real probe is an init script: it runs before the parser, while
+    // `document.readyState` is still 'loading'. jsdom 31 finishes parsing
+    // inside the constructor, so the fixture restores that moment for the
+    // install only and then hands back jsdom's own getter.
+    Object.defineProperty(window.document, 'readyState', {
+        configurable: true,
+        get: () => 'loading',
+    });
+    try {
+        window.eval(
+            `(${journeyRendererProbeScript.toString()})(${JSON.stringify(options)})`
+        );
+    } finally {
+        delete (window.document as { readyState?: unknown }).readyState;
+    }
     const rawState = (): JourneyRendererProbeState =>
         (window as unknown as Record<string, JourneyRendererProbeState>)[
             options.stateKey

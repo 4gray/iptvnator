@@ -68,7 +68,7 @@ export function downloadArtworkRequestPolicy(
     url: string,
     streamUrl: string
 ): RemoteUrlPolicy {
-    let sameHost = false;
+    let sameHost: boolean;
     try {
         sameHost = new URL(url).hostname === new URL(streamUrl).hostname;
     } catch {

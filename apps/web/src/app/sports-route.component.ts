@@ -12,7 +12,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     buildM3uChannelNavigationTarget,
@@ -39,8 +39,10 @@ import {
 } from '@iptvnator/ui/shared-portals';
 
 const CLOCK_TICK_MS = 30_000;
+const MINUTE_MS = 60_000;
 /** A reload faster than this never shows its placeholders. */
 const BUSY_DELAY_MS = 150;
+const SEARCH_DEBOUNCE_MS = 250;
 
 /**
  * `/workspace/sports` (Settings → Labs → Sports). Owns the request: the
@@ -64,6 +66,7 @@ const BUSY_DELAY_MS = 150;
             [follows]="sports.follows()"
             [query]="query()"
             (queryCleared)="clearQuery()"
+            (filtersChanged)="setFilters($event)"
             (followsChanged)="sports.setFollows($event)"
             (dayChanged)="day.set($event)"
             (playlistChanged)="playlistId.set($event)"
@@ -101,6 +104,32 @@ export class SportsRouteComponent {
     readonly refreshing = signal(false);
     /** Ticks so "on now" and Watch follow the clock without a rescan. */
     readonly nowMs = signal(Date.now());
+    private readonly viewFilters = signal({
+        sport: '',
+        league: '',
+        liveOnly: false,
+        mineOnly: false,
+    });
+    /** The search as the worker gets it: typing does not ask per key. */
+    private readonly workerQuery = toSignal(
+        inject(ActivatedRoute).queryParamMap.pipe(
+            map((params) => (params.get('q') ?? '').trim()),
+            debounceTime(SEARCH_DEBOUNCE_MS),
+            distinctUntilChanged()
+        ),
+        { initialValue: '' }
+    );
+    /** A capped or worker-filtered day: filters keep going to the worker. */
+    private readonly overCap = computed(() => !!this.guide()?.facets);
+    /**
+     * "Live only" follows the clock: the worker's answer and its menu counts
+     * are asked again each minute, from the scan it still holds.
+     */
+    private readonly liveMinute = computed(() =>
+        this.overCap() && this.viewFilters().liveOnly
+            ? Math.floor(this.nowMs() / MINUTE_MS)
+            : 0
+    );
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
@@ -166,15 +195,49 @@ export class SportsRouteComponent {
                 selection: this.selection(),
                 m3uPlaylistIds: this.m3uIds(),
                 locale: this.language(),
+                ...this.workerFilters(),
             };
             // Each of these changes what the worker may answer.
             this.sports.offsetMinutes();
             this.sports.lockVersion();
             this.sports.epgEnabled();
             this.sports.labEnabled();
+            this.liveMinute();
             this.forced();
             untracked(() => void this.run(query, this.takeRefresh()));
         });
+    }
+
+    /**
+     * Filters the worker applies before its cap. A day under the cap is
+     * filtered on screen and never asks again; one over it asks per change,
+     * including once when its first answer arrives with a filter already set.
+     */
+    private readonly workerFilters = computed(
+        () => {
+            if (!this.overCap()) return {};
+            const { sport, league, liveOnly, mineOnly } = this.viewFilters();
+            const query = this.workerQuery();
+            return {
+                ...(sport ? { sport } : {}),
+                ...(league ? { league } : {}),
+                ...(query ? { query } : {}),
+                ...(liveOnly ? { liveOnly: true } : {}),
+                ...(mineOnly
+                    ? { mineOnly: true, follows: this.sports.follows() }
+                    : {}),
+            };
+        },
+        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+    );
+
+    setFilters(filters: {
+        sport: string;
+        league: string;
+        liveOnly: boolean;
+        mineOnly: boolean;
+    }): void {
+        this.viewFilters.set(filters);
     }
 
     reload(refresh = false): void {

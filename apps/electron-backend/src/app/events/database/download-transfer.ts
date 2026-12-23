@@ -179,9 +179,9 @@ export async function transferToPartialFile(
     }
 
     const readable = response.data;
-    let effectiveOffset = resumeOffset;
+    let effectiveOffset: number;
     let expectedOverlap: Buffer | null = null;
-    let verifyOverlap = false;
+    let verifyOverlap: boolean;
     try {
         effectiveOffset = validateResumeResponse(
             reservation,

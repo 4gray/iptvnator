@@ -12,7 +12,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
 
@@ -40,7 +40,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
         server.state['xtream-favorites']['p1'] = ['S', 'Z'];
@@ -68,7 +68,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
 
@@ -109,7 +109,7 @@ describe('ServerUserDataStorage with other devices', () => {
             new ServerUserDataStorage(
                 server.api as never,
                 shared,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 memoryStorage()
             );
@@ -138,7 +138,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
         phone.setItem('xtream-favorites', JSON.stringify({ p1: ['a', 'b'] }));
@@ -159,7 +159,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
         phone.setItem('xtream-favorites', JSON.stringify({ p1: ['a', 'b'] }));
@@ -182,7 +182,7 @@ describe('ServerUserDataStorage with other devices', () => {
             new ServerUserDataStorage(
                 server.api as never,
                 shared,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 memoryStorage()
             );
@@ -218,7 +218,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
 
@@ -252,7 +252,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
 
@@ -287,7 +287,7 @@ describe('ServerUserDataStorage with other devices', () => {
             new ServerUserDataStorage(
                 server.api as never,
                 local,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 tabStore
             );
@@ -325,7 +325,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
 
@@ -363,7 +363,7 @@ describe('ServerUserDataStorage with other devices', () => {
             new ServerUserDataStorage(
                 server.api as never,
                 shared,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 memoryStorage()
             );
@@ -398,14 +398,14 @@ describe('ServerUserDataStorage with other devices', () => {
         const shared = memoryStorage();
         const offline = {
             ...server.api,
-            sendJson: jest
+            sendJson: vi
                 .fn()
                 .mockRejectedValue(new ServerApiError(0, 'network', 'offline')),
         };
         const closed = new ServerUserDataStorage(
             offline as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -425,7 +425,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const next = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -447,7 +447,7 @@ describe('ServerUserDataStorage with other devices', () => {
             new ServerUserDataStorage(
                 server.api as never,
                 shared,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 memoryStorage()
             );
@@ -488,7 +488,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             { getItem: denied, setItem: denied, removeItem: denied },
-            jest.fn()
+            vi.fn()
         );
 
         await phone.hydrate();
@@ -504,7 +504,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
         const send = server.api.sendJson.getMockImplementation();
@@ -541,15 +541,15 @@ describe('ServerUserDataStorage with other devices', () => {
         let online = false;
         const tabApi = {
             ...server.api,
-            sendJson: jest.fn((...args: Parameters<typeof send>) =>
+            sendJson: vi.fn((...args: Parameters<typeof send>) =>
                 online ? send(...args) : offline()
             ),
         };
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         const closed = new ServerUserDataStorage(
-            { ...server.api, sendJson: jest.fn(offline) } as never,
+            { ...server.api, sendJson: vi.fn(offline) } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -559,7 +559,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const tab = new ServerUserDataStorage(
             tabApi as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -592,7 +592,7 @@ describe('ServerUserDataStorage with other devices', () => {
             new ServerUserDataStorage(
                 server.api as never,
                 shared,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 memoryStorage()
             );
@@ -636,11 +636,11 @@ describe('ServerUserDataStorage with other devices', () => {
         const shared = memoryStorage();
         const offline = () =>
             Promise.reject(new ServerApiError(0, 'network', 'offline'));
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         const closed = new ServerUserDataStorage(
-            { ...server.api, sendJson: jest.fn(offline) } as never,
+            { ...server.api, sendJson: vi.fn(offline) } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -656,12 +656,12 @@ describe('ServerUserDataStorage with other devices', () => {
         const tab = new ServerUserDataStorage(
             {
                 ...server.api,
-                getJson: jest.fn(() =>
+                getJson: vi.fn(() =>
                     readable ? server.api.getJson() : offline()
                 ),
             } as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -700,7 +700,7 @@ describe('ServerUserDataStorage with other devices', () => {
             {
                 ...server.api,
                 // Saved, but the body with the new tag never arrives.
-                sendJson: jest.fn(async (...args: Parameters<typeof send>) => {
+                sendJson: vi.fn(async (...args: Parameters<typeof send>) => {
                     if (!cutOff) {
                         return send(...args);
                     }
@@ -715,7 +715,7 @@ describe('ServerUserDataStorage with other devices', () => {
                 }),
             } as never,
             memoryStorage(),
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -756,14 +756,14 @@ describe('ServerUserDataStorage with other devices', () => {
         const tabStore = memoryStorage();
         const offline = {
             ...server.api,
-            sendJson: jest
+            sendJson: vi
                 .fn()
                 .mockRejectedValue(new ServerApiError(0, 'network', 'offline')),
         };
         const before = new ServerUserDataStorage(
             offline as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -789,7 +789,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const reloaded = new ServerUserDataStorage(
             offline as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -813,14 +813,14 @@ describe('ServerUserDataStorage with other devices', () => {
         const tabStore = memoryStorage();
         const offline = {
             ...server.api,
-            sendJson: jest
+            sendJson: vi
                 .fn()
                 .mockRejectedValue(new ServerApiError(0, 'network', 'offline')),
         };
         const before = new ServerUserDataStorage(
             offline as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -833,20 +833,13 @@ describe('ServerUserDataStorage with other devices', () => {
 
         // Reloaded: the recovered write fails once, the read works.
         before.close();
-        const send = server.api.sendJson.getMockImplementation();
-        const api = {
-            ...server.api,
-            sendJson: jest
-                .fn()
-                .mockRejectedValueOnce(
-                    new ServerApiError(0, 'network', 'offline')
-                )
-                .mockImplementation(send),
-        };
+        server.api.sendJson.mockRejectedValueOnce(
+            new ServerApiError(0, 'network', 'offline')
+        );
         const reloaded = new ServerUserDataStorage(
-            api as never,
+            server.api as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -870,14 +863,14 @@ describe('ServerUserDataStorage with other devices', () => {
         const before = new ServerUserDataStorage(
             {
                 ...server.api,
-                sendJson: jest
+                sendJson: vi
                     .fn()
                     .mockRejectedValue(
                         new ServerApiError(0, 'network', 'offline')
                     ),
             } as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -886,19 +879,13 @@ describe('ServerUserDataStorage with other devices', () => {
         await before.flush();
         before.close();
 
-        const send = server.api.sendJson.getMockImplementation();
+        server.api.sendJson.mockRejectedValueOnce(
+            new ServerApiError(0, 'network', 'offline')
+        );
         const reloaded = new ServerUserDataStorage(
-            {
-                ...server.api,
-                sendJson: jest
-                    .fn()
-                    .mockRejectedValueOnce(
-                        new ServerApiError(0, 'network', 'offline')
-                    )
-                    .mockImplementation(send),
-            } as never,
+            server.api as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -917,7 +904,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
         phone.setItem('xtream-favorites', JSON.stringify({ p1: ['S', 'X'] }));
@@ -939,14 +926,14 @@ describe('ServerUserDataStorage with other devices', () => {
         const tabStore = memoryStorage();
         const offline = {
             ...server.api,
-            sendJson: jest
+            sendJson: vi
                 .fn()
                 .mockRejectedValue(new ServerApiError(0, 'network', 'offline')),
         };
         const original = new ServerUserDataStorage(
             offline as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -965,7 +952,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const duplicate = new ServerUserDataStorage(
             offline as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             copy
         );
@@ -983,18 +970,18 @@ describe('ServerUserDataStorage with other devices', () => {
         const server = fakeServer({ 'xtream-favorites': { p1: ['S'] } });
         const local = memoryStorage();
         const tabStore = memoryStorage();
-        const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
         const before = new ServerUserDataStorage(
             {
                 ...server.api,
-                sendJson: jest
+                sendJson: vi
                     .fn()
                     .mockRejectedValue(
                         new ServerApiError(0, 'network', 'offline')
                     ),
             } as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -1012,7 +999,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const reloaded = new ServerUserDataStorage(
             server.api as never,
             local,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -1048,9 +1035,9 @@ describe('ServerUserDataStorage with other devices', () => {
             edit: (page: ServerUserDataStorage) => Promise<void>
         ) {
             const page = new ServerUserDataStorage(
-                { ...server.api, sendJson: jest.fn(offline) } as never,
+                { ...server.api, sendJson: vi.fn(offline) } as never,
                 local,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 tabStore
             );
@@ -1069,7 +1056,7 @@ describe('ServerUserDataStorage with other devices', () => {
             });
             const local = memoryStorage();
             const tabStore = memoryStorage();
-            const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+            const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
             await lastPageLoad(server, local, tabStore, async (page) => {
                 await page.hydrate();
                 page.setItem(
@@ -1086,12 +1073,12 @@ describe('ServerUserDataStorage with other devices', () => {
             const reloaded = new ServerUserDataStorage(
                 {
                     ...server.api,
-                    sendJson: jest.fn((...args: Parameters<typeof send>) =>
+                    sendJson: vi.fn((...args: Parameters<typeof send>) =>
                         online ? send(...args) : offline()
                     ),
                 } as never,
                 local,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 tabStore
             );
@@ -1118,7 +1105,7 @@ describe('ServerUserDataStorage with other devices', () => {
             const server = fakeServer({ 'xtream-favorites': { p1: ['S'] } });
             const local = memoryStorage();
             const tabStore = memoryStorage();
-            const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+            const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
             await lastPageLoad(server, local, tabStore, async (page) => {
                 // Never read: the edit stays an early one.
                 page.setItem(
@@ -1129,7 +1116,7 @@ describe('ServerUserDataStorage with other devices', () => {
             const reloaded = new ServerUserDataStorage(
                 server.api as never,
                 local,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 tabStore
             );
@@ -1148,7 +1135,7 @@ describe('ServerUserDataStorage with other devices', () => {
             const server = fakeServer({ 'xtream-favorites': { p1: ['S'] } });
             const local = memoryStorage();
             const tabStore = memoryStorage();
-            const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+            const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
             await lastPageLoad(server, local, tabStore, async (page) => {
                 await page.hydrate();
                 page.setItem(
@@ -1160,9 +1147,9 @@ describe('ServerUserDataStorage with other devices', () => {
             // Another device saves Z; this page's reads keep failing.
             server.state['xtream-favorites']['p1'] = ['S', 'Z'];
             const reloaded = new ServerUserDataStorage(
-                { ...server.api, getJson: jest.fn(offline) } as never,
+                { ...server.api, getJson: vi.fn(offline) } as never,
                 local,
-                jest.fn(),
+                vi.fn(),
                 'default',
                 tabStore
             );
@@ -1186,7 +1173,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
         const get = server.api.getJson.getMockImplementation();
@@ -1218,7 +1205,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const phone = new ServerUserDataStorage(
             server.api as never,
             memoryStorage(),
-            jest.fn()
+            vi.fn()
         );
         await phone.hydrate();
         expect(Object.keys(favorites(phone))).toEqual(['__proto__', 'p2']);
@@ -1248,14 +1235,14 @@ describe('ServerUserDataStorage with other devices', () => {
         const tabStore = memoryStorage();
         const offline = {
             ...server.api,
-            sendJson: jest
+            sendJson: vi
                 .fn()
                 .mockRejectedValue(new ServerApiError(0, 'network', 'offline')),
         };
         const open = new ServerUserDataStorage(
             offline as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );
@@ -1272,7 +1259,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const other = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             memoryStorage()
         );
@@ -1284,7 +1271,7 @@ describe('ServerUserDataStorage with other devices', () => {
         const reloaded = new ServerUserDataStorage(
             server.api as never,
             shared,
-            jest.fn(),
+            vi.fn(),
             'default',
             tabStore
         );

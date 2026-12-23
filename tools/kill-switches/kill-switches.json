@@ -2,6 +2,12 @@
     "$comment": "Every kill switch in production code, with the release it must be gone by. Rule: AGENTS.md, remove within two releases. `removeIn` is the first version that must not contain it; `null` marks a switch that stays on purpose (`reason` says why). Checked by tools/kill-switches/check-kill-switches.mjs.",
     "switches": [
         {
+            "name": "iptvnator.tv.useSixtyTitlePages",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
             "name": "IPTVNATOR_DISABLE_CONNECTIVITY_GUARD",
             "kind": "env",
             "added": "0.23.0",
@@ -155,6 +161,12 @@
         {
             "name": "iptvnator.hlsPausedLiveStopLoad",
             "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EPG_FAST_IMPORT",
+            "kind": "env",
             "added": "0.27.0",
             "removeIn": "0.29.0"
         }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+    backFromPlayback,
     fillTvField,
     addSource,
     backend,
@@ -56,7 +57,7 @@ test('TV Live comfort recent channels use confirmed activity, restore after relo
     const video = await playLive(page);
     const a = await switchInDrawer(page, 0);
     const b = await switchInDrawer(page, 1);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Home');
     await expect(recents(page).locator('.channel-card')).toHaveCount(2);
     await expect(recents(page).locator('.channel-card').first()).toContainText(
@@ -74,7 +75,7 @@ test('TV Live comfort recent channels use confirmed activity, restore after relo
     await expect(page.locator('.native-player.fullscreen')).toBeVisible();
     await expect(page.locator('.player-source-name')).toHaveText('Demo North');
     await confirmed(page, a.id);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(
         recents(page).getByRole('button', {
             name: `${a.title} Demo North`,
@@ -124,13 +125,13 @@ test('TV Live comfort previous toggles confirmed channels and preserves drawer, 
     await page.screenshot({
         path: '../../dist/tv-verification/live-comfort-previous.png',
     });
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.native-player.preview')).toBeVisible();
     const open = page.getByRole('button', { name: 'Open fullscreen' });
     await open.click();
     await previous(page).click();
     await confirmed(page, b.id);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(open).toBeFocused();
 });
 
@@ -289,6 +290,7 @@ test('TV Live comfort failed resolution and retry leave confirmed pair and recen
     );
     await confirmed(page, a.id);
     await page.keyboard.press('Escape');
+    await expect(drawer(page)).toBeHidden();
     await expect(previous(page)).toContainText(b.title);
     for (const control of ['button', 'remote'] as const) {
         if (control === 'remote')
@@ -385,13 +387,13 @@ test('TV Live comfort Previous crosses sources and removed sources disappear fro
     await addSource(page, 'xtream', { name: 'Demo North' });
     await playLive(page);
     const a = await switchInDrawer(page, 0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await addSource(page, 'stalker', { name: 'Demo South' });
     await prepareLiveMedia(page);
     await nav(page, 'Home');
     await recents(page).locator('.channel-card').first().click();
     await confirmed(page, a.id);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await addSource(page, 'stalker', { name: 'Demo East' });
     // This is an intentional second source: equal provider channel IDs stay distinct.
     await nav(page, 'TV');
@@ -407,7 +409,7 @@ test('TV Live comfort Previous crosses sources and removed sources disappear fro
     await previous(page).click();
     await confirmed(page, bId);
     await expect(page.locator('.player-source-name')).toHaveText('Demo East');
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Sources');
     page.once('dialog', (dialog) => dialog.accept());
     await page
@@ -436,7 +438,7 @@ test('TV Live comfort account edits invalidate Previous without autoplay or dele
     await switchInDrawer(page, 0);
     await switchInDrawer(page, 1);
     await expect(previous(page)).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Sources');
     await page
         .locator('.source-row')
@@ -468,7 +470,7 @@ async function openForeignPrevious(
     await addSource(page, provider, { name: 'Demo North' });
     await playLive(page);
     const a = await switchInDrawer(page, 0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await addSource(page, 'stalker', { name: 'Demo South' });
     await nav(page, 'TV');
     const row = page.locator('.channel').first();
@@ -546,7 +548,7 @@ for (const removeSource of [false, true])
             'Demo North'
         );
         if (!removeSource) return;
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await nav(page, 'Sources');
         const outgoing = page
             .locator('.source-row')

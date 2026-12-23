@@ -79,7 +79,9 @@ async function openLocalEpgSource(filePath: string): Promise<Readable> {
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code === 'ENOENT' || code === 'ENOTDIR') {
-            throw new Error(`EPG file not found: ${filePath}`);
+            throw new Error(`EPG file not found: ${filePath}`, {
+                cause: error,
+            });
         }
         throw error;
     }

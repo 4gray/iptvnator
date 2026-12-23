@@ -92,7 +92,7 @@ describe('Channel scroll focus', () => {
     });
 
     it('transfers focus both ways without clicks or scroll resets', () => {
-        const click = jest.fn();
+        const click = vi.fn();
         pane.addEventListener('click', click);
         pane.scrollTop = 400;
         category.focus();
@@ -146,7 +146,7 @@ describe('Channel scroll focus', () => {
     it.each(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'])(
         'retains native %s scrolling when a virtual row is recycled',
         (name) => {
-            const globalKey = jest.fn();
+            const globalKey = vi.fn();
             document.addEventListener('keydown', globalKey);
             try {
                 action.focus();

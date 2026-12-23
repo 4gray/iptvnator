@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { FormArray, FormControl } from '@angular/forms';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
@@ -997,29 +998,85 @@ describe('SettingsComponent form', () => {
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 
-        it('compares the frame-copy opt-in against the engine the app runs', async () => {
-            // Stored true, but the engine could not honour it at launch.
-            component.form.setRunningValue('embeddedMpvFrameCopy', false);
-            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(true);
+        it('compares the compatibility mode against the engine the app runs', async () => {
+            // The probe answer is withdrawn so the page's own effect does
+            // not overwrite the running values this test sets by hand.
+            component.embeddedMpv.support.set(null);
+            fixture.detectChanges();
+            // Stored true, but the app launched on the other engine.
+            component.form.setRunningValue('embeddedMpvNativeView', false);
+            component.settingsForm.get('embeddedMpvNativeView')?.setValue(true);
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
 
             expect(component.form.restartPendingControls()).toEqual([
-                'embeddedMpvFrameCopy',
+                'embeddedMpvNativeView',
             ]);
 
             // A staged, unsaved edit back to the launch value changes nothing:
             // the saved setting still needs the restart.
-            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(false);
-            component.form.setRunningValue('embeddedMpvFrameCopy', false);
+            component.settingsForm
+                .get('embeddedMpvNativeView')
+                ?.setValue(false);
+            component.form.setRunningValue('embeddedMpvNativeView', false);
             expect(component.form.restartPendingControls()).toEqual([
-                'embeddedMpvFrameCopy',
+                'embeddedMpvNativeView',
             ]);
 
-            // The engine catches up (a later probe reports frame copy): the
+            // The engine catches up (a later probe reports native view): the
             // notice goes without another save.
-            component.form.setRunningValue('embeddedMpvFrameCopy', true);
+            component.form.setRunningValue('embeddedMpvNativeView', true);
+            expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('takes the running engine from the probe where frame-copy is available', async () => {
+            Object.assign(component.embeddedMpv, {
+                frameCopyAvailable: signal(true),
+            });
+            // Frame-copy is usable, yet this launch runs native-view (an env
+            // override, or Embedded MPV was picked after launch): the saved
+            // default needs a restart to apply.
+            settingsStore._setSettings({ player: VideoPlayer.EmbeddedMpv });
+            component.embeddedMpv.support.set({
+                supported: true,
+                platform: 'darwin',
+                engine: 'native',
+                frameCopyAvailable: true,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.form.restartPendingControls()).toEqual([
+                'embeddedMpvNativeView',
+            ]);
+        });
+
+        it('asks for no engine restart while another player is saved', async () => {
+            Object.assign(component.embeddedMpv, {
+                frameCopyAvailable: signal(true),
+            });
+            component.embeddedMpv.support.set({
+                supported: true,
+                platform: 'darwin',
+                engine: 'native',
+                frameCopyAvailable: true,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('asks for no restart when the engine choice cannot change what runs', async () => {
+            // Frame-copy is not available: both values run native-view, so
+            // the page dropped the control from the launch record.
+            component.form.setRunningValue('embeddedMpvNativeView', undefined);
+            component.settingsForm.get('embeddedMpvNativeView')?.setValue(true);
+            component.settingsForm.markAsDirty();
+            component.onSubmit();
+            await fixture.whenStable();
+
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 

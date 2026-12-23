@@ -10,6 +10,22 @@ Samsung Tizen TV uses the same client/build, with a minimum of Tizen 5.5
 The [community device report](../development/tv-tizen-validation.md#community-device-test)
 records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks.
 
+## Older Chromium compatibility
+
+The standard TV package keeps a single classic script, lowered to ES2016 so
+older Chromium 53 engines can parse it before checking runtime capabilities.
+Missing browser APIs (including string padding) and focus-within behavior are
+installed conditionally. Legacy focus classes expand the navigation rail only
+in remote mode; in pointer mode the rail follows its explicit open state even
+when focus stays on the selected button. Where AbortController is missing, the
+legacy fetch wrapper rejects both the pending request and body reader on abort, preserving
+application deadlines even if the browser cannot stop the underlying transfer;
+Flexbox layouts apply only when Grid is unavailable. Chromium 68 and newer
+retain their native implementations and existing Grid layout. Compatibility
+does not add a new server API or certify codecs, device authorization, or
+the native provider service on older webOS; older service runtimes may need
+a separate home-server setup.
+
 ## Runtime and ownership
 
 - `tv-feature`: shell, sources/settings forms, cinematic home, catalogs, live
@@ -29,7 +45,7 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
   with the LG app. It serves the provider routes on loopback; see
   [Provider gateways](#provider-gateways).
 
-The Vite build targets `chrome68`, emits a single classic deferred IIFE and
+The Vite build lowers syntax and CSS to `chrome53`, emits a single classic deferred IIFE and
 relative assets for packaged `file://` launch. Runtime module inspection rejects
 Angular, NgRx, RxJS and Electron. TV client lint rejects Node/framework imports
 and existing domain/type constraints remain additive.
@@ -230,11 +246,11 @@ next reload. Retire the switch within two TV releases.
 `createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
 the gateway from the saved settings:
 
-| Mode | When | Requests |
-| --- | --- | --- |
-| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
+| Mode     | When                                                       | Requests                                                                      |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `server` | A backend URL is saved.                                    | `ProviderTransport` to the home server's provider routes, as above.           |
 | `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
-| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
+| `direct` | No backend and no device service.                          | The TV app requests Xtream and M3U endpoints itself.                          |
 
 A saved backend is never replaced silently. When it fails, requests fail and
 recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
@@ -971,7 +987,14 @@ list of row references per list type in each provider instance, so Home's
 three rails do not discard each other's order. Adopting a refreshed list drops
 the order built from the list it replaced, so that list can be freed even
 before its grid is opened again. Each page uses the latest category
-labels and maps only its own rows to media items. The temporary browser storage
+labels and maps only its own rows to media items. Large Xtream matching scans
+yield every 1024 rows so remote input and cancellation can run; an aborted
+scan never publishes or caches its order. TV providers expose pages of at most
+40 titles (or fewer if a Stalker portal page is smaller), without skipping
+rows. This bounds client materialization, not the size of an Xtream whole-list
+download or a Stalker server response. The temporary browser storage key
+`iptvnator.tv.useSixtyTitlePages` set to `1` restores 60-title client pages on
+reload; remove the key and reload to restore the default. The temporary browser storage
 key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables reuse on
 reload. Remove the key and reload to enable reuse. Retire the switch within two
 TV releases. The framework-free `xtreamCatalogTimestamp` uses the shared epoch
@@ -1113,7 +1136,9 @@ Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
 deduplicated, successful sequences have a session cache capped at twelve, and
 route/source/provider changes cancel the lane. Named historical entries can use
-exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
+exact parent lookup, bounded per catalog to 30 requests with 40-title pages
+(1,200 titles) or the previous 20 requests for 60-title rollback and smaller
+provider-defined pages, and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent
 from the Home catalog resumes lookup without leaving Home. Lookup failure
 leaves Home usable and Details retains explicit retry. Other sources are
@@ -1218,6 +1243,8 @@ Circular actor/director/creator controls open cached, language-scoped person
 details and the complete combined acting/directing/creating filmography. Missing
 photos keep initials. Selecting a filmography card searches only the current
 provider, trying display and original titles and paging its search results.
+Each title/catalog lookup shares the exact-parent lookup limit: 30 requests for
+40-title pages, and the previous 20 for other page sizes.
 Stalker TV credits search both the regular series catalog and VOD-embedded/lazy
 series. A failed catalog or query does not suppress a match from another one;
 absence is reported only after every relevant lookup completes.
@@ -1274,6 +1301,29 @@ Failures expose a retry without blocking playback. A session-only LRU holds at
 most 120 entries, separated by media type and language, with the existing TTLs.
 Changing key/language or disabling enrichment replaces the cache. No key or API
 response is logged. The settings section includes the official logo and attribution.
+
+## Remote Back and connection ownership
+
+Dialogs, channel and programme overlays, and the Up next card retain their
+existing Back priority. A pending Next episode activation also takes priority:
+one Back cancels it and leaves fullscreen. With no modal or activation pending,
+Back dismisses visible fullscreen
+controls without stopping the video; a distinct subsequent Back leaves
+fullscreen and restores the playback origin. A held Back acts once even across
+view changes; arrow repeats and typing Backspace retain their normal behavior. Controls
+explicitly dismissed by Back remain hidden across pause state changes until
+deliberate input. OK reveals the controls without activating them, restoring
+the dismissed control or falling back to play/pause if it is unavailable.
+
+Outside fullscreen, Back cancels an explicit backend setup/discovery from any
+view, and an in-flight source connection from Home only. From Home it cancels
+without exiting the app; from other views it continues normal route navigation
+and leaves the source connecting, since that is often its automatic start.
+Backend setup is cancellable
+through verification, but once verified settings are queued to storage, Back
+navigates normally and the save completes with its actual result. Cancelled
+source attempts cannot publish a late ready or failed state and offer manual
+Retry connection. Periodic backend health checks are not treated as explicit setup.
 
 ## Horizontal navigation
 

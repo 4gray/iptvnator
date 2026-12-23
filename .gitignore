@@ -72,8 +72,9 @@ Thumbs.db
 .agents/*
 !.agents/skills/
 !.agents/skills/**
-# Track only the shared Claude directory symlinks; personal skills stay local.
+# Track only the shared settings and skill symlinks; personal files stay local.
 .claude/*
+!.claude/settings.json
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/iptvnator-nx-architecture
@@ -101,3 +102,4 @@ vendor/embedded-mpv/*/runtime-manifest.json
 mempalace.yaml
 entities.json
 .claude/settings.local.json
+CLAUDE.local.md

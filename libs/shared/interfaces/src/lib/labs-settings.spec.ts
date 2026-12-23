@@ -6,6 +6,7 @@ import {
     LAB_DEFINITIONS,
     labCapability,
     labOptionsKey,
+    labsForRuntime,
     labsWithLegacySwitches,
     normalizeLabsSettings,
     type LabDefinition,
@@ -36,6 +37,7 @@ describe('normalizeLabsSettings', () => {
             sports: false,
             miniPlayer: false,
             stalkerCatalog: false,
+            webCatchUp: false,
         });
         // A lab without options keeps only its switch.
         expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);
@@ -87,6 +89,30 @@ describe('a switch that became a lab', () => {
         ).toBe(false);
     });
 
+    it('keeps web catch-up on for whoever had the old EPG setting on', () => {
+        expect(
+            normalizeLabsSettings(
+                labsWithLegacySwitches({
+                    webXtreamCatchUp: true,
+                    stalkerLocalCatalog: true,
+                    labs: { webCatchUp: undefined, sports: true },
+                })
+            )
+        ).toMatchObject({
+            sports: true,
+            stalkerCatalog: true,
+            webCatchUp: true,
+        });
+        expect(
+            normalizeLabsSettings(
+                labsWithLegacySwitches({
+                    webXtreamCatchUp: true,
+                    labs: { webCatchUp: false },
+                })
+            ).webCatchUp
+        ).toBe(false);
+    });
+
     it('leaves the lab off without the old setting', () => {
         for (const stored of [{}, { stalkerLocalCatalog: false }]) {
             expect(
@@ -133,6 +159,14 @@ describe('lab registry', () => {
         expect(
             normalizeLabsSettings({ sample: 'yes', other: true }, [lab])
         ).toEqual({ sample: false, sampleOptions: { size: 1 } });
+    });
+
+    it('leaves web-only labs out of the desktop app', () => {
+        const desktop = labsForRuntime(false).map((lab) => lab.id);
+        const web = labsForRuntime(true).map((lab) => lab.id);
+        expect(desktop).not.toContain('webCatchUp');
+        expect(web).toContain('webCatchUp');
+        expect(web).toEqual(LAB_DEFINITIONS.map((lab) => lab.id));
     });
 
     it('reads a lab switch from stored settings of any shape', () => {

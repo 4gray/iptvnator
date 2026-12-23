@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -24,11 +25,11 @@ describe('TmdbMatchDialogComponent', () => {
     let data: TmdbMatchContext;
     let previous: TmdbMatchChoice | null;
     let enabled: boolean;
-    let search: jest.Mock;
-    let searchMovie: jest.Mock;
-    let details: jest.Mock;
-    let save: jest.Mock;
-    let close: jest.Mock;
+    let search: Mock;
+    let searchMovie: Mock;
+    let details: Mock;
+    let save: Mock;
+    let close: Mock;
     let fixture: ComponentFixture<TmdbMatchDialogComponent> | undefined;
 
     beforeEach(async () => {
@@ -44,11 +45,11 @@ describe('TmdbMatchDialogComponent', () => {
         previous = null;
         enabled = true;
         fixture = undefined;
-        search = jest.fn().mockResolvedValue([result]);
-        searchMovie = jest.fn().mockResolvedValue([]);
-        details = jest.fn().mockResolvedValue(result);
-        save = jest.fn().mockResolvedValue(undefined);
-        close = jest.fn();
+        search = vi.fn().mockResolvedValue([result]);
+        searchMovie = vi.fn().mockResolvedValue([]);
+        details = vi.fn().mockResolvedValue(result);
+        save = vi.fn().mockResolvedValue(undefined);
+        close = vi.fn();
         await TestBed.configureTestingModule({
             imports: [TmdbMatchDialogComponent, TranslateModule.forRoot()],
             providers: [
@@ -100,7 +101,7 @@ describe('TmdbMatchDialogComponent', () => {
 
     afterEach(() => {
         fixture?.destroy();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     async function create() {
@@ -404,20 +405,20 @@ describe('TmdbMatchDialogComponent', () => {
     });
 
     it('debounces edits, skips short queries and cancels queued searches on close', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         fixture = TestBed.createComponent(TmdbMatchDialogComponent);
         await Promise.resolve();
         const component = fixture.componentInstance;
         component.setQuery('a');
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         expect(search).toHaveBeenCalledTimes(1);
         expect(component.loading()).toBe(false);
         component.setQuery('Synthetic first');
-        await jest.advanceTimersByTimeAsync(100);
+        await vi.advanceTimersByTimeAsync(100);
         component.setQuery('Synthetic latest');
-        await jest.advanceTimersByTimeAsync(299);
+        await vi.advanceTimersByTimeAsync(299);
         expect(search).toHaveBeenCalledTimes(1);
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
         expect(search).toHaveBeenLastCalledWith(
             'Synthetic latest',
             null,
@@ -427,7 +428,7 @@ describe('TmdbMatchDialogComponent', () => {
         component.setQuery('Synthetic closed');
         fixture.destroy();
         fixture = undefined;
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
         expect(search).toHaveBeenCalledTimes(2);
     });
 

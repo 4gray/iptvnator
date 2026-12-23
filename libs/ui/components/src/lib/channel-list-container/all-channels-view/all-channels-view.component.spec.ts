@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -41,7 +42,7 @@ function createChannel(id: string, name: string, url: string): Channel {
 describe('AllChannelsViewComponent', () => {
     let fixture: ComponentFixture<AllChannelsViewComponent>;
     let component: AllChannelsViewComponent;
-    let dialog: { open: jest.Mock };
+    let dialog: { open: Mock };
 
     const primaryChannel = createChannel(
         'channel-1',
@@ -53,7 +54,7 @@ describe('AllChannelsViewComponent', () => {
         localStorage.removeItem(ALL_CHANNELS_SORT_STORAGE_KEY);
 
         dialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         await TestBed.configureTestingModule({
@@ -131,7 +132,7 @@ describe('AllChannelsViewComponent', () => {
             fixture.nativeElement.querySelector('button.channel-content')
                 .disabled
         ).toBe(false);
-        const toggled = jest.fn();
+        const toggled = vi.fn();
         component.favoriteToggled.subscribe(toggled);
         favorite.click();
         expect(toggled).not.toHaveBeenCalled();
@@ -306,7 +307,7 @@ describe('AllChannelsViewComponent', () => {
     });
 
     it('emits sidebar toggle requests from the inline header action', () => {
-        const sidebarToggleRequested = jest.fn();
+        const sidebarToggleRequested = vi.fn();
         component.sidebarToggleRequested.subscribe(sidebarToggleRequested);
 
         const toggleButton = fixture.nativeElement.querySelector(
@@ -319,9 +320,9 @@ describe('AllChannelsViewComponent', () => {
     });
 
     it('stores viewport coordinates for the context menu and opens the dialog for that channel', async () => {
-        const openMenuSpy = jest
+        const openMenuSpy = vi
             .spyOn(component.channelContextMenu(), 'open')
-            .mockImplementation();
+            .mockImplementation(() => undefined);
 
         component.onChannelContextMenu(primaryChannel, {
             clientX: 144,
@@ -423,7 +424,7 @@ describe('AllChannelsViewComponent', () => {
         });
 
         it('preserves a matching search and ignores reveal without an eligible playing channel', () => {
-            const clearSearch = jest.fn();
+            const clearSearch = vi.fn();
             component.clearSearchRequested.subscribe(clearSearch);
             component.revealPlayingChannel();
             expect(clearSearch).not.toHaveBeenCalled();
@@ -458,13 +459,13 @@ describe('AllChannelsViewComponent', () => {
             fixture.componentRef.setInput('searchTerm', 'Sports');
             fixture.detectChanges();
 
-            const clearSearch = jest.fn();
+            const clearSearch = vi.fn();
             component.clearSearchRequested.subscribe(clearSearch);
 
-            const scrollToIndexSpy = jest
+            const scrollToIndexSpy = vi
                 .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToIndex')
                 .mockImplementation(() => undefined);
-            const scrollToOffsetSpy = jest
+            const scrollToOffsetSpy = vi
                 .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToOffset')
                 .mockImplementation(() => undefined);
 

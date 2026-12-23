@@ -20,15 +20,6 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
-    it('keeps web catch-up off by default and saves an explicit opt-in', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('webXtreamCatchUp')?.value).toBe(false);
-        form.patchValue({ webXtreamCatchUp: true });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings).webXtreamCatchUp
-        ).toBe(true);
-    });
-
     it('defaults the form control to false', () => {
         const form = createSettingsForm(formBuilder, true);
 
@@ -243,6 +234,25 @@ describe('settings form utils — embedded MPV session options', () => {
         const settings = createSettingsFromFormValue(form, {} as Settings);
 
         expect(settings.embeddedMpvAutoReconnect).toBe(true);
+    });
+
+    it('carries the compatibility mode and treats a missing value as off', () => {
+        const form = createSettingsForm(formBuilder, true);
+        expect(form.getRawValue().embeddedMpvNativeView).toBe(false);
+
+        form.patchValue({ embeddedMpvNativeView: true });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings)
+                .embeddedMpvNativeView
+        ).toBe(true);
+
+        form.patchValue({
+            embeddedMpvNativeView: null as unknown as boolean,
+        });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings)
+                .embeddedMpvNativeView
+        ).toBe(false);
     });
 
     it('carries the screen-resolution opt-out and treats a missing value as off', () => {

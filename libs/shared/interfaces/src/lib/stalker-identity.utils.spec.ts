@@ -48,7 +48,7 @@ describe('deriveStalkerDeviceIdsFromMac', () => {
     });
 
     it.each([{}, undefined])(
-        'derives the same pair without Web Crypto (%p)',
+        'derives the same pair without Web Crypto (%o)',
         async (cryptoApi) => {
             Object.defineProperty(globalThis, 'crypto', {
                 configurable: true,

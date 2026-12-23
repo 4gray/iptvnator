@@ -62,7 +62,7 @@ describe('StandbyViewComponent', () => {
         expect(image()?.getAttribute('src')).toBe(
             'assets/images/mascot/welcome.webp'
         );
-        expect(host.querySelectorAll('.standby__ring')).toHaveLength(7);
+        expect(host.querySelectorAll('.standby__ring')).toHaveLength(5);
         expect(
             host.querySelector('.standby__mascot')?.getAttribute('aria-hidden')
         ).toBe('true');

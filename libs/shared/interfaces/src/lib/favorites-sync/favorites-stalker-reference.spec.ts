@@ -20,7 +20,7 @@ describe('historical Stalker favorite references', () => {
         [{ id: '42', category_id: 'series', series: [1, 2] }, 'embedded'],
         [{ id: '42', category_id: 'series', is_series: '1' }, 'lazy'],
         [{ id: '42', category_id: 'series' }, 'regular'],
-    ] as const)('preserves legacy series origin for %o', (item, mode) => {
+    ] as const)('preserves legacy series origin for %o (%s)', (item, mode) => {
         expect(
             stalkerFavoriteReference({
                 ...item,
@@ -43,7 +43,7 @@ describe('historical Stalker favorite references', () => {
         });
     });
     it.each([false, 0, '0', 'false', 'FALSE', '', null] as const)(
-        'keeps the explicit negative scalar series=%p on the movie path',
+        'keeps the explicit negative scalar series=%o on the movie path',
         (series) => {
             expect(
                 stalkerFavoriteReference({

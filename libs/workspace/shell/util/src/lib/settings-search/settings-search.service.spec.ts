@@ -225,15 +225,15 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-sources');
         expect(entries).not.toContain('prefer-uploaded-epg');
         expect(entries).not.toContain('epg-clear-data');
-        expect(entries).not.toContain('web-xtream-catchup');
+        expect(entries).not.toContain('labs-webCatchUp');
     });
 
-    it('offers the web catch-up switch only in the web version', () => {
+    it('offers the web catch-up lab only in the web version', () => {
         const { service } = setup({ supportsProviderEpg: true, isPwa: true });
 
         const entries = service.visibleEntries().map(({ id }) => id);
 
-        expect(entries).toContain('web-xtream-catchup');
+        expect(entries).toContain('labs-webCatchUp');
     });
 
     it('offers the desktop rows that need no probe on a capable runtime', () => {
@@ -248,7 +248,7 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('vod-auto-failover');
         // Embedded MPV rows wait for the support probe.
         expect(entries).not.toContain('embedded-mpv-extra-options');
-        expect(entries).not.toContain('embedded-mpv-frame-copy');
+        expect(entries).not.toContain('embedded-mpv-native-view');
         expect(entries).not.toContain('embedded-mpv-screen-resolution');
         // Connecting a server is available before any connection exists.
         expect(entries).toContain('source-server');
@@ -349,7 +349,7 @@ describe('SettingsSearchService', () => {
             expect(entries).toContain('embedded-mpv-auto-reconnect');
             // Frame copy is not available on this machine, so the row the
             // settings page never renders must not be offered either.
-            expect(entries).not.toContain('embedded-mpv-frame-copy');
+            expect(entries).not.toContain('embedded-mpv-native-view');
             expect(service.ensureEmbeddedMpvSupportLoaded()).toBeUndefined();
             expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(1);
         });
@@ -364,7 +364,7 @@ describe('SettingsSearchService', () => {
             await service.ensureEmbeddedMpvSupportLoaded();
 
             expect(service.visibleEntries().map(({ id }) => id)).toContain(
-                'embedded-mpv-frame-copy'
+                'embedded-mpv-native-view'
             );
         });
 
