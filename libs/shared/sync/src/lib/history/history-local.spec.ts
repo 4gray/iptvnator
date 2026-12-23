@@ -116,6 +116,55 @@ describe('atomic history local stores', () => {
                 const before=await pages[0].evaluate(async scope=>new window.historyTest.IndexedDbHistoryStore('nas').read(scope),scope);assert.equal(before.pending.length,40);
                 const checked=await pages[0].evaluate(async scope=>{const store=new window.historyTest.IndexedDbHistoryStore('nas');let failures=0;try{await store.mutate(scope,current=>{current.pending=[];throw new Error('synthetic rollback');});}catch{failures++;}try{await store.read({...scope,instanceId:'other'});}catch{failures++;}return {value:await store.read(scope),failures};},scope);
                 assert.deepEqual(checked.value,before);assert.equal(checked.failures,2);
+                const isolated = await pages[0].evaluate(async ({scope, before}) => {
+                    const Store = window.historyTest.IndexedDbHistoryStore;
+                    const rejected = async run => {
+                        try { await run(); return ''; }
+                        catch (error) { return error.message; }
+                    };
+                    let revoked = false, staleMutatorCalled = false;
+                    const binding = {
+                        namespace: 'synthetic-viewer',
+                        assertScope(candidate) {
+                            if (candidate.sourceIncarnation !== scope.sourceIncarnation)
+                                throw new Error('synthetic scope refused');
+                        },
+                        assertRecord(_scope, record) {
+                            if (revoked || record.pending.length)
+                                throw new Error('synthetic consent refused');
+                        },
+                    };
+                    const store = new Store('nas', binding);
+                    const sibling = new Store('nas', { ...binding, namespace: 'synthetic-sibling' });
+                    const clean = { ...before, pending: [] };
+                    const initiallyEmpty = await store.read(scope);
+                    await store.mutate(scope, () => clean);
+                    const siblingEmpty = await sibling.read(scope);
+                    const wrongScope = await rejected(() => store.read({ ...scope, sourceIncarnation: 'retired' }));
+                    const writeRefused = await rejected(() => store.mutate(scope, () => before));
+                    revoked = true;
+                    const readRefused = await rejected(() => store.read(scope));
+                    const staleRefused = await rejected(() => store.mutate(scope, current => {
+                        staleMutatorCalled = true;
+                        return current;
+                    }));
+                    revoked = false;
+                    return {
+                        initiallyEmpty, siblingEmpty, wrongScope, writeRefused,
+                        readRefused, staleRefused, staleMutatorCalled,
+                        saved: await new Store('nas', binding).read(scope),
+                        legacy: await new Store('nas').read(scope),
+                    };
+                }, {scope, before});
+                assert.equal(isolated.initiallyEmpty, null);
+                assert.equal(isolated.siblingEmpty, null);
+                assert.equal(isolated.wrongScope, 'synthetic scope refused');
+                assert.equal(isolated.writeRefused, 'synthetic consent refused');
+                assert.equal(isolated.readRefused, 'synthetic consent refused');
+                assert.equal(isolated.staleRefused, 'synthetic consent refused');
+                assert.equal(isolated.staleMutatorCalled, false);
+                assert.deepEqual(isolated.saved, { ...before, pending: [] });
+                assert.deepEqual(isolated.legacy, before);
                 const snapshots=await Promise.all(pages.map(page=>page.evaluate(()=>globalThis.__coverage__??{})));
                 await pages[1].reload();await pages[1].addScriptTag({content:bundle});assert.deepEqual(await pages[1].evaluate(async scope=>new window.historyTest.IndexedDbHistoryStore('nas').read(scope),scope),before);
                 snapshots.push(await pages[1].evaluate(()=>globalThis.__coverage__??{}));writeRuntimeCoverage(process.env.IPTVNATOR_TEST_COVERAGE_FILE,snapshots);await context.close();process.stdout.write('history IDB verified');
