@@ -746,8 +746,9 @@ the view discards the choice.
 The macOS native-view addon also exports `addSubtitle` (`sub-add <path>
 select`), `setSubtitleDelay` (`sub-delay`, clamped to ±60 s) and
 `setSubtitleStyle` (`sub-scale`, `sub-pos`, `sub-color`), so it reports the
-`externalSubtitles`, `subtitleDelay` and `subtitleStyle` capabilities. All are
-asynchronous. The snapshot learns about a loaded file from the observed
+`externalSubtitles`, `subtitleDelay`, `subtitleStyle` and `subtitlePosition`
+capabilities. All are asynchronous; with `IPTVNATOR_TRACE_EMBEDDED_MPV=1` the
+addon also traces the values mpv reports back (`property sub-pos=…`). The snapshot learns about a loaded file from the observed
 `track-list` and `sid`; a file mpv cannot read adds no track and does not
 interrupt playback. The Windows and Linux native-view addons do not export
 them. The dock offers its Subtitles button when there is a track **or** the

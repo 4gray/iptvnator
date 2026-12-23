@@ -282,6 +282,9 @@ void updateSessionError(
     bool engineError = false
 );
 
+/** Observer id of the properties that are only written to the trace. */
+constexpr uint64_t kTracedPropertyObserverId = 1000;
+
 bool isEmbeddedMpvTraceEnabled()
 {
     const char* value = std::getenv("IPTVNATOR_TRACE_EMBEDDED_MPV");
@@ -1405,6 +1408,20 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     break;
                 }
 
+                if (event->reply_userdata == kTracedPropertyObserverId) {
+                    if (property->format == MPV_FORMAT_STRING &&
+                        property->data) {
+                        const char* value =
+                            *static_cast<char**>(property->data);
+                        traceEmbeddedMpv(
+                            session,
+                            "property " + propertyName + "=" +
+                                (value ? value : "")
+                        );
+                    }
+                    break;
+                }
+
                 if (propertyName == "time-pos" &&
                     property->format == MPV_FORMAT_DOUBLE &&
                     property->data) {
@@ -1495,7 +1512,9 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                 if (propertyName == "aid" &&
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
-                    const auto* aidValue = static_cast<char*>(property->data);
+                    // MPV_FORMAT_STRING hands over a char**.
+                    const char* aidValue =
+                        *static_cast<char**>(property->data);
                     int64_t selectedTrackId = -1;
                     if (aidValue && parseIntegerString(aidValue, selectedTrackId)) {
                         updateSelectedAudioTrack(
@@ -2048,6 +2067,20 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
         onRenderContextUpdate,
         session->renderCallbackContext
     );
+
+    if (isEmbeddedMpvTraceEnabled()) {
+        // Setters are asynchronous and the snapshot does not carry these
+        // values; the trace shows what mpv itself reports.
+        for (const char* name :
+             {"sub-delay", "sub-scale", "sub-pos", "sub-color"}) {
+            mpv_observe_property(
+                session->handle,
+                kTracedPropertyObserverId,
+                name,
+                MPV_FORMAT_STRING
+            );
+        }
+    }
 
     mpv_observe_property(session->handle, 1, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(session->handle, 2, "duration", MPV_FORMAT_DOUBLE);

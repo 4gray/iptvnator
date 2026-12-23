@@ -152,6 +152,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             externalSubtitles: optionalCapabilities?.externalSubtitles ?? false,
             subtitleDelay: optionalCapabilities?.subtitleDelay ?? false,
             subtitleStyle: optionalCapabilities?.subtitleStyle ?? false,
+            subtitlePosition: optionalCapabilities?.subtitlePosition ?? false,
             playbackSpeed: optionalCapabilities?.playbackSpeed ?? false,
             aspectRatio: optionalCapabilities?.aspectOverride ?? false,
             videoFit: context.videoFit?.available() ?? false,

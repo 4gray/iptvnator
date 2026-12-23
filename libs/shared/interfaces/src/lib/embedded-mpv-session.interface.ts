@@ -25,6 +25,8 @@ export interface EmbeddedMpvCapabilities {
     subtitleDelay?: boolean;
     /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy, macOS native-view). */
     subtitleStyle?: boolean;
+    /** Adjusting `sub-pos` at runtime (frame-copy, macOS native-view). */
+    subtitlePosition?: boolean;
     /**
      * Live `brightness`/`contrast`/`saturation`/`gamma`/`hue` (video
      * equalizer). Requires a rebuilt addon/helper; older runtimes hide it.
@@ -35,8 +37,9 @@ export interface EmbeddedMpvCapabilities {
 /**
  * Subtitle presentation preferences forwarded to mpv: `sizePercent` maps to
  * `sub-scale` (100 = 1.0); `color` maps to `sub-color`, null restores mpv's
- * default; `raisePercent` maps to `sub-pos` (macOS native-view only). Alias of the canonical shared shape so the renderer controls and
- * the IPC contract cannot drift structurally.
+ * default; `raisePercent` maps to `sub-pos` (100 - value). Alias of the
+ * canonical shared shape so the renderer controls and the IPC contract cannot
+ * drift structurally.
  */
 export type EmbeddedMpvSubtitleStyle = PlayerSubtitleStyle;
 

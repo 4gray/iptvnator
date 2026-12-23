@@ -7,15 +7,14 @@ import {
     SUBTITLE_COLOR_PRESETS,
     SUBTITLE_DELAY_STEP_SECONDS,
     SUBTITLE_SIZE_PRESETS,
+    steppedSubtitleRaise,
     subtitleDelayLabel,
+    subtitleRaiseLabel,
 } from '../player-controls/subtitle-style';
 import type {
     EmbeddedMpvDockChip,
     EmbeddedMpvDockPanelView,
 } from './embedded-mpv-dock-panels';
-
-const RAISE_STEP_PERCENT = 5;
-const RAISE_MAX_PERCENT = 90;
 
 export interface EmbeddedMpvDockSubtitleActionsDeps {
     readonly controls: Pick<
@@ -104,7 +103,7 @@ export class EmbeddedMpvDockSubtitleActions {
         const size = (percent: number) =>
             `${this.text('SUBTITLE_SIZE')}: ${percent}%`;
         const position = (percent: number) =>
-            `${this.text('SUBTITLE_POSITION')}: ${percent > 0 ? '+' : ''}${percent}%`;
+            `${this.text('SUBTITLE_POSITION')}: ${subtitleRaiseLabel(percent)}`;
         const color = SUBTITLE_COLOR_PRESETS.find(
             (preset) => preset.value === style.color
         );
@@ -174,9 +173,7 @@ export class EmbeddedMpvDockSubtitleActions {
     }
 
     private raise(direction: 1 | -1): number {
-        const next =
-            (this.style().raisePercent ?? 0) + direction * RAISE_STEP_PERCENT;
-        return Math.max(0, Math.min(RAISE_MAX_PERCENT, next));
+        return steppedSubtitleRaise(this.style(), direction);
     }
 
     private nextColor() {

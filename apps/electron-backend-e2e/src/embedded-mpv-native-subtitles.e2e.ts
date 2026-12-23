@@ -45,9 +45,22 @@ test('@playback @electron @embedded-mpv native-view loads a subtitle file for a 
                 IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT: '1',
                 IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY: '0',
                 IPTVNATOR_EMBEDDED_MPV_ALLOW_HOMEBREW: '1',
+                IPTVNATOR_TRACE_EMBEDDED_MPV: '1',
             },
         });
         app = launched;
+        let nativeTrace = '';
+        launched.electronApp.process().stderr?.on('data', (chunk: Buffer) => {
+            nativeTrace += chunk.toString();
+        });
+        /** The latest value mpv itself reported, not the one the UI asked for. */
+        const mpvValue = (name: string) =>
+            [
+                ...nativeTrace.matchAll(
+                    new RegExp(`\\[trace\\] property ${name}=(.*)`, 'g')
+                ),
+            ].at(-1)?.[1];
+        const mpvNumber = (name: string) => Number(mpvValue(name));
         const page = launched.mainWindow;
         const support = await page.evaluate(() =>
             window.electron.getEmbeddedMpvSupport()
@@ -114,15 +127,22 @@ test('@playback @electron @embedded-mpv native-view loads a subtitle file for a 
 
         await chip('delay-increase').click();
         await expect(chip('delay-reset')).toContainText('+0.5 s');
+        await expect.poll(() => mpvNumber('sub-delay')).toBeCloseTo(0.5);
         await chip('delay-reset').click();
-        await expect(chip('delay-reset')).toContainText('0 s');
+        await expect(chip('delay-reset')).toContainText(': 0 s');
+        await expect.poll(() => mpvNumber('sub-delay')).toBeCloseTo(0);
 
         await chip('style').click();
         await chip('size-increase').click();
         await expect(chip('size-reset')).toContainText('125%');
+        await expect.poll(() => mpvNumber('sub-scale')).toBeCloseTo(1.25);
         await chip('position-up').click();
         await expect(chip('position-reset')).toContainText('+5%');
+        await expect.poll(() => mpvNumber('sub-pos')).toBeCloseTo(95);
+        // White equals mpv's default, so step on to yellow.
         await chip('color').click();
+        await chip('color').click();
+        await expect.poll(() => mpvValue('sub-color')).toMatch(/ffe94f$/i);
         await page.screenshot({
             path: test.info().outputPath('subtitle-appearance.png'),
         });
