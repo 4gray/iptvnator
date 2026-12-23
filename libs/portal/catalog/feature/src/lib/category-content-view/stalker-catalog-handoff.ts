@@ -21,6 +21,7 @@ import {
     type PortalCatalogFacade,
 } from '@iptvnator/portal/shared/util';
 import { ParentalLockService } from '@iptvnator/services';
+import { createCatalogItemAddress } from './catalog-item-address';
 import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 
 function itemIdentity(
@@ -51,6 +52,26 @@ export function createStalkerCatalogHandoff<T extends Record<string, unknown>>(
             : undefined
     );
 
+    const isLocked = (item: Record<string, unknown>): boolean => {
+        const playlistId = catalog.playlist()?.id;
+        const section = catalog.contentType();
+        const category = item['category_id'];
+        return (
+            !!playlistId &&
+            (section === 'vod' || section === 'series') &&
+            injector
+                .get(ParentalLockService)
+                .isStalkerCategoryLocked(
+                    playlistId,
+                    section,
+                    typeof category === 'number' || typeof category === 'string'
+                        ? category
+                        : null
+                )
+        );
+    };
+    const address = createCatalogItemAddress(catalog, isLocked);
+
     function open(relatedEntry: boolean, restoreOrigin: boolean): void {
         if (catalog.provider !== 'stalker') return;
         const state = window.history.state;
@@ -74,6 +95,7 @@ export function createStalkerCatalogHandoff<T extends Record<string, unknown>>(
             ) {
                 consumeStalkerReturnMarker();
             }
+            address.open();
             return;
         }
 
@@ -84,21 +106,7 @@ export function createStalkerCatalogHandoff<T extends Record<string, unknown>>(
             PROVIDER_ONLY_DETAIL_PRESENTATION_STATE_KEY,
             ...(restored ? [STALKER_SIMILAR_ORIGIN] : []),
         ]);
-        const category = item['category_id'];
-        if (
-            (restored || relatedEntry) &&
-            playlistId &&
-            (section === 'vod' || section === 'series') &&
-            injector
-                .get(ParentalLockService)
-                .isStalkerCategoryLocked(
-                    playlistId,
-                    section,
-                    typeof category === 'number' || typeof category === 'string'
-                        ? category
-                        : null
-                )
-        ) {
+        if ((restored || relatedEntry) && isLocked(item)) {
             consumeStalkerReturnMarker();
             return;
         }
@@ -145,5 +153,12 @@ export function createStalkerCatalogHandoff<T extends Record<string, unknown>>(
         });
     });
 
-    return { detailInputs, open, reset: () => providerOnlyItemId.set(null) };
+    return {
+        detailInputs,
+        open,
+        reset: () => {
+            providerOnlyItemId.set(null);
+            address.cancel();
+        },
+    };
 }

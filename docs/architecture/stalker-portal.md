@@ -1780,7 +1780,15 @@ library features over a whole catalog instead of one server page.
       portal; the portal's page of the same number holds other titles.
     - A copy is as fresh as its last pass: a title the portal added since
       shows up after the next refresh from the sync panel.
-- **Not yet.** The dashboard, a detail page with its own address and the
+- **Detail address.** With the lab on, an open movie or series detail on a
+  category route writes its portal id into the address (`?item=<id>`) and is
+  reopened from it after a reload, a pasted address, browser Back or
+  Forward. The row comes from `DB_GET_STALKER_CATALOG_ITEM`
+  (`stalker-catalog-item.operations.ts`), a primary-key read that also
+  answers from a copy that is still being filled. See
+  [Portal Detail Navigation](./portal-detail-navigation.md) for the rules.
+  A title the copy does not hold opens no detail and the list stays.
+- **Not yet.** The dashboard and the
   second-stream picker's untyped listing still ask the portal; playback does not pause the crawl, and there is no
   scheduled refresh.
 

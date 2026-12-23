@@ -28,6 +28,7 @@ import {
     PORTAL_CATALOG_FACADE,
     StalkerPortalCatalogFacade,
 } from '@iptvnator/portal/shared/util';
+import { createStalkerCatalogItemAddress } from './stalker-catalog-item-address';
 import { createStalkerCatalogPositions } from './stalker-catalog-positions';
 import { createStalkerCatalogWatchFilter } from './stalker-catalog-watch-filter';
 import { StalkerWorkspaceRouteSession } from './stalker-workspace-route-session.service';
@@ -51,6 +52,8 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
         this.stalkerStore,
         this.positions
     );
+
+    readonly itemAddress = createStalkerCatalogItemAddress(this.stalkerStore);
 
     readonly provider = 'stalker' as const;
     readonly routeReady = inject(StalkerWorkspaceRouteSession).isReady;

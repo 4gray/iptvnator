@@ -88,6 +88,7 @@ import type {
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
     StalkerCatalogSearchQuery,
+    StalkerCatalogType,
     StalkerCatalogTypeState,
 } from './stalker-catalog.interface';
 import {
@@ -1453,6 +1454,15 @@ export interface ElectronBridgeApi {
         playlistId: string,
         query: StalkerCatalogSearchQuery
     ) => Promise<StalkerCatalogSearchPage | null>;
+    /**
+     * One title of the local copy by its portal id, as the portal listed it;
+     * `null` when the copy does not hold it.
+     */
+    dbGetStalkerCatalogItem: (
+        playlistId: string,
+        type: StalkerCatalogType,
+        providerId: string
+    ) => Promise<unknown>;
     onChannelChange?: (
         callback: (data: { direction: 'up' | 'down' }) => void
     ) => () => void;

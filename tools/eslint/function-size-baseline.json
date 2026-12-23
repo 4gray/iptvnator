@@ -380,7 +380,7 @@
     },
     "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-handoff.ts": {
         "complexity": {
-            "Function 'open'": [30]
+            "Function 'open'": [25]
         }
     },
     "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-hide-watched.cases.ts": {
