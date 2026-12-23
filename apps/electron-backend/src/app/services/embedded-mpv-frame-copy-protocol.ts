@@ -63,6 +63,43 @@ export function createInitialSnapshot(): NativeEmbeddedMpvSessionSnapshot {
     };
 }
 
+/**
+ * FFmpeg treats a live MPEG-TS response without Content-Length as a streamed
+ * resource, and IPTV providers routinely close such responses early. Without
+ * `reconnect_streamed` the HTTP layer gives up at that point and MPV reports
+ * the stream as ended, forcing the app to reload the whole channel. The same
+ * options must never reach HLS: there a playlist/segment boundary is a normal
+ * end of response and reconnecting replays stale data (#1682).
+ */
+const LIVE_MPEG_TS_LOAD_OPTIONS = [
+    'stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=2',
+    // A reconnect restarts the provider's live buffer from its beginning.
+    // Keeping the live cache short stops MPV replaying the last seconds.
+    'cache-secs=2',
+    'demuxer-max-back-bytes=0',
+];
+
+function isLiveMpegTsPlayback(playback: ResolvedPortalPlayback): boolean {
+    if (playback.isLive !== true) {
+        return false;
+    }
+    const streamUrl = playback.streamUrl;
+    try {
+        const url = new URL(streamUrl);
+        if (/\.ts$/i.test(url.pathname)) {
+            return true;
+        }
+        // Stalker portals build `/play/live.php?...&extension=ts` and the
+        // portal redirects it to an extensionless MPEG-TS stream.
+        return (url.searchParams.get('extension') ?? '').toLowerCase() === 'ts';
+    } catch {
+        return (
+            /\.ts(?:[?#]|$)/i.test(streamUrl) ||
+            /[?&]extension=ts(?:&|$)/i.test(streamUrl)
+        );
+    }
+}
+
 /** Build the `load` command line for a resolved playback target. */
 export function buildLoadPlaybackCommand(
     playback: ResolvedPortalPlayback
@@ -99,6 +136,11 @@ export function buildLoadPlaybackCommand(
         );
         fields.push(
             `opt.http-header-fields=${encodeProtocolValue(headerFields)}`
+        );
+    }
+    if (isLiveMpegTsPlayback(playback)) {
+        fields.push(
+            ...LIVE_MPEG_TS_LOAD_OPTIONS.map((option) => `opt.${option}`)
         );
     }
     return `load\t${fields.join('\t')}`;

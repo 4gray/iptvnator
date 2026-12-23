@@ -763,22 +763,23 @@ void handleLoadCommand(const Command& command) {
                         std::to_string(escaped.size()) + "%" + escaped;
     }
 
-    const char* args[] = {"loadfile", url.c_str(), "replace",
-                          optionString.empty() ? nullptr : optionString.c_str(),
-                          nullptr};
-    /* mpv >= 0.38 expects an index argument before options; use the
-     * options-map-free form: loadfile <url> replace [options] */
     int result;
     if (optionString.empty()) {
         const char* plain[] = {"loadfile", url.c_str(), "replace", nullptr};
         result = mpv_command(g_state.mpv, plain);
     } else {
-        const char* withOpts[] = {"loadfile", url.c_str(), "replace", "-1",
-                                  optionString.c_str(), nullptr};
-        result = mpv_command(g_state.mpv, withOpts);
-        if (result == MPV_ERROR_INVALID_PARAMETER) {
-            /* Older mpv without the index argument. */
-            result = mpv_command(g_state.mpv, args);
+        /* mpv >= 0.38 takes an index argument before the options:
+         * loadfile <url> <flags> <index> <options>; older mpv takes the
+         * options directly as the third argument. There is no command
+         * signature query, so retry the other layout when the first is
+         * rejected. */
+        const char* withIndex[] = {"loadfile", url.c_str(), "replace", "-1",
+                                   optionString.c_str(), nullptr};
+        result = mpv_command(g_state.mpv, withIndex);
+        if (result < 0) {
+            const char* legacy[] = {"loadfile", url.c_str(), "replace",
+                                    optionString.c_str(), nullptr};
+            result = mpv_command(g_state.mpv, legacy);
         }
     }
     if (result < 0) {
