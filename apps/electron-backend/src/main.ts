@@ -17,6 +17,16 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import {
+    setManualProxyResolver,
+    setProxyModeProvider,
+} from './app/util/validated-proxy';
+import { readProxyMode, readResolvedProxy } from './app/services/proxy-config';
+import {
+    announceUnreadableProxy,
+    applyProxyToSession,
+    registerProxyLogin,
+} from './app/services/proxy-session.service';
 import { disableDnsHttpsUpgrade } from './app/util/dns-https-upgrade';
 import {
     handleDownloadArtworkProtocol,
@@ -81,6 +91,14 @@ applyElectronNetworkDefaults((line) => {
         trace('startup', line);
     }
 });
+
+// Route every main-process validated request through the manual proxy when one
+// is configured (issue #153). Worker threads cannot read the store, so they are
+// handed the resolved proxy through their workerData instead.
+setManualProxyResolver(() => readResolvedProxy());
+// And let the request layer tell `off` (ignore env proxies) from `system`
+// (follow env proxies) when no manual proxy applies (issue #153, point 6).
+setProxyModeProvider(() => readProxyMode());
 
 // Keep http:// streams on http:// even when the host publishes a DNS HTTPS
 // record (Cloudflare-fronted panels without HTTPS answer 521, #1959).
@@ -172,6 +190,7 @@ export default class Main {
             App.onMainWindowCreated(listener)
         );
         App.onMainWindowCreated(installApplicationMenu);
+        App.onMainWindowCreated(announceUnreadableProxy);
         registerStaticHeaderShims();
         // Before the renderer loads, so cached artwork never races a 404.
         handleDownloadArtworkProtocol();
@@ -301,6 +320,13 @@ runEmbeddedMpvRuntimeDiagnosticOrContinue(process.argv, () => {
     // Bootstrap app events after Electron app is ready
     app.whenReady().then(async () => {
         traceStartupPhase('app.whenReady');
+        // Apply the saved proxy to the default session and answer its proxy
+        // authentication BEFORE the renderer loads or bootstrap issues its
+        // first request (issue #153): otherwise the first portal/playlist/EPG
+        // fetch and the renderer's own requests would bypass the configured
+        // proxy. Read once here; PROXY_SET re-applies on change.
+        registerProxyLogin(app);
+        await applyProxyToSession();
         await Main.bootstrapAppEvents();
     });
 

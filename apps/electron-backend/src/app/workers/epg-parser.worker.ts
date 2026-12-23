@@ -1,9 +1,12 @@
 import { epgLogger } from '../util/epg-logger';
+import { setProxyModeProvider } from '../util/validated-proxy';
 import type BetterSqlite3 from 'better-sqlite3';
 import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
+    RequestProxyMode,
+    ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
 import type { Readable } from 'node:stream';
@@ -93,6 +96,15 @@ interface WorkerResponse {
 // Worker threads keep their own Node networking defaults; see the helper.
 applyElectronNetworkDefaults();
 
+// Like the playlist worker, the EPG worker cannot read the proxy store, so the
+// mode is handed over at spawn alongside the resolved proxy. Without it `off`
+// mode with no manual proxy would fall through to the environment proxy here
+// instead of being forced direct (issue #153, point 6).
+setProxyModeProvider(
+    () =>
+        (workerData as { proxyMode?: RequestProxyMode })?.proxyMode ?? 'system'
+);
+
 const loggerLabel = '[EPG Worker]';
 
 // Batch size for database inserts
@@ -136,7 +148,12 @@ async function fetchAndParseEpgStreaming(
 
     const refresh = async () => {
         const validation = epgDb.revalidation(url);
-        decodedStream = await openEpgSourceStream(url, options, validation);
+        decodedStream = await openEpgSourceStream(
+            url,
+            options,
+            validation,
+            (workerData as { manualProxy?: ResolvedProxy })?.manualProxy
+        );
         if (!decodedStream) {
             if (!validation) throw new Error('Missing EPG response');
             if (isCancelRequested()) throw new EpgImportCancelledError();

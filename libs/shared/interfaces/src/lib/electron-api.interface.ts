@@ -12,7 +12,11 @@ import type {
     HostedDeviceCommand,
     HostedDeviceResults,
 } from './hosted-server.interface';
-export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
+export type ElectronBridgeAppMenuAction =
+    | 'settings'
+    | 'check-for-updates'
+    // Not a menu item: sent after a load while `proxy.json` cannot be read.
+    | 'proxy-unreadable';
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
@@ -95,6 +99,11 @@ import type {
     StalkerCatalogType,
     StalkerCatalogTypeState,
 } from './stalker-catalog.interface';
+import {
+    ProxyConfig,
+    ProxyConfigState,
+    ProxyTestResult,
+} from './proxy-config.interface';
 import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
@@ -1102,6 +1111,12 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeEpgSearchResult[]>;
 
     updateSettings: (settings: Partial<Settings>) => Promise<void>;
+    /** Read the device-local proxy configuration for the settings form (#153). */
+    getProxyConfig: () => Promise<ProxyConfigState>;
+    /** Persist the proxy configuration and apply it to the renderer session. */
+    setProxyConfig: (config: ProxyConfig) => Promise<ProxyConfigState>;
+    /** Probe reachability through a proxy configuration without saving it. */
+    testProxyConfig: (config: ProxyConfig) => Promise<ProxyTestResult>;
     getAiSettings: () => Promise<ElectronBridgeAiSettings>;
     setMpvPlayerPath: (mpvPlayerPath: string) => Promise<void>;
     getExternalPlayerAvailability?: (paths?: {
