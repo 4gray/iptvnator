@@ -1800,9 +1800,11 @@ library features over a whole catalog instead of one server page.
   the parental lock is applied by `CatalogTitleMatchService`. A caller opts
   in with `matchTitles(titles, { includeStalker: true })`, which the
   service honours only while the lab is on. The actor page's "All portals"
-  scope does; the dashboard rails and Explore still match Xtream alone.
-- **Not yet.** The dashboard and the
-  second-stream picker's untyped listing still ask the portal; playback does not pause the crawl, and there is no
+  scope and the dashboard's recommendation and trending rails do (their
+  cards open through `getTitleMatchNavigation`); Explore and the
+  cross-portal "Similar" list still match Xtream alone.
+- **Not yet.** The
+  second-stream picker's untyped listing still asks the portal; playback does not pause the crawl, and there is no
   scheduled refresh.
 
 ## VOD/Series Modes
