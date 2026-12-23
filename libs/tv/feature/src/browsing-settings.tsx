@@ -5,6 +5,7 @@ import {
 } from '@iptvnator/tv/data-access';
 import { useEffect, useState } from 'preact/hooks';
 import { TvSelect } from '@iptvnator/tv/ui';
+import type { Source, LibrarySettings } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
 export function BrowsingSettings({ tv }: { tv: TvModel }) {
@@ -23,26 +24,8 @@ export function BrowsingSettings({ tv }: { tv: TvModel }) {
     useEffect(() => {
         setMode(persisted);
     }, [sourceId, persisted]);
-    const [available, setAvailable] = useState(false);
     const library = tv.data.library;
-    useEffect(() => {
-        const abort = new AbortController();
-        setAvailable(false);
-        if (library && source?.libraryId && source.provider === 'xtream') {
-            const client = new ServerCatalogueLibrary(
-                library.url,
-                library.token,
-                library.instanceId
-            );
-            void verifyCatalogueSource(client, source, abort.signal).then(
-                () => {
-                    if (!abort.signal.aborted) setAvailable(true);
-                },
-                () => undefined
-            );
-        }
-        return () => abort.abort();
-    }, [library?.url, library?.token, library?.instanceId, source]);
+    const available = useServerCatalogueAvailability(library, source);
     const save = async (event: SubmitEvent) => {
         event.preventDefault();
         if (!source || (mode === 'server' && !available)) return;
@@ -173,4 +156,30 @@ export function BrowsingSettings({ tv }: { tv: TvModel }) {
             )}
         </form>
     );
+}
+
+function useServerCatalogueAvailability(
+    library: LibrarySettings | undefined,
+    source: Source | undefined
+) {
+    const [available, setAvailable] = useState(false);
+    useEffect(() => {
+        const abort = new AbortController();
+        setAvailable(false);
+        if (library && source?.libraryId && source.provider === 'xtream') {
+            const client = new ServerCatalogueLibrary(
+                library.url,
+                library.token,
+                library.instanceId
+            );
+            void verifyCatalogueSource(client, source, abort.signal).then(
+                () => {
+                    if (!abort.signal.aborted) setAvailable(true);
+                },
+                () => undefined
+            );
+        }
+        return () => abort.abort();
+    }, [library?.url, library?.token, library?.instanceId, source]);
+    return available;
 }

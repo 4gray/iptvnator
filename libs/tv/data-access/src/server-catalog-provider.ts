@@ -284,29 +284,7 @@ export class ServerCatalogProvider implements ProviderClient {
                 throw new ProviderUnavailableError(
                     'Server catalogue could not refresh. Retry or choose Use this TV in Settings.'
                 );
-            // The server's numeric index revision alone can repeat after a
-            // restart. A changed verified source generation must invalidate
-            // already displayed pages even when that revision is equal.
-            const previous = this.revisions.get(kind);
-            if (
-                !refresh &&
-                epoch !== (this.forceEpoch.get(kind) ?? 0) &&
-                (previous?.sourceEtag !== etag ||
-                    previous.serverRevision !== result.revision)
-            )
-                throw new ProviderUnavailableError(
-                    'Server catalogue changed; retry loading.'
-                );
-            if (refresh) this.forceEpoch.set(kind, epoch + 1);
-            if (
-                previous?.sourceEtag !== etag ||
-                previous.serverRevision !== result.revision
-            )
-                this.revisions.set(kind, {
-                    sourceEtag: etag,
-                    serverRevision: result.revision,
-                    localRevision: (previous?.localRevision ?? 0) + 1,
-                });
+            this.trackRevision(kind, etag, result.revision, epoch, refresh);
             const names = new Map(result.categories.map((c) => [c.id, c.name]));
             return {
                 items: result.items.map((raw) =>
@@ -326,6 +304,37 @@ export class ServerCatalogProvider implements ProviderClient {
                 throw error;
             throw unavailable();
         }
+    }
+    private trackRevision(
+        kind: Kind,
+        etag: string,
+        revision: number,
+        epoch: number,
+        refresh: boolean
+    ) {
+        // The server's numeric index revision alone can repeat after a
+        // restart. A changed verified source generation must invalidate
+        // already displayed pages even when that revision is equal.
+        const previous = this.revisions.get(kind);
+        if (
+            !refresh &&
+            epoch !== (this.forceEpoch.get(kind) ?? 0) &&
+            (previous?.sourceEtag !== etag ||
+                previous.serverRevision !== revision)
+        )
+            throw new ProviderUnavailableError(
+                'Server catalogue changed; retry loading.'
+            );
+        if (refresh) this.forceEpoch.set(kind, epoch + 1);
+        if (
+            previous?.sourceEtag !== etag ||
+            previous.serverRevision !== revision
+        )
+            this.revisions.set(kind, {
+                sourceEtag: etag,
+                serverRevision: revision,
+                localRevision: (previous?.localRevision ?? 0) + 1,
+            });
     }
     details(item: Media, signal: AbortSignal) {
         return this.local.details(item, signal);
