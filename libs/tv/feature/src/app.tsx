@@ -119,7 +119,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     const controls = usePlayerControls(
         tv.fullscreen,
         !!overlay.panel || (video.current?.paused ?? true),
-        playerNeedsAttention(tv, vod.activating)
+        playerNeedsAttention(tv, vod, homeActions, seriesDetails)
     );
     const openSources = () => {
         homeActions.leave();
