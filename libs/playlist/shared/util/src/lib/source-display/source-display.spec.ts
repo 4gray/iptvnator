@@ -123,6 +123,16 @@ describe('sourceDisplayName', () => {
         expect(sourceDisplayName({ title: 'joe', url })).toBe('joe');
     });
 
+    it('keeps a name that repeats a folder of a numbered playlist file', () => {
+        // `/iptv/lists/1.m3u` is a playlist, not `/<user>/<password>/<id>`.
+        expect(
+            sourceDisplayName({
+                title: 'My lists',
+                url: 'https://cdn.test/iptv/lists/1.m3u',
+            })
+        ).toBe('My lists');
+    });
+
     it('drops a name holding a secret of a JSON config in the URL', () => {
         for (const json of [
             '{"password":"hunter2"}',

@@ -192,6 +192,10 @@ describe('stripUrlCredentials', () => {
         expect(stripUrlCredentials('http://host.tv/path/to/list.m3u')).toBe(
             'http://host.tv/path/to/list.m3u'
         );
+        // A numbered playlist file in two folders is not a stream either.
+        expect(stripUrlCredentials('https://cdn.test/iptv/lists/1.m3u')).toBe(
+            'https://cdn.test/iptv/lists/1.m3u'
+        );
     });
 
     it('cleans a nested URL encoded more than once', () => {
