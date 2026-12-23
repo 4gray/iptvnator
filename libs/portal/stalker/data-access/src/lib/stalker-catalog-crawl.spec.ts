@@ -43,6 +43,8 @@ describe('crawlStalkerCatalog', () => {
             },
             random: () => 0.5,
             delayMs: 1000,
+            // Floor at the ceiling: a fixed pause unless a test paces itself
+            minDelayMs: 1000,
             jitterMs: 400,
             retryDelayMs: 5000,
             ...overrides,
@@ -237,5 +239,67 @@ describe('crawlStalkerCatalog', () => {
 
         expect(result.status).toBe('aborted');
         expect(result.nextPage).toBe(1);
+    });
+
+    describe('pace', () => {
+        /** A clock the fake portal moves by its answer time. */
+        function paced(latencies: number[], failing: number[] = []) {
+            let clock = 0;
+            let request = 0;
+            return options({
+                minDelayMs: 200,
+                random: () => 0,
+                now: () => clock,
+                fetchPage: async (page) => {
+                    const index = request++;
+                    clock += latencies[Math.min(index, latencies.length - 1)];
+                    if (failing.includes(index)) {
+                        throw new Error('blip');
+                    }
+                    return pageOf(catalog(10), page);
+                },
+            });
+        }
+
+        it('pauses as long as the last page took, within floor and ceiling', async () => {
+            await crawlStalkerCatalog(paced([50, 450, 5000, 300]));
+
+            // 50 ms answer: the floor; 5 s answer: the ceiling
+            expect(waits).toEqual([200, 450, 1000, 300]);
+        });
+
+        it('shrinks the jitter with the pause', async () => {
+            await crawlStalkerCatalog({
+                ...paced([100]),
+                random: () => 1,
+            });
+
+            // 200 ms pause: at most 100 ms of jitter, not the 400 allowed
+            expect(waits).toEqual([300, 300, 300, 300]);
+        });
+
+        it('reads at the ceiling for a while after a page needed its retry', async () => {
+            const result = await crawlStalkerCatalog(paced([100], [1]));
+
+            expect(result.status).toBe('complete');
+            // 200 ms, then the retry wait, then the ceiling to the end
+            expect(waits).toEqual([200, 5000, 1000, 1000, 1000]);
+        });
+    });
+
+    it('ends as complete after the page whose handler asks to stop', async () => {
+        const result = await crawlStalkerCatalog(
+            options({
+                onPage: (rows, progress) => {
+                    stored.push(rows);
+                    return progress.page === 2 ? 'stop' : undefined;
+                },
+            })
+        );
+
+        expect(result).toEqual(
+            expect.objectContaining({ status: 'complete', nextPage: 3 })
+        );
+        expect(stored).toHaveLength(2);
     });
 });

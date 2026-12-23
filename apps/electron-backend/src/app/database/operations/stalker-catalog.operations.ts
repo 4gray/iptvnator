@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
     STALKER_CATALOG_TYPES,
+    type StalkerCatalogPageResult,
     type StalkerCatalogPageWrite,
     type StalkerCatalogStatus,
     type StalkerCatalogType,
@@ -88,13 +89,17 @@ export async function getStalkerCatalogState(
  * their position are only read again.
  *
  * A page that completes the pass also drops the rows the pass did not see:
- * those are the titles the portal has removed since.
+ * those are the titles the portal has removed since. A pass that ended early
+ * (`keepUnseen`) has not looked for them: its unseen rows join the pass.
+ *
+ * `known` counts the page's titles an earlier pass had stored, which is how
+ * a refresh notices that it has reached what the copy already holds.
  */
 export async function saveStalkerCatalogPage(
     db: AppDatabase,
     playlistId: string,
     page: StalkerCatalogPageWrite
-): Promise<{ success: boolean }> {
+): Promise<StalkerCatalogPageResult> {
     if (
         !isPlaylistId(playlistId) ||
         !STALKER_CATALOG_TYPES.includes(page?.type) ||
@@ -116,8 +121,21 @@ export async function saveStalkerCatalogPage(
         .slice(0, MAX_ITEMS_PER_PAGE);
     const now = new Date().toISOString();
     const isComplete = page.status === 'complete';
+    let known = 0;
 
     db.transaction((tx) => {
+        if (items.length > 0) {
+            const ids = sql.join(
+                items.map((item) => sql`${item.providerId}`),
+                sql`, `
+            );
+            const row = tx.get(sql`
+                SELECT COUNT(*) AS known FROM stalker_catalog_items
+                WHERE playlist_id = ${playlistId} AND type = ${page.type}
+                    AND run < ${run} AND provider_id IN (${ids})
+            `) as { known: number } | undefined;
+            known = row?.known ?? 0;
+        }
         for (const item of items) {
             // `.run()`: a deferred `.execute()` would be a silent no-op
             // inside this synchronous better-sqlite3 transaction.
@@ -136,7 +154,13 @@ export async function saveStalkerCatalogPage(
                     payload = excluded.payload
             `);
         }
-        if (isComplete) {
+        if (isComplete && page.keepUnseen === true) {
+            tx.run(sql`
+                UPDATE stalker_catalog_items SET run = ${run}
+                WHERE playlist_id = ${playlistId} AND type = ${page.type}
+                    AND run < ${run}
+            `);
+        } else if (isComplete) {
             tx.run(sql`
                 DELETE FROM stalker_catalog_items
                 WHERE playlist_id = ${playlistId} AND type = ${page.type}
@@ -158,7 +182,7 @@ export async function saveStalkerCatalogPage(
         `);
     });
 
-    return { success: true };
+    return { success: true, known };
 }
 
 /** Removes the local copy; the source is read from the network again. */

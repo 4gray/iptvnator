@@ -57,10 +57,16 @@ class FakeCatalogDb {
             const key = `${playlistId}:${page.type}`;
             const rows = this.ids.get(key) ?? new Map<string, number>();
             this.ids.set(key, rows);
+            const known = page.items.filter(
+                (item) => (rows.get(item.providerId) ?? page.run) < page.run
+            ).length;
             for (const item of page.items) rows.set(item.providerId, page.run);
             if (page.status === 'complete') {
-                for (const [id, run] of rows)
-                    if (run < page.run) rows.delete(id);
+                for (const [id, run] of rows) {
+                    if (run >= page.run) continue;
+                    if (page.keepUnseen) rows.set(id, page.run);
+                    else rows.delete(id);
+                }
             }
             const previous = this.states.get(key);
             this.states.set(key, {
@@ -76,7 +82,7 @@ class FakeCatalogDb {
                         ? '2026-01-01T00:00:00.000Z'
                         : (previous?.completedAt ?? null),
             });
-            return { success: true };
+            return { success: true, known };
         }
     );
 
@@ -386,6 +392,82 @@ describe('StalkerCatalogSyncService', () => {
             '1',
             '4',
         ]);
+    });
+
+    describe('refresh of a finished copy', () => {
+        const vodPagesAsked = () =>
+            requests.filter((params) => params['type'] === 'vod').length;
+
+        beforeEach(async () => {
+            pages = {
+                'vod:1': [row(6), row(5)],
+                'vod:2': [row(4), row(3)],
+                'vod:3': [row(2), row(1)],
+                'series:1': [row(10)],
+            };
+            totals = { vod: 6, series: 1 };
+            await service.start(PLAYLIST);
+            await settle(300);
+            requests.length = 0;
+        });
+
+        it('ends where the copy begins when only new titles came', async () => {
+            pages = {
+                'vod:1': [row(8), row(7)],
+                'vod:2': [row(6), row(5)],
+                'vod:3': [row(4), row(3)],
+                'vod:4': [row(2), row(1)],
+                'series:1': [row(10)],
+            };
+            totals = { vod: 8, series: 1 };
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            // The new page and two known ones: the fourth is never asked
+            expect(vodPagesAsked()).toBe(3);
+            const [vod] = service.snapshot(PLAYLIST._id)?.types ?? [];
+            expect(vod).toMatchObject({
+                status: 'complete',
+                run: 2,
+                nextPage: 1,
+                loaded: 8,
+                stored: 8,
+            });
+        });
+
+        it('reads to the end when the portal count shows a removed title', async () => {
+            pages = {
+                'vod:1': [row(6), row(5)],
+                'vod:2': [row(4), row(3)],
+                'vod:3': [row(2)],
+                'series:1': [row(10)],
+            };
+            totals = { vod: 5, series: 1 };
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            expect(vodPagesAsked()).toBe(3);
+            expect([...(db.ids.get('portal-1:vod')?.keys() ?? [])]).toEqual([
+                '6',
+                '5',
+                '4',
+                '3',
+                '2',
+            ]);
+        });
+
+        it('reads to the end when the portal does not count its catalog', async () => {
+            totals = { vod: '', series: 1 };
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            expect(vodPagesAsked()).toBeGreaterThanOrEqual(3);
+            const [vod] = service.snapshot(PLAYLIST._id)?.types ?? [];
+            expect(vod).toMatchObject({ status: 'complete', stored: 6 });
+        });
     });
 
     it('stops on request and keeps the position', async () => {

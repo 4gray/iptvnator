@@ -53,6 +53,18 @@ export interface StalkerCatalogPageWrite {
     nextPage: number;
     total: number | null;
     items: StalkerCatalogItemWrite[];
+    /**
+     * With status `complete`: the pass ended early because it reached titles
+     * the copy already holds, so the titles it did not meet are kept (and
+     * count as met) instead of being removed.
+     */
+    keepUnseen?: boolean;
+}
+
+export interface StalkerCatalogPageResult {
+    success: boolean;
+    /** How many of the page's titles an earlier pass had already stored. */
+    known?: number;
 }
 
 /** How a listing of the local copy is ordered. */

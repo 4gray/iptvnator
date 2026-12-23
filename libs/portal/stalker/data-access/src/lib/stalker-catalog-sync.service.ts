@@ -17,12 +17,14 @@ import {
 } from './stalker-catalog-crawl';
 import {
     isStalkerCatalogRefusal,
+    stalkerCatalogPageRequest,
     parseStalkerCatalogPage,
     stalkerCatalogRowId,
     toStalkerCatalogItem,
     type StalkerCatalogResponse,
     type StalkerCatalogWireRow,
 } from './stalker-catalog-page';
+import { createStalkerCatalogQuickRefresh } from './stalker-catalog-quick-refresh';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 import { StalkerSessionService } from './stalker-session.service';
@@ -329,6 +331,8 @@ export class StalkerCatalogSyncService {
         const playlistId = playlist._id;
         const { type, run } = state;
         this.patch(playlistId, { activeType: type });
+        const quick = createStalkerCatalogQuickRefresh(state);
+        let caughtUp = false;
         const result = await crawlStalkerCatalog<StalkerCatalogWireRow>({
             ...this.pacing,
             signal,
@@ -341,7 +345,7 @@ export class StalkerCatalogSyncService {
                 // A page that arrives after Stop or Remove must not be
                 // written behind the state the user has just chosen.
                 signal.throwIfAborted();
-                await this.save(playlistId, {
+                const known = await this.save(playlistId, {
                     type,
                     status: 'running',
                     run,
@@ -355,6 +359,9 @@ export class StalkerCatalogSyncService {
                     loaded: progress.loaded,
                     total: progress.total ?? state.total,
                 });
+                const answer = quick?.afterPage(rows.length, known, progress);
+                caughtUp = answer === 'stop';
+                return answer;
             },
         });
         if (signal.aborted) {
@@ -371,6 +378,8 @@ export class StalkerCatalogSyncService {
             nextPage: status === 'complete' ? 1 : result.nextPage,
             total: result.total,
             items: [],
+            // A refresh that reached the copy has not looked for removals.
+            ...(caughtUp && status === 'complete' ? { keepUnseen: true } : {}),
         });
         await this.reload(playlistId, type);
         return status === 'complete';
@@ -384,14 +393,7 @@ export class StalkerCatalogSyncService {
         const response = await executeStalkerRequest<StalkerCatalogResponse>(
             this.requestDeps,
             playlist,
-            {
-                action: 'get_ordered_list',
-                type,
-                ...(type === 'vod' ? { genre: '0' } : {}),
-                category: '*',
-                sortby: 'added',
-                p: page,
-            },
+            stalkerCatalogPageRequest(type, page),
             { silent: true }
         );
         if (isStalkerAuthorizationFailure(response)) {
@@ -404,10 +406,11 @@ export class StalkerCatalogSyncService {
         return parseStalkerCatalogPage(response);
     }
 
+    /** Resolves with how many of the page's titles the copy already held. */
     private async save(
         playlistId: string,
         page: StalkerCatalogPageWrite
-    ): Promise<void> {
+    ): Promise<number> {
         const write = window.electron.dbSaveStalkerCatalogPage(
             playlistId,
             page
@@ -421,6 +424,7 @@ export class StalkerCatalogSyncService {
         if (result?.success !== true) {
             throw new Error('The Stalker catalog page was not stored.');
         }
+        return result.known ?? 0;
     }
 
     /** Publishes the stored state, keeping the type that is being read. */
