@@ -6,16 +6,17 @@ import {
     sortCatalog,
     text,
 } from '@iptvnator/tv/util';
+import { SearchTitleScan, type SearchTitleMemo } from './search-title-memo';
 
 type Row = Record<string, unknown>;
+const CATALOG_ORDER_CACHE_KILL_SWITCH =
+    'iptvnator.tv.disableXtreamCatalogOrderCache';
 
 function isCatalogOrderCacheEnabled(): boolean {
     try {
         return (
             typeof window === 'undefined' ||
-            window.localStorage.getItem(
-                'iptvnator.tv.disableXtreamCatalogOrderCache'
-            ) !== '1'
+            window.localStorage.getItem(CATALOG_ORDER_CACHE_KILL_SWITCH) !== '1'
         );
     } catch {
         return true;
@@ -32,6 +33,10 @@ export class XtreamCatalogOrder {
         string,
         { key: string; data: Row[]; order: Row[] }
     >();
+    private searchMemo?: SearchTitleMemo;
+    private searchRun = 0;
+    private searchType?: string;
+
     async rows(
         type: string,
         data: Row[],
@@ -50,16 +55,55 @@ export class XtreamCatalogOrder {
         check();
         const { kind, category, query } = filter;
         const order = kind === 'live' ? 'provider' : filter.sort;
+        // Only the latest nonempty search may publish its staged titles; empty
+        // Home requests for other lists must not displace this memo.
+        let run: number | undefined;
+        if (query) {
+            this.searchType = type;
+            run = ++this.searchRun;
+        } else if (this.searchType === type) this.searchRun++;
         const key = JSON.stringify([kind, category, query, order]);
         const cached = this.orders.get(type);
-        if (cached?.data === data && cached.key === key) return cached.order;
-        const matchesTitle = catalogTitleMatcher(query);
+        const memo = this.searchMemo;
+        if (cached?.data === data && cached.key === key) {
+            // A completed search on another cached list also changes the
+            // active memo owner. Empty Home pages never displace it.
+            if (
+                query &&
+                memo &&
+                (memo.type !== type || memo.data !== data) &&
+                keep()
+            )
+                this.searchMemo = undefined;
+            return cached.order;
+        }
+        const scan =
+            this.reuse && query
+                ? new SearchTitleScan(
+                      memo?.type === type && memo.data === data
+                          ? memo
+                          : undefined
+                  )
+                : undefined;
+        const matchesTitle = catalogTitleMatcher(
+            query,
+            scan ? (title) => scan.normalize(title) : undefined
+        );
         const matching = [];
+        let sliceStarted = Date.now();
         for (let i = 0; i < data.length; i++) {
-            // Yield to key input, navigation and abort handlers on older TVs.
-            if (i && i % 1024 === 0) {
+            // Bound work between task yields, especially on older/slower TVs.
+            // With rollback, keep the original 1024-row cadence.
+            if (
+                i &&
+                (i % 1024 === 0 ||
+                    (this.reuse &&
+                        i % 128 === 0 &&
+                        Date.now() - sliceStarted >= 12))
+            ) {
                 await new Promise<void>((resolve) => setTimeout(resolve, 0));
                 check();
+                sliceStarted = Date.now();
             }
             const raw = data[i];
             if (category && text(raw.category_id) !== category) continue;
@@ -77,17 +121,30 @@ export class XtreamCatalogOrder {
         check();
         const sorted = sortCatalog(matching, order).map(({ raw }) => raw);
         check();
-        if (this.reuse && keep())
+        if (this.reuse && keep()) {
             this.orders.set(type, { key, data, order: sorted });
+            if (scan && run === this.searchRun)
+                this.searchMemo = scan.commit(type, data);
+        }
         return sorted;
     }
     clear() {
         this.orders.clear();
+        this.searchMemo = undefined;
+        this.searchType = undefined;
+        this.searchRun++;
     }
     /** Forgets orders of lists no longer shown, so a replaced list can be freed. */
     retain(current: (type: string) => Row[] | undefined) {
         this.orders.forEach((entry, type) => {
             if (entry.data !== current(type)) this.orders.delete(type);
         });
+        if (
+            this.searchMemo &&
+            this.searchMemo.data !== current(this.searchMemo.type)
+        ) {
+            this.searchMemo = undefined;
+            this.searchRun++;
+        }
     }
 }
