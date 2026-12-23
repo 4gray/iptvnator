@@ -2417,7 +2417,13 @@ XML objects. This is independent of SQLite's file-backed staging tables.
 After SAX confirms a complete `</programme>` directly inside `<tv>`, the
 worker can read consecutive simple XML 1.0 listings from the same chunk.
 The match must start at the current cursor and cover the entire listing.
+The attributes may be ordered `start, stop, channel` or `channel, start, stop`.
+After the title and optional description and category, the worker accepts
+one optional self-closing icon with a simple `src`, one optional
+`episode-num` with a `system` attribute, then an optional rating.
 Entities, other field layouts, split records and XML 1.1 stay with SAX.
+Within a run of matched records the worker reuses the previous normalized
+end only when the next raw start matches the full stop including its offset.
 Both paths use the same validation, batch and progress rules. Compact dates
 with numeric offsets can use native ISO parsing through day 28. The strict
 parser checks month ends to prevent rollover of invalid dates.

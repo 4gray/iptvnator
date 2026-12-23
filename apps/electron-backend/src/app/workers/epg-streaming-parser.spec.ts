@@ -171,6 +171,17 @@ describe('streamed XMLTV programme batches', () => {
     const programme = (body: string) =>
         `<programme start="20280428120000 +0530" stop="20280428130000 +0530" channel="test">${body}</programme>`;
     const plain = programme('<title>First</title>');
+    const channelFirst = (body: string) =>
+        `<programme channel="test" start="20280428120000 +0530" stop="20280428130000 +0530">${body}</programme>`;
+    const icon = '<icon src="https://img.example.test/show-1.jpg" />';
+    const episode = '<episode-num system="xmltv_ns"> 1.2. </episode-num>';
+    const illustrated = channelFirst(
+        '<title lang="ru"> Серия </title><desc>Summary</desc>' +
+            '<category>Drama</category>' +
+            icon +
+            episode +
+            '<rating system="age"><value> 12 </value></rating>'
+    );
     const detailed = programme(
         '<title lang="fr"> Été </title>\n<desc>One\ntwo</desc>' +
             '<category lang="en"> News </category><rating system="age"><value> 12 </value></rating>'
@@ -199,10 +210,22 @@ describe('streamed XMLTV programme batches', () => {
 
     it('sends only the first record and the unsupported tail to SAX', () => {
         const tail = programme('<title>Tea &amp; coffee</title>') + '</tv>';
-        const xml = header + plain + detailed + plain + tail;
+        const xml = [
+            header,
+            plain,
+            detailed,
+            illustrated,
+            channelFirst('<title>Second</title>'),
+            programme('<title>Third</title>' + icon),
+            programme('<title>Fourth</title>' + episode),
+            plain,
+            tail,
+        ].join('');
+        const reference = parse([xml], false);
         const writes = jest.spyOn(SaxesParser.prototype, 'write');
         try {
-            expect(parse([xml], true).stats.totalPrograms).toBe(4);
+            expect(parse([xml], true)).toStrictEqual(reference);
+            expect(reference.stats.totalPrograms).toBe(8);
             expect(writes.mock.calls.map(([chunk]) => chunk).join('')).toBe(
                 header + plain + tail
             );
@@ -216,11 +239,53 @@ describe('streamed XMLTV programme batches', () => {
         }
     });
 
+    it.each([
+        '<icon src="a&amp;b" />',
+        '<icon src="poster" width="32" height="48"/>',
+        icon + icon,
+        '<episode-num system="test">A &amp; B</episode-num>',
+        episode + episode,
+    ])('preserves unsupported metadata via SAX (case %#)', (metadata) => {
+        const xml =
+            header +
+            plain +
+            channelFirst('<title>Test</title>' + metadata) +
+            illustrated +
+            '</tv>';
+        expect(parse([xml], true)).toStrictEqual(parse([xml], false));
+    });
+
+    it('matches SAX for adjacent slots, gaps and different UTC offsets', () => {
+        const adjacent = illustrated
+            .replace('130000 +0530', '140000 +0530')
+            .replace('120000 +0530', '130000 +0530');
+        const shifted = plain
+            .replace('130000 +0530', '150000 +0000')
+            .replace('120000 +0530', '140000 +0000');
+        const xml =
+            header + plain + detailed + adjacent + shifted + plain + '</tv>';
+        expect(parse([xml], true)).toStrictEqual(parse([xml], false));
+    });
+
+    it('leaves missing and duplicate channel attributes to SAX', () => {
+        const missing = illustrated.replace(' channel="test"', '');
+        const duplicate = plain.replace(
+            '<programme ',
+            '<programme channel="other" '
+        );
+        const xml = header + plain + missing + detailed + '</tv>';
+        expect(parse([xml], true)).toStrictEqual(parse([xml], false));
+        const malformed = header + plain + duplicate + '</tv>';
+        expect(() => parse([malformed], true)).toThrow();
+        expect(() => parse([malformed], false)).toThrow();
+    });
+
     it('matches SAX fields, batch order and progress across mixed records and chunk boundaries', () => {
         const mixed = [
             header,
             plain,
             detailed,
+            illustrated,
             programme(
                 '<title>Tea &amp; coffee</title><title lang="es">Té</title><icon src="icon"/>'
             ),
@@ -236,7 +301,7 @@ describe('streamed XMLTV programme batches', () => {
         const reference = parse([mixed], false);
         expect(reference.stats).toEqual({
             totalChannels: 1,
-            totalPrograms: 10,
+            totalPrograms: 11,
         });
         for (const size of [1, 7, 131, 511, mixed.length]) {
             const parts = [];
@@ -265,7 +330,13 @@ describe('streamed XMLTV programme batches', () => {
         'preserves the SAX error location after accelerated records (case %#)',
         (gap) => {
             const xml =
-                header + plain + gap + detailed + gap + plain + '<bad></tv>';
+                header +
+                plain +
+                gap +
+                detailed +
+                gap +
+                illustrated +
+                '<bad></tv>';
             const message = (fast: boolean) => {
                 try {
                     parse([xml], fast);
@@ -295,6 +366,8 @@ describe('streamed XMLTV programme batches', () => {
         '<title>bad\uffff</title>',
         '<title>bad</desc>',
         '<title lang="en" lang="fr">duplicate</title>',
+        '<title>Test</title><icon src="bad&"/>',
+        '<title>Test</title><episode-num system="test">bad ]]></episode-num>',
     ])('rejects malformed markup after a complete batch (case %#)', (body) => {
         const xml =
             header + plain + detailed + programme(body) + plain + '</tv>';
