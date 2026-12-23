@@ -27,6 +27,7 @@ export class PlaybackRecoverySession {
     private readonly resumePosition = signal<number | null>(null);
     private sourceRevision: symbol | null = null;
     private resumeSettled = false;
+    private startOverPending = false;
 
     public readonly attemptedTargets: Signal<
         ReadonlySet<PlaybackRecommendationTarget>
@@ -49,6 +50,7 @@ export class PlaybackRecoverySession {
         this.switchPendingState.set(false);
         this.resumePosition.set(null);
         this.resumeSettled = false;
+        this.startOverPending = false;
         this.sourceRevision = null;
         this.activeBindingState.set(null);
         this.generation.update((generation) => generation + 1);
@@ -63,6 +65,7 @@ export class PlaybackRecoverySession {
         this.sourceRevision = revision;
         this.resumePosition.set(null);
         this.resumeSettled = false;
+        this.startOverPending = false;
         return true;
     }
 
@@ -111,11 +114,18 @@ export class PlaybackRecoverySession {
         isLive: boolean,
         inputStartTime = 0
     ): boolean {
-        if (isLive || !Number.isFinite(event.currentTime) || event.currentTime < 0)
+        if (
+            isLive ||
+            !Number.isFinite(event.currentTime) ||
+            event.currentTime < 0
+        )
             return true;
         if (
             !this.resumeSettled &&
-            !hasReachedPlaybackStart(event, this.resumeStartTime(inputStartTime, false))
+            !hasReachedPlaybackStart(
+                event,
+                this.resumeStartTime(inputStartTime, false)
+            )
         )
             return false;
         this.resumeSettled = true;
@@ -161,6 +171,23 @@ export class PlaybackRecoverySession {
     startOver(): void {
         this.resumePosition.set(0);
         this.resumeSettled = false;
+        this.startOverPending = true;
+    }
+
+    /**
+     * Marks the first played position after `startOver` as a checkpoint, so
+     * progress writers still waiting for the old resume point accept it.
+     */
+    withStartOver<T extends PlaybackPositionUpdate>(update: T): T {
+        if (
+            !this.startOverPending ||
+            update.playing === false ||
+            !(update.currentTime > 0)
+        ) {
+            return update;
+        }
+        this.startOverPending = false;
+        return { ...update, checkpoint: true };
     }
 
     settle(binding: PlaybackBinding): void {
