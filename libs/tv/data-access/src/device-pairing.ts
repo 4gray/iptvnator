@@ -95,6 +95,8 @@ async function verifiedApprovalUrl(
         // backendJson also refuses redirects during public instance discovery.
         const remoteId = await pairingInstance(url.origin + '/api', signal);
         if (remoteId !== instanceId) throw mismatch();
+        // A public ID is only a continuity check; the TV asks the viewer
+        // to confirm this alternate origin before revealing its QR code.
     }
     return url.href;
 }
