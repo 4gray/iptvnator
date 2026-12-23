@@ -3,4 +3,4 @@ type: feature
 area: tv
 ---
 
-Pair a TV with an existing IPTVnator server using an approved device credential rather than entering the server's shared access token. The TV saves the approved pairing before refreshing sources so an interrupted refresh can be retried without pairing again. Desktop-hosted LAN/HTTPS pairing supports the packaged webOS app origins, verifies a separate HTTPS approval address against the server identity, and tolerates transient claim-poll failures.
+Pair a TV with a desktop-hosted IPTVnator server using an approved device instead of entering the shared access token. Pairing is saved before refreshing sources. Packaged webOS apps can connect over LAN/HTTPS, confirm a separate HTTPS approval address, and retry transient claim-poll failures.
