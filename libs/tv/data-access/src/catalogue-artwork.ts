@@ -1,5 +1,8 @@
 import { artwork, text, type Media, type Source } from '@iptvnator/tv/util';
-import { XTREAM_CATALOGUE_PAGE_SIZE } from '@iptvnator/shared/interfaces';
+import {
+    XTREAM_CATALOGUE_PAGE_SIZE,
+    type XtreamCataloguePage,
+} from '@iptvnator/shared/interfaces';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
 import {
     validPage,
@@ -90,23 +93,30 @@ export async function catalogueArtwork(
                 signal.aborted
             )
                 return;
-            const found = new Map<string, string>();
-            for (const item of batch) {
-                const row = result.items.find(
-                    (row) =>
-                        text(
-                            kind === 'series'
-                                ? row.series_id
-                                : (row.stream_id ?? row.id)
-                        ) === item.providerId
-                );
-                const poster = safePoster(
-                    row?.stream_icon ?? row?.cover,
-                    source
-                );
-                if (poster) found.set(item.id, poster);
-            }
+            const found = collectPosters(result.items, batch, kind, source);
             if (found.size && !signal.aborted) publish(found);
         }
     }
+}
+
+function collectPosters(
+    rows: XtreamCataloguePage['items'],
+    batch: Media[],
+    kind: 'movie' | 'series' | 'live',
+    source: Source
+) {
+    const found = new Map<string, string>();
+    for (const item of batch) {
+        const row = rows.find(
+            (row) =>
+                text(
+                    kind === 'series'
+                        ? row.series_id
+                        : (row.stream_id ?? row.id)
+                ) === item.providerId
+        );
+        const poster = safePoster(row?.stream_icon ?? row?.cover, source);
+        if (poster) found.set(item.id, poster);
+    }
+    return found;
 }
