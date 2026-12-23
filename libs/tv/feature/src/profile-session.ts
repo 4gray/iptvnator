@@ -2,20 +2,17 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     NativePlayer,
     ProfileRuntime,
-    ProfileCheckpointError,
-    ServerLibrary,
     UserDataRepository,
     UserDataStorage,
 } from '@iptvnator/tv/data-access';
 import {
     applyTvTheme,
     initialData,
-    type LibrarySettings,
     type UserData,
     type LatestRequest,
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
-import { knownProtectedDefault, rememberDefaultPolicy } from './profile-policy';
+import { bindingOf, useProfileDiscovery } from './profile-discovery';
 
 type View = ReturnType<typeof createView>;
 function createView(runtime: ProfileRuntime, key: number) {
@@ -41,34 +38,6 @@ function createView(runtime: ProfileRuntime, key: number) {
                 owns() ? capture.playback.save(progress) : stale(),
         },
     };
-}
-
-/** A slow or older server must not turn TV startup into a long network wait. */
-async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
-    const abort = new AbortController();
-    const cancel = () => abort.abort();
-    signal.addEventListener('abort', cancel);
-    if (signal.aborted) cancel();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-        const client = new ServerLibrary(
-            library.url,
-            library.token,
-            library.instanceId
-        );
-        return await Promise.race([
-            client.listProfiles(abort.signal),
-            new Promise<never>((_resolve, reject) => {
-                timer = setTimeout(() => {
-                    cancel();
-                    reject(new Error('Profile discovery unavailable.'));
-                }, 3000);
-            }),
-        ]);
-    } finally {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', cancel);
-    }
 }
 
 /**
@@ -136,113 +105,27 @@ export function useProfileSession() {
     useEffect(() => {
         applyTvTheme(data.theme, document.documentElement.style);
     }, [data.theme]);
-    const library = data.library;
-    useEffect(() => {
-        if (!storageReady) return;
-        const abort = new AbortController();
-        const first = !boot.current;
-        const binding = bindingOf(library);
-        if (connection.current !== binding) {
-            connection.current = binding;
-            setKnownEnabled(false);
-        }
-        const finish = async (list?: ServerProfileList, failed = false) => {
-            if (abort.signal.aborted) return;
-            listedConnection.current = list?.enabled ? binding : undefined;
-            setProfiles(list?.enabled ? list : undefined);
-            // Only an explicit, authenticated disabled list changes a live
-            // named owner. Recheck after saving its final checkpoint so an
-            // enabled (possibly PIN-protected) Default cannot be entered.
-            if (
-                !failed &&
-                list?.enabled === false &&
-                repo.current?.isNamedProfile &&
-                library
-            ) {
-                const attempt = ++sequence.current;
-                try {
-                    const currentRuntime = runtime.current;
-                    if (!currentRuntime)
-                        throw new Error('Profile runtime unavailable.');
-                    await currentRuntime.returnToDefault(async () => {
-                        const confirmed = await discoverProfiles(
-                            library,
-                            abort.signal
-                        );
-                        if (
-                            abort.signal.aborted ||
-                            binding !== bindingOf(repo.current?.data.library) ||
-                            !confirmed ||
-                            confirmed.enabled
-                        )
-                            throw new Error('Server profile policy changed.');
-                    }, abort.signal);
-                    if (abort.signal.aborted || sequence.current !== attempt)
-                        return;
-                    setPickerOpen(false);
-                    setStartupLocked(false);
-                } catch (error) {
-                    if (!abort.signal.aborted && sequence.current === attempt) {
-                        setListError(
-                            error instanceof ProfileCheckpointError
-                                ? error.message
-                                : 'Could not verify disabled server profiles. Retry before switching.'
-                        );
-                        setListFailed(true);
-                        setListing(false);
-                    }
-                    return;
-                } finally {
-                    if (sequence.current === attempt) renewView();
-                }
-            }
-            // An unsupported capability is not verified disabled policy.
-            failed ||=
-                !!library &&
-                !list &&
-                (!!repo.current?.isNamedProfile ||
-                    knownProtectedDefault(library));
-            const protectedOffline =
-                failed && !!library && knownProtectedDefault(library);
-            if (!failed) {
-                if (library) rememberDefaultPolicy(library, list);
-                setKnownEnabled(!!list?.enabled);
-                if (!list?.enabled && startupLocked) {
-                    setStartupLocked(false);
-                    setPickerOpen(false);
-                }
-            } else if (protectedOffline) setKnownEnabled(true);
-            setListFailed(failed);
-            setListing(false);
-            if (first) {
-                boot.current = true;
-                if (list?.enabled || protectedOffline) {
-                    setStartupLocked(true);
-                    setPickerOpen(true);
-                }
-                setChecked(true);
-            }
-        };
-        if (!library) {
-            finish();
-            return;
-        }
-        setListing(true);
-        setListFailed(false);
-        setListError('');
-        setProfiles(undefined);
-        void discoverProfiles(library, abort.signal).then(
-            (list) => finish(list),
-            () => finish(undefined, true)
-        );
-        return () => abort.abort();
-    }, [
+    useProfileDiscovery({
         storageReady,
-        library?.url,
-        library?.token,
-        library?.instanceId,
+        library: data.library,
         refresh,
-    ]);
+        boot,
+        connection,
+        listedConnection,
+        repo,
+        runtime,
+        sequence,
+        startupLocked,
+        setKnownEnabled,
+        setProfiles,
+        setPickerOpen,
+        setStartupLocked,
+        setListError,
+        setListFailed,
+        setListing,
+        setChecked,
+        renewView,
+    });
 
     const select = profileSelector({
         runtime,
@@ -345,13 +228,6 @@ function viewerName(repo: UserDataRepository, profiles?: ServerProfileList) {
         repo.activeProfile?.name ??
         profiles?.profiles.find((profile) => profile.id === 'default')?.name ??
         'Default'
-    );
-}
-
-function bindingOf(library?: LibrarySettings) {
-    return (
-        library &&
-        JSON.stringify([library.url, library.instanceId, library.token])
     );
 }
 
