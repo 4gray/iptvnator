@@ -1,117 +1,14 @@
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import {
     createBrowsingProvider,
     disconnectLibrary,
     type ProviderGateway,
 } from '@iptvnator/tv/data-access';
-import { identity, initialData, type Source } from '@iptvnator/tv/util';
+import { identity, initialData } from '@iptvnator/tv/util';
 
-const source = {
-    id: 'synthetic-tv-source',
-    provider: 'xtream',
-    libraryId: 'stored-source',
-    name: 'Synthetic source',
-    url: 'https://provider.test/',
-    username: 'synthetic-user',
-    password: 'synthetic-password',
-    searchBrowsing: 'server',
-} satisfies Source;
-const library = {
-    url: 'https://library.test/api',
-    instanceId: 'synthetic-instance',
-    token: 'synthetic-token',
-    originals: {},
-    lastSync: 0,
-};
-const fixture = (t: TestContext) => {
-    const requests: {
-        url: URL;
-        headers: Headers;
-        signal?: AbortSignal | null;
-    }[] = [];
-    const original = globalThis.fetch;
-    let capability = true,
-        account = source.password,
-        instance = library.instanceId;
-    let tag = 1;
-    const etag = () => '"generation-' + tag + '"';
-    let revision = 1,
-        fail = false;
-    globalThis.fetch = async (input, init) => {
-        const url = new URL(String(input));
-        requests.push({
-            url,
-            headers: new Headers(init?.headers),
-            signal: init?.signal,
-        });
-        if (url.pathname.endsWith('/instance'))
-            return Response.json({
-                service: 'iptvnator',
-                storage: 'server',
-                apiVersion: 1,
-                instanceId: instance,
-                auth: 'token',
-                capabilities: capability ? ['xtream-catalogue-v1'] : [],
-            });
-        if (url.pathname.endsWith('/playlists/stored-source'))
-            return Response.json(
-                {
-                    _id: 'stored-source',
-                    title: source.name,
-                    serverUrl: source.url,
-                    username: source.username,
-                    password: account,
-                },
-                { headers: { ETag: etag() } }
-            );
-        if (fail) return new Response(null, { status: 503 });
-        assert.ok(url.pathname.endsWith('/playlists/stored-source/catalog'));
-        assert.equal(new Headers(init?.headers).get('if-match'), etag());
-        const page = Number(url.searchParams.get('page'));
-        const kind = url.searchParams.get('kind');
-        return Response.json({
-            items: Array.from({ length: 40 }, (_, i) => ({
-                [kind === 'series' ? 'series_id' : 'stream_id']:
-                    40 * page +
-                    (kind === 'live' &&
-                    url.searchParams.get('sort') !== 'provider'
-                        ? 40 - i
-                        : i + 1),
-                name: 'Synthetic title ' + i,
-                category_id: '7',
-            })),
-            total: 120,
-            page,
-            limit: 40,
-            revision,
-            sourceEtag: etag(),
-            categories: [{ id: '7', name: 'Synthetic category' }],
-        });
-    };
-    t.after(() => {
-        globalThis.fetch = original;
-    });
-    return {
-        requests,
-        setCapability: (value: boolean) => {
-            capability = value;
-        },
-        setAccount: (value: string) => {
-            account = value;
-            tag++;
-        },
-        setInstance: (value: string) => {
-            instance = value;
-        },
-        setRevision: (value: number) => {
-            revision = value;
-        },
-        setFail: (value: boolean) => {
-            fail = value;
-        },
-    };
-};
+import { fixture, library, source } from './server-catalog-fixture';
+
 const gateway = (actions: string[]): ProviderGateway => ({
     clear() {
         /* stateless */
