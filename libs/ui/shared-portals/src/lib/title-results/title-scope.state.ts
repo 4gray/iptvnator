@@ -6,7 +6,10 @@ import {
     pickTitleMatch,
 } from '@iptvnator/services';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { createLatestRequestGuard } from '@iptvnator/portal/shared/util';
+import {
+    buildStalkerDetailNavigationTarget,
+    createLatestRequestGuard,
+} from '@iptvnator/portal/shared/util';
 import type { TitleResultsScope } from './title-results.component';
 
 /** The fields a TMDB title needs to be matched against a catalog */
@@ -116,7 +119,9 @@ export function createTitleScopeState<T extends ScopedTitle>(
         const matchToken = matchRequest.start();
         isMatchingGlobal.set(true);
         try {
-            const matches = await titleMatch.matchTitles(names);
+            const matches = await titleMatch.matchTitles(names, {
+                includeStalker: true,
+            });
             if (
                 matchRequest.isLatest(matchToken) &&
                 deps.subject() === requestedSubject
@@ -187,6 +192,16 @@ export function createTitleScopeState<T extends ScopedTitle>(
 
         openItem(item: T): void {
             const match = scope() === 'global' ? globalMatchFor(item) : null;
+            if (match?.stalker) {
+                const target = buildStalkerDetailNavigationTarget({
+                    playlistId: match.playlistId,
+                    type: match.stalker.section === 'vod' ? 'movie' : 'series',
+                    categoryId: match.stalker.categoryId,
+                    item: match.stalker.item,
+                });
+                void router.navigate(target.link, { state: target.state });
+                return;
+            }
             if (match) {
                 void router.navigate([
                     '/workspace/xtreams',
