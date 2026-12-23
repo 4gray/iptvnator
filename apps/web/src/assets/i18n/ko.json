@@ -1068,7 +1068,7 @@
         },
         "NAV_PROXY": "Proxy",
         "PROXY_SUBTITLE": "Route playlist, EPG, portal and playback traffic through a proxy.",
-        "PROXY_CONFIG_ERROR": "Your saved proxy settings could not be read, so they were not applied. Review the settings below and save them again to repair the file.",
+        "PROXY_CONFIG_ERROR": "저장된 프록시 설정을 읽을 수 없어 적용되지 않았습니다. 아래 설정을 확인한 후 다시 저장하여 파일을 복구하세요.",
         "PROXY_MODE": "Proxy",
         "PROXY_MODE_DESCRIPTION": "Off connects directly. System follows your operating system. Manual uses the proxy below.",
         "PROXY_MODE_OFF": "Off",

@@ -1068,7 +1068,7 @@
         },
         "NAV_PROXY": "Proxy",
         "PROXY_SUBTITLE": "Route playlist, EPG, portal and playback traffic through a proxy.",
-        "PROXY_CONFIG_ERROR": "Your saved proxy settings could not be read, so they were not applied. Review the settings below and save them again to repair the file.",
+        "PROXY_CONFIG_ERROR": "A mentett proxybeállításokat nem sikerült beolvasni, ezért nem lettek alkalmazva. A fájl javításához ellenőrizze az alábbi beállításokat, majd mentse őket újra.",
         "PROXY_MODE": "Proxy",
         "PROXY_MODE_DESCRIPTION": "Off connects directly. System follows your operating system. Manual uses the proxy below.",
         "PROXY_MODE_OFF": "Off",
