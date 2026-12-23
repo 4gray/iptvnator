@@ -4,6 +4,7 @@ import { TvDialog } from '@iptvnator/tv/ui';
 import {
     startDevicePairing,
     completeDevicePairing,
+    retryableDevicePairingFailure,
     type TvDeviceClaim,
     type TvPairedDevice,
 } from '@iptvnator/tv/data-access';
@@ -51,16 +52,22 @@ export function DevicePairingDialog({
         controller.current = abort;
         const signal = abort.signal;
         let timer: ReturnType<typeof setTimeout>;
-        const deadline = Date.now() + 300000;
+        let retryDelay = 3000;
         const fail = () => {
             if (!signal.aborted)
                 setError(
                     'Pairing could not finish. Check your server and start again.'
                 );
         };
+        function schedule(current: TvDeviceClaim, delay: number) {
+            timer = setTimeout(
+                () => void poll(current),
+                Math.max(0, Math.min(delay, current.expiresAt - Date.now()))
+            );
+        }
         async function poll(current: TvDeviceClaim) {
             if (signal.aborted) return;
-            if (Date.now() >= deadline) {
+            if (Date.now() >= current.expiresAt) {
                 fail();
                 return;
             }
@@ -68,15 +75,23 @@ export function DevicePairingDialog({
                 const approved = await completeDevicePairing(current, signal);
                 if (signal.aborted) return;
                 if (!approved) {
-                    timer = setTimeout(() => void poll(current), 3000);
+                    retryDelay = 3000;
+                    schedule(current, retryDelay);
                     return;
                 }
                 // Keep the one-time approved device in memory until its local
                 // write succeeds. Retrying a failed write must not re-claim it.
                 setDevice(approved);
                 await save(approved, signal);
-            } catch {
-                fail();
+            } catch (failure) {
+                if (signal.aborted) return;
+                if (
+                    retryableDevicePairingFailure(failure) &&
+                    Date.now() < current.expiresAt
+                ) {
+                    schedule(current, retryDelay);
+                    retryDelay = Math.min(10000, retryDelay * 2);
+                } else fail();
             }
         }
         setError('');
@@ -105,23 +120,7 @@ export function DevicePairingDialog({
     return (
         <TvDialog title="Pair this TV" close={cancel}>
             {claim && qr && !device && !error ? (
-                <>
-                    <img
-                        class="pairing-qr"
-                        src={qr}
-                        alt="Scan to approve this TV"
-                    />
-                    <p>
-                        Scan with an approved IPTVnator phone and confirm that
-                        the codes match. You can also approve this TV in Server
-                        settings on your computer. Browser approval requires
-                        HTTPS.
-                    </p>
-                    <p role="status">
-                        Confirmation code:{' '}
-                        <strong>{claim.confirmationCode}</strong>
-                    </p>
-                </>
+                <PairingInstructions claim={claim} qr={qr} />
             ) : saving ? (
                 <p role="status">Saving approved pairing…</p>
             ) : !error ? (
@@ -149,5 +148,27 @@ export function DevicePairingDialog({
                 Cancel
             </button>
         </TvDialog>
+    );
+}
+
+function PairingInstructions({
+    claim,
+    qr,
+}: {
+    claim: TvDeviceClaim;
+    qr: string;
+}) {
+    return (
+        <>
+            <img class="pairing-qr" src={qr} alt="Scan to approve this TV" />
+            <p>
+                Scan with an approved IPTVnator phone and confirm that the codes
+                match. You can also approve this TV in Server settings on your
+                computer. Browser approval requires HTTPS.
+            </p>
+            <p role="status">
+                Confirmation code: <strong>{claim.confirmationCode}</strong>
+            </p>
+        </>
     );
 }
