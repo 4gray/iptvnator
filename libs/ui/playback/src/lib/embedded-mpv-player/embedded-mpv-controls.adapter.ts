@@ -10,6 +10,7 @@ import {
     untracked,
 } from '@angular/core';
 import {
+    EmbeddedMpvSupport,
     RecordingStartMetadata,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
@@ -48,6 +49,18 @@ type VolumeController = Pick<
     EmbeddedMpvSessionController,
     'session' | 'applyVolume'
 >;
+
+function subtitleCapabilities(
+    capabilities: EmbeddedMpvSupport['capabilities']
+): Partial<PlayerControlsCapabilities> {
+    return {
+        subtitles: capabilities?.subtitles ?? false,
+        externalSubtitles: capabilities?.externalSubtitles ?? false,
+        subtitleDelay: capabilities?.subtitleDelay ?? false,
+        subtitleStyle: capabilities?.subtitleStyle ?? false,
+        subtitlePosition: capabilities?.subtitlePosition ?? false,
+    };
+}
 
 export interface EmbeddedMpvControlsContext {
     readonly videoFit?: {
@@ -148,11 +161,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             seek: !isLive,
             volume: true,
             audioTracks: true,
-            subtitles: optionalCapabilities?.subtitles ?? false,
-            externalSubtitles: optionalCapabilities?.externalSubtitles ?? false,
-            subtitleDelay: optionalCapabilities?.subtitleDelay ?? false,
-            subtitleStyle: optionalCapabilities?.subtitleStyle ?? false,
-            subtitlePosition: optionalCapabilities?.subtitlePosition ?? false,
+            ...subtitleCapabilities(optionalCapabilities),
             playbackSpeed: optionalCapabilities?.playbackSpeed ?? false,
             aspectRatio: optionalCapabilities?.aspectOverride ?? false,
             videoFit: context.videoFit?.available() ?? false,
