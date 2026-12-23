@@ -111,13 +111,8 @@ function mediaForActivity(
         resolvedEpisodes?.get(activityAddressKey(entry.address))?.item
     );
 }
-function localWins(
-    local: Progress | undefined,
-    started: Progress | undefined,
-    remoteTime: number
-) {
-    if (!local) return false;
-    if (
+function changedSince(local: Progress, started?: Progress) {
+    return (
         local !== started &&
         (local.updated !== started?.updated ||
             local.revision !== started?.revision ||
@@ -126,8 +121,15 @@ function localWins(
             local.seconds !== started?.seconds ||
             local.watched !== started?.watched ||
             local.reset !== started?.reset)
-    )
-        return true;
+    );
+}
+function localWins(
+    local: Progress | undefined,
+    started: Progress | undefined,
+    remoteTime: number
+) {
+    if (!local) return false;
+    if (changedSince(local, started)) return true;
     if (
         local.activityLocalModifiedAt === undefined &&
         (local.revision ?? 0) > 0 &&

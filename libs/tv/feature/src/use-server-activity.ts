@@ -31,6 +31,16 @@ function sameLibrary(a: UserData, b: UserData) {
     );
 }
 
+function activityStatus(failed: boolean, count: number) {
+    return failed
+        ? count
+            ? 'Server progress partially received'
+            : 'Server progress unavailable'
+        : count
+          ? 'Server progress received'
+          : 'No linked Xtream sources';
+}
+
 /** Remote activity is view-owned and opt-in. It is never fed to repository updates. */
 export function useServerActivity(
     user: ReturnType<typeof useUserData>,
@@ -91,15 +101,7 @@ export function useServerActivity(
             if (!result || !owns()) return;
             const { failed, results } = result;
             replace({ started, sources: results });
-            setStatus(
-                failed
-                    ? results.length
-                        ? 'Server progress partially received'
-                        : 'Server progress unavailable'
-                    : results.length
-                      ? 'Server progress received'
-                      : 'No linked Xtream sources'
-            );
+            setStatus(activityStatus(failed, results.length));
             if (failed)
                 setError(
                     'Some server progress could not be matched or read. Local viewing progress is preserved.'
