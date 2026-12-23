@@ -40,6 +40,14 @@ function failureMessage(error: unknown, backend: string) {
         : 'The request failed. Check your source and this TV’s network, then retry.';
 }
 
+function retryableConnectionFailure(error: unknown) {
+    return (
+        !(error instanceof XtreamAccountError) &&
+        !(error instanceof ProviderUnavailableError && !error.retryable) &&
+        !exceedsSizeLimit(error)
+    );
+}
+
 /** A change to any of these needs a new connection. */
 const sourceFingerprint = (source: Source, library: UserData['library']) =>
     JSON.stringify([
@@ -176,12 +184,7 @@ export function useProvider(
                                 ? 'server'
                                 : ''
                         ),
-                        !(error instanceof XtreamAccountError) &&
-                            !(
-                                error instanceof ProviderUnavailableError &&
-                                !error.retryable
-                            ) &&
-                            !exceedsSizeLimit(error)
+                        retryableConnectionFailure(error)
                     );
                 }
             })

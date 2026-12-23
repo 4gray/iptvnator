@@ -14,6 +14,20 @@ const unavailable = () =>
         false
     );
 
+function matchesSelectedSource(source: Source, selected: Source) {
+    return (
+        source.provider === 'xtream' &&
+        source.id === selected.id &&
+        source.libraryId === selected.libraryId &&
+        source.url === selected.url &&
+        source.username === selected.username &&
+        source.password === selected.password &&
+        source.userAgent === selected.userAgent &&
+        source.referrer === selected.referrer &&
+        source.origin === selected.origin
+    );
+}
+
 /** Reuse the authenticated provider gateway only for the selected linked account. */
 export class PairedProviderGateway implements ProviderGateway {
     private library?: ServerCatalogueLibrary;
@@ -46,16 +60,8 @@ export class PairedProviderGateway implements ProviderGateway {
             !this.library ||
             !this.transport ||
             route !== 'xtream' ||
-            source.provider !== 'xtream' ||
-            source.id !== this.source.id ||
-            source.libraryId !== this.source.libraryId ||
-            source.url !== this.source.url ||
+            !matchesSelectedSource(source, this.source) ||
             endpoint !== this.source.url ||
-            source.username !== this.source.username ||
-            source.password !== this.source.password ||
-            source.userAgent !== this.source.userAgent ||
-            source.referrer !== this.source.referrer ||
-            source.origin !== this.source.origin ||
             params.username !== (source.username?.trim() ?? '') ||
             params.password !== (source.password?.trim() ?? '') ||
             'targetId' in params ||
