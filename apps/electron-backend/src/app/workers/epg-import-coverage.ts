@@ -41,48 +41,46 @@ export function prepareEpgCoverage(
         return;
     }
 
-    // Read only final, deduplicated intervals. The existing unique key
-    // orders them by channel and start. A narrow, file-backed snapshot
-    // lets us close each page's cursor before writing the merged ranges.
+    // Page the immutable staging key directly. Seeking by the full unique
+    // key keeps tied starts across pages and leaves long titles inside SQLite.
     db.transaction(() => {
-        db.exec(`
-            DELETE FROM temp.epg_import_coverage;
-            CREATE TEMP TABLE epg_import_intervals AS
-                SELECT channel_id, start_at, stop_at
+        db.exec('DELETE FROM temp.epg_import_coverage');
+        const page = (after: string) =>
+            db
+                .prepare<number[], [...Interval, sequence: number]>(
+                    `
+                SELECT channel_id, start_at, stop_at, sequence
                 FROM temp.epg_import_programmes
-                WHERE stop_at IS NOT NULL
-                ORDER BY channel_id, start_at;
-        `);
-        const page = db
-            .prepare<[number], Interval>(
-                `
-            SELECT channel_id, start_at, stop_at FROM temp.epg_import_intervals
-            WHERE rowid > ? ORDER BY rowid LIMIT 1000
-        `
-            )
-            .raw();
+                WHERE stop_at IS NOT NULL ${after}
+                ORDER BY channel_id, start_at, title LIMIT 1000
+            `
+                )
+                .raw();
+        const first = page('');
+        const next = page(`AND (channel_id, start_at, title) > (
+            SELECT channel_id, start_at, title FROM temp.epg_import_programmes
+            WHERE sequence = ?
+        )`);
         const insert = db.prepare<Interval>(
             'INSERT INTO temp.epg_import_coverage (channel_id, start_at, stop_at) VALUES (?, ?, ?)'
         );
         let current: Interval | undefined;
-        // CREATE TABLE AS assigns consecutive rowids in result order.
         let cursor = 0;
         for (;;) {
             checkCancellation();
-            const rows = page.all(cursor);
+            const rows = cursor ? next.all(cursor) : first.all();
             if (!rows.length) break;
-            cursor += rows.length;
-            for (const row of rows) {
-                if (!current || row[0] !== current[0] || row[1] > current[2]) {
+            cursor = rows[rows.length - 1][3];
+            for (const [channel, start, stop] of rows) {
+                if (!current || channel !== current[0] || start > current[2]) {
                     if (current) insert.run(...current);
-                    current = row;
+                    current = [channel, start, stop];
                 } else {
-                    current[2] = Math.max(current[2], row[2]);
+                    current[2] = Math.max(current[2], stop);
                 }
             }
         }
         if (current) insert.run(...current);
-        db.exec('DROP TABLE temp.epg_import_intervals');
     })();
 }
 
