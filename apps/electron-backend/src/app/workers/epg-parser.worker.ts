@@ -4,6 +4,7 @@ import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
+    ProxyMode,
     ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
@@ -15,6 +16,7 @@ import {
 } from './epg-database';
 import { openEpgSourceStream } from './epg-source-stream';
 import { applyElectronNetworkDefaults } from '../util/network-defaults';
+import { setProxyModeProvider } from '../util/validated-axios';
 import { StreamingEpgParser } from './epg-streaming-parser';
 import {
     EPG_CANCEL_SIGNAL_STATES,
@@ -93,6 +95,14 @@ interface WorkerResponse {
 
 // Worker threads keep their own Node networking defaults; see the helper.
 applyElectronNetworkDefaults();
+
+// Like the playlist worker, the EPG worker cannot read the proxy store, so the
+// mode is handed over at spawn alongside the resolved proxy. Without it `off`
+// mode with no manual proxy would fall through to the environment proxy here
+// instead of being forced direct (issue #153, point 6).
+setProxyModeProvider(
+    () => (workerData as { proxyMode?: ProxyMode })?.proxyMode ?? 'system'
+);
 
 const loggerLabel = '[EPG Worker]';
 

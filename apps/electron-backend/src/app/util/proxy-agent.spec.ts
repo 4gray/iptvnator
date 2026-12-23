@@ -251,4 +251,19 @@ describe('withConnectDeadline (#2579 P2)', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(destroy).toHaveBeenCalledTimes(1);
     });
+
+    it('calls onDeadline the moment it fires, before the socket settles (#2579 MF3-small)', async () => {
+        const onDeadline = jest.fn();
+        // A connect() that never settles — a proxy that accepts TCP but never
+        // answers CONNECT. The hook must still run and close the socket.
+        const agent = { connect: () => new Promise<never>(() => undefined) };
+        withConnectDeadline(agent, 20, onDeadline);
+        const result = (
+            agent.connect as (...a: unknown[]) => Promise<unknown>
+        )({}, {});
+        await expect(result).rejects.toThrow(
+            /did not complete CONNECT within 20 ms/
+        );
+        expect(onDeadline).toHaveBeenCalledTimes(1);
+    });
 });

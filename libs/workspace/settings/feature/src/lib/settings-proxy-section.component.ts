@@ -115,6 +115,18 @@ export class SettingsProxySectionComponent implements OnInit {
         // not block saving Off/System (issue #153, point 8a).
         effect(() => this.applyUrlValidators(this.mode()));
 
+        // Lock the fields while a save or test is in flight. Otherwise an edit
+        // made during the store round-trip is silently dropped when the form
+        // is reset on completion (issue #153). Driven by the facade's `busy`
+        // signal; `emitEvent: false` keeps it out of the draft/dirty listeners.
+        effect(() => {
+            if (this.facade.busy()) {
+                this.form.disable({ emitEvent: false });
+            } else if (!this.hydrating) {
+                this.form.enable({ emitEvent: false });
+            }
+        });
+
         this.form.controls.password.valueChanges
             .pipe(takeUntilDestroyed())
             .subscribe(() => {

@@ -91,6 +91,14 @@ async function probeStatus(
         )
     );
     try {
+        // Issue #153: this pre-launch probe uses Node `fetch` (undici), which
+        // does not honour the manual proxy. It is left direct in PR 1 on
+        // purpose: it only decides the User-Agent for an EXTERNAL player
+        // (mpv/VLC), and those players connect directly until the players PR
+        // (point 4); undici's dispatcher does not do SOCKS, and a failed probe
+        // degrades to the default UA rather than breaking a launch. Routing it
+        // through the proxy is tracked as a follow-up alongside the update
+        // check and the other `fetch()` sites.
         const response = await fetch(url, {
             headers: {
                 ...probeHeaders,

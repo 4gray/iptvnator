@@ -168,7 +168,11 @@ export function applyTargetTlsTrust<T>(
     return agent;
 }
 
-export function withConnectDeadline<T>(agent: T, timeoutMs?: number): T {
+export function withConnectDeadline<T>(
+    agent: T,
+    timeoutMs?: number,
+    onDeadline?: () => void
+): T {
     if (!timeoutMs || timeoutMs <= 0) return agent;
     const target = agent as unknown as {
         connect: (...args: unknown[]) => unknown;
@@ -180,6 +184,10 @@ export function withConnectDeadline<T>(agent: T, timeoutMs?: number): T {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const deadline = new Promise<never>((_, reject) => {
             timer = setTimeout(() => {
+                // Tear the socket down now: a proxy that accepts TCP but never
+                // answers CONNECT leaves `pending` unsettled forever, so the
+                // settle-time cleanup below would never run (issue #153).
+                onDeadline?.();
                 reject(
                     new Error(
                         `Proxy did not complete CONNECT within ${timeoutMs} ms`
@@ -195,8 +203,8 @@ export function withConnectDeadline<T>(agent: T, timeoutMs?: number): T {
             },
             (error) => {
                 clearTimeout(timer);
-                // The deadline won the race: the agent is still negotiating, so
-                // destroy the socket it eventually produces rather than leak it.
+                // Secondary cleanup for a socket that does eventually settle:
+                // destroy whatever the agent produces rather than leak it.
                 void pending.then(
                     (socket) =>
                         (
@@ -218,45 +226,64 @@ export function createProxyAgentFactory(
 ): ValidatedRequestAgentFactory {
     const proxyUrl = proxyUrlWithCredentials(proxy);
 
-    // Only the HTTPS-creating path does a target TLS handshake worth guarding:
-    // an HTTP proxy's plaintext `createHttpAgent` hop never upgrades to TLS, so
-    // the per-host decision is applied only where `url` arrives (issue #153).
-    const makeTargetTlsAgent = <T>(agent: T, url: URL | undefined): T =>
+    // Guard the CONNECT/SOCKS negotiation with the deadline, aborting the proxy
+    // socket the moment it fires. For an HTTP(S) proxy the abort reaches the
+    // socket through its `signal` option; SocksClient enforces its own
+    // `timeout` and tears its socket down, so no signal is needed there.
+    const guard = <T>(agent: T, controller?: AbortController): T =>
         withConnectDeadline(
-            applyTargetTlsTrust(
-                agent,
-                shouldRejectUnauthorizedForHost(url, trustedInsecureTlsHosts)
-            ),
-            negotiationTimeoutMs
+            agent,
+            negotiationTimeoutMs,
+            controller ? () => controller.abort() : undefined
+        );
+
+    // Only the HTTPS path does a target TLS handshake worth guarding: a plain
+    // HTTP hop never upgrades to TLS, so the per-host decision is applied only
+    // where `url` arrives (issue #153, point 3).
+    const withTargetTls = <T>(agent: T, url: URL | undefined): T =>
+        applyTargetTlsTrust(
+            agent,
+            shouldRejectUnauthorizedForHost(url, trustedInsecureTlsHosts)
         );
 
     if (isSocks(proxy)) {
+        const socksOptions = negotiationTimeoutMs
+            ? { timeout: negotiationTimeoutMs }
+            : undefined;
         return {
             trustedInsecureTlsHosts,
             createHttpAgent: () =>
-                withConnectDeadline(
-                    new SocksProxyAgent(proxyUrl),
-                    negotiationTimeoutMs
+                guard(
+                    new SocksProxyAgent(proxyUrl, socksOptions)
                 ) as unknown as HttpAgent,
             createHttpsAgent: (_lookup, url) =>
-                makeTargetTlsAgent(
-                    new SocksProxyAgent(proxyUrl),
-                    url
+                guard(
+                    withTargetTls(
+                        new SocksProxyAgent(proxyUrl, socksOptions),
+                        url
+                    )
                 ) as unknown as HttpsAgent,
         };
     }
 
     return {
         trustedInsecureTlsHosts,
-        createHttpAgent: () =>
-            withConnectDeadline(
-                new HttpProxyAgent(proxyUrl),
-                negotiationTimeoutMs
-            ) as unknown as HttpAgent,
-        createHttpsAgent: (_lookup, url) =>
-            makeTargetTlsAgent(
-                new HttpsProxyAgent(proxyUrl),
-                url
-            ) as unknown as HttpsAgent,
+        createHttpAgent: () => {
+            const controller = new AbortController();
+            return guard(
+                new HttpProxyAgent(proxyUrl, { signal: controller.signal }),
+                controller
+            ) as unknown as HttpAgent;
+        },
+        createHttpsAgent: (_lookup, url) => {
+            const controller = new AbortController();
+            return guard(
+                withTargetTls(
+                    new HttpsProxyAgent(proxyUrl, { signal: controller.signal }),
+                    url
+                ),
+                controller
+            ) as unknown as HttpsAgent;
+        },
     };
 }
