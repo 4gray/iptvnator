@@ -6,7 +6,12 @@ import { useTvSharing } from './use-tv-sharing';
 import { useBackend } from './use-backend';
 import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
-import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
+import {
+    resolutionFailure,
+    usePlaybackOrigin,
+    type FailedPlayback,
+    type ResolutionRetry,
+} from './use-playback-origin';
 import { useUserData } from './user-data';
 import { useProfilePlayback, type ProfileSession } from './profile-session';
 import { createStartOver } from './profile-view-actions';
@@ -179,12 +184,11 @@ export function useTv(
         category = route.category,
         origin: string | NavigationOrigin = focusKey(),
         signal?: AbortSignal,
-        retryResolution?: { retry: () => void; label?: string },
+        retryResolution?: ResolutionRetry,
         forceRestart = false
     ) {
         if (!canPlay(item, signal)) return false;
-        const originAtStart =
-            typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
+        const originAtStart = playerOrigin.at(origin);
         cancelPlayback();
         failedResolution.current = undefined;
         if (!forceRestart && playing?.id === item.id && item.kind === 'live') {
@@ -205,7 +209,7 @@ export function useTv(
         try {
             const resolved = await provider.current!.resolve(item, job.signal);
             if (!lane.owns(job)) return false;
-            if (resolved.media?.id === item.id) item = resolved.media;
+            item = resolved.media ?? item;
             playerOrigin.remember(originAtStart);
             setPlaying(item);
             if (item.kind === 'live') {
@@ -240,11 +244,10 @@ export function useTv(
                     origin: originAtStart,
                 };
                 setError(
-                    forceRestart && playing?.id === item.id
-                        ? 'Playback could not be restarted.'
-                        : 'Playback could not be resolved. Check the source and retry.',
-                    retryResolution?.retry ?? retryPlayback,
-                    retryResolution?.label ?? 'Retry playback'
+                    ...resolutionFailure(
+                        forceRestart && playing?.id === item.id,
+                        { retry: retryPlayback, ...retryResolution }
+                    )
                 );
             }
             return false;
