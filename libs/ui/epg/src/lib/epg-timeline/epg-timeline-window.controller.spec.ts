@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import {
     marksInRange,
@@ -178,9 +178,9 @@ describe('EpgTimelineComponent ribbon windowing', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: (key: string) => of(key),
                         instant: (key: string) => key,
                     },
@@ -188,34 +188,25 @@ describe('EpgTimelineComponent ribbon windowing', () => {
             ],
         });
         ribbonWidth = 800;
-        jest.spyOn(
+        vi.spyOn(
             HTMLElement.prototype,
             'clientWidth',
             'get'
         ).mockImplementation(() => ribbonWidth);
         // Queue frame callbacks; `flushFrames` runs them like a frame would.
         frames = [];
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
             (callback) => frames.push(callback)
         );
-        jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(
+        vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(
             () => undefined
         );
-        HTMLElement.prototype.scrollTo = function (
-            this: HTMLElement,
-            options?: ScrollToOptions | number
-        ) {
-            if (typeof options === 'object' && options.left !== undefined) {
-                this.scrollLeft = options.left;
-            }
-        } as HTMLElement['scrollTo'];
-
         fixture = TestBed.createComponent(EpgTimelineComponent);
         component = fixture.componentInstance;
     });
 
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     function render(programs: EpgProgram[]): void {
@@ -405,7 +396,7 @@ describe('EpgTimelineComponent ribbon windowing', () => {
             .blocks()
             .find((block) => block.program.title === 'Slot 203');
         if (!first || !last) throw new Error('missing slots');
-        jest.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(
+        vi.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(
             () => undefined
         );
 

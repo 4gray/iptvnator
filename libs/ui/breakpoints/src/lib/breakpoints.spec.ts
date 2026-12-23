@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -61,7 +62,7 @@ describe('viewport breakpoints', () => {
             expect(viewportMediaQuery(PHONE_VIEWPORT_QUERY)).toBeNull();
 
             const list = { matches: true } as MediaQueryList;
-            const matchMedia = jest.fn(() => list);
+            const matchMedia = vi.fn(() => list);
             Object.defineProperty(window, 'matchMedia', {
                 configurable: true,
                 value: matchMedia,

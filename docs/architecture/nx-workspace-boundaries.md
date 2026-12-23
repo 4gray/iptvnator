@@ -154,9 +154,15 @@ default environment. Individual browser specs can opt into jsdom with
 `@vitest-environment jsdom`. Projects that use Angular TestBed run in
 jsdom with zoneless change detection. Service suites such as
 `shared-server-storage` and `shared-tmdb-runtime` use this setup without the
-Angular JIT plugin. Only `components` and `ui-playback` need the plugin to
-compile templates. Playback also loads its own browser API shims.
-Use async hooks and await external IPC promises before `fixture.whenStable()`.
+Angular JIT plugin. The plugin compiles templates for `components`, `ui-dialog`,
+`ui-epg`, `ui-playback` and `ui-state`. EPG and playback load their own browser
+API shims. Use async hooks and await external IPC promises before
+`fixture.whenStable()`.
+
+The `ui-epg` test target sets `TZ=Europe/Berlin` so the guide and timeline
+exercise both daylight saving transitions. Nx replaces the entire `env`
+object when a project overrides it. Keep `IPTVNATOR_TEST_ROOT` alongside
+`TZ` in that target.
 
 ## Vite Dev-Server Patch
 
