@@ -36,6 +36,7 @@ async function pairing(
         failedRead?: boolean;
         pollFailures?: number[];
         claimLifetimeMs?: number;
+        alternateOrigin?: string;
     } = {}
 ) {
     await start(page);
@@ -54,7 +55,9 @@ async function pairing(
                     Date.now() + (options.claimLifetimeMs ?? 300000)
                 ).toISOString(),
                 approvalUrl:
-                    new URL(server).origin + '/approve-device/' + claimId,
+                    (options.alternateOrigin ?? new URL(server).origin) +
+                    '/approve-device/' +
+                    claimId,
             },
         });
     });
@@ -88,6 +91,26 @@ async function pairing(
             },
         });
     });
+    if (options.alternateOrigin)
+        await page.route(
+            options.alternateOrigin + '/api/v1/instance',
+            async (route) => {
+                const headers = route.request().headers();
+                expect(headers.authorization).toBeUndefined();
+                expect(headers.cookie).toBeUndefined();
+                expect(route.request().postData()).toBeNull();
+                await route.fulfill({
+                    headers: { 'Access-Control-Allow-Origin': '*' },
+                    json: {
+                        service: 'iptvnator',
+                        apiVersion: 1,
+                        storage: 'server',
+                        instanceId,
+                        auth: 'token',
+                    },
+                });
+            }
+        );
     await page.route(server + '/v1/playlists?*', async (route) => {
         authorized++;
         expect(route.request().headers().authorization).toBe('Bearer ' + token);
@@ -252,4 +275,39 @@ test('a failed poll stops at the server claim expiry instead of restarting pairi
     });
     expect(fixture.counts().completes).toBe(1);
     expect((await snapshot(page))?.library).toBeUndefined();
+});
+
+test('matching public instance ID cannot silently reveal a QR on an alternate HTTPS origin', async ({
+    page,
+}) => {
+    let release!: () => void;
+    const paused = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const destination = 'https://unknown.example.test';
+    try {
+        const fixture = await pairing(page, {
+            alternateOrigin: destination,
+            paused,
+        });
+        const confirm = fixture.dialog.getByRole('button', {
+            name: 'Show QR for this server',
+        });
+        await expect(confirm).toBeVisible();
+        await expect(
+            fixture.dialog.getByText(destination, { exact: true })
+        ).toBeVisible();
+        await expect(fixture.dialog.getByRole('img')).toHaveCount(0);
+        expect(fixture.counts().completes).toBe(0);
+        await confirm.click();
+        await expect(fixture.dialog.getByRole('img')).toBeVisible();
+        await expect.poll(() => fixture.counts().completes).toBe(1);
+        await fixture.dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(fixture.dialog).toHaveCount(0);
+        release();
+        await expect.poll(() => fixture.counts().settled).toBe(1);
+        expect((await snapshot(page))?.library).toBeUndefined();
+    } finally {
+        release();
+    }
 });
