@@ -89,6 +89,7 @@ function harness(enabled = true, startTime = 60) {
             recoverySession.beginPlayback(InlinePlaybackPlayer.Html5);
             checkpoint.mockClear();
         },
+        startOver: () => recoverySession.startOver(),
         handoffOffset: () =>
             recoverySession.resumeStartTime(playback.startTime!, false),
     };
@@ -111,6 +112,18 @@ describe('episode time-update forwarding during resume', () => {
         tick(10);
         expect(emit).toHaveBeenLastCalledWith(
             expect.objectContaining({ currentTime: 10 })
+        );
+    });
+    it('records progress below the old resume point after Start over', () => {
+        const { tick, emit, checkpoint, startOver } = harness();
+        tick(0);
+        startOver();
+        tick(4);
+        expect(emit).toHaveBeenLastCalledWith(
+            expect.objectContaining({ currentTime: 4, restarted: true })
+        );
+        expect(checkpoint).toHaveBeenLastCalledWith(
+            expect.objectContaining({ positionSeconds: 4 })
         );
     });
     it.each([true, false])(

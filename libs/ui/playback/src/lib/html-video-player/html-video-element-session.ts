@@ -32,6 +32,8 @@ export class HtmlVideoElementSession {
 
     private readonly handleNativePlaybackError = (): void => {
         const video = this.config.video;
+        // A failed seek never ticks; recovery resumes from its target.
+        if (video.seeking) this.handleTimeUpdate();
         const url = this.config.getChannelUrl() ?? video.currentSrc;
         this.config.emitPlaybackIssue(
             classifyNativePlaybackIssue(

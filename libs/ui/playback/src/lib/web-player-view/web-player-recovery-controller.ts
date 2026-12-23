@@ -16,6 +16,7 @@ import {
     type EmbeddedMpvSession,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { supportsScopedStreamRequests } from './electron-stream-headers.service';
 import type { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import type {
     PlaybackBinding,
@@ -23,6 +24,7 @@ import type {
 } from './playback-recovery-session';
 import type { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
 import type { WebPlayerApplicationToken } from './web-player-application-state';
+import { WebPlayerCrossOriginRetry } from './web-player-cross-origin-retry';
 import { createWebPlayerRecommendations } from './web-player-recovery-policy';
 
 export interface WebPlayerRecoveryControllerDeps {
@@ -36,8 +38,12 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly selectedPlayer: Signal<VideoPlayer>;
     readonly reloadToken: WritableSignal<number>;
     readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
-    readonly embeddedSession: () =>
-        Pick<EmbeddedMpvSession, 'id' | 'reconnect'> | null | undefined;
+    readonly embeddedPlayer: () =>
+        | {
+              session(): Pick<EmbeddedMpvSession, 'id' | 'reconnect'> | null;
+              startOver(): void;
+          }
+        | undefined;
     readonly resolvedPlayback: Signal<ResolvedPortalPlayback>;
     readonly resolvedIsLive: Signal<boolean>;
     readonly playbackExternallyTransferable: Signal<boolean>;
@@ -113,13 +119,24 @@ export class WebPlayerRecoveryController {
         });
     });
 
-    constructor(private readonly deps: WebPlayerRecoveryControllerDeps) {}
+    readonly crossOriginRetry: WebPlayerCrossOriginRetry;
+
+    constructor(private readonly deps: WebPlayerRecoveryControllerDeps) {
+        this.crossOriginRetry = new WebPlayerCrossOriginRetry({
+            supported: supportsScopedStreamRequests,
+            playback: deps.resolvedPlayback,
+            isLive: deps.resolvedIsLive,
+            sessionKey: deps.playbackSessionKey,
+            player: deps.selectedPlayer,
+            reload: () => deps.reloadToken.update((value) => value + 1),
+        });
+    }
 
     recordTimeUpdate(
         token: WebPlayerApplicationToken,
         playing?: boolean
     ): boolean {
-        const embedded = this.deps.embeddedSession();
+        const embedded = this.deps.embeddedPlayer()?.session();
         if (embedded?.reconnect) this.recordEnd(token);
         if (!playing || embedded?.reconnect) return false;
         const embeddedId = embedded?.id;
@@ -148,7 +165,7 @@ export class WebPlayerRecoveryController {
     }
 
     readonly hasStartedPlayback = (): boolean => {
-        const embedded = this.deps.embeddedSession();
+        const embedded = this.deps.embeddedPlayer()?.session();
         const token = this.deps.playbackApplicationToken();
         if (embedded?.reconnect) this.recordEnd(token);
         return (
@@ -225,7 +242,7 @@ export class WebPlayerRecoveryController {
         if (format === 'deferred') {
             return;
         }
-        if (format) {
+        if (format || this.crossOriginRetry.tryRetry(issue)) {
             applicationHandoff.invalidate();
             recoverySession.clearPlaybackBinding();
             this.clearDiagnostic();
@@ -274,6 +291,17 @@ export class WebPlayerRecoveryController {
             return;
         }
         recoverySession.beginPlayerSwitch(target, this.deps.resolvedIsLive());
+    }
+
+    /** Plays the current movie or episode again from its first second. */
+    startOver(retryWeb: () => void): void {
+        this.deps.recoverySession.startOver();
+        const embedded = this.deps.embeddedPlayer();
+        if (embedded) {
+            embedded.startOver();
+            return;
+        }
+        retryWeb();
     }
 
     retryPlayback(): void {
