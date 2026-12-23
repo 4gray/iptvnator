@@ -1,5 +1,6 @@
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
+import { isIP } from 'node:net';
 import { HttpProxyAgent } from 'http-proxy-agent';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import { SocksProxyAgent } from 'socks-proxy-agent';
@@ -93,8 +94,7 @@ export function proxyAppliesToUrl(proxy: ResolvedProxy, url: URL): boolean {
         .replace(/^\[|\]$/g, '')
         .replace(/\.$/, '')
         .toLowerCase();
-    const port =
-        url.port || (url.protocol === 'https:' ? '443' : '80');
+    const port = url.port || (url.protocol === 'https:' ? '443' : '80');
 
     for (const raw of proxy.bypass) {
         const entry = raw.trim().toLowerCase();
@@ -157,14 +157,19 @@ function isSocks(proxy: ResolvedProxy): boolean {
  */
 export function applyTargetTlsTrust<T>(
     agent: T,
-    rejectUnauthorized: boolean
+    rejectUnauthorized: boolean,
+    targetCa?: readonly string[]
 ): T {
     const target = agent as unknown as {
         connect: (req: unknown, opts: Record<string, unknown>) => unknown;
     };
     const negotiate = target.connect.bind(target);
     target.connect = (req: unknown, opts: Record<string, unknown>): unknown =>
-        negotiate(req, { ...opts, rejectUnauthorized });
+        negotiate(req, {
+            ...opts,
+            rejectUnauthorized,
+            ...(targetCa ? { ca: [...targetCa] } : {}),
+        });
     return agent;
 }
 
@@ -222,7 +227,8 @@ export function withConnectDeadline<T>(
 export function createProxyAgentFactory(
     proxy: ResolvedProxy,
     negotiationTimeoutMs?: number,
-    trustedInsecureTlsHosts: readonly string[] = []
+    trustedInsecureTlsHosts: readonly string[] = [],
+    targetCa?: readonly string[]
 ): ValidatedRequestAgentFactory {
     const proxyUrl = proxyUrlWithCredentials(proxy);
 
@@ -243,7 +249,8 @@ export function createProxyAgentFactory(
     const withTargetTls = <T>(agent: T, url: URL | undefined): T =>
         applyTargetTlsTrust(
             agent,
-            shouldRejectUnauthorizedForHost(url, trustedInsecureTlsHosts)
+            shouldRejectUnauthorizedForHost(url, trustedInsecureTlsHosts),
+            targetCa
         );
 
     if (isSocks(proxy)) {
@@ -266,12 +273,22 @@ export function createProxyAgentFactory(
         };
     }
 
+    // Unlike HttpsProxyAgent, HttpProxyAgent sends no SNI to an https:// proxy.
+    const { hostname, protocol } = new URL(proxy.url);
+    const proxySni =
+        protocol === 'https:' && !isIP(hostname.replace(/^\[|\]$/g, ''))
+            ? { servername: hostname }
+            : {};
+
     return {
         trustedInsecureTlsHosts,
         createHttpAgent: () => {
             const controller = new AbortController();
             return guard(
-                new HttpProxyAgent(proxyUrl, { signal: controller.signal }),
+                new HttpProxyAgent(proxyUrl, {
+                    signal: controller.signal,
+                    ...proxySni,
+                }),
                 controller
             ) as unknown as HttpAgent;
         },
@@ -279,7 +296,9 @@ export function createProxyAgentFactory(
             const controller = new AbortController();
             return guard(
                 withTargetTls(
-                    new HttpsProxyAgent(proxyUrl, { signal: controller.signal }),
+                    new HttpsProxyAgent(proxyUrl, {
+                        signal: controller.signal,
+                    }),
                     url
                 ),
                 controller

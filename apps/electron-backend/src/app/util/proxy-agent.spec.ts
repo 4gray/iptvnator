@@ -65,9 +65,9 @@ describe('proxyAppliesToUrl', () => {
         ).toBe(true);
 
         const bare = proxy({ bypass: ['[2001:db8::1]'] });
-        expect(
-            proxyAppliesToUrl(bare, new URL('https://[2001:db8::1]/'))
-        ).toBe(false);
+        expect(proxyAppliesToUrl(bare, new URL('https://[2001:db8::1]/'))).toBe(
+            false
+        );
     });
 
     it('bypasses everything on a wildcard', () => {
@@ -125,7 +125,9 @@ describe('createProxyAgentFactory', () => {
 describe('createProxyAgentFactory target TLS trust (#2579 MF3 / #153 point 3)', () => {
     afterEach(() => jest.restoreAllMocks());
 
-    async function connectThrough(target: URL): Promise<Record<string, unknown>> {
+    async function connectThrough(
+        target: URL
+    ): Promise<Record<string, unknown>> {
         const spy = jest
             .spyOn(HttpsProxyAgent.prototype, 'connect')
             .mockResolvedValue({} as never);
@@ -144,8 +146,50 @@ describe('createProxyAgentFactory target TLS trust (#2579 MF3 / #153 point 3)', 
     });
 
     it('relaxes validation for a host the user trusted', async () => {
-        const opts = await connectThrough(new URL('https://trusted.local/live'));
+        const opts = await connectThrough(
+            new URL('https://trusted.local/live')
+        );
         expect(opts).toMatchObject({ rejectUnauthorized: false });
+    });
+});
+
+describe('createProxyAgentFactory TLS options', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it("keeps the caller's certificate authorities for the target", async () => {
+        const spy = jest
+            .spyOn(HttpsProxyAgent.prototype, 'connect')
+            .mockResolvedValue({} as never);
+        const agent = createProxyAgentFactory(
+            proxy(),
+            undefined,
+            [],
+            ['private-ca']
+        ).createHttpsAgent?.(
+            undefined,
+            new URL('https://sync.example/')
+        ) as unknown as {
+            connect: (req: unknown, opts: unknown) => Promise<unknown>;
+        };
+        await agent.connect({}, { secureEndpoint: true });
+        expect(spy.mock.calls[0][1]).toMatchObject({
+            ca: ['private-ca'],
+            rejectUnauthorized: true,
+        });
+    });
+
+    it.each([
+        ['https://proxy.example:8443', 'proxy.example'],
+        ['https://192.0.2.1:8443', undefined],
+        ['https://[2001:db8::1]:8443', undefined],
+        ['http://proxy.example:8080', undefined],
+    ])('sends the right SNI to %s for an HTTP target', (url, servername) => {
+        const agent = createProxyAgentFactory(
+            proxy({ url })
+        ).createHttpAgent?.() as unknown as {
+            connectOpts: { servername?: string };
+        };
+        expect(agent.connectOpts.servername).toBe(servername);
     });
 });
 
@@ -173,9 +217,10 @@ describe('applyTargetTlsTrust (#2579 MF3)', () => {
             },
         };
         withConnectDeadline(applyTargetTlsTrust(agent, true), 1000);
-        await (
-            agent.connect as (r: unknown, o: unknown) => Promise<unknown>
-        )({}, { secureEndpoint: true });
+        await (agent.connect as (r: unknown, o: unknown) => Promise<unknown>)(
+            {},
+            { secureEndpoint: true }
+        );
         expect(seen[0]).toEqual({
             secureEndpoint: true,
             rejectUnauthorized: true,
@@ -216,9 +261,9 @@ describe('withConnectDeadline (#2579 P2)', () => {
         const socket = {};
         const agent = { connect: () => socket };
         withConnectDeadline(agent, 50);
-        expect(
-            (agent.connect as (...a: unknown[]) => unknown)({}, {})
-        ).toBe(socket);
+        expect((agent.connect as (...a: unknown[]) => unknown)({}, {})).toBe(
+            socket
+        );
     });
 
     it('resolves with the socket and does not destroy it when negotiation beats the deadline', async () => {
@@ -239,9 +284,10 @@ describe('withConnectDeadline (#2579 P2)', () => {
         });
         const agent = { connect: () => slow };
         withConnectDeadline(agent, 20);
-        const result = (
-            agent.connect as (...a: unknown[]) => Promise<unknown>
-        )({}, {});
+        const result = (agent.connect as (...a: unknown[]) => Promise<unknown>)(
+            {},
+            {}
+        );
         await expect(result).rejects.toThrow(
             /did not complete CONNECT within 20 ms/
         );
@@ -258,9 +304,10 @@ describe('withConnectDeadline (#2579 P2)', () => {
         // answers CONNECT. The hook must still run and close the socket.
         const agent = { connect: () => new Promise<never>(() => undefined) };
         withConnectDeadline(agent, 20, onDeadline);
-        const result = (
-            agent.connect as (...a: unknown[]) => Promise<unknown>
-        )({}, {});
+        const result = (agent.connect as (...a: unknown[]) => Promise<unknown>)(
+            {},
+            {}
+        );
         await expect(result).rejects.toThrow(
             /did not complete CONNECT within 20 ms/
         );

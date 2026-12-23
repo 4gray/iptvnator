@@ -38,6 +38,12 @@ export interface ValidatedRequestAgentFactory {
      * self-signed portal still connects through the proxy (issue #153, point 3).
      */
     trustedInsecureTlsHosts?: readonly string[];
+    /**
+     * Certificate authorities the caller accepts for the target, kept for the
+     * same reason: a server behind a private CA must stay reachable through a
+     * proxy.
+     */
+    targetCa?: readonly string[];
 }
 
 export type ValidatedAxiosRequestConfig = Omit<

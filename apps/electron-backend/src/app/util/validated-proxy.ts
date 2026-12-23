@@ -84,7 +84,8 @@ export function selectProxyForRequest(
         ? createProxyAgentFactory(
               effectiveProxy,
               timeout,
-              agentFactory?.trustedInsecureTlsHosts
+              agentFactory?.trustedInsecureTlsHosts,
+              agentFactory?.targetCa
           )
         : undefined;
     return { effectiveProxy, offMode, proxyFactory };
