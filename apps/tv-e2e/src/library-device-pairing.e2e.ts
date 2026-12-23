@@ -34,6 +34,8 @@ async function pairing(
         paused?: Promise<void>;
         mismatch?: boolean;
         failedRead?: boolean;
+        pollFailures?: number[];
+        claimLifetimeMs?: number;
     } = {}
 ) {
     await start(page);
@@ -48,6 +50,9 @@ async function pairing(
                 claimId,
                 claimSecret: secret,
                 confirmationCode: '123456',
+                expiresAt: new Date(
+                    Date.now() + (options.claimLifetimeMs ?? 300000)
+                ).toISOString(),
                 approvalUrl:
                     new URL(server).origin + '/approve-device/' + claimId,
             },
@@ -59,6 +64,12 @@ async function pairing(
             claimId,
             claimSecret: secret,
         });
+        const failure = options.pollFailures?.shift();
+        if (failure !== undefined) {
+            if (failure === 0) await route.abort();
+            else await route.fulfill({ status: failure });
+            return;
+        }
         await options.paused;
         await route
             .fulfill({ json: { status: 'approved', token, instanceId } })
@@ -204,4 +215,41 @@ test('pairing rejects a different server instance before sending the token', asy
     await expect(fixture.dialog.getByRole('alert')).toBeVisible();
     expect((await snapshot(page))?.library).toBeUndefined();
     expect(fixture.counts().authorized).toBe(0);
+});
+
+test('a transient pairing poll retries the original claim and saves the approved device', async ({
+    page,
+}) => {
+    const fixture = await pairing(page, { pollFailures: [0, 503] });
+    await expect(fixture.dialog).toHaveCount(0, { timeout: 18000 });
+    expect(fixture.counts().completes).toBe(3);
+    await expect
+        .poll(async () => (await snapshot(page))?.library?.token)
+        .toBe(token);
+});
+
+test('a terminal claim poll failure does not retry or save a device', async ({
+    page,
+}) => {
+    const fixture = await pairing(page, { pollFailures: [404] });
+    await expect(fixture.dialog.getByRole('alert')).toBeVisible();
+    await expect(
+        fixture.dialog.getByRole('button', { name: 'Start again' })
+    ).toBeVisible();
+    expect(fixture.counts().completes).toBe(1);
+    expect((await snapshot(page))?.library).toBeUndefined();
+});
+
+test('a failed poll stops at the server claim expiry instead of restarting pairing', async ({
+    page,
+}) => {
+    const fixture = await pairing(page, {
+        pollFailures: [503],
+        claimLifetimeMs: 1200,
+    });
+    await expect(fixture.dialog.getByRole('alert')).toBeVisible({
+        timeout: 3000,
+    });
+    expect(fixture.counts().completes).toBe(1);
+    expect((await snapshot(page))?.library).toBeUndefined();
 });
