@@ -114,18 +114,35 @@ describe('episode time-update forwarding during resume', () => {
             expect.objectContaining({ currentTime: 10 })
         );
     });
-    it('records progress below the old resume point after Start over', () => {
-        const { tick, emit, checkpoint, startOver } = harness();
-        tick(0);
-        startOver();
-        tick(4);
-        expect(emit).toHaveBeenLastCalledWith(
-            expect.objectContaining({ currentTime: 4, restarted: true })
-        );
-        expect(checkpoint).toHaveBeenLastCalledWith(
-            expect.objectContaining({ positionSeconds: 4 })
-        );
-    });
+    it.each([true, false])(
+        'saves progress from zero after Start over before the resume point (Activity Sync: %s)',
+        (enabled) => {
+            const { tick, emit, checkpoint, startOver } = harness(enabled);
+            tick(3, true);
+            expect(emit).not.toHaveBeenCalled();
+
+            startOver();
+            tick(0);
+            tick(2, true);
+            expect(emit).toHaveBeenLastCalledWith({
+                currentTime: 2,
+                duration: 100,
+                playing: true,
+                checkpoint: true,
+            });
+            if (enabled)
+                expect(checkpoint).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ positionSeconds: 2 })
+                );
+
+            tick(4, true);
+            expect(emit).toHaveBeenLastCalledWith({
+                currentTime: 4,
+                duration: 100,
+                playing: true,
+            });
+        }
+    );
     it.each([true, false])(
         'keeps the Media3 position until the web seek settles (Activity Sync: %s)',
         (enabled) => {

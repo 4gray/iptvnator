@@ -39,11 +39,12 @@ export interface PlaybackPositionResetScope {
 export interface PlaybackPositionUpdate {
     readonly currentTime: number;
     readonly duration: number;
-    /** A verified final position from a playback handoff, saved immediately. */
+    /**
+     * A verified position that is saved immediately and ends the wait for the
+     * resume point: a playback handoff, or the first tick after Start over.
+     */
     readonly checkpoint?: true;
     readonly nativeCheckpointAt?: string;
-    /** The viewer chose Start over: the requested start no longer applies. */
-    readonly restarted?: true;
     /**
      * Whether the media was actually playing — not paused and not seeking.
      * Seeks of paused media also move the position; only playing reports
@@ -61,7 +62,6 @@ export function hasReachedPlaybackStart(
 ): boolean {
     return (
         event.checkpoint === true ||
-        event.restarted === true ||
         (event.duration > 0 && startTime >= event.duration) ||
         !(startTime > 0 && event.currentTime < startTime - 5)
     );

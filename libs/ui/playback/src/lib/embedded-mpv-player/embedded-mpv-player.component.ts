@@ -53,7 +53,6 @@ import {
     EmbeddedMpvOverflowAction,
 } from './embedded-mpv-dock-layout';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
-import { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-actions';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
@@ -340,12 +339,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly subtitleTracks = computed(
         () => this.session()?.subtitleTracks ?? []
     );
-    /** A track to pick, or an engine that can load a subtitle file. */
-    readonly canChooseSubtitles = computed(
-        () =>
-            this.capabilities().subtitles &&
-            (this.subtitleTracks().length > 0 ||
-                this.capabilities().externalSubtitles === true)
+    readonly hasSubtitleTracks = computed(
+        () => this.subtitleTracks().length > 0
     );
     readonly selectedSubtitleTrackId = computed(
         () => this.session()?.selectedSubtitleTrackId ?? null
@@ -407,7 +402,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         const caps = this.capabilities();
         const available: EmbeddedMpvOverflowAction[] = [];
         if (this.hasAudioTracks()) available.push('audio');
-        if (this.canChooseSubtitles()) available.push('subtitle');
+        if (caps.subtitles && this.hasSubtitleTracks())
+            available.push('subtitle');
         if (caps.playbackSpeed) available.push('speed');
         if (this.videoFitCommand()) available.push('fit');
         if (caps.pictureAdjust) available.push('picture');
@@ -452,8 +448,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
     private mutedVolume = 0;
     private recordingMessageTimer: number | null = null;
-    /** The playback the viewer restarted from zero; reloads keep it there. */
-    private startedOver: ResolvedPortalPlayback | null = null;
     private lastEndedSessionId: string | null = null;
     private readonly recordingTick = signal(Date.now());
     private readonly recordingMessage = signal<string | null>(null);
@@ -715,22 +709,17 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     }
 
     private createDockPanels(): EmbeddedMpvDockPanelState {
-        const translateLabel = (key: string): string => {
-            this.translationsTick();
-            return this.translate.instant(key);
-        };
         return new EmbeddedMpvDockPanelState({
             menus: this.menus,
             audioTracks: this.audioTracks,
             subtitleTracks: this.subtitleTracks,
             selectedSubtitleTrackId: this.selectedSubtitleTrackId,
-            subtitleActions: new EmbeddedMpvDockSubtitleActions({
-                controls: this.sharedControls,
-                translateLabel,
-            }),
             playbackSpeed: this.playbackSpeed,
             aspectOverride: this.aspectOverride,
-            translateLabel,
+            translateLabel: (key) => {
+                this.translationsTick();
+                return this.translate.instant(key);
+            },
             audioTrackLabel: (track, index) => this.trackLabel(track, index),
             subtitleTrackLabel: (track, index) =>
                 this.subtitleLabel(track, index),
@@ -813,24 +802,24 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         }
     }
 
+    /** Restarted from zero by the viewer; later retries keep that start. */
+    private startOverPlayback: ResolvedPortalPlayback | null = null;
+
     startOver(): void {
         this.legacyInteractions.revealControls();
-        // A later Retry of this playback must not return to the resume point.
-        this.startedOver = this.playback();
-        const status = this.session()?.status;
-        const seekable = status === 'playing' || status === 'paused';
-        if (seekable && !this.isReconnecting()) {
+        if (this.isPlaying() || this.session()?.status === 'paused') {
             void this.controller.seekTo(0);
-        } else {
-            // Failed or loading: nothing to seek. Ended: a seek stays paused.
-            this.retry();
+        } else if (this.retryEnabled()) {
+            // A failed session cannot seek: reload the file from zero.
+            this.startOverPlayback = this.playback();
+            this.controller.retry();
         }
     }
 
     private withStartOver(
         playback: ResolvedPortalPlayback
     ): ResolvedPortalPlayback {
-        return this.startedOver === playback
+        return this.startOverPlayback === playback
             ? { ...playback, startTime: 0 }
             : playback;
     }

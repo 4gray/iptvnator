@@ -1133,9 +1133,10 @@ own can still fail on later ranges, and then the diagnostic appears.
 
 **Start over** in the player header restarts a movie or episode from zero, also
 from the error screen. Web engines are remounted with a zero resume point.
-Embedded MPV seeks, or reloads from zero when it has failed, ended, is loading or is
-reconnecting. Later position reports carry `restarted`, so the progress writers
-save them although they are below the playback's original `startTime`.
+Embedded MPV seeks while it plays or is paused and reloads the file from zero
+otherwise, because a failed session cannot seek. The first played position
+after a restart is sent as a `checkpoint`, so progress writers still waiting for
+the old resume point save it.
 
 ## Recovery Session Lifecycle And Privacy
 
