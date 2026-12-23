@@ -91,6 +91,12 @@ export function resolveFrameCopyHelperSpawn(
         )
             ? ['--render-at-video-size']
             : []),
+        // Diagnostics only: publish each frame when the next one renders,
+        // as the helper did before, to compare video latency.
+        ...(process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH ===
+        '1'
+            ? ['--deferred-publish']
+            : []),
     ];
 
     if (process.platform !== 'linux') {

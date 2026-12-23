@@ -109,6 +109,30 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         }
     );
 
+    it.each([
+        [undefined, false],
+        ['1', true],
+        ['0', false],
+    ] as const)(
+        'deferred publish env %s -> flag %s',
+        (value, expected) => {
+            const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
+            if (value === undefined) {
+                delete process.env[key];
+            } else {
+                process.env[key] = value;
+            }
+            try {
+                createSession();
+            } finally {
+                delete process.env[key];
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--deferred-publish')
+            ).toBe(expected);
+        }
+    );
+
     it('waits for native completion before confirming a volume change', async () => {
         const id = createSession();
         const finished = jest.fn();

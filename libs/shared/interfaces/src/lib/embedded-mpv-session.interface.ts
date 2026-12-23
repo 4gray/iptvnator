@@ -132,6 +132,11 @@ export interface EmbeddedMpvStreamStats {
     audioSampleRateHz?: number;
     /** mpv `file-format`, e.g. `mpegts` or `hls`. */
     container?: string;
+    /**
+     * mpv `hwdec-current`, e.g. `videotoolbox`; `no` means software
+     * decoding. Frame-copy helper only.
+     */
+    hardwareDecoder?: string;
     /** mpv `demuxer-cache-duration`: media buffered ahead, in seconds. */
     bufferedAheadSeconds?: number;
     /** mpv `frame-drop-count` plus `decoder-frame-drop-count`. */
