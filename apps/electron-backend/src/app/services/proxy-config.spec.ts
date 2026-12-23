@@ -178,7 +178,10 @@ describe('proxy-config store', () => {
     // surfaced so the Proxy section can show it and save over the file
     // (issue #153, point 2).
     it('reports a corrupt proxy.json without throwing and resolves to no proxy', () => {
-        writeFileSync(join(directory, 'proxy.json'), '{ this is not valid json');
+        writeFileSync(
+            join(directory, 'proxy.json'),
+            '{ this is not valid json'
+        );
 
         expect(() => readProxyConfig()).not.toThrow();
         expect(readProxyConfig()).toBeNull();
@@ -197,6 +200,23 @@ describe('proxy-config store', () => {
         expect(readProxyConfig()).toBeNull();
         expect(readProxyConfigError()).toBe('PROXY.INCOMPATIBLE');
     });
+
+    it.each([[[null]], ['localhost'], [{}]])(
+        'blocks requests when the saved bypass list is %j',
+        (bypass) => {
+            writeFileSync(
+                join(directory, 'proxy.json'),
+                JSON.stringify({
+                    mode: 'manual',
+                    url: 'http://proxy.example:8080',
+                    bypass,
+                })
+            );
+
+            expect(readProxyConfigError()).toBe('PROXY.INCOMPATIBLE');
+            expect(readProxyMode()).toBe('blocked');
+        }
+    );
 
     it('saves over a damaged proxy.json to repair it', () => {
         writeFileSync(join(directory, 'proxy.json'), 'not json at all');

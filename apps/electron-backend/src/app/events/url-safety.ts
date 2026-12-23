@@ -70,7 +70,9 @@ function normalizeHostname(hostname: string): string {
 }
 
 function isLocalHostname(hostname: string): boolean {
-    return hostname === 'localhost' || hostname.endsWith('.localhost');
+    // `localhost.` is the same name with an explicit DNS root.
+    const name = hostname.replace(/\.$/, '');
+    return name === 'localhost' || name.endsWith('.localhost');
 }
 
 function isPrivateOrReservedIpv4(address: string): boolean {

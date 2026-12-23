@@ -104,6 +104,16 @@ function parseStored(raw: string): StoredProxyConfig {
             throw new Error('PROXY.INCOMPATIBLE');
         }
         parseProxyUrl(value.url);
+        const { bypass } = value;
+        if (
+            bypass !== undefined &&
+            !(
+                Array.isArray(bypass) &&
+                bypass.every((entry) => typeof entry === 'string')
+            )
+        ) {
+            throw new Error('PROXY.INCOMPATIBLE');
+        }
     }
     return value;
 }

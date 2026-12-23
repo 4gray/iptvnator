@@ -43,11 +43,9 @@ export function setProxyModeProvider(
 
 /** Whether the manual proxy carries `rawUrl`; a bad URL is left for validation. */
 export function proxyCoversUrl(proxy: ResolvedProxy, rawUrl: string): boolean {
-    try {
-        return proxyAppliesToUrl(proxy, new URL(rawUrl));
-    } catch {
-        return false;
-    }
+    // Only a bad URL counts as not covered: any other failure must not turn
+    // into a direct connection.
+    return URL.canParse(rawUrl) && proxyAppliesToUrl(proxy, new URL(rawUrl));
 }
 
 /**
