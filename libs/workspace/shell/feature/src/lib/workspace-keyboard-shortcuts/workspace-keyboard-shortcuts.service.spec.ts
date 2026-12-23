@@ -79,7 +79,9 @@ describe('WorkspaceKeyboardShortcutsService', () => {
     });
 
     it('opens the same dialog for Settings and the palette', async () => {
-        void TestBed.inject(WorkspaceKeyboardShortcutsService).openShortcutsDialog();
+        void TestBed.inject(
+            WorkspaceKeyboardShortcutsService
+        ).openShortcutsDialog();
 
         await dialogChunkLoaded();
         expect(dialog.open).toHaveBeenCalledTimes(1);

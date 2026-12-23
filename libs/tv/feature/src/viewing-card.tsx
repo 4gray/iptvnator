@@ -46,14 +46,7 @@ export function ViewingCard({
         date === undefined &&
         item.kind === 'episode' &&
         watchState(progress) === 'unwatched';
-    const playLabel =
-        item.kind === 'series'
-            ? 'Details'
-            : item.kind === 'live'
-              ? 'Watch live'
-              : next
-                ? 'Next episode'
-                : watchLabel(progress);
+    const playLabel = viewingActionLabel(progress, next);
     return (
         <>
             <ResumeCard
@@ -153,6 +146,17 @@ export function ViewingCard({
             ) : null}
         </>
     );
+}
+
+function viewingActionLabel(progress: Progress, next: boolean) {
+    const { item } = progress;
+    return item.kind === 'series'
+        ? 'Details'
+        : item.kind === 'live'
+          ? 'Watch live'
+          : next
+            ? 'Next episode'
+            : watchLabel(progress);
 }
 
 function RemoveServerHistory({

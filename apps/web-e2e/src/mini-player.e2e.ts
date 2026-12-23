@@ -89,6 +89,78 @@ test.describe('@xtream mini player', () => {
         await expect.poll(() => currentTime(page, inline)).toBeGreaterThan(13);
     });
 
+    test('plays the next episode in the window, on request and at the end', async ({
+        page,
+        request,
+    }) => {
+        await setMiniPlayerLab(page, true);
+        const { video } = await playFirstSeriesEpisode(page, request);
+        await expect
+            .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+            .toBeGreaterThan(0.5);
+        const detailUrl = page.url();
+        await openDashboard(page);
+        const mini = page.locator(miniPlayer);
+        await expect(mini).toBeVisible();
+        const miniVideo = mini.locator('video');
+        const source = () =>
+            miniVideo.evaluate((v: HTMLVideoElement) => v.currentSrc);
+        const first = await source();
+
+        await mini.hover();
+        await mini.locator('[data-test-id="mini-player-next"]').click();
+        await expect.poll(source).not.toBe(first);
+        const second = await source();
+        await expect
+            .poll(() => currentTime(page, miniPlayer))
+            .toBeGreaterThan(0.5);
+
+        // The end of an episode starts the one after it.
+        await miniVideo.evaluate((v: HTMLVideoElement) => {
+            v.currentTime = Math.max(0, v.duration - 0.3);
+            return v.play();
+        });
+        await expect.poll(source).not.toBe(second);
+        await expect
+            .poll(() => currentTime(page, miniPlayer))
+            .toBeGreaterThan(0.5);
+
+        // Back on the page, the third episode is the one that plays.
+        await mini.click({ position: { x: 160, y: 90 } });
+        await page.waitForURL(detailUrl);
+        await expect(mini).toHaveCount(0);
+        await expect(page.locator('.episode-item').nth(2)).toContainClass(
+            'episode-item--playing'
+        );
+    });
+
+    test('the I key minimises a playing episode and brings it back', async ({
+        page,
+        request,
+    }) => {
+        await setMiniPlayerLab(page, true);
+        const { video } = await playFirstSeriesEpisode(page, request);
+        await expect
+            .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+            .toBeGreaterThan(0.5);
+        const detailUrl = page.url();
+
+        await page.keyboard.press('i');
+        const mini = page.locator(miniPlayer);
+        await expect(mini).toBeVisible();
+        expect(page.url()).not.toBe(detailUrl);
+        await expect
+            .poll(() => currentTime(page, miniPlayer))
+            .toBeGreaterThan(0.5);
+
+        await page.keyboard.press('i');
+        await page.waitForURL(detailUrl);
+        await expect(mini).toHaveCount(0);
+        await expect(
+            page.locator('app-portal-inline-player app-web-player-view video')
+        ).toBeVisible();
+    });
+
     test('closes on request and stays away while the lab is off', async ({
         page,
         request,

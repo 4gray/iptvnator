@@ -215,15 +215,30 @@ export class UserDataRepository {
     }
     async returnToDefault(
         checkpoint: () => unknown,
-        retire: () => void = () => undefined
+        retire: () => void = () => undefined,
+        verify?: () => Promise<void>,
+        signal?: AbortSignal
     ) {
+        if (signal?.aborted) throw stale();
         this.selection.cancel();
         if (!this.named) return;
         const owner = this.owner;
         const job = this.selection.start();
         await checkpoint();
         await this.enqueue(async () => {
-            if (!this.owns(owner) || !this.selection.owns(job)) throw stale();
+            if (
+                signal?.aborted ||
+                !this.owns(owner) ||
+                !this.selection.owns(job)
+            )
+                throw stale();
+            await verify?.();
+            if (
+                signal?.aborted ||
+                !this.owns(owner) ||
+                !this.selection.owns(job)
+            )
+                throw stale();
             retire();
             this.transition();
         });

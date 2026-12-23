@@ -49,9 +49,9 @@ test('legacy pointer selection closes the focused rail and remote focus still op
 
     await page.mouse.click(row.x + row.width - 12, y);
     await expect(series).toHaveAttribute('aria-current', 'page');
-    // Restore focus after MainRail's class prop has committed the closed state.
-    // The legacy focus tracker re-applies its ancestor class on focusin.
-    await page.locator('.poster-card').first().focus();
+    // Closing the rail replaces its class; the next focus move, even inside
+    // the rail, restores the ancestor class.
+    await page.locator('[data-focus="nav:movies"]').focus();
     await series.focus();
     await expect(series).toBeFocused();
     await expect(aside).toHaveClass(/tv-focus-within/);

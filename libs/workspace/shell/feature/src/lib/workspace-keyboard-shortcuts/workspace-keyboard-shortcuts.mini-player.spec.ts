@@ -1,0 +1,110 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
+import { EMPTY } from 'rxjs';
+import { WorkspaceBackGesturesService } from '../workspace-back-gestures/workspace-back-gestures.service';
+import { WorkspaceKeyboardShortcutsService } from './workspace-keyboard-shortcuts.service';
+
+describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
+    function setup() {
+        const miniPlayer = {
+            enabled: signal(true),
+            session: signal<unknown>(null),
+            pagePlaying: false,
+            requestReturn: jest.fn(),
+        };
+        const backGestures = {
+            peek: jest.fn(() => 'back'),
+            goBack: jest.fn(() => 'back'),
+        };
+        const router = {
+            navigateByUrl: jest.fn(async () => true),
+            events: EMPTY,
+            url: '/workspace/dashboard',
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                WorkspaceKeyboardShortcutsService,
+                { provide: MatDialog, useValue: { open: jest.fn() } },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { isElectron: true },
+                },
+                {
+                    provide: WorkspaceBackGesturesService,
+                    useValue: backGestures,
+                },
+                { provide: MiniPlayerService, useValue: miniPlayer },
+                { provide: Router, useValue: router },
+            ],
+        });
+        TestBed.inject(WorkspaceKeyboardShortcutsService);
+        const press = (init: KeyboardEventInit = {}, target?: Element) => {
+            const event = new KeyboardEvent('keydown', {
+                key: 'i',
+                bubbles: true,
+                cancelable: true,
+                ...init,
+            });
+            (target ?? document).dispatchEvent(event);
+            return event;
+        };
+        return { miniPlayer, backGestures, router, press };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('goes back to the page while the window is open', () => {
+        const { miniPlayer, backGestures, press } = setup();
+        miniPlayer.session.set({ key: 'mini-player-1' });
+
+        expect(press().defaultPrevented).toBe(true);
+
+        expect(miniPlayer.requestReturn).toHaveBeenCalledTimes(1);
+        expect(backGestures.goBack).not.toHaveBeenCalled();
+    });
+
+    it('leaves a playing page by its Back, or for the dashboard without one', () => {
+        const { miniPlayer, backGestures, router, press } = setup();
+        miniPlayer.pagePlaying = true;
+
+        expect(press({ key: 'I' }).defaultPrevented).toBe(true);
+        expect(backGestures.goBack).toHaveBeenCalledWith('keyboard');
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+        backGestures.goBack.mockReturnValue('none');
+        press();
+        expect(router.navigateByUrl).toHaveBeenCalledWith(
+            '/workspace/dashboard'
+        );
+    });
+
+    it('stays out of the way when there is nothing to move', () => {
+        const { miniPlayer, backGestures, press } = setup();
+
+        // Nothing plays.
+        expect(press().defaultPrevented).toBe(false);
+
+        miniPlayer.pagePlaying = true;
+        // A chord, a held key, typing, or a key someone else took.
+        expect(press({ ctrlKey: true }).defaultPrevented).toBe(false);
+        expect(press({ repeat: true }).defaultPrevented).toBe(false);
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+        expect(press({}, input).defaultPrevented).toBe(false);
+        input.remove();
+
+        // A dialog, a menu or a fullscreen player is up.
+        backGestures.peek.mockReturnValue('blocked');
+        expect(press().defaultPrevented).toBe(false);
+        backGestures.peek.mockReturnValue('back');
+
+        // The lab is off.
+        miniPlayer.enabled.set(false);
+        expect(press().defaultPrevented).toBe(false);
+        expect(backGestures.goBack).not.toHaveBeenCalled();
+    });
+});

@@ -118,6 +118,14 @@ export class MiniPlayerComponent {
             if (this.placement.dragging() || this.placement.resizing()) return;
             untracked(() => writeMiniPlayerPlacement({ point, width }));
         });
+        // The shortcut asks from outside; the first run is not a request.
+        let answered = this.service.returnRequests();
+        effect(() => {
+            const asked = this.service.returnRequests();
+            if (asked === answered) return;
+            answered = asked;
+            untracked(() => this.expand());
+        });
         // Another stream in the window starts its own progress.
         effect(() => {
             if (!this.session()) return;
@@ -174,6 +182,16 @@ export class MiniPlayerComponent {
     close(): void {
         this.writer.flush();
         this.service.close();
+    }
+
+    /** The next episode, on request or when this one has ended. */
+    async next(closeWithoutOne = false): Promise<void> {
+        const session = this.session();
+        this.writer.flush();
+        const advanced = await this.service.advance();
+        // Nothing follows the last episode: the window has nothing to show.
+        if (!advanced && closeWithoutOne && this.session() === session)
+            this.service.close();
     }
 
     togglePaused(): void {

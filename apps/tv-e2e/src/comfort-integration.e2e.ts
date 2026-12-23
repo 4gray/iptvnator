@@ -51,8 +51,9 @@ async function drawerChannel(page: Page, index: number) {
     return id;
 }
 
-for (const control of ['player-back', 'player-playlist']) {
-    test(`TV daily comfort ${control} retires a pending Previous before leaving fullscreen`, async ({
+for (const control of ['player-back', 'player-playlist', 'remote Back']) {
+    const remote = control === 'remote Back';
+    test(`TV daily comfort ${control} retires a pending Previous${remote ? '' : ' before leaving fullscreen'}`, async ({
         page,
     }) => {
         await start(page);
@@ -84,11 +85,15 @@ for (const control of ['player-back', 'player-playlist']) {
         try {
             await page.locator('[data-focus="player-previous"]').click();
             await expect.poll(() => requests).toBe(1);
-            await page.locator(`[data-focus="${control}"]`).click();
-            await expect(page.locator('.native-player.preview')).toBeVisible();
+            if (remote) await page.keyboard.press('Escape');
+            else await page.locator(`[data-focus="${control}"]`).click();
+            const player = page.locator(
+                `.native-player.${remote ? 'fullscreen' : 'preview'}`
+            );
+            await expect(player).toBeVisible();
             release();
             await page.waitForTimeout(500);
-            await expect(page.locator('.native-player.preview')).toBeVisible();
+            await expect(player).toBeVisible();
             await expect(video).toHaveAttribute('data-loads', loads!);
             expect((await saved(page)).history[0].item.id).toBe(current);
         } finally {

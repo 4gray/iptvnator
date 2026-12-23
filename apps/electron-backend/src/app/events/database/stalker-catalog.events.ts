@@ -6,6 +6,7 @@
 import type {
     StalkerCatalogPageWrite,
     StalkerCatalogSearchQuery,
+    StalkerCatalogType,
 } from '@iptvnator/shared/interfaces';
 import { handleBridgeWorkerRequest } from './worker-events.utils';
 
@@ -31,5 +32,14 @@ handleBridgeWorkerRequest(
     (playlistId: string, query: StalkerCatalogSearchQuery) => ({
         playlistId,
         query,
+    })
+);
+
+handleBridgeWorkerRequest(
+    'DB_GET_STALKER_CATALOG_ITEM',
+    (playlistId: string, type: StalkerCatalogType, providerId: string) => ({
+        playlistId,
+        type,
+        providerId,
     })
 );

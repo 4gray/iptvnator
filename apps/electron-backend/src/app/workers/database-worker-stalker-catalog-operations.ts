@@ -1,7 +1,9 @@
 import type {
     StalkerCatalogPageWrite,
     StalkerCatalogSearchQuery,
+    StalkerCatalogType,
 } from '@iptvnator/shared/interfaces';
+import { getStalkerCatalogItem } from '../database/operations/stalker-catalog-item.operations';
 import { searchStalkerCatalog } from '../database/operations/stalker-catalog-search.operations';
 import {
     clearStalkerCatalog,
@@ -33,5 +35,18 @@ export const STALKER_CATALOG_OPERATIONS: WorkerOperationTable = {
             query: StalkerCatalogSearchQuery;
         };
         return searchStalkerCatalog(db, payload.playlistId, payload.query);
+    },
+    DB_GET_STALKER_CATALOG_ITEM: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: StalkerCatalogType;
+            providerId: string;
+        };
+        return getStalkerCatalogItem(
+            db,
+            payload.playlistId,
+            payload.type,
+            payload.providerId
+        );
     },
 };
