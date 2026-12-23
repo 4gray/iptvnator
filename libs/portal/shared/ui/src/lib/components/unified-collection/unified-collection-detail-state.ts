@@ -50,6 +50,29 @@ export interface CollectionDetailState {
 }
 
 /**
+ * The inline detail shares the list's URL, so the router ignores a click on
+ * the section's own rail link. Callers clear in place: `history.back()` could
+ * leave the section when the detail was opened from the dashboard. A popstate
+ * is skipped the same way, but belongs to `syncFromHistory`.
+ *
+ * Must run in an injection context.
+ */
+function onSectionLinkReselected(router: Router, handler: () => void): void {
+    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+        if (
+            !(event instanceof NavigationSkipped) ||
+            event.code !== NavigationSkippedCode.IgnoredSameUrlNavigation
+        ) {
+            return;
+        }
+        const navigation = router.currentNavigation();
+        if (navigation?.trigger === 'imperative' && !navigation.extras.state) {
+            handler();
+        }
+    });
+}
+
+/**
  * The detail a collection renders in place of its list. Only the portal
  * providers have one, and only where the host projected a detail template;
  * an item belonging to a provider this route cannot render is handed over to
@@ -156,23 +179,8 @@ export function createCollectionDetailState(options: {
         });
     });
 
-    // The inline detail shares the list's URL, so the router ignores a click
-    // on the section's own rail link. Clear in place: `history.back()` could
-    // leave the section when the detail was opened from the dashboard. A
-    // popstate is skipped the same way, but belongs to `syncFromHistory`.
-    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
-        if (
-            !(event instanceof NavigationSkipped) ||
-            event.code !== NavigationSkippedCode.IgnoredSameUrlNavigation
-        ) {
-            return;
-        }
-        const navigation = router.currentNavigation();
-        if (
-            item() &&
-            navigation?.trigger === 'imperative' &&
-            !navigation.extras.state
-        ) {
+    onSectionLinkReselected(router, () => {
+        if (item()) {
             miniPlayer.closingInPlace();
             clear();
         }
