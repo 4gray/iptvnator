@@ -923,6 +923,13 @@ server decisions, including concurrent removals, and never replace a newer local
 removal or an existing shared decision. Conflicting ordinary edits wait
 for “Use server choice” or “Keep TV choice”; a fresh operation ID accompanies the
 latter. Later queued actions survive acknowledgements of earlier actions.
+The rendered favorites view (including status counts and conflicts) is reused only
+for the identical committed repository snapshot and view signal. Its membership
+and linked-source lookups are indexed for linear projection work; the first active
+record still overrides a local row, and retired sources and foreign scopes stay inert.
+New profile selections and committed edits always produce a fresh projection.
+Set localStorage `iptvnator.tv.disableFavoritesProjection` to `1` for the
+original uncached scans as a temporary rollback; remove this switch by 0.28.0.
 
 Startup, foreground return, manual refresh and a 60-second foreground timer refresh
 favorites outside playback. Contexts are revalidated before delivery, are scoped by
