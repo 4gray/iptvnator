@@ -145,6 +145,27 @@ describe('buildStalkerCatalogSyncView', () => {
         expect(stalkerCatalogSyncPrimaryAction(types)).toBe('start');
     });
 
+    it('dates a finished copy by its last refresh, not its last full pass', () => {
+        const types = [
+            state({
+                status: 'complete',
+                completedAt: '2026-01-02T10:00:00.000Z',
+                checkedAt: '2026-01-04T08:00:00.000Z',
+            }),
+            // Stopped mid-refresh: its state change is not a finished refresh
+            state({
+                type: 'series',
+                status: 'stopped',
+                completedAt: '2026-01-02T10:05:00.000Z',
+                checkedAt: '2026-01-05T09:00:00.000Z',
+            }),
+        ];
+
+        expect(buildStalkerCatalogSyncView(input({ types })).status).toBe(
+            'WORKSPACE.SHELL.CATALOG_SYNC_UPDATED {"time":"at 2026-01-04T08:00:00.000Z"}'
+        );
+    });
+
     it.each([
         ['refused', 'WORKSPACE.SHELL.CATALOG_SYNC_LOCAL_REFUSED'],
         ['failed', 'WORKSPACE.SHELL.CATALOG_SYNC_LOCAL_FAILED'],

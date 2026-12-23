@@ -5,6 +5,7 @@ import type {
     StalkerCatalogPageWrite,
     StalkerCatalogTypeState,
 } from '@iptvnator/shared/interfaces';
+import { STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY } from './stalker-catalog-quick-refresh';
 import { StalkerCatalogSyncService } from './stalker-catalog-sync.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { StalkerSessionService } from './stalker-session.service';
@@ -35,6 +36,8 @@ class FakeCatalogDb {
     readonly ids = new Map<string, Map<string, number>>();
     readonly writes: Array<{ playlistId: string } & StalkerCatalogPageWrite> =
         [];
+    /** When a full pass is said to have ended. */
+    completedAt = new Date().toISOString();
 
     get = jest.fn(async (playlistId: string) =>
         (['vod', 'series'] as const).flatMap((type) => {
@@ -78,8 +81,8 @@ class FakeCatalogDb {
                 loaded: 0,
                 stored: 0,
                 completedAt:
-                    page.status === 'complete'
-                        ? '2026-01-01T00:00:00.000Z'
+                    page.status === 'complete' && !page.keepUnseen
+                        ? this.completedAt
                         : (previous?.completedAt ?? null),
             });
             return { success: true, known };
@@ -456,6 +459,26 @@ describe('StalkerCatalogSyncService', () => {
                 '3',
                 '2',
             ]);
+        });
+
+        it('keeps the fixed pause and the full pass with the kill switch off', async () => {
+            localStorage.setItem(
+                STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY,
+                'off'
+            );
+            try {
+                await service.start(PLAYLIST);
+                await settle(300);
+            } finally {
+                localStorage.removeItem(
+                    STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY
+                );
+            }
+
+            expect(vodPagesAsked()).toBe(3);
+            expect(db.writes.some((write) => write.keepUnseen === true)).toBe(
+                false
+            );
         });
 
         it('reads to the end when the portal does not count its catalog', async () => {

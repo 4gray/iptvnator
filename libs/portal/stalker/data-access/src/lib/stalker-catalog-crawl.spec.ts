@@ -278,6 +278,16 @@ describe('crawlStalkerCatalog', () => {
             expect(waits).toEqual([300, 300, 300, 300]);
         });
 
+        it('keeps the fixed pause of the old crawl for a floor above the ceiling', async () => {
+            await crawlStalkerCatalog({
+                ...paced([100]),
+                minDelayMs: Number.POSITIVE_INFINITY,
+                random: () => 0.5,
+            });
+
+            expect(waits).toEqual([1200, 1200, 1200, 1200]);
+        });
+
         it('reads at the ceiling for a while after a page needed its retry', async () => {
             const result = await crawlStalkerCatalog(paced([100], [1]));
 

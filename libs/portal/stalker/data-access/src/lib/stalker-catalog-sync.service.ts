@@ -24,7 +24,7 @@ import {
     type StalkerCatalogResponse,
     type StalkerCatalogWireRow,
 } from './stalker-catalog-page';
-import { createStalkerCatalogQuickRefresh } from './stalker-catalog-quick-refresh';
+import { createStalkerCatalogFastSync } from './stalker-catalog-quick-refresh';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 import { StalkerSessionService } from './stalker-session.service';
@@ -331,9 +331,9 @@ export class StalkerCatalogSyncService {
         const playlistId = playlist._id;
         const { type, run } = state;
         this.patch(playlistId, { activeType: type });
-        const quick = createStalkerCatalogQuickRefresh(state);
-        let caughtUp = false;
+        const fast = createStalkerCatalogFastSync(state);
         const result = await crawlStalkerCatalog<StalkerCatalogWireRow>({
+            ...fast.pacing,
             ...this.pacing,
             signal,
             startPage: state.nextPage,
@@ -359,9 +359,7 @@ export class StalkerCatalogSyncService {
                     loaded: progress.loaded,
                     total: progress.total ?? state.total,
                 });
-                const answer = quick?.afterPage(rows.length, known, progress);
-                caughtUp = answer === 'stop';
-                return answer;
+                return fast.afterPage(rows.length, known, progress);
             },
         });
         if (signal.aborted) {
@@ -379,7 +377,9 @@ export class StalkerCatalogSyncService {
             total: result.total,
             items: [],
             // A refresh that reached the copy has not looked for removals.
-            ...(caughtUp && status === 'complete' ? { keepUnseen: true } : {}),
+            ...(fast.caughtUp && status === 'complete'
+                ? { keepUnseen: true }
+                : {}),
         });
         await this.reload(playlistId, type);
         return status === 'complete';

@@ -1,7 +1,21 @@
 import type { StalkerCatalogTypeState } from '@iptvnator/shared/interfaces';
+import type { StalkerCatalogCrawlOptions } from './stalker-catalog-crawl';
 
 /**
- * Lets the refresh of a finished copy end where the copy begins.
+ * Kill switch: localStorage value `off` restores the fixed pause between
+ * pages and the full pass on every refresh. Added in December 2026 (0.27);
+ * remove it by 0.29.
+ */
+export const STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY =
+    'iptvnator.stalkerCatalogFastSync';
+
+const KNOWN_PAGES_TO_END = 2;
+/** A copy this old is read in full again, whatever the counts say. */
+const FULL_PASS_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * How one content type is read: the pace, and whether its refresh may end
+ * where the copy begins.
  *
  * The catalog is read newest first, so a refresh meets the titles added since
  * the last pass and then the ones the copy already holds. Two pages in a row
@@ -10,10 +24,14 @@ import type { StalkerCatalogTypeState } from '@iptvnator/shared/interfaces';
  * the new titles has to be exactly as large as the catalog. Any other count
  * (a removed title, a portal that does not order by date or does not count)
  * lets the pass run to its end as before, where unseen titles are dropped.
+ *
+ * A title the portal renamed or moved without touching its date is beyond
+ * such a refresh, so a week after the last full pass the next one is full.
  */
-const KNOWN_PAGES_TO_END = 2;
-
-export interface StalkerCatalogQuickRefresh {
+export interface StalkerCatalogFastSync {
+    readonly pacing: Pick<StalkerCatalogCrawlOptions<never>, 'minDelayMs'>;
+    /** True once `afterPage` has ended the pass early. */
+    readonly caughtUp: boolean;
     /** `'stop'` once the pass has met everything that is new. */
     afterPage(
         rows: number,
@@ -22,22 +40,43 @@ export interface StalkerCatalogQuickRefresh {
     ): 'stop' | undefined;
 }
 
-/** `null` for a first copy, and for a refresh that is being continued. */
-export function createStalkerCatalogQuickRefresh(
-    state: StalkerCatalogTypeState
-): StalkerCatalogQuickRefresh | null {
-    const isFreshRefresh =
-        state.completedAt !== null &&
+function safeLocalStorage(): Pick<Storage, 'getItem'> | undefined {
+    try {
+        return typeof localStorage === 'undefined' ? undefined : localStorage;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Only the refresh of a finished copy, from its first page, may end early. */
+function mayEndEarly(state: StalkerCatalogTypeState, now: number): boolean {
+    const lastFullPass = Date.parse(state.completedAt ?? '');
+    return (
+        Number.isFinite(lastFullPass) &&
+        now - lastFullPass < FULL_PASS_EVERY_MS &&
         state.nextPage === 1 &&
         state.loaded === 0 &&
-        state.stored > 0;
-    if (!isFreshRefresh) {
-        return null;
-    }
+        state.stored > 0
+    );
+}
+
+export function createStalkerCatalogFastSync(
+    state: StalkerCatalogTypeState,
+    now = Date.now(),
+    storage: Pick<Storage, 'getItem'> | undefined = safeLocalStorage()
+): StalkerCatalogFastSync {
+    const isOff =
+        storage?.getItem(STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY) === 'off';
+    let isOpen = !isOff && mayEndEarly(state, now);
     let added = 0;
     let knownPages = 0;
-    let isOpen = true;
+    let caughtUp = false;
     return {
+        // A floor above every ceiling is the fixed pause of the old crawl.
+        pacing: isOff ? { minDelayMs: Number.POSITIVE_INFINITY } : {},
+        get caughtUp() {
+            return caughtUp;
+        },
         afterPage(rows, known, { total }) {
             if (!isOpen) {
                 return undefined;
@@ -49,9 +88,8 @@ export function createStalkerCatalogQuickRefresh(
             }
             // Decided once: a count that does not fit means a full pass.
             isOpen = false;
-            return total !== null && state.stored + added === total
-                ? 'stop'
-                : undefined;
+            caughtUp = total !== null && state.stored + added === total;
+            return caughtUp ? 'stop' : undefined;
         },
     };
 }

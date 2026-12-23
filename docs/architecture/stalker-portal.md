@@ -1739,10 +1739,16 @@ library features over a whole catalog instead of one server page.
   a page an earlier pass had stored, and after two pages in a row of known
   titles the pass ends when the copy plus the new titles is exactly as large
   as the portal's `total_items`. It is then saved with `keepUnseen`, which
-  moves the unseen titles into the pass instead of deleting them. Any other
+  moves the unseen titles into the pass instead of deleting them and leaves
+  `completed_at` at the last FULL pass (the state's `checkedAt`, its
+  `updated_at`, is what the sync panel shows for a finished copy). Any other
   count (a removed title, a portal that does not order by date or reports no
-  total) and a refresh continued after an interruption run to the end as a
-  full pass. Known limit: a portal that ignores `sortby=added` and has
+  total), a refresh continued after an interruption and a refresh more than
+  seven days after the last full pass run to the end as a full pass; the
+  weekly one also picks up titles the portal renamed or moved without
+  changing their date. Kill switch: `localStorage`
+  `iptvnator.stalkerCatalogFastSync` = `off` restores the fixed 0.9 s pause
+  and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
   removed exactly as many titles as it added outside the first pages keeps
   the removed ones until a later full pass.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the

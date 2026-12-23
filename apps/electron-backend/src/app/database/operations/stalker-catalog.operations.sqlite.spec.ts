@@ -69,6 +69,7 @@ describe('Stalker catalog copy against SQLite', () => {
                 loaded: 2,
                 stored: 2,
                 completedAt: null,
+                checkedAt: expect.any(String),
             },
         ]);
         expect(await getStalkerCatalogState(db, 'other')).toEqual([]);
@@ -153,7 +154,14 @@ describe('Stalker catalog copy against SQLite', () => {
     });
 
     it('keeps the titles a pass that ended early did not meet', async () => {
-        await saveStalkerCatalogPage(db, 'portal', page());
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ status: 'complete', nextPage: 1 })
+        );
+        sqlite.exec(
+            `UPDATE stalker_catalog_state SET completed_at = '2026-01-01T00:00:00.000Z'`
+        );
         await saveStalkerCatalogPage(
             db,
             'portal',
@@ -178,7 +186,13 @@ describe('Stalker catalog copy against SQLite', () => {
             run: 2,
             loaded: 3,
             stored: 3,
+            // Still the time of the last full pass; the refresh has its own
+            completedAt: '2026-01-01T00:00:00.000Z',
         });
+        const [state] = await getStalkerCatalogState(db, 'portal');
+        expect(Date.parse(state.checkedAt ?? '')).toBeGreaterThan(
+            Date.parse('2026-06-01T00:00:00.000Z')
+        );
     });
 
     it('keeps the last known total and completion time on a bare status write', async () => {
