@@ -72,7 +72,7 @@ export function createInitialSnapshot(): NativeEmbeddedMpvSessionSnapshot {
  * end of response and reconnecting replays stale data (#1682).
  */
 const LIVE_MPEG_TS_LOAD_OPTIONS = [
-    'stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=2',
+    'stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=1',
     // A reconnect restarts the provider's live buffer from its beginning.
     // Keeping the live cache short stops MPV replaying the last seconds.
     'cache-secs=2',

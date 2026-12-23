@@ -41,7 +41,7 @@ describe('buildLoadPlaybackCommand', () => {
         });
 
         expect(command).toContain(
-            'opt.stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=2'
+            'opt.stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=1'
         );
         expect(command).toContain('opt.cache-secs=2');
         expect(command).toContain('opt.demuxer-max-back-bytes=0');
