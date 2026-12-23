@@ -47,7 +47,7 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
     );
     await first.click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(first).toBeFocused();
     await expect(
         page.locator('.channel[data-focus=' + JSON.stringify(id) + ']')
@@ -70,7 +70,7 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
                 .evaluate((v) => (v as HTMLVideoElement).currentTime)
         )
         .toBeGreaterThan(0.3);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="detail-play"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(
@@ -81,7 +81,7 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
     await expect(page.locator('.episode')).not.toHaveCount(0);
     await page.locator('.episode').first().click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.episode').first()).toBeFocused();
     await page.reload();
     await expect(page.locator('.loading')).toBeHidden();
@@ -114,7 +114,7 @@ test('Stalker full: token repair, live guide, regular series and simple portal',
     await expect(page.locator('.episode')).not.toHaveCount(0);
     await page.locator('.episode').first().click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await addSource(page, 'stalker', {
         url: `${stalker}/portal.php`,
         mac: '00:1a:79:00:00:05',
@@ -152,7 +152,7 @@ test('M3U recognized VOD and standalone episodes play without inventing series',
                 .evaluate((v) => (v as HTMLVideoElement).currentTime)
         )
         .toBeGreaterThan(0);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Series');
     await expect(page.locator('.poster-card')).toHaveCount(0);
 });
@@ -175,7 +175,7 @@ test('Stalker embedded VOD series preserves its episode command and returns to e
     await expect(page.locator('.episode')).not.toHaveCount(0);
     await page.locator('.episode').first().click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.episode').first()).toBeFocused();
 });
 test('Stalker lazy Ministra paginates seasons/files and plays a scoped episode', async ({

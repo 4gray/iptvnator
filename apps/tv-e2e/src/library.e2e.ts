@@ -6,6 +6,7 @@ import {
     type APIRequestContext,
 } from '@playwright/test';
 import {
+    backFromPlayback,
     fillTvField,
     chooseTv,
     addSource,
@@ -125,7 +126,7 @@ test('source replacement leaves stale details and keeps new playback under the r
     await expect
         .poll(async () => (await snapshot(page)).history[0]?.item.sourceId)
         .toBe(replacement);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="detail-play"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(
@@ -469,7 +470,7 @@ test('a library reply cannot interrupt playback or reconnect after disconnect', 
     await expect
         .poll(async () => (await snapshot(page)).sources[0].name)
         .toBe('Shared xtream');
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Settings');
     await page
         .getByRole('tab', { name: 'Library & sync', exact: false })
@@ -527,7 +528,7 @@ test('repointing a server row separates old favorites and resume from the new ac
     await expect
         .poll(async () => (await snapshot(page)).history[0]?.item.sourceId)
         .toBe(original);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.detail-hero')).toBeVisible();
     const savedFavorite = (await snapshot(page)).favorites[0];
     await put(request, 'account', {

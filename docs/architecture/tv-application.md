@@ -246,11 +246,11 @@ next reload. Retire the switch within two TV releases.
 `createProviderGateway` (`libs/tv/data-access/src/provider-gateway.ts`) selects
 the gateway from the saved settings:
 
-| Mode | When | Requests |
-| --- | --- | --- |
-| `server` | A backend URL is saved. | `ProviderTransport` to the home server's provider routes, as above. |
+| Mode     | When                                                       | Requests                                                                      |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `server` | A backend URL is saved.                                    | `ProviderTransport` to the home server's provider routes, as above.           |
 | `device` | No backend; the platform package ships a provider service. | `ProviderTransport` to that service on `127.0.0.1` with its per-launch token. |
-| `direct` | No backend and no device service. | The TV app requests Xtream and M3U endpoints itself. |
+| `direct` | No backend and no device service.                          | The TV app requests Xtream and M3U endpoints itself.                          |
 
 A saved backend is never replaced silently. When it fails, requests fail and
 recover as described in [Backend discovery](#backend-discovery-and-phone-setup);
@@ -1290,6 +1290,29 @@ Failures expose a retry without blocking playback. A session-only LRU holds at
 most 120 entries, separated by media type and language, with the existing TTLs.
 Changing key/language or disabling enrichment replaces the cache. No key or API
 response is logged. The settings section includes the official logo and attribution.
+
+## Remote Back and connection ownership
+
+Dialogs, channel and programme overlays, and the Up next card retain their
+existing Back priority. A pending Next episode activation also takes priority:
+one Back cancels it and leaves fullscreen. With no modal or activation pending,
+Back dismisses visible fullscreen
+controls without stopping the video; a distinct subsequent Back leaves
+fullscreen and restores the playback origin. A held Back acts once even across
+view changes; arrow repeats and typing Backspace retain their normal behavior. Controls
+explicitly dismissed by Back remain hidden across pause state changes until
+deliberate input. OK reveals the controls without activating them, restoring
+the dismissed control or falling back to play/pause if it is unavailable.
+
+Outside fullscreen, Back cancels an explicit backend setup/discovery from any
+view, and an in-flight source connection from Home only. From Home it cancels
+without exiting the app; from other views it continues normal route navigation
+and leaves the source connecting, since that is often its automatic start.
+Backend setup is cancellable
+through verification, but once verified settings are queued to storage, Back
+navigates normally and the save completes with its actual result. Cancelled
+source attempts cannot publish a late ready or failed state and offer manual
+Retry connection. Periodic backend health checks are not treated as explicit setup.
 
 ## Horizontal navigation
 

@@ -205,16 +205,23 @@ export function installRemote(
     };
     // Capture phase: grids, rails and the guide stop arrow keys they handle,
     // and pointer mode must end for those too.
-    const endPointerMode = (event: KeyboardEvent) => {
+    const captureRemote = (event: KeyboardEvent) => {
+        // A held Back must not cascade into the next screen or dismiss the
+        // next overlay. Directional holds and editing Backspace remain native.
+        if (event.repeat && isBackKey(event) && !backspaceEdits(event)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
         const code = event.keyCode;
         if ((code >= 37 && code <= 40) || event.key.startsWith('Arrow'))
             setPointerMode(false);
     };
-    document.addEventListener('keydown', endPointerMode, true);
+    document.addEventListener('keydown', captureRemote, true);
     document.addEventListener('keydown', handler);
     document.addEventListener('keyup', keyup);
     return () => {
-        document.removeEventListener('keydown', endPointerMode, true);
+        document.removeEventListener('keydown', captureRemote, true);
         document.removeEventListener('keydown', handler);
         document.removeEventListener('keyup', keyup);
     };

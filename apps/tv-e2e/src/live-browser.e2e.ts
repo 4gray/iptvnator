@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { addSource, backend, nav, start } from './helpers';
+import { backFromPlayback, addSource, backend, nav, start } from './helpers';
 
 async function geometry(page: Page) {
     return page.evaluate(() => {
@@ -59,7 +59,7 @@ test('Live shows categories beside channels, Back and Left restore category/chan
     ).toBeFocused();
     await page.getByRole('button', { name: 'Open fullscreen' }).click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(
         page.getByRole('button', { name: 'Open fullscreen' })
     ).toBeFocused();
