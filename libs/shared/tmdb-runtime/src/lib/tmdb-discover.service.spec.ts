@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TmdbApiService } from './tmdb-api.service';
 import { TmdbDiscoverService } from './tmdb-discover.service';
@@ -5,7 +6,7 @@ import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbDiscoverResponse } from './tmdb.types';
 
 describe('TmdbDiscoverService', () => {
-    let discoverTitles: jest.Mock;
+    let discoverTitles: Mock;
     let isEnabled: boolean;
 
     function page(
@@ -49,7 +50,7 @@ describe('TmdbDiscoverService', () => {
 
     beforeEach(() => {
         isEnabled = true;
-        discoverTitles = jest
+        discoverTitles = vi
             .fn()
             .mockImplementation((_type, _filters, pageNumber: number) =>
                 Promise.resolve(page(pageNumber * 100, 20, 2))

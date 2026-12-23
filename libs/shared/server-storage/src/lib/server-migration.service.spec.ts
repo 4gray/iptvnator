@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { NgxIndexedDBService } from 'ngx-indexed-db';
 import { of } from 'rxjs';
@@ -18,52 +19,52 @@ describe('ServerMigrationService', () => {
         },
     ];
     let session: {
-        fetchStatus: jest.Mock;
+        fetchStatus: Mock;
         documentStore: {
-            dbGetAppPlaylist: jest.Mock;
-            dbGetAppPlaylistMetas: jest.Mock;
-            dbUpsertAppPlaylist: jest.Mock;
-            dbCreateAppPlaylist: jest.Mock;
+            dbGetAppPlaylist: Mock;
+            dbGetAppPlaylistMetas: Mock;
+            dbUpsertAppPlaylist: Mock;
+            dbCreateAppPlaylist: Mock;
         };
-        api: { getJson: jest.Mock; sendJson: jest.Mock };
+        api: { getJson: Mock; sendJson: Mock };
         userData: {
-            flush: jest.Mock;
-            hasUnsentWrites: jest.Mock;
-            hydrate: jest.Mock;
+            flush: Mock;
+            hasUnsentWrites: Mock;
+            hydrate: Mock;
         };
     };
 
     const emptyLocks = () => ({ xtream: [], stalker: [], m3u: [] });
     let parentalLock: {
-        ensureLocksReadable: jest.Mock;
-        locksFor: jest.Mock;
-        replacePlaylistLocks: jest.Mock;
+        ensureLocksReadable: Mock;
+        locksFor: Mock;
+        replacePlaylistLocks: Mock;
     };
 
     beforeEach(() => {
         parentalLock = {
-            ensureLocksReadable: jest.fn().mockResolvedValue(true),
-            locksFor: jest.fn(() => emptyLocks()),
-            replacePlaylistLocks: jest.fn().mockResolvedValue(true),
+            ensureLocksReadable: vi.fn().mockResolvedValue(true),
+            locksFor: vi.fn(() => emptyLocks()),
+            replacePlaylistLocks: vi.fn().mockResolvedValue(true),
         };
         session = {
-            fetchStatus: jest.fn().mockResolvedValue({ playlists: 0 }),
+            fetchStatus: vi.fn().mockResolvedValue({ playlists: 0 }),
             documentStore: {
-                dbGetAppPlaylist: jest.fn().mockResolvedValue(null),
-                dbGetAppPlaylistMetas: jest.fn().mockResolvedValue([]),
-                dbUpsertAppPlaylist: jest
+                dbGetAppPlaylist: vi.fn().mockResolvedValue(null),
+                dbGetAppPlaylistMetas: vi.fn().mockResolvedValue([]),
+                dbUpsertAppPlaylist: vi
                     .fn()
                     .mockResolvedValue({ success: true }),
-                dbCreateAppPlaylist: jest.fn().mockResolvedValue(true),
+                dbCreateAppPlaylist: vi.fn().mockResolvedValue(true),
             },
             api: {
-                getJson: jest.fn().mockResolvedValue({ entries: {} }),
-                sendJson: jest.fn().mockResolvedValue(undefined),
+                getJson: vi.fn().mockResolvedValue({ entries: {} }),
+                sendJson: vi.fn().mockResolvedValue(undefined),
             },
             userData: {
-                flush: jest.fn().mockResolvedValue(undefined),
-                hasUnsentWrites: jest.fn(() => false),
-                hydrate: jest.fn().mockResolvedValue(undefined),
+                flush: vi.fn().mockResolvedValue(undefined),
+                hasUnsentWrites: vi.fn(() => false),
+                hydrate: vi.fn().mockResolvedValue(undefined),
             },
         };
         TestBed.configureTestingModule({

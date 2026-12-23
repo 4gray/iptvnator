@@ -31,8 +31,8 @@ describe('ExploreAiringsService', () => {
     };
 
     function setup(offsetMinutes: number, reply: () => unknown) {
-        const findEpgAirings = jest
-            .fn<Promise<unknown>, [{ fromMs: number }]>()
+        const findEpgAirings = vi
+            .fn<(request: { fromMs: number }) => Promise<unknown>>()
             .mockImplementation(async () => reply());
         (window as { electron?: unknown }).electron = { findEpgAirings };
         TestBed.configureTestingModule({

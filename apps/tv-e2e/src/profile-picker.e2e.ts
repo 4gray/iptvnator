@@ -1084,6 +1084,49 @@ for (const barrier of ['checkpoint', 'target-read'] as const) {
     });
 }
 
+test('verified disabled profiles return a named viewer to Default; outage does not bypass protected Default', async ({
+    page,
+}) => {
+    const policy = {
+        enabled: true,
+        protectedDefault: true,
+        unavailable: false,
+    };
+    await seed(page, true, policy);
+    await (await picker(page)).getByRole('button', { name: /Taylor/ }).click();
+    await expect(
+        page.getByRole('button', { name: /Switch profile: Taylor/ })
+    ).toBeVisible();
+    const before = await savedNamed(page, b);
+    policy.unavailable = true;
+    await page.getByRole('button', { name: /Switch profile: Taylor/ }).click();
+    const dialog = await picker(page);
+    await expect(
+        dialog.getByRole('button', { name: 'Retry server profiles' })
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(
+        page.getByRole('button', { name: /Switch profile: Taylor/ })
+    ).toBeVisible();
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Taylor private title').first()).toBeVisible();
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+    policy.unavailable = false;
+    // A verified disabled household no longer applies the profile PIN policy.
+    policy.enabled = false;
+    await page.getByRole('button', { name: /Switch profile: Taylor/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Default private title').first()).toBeVisible();
+    await expect(page.getByText('Taylor private title')).toHaveCount(0);
+    expect(await savedNamed(page, b)).toEqual(before);
+    await nav(page, 'Settings');
+    await page.getByRole('tab', { name: 'Library & sync' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Disconnect library' })
+    ).toBeVisible();
+});
+
 test('compact profile rail screenshot', async ({ page }, testInfo) => {
     await seed(page, true, { marketing: true });
     const dialog = await picker(page);

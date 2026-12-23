@@ -63,28 +63,9 @@ export class XtreamCatalogOrder {
             run = ++this.searchRun;
         } else if (this.searchType === type) this.searchRun++;
         const key = JSON.stringify([kind, category, query, order]);
-        const cached = this.orders.get(type);
-        const memo = this.searchMemo;
-        if (cached?.data === data && cached.key === key) {
-            // A completed search on another cached list also changes the
-            // active memo owner. Empty Home pages never displace it.
-            if (
-                query &&
-                memo &&
-                (memo.type !== type || memo.data !== data) &&
-                keep()
-            )
-                this.searchMemo = undefined;
-            return cached.order;
-        }
-        const scan =
-            this.reuse && query
-                ? new SearchTitleScan(
-                      memo?.type === type && memo.data === data
-                          ? memo
-                          : undefined
-                  )
-                : undefined;
+        const cached = this.cachedOrder(type, data, key, query, keep);
+        if (cached) return cached;
+        const scan = this.scanFor(type, data, query);
         const matchesTitle = catalogTitleMatcher(
             query,
             scan ? (title) => scan.normalize(title) : undefined
@@ -121,12 +102,51 @@ export class XtreamCatalogOrder {
         check();
         const sorted = sortCatalog(matching, order).map(({ raw }) => raw);
         check();
+        this.rememberOrder(type, data, key, sorted, scan, run, keep);
+        return sorted;
+    }
+    private cachedOrder(
+        type: string,
+        data: Row[],
+        key: string,
+        query: string,
+        keep: () => boolean
+    ) {
+        const cached = this.orders.get(type);
+        const memo = this.searchMemo;
+        if (cached?.data !== data || cached.key !== key) return;
+        // A completed search on another cached list also changes the
+        // active memo owner. Empty Home pages never displace it.
+        if (
+            query &&
+            memo &&
+            (memo.type !== type || memo.data !== data) &&
+            keep()
+        )
+            this.searchMemo = undefined;
+        return cached.order;
+    }
+    private scanFor(type: string, data: Row[], query: string) {
+        if (!this.reuse || !query) return;
+        const memo = this.searchMemo;
+        return new SearchTitleScan(
+            memo?.type === type && memo.data === data ? memo : undefined
+        );
+    }
+    private rememberOrder(
+        type: string,
+        data: Row[],
+        key: string,
+        sorted: Row[],
+        scan: SearchTitleScan | undefined,
+        run: number | undefined,
+        keep: () => boolean
+    ) {
         if (this.reuse && keep()) {
             this.orders.set(type, { key, data, order: sorted });
             if (scan && run === this.searchRun)
                 this.searchMemo = scan.commit(type, data);
         }
-        return sorted;
     }
     clear() {
         this.orders.clear();

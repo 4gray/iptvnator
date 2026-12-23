@@ -2665,6 +2665,7 @@
                 "SEEK": "Avanza o torna indietro di 5 secondi in MPV integrato",
                 "ADJUST_VOLUME": "Regola volume del 5%",
                 "MUTE_AUDIO": "Disattiva audio",
+                "TOGGLE_MINI_PLAYER": "Apri o chiudi il mini lettore",
                 "CLOSE_PLAYER_POPOVERS": "Chiudi popup MPV integrati",
                 "COMMAND_PALETTE_NAVIGATION": "Sposta selezione della palette comandi",
                 "COMMAND_PALETTE_RUN": "Esegui elemento selezionato della palette comandi",

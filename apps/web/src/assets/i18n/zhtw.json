@@ -2665,6 +2665,7 @@
                 "SEEK": "嵌入式 MPV 播放前後跳轉 5 秒",
                 "ADJUST_VOLUME": "以 5% 為步長調整音量",
                 "MUTE_AUDIO": "靜音",
+                "TOGGLE_MINI_PLAYER": "開啟或關閉迷你播放器",
                 "CLOSE_PLAYER_POPOVERS": "關閉嵌入式 MPV 彈出層",
                 "COMMAND_PALETTE_NAVIGATION": "移動命令面板選取項",
                 "COMMAND_PALETTE_RUN": "執行選取的命令面板項目",

@@ -142,7 +142,9 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                 </>
             )}
             {busy && <p role="status">Opening profile.</p>}
-            {error && <p role="alert">{error}</p>}
+            {(error || session.listError) && (
+                <p role="alert">{error || session.listError}</p>
+            )}
             <div class="filters">
                 {session.listFailed && (
                     <button disabled={busy} onClick={session.refreshProfiles}>

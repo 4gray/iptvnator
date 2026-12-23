@@ -26,6 +26,8 @@ export const isCollectionView = (view?: View) =>
     view === 'favorites' || view === 'history';
 export const isSavedView = (view?: View) =>
     view === 'home' || isCollectionView(view);
+export const catalogKind = (view: View): Kind =>
+    view === 'live' || view === 'series' ? view : 'movie';
 export interface Route {
     view: View;
     kind: Kind;

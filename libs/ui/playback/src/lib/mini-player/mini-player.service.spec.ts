@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import {
     NavigationCancel,
     NavigationEnd,
+    NavigationSkipped,
     NavigationStart,
     Router,
     type Event as RouterEvent,
@@ -48,6 +49,7 @@ describe('MiniPlayerService', () => {
         const labs = signal<unknown>({ miniPlayer: labOn });
         const locked = signal(false);
         const external = signal<unknown>(null);
+        const nextEpisode = { next: vi.fn(async () => null as unknown) };
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: router },
@@ -60,6 +62,7 @@ describe('MiniPlayerService', () => {
             ],
         });
         const service = TestBed.inject(MiniPlayerService);
+        service.loadNextEpisode = async () => nextEpisode as never;
         /** Leaves `router.url` for `to`, offering `leftWith` on the way. */
         const leave = async (to: string, leftWith: MiniPlayerOffer | null) => {
             events.next(new NavigationStart(1, to));
@@ -69,7 +72,16 @@ describe('MiniPlayerService', () => {
             await Promise.resolve();
             await Promise.resolve();
         };
-        return { service, router, events, labs, locked, external, leave };
+        return {
+            service,
+            router,
+            events,
+            labs,
+            locked,
+            external,
+            leave,
+            nextEpisode,
+        };
     }
 
     it('takes the stream of a page that is left while it plays', async () => {
@@ -353,6 +365,217 @@ describe('MiniPlayerService', () => {
         service.pageStreamOpened();
         await leave('/workspace/sources', offer);
         expect(service.session()?.returnState ?? {}).not.toHaveProperty('open');
+    });
+
+    describe('a title closed in place, without leaving its page', () => {
+        it('moves to the window and opens again on the same page', async () => {
+            const { service, router } = setup();
+            const item = { id: '7' };
+            service.offerReturnState(() => ({ openStalkerItem: item }));
+            service.pageStreamOpened();
+            expect(service.pagePlaying).toBe(true);
+
+            service.closingInPlace();
+            service.pageStreamClosed(offer);
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(service.pagePlaying).toBe(false);
+            expect(service.session()).toEqual(
+                expect.objectContaining({
+                    returnUrl: moviePage,
+                    returnState: { openStalkerItem: item },
+                })
+            );
+
+            // The user is still there: the router would skip the step.
+            await expect(service.expand(80)).resolves.toBe(true);
+            expect(router.navigateByUrl).not.toHaveBeenCalled();
+            expect(service.reopenInPlace()).toEqual({
+                state: { openStalkerItem: item },
+            });
+            expect(service.takeReopenInPlace()).toEqual({
+                openStalkerItem: item,
+            });
+            expect(service.reopenInPlace()).toBeNull();
+            expect(service.takeReopenInPlace()).toBeNull();
+        });
+
+        it('survives the history step some Backs take afterwards', async () => {
+            const { service, events } = setup();
+            service.offerReturnState(() => ({ openStalkerItem: { id: '7' } }));
+            service.pageStreamOpened();
+
+            service.closingInPlace();
+            // The same URL again: skipped, or started before the player went.
+            events.next(new NavigationSkipped(1, moviePage, 'same url'));
+            events.next(new NavigationStart(2, moviePage, 'popstate'));
+            service.pageStreamClosed(offer);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(service.session()?.returnUrl).toBe(moviePage);
+
+            // Its end must not take the window away again.
+            events.next(new NavigationEnd(2, moviePage, moviePage));
+            await Promise.resolve();
+            expect(service.session()).not.toBeNull();
+        });
+
+        it('does nothing for a paused player, a page without one, or the lab off', async () => {
+            const { service, labs } = setup();
+            service.offerReturnState(() => ({ openStalkerItem: { id: '7' } }));
+            service.closingInPlace();
+            service.pageStreamClosed(offer);
+            await Promise.resolve();
+            expect(service.session()).toBeNull();
+
+            service.pageStreamOpened();
+            service.closingInPlace();
+            service.pageStreamClosed(null);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(service.session()).toBeNull();
+
+            labs.set({ miniPlayer: false });
+            service.pageStreamOpened();
+            service.closingInPlace();
+            service.pageStreamClosed(offer);
+            await Promise.resolve();
+            expect(service.session()).toBeNull();
+        });
+
+        it('stays with the page when nothing could open the title again', async () => {
+            // Stalker search: its detail is in no return state.
+            const { service } = setup();
+            service.pageStreamOpened();
+            service.closingInPlace();
+            service.pageStreamClosed(offer);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(service.session()).toBeNull();
+        });
+
+        it('drops an unanswered reopen request with the next navigation', async () => {
+            const { service, events } = setup();
+            service.offerReturnState(() => ({ openStalkerItem: { id: '7' } }));
+            service.pageStreamOpened();
+            service.closingInPlace();
+            service.pageStreamClosed(offer);
+            await Promise.resolve();
+            await Promise.resolve();
+            await service.expand();
+            expect(service.reopenInPlace()).not.toBeNull();
+
+            events.next(new NavigationStart(3, '/workspace/settings'));
+            expect(service.reopenInPlace()).toBeNull();
+        });
+    });
+
+    describe('the next episode', () => {
+        const episode: MiniPlayerOffer = {
+            ...offer,
+            playback: {
+                ...offer.playback,
+                contentInfo: {
+                    playlistId: 'p1',
+                    contentType: 'episode',
+                    contentXtreamId: 11,
+                    seriesXtreamId: 1,
+                },
+            } as ResolvedPortalPlayback,
+        };
+        const following = {
+            streamUrl: 'http://provider.test/series/12.mp4',
+            title: 'Episode 2',
+            startTime: 40,
+        } as ResolvedPortalPlayback;
+
+        it('replaces the stream of the window', async () => {
+            const { service, leave, nextEpisode } = setup();
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', episode);
+            const before = service.session();
+            expect(service.canAdvance()).toBe(true);
+            nextEpisode.next.mockResolvedValue(following);
+
+            await expect(service.advance()).resolves.toBe(true);
+
+            expect(service.session()).toEqual(
+                expect.objectContaining({
+                    playback: following,
+                    position: 40,
+                    returnUrl: before?.returnUrl,
+                })
+            );
+            expect(service.session()?.key).not.toBe(before?.key);
+        });
+
+        it('is not offered for a movie and reports a series that is over', async () => {
+            const { service, leave, nextEpisode } = setup();
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+            expect(service.canAdvance()).toBe(false);
+            await expect(service.advance()).resolves.toBe(false);
+            expect(nextEpisode.next).not.toHaveBeenCalled();
+
+            service.pageStreamOpened();
+            await leave('/workspace/settings', episode);
+            await expect(service.advance()).resolves.toBe(false);
+            nextEpisode.next.mockRejectedValue(new Error('offline'));
+            await expect(service.advance()).resolves.toBe(false);
+            expect(service.session()?.playback).toEqual(
+                expect.objectContaining({ title: 'Film' })
+            );
+        });
+
+        it('joins a second request made while the first one looks up', async () => {
+            const { service, leave, nextEpisode } = setup();
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', episode);
+            let answer: (value: unknown) => void = () => undefined;
+            nextEpisode.next.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+
+            // The end of the episode, then the button.
+            const atEnd = service.advance();
+            const byHand = service.advance();
+            await Promise.resolve();
+            answer(following);
+
+            await expect(atEnd).resolves.toBe(true);
+            await expect(byHand).resolves.toBe(true);
+            expect(nextEpisode.next).toHaveBeenCalledTimes(1);
+            expect(service.session()?.playback).toBe(following);
+        });
+
+        it('forgets an answer that arrives after the window closed', async () => {
+            const { service, leave, nextEpisode } = setup();
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', episode);
+            let answer: (value: unknown) => void = () => undefined;
+            nextEpisode.next.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+
+            const advanced = service.advance();
+            service.close();
+            answer(following);
+
+            await expect(advanced).resolves.toBe(false);
+            expect(service.session()).toBeNull();
+        });
+    });
+
+    it('counts return requests only while the window is open', async () => {
+        const { service, leave } = setup();
+        service.requestReturn();
+        expect(service.returnRequests()).toBe(0);
+
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        service.requestReturn();
+        expect(service.returnRequests()).toBe(1);
     });
 
     describe('an Embedded MPV session that moves with the stream', () => {

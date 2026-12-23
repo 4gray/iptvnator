@@ -4,6 +4,7 @@
  */
 
 import type {
+    CatalogTitleMatchOptions,
     TmdbCacheEntry,
     TmdbCacheMediaType,
 } from '@iptvnator/shared/interfaces';
@@ -26,6 +27,10 @@ handleBridgeWorkerRequest('DB_GET_TMDB_CACHE_STATS', () => ({}));
 
 handleBridgeWorkerRequest('DB_CLEAR_TMDB_METADATA', () => ({}));
 
-handleBridgeWorkerRequest('DB_MATCH_TITLES', (titles: string[]) => ({
-    titles,
-}));
+handleBridgeWorkerRequest(
+    'DB_MATCH_TITLES',
+    (titles: string[], options?: CatalogTitleMatchOptions) => ({
+        titles,
+        options,
+    })
+);
