@@ -110,6 +110,10 @@ describe('DashboardTrendingService', () => {
         expect(service.items()).toHaveLength(1);
         expect(service.items()[0].match?.playlistName).toBe('My Portal');
         expect(service.loading()).toBe(false);
+        // Finished Stalker local copies are asked too
+        expect(matchTitles).toHaveBeenCalledWith(['The Matrix'], {
+            includeStalker: true,
+        });
     });
 
     it('drops the library match of a category the lock withholds, on read', async () => {

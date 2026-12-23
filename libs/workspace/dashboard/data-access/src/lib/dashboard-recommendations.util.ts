@@ -271,7 +271,9 @@ export function buildRecommendationItems(
         if (!match) {
             continue;
         }
-        const rowKey = `${match.playlistId}:${match.type}:${match.xtreamId}`;
+        // Every Stalker row carries xtreamId 0: its portal id tells them apart
+        const rowId = match.stalker?.providerId ?? match.xtreamId;
+        const rowKey = `${match.playlistId}:${match.type}:${rowId}`;
         if (claimedRows.has(rowKey)) {
             continue;
         }
