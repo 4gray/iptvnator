@@ -51,6 +51,19 @@ export interface PortalCatalogHideWatched {
     continueLoading(): void;
 }
 
+/**
+ * A catalog that can read one title back by its id, which lets the open
+ * detail be named in the address and reopened from it.
+ */
+export interface PortalCatalogItemAddress<TItem, TSelectedItem> {
+    /** False while titles cannot be read back (no local copy to ask). */
+    readonly enabled: Signal<boolean>;
+    /** The id the address carries for this detail; empty when it has none. */
+    idOf(item: TSelectedItem | null | undefined): string;
+    /** The list row behind the id, or `null` when it is not known. */
+    resolve(id: string): Promise<TItem | null>;
+}
+
 export interface PortalCatalogFacade<
     TCategory = unknown,
     TItem = unknown,
@@ -133,6 +146,8 @@ export interface PortalCatalogFacade<
      * background. No-op for providers whose selections are always fresh.
      */
     refreshSnapshotSelection?(): void;
+    /** Absent where an inline detail has no address of its own. */
+    readonly itemAddress?: PortalCatalogItemAddress<TItem, TSelectedItem>;
     getItemProgress(item: TItem): PortalCatalogItemProgress;
 }
 
