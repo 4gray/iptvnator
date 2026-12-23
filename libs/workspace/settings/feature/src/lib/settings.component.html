@@ -97,6 +97,9 @@
                             (selectRecordingFolder)="selectRecordingFolder()"
                         />
                     }
+                    @case ('proxy') {
+                        <app-settings-proxy-section />
+                    }
                     @case ('epg') {
                         <app-settings-epg-section
                             [form]="settingsForm"

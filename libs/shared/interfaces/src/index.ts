@@ -139,6 +139,7 @@ export * from './lib/hosted-server.interface';
 export { sourceIdentity } from './lib/playlist-source-identity.util';
 
 export type { ContentCertification } from './lib/content-certification';
+export * from './lib/proxy-config.interface';
 
 export * from './lib/m3u-favorite-mutation';
 export * from './lib/m3u-history-mutation';

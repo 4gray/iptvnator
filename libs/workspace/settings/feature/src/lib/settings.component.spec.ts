@@ -316,6 +316,27 @@ describe('SettingsComponent', () => {
     });
 
     describe('Runtime capabilities', () => {
+        it('shows the proxy page only in the desktop shell', () => {
+            // The default harness runs in the Electron desktop shell.
+            expect(component.isDesktop).toBe(true);
+            expect(
+                component.sectionNav.find((section) => section.id === 'proxy')
+            ).toBeDefined();
+
+            fixture.destroy();
+            window.electron = undefined as unknown as typeof window.electron;
+
+            const pwaFixture = TestBed.createComponent(SettingsComponent);
+            const pwaComponent = pwaFixture.componentInstance;
+            stubSettingsSideEffects(pwaComponent);
+            pwaFixture.detectChanges();
+
+            expect(pwaComponent.isDesktop).toBe(false);
+            expect(
+                pwaComponent.sectionNav.find((section) => section.id === 'proxy')
+            ).toBeUndefined();
+        });
+
         it('hides the embedded mpv option when the desktop support probe reports unsupported', async () => {
             window.electron = {
                 ...window.electron,
