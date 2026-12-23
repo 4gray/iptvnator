@@ -17,6 +17,8 @@ export function usePlaybackOrigin() {
             return saved.current;
         },
         capture: navigationOrigin,
+        at: (origin: string | NavigationOrigin) =>
+            typeof origin === 'string' ? navigationOrigin(origin) : origin,
         remember: (origin: NavigationOrigin) => {
             saved.current = origin;
         },
