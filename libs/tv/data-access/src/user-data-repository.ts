@@ -2,6 +2,7 @@ import {
     initialData,
     LatestRequest,
     type UserData,
+    type Progress,
     type LibrarySettings,
     type ProfilePersonalState,
 } from '@iptvnator/tv/util';
@@ -12,6 +13,8 @@ import {
 import { ServerLibrary } from './library';
 import type { UserDataStorage } from './storage';
 import { markUserDataOwner } from './profile-runtime-owner';
+import { favoriteContextKey } from './favorites-scope';
+import { applyCheckpoint, checkpointFingerprint } from './playback-journal';
 
 type Storage = Pick<UserDataStorage, 'read' | 'write'> &
     Partial<Pick<UserDataStorage, 'readProfileState' | 'updateProfileState'>>;
@@ -25,6 +28,8 @@ function personal(data: UserData): ProfilePersonalState {
         ...local(data),
         favoritesMode: data.favoritesMode,
         favoritesConsent: data.favoritesConsent,
+        activityReadConsent: data.activityReadConsent,
+        historyReadConsent: data.historyReadConsent,
         sharedFavorites: data.sharedFavorites,
         sharedFavoriteContexts: data.sharedFavoriteContexts,
     };
@@ -42,6 +47,18 @@ function local(
         positions: data.positions,
     };
 }
+function mergePersonalChanges(
+    state: ProfilePersonalState,
+    before: ProfilePersonalState,
+    viewing: ProfilePersonalState
+): ProfilePersonalState {
+    const next = { ...state };
+    for (const key of Object.keys(viewing) as (keyof ProfilePersonalState)[]) {
+        if (viewing[key] !== before[key])
+            Object.assign(next, { [key]: viewing[key] });
+    }
+    return next;
+}
 const personalKeys = new Set(Object.keys(personal(initialData())));
 function sameConnection(
     a: LibrarySettings | undefined,
@@ -55,17 +72,30 @@ function sameConnection(
         a.token === b.token
     );
 }
+/** Legacy PR8 context keys are safe only within this validated named partition.
+ * Normalize them to scoped keys, preferring an already revalidated scoped row. */
+function namedContexts(named: NamedSession, instanceId: string) {
+    const contexts: UserData['sharedFavoriteContexts'] = {};
+    for (const [key, context] of Object.entries(
+        named.state.sharedFavoriteContexts
+    )) {
+        const scoped = favoriteContextKey(
+            instanceId,
+            context.sourceId,
+            named.profile.scope
+        );
+        if (!contexts[scoped] || key === scoped) contexts[scoped] = context;
+    }
+    return contexts;
+}
 function projection(data: UserData, named?: NamedSession): UserData {
-    if (!named) return { ...data };
-    // Remote named-profile favorites are deliberately inactive until the scope-aware
-    // transport is wired. Do not display or discard their retained outbox.
+    if (!named || !data.library) return { ...data };
     return {
         ...data,
-        ...local(named.state),
-        favoritesMode: 'local',
-        favoritesConsent: '',
-        sharedFavorites: {},
-        sharedFavoriteContexts: {},
+        ...named.state,
+        activityReadConsent: named.state.activityReadConsent,
+        historyReadConsent: named.state.historyReadConsent,
+        sharedFavoriteContexts: namedContexts(named, data.library.instanceId),
     };
 }
 function differs(a: object, b: object, keys: string[]) {
@@ -112,7 +142,8 @@ export class UserDataRepository {
     private publish() {
         this.data = markUserDataOwner(
             projection(this.defaultData, this.named),
-            this.marker
+            this.marker,
+            this.named?.profile.scope
         );
         this.changed(this.data);
     }
@@ -213,7 +244,11 @@ export class UserDataRepository {
         });
     }
     /** Callbacks capture owner before starting async work; old timers/retries fail closed. */
-    update(change: (data: UserData) => UserData, owner = this.owner) {
+    update(
+        change: (data: UserData) => UserData,
+        owner = this.owner,
+        progress?: Progress
+    ) {
         if (!this.loaded)
             return Promise.reject(
                 new Error('Load saved TV data before making changes.')
@@ -221,37 +256,38 @@ export class UserDataRepository {
         return this.enqueue(async () => {
             if (!this.owns(owner)) throw stale();
             const next = change(this.data);
+            if (next === this.data) return;
+            const source =
+                progress &&
+                this.data.sources.find((s) => s.id === progress.item.sourceId);
+            const checkpoint =
+                progress && source
+                    ? { progress, fingerprint: checkpointFingerprint(source) }
+                    : undefined;
             if (!this.named) {
-                await this.storage.write(next);
-                this.defaultData = next;
+                this.defaultData =
+                    (await this.storage.write(next, checkpoint)) ?? next;
             } else {
-                await this.updateNamed(next, this.named);
+                await this.updateNamed(next, this.named, checkpoint);
             }
             this.publish();
         });
     }
-    private async updateNamed(next: UserData, named: NamedSession) {
+    private async updateNamed(
+        next: UserData,
+        named: NamedSession,
+        checkpoint?: { progress: Progress; fingerprint: string }
+    ) {
         const before = this.data;
         const library = this.defaultData.library;
         if (!library || !sameConnection(library, next.library))
             throw new Error(
                 'Return to Default before changing the library connection.'
             );
-        if (
-            differs(next, before, [
-                'favoritesMode',
-                'favoritesConsent',
-                'sharedFavorites',
-                'sharedFavoriteContexts',
-            ])
-        )
-            throw new Error(
-                'Shared favorites are not available for named TV profiles yet.'
-            );
-        const viewing = local(next);
+        const viewing = personal(next);
         const localChanged = differs(
             viewing,
-            local(before),
+            personal(before),
             Object.keys(viewing)
         );
         const globalChanged = differs(
@@ -272,12 +308,19 @@ export class UserDataRepository {
             named.state = await this.storage.updateProfileState(
                 library,
                 named.profile,
-                (state) => ({ ...state, ...viewing })
+                (state) =>
+                    checkpoint
+                        ? applyCheckpoint(state, checkpoint.progress)
+                        : mergePersonalChanges(
+                              state,
+                              personal(before),
+                              viewing
+                          ),
+                checkpoint
             );
         } else if (globalChanged) {
             const settings = { ...next, ...personal(this.defaultData) };
-            await this.storage.write(settings);
-            this.defaultData = settings;
+            this.defaultData = (await this.storage.write(settings)) ?? settings;
         }
     }
 }

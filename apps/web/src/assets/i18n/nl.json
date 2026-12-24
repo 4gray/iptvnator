@@ -1432,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Probeer een andere zoekterm",
         "DETAILS_DIALOG": {
             "TITLE": "Kanaaldetails",
-            "DESCRIPTION": "Alleen-lezen metadata uit het afspeellijstbestand.",
-            "SUMMARY": "Samenvatting",
-            "TVG": "TVG-metadata",
             "CATCHUP": "Terugkijken",
-            "HTTP": "HTTP-headers",
-            "NAME": "Naam",
             "CHANNEL_ID": "Kanaal-ID",
             "STREAM_URL": "Stream-URL",
-            "COPY_STREAM_URL": "Stream-URL kopiëren",
-            "GROUP": "Groep",
             "RADIO": "Radiozender",
-            "CATCHUP_AVAILABLE": "Terugkijken beschikbaar",
-            "WINDOW": "Archiefvenster",
             "PLAYBACK_SUPPORTED": "Afspelen ondersteund",
             "EPG_PARAMS": "EPG-parameters",
             "TIMESHIFT": "Tijdverschuiving",
@@ -1455,14 +1446,14 @@
             "TVG_REC": "TVG-rec",
             "CATCHUP_TYPE": "Type terugkijken",
             "CATCHUP_SOURCE": "Bron voor terugkijken",
-            "CATCHUP_DAYS": "Dagen om terug te kijken",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Niet opgegeven",
-            "NOT_AVAILABLE": "Niet beschikbaar",
             "DAYS_ONE": "1 dag",
-            "DAYS_OTHER": "{{count}} dagen"
+            "DAYS_OTHER": "{{count}} dagen",
+            "CATCHUP_NONE": "Niet aangeboden door deze afspeellijst",
+            "NOT_SET": "Niet ingesteld in de afspeellijst:",
+            "COPY_VALUE": "{{field}} kopiëren"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Groepen beheren"
@@ -2663,7 +2654,10 @@
             "GROUP_GLOBAL": "Algemene acties",
             "GROUP_VIEW": "Huidige weergave",
             "GROUP_RECENT": "Recent gebruikt",
-            "GROUP_SETTINGS": "Instellingen"
+            "GROUP_SETTINGS": "Instellingen",
+            "GROUP_SEARCH": "Inhoud zoeken",
+            "SEARCH_THIS_SOURCE": "Zoek “{{query}}” in deze bron",
+            "SEARCH_ALL_SOURCES": "Zoek “{{query}}” in alle bronnen"
         },
         "SHORTCUTS": {
             "TITLE": "Sneltoetsen",

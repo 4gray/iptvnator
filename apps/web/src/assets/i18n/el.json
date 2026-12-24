@@ -1432,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Δοκιμάστε διαφορετικό όρο αναζήτησης",
         "DETAILS_DIALOG": {
             "TITLE": "Λεπτομέρειες καναλιού",
-            "DESCRIPTION": "Μεταδεδομένα μόνο για ανάγνωση από το αρχείο της λίστας αναπαραγωγής.",
-            "SUMMARY": "Σύνοψη",
-            "TVG": "Μεταδεδομένα TVG",
             "CATCHUP": "Catch-up TV",
-            "HTTP": "Κεφαλίδες HTTP",
-            "NAME": "Όνομα",
             "CHANNEL_ID": "ID καναλιού",
             "STREAM_URL": "URL ροής",
-            "COPY_STREAM_URL": "Αντιγραφή URL ροής",
-            "GROUP": "Ομάδα",
             "RADIO": "Ζωντανό ραδιόφωνο",
-            "CATCHUP_AVAILABLE": "Διαθέσιμο catch-up",
-            "WINDOW": "Χρονικό παράθυρο αρχείου",
             "PLAYBACK_SUPPORTED": "Υποστηρίζεται αναπαραγωγή",
             "EPG_PARAMS": "Παράμετροι EPG",
             "TIMESHIFT": "Χρονική μετατόπιση",
@@ -1455,14 +1446,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Τύπος catch-up",
             "CATCHUP_SOURCE": "Πηγή catch-up",
-            "CATCHUP_DAYS": "Ημέρες catch-up",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Δεν παρέχεται",
-            "NOT_AVAILABLE": "Μη διαθέσιμο",
             "DAYS_ONE": "1 ημέρα",
-            "DAYS_OTHER": "{{count}} ημέρες"
+            "DAYS_OTHER": "{{count}} ημέρες",
+            "CATCHUP_NONE": "Δεν παρέχεται από αυτή τη λίστα",
+            "NOT_SET": "Δεν ορίζονται στη λίστα:",
+            "COPY_VALUE": "Αντιγραφή: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Διαχείριση ομάδων"
@@ -2663,7 +2654,10 @@
             "GROUP_GLOBAL": "Καθολικές ενέργειες",
             "GROUP_VIEW": "Τρέχουσα προβολή",
             "GROUP_RECENT": "Πρόσφατα χρησιμοποιημένες",
-            "GROUP_SETTINGS": "Ρυθμίσεις"
+            "GROUP_SETTINGS": "Ρυθμίσεις",
+            "GROUP_SEARCH": "Αναζήτηση περιεχομένου",
+            "SEARCH_THIS_SOURCE": "Αναζήτηση «{{query}}» σε αυτή την πηγή",
+            "SEARCH_ALL_SOURCES": "Αναζήτηση «{{query}}» σε όλες τις πηγές"
         },
         "SHORTCUTS": {
             "TITLE": "Συντομεύσεις πληκτρολογίου",

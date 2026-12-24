@@ -201,6 +201,9 @@ test('TV VOD comfort manual marks commit before display, recover from quota and 
     await nav(page, 'Movies');
     await page.locator('.poster-card').first().click();
     await page.getByRole('button', { name: 'Add to favorites' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Saved', exact: false }).first()
+    ).toBeVisible();
     await page.evaluate(() => {
         const put = IDBObjectStore.prototype.put;
         window.addEventListener(

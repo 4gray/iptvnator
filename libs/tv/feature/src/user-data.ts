@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useProgressSaveNotice } from './use-notice';
 import { installTvScreensaver, restoreFocus } from '@iptvnator/tv/ui';
-import { NativePlayer } from '@iptvnator/tv/data-access';
+import { NativePlayer, type TvActivityWriter } from '@iptvnator/tv/data-access';
 import type { ProfileSession } from './profile-session';
 import {
     ConfirmedLiveChannels,
@@ -27,6 +27,7 @@ export function useUserData(
     const { player, owns } = view;
     const liveChannels = useRef(new ConfirmedLiveChannels());
     const progressSaveNotice = useProgressSaveNotice();
+    const activityWriter = useRef<TvActivityWriter>();
     const latest = { report, tick, progressSaveNotice, clearPlaybackNotice };
     const callbacks = useRef(latest);
     callbacks.current = latest;
@@ -41,12 +42,15 @@ export function useUserData(
                 repo.current?.data.positions[itemId]
             );
     }
-    const saveWatch = (item: Media, action: WatchAction) =>
-        updateProgress(item.id, (d) => setWatchState(d, item, action));
+    const saveWatch = async (item: Media, action: WatchAction) => {
+        const writer = activityWriter.current;
+        await updateProgress(item.id, (d) => setWatchState(d, item, action));
+        if (owns()) await writer?.command(item, action);
+    };
     const playback = {
         owns,
-        save: async (progress: Progress) => {
-            await view.playback.save(progress);
+        save: async (progress: Progress, afterLocal?: () => Promise<void>) => {
+            await view.playback.save(progress, afterLocal);
             if (owns())
                 callbacks.current.progressSaveNotice.saved(
                     repo.current?.data.positions[progress.item.id]
@@ -131,6 +135,7 @@ export function useUserData(
     return {
         data,
         namedProfile: named,
+        activityWriter,
         ownsView: owns,
         viewSignal: view.abort.signal,
         playback,

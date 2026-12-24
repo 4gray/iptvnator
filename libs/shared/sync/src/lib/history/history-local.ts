@@ -6,8 +6,16 @@ import {
     type HistoryScope,
     type HistoryLocalRequest,
 } from '@iptvnator/shared/interfaces/history-sync';
+export interface HistoryLocalNamespace {
+    namespace: string;
+    assertScope(scope: HistoryScope): void;
+    assertRecord(scope: HistoryScope, record: HistoryRecord): void;
+}
 export class IndexedDbHistoryStore implements HistoryStore {
-    constructor(private readonly instanceId: string) {}
+    constructor(
+        private readonly instanceId: string,
+        private readonly scoped?: HistoryLocalNamespace
+    ) {}
     read(scope: HistoryScope): Promise<HistoryRecord | null> {
         return this.visit(scope);
     }
@@ -23,10 +31,11 @@ export class IndexedDbHistoryStore implements HistoryStore {
     ): Promise<HistoryRecord | null> {
         if (scope.instanceId !== this.instanceId)
             throw new Error('History profile mismatch');
+        this.scoped?.assertScope(scope);
         const key = historyScopeKey(scope);
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
             const open = indexedDB.open(
-                `iptvnator-history-v1:${this.instanceId}`,
+                `iptvnator-history-v1:${this.instanceId}${this.scoped ? `:${this.scoped.namespace}` : ''}`,
                 1
             );
             open.onupgradeneeded = () =>
@@ -55,11 +64,14 @@ export class IndexedDbHistoryStore implements HistoryStore {
                 let failure: unknown;
                 read.onsuccess = () => {
                     try {
+                        if (read.result)
+                            this.scoped?.assertRecord(scope, read.result);
                         result = update
                             ? update(read.result ?? null)
                             : (read.result ?? null);
                         if (update && result) {
                             assertHistoryRecord(scope, result);
+                            this.scoped?.assertRecord(scope, result);
                             store.put(result, key);
                         }
                     } catch (error) {

@@ -8,6 +8,7 @@
 
 @use 'app-controls' as controls;
 @use 'focus-ring';
+@use 'panel-header' as panel;
 
 .sidebar {
     // Width is controlled by the resizable directive
@@ -78,13 +79,7 @@
         }
 
         .category-count {
-            flex-shrink: 0;
-            font-size: var(--app-text-xs);
-            font-weight: 500;
-            color: var(--mat-sys-on-surface-variant);
-            background: var(--mat-sys-surface-container);
-            padding: var(--app-space-0-5) var(--app-space-2);
-            border-radius: var(--app-radius-full);
+            @include panel.standard-panel-subtitle();
         }
 
         // Shown while the shell's categories rail is folded: the way back to

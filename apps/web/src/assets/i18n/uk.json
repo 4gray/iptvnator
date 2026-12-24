@@ -1432,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Спробуйте інший пошуковий запит",
         "DETAILS_DIALOG": {
             "TITLE": "Інформація про канал",
-            "DESCRIPTION": "Метадані, доступні лише для читання, витягнуті з файлу списку відтворення.",
-            "SUMMARY": "Зведення",
-            "TVG": "Метадані TVG",
             "CATCHUP": "Архів передач",
-            "HTTP": "HTTP-заголовки",
-            "NAME": "Назва",
             "CHANNEL_ID": "ID каналу",
             "STREAM_URL": "URL потоку",
-            "COPY_STREAM_URL": "Скопіювати URL потоку",
-            "GROUP": "Група",
             "RADIO": "Радіо",
-            "CATCHUP_AVAILABLE": "Архів доступний",
-            "WINDOW": "Вікно архіву",
             "PLAYBACK_SUPPORTED": "Відтворення підтримується",
             "EPG_PARAMS": "Параметри телегіду",
             "TIMESHIFT": "Зсув часу",
@@ -1455,14 +1446,14 @@
             "TVG_REC": "Запис TVG",
             "CATCHUP_TYPE": "Тип архіву",
             "CATCHUP_SOURCE": "Джерело архіву",
-            "CATCHUP_DAYS": "Днів в архіві",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Даних немає",
-            "NOT_AVAILABLE": "Недоступно",
             "DAYS_ONE": "1 день",
-            "DAYS_OTHER": "{{count}} дн."
+            "DAYS_OTHER": "{{count}} дн.",
+            "CATCHUP_NONE": "У цьому плейлисті немає",
+            "NOT_SET": "У плейлисті не задано:",
+            "COPY_VALUE": "Скопіювати: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Керування групами"
@@ -2663,7 +2654,10 @@
             "GROUP_GLOBAL": "Глобальні дії",
             "GROUP_VIEW": "Поточне подання",
             "GROUP_RECENT": "Нещодавно використані",
-            "GROUP_SETTINGS": "Налаштування"
+            "GROUP_SETTINGS": "Налаштування",
+            "GROUP_SEARCH": "Пошук вмісту",
+            "SEARCH_THIS_SOURCE": "Шукати «{{query}}» у цьому джерелі",
+            "SEARCH_ALL_SOURCES": "Шукати «{{query}}» в усіх джерелах"
         },
         "SHORTCUTS": {
             "TITLE": "Комбінації клавіш",

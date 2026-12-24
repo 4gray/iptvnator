@@ -9,6 +9,14 @@ import {
 } from '@iptvnator/shared/interfaces/activity-sync';
 import { IndexedDbSyncRecordStore } from '@iptvnator/services/sync-support';
 
+/** Optional client-owned isolation for a browser which binds its records to
+ * a library address, personal scope and independently revocable consent. */
+export interface ActivityLocalNamespace {
+    namespace: string;
+    assertAddress?(address: ActivityAddress): void;
+    assertRecord?(address: ActivityAddress, record: ActivityLocalRecord): void;
+}
+
 /** Separate opt-in DB; never upgrades, reads or migrates the source/legacy activity DBs. */
 export class IndexedDbActivityLocalStore
     extends IndexedDbSyncRecordStore<
@@ -18,13 +26,23 @@ export class IndexedDbActivityLocalStore
     >
     implements ActivityLocalStore
 {
-    constructor(instanceId: string) {
+    constructor(instanceId: string, binding?: ActivityLocalNamespace) {
         assertActivityToken(instanceId);
+        if (binding) assertActivityToken(binding.namespace);
         super(instanceId, {
-            databasePrefix: 'iptvnator-activity-v1',
+            databasePrefix: binding
+                ? 'iptvnator-activity-v1-namespaced:' + binding.namespace
+                : 'iptvnator-activity-v1',
             label: 'Activity',
-            addressKey: activityAddressKey,
-            assertRecord: assertActivityLocalRecord,
+            addressKey: (address) => {
+                binding?.assertAddress?.(address);
+                return activityAddressKey(address);
+            },
+            assertRecord: (address, record) => {
+                binding?.assertAddress?.(address);
+                assertActivityLocalRecord(address, record);
+                binding?.assertRecord?.(address, record);
+            },
         });
     }
 }

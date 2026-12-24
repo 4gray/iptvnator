@@ -44,15 +44,37 @@ export class ProfileRuntime {
             this.repository.update(change, owner);
         const playback: PlayerSaveScope = {
             owns,
-            save: (progress: Progress) => {
-                const save = () =>
-                    update((data) =>
-                        data.sources.some(
-                            (source) => source.id === progress.item.sourceId
-                        )
-                            ? recordProgress(data, progress)
-                            : data
+            save: (progress: Progress, afterLocal) => {
+                const save = async () => {
+                    let accepted = false;
+                    await this.repository.update(
+                        (data) => {
+                            if (
+                                !data.sources.some(
+                                    (source) =>
+                                        source.id === progress.item.sourceId
+                                )
+                            )
+                                return data;
+                            const next = recordProgress(data, progress);
+                            accepted = next !== data;
+                            return next;
+                        },
+                        owner,
+                        progress
                     );
+                    // The actual local revision must commit before the same
+                    // checkpoint enters its view-owned durable outbox.
+                    const saved =
+                        this.repository.data.positions[progress.item.id];
+                    if (
+                        accepted &&
+                        owns() &&
+                        saved?.updated === progress.updated &&
+                        (saved.revision ?? 0) === (progress.revision ?? 0)
+                    )
+                        await afterLocal?.();
+                };
                 if (!owns()) return save();
                 const previous = this.checkpoints.get(progress.item.id);
                 // A delayed manual retry of an older position must not erase a

@@ -38,8 +38,14 @@ export function useCatalogSync(
     // A press while a list downloads joins that download and shows it once it lands.
     const busy = pending.client === client && pending.kinds.includes(kind);
     return {
-        updated: lastUpdatedLabel(sync.savedAt),
-        status: syncStatusLabel(sync),
+        updated:
+            client.serverBrowsing && !sync.savedAt
+                ? 'Server catalogue'
+                : lastUpdatedLabel(sync.savedAt),
+        status:
+            client.serverBrowsing && sync.state === 'current'
+                ? 'Browse on server'
+                : syncStatusLabel(sync),
         failed: sync.state === 'failed',
         busy,
         update: () => {

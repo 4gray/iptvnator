@@ -1432,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "جرّب مصطلح بحث مختلف",
         "DETAILS_DIALOG": {
             "TITLE": "تفاصيل القناة",
-            "DESCRIPTION": "بيانات وصفية للقراءة فقط مستخرجة من ملف قائمة التشغيل.",
-            "SUMMARY": "ملخص",
-            "TVG": "بيانات TVG",
             "CATCHUP": "اللحاق بالبث",
-            "HTTP": "ترويسات HTTP",
-            "NAME": "الاسم",
             "CHANNEL_ID": "معرّف القناة",
             "STREAM_URL": "رابط البث",
-            "COPY_STREAM_URL": "نسخ رابط البث",
-            "GROUP": "المجموعة",
             "RADIO": "راديو",
-            "CATCHUP_AVAILABLE": "اللحاق بالبث متاح",
-            "WINDOW": "نافذة الأرشيف",
             "PLAYBACK_SUPPORTED": "التشغيل مدعوم",
             "EPG_PARAMS": "معاملات EPG",
             "TIMESHIFT": "الإزاحة الزمنية",
@@ -1455,14 +1446,14 @@
             "TVG_REC": "تسجيل TVG",
             "CATCHUP_TYPE": "نوع اللحاق بالبث",
             "CATCHUP_SOURCE": "مصدر اللحاق بالبث",
-            "CATCHUP_DAYS": "أيام اللحاق بالبث",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "غير متوفر",
-            "NOT_AVAILABLE": "غير متاح",
             "DAYS_ONE": "يوم واحد",
-            "DAYS_OTHER": "{{count}} يوم"
+            "DAYS_OTHER": "{{count}} يوم",
+            "CATCHUP_NONE": "غير متوفر في هذه القائمة",
+            "NOT_SET": "غير محدد في القائمة:",
+            "COPY_VALUE": "نسخ: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "إدارة المجموعات"
@@ -2663,7 +2654,10 @@
             "GROUP_GLOBAL": "الإجراءات العامة",
             "GROUP_VIEW": "العرض الحالي",
             "GROUP_RECENT": "المستخدمة مؤخرًا",
-            "GROUP_SETTINGS": "الإعدادات"
+            "GROUP_SETTINGS": "الإعدادات",
+            "GROUP_SEARCH": "البحث في المحتوى",
+            "SEARCH_THIS_SOURCE": "ابحث عن «{{query}}» في هذا المصدر",
+            "SEARCH_ALL_SOURCES": "ابحث عن «{{query}}» في كل المصادر"
         },
         "SHORTCUTS": {
             "TITLE": "اختصارات لوحة المفاتيح",

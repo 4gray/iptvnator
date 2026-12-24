@@ -1432,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Próbálkozzon másik keresési kifejezéssel",
         "DETAILS_DIALOG": {
             "TITLE": "Csatorna részletei",
-            "DESCRIPTION": "A lejátszási lista fájljából beolvasott, nem szerkeszthető metaadatok.",
-            "SUMMARY": "Összefoglalás",
-            "TVG": "TVG-metaadatok",
             "CATCHUP": "Visszanézés",
-            "HTTP": "HTTP-fejlécek",
-            "NAME": "Név",
             "CHANNEL_ID": "Csatornaazonosító",
             "STREAM_URL": "Adatfolyam URL-címe",
-            "COPY_STREAM_URL": "Adatfolyam URL-címének másolása",
-            "GROUP": "Csoport",
             "RADIO": "Rádió",
-            "CATCHUP_AVAILABLE": "Visszanézés elérhető",
-            "WINDOW": "Visszanézhető időszak",
             "PLAYBACK_SUPPORTED": "A lejátszás támogatott",
             "EPG_PARAMS": "EPG-paraméterek",
             "TIMESHIFT": "Időeltolás",
@@ -1455,14 +1446,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Visszanézés típusa",
             "CATCHUP_SOURCE": "Visszanézés forrása",
-            "CATCHUP_DAYS": "Visszanézhető napok száma",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Nincs megadva",
-            "NOT_AVAILABLE": "Nem érhető el",
             "DAYS_ONE": "1 nap",
-            "DAYS_OTHER": "{{count}} nap"
+            "DAYS_OTHER": "{{count}} nap",
+            "CATCHUP_NONE": "Ez a lejátszási lista nem kínálja",
+            "NOT_SET": "Nincs megadva a lejátszási listában:",
+            "COPY_VALUE": "Másolás: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Csoportok kezelése"
@@ -2663,7 +2654,10 @@
             "GROUP_GLOBAL": "Globális műveletek",
             "GROUP_VIEW": "Aktuális nézet",
             "GROUP_RECENT": "Legutóbb használt",
-            "GROUP_SETTINGS": "Beállítások"
+            "GROUP_SETTINGS": "Beállítások",
+            "GROUP_SEARCH": "Tartalom keresése",
+            "SEARCH_THIS_SOURCE": "„{{query}}” keresése ebben a forrásban",
+            "SEARCH_ALL_SOURCES": "„{{query}}” keresése az összes forrásban"
         },
         "SHORTCUTS": {
             "TITLE": "Billentyűparancsok",
