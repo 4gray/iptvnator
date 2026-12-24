@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Globális műveletek",
             "GROUP_VIEW": "Aktuális nézet",
             "GROUP_RECENT": "Legutóbb használt",
-            "GROUP_SETTINGS": "Beállítások"
+            "GROUP_SETTINGS": "Beállítások",
+            "GROUP_SEARCH": "Tartalom keresése",
+            "SEARCH_THIS_SOURCE": "„{{query}}” keresése ebben a forrásban",
+            "SEARCH_ALL_SOURCES": "„{{query}}” keresése az összes forrásban"
         },
         "SHORTCUTS": {
             "TITLE": "Billentyűparancsok",

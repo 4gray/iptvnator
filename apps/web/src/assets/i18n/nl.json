@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Algemene acties",
             "GROUP_VIEW": "Huidige weergave",
             "GROUP_RECENT": "Recent gebruikt",
-            "GROUP_SETTINGS": "Instellingen"
+            "GROUP_SETTINGS": "Instellingen",
+            "GROUP_SEARCH": "Inhoud zoeken",
+            "SEARCH_THIS_SOURCE": "Zoek “{{query}}” in deze bron",
+            "SEARCH_ALL_SOURCES": "Zoek “{{query}}” in alle bronnen"
         },
         "SHORTCUTS": {
             "TITLE": "Sneltoetsen",

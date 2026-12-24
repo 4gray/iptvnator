@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Καθολικές ενέργειες",
             "GROUP_VIEW": "Τρέχουσα προβολή",
             "GROUP_RECENT": "Πρόσφατα χρησιμοποιημένες",
-            "GROUP_SETTINGS": "Ρυθμίσεις"
+            "GROUP_SETTINGS": "Ρυθμίσεις",
+            "GROUP_SEARCH": "Αναζήτηση περιεχομένου",
+            "SEARCH_THIS_SOURCE": "Αναζήτηση «{{query}}» σε αυτή την πηγή",
+            "SEARCH_ALL_SOURCES": "Αναζήτηση «{{query}}» σε όλες τις πηγές"
         },
         "SHORTCUTS": {
             "TITLE": "Συντομεύσεις πληκτρολογίου",

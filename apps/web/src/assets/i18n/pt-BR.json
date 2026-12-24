@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Ações globais",
             "GROUP_VIEW": "Visualização atual",
             "GROUP_RECENT": "Usados recentemente",
-            "GROUP_SETTINGS": "Configurações"
+            "GROUP_SETTINGS": "Configurações",
+            "GROUP_SEARCH": "Buscar conteúdo",
+            "SEARCH_THIS_SOURCE": "Buscar “{{query}}” nesta fonte",
+            "SEARCH_ALL_SOURCES": "Buscar “{{query}}” em todas as fontes"
         },
         "SHORTCUTS": {
             "TITLE": "Atalhos de teclado",

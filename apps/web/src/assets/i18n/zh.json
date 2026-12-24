@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "全局操作",
             "GROUP_VIEW": "当前视图",
             "GROUP_RECENT": "最近使用",
-            "GROUP_SETTINGS": "设置"
+            "GROUP_SETTINGS": "设置",
+            "GROUP_SEARCH": "搜索内容",
+            "SEARCH_THIS_SOURCE": "在此来源中搜索“{{query}}”",
+            "SEARCH_ALL_SOURCES": "在所有来源中搜索“{{query}}”"
         },
         "SHORTCUTS": {
             "TITLE": "键盘快捷键",

@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "グローバルアクション",
             "GROUP_VIEW": "現在のビュー",
             "GROUP_RECENT": "最近使用",
-            "GROUP_SETTINGS": "設定"
+            "GROUP_SETTINGS": "設定",
+            "GROUP_SEARCH": "コンテンツを検索",
+            "SEARCH_THIS_SOURCE": "このソースで「{{query}}」を検索",
+            "SEARCH_ALL_SOURCES": "すべてのソースで「{{query}}」を検索"
         },
         "SHORTCUTS": {
             "TITLE": "キーボードショートカット",

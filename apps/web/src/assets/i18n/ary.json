@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "إجراءات عامة",
             "GROUP_VIEW": "العرض الحالي",
             "GROUP_RECENT": "مستعملة مؤخراً",
-            "GROUP_SETTINGS": "الإعدادات"
+            "GROUP_SETTINGS": "الإعدادات",
+            "GROUP_SEARCH": "قلّب فالمحتوى",
+            "SEARCH_THIS_SOURCE": "قلّب على «{{query}}» فهاد المصدر",
+            "SEARCH_ALL_SOURCES": "قلّب على «{{query}}» فكاع المصادر"
         },
         "SHORTCUTS": {
             "TITLE": "اختصارات الكلافيي",

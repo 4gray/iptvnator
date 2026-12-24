@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "الإجراءات العامة",
             "GROUP_VIEW": "العرض الحالي",
             "GROUP_RECENT": "المستخدمة مؤخرًا",
-            "GROUP_SETTINGS": "الإعدادات"
+            "GROUP_SETTINGS": "الإعدادات",
+            "GROUP_SEARCH": "البحث في المحتوى",
+            "SEARCH_THIS_SOURCE": "ابحث عن «{{query}}» في هذا المصدر",
+            "SEARCH_ALL_SOURCES": "ابحث عن «{{query}}» في كل المصادر"
         },
         "SHORTCUTS": {
             "TITLE": "اختصارات لوحة المفاتيح",

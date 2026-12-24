@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Actions globales",
             "GROUP_VIEW": "Vue actuelle",
             "GROUP_RECENT": "Récemment utilisées",
-            "GROUP_SETTINGS": "Paramètres"
+            "GROUP_SETTINGS": "Paramètres",
+            "GROUP_SEARCH": "Rechercher du contenu",
+            "SEARCH_THIS_SOURCE": "Rechercher « {{query}} » dans cette source",
+            "SEARCH_ALL_SOURCES": "Rechercher « {{query}} » dans toutes les sources"
         },
         "SHORTCUTS": {
             "TITLE": "Raccourcis clavier",

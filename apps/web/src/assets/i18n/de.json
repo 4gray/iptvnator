@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Globale Aktionen",
             "GROUP_VIEW": "Aktuelle Ansicht",
             "GROUP_RECENT": "Kürzlich verwendet",
-            "GROUP_SETTINGS": "Einstellungen"
+            "GROUP_SETTINGS": "Einstellungen",
+            "GROUP_SEARCH": "Inhalte suchen",
+            "SEARCH_THIS_SOURCE": "„{{query}}“ in dieser Quelle suchen",
+            "SEARCH_ALL_SOURCES": "„{{query}}“ in allen Quellen suchen"
         },
         "SHORTCUTS": {
             "TITLE": "Tastenkürzel",

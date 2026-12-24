@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Acciones globales",
             "GROUP_VIEW": "Vista actual",
             "GROUP_RECENT": "Usados recientemente",
-            "GROUP_SETTINGS": "Ajustes"
+            "GROUP_SETTINGS": "Ajustes",
+            "GROUP_SEARCH": "Buscar contenido",
+            "SEARCH_THIS_SOURCE": "Buscar «{{query}}» en esta fuente",
+            "SEARCH_ALL_SOURCES": "Buscar «{{query}}» en todas las fuentes"
         },
         "SHORTCUTS": {
             "TITLE": "Atajos de teclado",

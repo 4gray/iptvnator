@@ -2659,7 +2659,10 @@
             "GROUP_GLOBAL": "Genel işlemler",
             "GROUP_VIEW": "Geçerli görünüm",
             "GROUP_RECENT": "Son kullanılanlar",
-            "GROUP_SETTINGS": "Ayarlar"
+            "GROUP_SETTINGS": "Ayarlar",
+            "GROUP_SEARCH": "İçerik ara",
+            "SEARCH_THIS_SOURCE": "Bu kaynakta “{{query}}” ara",
+            "SEARCH_ALL_SOURCES": "Tüm kaynaklarda “{{query}}” ara"
         },
         "SHORTCUTS": {
             "TITLE": "Klavye kısayolları",
