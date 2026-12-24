@@ -12,10 +12,7 @@ import {
     SourceActivityService,
 } from '@iptvnator/services';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import {
-    XtreamCatalogEmptiedError,
-    XtreamSelectedCatalogRefreshService,
-} from '@iptvnator/services/xtream-catalog-refresh';
+import { XtreamSelectedCatalogRefreshService } from '@iptvnator/services/xtream-catalog-refresh';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     XtreamRefreshFlowService,
@@ -70,6 +67,7 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
             ),
             updateXtreamPlaylistDetails: jest.fn().mockResolvedValue(true),
             deleteXtreamPlaylistContent: jest.fn(),
+            hasXtreamContent: jest.fn().mockResolvedValue(true),
             createOperationId: jest.fn((prefix: string) => `${prefix}-op`),
         };
         router = {
@@ -118,7 +116,7 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
                 },
                 {
                     provide: XtreamSelectedCatalogRefreshService,
-                    useValue: { progress, refreshSaved },
+                    useValue: { progress, refresh: refreshSaved },
                 },
             ],
         });
@@ -148,7 +146,9 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
     });
 
     it('says so when the source answers with an empty catalog', async () => {
-        refreshSaved.mockRejectedValue(new XtreamCatalogEmptiedError('live'));
+        const emptied = new Error('empty');
+        emptied.name = 'XtreamCatalogEmptiedError';
+        refreshSaved.mockRejectedValue(emptied);
 
         await run();
 
@@ -159,20 +159,16 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
     });
 
     it('replaces the catalog and opens the source the refresh was started for', async () => {
-        let heldByFlow: boolean | undefined;
-        refreshSaved.mockImplementation(async () => {
-            heldByFlow = activity.isBusy(playlist._id);
-        });
-
         await run();
 
-        expect(refreshSaved).toHaveBeenCalledWith(playlist, [
-            'movie',
-            'live',
-            'series',
-        ]);
-        // The replacing service takes its own hold and refuses a busy source.
-        expect(heldByFlow).toBe(false);
+        // The flow keeps its hold and tells the replacing service about it.
+        expect(refreshSaved).toHaveBeenCalledWith(
+            playlist,
+            ['movie', 'live', 'series'],
+            undefined,
+            { isSaved: expect.any(Function) },
+            1
+        );
         expect(database['deleteXtreamPlaylistContent']).not.toHaveBeenCalled();
         expect(database['updateXtreamPlaylistDetails']).toHaveBeenCalledWith({
             id: playlist._id,
@@ -186,6 +182,32 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
             'vod',
         ]);
         expect(toasts()).toEqual(['HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS']);
+    });
+
+    it('counts the hold of an entry point that keeps one of its own', async () => {
+        let release = () => undefined as void;
+        reporter.begin = () => {
+            release = activity.begin([playlist._id]);
+        };
+        reporter.end = () => release();
+
+        await run();
+
+        expect(refreshSaved.mock.calls[0][4]).toBe(2);
+        expect(activity.isBusy(playlist._id)).toBe(false);
+    });
+
+    it('returns to the section when the address names a replaced category', async () => {
+        router.url = `/workspace/xtreams/${playlist._id}/live/42?q=news`;
+
+        await run();
+
+        expect(router.navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'xtreams',
+            playlist._id,
+            'live',
+        ]);
     });
 
     it('does not pull the user back after they moved on', async () => {

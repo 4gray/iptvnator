@@ -9,10 +9,8 @@ import {
     XtreamPendingRestoreService,
     XtreamPendingRestoreSnapshot,
 } from './xtream-pending-restore.service';
-import {
-    XtreamCatalogEmptiedError,
-    XtreamSelectedCatalogRefreshService,
-} from './xtream-selected-catalog-refresh.service';
+import { XtreamCatalogEmptiedError } from './xtream-catalog-fetch.service';
+import { XtreamSelectedCatalogRefreshService } from './xtream-selected-catalog-refresh.service';
 import {
     XtreamCatalogCommitService,
     XtreamCatalogConnectionChangedError,
@@ -1047,12 +1045,16 @@ describe('edit-time Xtream catalog refresh', () => {
         expect(service.progress()).toBeNull();
     });
 
+    const ownCopy = {
+        isSaved: (type: string) => db.hasXtreamContent('p', type),
+    };
+
     it('keeps a saved catalog the source now answers empty for', async () => {
         db.hasXtreamContent.mockImplementation(
             async (_id, type) => type === 'live'
         );
         await expect(
-            service.refreshSaved(playlist, ['movie', 'live'])
+            service.refresh(playlist, ['movie', 'live'], undefined, ownCopy)
         ).rejects.toThrow(XtreamCatalogEmptiedError);
         expect(db.deleteXtreamPlaylistContent).not.toHaveBeenCalled();
         expect(pending['set']).not.toHaveBeenCalled();
@@ -1067,7 +1069,7 @@ describe('edit-time Xtream catalog refresh', () => {
                 ? []
                 : [{ stream_id: 1, series_id: 1, name: 'Sample' }],
         }));
-        await service.refreshSaved(playlist, ['movie', 'live']);
+        await service.refresh(playlist, ['movie', 'live'], undefined, ownCopy);
         expect(data.sendIpcEvent).toHaveBeenCalledTimes(4);
         expect(data.sendIpcEvent.mock.invocationCallOrder.at(-1)).toBeLessThan(
             db.deleteXtreamPlaylistContent.mock.invocationCallOrder[0]
@@ -1077,9 +1079,22 @@ describe('edit-time Xtream catalog refresh', () => {
         });
     });
 
+    it('refuses a source held by someone other than the caller', async () => {
+        const activity = TestBed.inject(SourceActivityService);
+        const isBusy = jest
+            .spyOn(activity, 'isBusy')
+            .mockImplementation((_id, ownHolds = 0) => ownHolds < 2);
+        await expect(
+            service.refresh(playlist, ['movie'], undefined, ownCopy, 1)
+        ).rejects.toThrow('Finish or retry');
+        await service.refresh(playlist, ['movie'], undefined, ownCopy, 2);
+        expect(isBusy).toHaveBeenLastCalledWith('p', 2);
+        expect(db.deleteXtreamPlaylistContent).toHaveBeenCalledTimes(1);
+    });
+
     it('accepts an empty answer for a type that has no saved catalog', async () => {
         db.hasXtreamContent.mockResolvedValue(false);
-        await service.refreshSaved(playlist, ['movie']);
+        await service.refresh(playlist, ['movie'], undefined, ownCopy);
         expect(db.deleteXtreamPlaylistContent).toHaveBeenCalled();
     });
 

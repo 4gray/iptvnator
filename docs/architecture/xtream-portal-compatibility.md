@@ -63,7 +63,7 @@ public write path.
 Manual refresh belongs to `XtreamRefreshFlowService`; the data-source
 contract has no separate clear-and-snapshot entry point. Refresh source
 downloads first: the flow hands the source to
-`XtreamSelectedCatalogRefreshService.refreshSaved`, which fetches categories
+`XtreamSelectedCatalogRefreshService.refresh`, which fetches categories
 and content of every selected type and only then replaces the saved rows, so a
 source that does not answer keeps its catalog. A type that answers with an
 empty list while rows are saved fails the whole refresh

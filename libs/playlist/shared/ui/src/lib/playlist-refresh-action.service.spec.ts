@@ -86,7 +86,7 @@ function createPlaylistMeta(
 describe('PlaylistRefreshActionService', () => {
     const inPlaceRefresh = {
         progress: signal<unknown>(null),
-        refreshSaved: jest.fn(),
+        refresh: jest.fn(),
     };
     let service: PlaylistRefreshActionService;
     let databaseService: {
@@ -142,7 +142,7 @@ describe('PlaylistRefreshActionService', () => {
         // in-place case removes the switch again.
         localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off');
         inPlaceRefresh.progress.set(null);
-        inPlaceRefresh.refreshSaved.mockReset();
+        inPlaceRefresh.refresh.mockReset();
 
         databaseService = {
             readAppState: jest.fn().mockResolvedValue({ value: null }),
@@ -832,7 +832,7 @@ describe('PlaylistRefreshActionService', () => {
         const item = createPlaylistMeta({ _id: 'playlist-in-place' });
         const download = createDeferred<void>();
         const started = createDeferred<void>();
-        inPlaceRefresh.refreshSaved.mockImplementation(() => {
+        inPlaceRefresh.refresh.mockImplementation(() => {
             started.resolve();
             return download.promise;
         });

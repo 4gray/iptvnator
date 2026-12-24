@@ -278,8 +278,7 @@ export class XtreamRefreshFlowService {
     private async refreshInPlace(
         item: PlaylistMeta,
         run: XtreamRefreshRun,
-        reporter: XtreamRefreshProgressReporter,
-        handOver: () => void
+        reporter: XtreamRefreshProgressReporter
     ): Promise<boolean> {
         const { refreshXtreamCatalogInPlace } =
             await import('./xtream-refresh-in-place');
@@ -291,7 +290,7 @@ export class XtreamRefreshFlowService {
                 store: this.store,
                 hasPendingRestore: () => this.hasPendingRestore(item._id),
                 report: (event) => reporter.report(run, event),
-                handOver,
+                ownHolds: () => this.activity.holds(item._id),
                 onError: (error) =>
                     logger.error('Error refreshing Xtream playlist:', error),
             },
@@ -335,7 +334,7 @@ export class XtreamRefreshFlowService {
         const run: XtreamRefreshRun = { playlistId: item._id, operationId };
         reporter.begin(run);
         this.setRunning(item._id, true);
-        let release = this.activity.begin([item._id]);
+        const release = this.activity.begin([item._id]);
 
         try {
             // Before anything destructive: this deletes the cached catalog and
@@ -358,10 +357,7 @@ export class XtreamRefreshFlowService {
                 !this.pendingRestoreService.getOrThrow(item._id)
             ) {
                 await reporter.waitForVisibleProgress?.();
-                return await this.refreshInPlace(item, run, reporter, () => {
-                    release();
-                    release = () => undefined;
-                });
+                return await this.refreshInPlace(item, run, reporter);
             }
             if (reimport) {
                 // Show immediate feedback — deletion can take several seconds

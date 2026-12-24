@@ -31,9 +31,8 @@ import {
 import {
     XtreamCatalogFetchService,
     type FetchedXtreamCatalog,
+    type XtreamSavedCatalogRefresh,
 } from './xtream-catalog-fetch.service';
-
-export { XtreamCatalogEmptiedError } from './xtream-catalog-fetch.service';
 
 const CACHE_CLEANUP_FAILED = 'Could not clear incomplete catalog cache.';
 const INVALIDATION_STARTED = 'Catalog invalidation may have started.';
@@ -73,28 +72,26 @@ export class XtreamSelectedCatalogRefreshService {
         signal<XtreamSelectedCatalogProgress | null>(null);
     readonly progress = this.progressState.asReadonly();
 
+    /**
+     * Fetches every type before anything saved is replaced. With `saved`, a
+     * type the source now returns empty although a copy is saved fails the
+     * whole refresh; the number after it is the activity holds the caller
+     * keeps on the source.
+     */
     async refresh(
         playlist: PlaylistMeta,
         types: XtreamContentType[],
-        beforeReplace?: () => Promise<PlaylistMeta | void>
+        beforeReplace?: () => Promise<PlaylistMeta | void>,
+        ...saved: [XtreamSavedCatalogRefresh?, number?]
     ): Promise<void> {
-        if (types.length) await this.replace(playlist, types, beforeReplace);
-    }
-
-    /**
-     * Replaces saved catalogs with a new download. Nothing saved is touched
-     * unless every type was fetched, and a type the source now returns empty
-     * although a saved copy exists fails the whole refresh: panels answer an
-     * expired or blocked account with an empty list.
-     */
-    async refreshSaved(
-        playlist: PlaylistMeta,
-        types: XtreamContentType[]
-    ): Promise<void> {
-        const isSaved = (type: XtreamContentType) =>
-            this.db.hasXtreamContent(playlist._id, type);
         if (types.length)
-            await this.replace(playlist, types, undefined, undefined, isSaved);
+            await this.replace(
+                playlist,
+                types,
+                beforeReplace,
+                void 0,
+                ...saved
+            );
     }
 
     refreshLiveOnStartup(
@@ -116,13 +113,13 @@ export class XtreamSelectedCatalogRefreshService {
             catalog: FetchedXtreamCatalog;
             readRetainedCategoryIds?: () => Promise<[number, number][]>;
         },
-        isSaved?: (type: XtreamContentType) => Promise<boolean>
+        ...[own, ownHolds]: [XtreamSavedCatalogRefresh?, number?]
     ): Promise<XtreamStartupRefreshResult> {
         const pendingRestore = this.pending.getOrThrow(playlist._id);
         if (startup && pendingRestore) return false;
         if (
             this.progressState() ||
-            this.activity.isBusy(playlist._id) ||
+            this.activity.isBusy(playlist._id, ownHolds) ||
             pendingRestore
         ) {
             throw new Error(
@@ -167,7 +164,7 @@ export class XtreamSelectedCatalogRefreshService {
             // Fetch before deleting any cache. A provider failure leaves the saved catalog intact.
             const catalogs = startup
                 ? [startup.catalog]
-                : await this.fetcher.all(playlist, types, publish, isSaved);
+                : await this.fetcher.all(playlist, types, publish, own);
             publish(null, 'preparing');
             // Park user state BEFORE deletion so storage failure cannot erase history.
             const prepared = await captureCatalogCacheRecoveryState(

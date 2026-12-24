@@ -20,7 +20,16 @@ export interface FetchedXtreamCatalog {
     content: Record<string, unknown>[];
 }
 
-/** A saved catalog exists, and the source now returns none for that type. */
+/** A refresh of catalogs that are already saved. */
+export interface XtreamSavedCatalogRefresh {
+    isSaved(type: XtreamContentType): Promise<boolean>;
+}
+
+/**
+ * A saved catalog exists, and the source now returns none for that type.
+ * Callers outside this library tell it by `name`: the class is not part of a
+ * public entry point.
+ */
 export class XtreamCatalogEmptiedError extends Error {
     constructor(readonly type: XtreamContentType) {
         super('The source returned an empty catalog.');
@@ -44,7 +53,7 @@ export class XtreamCatalogFetchService {
     }
 
     /**
-     * Fetches every type before the caller replaces anything. `isSaved`
+     * Fetches every type before the caller replaces anything. `saved`
      * turns an empty answer for a saved type into a failure: panels answer
      * an expired or blocked account with an empty list.
      */
@@ -55,7 +64,7 @@ export class XtreamCatalogFetchService {
             type: XtreamContentType,
             phase: 'loading-categories' | 'loading-content'
         ) => void,
-        isSaved?: (type: XtreamContentType) => Promise<boolean>
+        saved?: XtreamSavedCatalogRefresh
     ): Promise<FetchedXtreamCatalog[]> {
         const catalogs: FetchedXtreamCatalog[] = [];
         for (const type of types) {
@@ -63,7 +72,7 @@ export class XtreamCatalogFetchService {
             const categories = await this.categories(playlist, type);
             publish(type, 'loading-content');
             const content = await this.content(playlist, type);
-            if (!content.length && (await isSaved?.(type)))
+            if (!content.length && (await saved?.isSaved(type)))
                 throw new XtreamCatalogEmptiedError(type);
             catalogs.push({ type, categories, content });
         }
