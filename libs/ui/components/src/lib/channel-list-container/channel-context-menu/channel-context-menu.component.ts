@@ -46,6 +46,8 @@ export class ChannelContextMenuComponent {
     );
     /** Lists that show what a source offers; collections keep their rows. */
     readonly showHide = input(false);
+    /** Collections offer the way back for a channel its source hides. */
+    readonly showUnhide = input(false);
     readonly showRemoveFromHistory = input(false);
 
     readonly mapEpg = output<void>();
@@ -54,6 +56,7 @@ export class ChannelContextMenuComponent {
     readonly openInPlaylist = output<void>();
     readonly favoriteFolderRequested = output<FavoriteFolderMenuAction>();
     readonly hide = output<void>();
+    readonly unhide = output<void>();
     readonly removeFromHistory = output<void>();
 
     protected readonly position = signal({ x: '0px', y: '0px' });
@@ -64,7 +67,8 @@ export class ChannelContextMenuComponent {
             this.showCopyStreamUrl() ||
             this.openInPlaylistName() !== null ||
             this.favoriteFolderAction() !== null ||
-            this.showHide()
+            this.showHide() ||
+            this.showUnhide()
     );
 
     private readonly trigger = viewChild.required(MatMenuTrigger);

@@ -205,4 +205,18 @@ describe('ChannelContextMenuComponent', () => {
         rows()[0].click();
         expect(hide).toHaveBeenCalledTimes(1);
     });
+
+    it('offers the way back for a channel its source hides', async () => {
+        const menu = render({ showUnhide: true });
+        const unhide = vi.fn();
+        menu.unhide.subscribe(unhide);
+
+        await openAt(10, 20);
+
+        expect(rowTexts()).toEqual([
+            'visibility CHANNEL_VISIBILITY.SHOW_CHANNEL',
+        ]);
+        rows()[0].click();
+        expect(unhide).toHaveBeenCalledTimes(1);
+    });
 });

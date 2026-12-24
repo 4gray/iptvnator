@@ -26,6 +26,7 @@ import {
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
 import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
+import { injectM3uChannelHiding } from '../m3u-channel-hiding';
 import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
@@ -91,6 +92,10 @@ export class RecentViewComponent {
     readonly channelSelected = output<Channel>();
     readonly channelPlaybackRequested = output<Channel>();
     readonly removeRecent = output<string>();
+
+    /** The saved source these channels belong to; null for an opened file. */
+    readonly playlistId = input<string | null>(null);
+    readonly hiding = injectM3uChannelHiding();
 
     readonly contextMenuChannel = signal<Channel | null>(null);
 

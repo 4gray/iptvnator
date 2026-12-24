@@ -75,6 +75,17 @@
             <span>{{ 'CHANNEL_VISIBILITY.HIDE_CHANNEL' | translate }}</span>
         </button>
     }
+    @if (showUnhide()) {
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="channel-unhide"
+            (click)="unhide.emit()"
+        >
+            <mat-icon>visibility</mat-icon>
+            <span>{{ 'CHANNEL_VISIBILITY.SHOW_CHANNEL' | translate }}</span>
+        </button>
+    }
     @if (showRemoveFromHistory()) {
         @if (hasLeadingRows()) {
             <mat-divider />

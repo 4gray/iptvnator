@@ -5,6 +5,7 @@ import { NotificationService } from '@iptvnator/services/notifications';
 import {
     setChannelsHidden,
     type ChannelIdentity,
+    type ChannelVisibilityEntry,
     type ChannelVisibilityState,
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
@@ -60,28 +61,47 @@ export class ChannelVisibilityService {
     }
 
     /** The "Hide channel" action of a channel row, with Undo. */
-    async hideChannel(
+    hideChannel(playlistId: string, channel: ChannelIdentity): Promise<void> {
+        return this.setChannelHidden(playlistId, channel, true);
+    }
+
+    /**
+     * Hides a channel or shows it again, with Undo in the toast. Undo puts
+     * back the decision the channel had, or none: a channel only a rule hid
+     * is left to that rule again.
+     */
+    async setChannelHidden(
         playlistId: string,
-        channel: ChannelIdentity
+        channel: ChannelIdentity,
+        hidden: boolean
     ): Promise<void> {
-        const setHidden = (hidden: boolean) =>
-            this.update(playlistId, (state) =>
-                setChannelsHidden(state, [channel], hidden, Date.now())
-            );
+        let previous: ChannelVisibilityEntry | undefined;
         try {
-            await setHidden(true);
+            await this.update(playlistId, (state) => {
+                previous = state.entries[channel.key];
+                return setChannelsHidden(state, [channel], hidden, Date.now());
+            });
         } catch {
             this.notifications.error('CHANNEL_VISIBILITY.SAVE_FAILED');
             return;
         }
+        const undo = () =>
+            this.update(playlistId, (state) => {
+                const entries = { ...state.entries };
+                if (previous) entries[channel.key] = previous;
+                else delete entries[channel.key];
+                return { ...state, entries };
+            });
         this.notifications.info(
-            'CHANNEL_VISIBILITY.CHANNEL_HIDDEN',
+            hidden
+                ? 'CHANNEL_VISIBILITY.CHANNEL_HIDDEN'
+                : 'CHANNEL_VISIBILITY.CHANNEL_SHOWN',
             { name: channel.name },
             {
                 action: {
                     labelKey: 'PORTALS.MULTI_SOURCE.UNDO',
                     run: () =>
-                        void setHidden(false).catch(() =>
+                        void undo().catch(() =>
                             this.notifications.error(
                                 'CHANNEL_VISIBILITY.SAVE_FAILED'
                             )

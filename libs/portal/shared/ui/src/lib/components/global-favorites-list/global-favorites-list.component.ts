@@ -28,6 +28,7 @@ import {
     ChannelDetailsDialogComponent,
     ChannelListItemComponent,
     ChannelStreamUrlCopier,
+    injectM3uChannelHiding,
 } from '@iptvnator/ui/components';
 import {
     EpgPreferencesService,
@@ -84,6 +85,8 @@ export class GlobalFavoritesListComponent {
     protected readonly appIcons = APP_ICONS;
     private readonly dialog = inject(MatDialog);
     private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
+    /** M3U rows only: the other source types are not marked here yet. */
+    readonly hiding = injectM3uChannelHiding();
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     get supportsEpgMapping(): boolean {
         return (
@@ -405,9 +408,7 @@ export class GlobalFavoritesListComponent {
 
     removeContextMenuChannel(): void {
         const channel = this.contextMenuChannel();
-        if (!channel) {
-            return;
-        }
+        if (!channel) return;
 
         this.channelContextMenu().close();
         this.removeRequested.emit(channel);

@@ -98,6 +98,7 @@
             [logo]="ch.logo"
             [name]="ch.name"
             [disabled]="isUnavailable(ch)"
+            [hidden]="hiding.isHidden(ch.playlistId, ch.m3uChannel)"
             [statusLabel]="
                 isUnavailable(ch)
                     ? ((ch.catalogStatus === 'missing'
@@ -138,6 +139,11 @@
     }
 </div>
 
+@let contextMenuHidden =
+    hiding.isHidden(
+        contextMenuChannel()?.playlistId,
+        contextMenuChannel()?.m3uChannel
+    );
 <!-- A favorite whose catalog entry is missing keeps only the actions that
      need no catalog: open in its playlist is gated by canOpenInPlaylist. -->
 <app-channel-context-menu
@@ -151,6 +157,12 @@
     [openInPlaylistName]="
         contextMenuCanOpenInPlaylist() ? contextMenuPlaylistName() : null
     "
+    [showHide]="
+        !!contextMenuChannel()?.m3uChannel &&
+        !contextMenuUnavailable() &&
+        !contextMenuHidden
+    "
+    [showUnhide]="contextMenuHidden"
     [showRemoveFromHistory]="mode() === 'recent'"
     [favoriteFolderAction]="
         contextMenuChannel() && folderView()?.canFile(contextMenuChannel()!)
@@ -161,6 +173,18 @@
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
     (copyStreamUrl)="copyStreamUrl()"
+    (hide)="
+        hiding.toggle(
+            contextMenuChannel()?.playlistId,
+            contextMenuChannel()?.m3uChannel
+        )
+    "
+    (unhide)="
+        hiding.toggle(
+            contextMenuChannel()?.playlistId,
+            contextMenuChannel()?.m3uChannel
+        )
+    "
     (openInPlaylist)="openContextMenuChannelInPlaylist()"
     (removeFromHistory)="removeContextMenuChannel()"
 />

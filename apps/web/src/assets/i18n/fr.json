@@ -3446,6 +3446,8 @@
         "EDIT_CHANNELS": "Modifier les chaînes",
         "EDIT_CHANNELS_DESCRIPTION": "Choisir les chaînes en direct affichées par cette source",
         "HIDE_CHANNEL": "Masquer la chaîne",
+        "SHOW_CHANNEL": "Afficher la chaîne",
+        "HIDDEN_IN_SOURCE": "Masquée dans la liste des chaînes",
         "HIDE": "Masquer",
         "SHOW": "Afficher",
         "VISIBLE_OF": "{{visible}} sur {{total}} visibles",

@@ -621,6 +621,28 @@ describe('GlobalFavoritesListComponent', () => {
         );
     });
 
+    it('marks an M3U row its source hides and flips that from the menu', () => {
+        const channel = buildM3uChannel('m3u-hidden', 'Hidden One');
+        const row = buildChannel('m3u-hidden', 'Hidden One', {
+            m3uChannel: channel,
+        });
+        fixture.componentRef.setInput('channels', [row]);
+        const component = fixture.componentInstance;
+        const toggle = jest.fn();
+        Object.assign(component.hiding, { isHidden: () => true, toggle });
+        component.contextMenuChannel.set(component.enrichedChannels()[0]);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-test-id="hidden-badge"]')
+        ).not.toBeNull();
+        const menu = component.channelContextMenu();
+        expect([menu.showHide(), menu.showUnhide()]).toEqual([false, true]);
+
+        menu.unhide.emit();
+        expect(toggle).toHaveBeenCalledWith(row.playlistId, channel);
+    });
+
     it('emits recent row removal from the context menu', async () => {
         const row = buildChannel('a', 'Alpha');
         const removed = jest.fn();

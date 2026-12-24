@@ -3446,6 +3446,8 @@
         "EDIT_CHANNELS": "Edit channels",
         "EDIT_CHANNELS_DESCRIPTION": "Choose which live channels this source shows",
         "HIDE_CHANNEL": "Hide channel",
+        "SHOW_CHANNEL": "Show channel",
+        "HIDDEN_IN_SOURCE": "Hidden in the channel list",
         "HIDE": "Hide",
         "SHOW": "Show",
         "VISIBLE_OF": "{{visible}} of {{total}} visible",

@@ -3446,6 +3446,8 @@
         "EDIT_CHANNELS": "チャンネルを編集",
         "EDIT_CHANNELS_DESCRIPTION": "このソースで表示するライブチャンネルを選択します",
         "HIDE_CHANNEL": "チャンネルを非表示",
+        "SHOW_CHANNEL": "チャンネルを表示",
+        "HIDDEN_IN_SOURCE": "チャンネルリストで非表示",
         "HIDE": "非表示",
         "SHOW": "表示",
         "VISIBLE_OF": "{{total}} 件中 {{visible}} 件を表示",

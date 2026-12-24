@@ -11,6 +11,9 @@ decides it. Whole categories are a separate, older setting: see
 - A hidden channel is left out of the source's channel list, its category
   counts, the EPG guide, channel zapping, search ("visible only") and the
   Sports lab. Favorites and Recently viewed keep it: the user put it there.
+  Those two lists mark such an M3U row and offer "Show channel" (or "Hide
+  channel") in its menu (`injectM3uChannelHiding`). Xtream and Stalker rows
+  are not marked there yet.
 - The state belongs to this device and source. Source sync does not carry it;
   a [backup](playlist-backup-restore.md) does.
 

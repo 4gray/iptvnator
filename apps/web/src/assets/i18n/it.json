@@ -3446,6 +3446,8 @@
         "EDIT_CHANNELS": "Modifica canali",
         "EDIT_CHANNELS_DESCRIPTION": "Scegli quali canali live mostra questa sorgente",
         "HIDE_CHANNEL": "Nascondi canale",
+        "SHOW_CHANNEL": "Mostra canale",
+        "HIDDEN_IN_SOURCE": "Nascosto nella lista dei canali",
         "HIDE": "Nascondi",
         "SHOW": "Mostra",
         "VISIBLE_OF": "{{visible}} di {{total}} visibili",

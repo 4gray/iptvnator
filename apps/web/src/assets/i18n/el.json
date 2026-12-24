@@ -3446,6 +3446,8 @@
         "EDIT_CHANNELS": "Επεξεργασία καναλιών",
         "EDIT_CHANNELS_DESCRIPTION": "Επιλέξτε ποια ζωντανά κανάλια εμφανίζει αυτή η πηγή",
         "HIDE_CHANNEL": "Απόκρυψη καναλιού",
+        "SHOW_CHANNEL": "Εμφάνιση καναλιού",
+        "HIDDEN_IN_SOURCE": "Κρυφό στη λίστα καναλιών",
         "HIDE": "Απόκρυψη",
         "SHOW": "Εμφάνιση",
         "VISIBLE_OF": "Ορατά {{visible}} από {{total}}",

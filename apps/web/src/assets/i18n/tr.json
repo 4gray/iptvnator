@@ -3446,6 +3446,8 @@
         "EDIT_CHANNELS": "Kanalları düzenle",
         "EDIT_CHANNELS_DESCRIPTION": "Bu kaynağın hangi canlı kanalları göstereceğini seçin",
         "HIDE_CHANNEL": "Kanalı gizle",
+        "SHOW_CHANNEL": "Kanalı göster",
+        "HIDDEN_IN_SOURCE": "Kanal listesinde gizli",
         "HIDE": "Gizle",
         "SHOW": "Göster",
         "VISIBLE_OF": "{{total}} kanaldan {{visible}} tanesi görünür",

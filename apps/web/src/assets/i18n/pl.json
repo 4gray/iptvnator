@@ -3446,6 +3446,8 @@
         "EDIT_CHANNELS": "Edytuj kanały",
         "EDIT_CHANNELS_DESCRIPTION": "Wybierz, które kanały na żywo pokazuje to źródło",
         "HIDE_CHANNEL": "Ukryj kanał",
+        "SHOW_CHANNEL": "Pokaż kanał",
+        "HIDDEN_IN_SOURCE": "Ukryty na liście kanałów",
         "HIDE": "Ukryj",
         "SHOW": "Pokaż",
         "VISIBLE_OF": "Widoczne: {{visible}} z {{total}}",

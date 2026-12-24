@@ -64,6 +64,19 @@
                         catchupLabelKey() | translate: { days: catchupDays() }
                     }}</span>
                 }
+                @if (hidden()) {
+                    <mat-icon
+                        class="catchup-badge"
+                        data-test-id="hidden-badge"
+                        [matTooltip]="
+                            'CHANNEL_VISIBILITY.HIDDEN_IN_SOURCE' | translate
+                        "
+                        >visibility_off</mat-icon
+                    >
+                    <span class="visually-hidden">{{
+                        'CHANNEL_VISIBILITY.HIDDEN_IN_SOURCE' | translate
+                    }}</span>
+                }
             </div>
             @if (statusLabel()) {
                 <div class="epg-title" [class.channel-status]="!!statusIcon()">
