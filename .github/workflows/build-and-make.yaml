@@ -1118,7 +1118,7 @@ jobs:
               # Blocking on pull requests only until the smoke has passed on
               # signed master and tag packages; it must not hold back a nightly.
               continue-on-error: ${{ github.event_name != 'pull_request' }}
-              timeout-minutes: 10
+              timeout-minutes: 20
               env:
                   APP_BUNDLE: ${{ github.workspace }}/dist/executables/${{ matrix.arch == 'x64' && 'mac' || 'mac-arm64' }}/IPTVnator.app
               run: |

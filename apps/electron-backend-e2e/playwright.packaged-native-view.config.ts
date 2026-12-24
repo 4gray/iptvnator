@@ -11,6 +11,6 @@ export default defineConfig({
         ['list'],
         ['html', { outputFolder: `../../dist/playwright-report/${name}` }],
     ],
-    timeout: 120000,
+    timeout: 300000,
     webServer: [],
 });

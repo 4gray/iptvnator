@@ -43,6 +43,7 @@ test.describe('Packaged macOS embedded MPV native-view runtime', () => {
         });
         let app: LaunchedElectronApp | undefined;
         let trace = '';
+        const startedAt = Date.now();
 
         try {
             const launched = await launchPackagedElectronApp(
@@ -108,9 +109,11 @@ test.describe('Packaged macOS embedded MPV native-view runtime', () => {
                     { timeout: 15000 }
                 )
                 .toBeGreaterThan(1);
-            // The addon traces every 120th frame it draws.
+            // The addon traces every 120th frame it draws. The software
+            // renderer of a CI machine without OpenGL needs far longer for
+            // them than a real GPU does.
             await expect
-                .poll(() => trace, { timeout: 30000 })
+                .poll(() => trace, { timeout: 150000 })
                 .toMatch(/renderer=(gl|sw) frames=\d+/);
 
             await launched.mainWindow.evaluate(
@@ -132,8 +135,24 @@ test.describe('Packaged macOS embedded MPV native-view runtime', () => {
             const decoder =
                 mpvLog.match(/Using hardware decoding \(([^)]+)\)/)?.[1] ??
                 'software or unknown';
+            const frames =
+                trace.match(/renderer=\w+ frames=\d+ avgRenderMs=[\d.]+/g) ??
+                [];
             console.log(
-                `[native-view smoke] renderer=${renderer} hwdec=${decoder}`
+                `[native-view smoke] renderer=${renderer} hwdec=${decoder} ` +
+                    `after ${Math.round((Date.now() - startedAt) / 1000)} s: ` +
+                    (frames.at(-1) ?? 'no frame trace')
+            );
+            // The uploaded attachments are the full record; these lines make
+            // a slow or stalled runner readable in the job log itself.
+            console.log(
+                mpvLog
+                    .split('\n')
+                    .filter((line) =>
+                        /\[(vd|vo|cplayer|ffmpeg)[^\]]*\]/.test(line)
+                    )
+                    .slice(-25)
+                    .join('\n')
             );
             await testInfo.attach('embedded-mpv-trace', { body: trace });
             await testInfo.attach('mpv-log', { body: mpvLog });
