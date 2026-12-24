@@ -178,6 +178,7 @@ test('Tizen registers used media keys only, survives an unsupported key and exit
     assert.equal(tvPlatformLabels[currentTvPlatform()], 'Samsung Tizen TV');
     assert.equal(tvApplicationId('fallback'), 'SyntheticT.TV');
     registerTvKeys();
+    registerTvKeys();
     assert.deepEqual(keys, [
         'MediaPlay',
         'MediaPause',
