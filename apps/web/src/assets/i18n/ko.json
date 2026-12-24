@@ -2542,6 +2542,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "계속",
             "CATALOG_SYNC_LOCAL_REMOVE": "로컬 사본 삭제",
             "CATALOG_SYNC_LOCAL_WAITING": "다른 소스가 끝나기를 기다리는 중입니다.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "백그라운드 동기화",
+            "CATALOG_SYNC_OTHER_SOURCES": "다른 소스",
+            "CATALOG_SYNC_STOP_ALL": "모두 중지",
+            "CATALOG_SYNC_STOP_SOURCE": "동기화 중지: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "대기 중. {{name}} 이후에 시작됩니다.",
+            "CATALOG_SYNC_LOCAL_SAVED": "로컬 사본이 저장되었습니다",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "모든 소스 검색",
                 "GLOBAL_SEARCH_DESCRIPTION": "전역 검색 열기",

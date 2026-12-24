@@ -2542,6 +2542,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Folytatás",
             "CATALOG_SYNC_LOCAL_REMOVE": "Helyi másolat eltávolítása",
             "CATALOG_SYNC_LOCAL_WAITING": "Várakozás egy másik forrás befejezésére.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Szinkronizálás a háttérben",
+            "CATALOG_SYNC_OTHER_SOURCES": "Más források",
+            "CATALOG_SYNC_STOP_ALL": "Összes leállítása",
+            "CATALOG_SYNC_STOP_SOURCE": "Szinkronizálás leállítása: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "Sorban áll. Ezután indul: {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Helyi másolat mentve",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Keresés az összes forrásban",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globális keresés megnyitása",

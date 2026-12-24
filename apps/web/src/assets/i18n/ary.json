@@ -2542,6 +2542,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "كمّل",
             "CATALOG_SYNC_LOCAL_REMOVE": "حيّد النسخة المحلية",
             "CATALOG_SYNC_LOCAL_WAITING": "كنتسناو مصدر آخر يسالي.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "المزامنة فالخلفية",
+            "CATALOG_SYNC_OTHER_SOURCES": "مصادر خرين",
+            "CATALOG_SYNC_STOP_ALL": "وقّف كلشي",
+            "CATALOG_SYNC_STOP_SOURCE": "وقّف المزامنة: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "فالانتظار. غادي تبدا من بعد {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "تسجلات النسخة المحلية",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "قلب فكل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "حل البحث العام",

@@ -2542,6 +2542,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Continuar",
             "CATALOG_SYNC_LOCAL_REMOVE": "Eliminar la copia local",
             "CATALOG_SYNC_LOCAL_WAITING": "Esperando a que termine otra fuente.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Sincronización en segundo plano",
+            "CATALOG_SYNC_OTHER_SOURCES": "Otras fuentes",
+            "CATALOG_SYNC_STOP_ALL": "Detener todo",
+            "CATALOG_SYNC_STOP_SOURCE": "Detener sincronización: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "En cola. Empieza después de {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Copia local guardada",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Buscar en todas las fuentes",
                 "GLOBAL_SEARCH_DESCRIPTION": "Abrir búsqueda global",

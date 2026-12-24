@@ -2542,6 +2542,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Συνέχεια",
             "CATALOG_SYNC_LOCAL_REMOVE": "Κατάργηση τοπικού αντιγράφου",
             "CATALOG_SYNC_LOCAL_WAITING": "Αναμονή για την ολοκλήρωση άλλης πηγής.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Συγχρονισμός στο παρασκήνιο",
+            "CATALOG_SYNC_OTHER_SOURCES": "Άλλες πηγές",
+            "CATALOG_SYNC_STOP_ALL": "Διακοπή όλων",
+            "CATALOG_SYNC_STOP_SOURCE": "Διακοπή συγχρονισμού: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "Σε αναμονή. Ξεκινά μετά από: {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Το τοπικό αντίγραφο αποθηκεύτηκε",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Αναζήτηση σε όλες τις πηγές",
                 "GLOBAL_SEARCH_DESCRIPTION": "Άνοιγμα καθολικής αναζήτησης",

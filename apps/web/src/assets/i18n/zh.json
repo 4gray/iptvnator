@@ -2542,6 +2542,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "继续",
             "CATALOG_SYNC_LOCAL_REMOVE": "移除本地副本",
             "CATALOG_SYNC_LOCAL_WAITING": "正在等待另一个源完成。",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "后台同步",
+            "CATALOG_SYNC_OTHER_SOURCES": "其他来源",
+            "CATALOG_SYNC_STOP_ALL": "全部停止",
+            "CATALOG_SYNC_STOP_SOURCE": "停止同步：{{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "排队中。将在 {{name}} 之后开始。",
+            "CATALOG_SYNC_LOCAL_SAVED": "本地副本已保存",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜索所有源",
                 "GLOBAL_SEARCH_DESCRIPTION": "打开全局搜索",

@@ -1754,6 +1754,18 @@ library features over a whole catalog instead of one server page.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.
+  Once loaded, the button also stays on every other page while a copy of a
+  source that is not on screen runs or waits (`backgroundJobs`, merged by
+  `withBackgroundSync`): the ring shows the overall progress, a badge counts
+  two or more syncs, and the panel lists one line per source with its own
+  Stop, the source a waiting copy starts after, and "Stop all" (which also
+  cancels the import of the Xtream source on screen). A copy that completes
+  or is refused while its source is away keeps a line, and the button a check
+  mark, until the panel is closed once or the source is opened; a copy the
+  user stopped or removed leaves none. The panel's backdrop carries
+  `catalog-sync-backdrop` (`app-region: no-drag`), so a click on the header's
+  drag region closes it. An Xtream import is not listed yet: it belongs to the
+  one shared Xtream store.
 - **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
   one entry point of the source search page, of the Stalker part of the
   global search, of the "similar titles" matching (`StalkerSimilarService`)

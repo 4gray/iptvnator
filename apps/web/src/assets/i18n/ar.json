@@ -2542,6 +2542,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "متابعة",
             "CATALOG_SYNC_LOCAL_REMOVE": "إزالة النسخة المحلية",
             "CATALOG_SYNC_LOCAL_WAITING": "في انتظار انتهاء مصدر آخر.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "المزامنة في الخلفية",
+            "CATALOG_SYNC_OTHER_SOURCES": "مصادر أخرى",
+            "CATALOG_SYNC_STOP_ALL": "إيقاف الكل",
+            "CATALOG_SYNC_STOP_SOURCE": "إيقاف المزامنة: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "في قائمة الانتظار. تبدأ بعد {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "تم حفظ النسخة المحلية",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "البحث في كل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "فتح البحث العام",
