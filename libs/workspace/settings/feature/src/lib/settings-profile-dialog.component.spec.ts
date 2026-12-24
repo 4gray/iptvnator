@@ -6,7 +6,10 @@ import {
     type SettingsProfileDialogData,
 } from './settings-profile-dialog.component';
 
-function setup(submit: SettingsProfileDialogData['submit']) {
+function setup(
+    submit: SettingsProfileDialogData['submit'] = async () => null,
+    profile?: SettingsProfileDialogData['profile']
+) {
     const close = vi.fn();
     const ref = { close, disableClose: false };
     TestBed.configureTestingModule({
@@ -17,6 +20,7 @@ function setup(submit: SettingsProfileDialogData['submit']) {
                 useValue: {
                     suggestedColour: '#3b82f6',
                     submit,
+                    ...(profile ? { profile } : {}),
                 } satisfies SettingsProfileDialogData,
             },
             { provide: MatDialogRef, useValue: ref },
@@ -67,6 +71,40 @@ describe('SettingsProfileDialogComponent', () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.emoji()).toBe('');
         expect(avatar()).toBe('S');
+    });
+
+    it('shows one row of emoji and keeps the rest and the paste field behind More', async () => {
+        const { el, fixture } = setup();
+        const cells = () => el.querySelectorAll('.profile-dialog__emoji').length;
+        const more = el.querySelector<HTMLButtonElement>(
+            '[data-test-id="profile-emoji-more"]'
+        )!;
+        const custom = el.querySelector<HTMLElement>('#profile-emoji-custom')!;
+        expect(cells()).toBe(12);
+        expect(custom.hidden).toBe(true);
+        expect(more.getAttribute('aria-expanded')).toBe('false');
+        more.click();
+        fixture.detectChanges();
+        expect(cells()).toBe(32);
+        expect(custom.hidden).toBe(false);
+        expect(more.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('opens the full list at once when the profile has an emoji outside the first row', async () => {
+        const { el } = setup(undefined, {
+            id: 'synthetic-kai',
+            scope: 'profile:synthetic-kai',
+            name: 'Synthetic Kai',
+            colour: '#14b8a6',
+            emoji: '🧸',
+            hasPin: false,
+            kids: false,
+            sortOrder: 0,
+        });
+        expect(el.querySelectorAll('.profile-dialog__emoji').length).toBe(32);
+        expect(
+            el.querySelector<HTMLElement>('#profile-emoji-custom')!.hidden
+        ).toBe(false);
     });
 
     it('refuses typed text at once and keeps it out of the preview', async () => {

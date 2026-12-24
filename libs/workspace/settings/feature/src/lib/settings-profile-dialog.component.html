@@ -85,7 +85,7 @@
                     >
                         {{ initial() }}
                     </button>
-                    @for (choice of emojiChoices; track choice) {
+                    @for (choice of shownEmoji(); track choice) {
                         <button
                             type="button"
                             class="profile-dialog__emoji"
@@ -97,7 +97,23 @@
                         </button>
                     }
                 </div>
+                <button
+                    mat-button
+                    type="button"
+                    class="profile-dialog__more"
+                    data-test-id="profile-emoji-more"
+                    aria-controls="profile-emoji-custom"
+                    [attr.aria-expanded]="emojiExpanded()"
+                    (click)="emojiExpanded.set(!emojiExpanded())"
+                >
+                    <mat-icon aria-hidden="true">{{
+                        emojiExpanded() ? 'expand_less' : 'expand_more'
+                    }}</mat-icon>
+                    {{ (emojiExpanded() ? 'SHOW_LESS' : 'SHOW_MORE') | translate }}
+                </button>
                 <app-field
+                    id="profile-emoji-custom"
+                    [hidden]="!emojiExpanded() && !emojiRefused()"
                     [label]="'SETTINGS.PROFILES.EMOJI_CUSTOM' | translate"
                     [hint]="'SETTINGS.PROFILES.EMOJI_HINT' | translate"
                     [error]="
