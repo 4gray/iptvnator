@@ -28,7 +28,7 @@ const SKIP_CHAPTER_MIN_SECONDS = 5;
 const SKIP_CHAPTER_MAX_SECONDS = 5 * 60;
 
 const RECAP_CHAPTER_TITLE =
-    /\brecap\b|\bpreviously\b|ранее в|в предыдущих|краткое содержание|rückblick|was bisher geschah|\brésumé\b|précédemment|\bresumen\b|anteriormente|riassunto|poprzednio/i;
+    /\brecap\b|\bpreviously\b|ранее в|в предыдущих|краткое содержание|rückblick|was bisher geschah|\brésumé(?![a-zà-ÿ])|précédemment|\bresumen\b|anteriormente|riassunto|poprzednio/i;
 const INTRO_CHAPTER_TITLE =
     /\bintro(?:duction)?\b|\bopening\b|\btitle sequence\b|\bmain titles?\b|заставка|вступление|опенинг|vorspann|générique de début|\bapertura\b|\babertura\b|\bsigla\b|czołówka/i;
 /** Anime chapter lists mark the opening theme as `OP` / `OP1`. */

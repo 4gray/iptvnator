@@ -43,6 +43,21 @@ describe('chapterSkipSegments', () => {
         ).toEqual([{ kind: 'intro', startSeconds: 0, endSeconds: 45 }]);
     });
 
+    it('reads titles that end in an accented letter', () => {
+        // `\\b` is ASCII-only: it finds no boundary after a trailing "é".
+        for (const title of ['Résumé', 'Résumé des épisodes précédents']) {
+            expect(
+                chapterSkipSegments(
+                    [
+                        { startSeconds: 0, title },
+                        { startSeconds: 40, title: 'Episode' },
+                    ],
+                    EPISODE_SECONDS
+                )
+            ).toEqual([{ kind: 'recap', startSeconds: 0, endSeconds: 40 }]);
+        }
+    });
+
     it('ignores an intro-named chapter outside the first third', () => {
         expect(
             chapterSkipSegments(
