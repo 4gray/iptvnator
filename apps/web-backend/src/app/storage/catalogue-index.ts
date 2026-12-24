@@ -44,7 +44,7 @@ export function buildCatalogueIndex(
         const pageSize = db.pragma('page_size', { simple: true }) as number;
         db.pragma(`max_page_count = ${Math.floor(MAX_INDEX_BYTES / pageSize)}`);
         db.exec(
-            'CREATE TABLE titles (ordinal INTEGER PRIMARY KEY,titleRank INTEGER,added REAL,category TEXT,body TEXT); CREATE VIRTUAL TABLE search USING fts5(title,tokenize="unicode61 remove_diacritics 2");'
+            'CREATE TABLE titles (ordinal INTEGER PRIMARY KEY,titleRank INTEGER,added REAL,category TEXT,providerId TEXT,body TEXT); CREATE VIRTUAL TABLE search USING fts5(title,tokenize="unicode61 remove_diacritics 2");'
         );
         const rows = raw.flatMap((value, i) => {
             const body = catalogueRow(value, kind, source);
@@ -70,7 +70,7 @@ export function buildCatalogueIndex(
                     collator.compare(a.title, b.title) || a.ordinal - b.ordinal
             )
             .forEach((row, rank) => (row.rank = rank));
-        const insert = db.prepare('INSERT INTO titles VALUES(?,?,?,?,?)'),
+        const insert = db.prepare('INSERT INTO titles VALUES(?,?,?,?,?,?)'),
             fts = db.prepare('INSERT INTO search(rowid,title) VALUES(?,?)');
         db.transaction(() => {
             for (const row of rows) {
@@ -79,13 +79,18 @@ export function buildCatalogueIndex(
                     row.rank,
                     xtreamCatalogTimestamp(row.body, kind === 'series', now),
                     String(row.body['category_id'] ?? ''),
+                    String(
+                        kind === 'series'
+                            ? row.body['series_id']
+                            : (row.body['stream_id'] ?? row.body['id'])
+                    ),
                     JSON.stringify(row.body)
                 );
                 fts.run(row.ordinal, row.title);
             }
         })();
         db.exec(
-            'CREATE INDEX titles_category ON titles(category); CREATE INDEX titles_title ON titles(titleRank,ordinal); CREATE INDEX titles_recent ON titles(added DESC,ordinal);'
+            'CREATE INDEX titles_provider ON titles(providerId); CREATE INDEX titles_category ON titles(category); CREATE INDEX titles_title ON titles(titleRank,ordinal); CREATE INDEX titles_recent ON titles(added DESC,ordinal);'
         );
         const bytes =
             (db.pragma('page_count', { simple: true }) as number) * pageSize;
@@ -103,6 +108,12 @@ export function cataloguePage(
     const words = query.q.match(/[\p{L}\p{N}]+/gu) ?? [];
     const where: string[] = [],
         args: (string | number)[] = [];
+    if (query.ids) {
+        where.push(
+            'providerId IN (' + query.ids.map(() => '?').join(',') + ')'
+        );
+        args.push(...query.ids);
+    }
     if (query.q) {
         if (words.length) {
             where.push(
@@ -139,12 +150,30 @@ export function cataloguePage(
         body: string;
     }[];
     return {
-        items: entries.map((entry) => JSON.parse(entry.body)),
+        items: entries.map((entry) => {
+            const row = JSON.parse(entry.body);
+            if (!query.ids) return row;
+            // Lookup is for artwork only; never return extra catalogue details.
+            return Object.fromEntries(
+                Object.entries(row).filter(([key]) =>
+                    [
+                        'stream_id',
+                        'id',
+                        'series_id',
+                        'name',
+                        'title',
+                        'stream_icon',
+                        'cover',
+                    ].includes(key)
+                )
+            );
+        }),
         total,
         page: query.page,
         limit: query.limit,
-        categories: index.categories,
+        categories: query.ids ? [] : index.categories,
         revision: index.revision,
         ...(stale ? { stale: true as const } : {}),
+        ...(query.ids ? { lookup: true as const } : {}),
     };
 }

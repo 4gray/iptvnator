@@ -235,6 +235,46 @@ test.afterEach(async ({ request }) => {
     });
 });
 
+test('server History hydrates a remote-only cover by exact ID without importing local history', async ({
+    page,
+}) => {
+    await connect(page);
+    await choose(page, household);
+    await settings(page);
+    const pane = page.locator('form').filter({
+        has: page.getByRole('heading', { name: 'Search and browsing' }),
+    });
+    await expect(
+        pane.getByText('Use my server requires a compatible Xtream source')
+    ).toHaveCount(0);
+    await chooseTv(page, 'Search and browsing', 'server');
+    await pane.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(pane.getByRole('status')).toHaveText('Saved.');
+    await choose(page, robin);
+    await enable(page, robin);
+    await page.route('https://picsum.photos/**', (route) =>
+        route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="45"><rect width="30" height="45" fill="blue"/></svg>',
+        })
+    );
+    const requested: string[][] = [];
+    page.on('request', (event) => {
+        const url = new URL(event.url());
+        const ids = url.searchParams.get('ids');
+        if (url.pathname.endsWith('/catalog') && ids)
+            requested.push(JSON.parse(ids));
+    });
+    // The remote snapshot title differs from the provider's actual name.
+    await show(page, 'Robin remote film');
+    await expect.poll(() => requested.flat()).toContain(movie);
+    await expect(
+        page.locator('.history-list .resume-card img')
+    ).toHaveAttribute('src', /picsum\.photos/);
+    expect((await state(page, robin))?.history).toEqual([]);
+    await expect(page.locator('.history-list .resume-card')).toHaveCount(1);
+});
+
 test('separate opt-in isolates same media across named profiles and Default, remote remove/clear hide remote entries without local mutation', async ({
     page,
     request,

@@ -18,6 +18,7 @@ export function ViewingCard({
     progress,
     actions,
     date,
+    poster,
     historyOnly = false,
     serverHistory = false,
     focusKey = progress.item.id,
@@ -30,6 +31,7 @@ export function ViewingCard({
         leave: () => void;
     };
     date?: number;
+    poster?: string;
     historyOnly?: boolean;
     serverHistory?: boolean;
     focusKey?: string;
@@ -44,14 +46,7 @@ export function ViewingCard({
         date === undefined &&
         item.kind === 'episode' &&
         watchState(progress) === 'unwatched';
-    const playLabel =
-        item.kind === 'series'
-            ? 'Details'
-            : item.kind === 'live'
-              ? 'Watch live'
-              : next
-                ? 'Next episode'
-                : watchLabel(progress);
+    const playLabel = viewingActionLabel(progress, next);
     return (
         <>
             <ResumeCard
@@ -63,10 +58,13 @@ export function ViewingCard({
                 }
                 focusKey={focusKey}
                 sourceName={source?.name ?? 'Source unavailable'}
-                poster={storedMediaPoster(item, source, [
-                    ...tv.home,
-                    ...tv.favoriteItems(),
-                ])}
+                poster={
+                    poster ??
+                    storedMediaPoster(item, source, [
+                        ...tv.home,
+                        ...tv.favoriteItems(),
+                    ])
+                }
                 open={() => {
                     actions.leave();
                     origin.current = navigationOrigin(focusKey);
@@ -148,6 +146,17 @@ export function ViewingCard({
             ) : null}
         </>
     );
+}
+
+function viewingActionLabel(progress: Progress, next: boolean) {
+    const { item } = progress;
+    return item.kind === 'series'
+        ? 'Details'
+        : item.kind === 'live'
+          ? 'Watch live'
+          : next
+            ? 'Next episode'
+            : watchLabel(progress);
 }
 
 function RemoveServerHistory({

@@ -12,6 +12,8 @@ export interface XtreamCatalogueQuery {
     q: string;
     category: string;
     refresh: boolean;
+    /** Exact provider IDs for a bounded artwork lookup. */
+    ids?: string[];
 }
 export interface XtreamCataloguePage {
     items: Record<string, string | number>[];
@@ -25,4 +27,5 @@ export interface XtreamCataloguePage {
     revision: number;
     /** True only if a failed refresh reused the same verified source index. */
     stale?: true;
+    lookup?: true;
 }

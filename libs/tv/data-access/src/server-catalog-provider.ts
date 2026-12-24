@@ -39,7 +39,7 @@ export async function verifyCatalogueSource(
     return verifyAccount(library, source, signal);
 }
 
-async function verifyAccount(
+export async function verifyAccount(
     library: ServerCatalogueLibrary,
     source: Source,
     signal: AbortSignal
@@ -61,7 +61,7 @@ async function verifyAccount(
     return etag;
 }
 
-function validPage(
+export function validPage(
     value: unknown,
     kind: Exclude<Kind, 'episode'>,
     page: number

@@ -217,6 +217,13 @@ describe('bounded server catalogue index', () => {
             expect(latest.total).toBe(25000);
             expect(latest.items).toHaveLength(40);
             expect(latest.items[0].stream_id).toBe(25000);
+            const exact = cataloguePage(index, {
+                ...query,
+                ids: ['1', '12456', 'missing'],
+            });
+            expect(exact.lookup).toBe(true);
+            expect(exact.total).toBe(2);
+            expect(exact.items.map((row) => row.stream_id)).toEqual([12456, 1]);
             const next = cataloguePage(index, { ...query, page: 1 });
             expect(next.items[0].stream_id).toBe(24960);
             expect(next.revision).toBe(latest.revision);
