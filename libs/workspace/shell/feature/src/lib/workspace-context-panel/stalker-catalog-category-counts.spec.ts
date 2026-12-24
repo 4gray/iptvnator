@@ -26,9 +26,11 @@ describe('stalkerCatalogCategoryCounts', () => {
         const counts = stalkerCatalogCategoryCounts(
             [state({ '7': 3, '9': 1, '12': 40 })],
             'vod',
-            categories
+            categories,
+            [...categories, { category_id: '12' }]
         );
-        // Category 12 is not on screen (hidden or locked): not in the total.
+        // Category 12 is listed but not on screen (hidden or locked): not in
+        // the total.
         expect([...(counts ?? [])]).toEqual([
             [7, 3],
             [9, 1],
@@ -43,6 +45,25 @@ describe('stalkerCatalogCategoryCounts', () => {
             categories
         );
         expect(counts?.has(9)).toBe(false);
+    });
+
+    it('omits the All count when it cannot be established', () => {
+        // Titles without a category would be missing from the total.
+        expect(
+            stalkerCatalogCategoryCounts(
+                [state({ '7': 3, '': 2 })],
+                'vod',
+                categories
+            )?.has(Number.NaN)
+        ).toBe(false);
+        // A category the portal does not list: the total would be partial.
+        expect(
+            stalkerCatalogCategoryCounts(
+                [state({ '55': 3 })],
+                'vod',
+                categories
+            )?.has(Number.NaN)
+        ).toBe(false);
     });
 
     it('has no counts without a finished copy of that type', () => {

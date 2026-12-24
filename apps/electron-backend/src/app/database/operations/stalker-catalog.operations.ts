@@ -103,10 +103,10 @@ async function categoryCounts(
     for (const row of rows) {
         if (row.completed_at === null) continue;
         const groups = (await db.all(sql`
-            SELECT category_id, COUNT(*) AS n FROM stalker_catalog_items
+            SELECT COALESCE(category_id, '') AS category_id, COUNT(*) AS n
+            FROM stalker_catalog_items
             WHERE playlist_id = ${playlistId} AND type = ${row.type}
-                AND category_id IS NOT NULL
-            GROUP BY category_id
+            GROUP BY COALESCE(category_id, '')
         `)) as { category_id: string; n: number }[];
         counts.set(
             row.type,

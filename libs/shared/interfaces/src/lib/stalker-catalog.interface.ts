@@ -36,7 +36,10 @@ export interface StalkerCatalogTypeState {
     completedAt: string | null;
     /** ISO time of the last state change: for `complete`, the last refresh. */
     checkedAt?: string | null;
-    /** Stored titles per portal category id, once a full pass has ended. */
+    /**
+     * Stored titles per portal category id, once a full pass has ended;
+     * titles without a category count under `''`.
+     */
     categoryCounts?: Record<string, number>;
 }
 

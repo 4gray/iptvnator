@@ -6,16 +6,23 @@ interface CountedCategory {
     readonly category_id?: string | number;
 }
 
+const providerIdOf = (category: CountedCategory): string =>
+    String(category.category_id ?? category.id);
+
 /**
  * Movie or series counts per category from the source's finished local
  * copy, keyed like the rail reads them (`Number(id)`, the "All" row under
  * `NaN`). Only the rows on screen count, so the "All" total cannot reveal
- * hidden or locked categories. `null` when there is no finished copy.
+ * hidden or locked categories. The "All" row gets a count only when every
+ * stored title sits in a category the portal lists (`allCategories`, the
+ * locked ones included); titles without one or in an unknown category
+ * would be missing from it. `null` when there is no finished copy.
  */
 export function stalkerCatalogCategoryCounts(
     types: readonly StalkerCatalogTypeState[] | null | undefined,
     section: string,
-    categories: readonly CountedCategory[]
+    categories: readonly CountedCategory[],
+    allCategories: readonly CountedCategory[] = categories
 ): Map<number, number> | null {
     const counts = types?.find(
         (state) => state.type === section
@@ -26,7 +33,7 @@ export function stalkerCatalogCategoryCounts(
     const result = new Map<number, number>();
     let total = 0;
     for (const category of categories) {
-        const providerId = String(category.category_id ?? category.id);
+        const providerId = providerIdOf(category);
         const key = Number(category.id ?? category.category_id);
         const count = counts[providerId];
         // Non-numeric ids would collide with the "All" row's NaN key.
@@ -36,7 +43,10 @@ export function stalkerCatalogCategoryCounts(
         result.set(key, count);
         total += count;
     }
-    result.set(Number.NaN, total);
+    const listed = new Set(allCategories.map(providerIdOf));
+    if (Object.keys(counts).every((id) => listed.has(id))) {
+        result.set(Number.NaN, total);
+    }
     return result;
 }
 
@@ -50,6 +60,8 @@ interface BadgeDeps {
     readonly isStalker: Signal<boolean>;
     readonly section: Signal<string>;
     readonly categories: Signal<readonly CountedCategory[]>;
+    /** The section's categories, hidden and locked ones included. */
+    readonly allCategories: Signal<readonly CountedCategory[]>;
 }
 
 /**
@@ -63,7 +75,8 @@ export function stalkerCategoryBadges(deps: BadgeDeps) {
         stalkerCatalogCategoryCounts(
             deps.isStalker() ? deps.catalogTypes?.() : null,
             deps.section(),
-            deps.categories()
+            deps.categories(),
+            deps.allCategories()
         )
     );
     const liveTv = computed(() => deps.isStalker() && deps.section() === 'itv');

@@ -1758,8 +1758,10 @@ library features over a whole catalog instead of one server page.
   carries `categoryCounts` (stored titles per portal category id), and the
   movie and series category rails show them as count badges
   (`stalkerCategoryBadges`). The "All" row sums only the categories on
-  screen, so hidden or locked ones are not revealed; a category the copy
-  does not know has no badge. An unfinished copy shows none.
+  screen, so hidden or locked ones are not revealed, and it has no badge
+  when a stored title has no category or one the portal does not list (the
+  sum would be short); a category the copy does not know has no badge. An
+  unfinished copy shows none.
 - **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
   one entry point of the source search page, of the Stalker part of the
   global search, of the "similar titles" matching (`StalkerSimilarService`)

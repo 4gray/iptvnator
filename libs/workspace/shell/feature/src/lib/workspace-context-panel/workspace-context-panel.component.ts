@@ -331,6 +331,7 @@ export class WorkspaceContextPanelComponent {
         isStalker: this.isStalkerCategories,
         section: this.section,
         categories: this.stalkerCategories,
+        allCategories: this.stalkerStore.getAllCategoriesForSelectedType,
     });
     readonly stalkerCategoryItemCounts = this.stalkerBadges.itemCounts;
     readonly stalkerShowCounts = this.stalkerBadges.showCounts;

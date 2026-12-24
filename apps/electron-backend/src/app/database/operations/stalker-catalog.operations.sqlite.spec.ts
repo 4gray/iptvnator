@@ -152,7 +152,7 @@ describe('Stalker catalog copy against SQLite', () => {
 
         expect(
             (await getStalkerCatalogState(db, 'portal'))[0].categoryCounts
-        ).toEqual({ '7': 2, '9': 1 });
+        ).toEqual({ '7': 2, '9': 1, '': 1 });
     });
 
     it('tells how many titles of a page an earlier pass had stored', async () => {
