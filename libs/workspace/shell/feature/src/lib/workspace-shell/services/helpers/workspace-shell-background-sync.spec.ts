@@ -170,6 +170,7 @@ describe('background sync of other sources', () => {
                 state: 'idle',
                 title: 'Demo Xtream',
                 actionLabel: 'Refresh',
+                ariaLabel: 'WORKSPACE.SHELL.CATALOG_SYNC_ARIA {"percent":13}',
                 jobsTitle: 'WORKSPACE.SHELL.CATALOG_SYNC_OTHER_SOURCES',
                 stopAllLabel: 'WORKSPACE.SHELL.CATALOG_SYNC_STOP_ALL',
                 activity: { state: 'syncing', percent: 13, count: 2 },
@@ -188,6 +189,10 @@ describe('background sync of other sources', () => {
                 count: 2,
             });
             expect(view?.stopAllLabel).toBeDefined();
+            // The name follows the ring, not the open source alone.
+            expect(view?.ariaLabel).toBe(
+                'WORKSPACE.SHELL.CATALOG_SYNC_ARIA {"percent":33}'
+            );
         });
 
         it('shows a check for a copy that ended elsewhere', () => {
@@ -208,6 +213,9 @@ describe('background sync of other sources', () => {
             expect(
                 withBackgroundSync(resting, [trouble], translate)?.activity
             ).toEqual({ state: 'idle', percent: null, count: 0 });
+            expect(
+                withBackgroundSync(resting, [trouble], translate)?.ariaLabel
+            ).toBe('Catalog sync');
         });
     });
 });

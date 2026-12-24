@@ -155,10 +155,18 @@ export function withBackgroundSync(
                 ? translate('WORKSPACE.SHELL.CATALOG_SYNC_STOP_ALL')
                 : undefined,
     };
+    // The button draws the overall progress, so its name tells the same.
+    const syncingLabel =
+        activity.state === 'syncing' && activity.percent !== null
+            ? translate('WORKSPACE.SHELL.CATALOG_SYNC_ARIA', {
+                  percent: activity.percent,
+              })
+            : null;
     if (view) {
         return {
             ...view,
             ...shared,
+            ariaLabel: syncingLabel ?? view.ariaLabel,
             jobsTitle: translate('WORKSPACE.SHELL.CATALOG_SYNC_OTHER_SOURCES'),
         };
     }
@@ -167,12 +175,7 @@ export function withBackgroundSync(
         state: activity.state,
         title,
         status: '',
-        ariaLabel:
-            activity.state === 'syncing' && activity.percent !== null
-                ? translate('WORKSPACE.SHELL.CATALOG_SYNC_ARIA', {
-                      percent: activity.percent,
-                  })
-                : title,
+        ariaLabel: syncingLabel ?? title,
         percent: activity.percent,
         rows: [],
         ...shared,
