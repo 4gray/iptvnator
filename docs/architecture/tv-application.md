@@ -699,11 +699,32 @@ This is a transport foundation, not a profile picker or an active personal scope
 The PIN is the existing household client-side light lock, not an independent
 authorization boundary. No PIN, selection, or profile data is persisted by the
 adapter. Callers must reject asynchronous results after changing the local library
-or selection. Before wiring a picker, TV needs per-profile local favorites,
-history, playback/resume, shared-state outbox and consent isolation, and scoped
-requests for the selected profile. Kids remain unavailable until the parental
+or selection. Before wiring a picker, TV needs to route local favorites, history,
+playback/resume, shared-state outboxes and consent through the appropriate
+partition and fence delayed edits. Remote requests must use the selected scope.
+Kids remain unavailable until the parental
 lock and safe exit policy are supported. Existing TV behavior continues to use
 the Default profile; no automatic scope migration or switch occurs.
+
+Named adult profile viewing state has a separate record in the existing IndexedDB
+state store. The key uses the normalized, full library URL, exact instance ID and
+shared personal scope; it does not include the token or depend on a profile's
+mutable name. Default retains the historical `user` record and existing v1
+hydration. A new named scope starts empty, not as an import of Default. The
+named record commits local favorites, favorites view and consent, server
+membership/outbox and verified source contexts, history and positions together
+in one read-modify-write transaction. Connection settings and device ID remain
+outside the partition. Reads verify the record's binding and schema; an invalid
+record fails closed rather than replacing it. Foreign favorite addresses or
+outbox generations cannot be committed. Writes recover from quota aborts using
+the existing list-eviction policy, never clearing profile data to make space.
+
+This storage layer does not select or activate profiles. Existing clients still
+read only the historical Default record, and cannot confuse named records with
+it. Callers must use a verified adult server choice and enforce selection
+ownership, including stale asynchronous saves, before activation. Scoped remote
+favorite/activity/history requests and picker/parental behavior remain separate
+work. Neither the existing Default data nor a named record is implicitly merged.
 
 ## Optional shared favorites
 
