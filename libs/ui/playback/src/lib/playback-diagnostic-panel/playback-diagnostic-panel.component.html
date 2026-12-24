@@ -13,13 +13,9 @@
                 <h2>{{ getDiagnosticTitleKey(issue) | translate }}</h2>
             </header>
         } @else {
-            <div class="web-player-diagnostic__badge">
+            <h2 class="web-player-diagnostic__headline">
                 <mat-icon aria-hidden="true">warning</mat-icon>
                 <span>{{ getDiagnosticTitleKey(issue) | translate }}</span>
-            </div>
-
-            <h2 class="web-player-diagnostic__headline">
-                {{ diagnosticHeadlineKey() | translate }}
             </h2>
 
             <div class="web-player-diagnostic__description">
@@ -197,13 +193,17 @@
                                               )
                                 }}
                             </span>
-                            <span class="web-player-diagnostic__player-hint">
-                                {{
-                                    getRecommendationReasonKey(
-                                        recommendation.reason
-                                    ) | translate
-                                }}
-                            </span>
+                            @if (recommendation.action !== 'retry') {
+                                <span
+                                    class="web-player-diagnostic__player-hint"
+                                >
+                                    {{
+                                        getRecommendationReasonKey(
+                                            recommendation.reason
+                                        ) | translate
+                                    }}
+                                </span>
+                            }
                             @if (
                                 getExternalStatusKey(recommendation);
                                 as statusKey
@@ -230,6 +230,26 @@
                         </span>
                     </button>
                 }
+            }
+            @if (showFallbackRetry()) {
+                <button
+                    type="button"
+                    class="web-player-diagnostic__player-card"
+                    [class.web-player-diagnostic__player-card--primary]="
+                        !hasPrimaryRecommendation()
+                    "
+                    [class.web-player-diagnostic__player-card--disabled]="
+                        pending()
+                    "
+                    [disabled]="pending()"
+                    data-test-id="playback-retry"
+                    (click)="retryRequested.emit()"
+                >
+                    <mat-icon aria-hidden="true">refresh</mat-icon>
+                    <span class="web-player-diagnostic__player-label">
+                        {{ 'PLAYBACK_DIAGNOSTICS.ACTION_RETRY' | translate }}
+                    </span>
+                </button>
             }
         </div>
 

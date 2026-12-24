@@ -1325,9 +1325,6 @@
             "TITLE": "De browserspeler meldde een afspeelfout",
             "DESCRIPTION": "De stream is mislukt in de ingebouwde speler, maar de fout wees niet op een specifieke codec-, container- of netwerkoorzaak."
         },
-        "NATIVE_FALLBACK_TITLE": "Open deze liever in een native speler",
-        "INLINE_FAILURE_TITLE": "Kopieer de URL of probeer het opnieuw",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Beveiligd afspelen kon niet doorgaan",
         "RECOMMENDATIONS_LABEL": "Aanbevolen herstelacties",
         "ACTION_TRY_PLAYER": "{{player}} proberen",
         "ACTION_TRY_PLAYER_HINT": "Tijdelijk voor dit item; je opgeslagen speler blijft ongewijzigd",

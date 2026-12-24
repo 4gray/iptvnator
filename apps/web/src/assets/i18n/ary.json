@@ -1325,9 +1325,6 @@
             "TITLE": "مشغل المتصفح بلّغ على خطأ فالتشغيل",
             "DESCRIPTION": "البث فشل فالمشغل المدمج، ولكن الخطأ ما بينش سبب محدد فالكوديك ولا الحاوية ولا الشبكة."
         },
-        "NATIVE_FALLBACK_TITLE": "حلو فمشغل محلي بلاصتو",
-        "INLINE_FAILURE_TITLE": "نسخ الرابط ولا عاود جرّب",
-        "UNTRANSFERABLE_FAILURE_TITLE": "ما قدرناش نكملو التشغيل المحمي",
         "RECOMMENDATIONS_LABEL": "إجراءات الاسترجاع المقترحة",
         "ACTION_TRY_PLAYER": "جرّب {{player}}",
         "ACTION_TRY_PLAYER_HINT": "مؤقت غير لهاد المحتوى؛ المشغل المحفوظ غيبقى بلا تغيير",

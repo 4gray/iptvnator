@@ -1325,9 +1325,6 @@
             "TITLE": "ブラウザプレーヤーで再生エラーが報告されました",
             "DESCRIPTION": "内蔵プレーヤーでストリームの再生に失敗しましたが、特定のコーデック、コンテナ、ネットワーク原因は判別できませんでした。"
         },
-        "NATIVE_FALLBACK_TITLE": "代わりにネイティブプレーヤーで開く",
-        "INLINE_FAILURE_TITLE": "URL をコピーするか、再試行してください",
-        "UNTRANSFERABLE_FAILURE_TITLE": "保護された再生を続行できませんでした",
         "RECOMMENDATIONS_LABEL": "推奨される復旧操作",
         "ACTION_TRY_PLAYER": "{{player}} を試す",
         "ACTION_TRY_PLAYER_HINT": "この項目にのみ一時的に適用され、保存済みのプレーヤーは変更されません",

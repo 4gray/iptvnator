@@ -220,14 +220,18 @@ export class PlaybackDiagnosticPanelComponent {
     readonly hasExternalPlayerRecommendation = computed(() =>
         this.recommendations().some(isExternalPlayerRecommendation)
     );
-    readonly diagnosticHeadlineKey = computed(() => {
-        if (this.hasExternalPlayerRecommendation()) {
-            return 'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE';
-        }
-        return this.playbackExternallyTransferable()
-            ? 'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
-            : 'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_FAILURE_TITLE';
-    });
+    /** The screen never ends without an action: Retry fills in when the
+     * policy ranked neither a retry nor a player to switch to. */
+    readonly showFallbackRetry = computed(
+        () =>
+            !this.androidRecovery() &&
+            !this.recommendations().some(
+                ({ action }) => action === 'retry' || action === 'player'
+            )
+    );
+    readonly hasPrimaryRecommendation = computed(() =>
+        this.recommendations().some(({ priority }) => priority === 'primary')
+    );
 
     readonly getDiagnosticTitleKey = getDiagnosticTitleKey;
     readonly getDiagnosticMeta = getDiagnosticMeta;

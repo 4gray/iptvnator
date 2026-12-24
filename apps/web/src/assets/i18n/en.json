@@ -1325,9 +1325,6 @@
             "TITLE": "The browser player reported a playback error",
             "DESCRIPTION": "The stream failed in the built-in player, but the error did not identify a specific codec, container, or network cause."
         },
-        "NATIVE_FALLBACK_TITLE": "Open it in a native player instead",
-        "INLINE_FAILURE_TITLE": "Copy the URL or try again",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Protected playback could not continue",
         "RECOMMENDATIONS_LABEL": "Recommended recovery actions",
         "ACTION_TRY_PLAYER": "Try {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Temporary for this item; your saved player stays unchanged",

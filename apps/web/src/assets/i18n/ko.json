@@ -1325,9 +1325,6 @@
             "TITLE": "브라우저 플레이어에서 재생 오류를 보고했습니다",
             "DESCRIPTION": "내장 플레이어에서 스트림 재생에 실패했지만 특정 코덱, 컨테이너 또는 네트워크 원인을 식별하지 못했습니다."
         },
-        "NATIVE_FALLBACK_TITLE": "대신 네이티브 플레이어에서 열기",
-        "INLINE_FAILURE_TITLE": "URL을 복사하거나 다시 시도하세요",
-        "UNTRANSFERABLE_FAILURE_TITLE": "보호된 재생을 계속할 수 없습니다",
         "RECOMMENDATIONS_LABEL": "권장 복구 작업",
         "ACTION_TRY_PLAYER": "{{player}} 사용해 보기",
         "ACTION_TRY_PLAYER_HINT": "이 항목에만 임시로 적용되며 저장된 플레이어는 변경되지 않습니다",

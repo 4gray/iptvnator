@@ -1325,9 +1325,6 @@
             "TITLE": "A böngészős lejátszó lejátszási hibát jelzett",
             "DESCRIPTION": "Az adatfolyam lejátszása a beépített lejátszóban meghiúsult, a hiba azonban nem utalt egyértelműen kodek-, konténer- vagy hálózati problémára."
         },
-        "NATIVE_FALLBACK_TITLE": "Nyissa meg inkább külső lejátszóban",
-        "INLINE_FAILURE_TITLE": "Másolja ki az URL-címet, vagy próbálja újra",
-        "UNTRANSFERABLE_FAILURE_TITLE": "A védett lejátszás nem folytatható",
         "RECOMMENDATIONS_LABEL": "Ajánlott helyreállítási műveletek",
         "ACTION_TRY_PLAYER": "Lejátszó kipróbálása: {{player}}",
         "ACTION_TRY_PLAYER_HINT": "A lejátszóváltás csak erre a tartalomra érvényes; az alapértelmezettként mentett lejátszó nem változik.",

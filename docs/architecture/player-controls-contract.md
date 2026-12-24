@@ -144,6 +144,12 @@ stream against installed `ACTION_VIEW` handlers. The explicit external
 action opens the Android chooser regardless of the saved preferred player.
 Unknown playback errors offer this action as a fallback when Android confirms
 a handler, including HLS failures reported as media error code 4.
+Outside Android TV the panel's heading is the problem itself
+(`PLAYBACK_DIAGNOSTICS.<CODE>.TITLE`, sentence case, warning icon), followed by
+the description and the ranked actions. When the policy ranks neither a retry
+nor a player to switch to, the panel adds its own Retry card (`playback-retry`,
+primary unless another source is the primary recommendation), so the screen
+never ends with only the copy utilities. A ranked retry shows no reason caption.
 On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.

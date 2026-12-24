@@ -1325,9 +1325,6 @@
             "TITLE": "O leitor do navegador indicou um erro de reprodução.",
             "DESCRIPTION": "A transmissão falhou no leitor integrado, mas o erro não identificou uma causa específica de codec, contentor ou rede."
         },
-        "NATIVE_FALLBACK_TITLE": "Abrir num leitor nativo",
-        "INLINE_FAILURE_TITLE": "Copiar o URL ou tentar novamente",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Não foi possível continuar a reprodução protegida",
         "RECOMMENDATIONS_LABEL": "Ações de recuperação recomendadas",
         "ACTION_TRY_PLAYER": "Experimentar {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Temporário para este item; o leitor guardado permanece inalterado",
