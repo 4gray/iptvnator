@@ -43,6 +43,8 @@ export interface ArtPlayerSourceSessionConfig {
     emitPlaybackIssue: (issue: PlaybackDiagnostic) => void;
     /** DRM config of the active channel, used by the DASH (`mpd`) engine. */
     getDrm?: () => ChannelDrm | undefined;
+    /** CORS mode of a native source; see `WebPlayerCrossOriginRetry`. */
+    crossOrigin?: () => 'anonymous' | undefined;
     /** Catch-up archive that seeks by reopening the stream (shared controls). */
     archiveSeek?: () => ArchiveSeekSource | null | undefined;
     /** Test seam for the lazily imported shaka-player module. */
@@ -278,6 +280,7 @@ export class ArtPlayerSourceSession {
         }
 
         this.prepareForSourceChange();
+        video.crossOrigin = this.config.crossOrigin?.() ?? null;
         video.src = url;
         this.bindControlsSource({ kind: 'native' });
     }

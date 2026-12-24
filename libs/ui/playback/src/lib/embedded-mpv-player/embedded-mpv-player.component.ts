@@ -622,7 +622,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.setRecordingMessage(null);
             const teardown = this.controller.startSession(
                 viewport.nativeElement,
-                playback,
+                this.withStartOver(playback),
                 untracked(() => this.initialVolumeOverride() ?? this.volume()),
                 untracked(this.initialSubtitlesOff)
             );
@@ -809,6 +809,28 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 `${deltaSeconds >= 0 ? '+' : ''}${Math.round(deltaSeconds)}s`
             );
         }
+    }
+
+    /** Restarted from zero by the viewer; later retries keep that start. */
+    private startOverPlayback: ResolvedPortalPlayback | null = null;
+
+    startOver(): void {
+        this.legacyInteractions.revealControls();
+        if (this.isPlaying() || this.session()?.status === 'paused') {
+            void this.controller.seekTo(0);
+        } else if (this.retryEnabled()) {
+            // A failed session cannot seek: reload the file from zero.
+            this.startOverPlayback = this.playback();
+            this.controller.retry();
+        }
+    }
+
+    private withStartOver(
+        playback: ResolvedPortalPlayback
+    ): ResolvedPortalPlayback {
+        return this.startOverPlayback === playback
+            ? { ...playback, startTime: 0 }
+            : playback;
     }
 
     /** Legacy dock only; the shared controls call the adapter themselves. */
