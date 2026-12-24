@@ -297,7 +297,9 @@
 <app-channel-context-menu
     [showMapEpg]="supportsEpgMapping && !isRadioMode()"
     [favoriteFolderAction]="favoriteFolderMenuAction()"
+    [showHide]="!isRadioMode()"
     (mapEpg)="openEpgMapping()"
+    (hide)="hideChannel()"
     (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
 />
 

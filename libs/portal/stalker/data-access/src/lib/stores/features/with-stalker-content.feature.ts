@@ -6,6 +6,7 @@ import {
     withProps,
     withState,
 } from '@ngrx/signals';
+import { injectChannelVisibility } from '@iptvnator/m3u-state';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     DataService,
@@ -99,12 +100,16 @@ export function withStalkerContent() {
                 return props;
             }
         ),
-        withComputed((store) => {
+        withComputed((contentStore) => {
+            const store = contentStore as typeof contentStore &
+                StalkerContentResourceStoreContract;
             const deps = {
-                store: store as typeof store &
-                    StalkerContentResourceStoreContract,
+                store,
                 itvCache: inject(StalkerItvCacheService),
                 parentalLock: inject(ParentalLockService),
+                channelVisibility: injectChannelVisibility(
+                    () => store.currentPlaylist()?._id
+                ),
             };
             return {
                 ...stalkerItvComputed(deps),

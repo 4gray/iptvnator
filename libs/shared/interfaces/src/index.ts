@@ -145,5 +145,6 @@ export * from './lib/m3u-favorite-mutation';
 export * from './lib/m3u-history-mutation';
 export * from './lib/electron-bridge-invoke-channels';
 export * from './lib/name-sort.util';
+export * from './lib/channel-visibility';
 export * from './lib/sports-guide-filter.util';
 export * from './lib/xtream-catalogue.contract';

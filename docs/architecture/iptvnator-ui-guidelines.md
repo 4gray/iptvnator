@@ -698,7 +698,7 @@ The shared row should be reused instead of rebuilding channel markup per view.
 Its right-click menu is `app-channel-context-menu` (`@iptvnator/ui/components`),
 shared by the M3U views, the Xtream and Stalker live lists and the unified
 favorites and recents. A host sets which rows apply (`showMapEpg`,
-`showDetails`, `openInPlaylistName`, `showRemoveFromHistory`), handles their
+`showDetails`, `openInPlaylistName`, `showHide`, `showRemoveFromHistory`), handles their
 outputs, and calls `open(event)` from the row's `contextMenuRequested`; the
 rows keep one order and Remove from history is the danger row after a
 divider.
@@ -2625,7 +2625,7 @@ One `app-source-row` serves both lists: `size="regular"` on the Sources page
 Retry in view; touch screens always show the actions) and `size="compact"`
 in the switcher (52px, 32px tile, ⋯ only). In both the active source's row
 is tinted with the selected-row token; the switcher adds a check. The page
-header (title, Clean up, Sort) stays; only the list below it scrolls. The meta line is always type · channels · added · updated · URL, with
+header (title, Clean up, Edit channels, Sort) stays; only the list below it scrolls. The meta line is always type · channels · added · updated · URL, with
 empty parts left out; only M3U playlists store a channel count. The helpers
 in `@iptvnator/playlist/shared/util` (`source-display`, `source-format`,
 `source-list`) own that text, the filters and the counts.

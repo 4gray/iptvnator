@@ -146,7 +146,7 @@
                         (click)="
                             supportsVisibility() &&
                                 !isSaving() &&
-                                toggleCategory(category)
+                                toggleCategory(category, $event)
                         "
                     >
                         @if (supportsVisibility()) {
@@ -154,8 +154,6 @@
                                 [checked]="category.selected"
                                 [disabled]="isSaving()"
                                 [aria-label]="category.name"
-                                (click)="$event.stopPropagation()"
-                                (change)="toggleCategory(category)"
                             >
                             </mat-checkbox>
                         }
@@ -227,6 +225,20 @@
             </div>
         }
     </div>
+    @if (editChannelsOf(); as sourceId) {
+        <div appDialogFooterStart>
+            <button
+                mat-flat-button
+                type="button"
+                class="app-dialog__secondary"
+                data-test-id="category-edit-channels"
+                [disabled]="isSaving()"
+                (click)="openChannelEditor(sourceId)"
+            >
+                {{ 'CHANNEL_VISIBILITY.EDIT_CHANNELS' | translate }}
+            </button>
+        </div>
+    }
     <div appDialogFooter>
         <button mat-button (click)="cancelled.emit()" [disabled]="isSaving()">
             {{ 'CLOSE' | translate }}

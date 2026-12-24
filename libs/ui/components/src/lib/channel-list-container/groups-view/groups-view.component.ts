@@ -272,9 +272,13 @@ export class GroupsViewComponent {
     /** Current outer sidebar width */
     readonly sidebarWidth = input<number | null>(null);
 
+    /** Whether the menu offers "Hide channel": the source keeps that choice. */
+    readonly canHide = input(false);
+
     /** Emits when a channel is selected */
     readonly channelSelected = output<Channel>();
     readonly channelPlaybackRequested = output<Channel>();
+    readonly hideRequested = output<Channel>();
 
     /** Emits when favorite is toggled */
     readonly favoriteToggled = output<{
@@ -873,6 +877,7 @@ export class GroupsViewComponent {
         }
         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
             data: {
+                playlistId,
                 groups,
                 hiddenGroupTitles: this.hiddenGroupTitles(),
                 ...(lockedGroupTitles ? { lockedGroupTitles } : {}),
@@ -956,6 +961,11 @@ export class GroupsViewComponent {
 
     onFavoriteToggle(channel: Channel, event: MouseEvent): void {
         this.favoriteToggled.emit({ channel, event });
+    }
+
+    requestHideChannel(): void {
+        const channel = this.contextMenuChannel();
+        if (channel) this.hideRequested.emit(channel);
     }
 
     onChannelContextMenu(channel: Channel, event: MouseEvent): void {

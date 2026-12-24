@@ -1027,6 +1027,9 @@ channel-list-container/
 - `ChannelListContainerComponent` reads `hiddenGroupTitles` from the active M3U
   playlist metadata and passes it into the groups view. Saving dialog changes
   dispatches `PlaylistActions.updatePlaylistMeta`.
+- Single channels are hidden by `channelVisibility`, see
+  [channel visibility](channel-visibility.md). The dialog's "Edit channels"
+  opens that editor.
 - `PlaylistsService.updatePlaylistMeta()` persists `hiddenGroupTitles` into the
   stored playlist payload, and M3U refresh/update flows preserve the existing
   value when refreshed playlist data omits the field.

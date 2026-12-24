@@ -67,7 +67,9 @@
         <app-channel-context-menu
             [showMapEpg]="supportsEpgMapping"
             [favoriteFolderAction]="favoriteFolderMenuAction()"
+            [showHide]="canHideChannel()"
             (mapEpg)="openEpgMapping()"
+            (hide)="hideChannel()"
             (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
         />
     } @else if (searchTermInput() && searchClearable()) {

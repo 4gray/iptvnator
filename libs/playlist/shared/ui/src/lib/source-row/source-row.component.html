@@ -225,6 +225,17 @@
                 <mat-icon>edit</mat-icon>
                 <span>{{ 'WORKSPACE.SOURCES.ROW.EDIT' | translate }}</span>
             </button>
+            <button
+                mat-menu-item
+                type="button"
+                data-test-id="source-edit-channels"
+                (click)="channelsRequested.emit()"
+            >
+                <mat-icon>view_column</mat-icon>
+                <span>{{
+                    'CHANNEL_VISIBILITY.EDIT_CHANNELS' | translate
+                }}</span>
+            </button>
             @if (copyUrl()) {
                 <button
                     mat-menu-item

@@ -87,6 +87,7 @@ import {
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     buildCollectionUid,
@@ -111,6 +112,7 @@ import {
     StalkerItvChannel,
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
+    stalkerChannelIdentity,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
@@ -243,8 +245,14 @@ export class StalkerLiveStreamLayoutComponent
     readonly isRadioMode = computed(
         () => this.stalkerStore.selectedContentType() === 'radio'
     );
-    readonly itvChannels = this.stalkerStore.itvChannels;
+    readonly itvChannels = this.stalkerStore.visibleItvChannels;
     readonly radioChannels = this.stalkerStore.radioChannels;
+    /** With hidden channels: a page of nothing else still has pages after it. */
+    private readonly loadedChannels = computed(() =>
+        this.isRadioMode()
+            ? this.radioChannels()
+            : this.stalkerStore.itvChannels()
+    );
     /**
      * The category in the chosen order. Sorting here, not on one view, keeps
      * the sidebar, the fullscreen panel and remote navigation in one order.
@@ -433,6 +441,7 @@ export class StalkerLiveStreamLayoutComponent
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    private readonly channelVisibility = inject(ChannelVisibilityService);
     readonly contextMenuChannel = signal<StalkerItvChannel | null>(null);
     private contextMenuPlaylistId: string | undefined;
     private readonly folderStore = inject(FavoriteChannelFoldersService);
@@ -895,7 +904,7 @@ export class StalkerLiveStreamLayoutComponent
             // search may be what asked for that page — and every stamped
             // list gets its fill check; the sidebar copy's gate on its search
             // term lives in checkIfNeedsMoreContent.
-            if (this.channels().length > 0) {
+            if (this.loadedChannels().length > 0) {
                 this.isLoadingMore.set(false);
                 setTimeout(() => this.checkIfNeedsMoreContent(), 100);
             }
@@ -1553,6 +1562,16 @@ export class StalkerLiveStreamLayoutComponent
         );
         if (changed && action === 'add')
             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+    }
+
+    hideChannel(): void {
+        const channel = this.contextMenuChannel();
+        const playlistId = this.contextMenuPlaylistId;
+        if (!channel || !playlistId) return;
+        void this.channelVisibility.hideChannel(
+            playlistId,
+            stalkerChannelIdentity(channel)
+        );
     }
 
     async openEpgMapping(): Promise<void> {

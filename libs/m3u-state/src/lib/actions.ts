@@ -38,6 +38,11 @@ export const PlaylistActions = createActionGroup({
                 Playlist['hiddenStalkerCategories']
             >;
         }>(),
+        /** The state is already persisted; this only projects it. */
+        'Channel Visibility Saved': props<{
+            playlistId: string;
+            channelVisibility: NonNullable<Playlist['channelVisibility']>;
+        }>(),
         'Update Playlist Meta': props<{
             playlist: PlaylistMetaUpdate;
             /**

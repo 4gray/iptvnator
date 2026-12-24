@@ -80,7 +80,9 @@ Current workspace routes:
    `StartupBehavior.RestoreLastView` — `dashboard` itself is guarded by
    `dashboardAccessGuard`)
 3. `/workspace/dashboard`
-4. `/workspace/sources`
+4. `/workspace/sources`, and `/workspace/sources/:sourceId/channels` for the
+   [channel editor](channel-visibility.md), a focused page without context
+   panel or header search
 5. `/workspace/playlists/:id/:view` (plus `favorites` and `recent` siblings)
 6. `/workspace/global-favorites`
 7. `/workspace/global-recent`

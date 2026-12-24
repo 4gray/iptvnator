@@ -224,6 +224,20 @@ export class WorkspaceShellHeaderService {
         void openPlaylistInfoDialog(this.dialog, playlist);
     }
 
+    openChannelEditor(): void {
+        const playlist = this.routeState.activePlaylist();
+        if (!playlist) {
+            return;
+        }
+
+        void this.router.navigate([
+            '/workspace',
+            'sources',
+            playlist._id,
+            'channels',
+        ]);
+    }
+
     openAccountInfo(): void {
         const playlist = this.routeState.activePlaylist();
         if (!playlist) {

@@ -407,6 +407,45 @@ describe('PlaylistRefreshActionService', () => {
             );
         });
 
+        it('offers to look at the channels the refresh added', async () => {
+            const success = jest.spyOn(
+                TestBed.inject(NotificationService),
+                'success'
+            );
+            playlistRefreshService.refreshPlaylist.mockImplementation(
+                async () =>
+                    ({
+                        _id: 'm3u-source',
+                        playlist: { items: [] },
+                        channelVisibility: {
+                            version: 1,
+                            entries: {},
+                            rules: [],
+                            onlySelected: [],
+                            added: { earlier: 1, fresh: Date.now() },
+                        },
+                    }) as unknown as Playlist
+            );
+
+            await service.refreshM3uSource(m3u());
+
+            expect(success).toHaveBeenCalledWith(
+                'CHANNEL_VISIBILITY.REFRESHED_WITH_NEW',
+                { count: 1 },
+                {
+                    action: {
+                        labelKey: 'CHANNEL_VISIBILITY.SHOW',
+                        run: expect.any(Function),
+                    },
+                }
+            );
+            success.mock.calls[0][2]?.action?.run();
+            expect(router.navigate).toHaveBeenCalledWith(
+                ['/workspace', 'sources', 'm3u-source', 'channels'],
+                { queryParams: { filter: 'new' } }
+            );
+        });
+
         it('reports failed when the new file cannot be read', async () => {
             playlistRefreshService.refreshPlaylist.mockRejectedValue(
                 new Error('ENOENT: no such file or directory')

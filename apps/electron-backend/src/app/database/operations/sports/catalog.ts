@@ -3,8 +3,10 @@ import type {
     SportsDb,
     SportsGuideChannel,
 } from './sports.types';
-// SQL projects only the fields needed to identify a channel. Stream addresses,
-// provider keys, source URLs and the playlist documents stay inside SQLite.
+import { hiddenSportsChannelTest } from './hidden-channels';
+// SQL projects only the fields needed to identify a channel. Provider keys,
+// source URLs and the playlist documents stay inside SQLite; an M3U address is
+// read to look up hidden channels and never attached to a match.
 /** One M3U or Xtream playlist and the guide sources it may use. */
 interface CatalogList {
     key: string;
@@ -91,7 +93,7 @@ function m3uRows(db: SportsDb, tables, options) {
     )
     SELECT owner,trim(item->>'$.name') name,trim(item->>'$.tvg.id') guide,
         trim(item->>'$.tvg.name') alias,item->>'$.id' item,
-        trim(coalesce(item->>'$.group.title','')) grp
+        trim(coalesce(item->>'$.group.title','')) grp,item->>'$.url' address
     FROM items
     WHERE json_type(item,'$.name')='text' AND trim(item->>'$.name')<>''
       AND lower(trim(coalesce(item->>'$.radio',''))) NOT IN ('true','1')
@@ -110,7 +112,7 @@ function xtreamRows(db: SportsDb, tables, options) {
     return db
         .prepare(
             `SELECT p.rowid owner,trim(c.title) name,trim(c.epg_channel_id) guide,
-        c.xtream_id item,
+        c.xtream_id item,k.xtream_id category,
         ${mappings ? 'm.epg_channel_id' : 'NULL'} manual
         FROM content c JOIN categories k ON c.category_id=k.id
         JOIN playlists p ON p.id=k.playlist_id
@@ -229,7 +231,9 @@ export function matchCatalog(
     const tables = new Set(
         (
             db
-                .prepare("SELECT name FROM pragma_table_list WHERE type='table'")
+                .prepare(
+                    "SELECT name FROM pragma_table_list WHERE type='table'"
+                )
                 .all() as { name: string }[]
         ).map((t) => t.name)
     );
@@ -243,6 +247,7 @@ export function matchCatalog(
     );
     const { result, stalker } = playlists(db, channels);
     const link = lookup(db, channels, tables);
+    const isHidden = hiddenSportsChannelTest(db, tables);
     for (const getRows of [m3uRows, xtreamRows]) {
         for (const row of getRows(db, tables, options)) {
             const list = result.get(row.owner);
@@ -254,6 +259,7 @@ export function matchCatalog(
                 lockedGroups.get(list.key)?.has(row.grp)
             )
                 continue;
+            if (isHidden(list.key, row)) continue;
             list.entries++;
             link(list, row);
         }

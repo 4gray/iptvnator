@@ -1,7 +1,14 @@
-import { computed } from '@angular/core';
+import { computed, type Signal } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
-import { getStalkerLiveRowGenre } from '@iptvnator/shared/interfaces';
+import {
+    getStalkerLiveRowGenre,
+    type ChannelVisibilityState,
+} from '@iptvnator/shared/interfaces';
 import type { StalkerCategoryLabel } from '../../stalker-category-label';
+import {
+    visibleStalkerChannels,
+    visibleStalkerGenres,
+} from '../../stalker-channel-visibility';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
 import { withoutWithheldStalkerItems } from '../utils';
 import {
@@ -15,6 +22,8 @@ interface ComputedDeps {
     store: StalkerContentSignals;
     itvCache: StalkerItvCacheService;
     parentalLock: ParentalLockService;
+    /** Which live channels the user hides in the source on screen. */
+    channelVisibility: Signal<ChannelVisibilityState | undefined>;
 }
 
 /** Live TV signals: the cached full channel list, counts and ownership. */
@@ -22,10 +31,11 @@ export function stalkerItvComputed({
     store,
     itvCache,
     parentalLock,
+    channelVisibility,
 }: ComputedDeps) {
     /**
      * The whole portal's ITV channel list (all categories) when
-     * cached, minus hidden and parental-locked genres.
+     * cached, minus hidden channels and hidden or parental-locked genres.
      * `versionFor` establishes the reactive dependency so this
      * recomputes when the list becomes ready or is refreshed.
      */
@@ -33,10 +43,13 @@ export function stalkerItvComputed({
         const playlist = store.currentPlaylist();
         itvCache.versionFor(playlist);
         parentalLock.version();
-        return withoutWithheldStalkerItems(
-            itvCache.getChannels(playlist) ?? [],
-            'itv',
-            withheldStalkerCategoryIds(parentalLock, playlist, 'itv')
+        return visibleStalkerChannels(
+            withoutWithheldStalkerItems(
+                itvCache.getChannels(playlist) ?? [],
+                'itv',
+                withheldStalkerCategoryIds(parentalLock, playlist, 'itv')
+            ),
+            channelVisibility()
         );
     });
 
@@ -109,6 +122,10 @@ export function stalkerItvComputed({
         ),
         /** Exposes the whole portal's ITV channel list so search can span every channel. */
         itvFullChannelList,
+        /** The loaded rows of the selected genre, without hidden channels. */
+        visibleItvChannels: computed(() =>
+            visibleStalkerChannels(store.itvChannels(), channelVisibility())
+        ),
         /**
          * True when the currently selected ITV category can be served
          * from the full-list cache. Censored (adult) genres are usually
@@ -148,6 +165,7 @@ export function stalkerItvComputed({
 export function stalkerCatalogComputed({
     store,
     parentalLock,
+    channelVisibility,
 }: Omit<ComputedDeps, 'itvCache'>) {
     /** The selected section's genres with the withheld ones removed. */
     const visibleCategoryResource = computed(() => {
@@ -158,11 +176,15 @@ export function stalkerCatalogComputed({
             store.currentPlaylist(),
             contentType
         );
-        const categories = getCategoriesByType(
+        const allCategories = getCategoriesByType(
             store,
             contentType,
             stalkerPlaylistKey(store.currentPlaylist())
         );
+        const categories =
+            contentType === 'itv'
+                ? visibleStalkerGenres(allCategories, channelVisibility())
+                : allCategories;
         return withheld.size === 0
             ? categories
             : categories.filter(

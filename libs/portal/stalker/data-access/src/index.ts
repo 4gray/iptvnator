@@ -4,6 +4,7 @@ export * from './lib/stores/stalker-store.contracts';
 export * from './lib/stores/utils';
 export * from './lib/stalker-account-info.service';
 export * from './lib/stalker-category-label';
+export { stalkerChannelIdentity } from './lib/stalker-channel-visibility';
 export * from './lib/stalker-content-types';
 export * from './lib/stalker-portal-error';
 export * from './lib/stalker-response-classification';
