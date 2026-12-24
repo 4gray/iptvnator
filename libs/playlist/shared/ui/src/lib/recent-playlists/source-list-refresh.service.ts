@@ -44,6 +44,13 @@ const XTREAM_PHASE_KEYS: Record<string, string> = {
     'deleting-content': 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.DELETING_CONTENT',
     'deleting-categories':
         'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.DELETING_CATEGORIES',
+    // An in-place refresh downloads first and replaces afterwards.
+    'loading-categories': 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING',
+    'loading-content': 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING',
+    preparing: 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.COLLECTING_DATA',
+    'saving-categories': 'WORKSPACE.SHELL.XTREAM_IMPORT_SAVING',
+    'saving-content': 'WORKSPACE.SHELL.XTREAM_IMPORT_SAVING',
+    restoring: 'WORKSPACE.SHELL.XTREAM_IMPORT_RESTORING_RECENT',
 };
 
 /**
@@ -114,7 +121,10 @@ export class SourceListRefreshService {
                     'HOME.PLAYLISTS.REFRESH'
             );
         }
-        if (operation.operation === 'delete-xtream-content') {
+        if (
+            operation.operation === 'delete-xtream-content' ||
+            operation.operation === 'xtream-refresh-in-place'
+        ) {
             return this.translate.instant(
                 XTREAM_PHASE_KEYS[operation.phase ?? ''] ??
                     'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.IN_PROGRESS'

@@ -230,9 +230,11 @@
             "REFRESH_XTREAM": "Xtream hesabını uzaktan yenile",
             "REFRESH_XTREAM_DIALOG": {
                 "TITLE": "Xtream hesabını yenile",
-                "MESSAGE": "Bu işlem yerel Xtream önbelleğini siler ve kategoriler ile yayınları uzak sunucudan yeniden içe aktarır. Favoriler, son izlenen öğeler, gizli kategori görünürlüğü ve oynatma ilerlemesi, eşleşen içerik hâlâ varsa başarılı bir yeniden içe aktarmadan sonra geri yüklenir. Sunucuya ulaşılamazsa geri yükleme, daha sonraki başarılı bir yenilemeye kadar beklemede kalır. Devam edilsin mi?",
+                "MESSAGE": "Kategoriler ve yayınlar uzak sunucudan yeniden indirilir, ardından yerel Xtream önbelleği değiştirilir. Sunucuya ulaşılamazsa veya sunucu boş bir katalog döndürürse kayıtlı katalog olduğu gibi kalır. Eşleşen içerik hâlâ mevcutsa favoriler, son izlenenler, gizli kategorilerin görünürlüğü ve oynatma ilerlemesi korunur. Devam edilsin mi?",
                 "STARTED": "Yenileme başladı. Hesap açılıyor...",
                 "ERROR": "Hesap yenilenemedi. Lütfen tekrar deneyin.",
+                "ERROR_KEPT": "Hesap yenilenemedi. Kayıtlı katalog korundu.",
+                "EMPTY_CATALOG": "Sunucu boş bir katalog döndürdü. Kayıtlı katalog korundu.",
                 "IN_PROGRESS": "Hesap yenileniyor...",
                 "COLLECTING_DATA": "Favoriler ve son izlenenler toplanıyor...",
                 "DELETING_CONTENT": "Önbelleğe alınmış içerik kaldırılıyor...",

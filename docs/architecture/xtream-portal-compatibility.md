@@ -60,8 +60,22 @@ PWA loaders normalize API responses into their session caches. Tests load PWA
 catalogs through those same API-backed readers instead of seeding a second
 public write path.
 
-Destructive refresh belongs to `XtreamRefreshFlowService`; the data-source
-contract has no separate clear-and-snapshot entry point. Browser backup tests
+Manual refresh belongs to `XtreamRefreshFlowService`; the data-source
+contract has no separate clear-and-snapshot entry point. Refresh source
+downloads first: the flow hands the source to
+`XtreamSelectedCatalogRefreshService.refresh`, which fetches categories
+and content of every selected type and only then replaces the saved rows, so a
+source that does not answer keeps its catalog. A type that answers with an
+empty list while rows are saved fails the whole refresh
+(`XtreamCatalogEmptiedError`): panels answer an expired or blocked account
+that way. Afterwards the flow writes a new `updateDate` (open views reload
+from it) and opens the source only when the user is still where the refresh
+started and not already inside that source. A failure before the replacement
+changes nothing; a failure during it leaves the type incomplete and the next
+import of the opened source finishes it. The flow that clears first remains
+for Clear catalog, for a source with no section selected, for a source whose
+restore is still pending (its catalog is already gone or incomplete) and behind the kill switch
+`localStorage['iptvnator.xtreamRefreshInPlace'] = 'off'`. Browser backup tests
 use `PwaXtreamBackupStorage` export/restore to preserve typed collection identity,
 saved snapshots and artwork. Manage Categories writes explicit SQLite choices
 through `DatabaseService` on desktop. The browser stores changed provider IDs

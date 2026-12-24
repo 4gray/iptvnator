@@ -230,9 +230,11 @@
             "REFRESH_XTREAM": "Xtream-fiók frissítése a távoli kiszolgálóról",
             "REFRESH_XTREAM_DIALOG": {
                 "TITLE": "Xtream-fiók frissítése",
-                "MESSAGE": "A művelet törli a helyi Xtream-gyorsítótárat, majd újraimportálja a kategóriákat és az adatfolyamokat a távoli kiszolgálóról. Sikeres újraimportálás után visszaállnak a kedvencek, a megtekintési előzmények, a rejtett kategóriák láthatósági beállításai és a mentett lejátszási pozíciók, amennyiben a hozzájuk tartozó tartalom továbbra is elérhető. Ha a kiszolgáló nem érhető el, a visszaállítás függőben marad egy későbbi sikeres frissítésig. Folytatja?",
+                "MESSAGE": "A kategóriák és a streamek újra letöltődnek a távoli szerverről, majd a helyi Xtream-gyorsítótár lecserélődik. Ha a szerver nem érhető el, vagy üres katalógust ad vissza, a mentett katalógus változatlan marad. A kedvencek, a nemrég megtekintett elemek, a rejtett kategóriák láthatósága és a lejátszási előrehaladás megmarad, ha a megfelelő tartalom még létezik. Folytatja?",
                 "STARTED": "A frissítés elindult. A fiók megnyitása…",
                 "ERROR": "Nem sikerült frissíteni a fiókot. Próbálja újra.",
+                "ERROR_KEPT": "Nem sikerült frissíteni a fiókot. A mentett katalógus megmaradt.",
+                "EMPTY_CATALOG": "A szerver üres katalógust adott vissza. A mentett katalógus megmaradt.",
                 "IN_PROGRESS": "Fiók frissítése…",
                 "COLLECTING_DATA": "Kedvencek és megtekintési előzmények összegyűjtése…",
                 "DELETING_CONTENT": "Gyorsítótárazott tartalom eltávolítása…",

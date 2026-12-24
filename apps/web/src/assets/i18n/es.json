@@ -230,9 +230,11 @@
             "REFRESH_XTREAM": "Actualizar cuenta Xtream desde el servidor remoto",
             "REFRESH_XTREAM_DIALOG": {
                 "TITLE": "Actualizar cuenta Xtream",
-                "MESSAGE": "Esto eliminará la caché local de Xtream y volverá a importar las categorías y los streams desde el servidor remoto. Los favoritos, los elementos vistos recientemente, la visibilidad de las categorías ocultas y el progreso de reproducción se restauran tras una nueva importación correcta cuando aún existe el contenido equivalente. Si no se puede contactar con el servidor, la restauración queda pendiente hasta una actualización posterior con éxito. ¿Continuar?",
+                "MESSAGE": "Las categorías y los streams se descargan de nuevo desde el servidor remoto y después se reemplaza la caché local de Xtream. Si no se puede acceder al servidor o este devuelve un catálogo vacío, el catálogo guardado se mantiene sin cambios. Los favoritos, los elementos vistos recientemente, la visibilidad de las categorías ocultas y el progreso de reproducción se conservan cuando el contenido correspondiente sigue existiendo. ¿Continuar?",
                 "STARTED": "Actualización iniciada. Abriendo la cuenta…",
                 "ERROR": "No se pudo actualizar la cuenta. Inténtalo de nuevo.",
+                "ERROR_KEPT": "No se pudo actualizar la cuenta. Se conservó el catálogo guardado.",
+                "EMPTY_CATALOG": "El servidor devolvió un catálogo vacío. Se conservó el catálogo guardado.",
                 "IN_PROGRESS": "Actualizando cuenta…",
                 "COLLECTING_DATA": "Recopilando favoritos y vistos recientemente…",
                 "DELETING_CONTENT": "Eliminando contenido en caché…",
