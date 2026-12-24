@@ -744,7 +744,7 @@ describe('StalkerCatalogSyncService', () => {
         db.save
             .mockImplementationOnce(db.save.getMockImplementation() as never)
             .mockImplementationOnce(db.save.getMockImplementation() as never)
-            .mockResolvedValueOnce({ success: false });
+            .mockResolvedValueOnce({ success: false, known: 0 });
 
         await service.start(PLAYLIST);
         await settle(200);
