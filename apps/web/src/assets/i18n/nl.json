@@ -3225,6 +3225,7 @@
         },
         "PICKER": {
             "TITLE": "Wie kijkt er?",
+            "LAST_USED": "Laatst gebruikt",
             "MANAGE": "Profielen beheren",
             "OPEN_PARENTAL_LOCK": "Instellingen voor ouderlijk toezicht openen",
             "LOADING": "Profielen openen…",

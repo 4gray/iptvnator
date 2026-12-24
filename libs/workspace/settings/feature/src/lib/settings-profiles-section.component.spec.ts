@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { from, of } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
@@ -36,6 +37,8 @@ async function setup(
         forced?: boolean;
         setupPin?: boolean;
         syncs?: { activity: boolean; favorites: boolean; history: boolean };
+        /** The page url, for the picker's `?add=1` hand-over. */
+        url?: string;
     } = {}
 ) {
     localStorage.setItem(
@@ -45,6 +48,7 @@ async function setup(
     await prepareSourceConnection();
     const fake = fakeRuntime(options.profiles);
     const dialogOpen = jest.fn();
+    const navigate = jest.fn(async () => true);
     const confirmPin = jest.fn(async () => options.parental ?? true);
     const setupPin = jest.fn(async () => options.setupPin ?? true);
     const syncs = signal(
@@ -88,8 +92,26 @@ async function setup(
             },
             { provide: ProfileSeparationService, useValue: separation },
             { provide: DialogService, useValue: { openConfirmDialog } },
+            ...(options.url
+                ? [
+                      {
+                          provide: Router,
+                          useValue: {
+                              url: options.url,
+                              parseUrl: (url: string) => ({
+                                  queryParams: Object.fromEntries(
+                                      new URLSearchParams(url.split('?')[1])
+                                  ),
+                              }),
+                              navigate,
+                          },
+                      },
+                  ]
+                : []),
         ],
     });
+    if (options.url)
+        dialogOpen.mockReturnValue({ afterClosed: () => of(undefined) });
     const fixture = TestBed.createComponent(SettingsProfilesSectionComponent);
     const settle = async () => {
         // The runtime arrives through a dynamic import.
@@ -139,6 +161,7 @@ async function setup(
         click,
         answerDialog,
         dialogOpen,
+        navigate,
         confirmPin,
         openConfirmDialog,
         setupPin,
@@ -682,5 +705,24 @@ describe('SettingsProfilesSectionComponent', () => {
         );
         fixture.detectChanges();
         expect(ask.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('opens the add form when the picker hands over with ?add=1, once', async () => {
+        const { dialogOpen, navigate } = await setup({
+            url: '/workspace/settings/profiles?add=1',
+        });
+        expect(dialogOpen).toHaveBeenCalledTimes(1);
+        expect(dialogOpen.mock.calls[0][1].data.profile).toBeUndefined();
+        expect(navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({ queryParams: { add: null } })
+        );
+    });
+
+    it('leaves the form closed on a plain visit', async () => {
+        const { dialogOpen } = await setup({
+            url: '/workspace/settings/profiles',
+        });
+        expect(dialogOpen).not.toHaveBeenCalled();
     });
 });

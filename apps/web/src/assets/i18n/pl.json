@@ -3225,6 +3225,7 @@
         },
         "PICKER": {
             "TITLE": "Kto ogląda?",
+            "LAST_USED": "Ostatnio używany",
             "MANAGE": "Zarządzaj profilami",
             "OPEN_PARENTAL_LOCK": "Otwórz ustawienia kontroli rodzicielskiej",
             "LOADING": "Otwieranie profili…",

@@ -3225,6 +3225,7 @@
         },
         "PICKER": {
             "TITLE": "¿Quién está viendo?",
+            "LAST_USED": "Último usado",
             "MANAGE": "Administrar perfiles",
             "OPEN_PARENTAL_LOCK": "Abrir los ajustes del control parental",
             "LOADING": "Abriendo perfiles…",

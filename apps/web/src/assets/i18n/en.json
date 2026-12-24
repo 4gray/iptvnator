@@ -3225,6 +3225,7 @@
         },
         "PICKER": {
             "TITLE": "Who's watching?",
+            "LAST_USED": "Last used",
             "MANAGE": "Manage profiles",
             "OPEN_PARENTAL_LOCK": "Open parental lock settings",
             "LOADING": "Opening profiles…",

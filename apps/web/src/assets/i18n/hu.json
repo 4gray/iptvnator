@@ -3225,6 +3225,7 @@
         },
         "PICKER": {
             "TITLE": "Ki használja az alkalmazást?",
+            "LAST_USED": "Legutóbb használt",
             "MANAGE": "Profilok kezelése",
             "OPEN_PARENTAL_LOCK": "Szülői felügyelet beállításainak megnyitása",
             "LOADING": "Profilok betöltése…",

@@ -9,11 +9,13 @@ import {
     signal,
     viewChildren,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     DEFAULT_PROFILE_ID,
+    PROFILE_LIMIT,
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
 import { StateViewComponent } from '@iptvnator/ui/state';
@@ -50,6 +52,7 @@ const KEY_DIRECTION: Readonly<Record<string, Direction>> = {
     templateUrl: './profile-picker.component.html',
     styleUrl: './profile-picker.component.scss',
     imports: [
+        MatButtonModule,
         MatIconModule,
         ProfileAvatarComponent,
         RouterLink,
@@ -66,7 +69,7 @@ export class ProfilePickerComponent {
         inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl')
     );
     private readonly tiles =
-        viewChildren<ElementRef<HTMLButtonElement>>('tile');
+        viewChildren<ElementRef<HTMLElement>>('tile');
     private focused = false;
 
     /** Only Default can be picked while profiles are off. */
@@ -77,6 +80,11 @@ export class ProfilePickerComponent {
             : (list?.profiles.filter(
                   (profile) => profile.id === DEFAULT_PROFILE_ID
               ) ?? []);
+    });
+    /** The tile opens the form in Settings > Profiles; off while profiles are off. */
+    readonly canAdd = computed(() => {
+        const list = this.runtime.list();
+        return !!list?.enabled && list.profiles.length < PROFILE_LIMIT;
     });
     readonly activeId = this.runtime.activeId;
     /** The first refresh has answered; a server without profiles never gives a list. */
