@@ -383,6 +383,21 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(body.slice(dispatch)).toContain('sessionCopy->containerView');
     });
 
+    it('reports a swap for every software frame, as hidden frames do', () => {
+        // mpv waits up to 200 ms per frame for a client that reports swaps
+        // only sometimes: one hidden period would slow playback for good.
+        const start = nativeSource.indexOf('void renderSoftwareFrame(');
+        const body = nativeSource.slice(
+            start,
+            nativeSource.indexOf('void renderOpenGLFrame(')
+        );
+        const render = body.indexOf('mpv_render_context_render(');
+        expect(render).toBeGreaterThan(-1);
+        expect(body.indexOf('mpv_render_context_report_swap(')).toBeGreaterThan(
+            render
+        );
+    });
+
     it('reads mpv string properties through the char** the API hands out', () => {
         expect(nativeSource).not.toMatch(
             /static_cast<char\*>\(property->data\)/
