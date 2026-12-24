@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "Profile",
             "SUBTITLE": "Daj każdej osobie w domu własny profil na tym serwerze. PIN profilu to lekka blokada dla dzieci i współlokatorów, a nie zabezpieczenie: każdy, kto ma dostęp do serwera, nadal może dotrzeć do wszystkich jego danych.",
-            "SHARED_NOTE_FAVORITES": "Ulubione są wspólne dla wszystkich profili, dopóki ich synchronizacja nie zostanie włączona.",
-            "SHARED_NOTE_HISTORY": "Ostatnio oglądane pozycje są wspólne dla wszystkich profili, dopóki ich synchronizacja nie zostanie włączona.",
-            "SHARED_NOTE_ACTIVITY": "Pozycje odtwarzania są wspólne dla wszystkich profili, dopóki ich synchronizacja nie zostanie włączona.",
             "UNSUPPORTED": "Żaden połączony serwer nie obsługuje profili, dlatego w Ustawieniach nie ma sekcji Profile. Połącz lub zaktualizuj serwer, aby z nich korzystać.",
             "LOADING": "Wczytywanie profili…",
             "LOAD_ERROR_TITLE": "Nie udało się wczytać profili",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "Domownicy",
             "ADD": "Dodaj profil",
             "LIMIT_REACHED": "Serwer obsługuje maksymalnie {{max}} profili.",
+            "MAIN_PROFILE": "Profil główny",
+            "MORE_ACTIONS": "Więcej działań: {{name}}",
             "MOVE_UP": "Przesuń {{name}} w górę",
             "MOVE_DOWN": "Przesuń {{name}} w dół",
             "EDIT": "Edytuj profil {{name}}",
@@ -921,6 +920,8 @@
             "COLOUR": "Kolor",
             "EMOJI": "Emoji (opcjonalnie)",
             "EMOJI_HINT": "Jedno emoji, wyświetlane zamiast pierwszej litery.",
+            "EMOJI_LETTER": "Użyj pierwszej litery",
+            "EMOJI_CUSTOM": "Albo wklej własne emoji",
             "KIDS": "Profil dziecka",
             "KIDS_HINT": "Wyjście z profilu dziecka wymaga rodzicielskiego kodu PIN. Profil dziecka nie może mieć kodu PIN profilu.",
             "KIDS_DEFAULT_HINT": "Profil domyślny nie może być profilem dziecka.",
@@ -3184,7 +3185,6 @@
         "DOWNLOAD_RECOVERY": "Plik w folderze pobierania wymaga uwagi"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Domyślny",
         "BADGE_KIDS": "Dziecko",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {
@@ -3221,6 +3221,7 @@
         },
         "PICKER": {
             "TITLE": "Kto ogląda?",
+            "LAST_USED": "Ostatnio używany",
             "MANAGE": "Zarządzaj profilami",
             "OPEN_PARENTAL_LOCK": "Otwórz ustawienia kontroli rodzicielskiej",
             "LOADING": "Otwieranie profili…",

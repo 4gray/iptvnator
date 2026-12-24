@@ -8,7 +8,7 @@
 .profile-dialog {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--app-space-4);
 }
 
 .profile-dialog__preview {
@@ -16,14 +16,14 @@
     justify-content: center;
 }
 
-.profile-dialog__swatches {
+.profile-dialog__group {
     margin: 0;
     padding: 0;
     border: 0;
 
     legend {
         padding: 0;
-        margin-bottom: 8px;
+        margin-bottom: var(--app-space-2);
         font-size: var(--app-text-sm);
         color: var(--mat-sys-on-surface-variant);
     }
@@ -32,7 +32,7 @@
 .profile-dialog__swatch-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .profile-dialog__swatch {
@@ -53,9 +53,60 @@
     }
 }
 
+.profile-dialog__emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--app-space-0-5);
+}
+
+.profile-dialog__emoji {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    min-width: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--app-radius-md);
+    background: transparent;
+    color: var(--mat-sys-on-surface);
+    font: inherit;
+    font-size: var(--app-text-2xl);
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &[aria-checked='true'] {
+        border-color: var(--app-selection-border);
+        background: var(--app-selection-surface);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+.profile-dialog__emoji--letter {
+    font-size: var(--app-text-xl);
+    font-weight: 700;
+}
+
+[hidden] {
+    display: none;
+}
+
+// A smaller state layer keeps the box near the form's text edge instead of
+// 11px inside it; the label stays part of the click target.
+.profile-dialog__kids mat-checkbox {
+    --mat-checkbox-state-layer-size: var(--app-space-6);
+}
+
 .profile-dialog__kids p,
 .profile-dialog__note {
-    margin: 4px 0 0;
+    margin: var(--app-space-1) 0 0;
     font-size: var(--app-text-sm);
     color: var(--mat-sys-on-surface-variant);
     line-height: 1.5;
@@ -67,13 +118,17 @@
 
 .profile-dialog__failure {
     margin: 0;
-    padding: 8px 24px 0;
+    padding: var(--app-space-2) var(--app-space-6) 0;
     font-size: var(--app-text-sm);
     color: var(--mat-sys-error);
 }
 
 // Phone breakpoint: the colour swatches get a 44px target.
 @include bp.width-below(phone) {
+    .profile-dialog__emoji-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
     .profile-dialog__swatch {
         position: relative;
 

@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "個人檔案",
             "SUBTITLE": "為家中的每個人在此伺服器上建立專屬的個人檔案。個人檔案 PIN 碼只是針對孩子和同住者的簡易鎖，並非真正的安全機制：任何能存取伺服器的人仍可查看其所有資料。",
-            "SHARED_NOTE_FAVORITES": "在開啟同步之前，我的最愛由所有設定檔共用。",
-            "SHARED_NOTE_HISTORY": "在開啟同步之前，最近觀看由所有設定檔共用。",
-            "SHARED_NOTE_ACTIVITY": "在開啟同步之前，播放位置由所有設定檔共用。",
             "UNSUPPORTED": "沒有已連線的伺服器支援設定檔，因此設定中沒有「設定檔」區段。請連線或更新伺服器以使用它們。",
             "LOADING": "正在載入個人檔案…",
             "LOAD_ERROR_TITLE": "無法載入個人檔案",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "家庭成員",
             "ADD": "新增個人檔案",
             "LIMIT_REACHED": "一台伺服器最多可容納 {{max}} 個個人檔案。",
+            "MAIN_PROFILE": "主要個人檔案",
+            "MORE_ACTIONS": "{{name}} 的更多操作",
             "MOVE_UP": "上移 {{name}}",
             "MOVE_DOWN": "下移 {{name}}",
             "EDIT": "編輯 {{name}}",
@@ -921,6 +920,8 @@
             "COLOUR": "顏色",
             "EMOJI": "表情符號（選填）",
             "EMOJI_HINT": "僅限一個表情符號，將取代首字顯示。",
+            "EMOJI_LETTER": "使用首字母",
+            "EMOJI_CUSTOM": "或貼上自己的表情符號",
             "KIDS": "兒童個人檔案",
             "KIDS_HINT": "退出兒童個人檔案需要輸入家長 PIN 碼。兒童個人檔案不能設定個人檔案 PIN 碼。",
             "KIDS_DEFAULT_HINT": "預設個人檔案不能設為兒童個人檔案。",
@@ -3184,7 +3185,6 @@
         "DOWNLOAD_RECOVERY": "下載資料夾中的一個檔案需要處理"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "預設",
         "BADGE_KIDS": "兒童",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {
@@ -3221,6 +3221,7 @@
         },
         "PICKER": {
             "TITLE": "誰在觀看？",
+            "LAST_USED": "上次使用",
             "MANAGE": "管理個人檔案",
             "OPEN_PARENTAL_LOCK": "開啟家長監護設定",
             "LOADING": "正在開啟個人檔案…",

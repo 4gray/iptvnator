@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "Profiller",
             "SUBTITLE": "Bu sunucuda hanedeki her kişiye kendi profilini verin. Profil PIN'i çocuklar ve ev arkadaşları için hafif bir kilittir, güvenlik değildir: sunucuya erişimi olan herkes yine de tüm verilerine ulaşabilir.",
-            "SHARED_NOTE_FAVORITES": "Favoriler, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
-            "SHARED_NOTE_HISTORY": "Son izlenenler, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
-            "SHARED_NOTE_ACTIVITY": "Oynatma konumları, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
             "UNSUPPORTED": "Bağlı hiçbir sunucu profilleri desteklemiyor, bu yüzden Ayarlar'da Profiller bölümü yok. Kullanmak için bir sunucu bağlayın veya güncelleyin.",
             "LOADING": "Profiller yükleniyor…",
             "LOAD_ERROR_TITLE": "Profiller yüklenemedi",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "Hane üyeleri",
             "ADD": "Profil ekle",
             "LIMIT_REACHED": "Bir sunucu en fazla {{max}} profil tutar.",
+            "MAIN_PROFILE": "Ana profil",
+            "MORE_ACTIONS": "{{name}} için diğer işlemler",
             "MOVE_UP": "{{name}} profilini yukarı taşı",
             "MOVE_DOWN": "{{name}} profilini aşağı taşı",
             "EDIT": "{{name}} profilini düzenle",
@@ -921,6 +920,8 @@
             "COLOUR": "Renk",
             "EMOJI": "Emoji (isteğe bağlı)",
             "EMOJI_HINT": "Tek bir emoji; ilk harf yerine gösterilir.",
+            "EMOJI_LETTER": "İlk harfi kullan",
+            "EMOJI_CUSTOM": "Veya kendi emojini yapıştır",
             "KIDS": "Çocuk profili",
             "KIDS_HINT": "Çocuk profilinden çıkmak için ebeveyn PIN'i istenir. Çocuk profilinde profil PIN'i olamaz.",
             "KIDS_DEFAULT_HINT": "Varsayılan profil çocuk profili olamaz.",
@@ -3184,7 +3185,6 @@
         "DOWNLOAD_RECOVERY": "İndirme klasöründeki bir dosya ilgi bekliyor"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Varsayılan",
         "BADGE_KIDS": "Çocuk",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {
@@ -3221,6 +3221,7 @@
         },
         "PICKER": {
             "TITLE": "Kim izliyor?",
+            "LAST_USED": "Son kullanılan",
             "MANAGE": "Profilleri yönet",
             "OPEN_PARENTAL_LOCK": "Ebeveyn kilidi ayarlarını aç",
             "LOADING": "Profiller açılıyor…",

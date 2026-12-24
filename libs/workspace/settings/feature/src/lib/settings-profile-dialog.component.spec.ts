@@ -6,7 +6,10 @@ import {
     type SettingsProfileDialogData,
 } from './settings-profile-dialog.component';
 
-function setup(submit: SettingsProfileDialogData['submit']) {
+function setup(
+    submit: SettingsProfileDialogData['submit'] = async () => null,
+    profile?: SettingsProfileDialogData['profile']
+) {
     const close = vi.fn();
     const ref = { close, disableClose: false };
     TestBed.configureTestingModule({
@@ -17,6 +20,7 @@ function setup(submit: SettingsProfileDialogData['submit']) {
                 useValue: {
                     suggestedColour: '#3b82f6',
                     submit,
+                    ...(profile ? { profile } : {}),
                 } satisfies SettingsProfileDialogData,
             },
             { provide: MatDialogRef, useValue: ref },
@@ -35,16 +39,108 @@ describe('SettingsProfileDialogComponent', () => {
         expect(pin.closest('app-field')!.classList).toContain('app-field--pin');
     });
 
-    it('shows an example name and emoji while the fields are empty', () => {
+    it('shows an example name while the field is empty', () => {
         const { el } = setup(async () => null);
-        const placeholder = (id: string) =>
+        expect(
             el
-                .querySelector(`[data-test-id="${id}"]`)
-                ?.getAttribute('placeholder');
-        expect(placeholder('profile-name')).toBe(
-            'SETTINGS.PROFILES.NAME_PLACEHOLDER'
+                .querySelector('[data-test-id="profile-name"]')
+                ?.getAttribute('placeholder')
+        ).toBe('SETTINGS.PROFILES.NAME_PLACEHOLDER');
+    });
+
+    it('picks an emoji from the grid and goes back to the letter', () => {
+        const { el, fixture } = setup(async () => null);
+        const cell = (id: string) =>
+            el.querySelector<HTMLButtonElement>(`[data-test-id="${id}"]`)!;
+        const avatar = () =>
+            el.querySelector('app-profile-avatar')!.textContent!.trim();
+        expect(cell('profile-emoji-letter').textContent!.trim()).toBe('S');
+        expect(cell('profile-emoji-letter').getAttribute('aria-checked')).toBe(
+            'true'
         );
-        expect(placeholder('profile-emoji')).toBe('🙂');
+
+        cell('profile-emoji-🦊').click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.emoji()).toBe('🦊');
+        expect(avatar()).toBe('🦊');
+        expect(cell('profile-emoji-🦊').getAttribute('aria-checked')).toBe(
+            'true'
+        );
+
+        cell('profile-emoji-letter').click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.emoji()).toBe('');
+        expect(avatar()).toBe('S');
+    });
+
+    it('shows one row of emoji and keeps the rest and the paste field behind More', async () => {
+        const { el, fixture } = setup();
+        const cells = () => el.querySelectorAll('.profile-dialog__emoji').length;
+        const more = el.querySelector<HTMLButtonElement>(
+            '[data-test-id="profile-emoji-more"]'
+        )!;
+        const custom = el.querySelector<HTMLElement>('#profile-emoji-custom')!;
+        expect(cells()).toBe(12);
+        expect(custom.hidden).toBe(true);
+        expect(more.getAttribute('aria-expanded')).toBe('false');
+        more.click();
+        fixture.detectChanges();
+        expect(cells()).toBe(32);
+        expect(custom.hidden).toBe(false);
+        expect(more.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('opens the full list at once when the profile has an emoji outside the first row', async () => {
+        const { el } = setup(undefined, {
+            id: 'synthetic-kai',
+            scope: 'profile:synthetic-kai',
+            name: 'Synthetic Kai',
+            colour: '#14b8a6',
+            emoji: '🧸',
+            hasPin: false,
+            kids: false,
+            sortOrder: 0,
+        });
+        expect(el.querySelectorAll('.profile-dialog__emoji').length).toBe(32);
+        expect(
+            el.querySelector<HTMLElement>('#profile-emoji-custom')!.hidden
+        ).toBe(false);
+    });
+
+    it('refuses typed text at once and keeps it out of the preview', async () => {
+        const submit = vi.fn(async () => null);
+        const { el, fixture } = setup(submit);
+        fixture.componentInstance.emoji.set(':smile:');
+        fixture.detectChanges();
+        const input = el.querySelector('[data-test-id="profile-emoji"]')!;
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            el.querySelector(`#${input.getAttribute('aria-describedby')}`)
+                ?.textContent
+        ).toContain('PROFILES.ERRORS.INVALID_EMOJI');
+        expect(
+            el.querySelector('app-profile-avatar')!.textContent!.trim()
+        ).toBe('S');
+        await fixture.componentInstance.save();
+        expect(submit).not.toHaveBeenCalled();
+
+        // A pasted emoji that is not in the grid is accepted.
+        fixture.componentInstance.pickEmoji('🐙');
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+        expect(
+            el.querySelector('app-profile-avatar')!.textContent!.trim()
+        ).toBe('🐙');
+    });
+
+    it('explains the parental PIN only once Kids is ticked', () => {
+        const { el, fixture } = setup(async () => null);
+        const note = () =>
+            el.querySelector('[data-test-id="profile-kids-parental-note"]');
+        expect(note()).toBeNull();
+        fixture.componentInstance.setKids(true);
+        fixture.detectChanges();
+        expect(note()).toBeTruthy();
     });
 
     it('closes with true once the save went through', async () => {

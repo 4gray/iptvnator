@@ -912,9 +912,6 @@
         "PROFILES": {
             "TITLE": "Profiles",
             "SUBTITLE": "Give each person in the household their own profile on this server. A profile PIN is a light lock for kids and housemates, not security: anyone with access to the server can still reach all of its data.",
-            "SHARED_NOTE_FAVORITES": "Favorites are shared by all profiles until their sync is turned on.",
-            "SHARED_NOTE_HISTORY": "Recently watched items are shared by all profiles until their sync is turned on.",
-            "SHARED_NOTE_ACTIVITY": "Playback positions are shared by all profiles until their sync is turned on.",
             "UNSUPPORTED": "No connected server supports profiles, so Settings has no Profiles section. Connect or update a server to use them.",
             "LOADING": "Loading profiles…",
             "LOAD_ERROR_TITLE": "Profiles could not be loaded",
@@ -930,6 +927,8 @@
             "LIST_TITLE": "Household members",
             "ADD": "Add profile",
             "LIMIT_REACHED": "A server holds up to {{max}} profiles.",
+            "MAIN_PROFILE": "Main profile",
+            "MORE_ACTIONS": "More actions for {{name}}",
             "MOVE_UP": "Move {{name}} up",
             "MOVE_DOWN": "Move {{name}} down",
             "EDIT": "Edit {{name}}",
@@ -947,6 +946,8 @@
             "COLOUR": "Colour",
             "EMOJI": "Emoji (optional)",
             "EMOJI_HINT": "One emoji, shown instead of the first letter.",
+            "EMOJI_LETTER": "Use the first letter",
+            "EMOJI_CUSTOM": "Or paste your own emoji",
             "KIDS": "Kids profile",
             "KIDS_HINT": "Leaving a kids profile asks for the parental PIN. A kids profile cannot have a profile PIN.",
             "KIDS_DEFAULT_HINT": "The Default profile cannot be a kids profile.",
@@ -3184,7 +3185,6 @@
         "DOWNLOAD_RECOVERY": "A file in the download folder needs attention"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Default",
         "BADGE_KIDS": "Kids",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {
@@ -3221,6 +3221,7 @@
         },
         "PICKER": {
             "TITLE": "Who's watching?",
+            "LAST_USED": "Last used",
             "MANAGE": "Manage profiles",
             "OPEN_PARENTAL_LOCK": "Open parental lock settings",
             "LOADING": "Opening profiles…",
