@@ -200,10 +200,24 @@ export async function finalizeXtreamCaptureAfterRendererTerminal<
     });
 }
 
+/**
+ * Electron main mutes the proxy agents' `debug` output at startup, and that
+ * module writes its namespaces back to `DEBUG` (`suppressProxyAgentDebug`).
+ */
+const PROXY_AGENT_DEBUG_SUPPRESSION =
+    '-https-proxy-agent,-http-proxy-agent,-socks-proxy-agent,-agent-base';
+
 export async function assertXtreamBenchmarkEnvironmentIsolated(
     app: LaunchedElectronApp
 ): Promise<void> {
-    const keys = await app.electronApp.evaluate(() => Object.keys(process.env));
+    // Any other DEBUG value was inherited, so its key stays in the list.
+    const keys = await app.electronApp.evaluate(
+        (_electron, suppression) =>
+            Object.keys(process.env).filter(
+                (key) => key !== 'DEBUG' || process.env['DEBUG'] !== suppression
+            ),
+        PROXY_AGENT_DEBUG_SUPPRESSION
+    );
     const allowed = new Set(
         [
             ...ELECTRON_RUNTIME_ENVIRONMENT_KEYS,

@@ -9,11 +9,12 @@ import { scenarioCapture } from './xtream-phase-attribution.fixtures';
 import { XTREAM_SCENARIO_ID } from './xtream-benchmark-contract';
 
 describe('Xtream phase attribution topology', () => {
-    it('rejects impossible store, refresh, cancel-cleanup, and double-delete topology', () => {
+    it('rejects impossible store, refresh, cancel-cleanup, and delete topology', () => {
         const initial = scenarioCapture(
             XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
         );
         const refresh = scenarioCapture(XTREAM_SCENARIO_ID.REFRESH_LARGE);
+        const background = scenarioCapture(XTREAM_SCENARIO_ID.BACKGROUND_UI);
         const cancel = scenarioCapture(XTREAM_SCENARIO_ID.CANCEL_IMPORT);
         const deletion = scenarioCapture(XTREAM_SCENARIO_ID.DELETE_LARGE);
         const phaseStart = (
@@ -43,48 +44,91 @@ describe('Xtream phase attribution topology', () => {
                 ...initial,
                 events: movePair(
                     initial.events,
-                    PHASE.STORE_PUBLISH_LIVE,
-                    'store-live',
-                    phaseStart(initial, PHASE.STORE_PUBLISH_VOD, 'store-vod') +
-                        2
+                    PHASE.STORE_PUBLISH_VOD,
+                    'store-vod',
+                    phaseStart(
+                        initial,
+                        PHASE.STORE_PUBLISH_LIVE,
+                        'store-live'
+                    ) + 2
                 ),
             },
             {
-                ...refresh,
+                ...background,
                 events: movePair(
-                    refresh.events,
+                    background.events,
                     PHASE.STORE_REFRESH_META,
                     'refresh-meta',
-                    refresh.terminalEpochMs - 3
+                    background.terminalEpochMs - 3
                 ),
-                uiPaintEpochMs: refresh.terminalEpochMs - 1,
+                uiPaintEpochMs: background.terminalEpochMs - 1,
             },
             {
-                ...refresh,
+                ...background,
                 events: movePair(
-                    refresh.events,
+                    background.events,
                     PHASE.STORE_REFRESH_META,
                     'refresh-meta',
                     phaseStart(
-                        refresh,
+                        background,
                         PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
                         'refresh-delete'
                     )
                 ),
             },
             {
-                ...refresh,
+                ...background,
                 events: movePair(
-                    refresh.events,
+                    background.events,
                     PHASE.STORE_PUBLISH_CATEGORIES,
                     'store-categories-route',
                     phaseStart(
-                        refresh,
+                        background,
                         PHASE.STORE_IMPORT_TERMINAL,
                         'store-terminal'
                     ) - 2
                 ),
             },
+            ...(
+                [
+                    // Saved before the old catalog is gone.
+                    [
+                        PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
+                        'refresh-delete',
+                        PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS,
+                        'content-save-0',
+                    ],
+                    // Deleted before the last download finished.
+                    [
+                        PHASE.RESPONSE_READY,
+                        'provider-content-2',
+                        PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
+                        'refresh-delete',
+                    ],
+                    // A section requested before the previous one arrived.
+                    [
+                        PHASE.RESPONSE_READY,
+                        'provider-category-0',
+                        PHASE.NETWORK_TOTAL,
+                        'provider-category-1',
+                    ],
+                    // The source opened before the last section was saved.
+                    [
+                        PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS,
+                        'content-save-2',
+                        PHASE.NETWORK_TOTAL,
+                        'provider-account-route',
+                    ],
+                ] as const
+            ).map(([phase, id, laterPhase, laterId]) => ({
+                ...refresh,
+                events: movePair(
+                    refresh.events,
+                    phase,
+                    id,
+                    phaseStart(refresh, laterPhase, laterId) + 0.5
+                ),
+            })),
             {
                 ...cancel,
                 events: movePair(
@@ -103,7 +147,7 @@ describe('Xtream phase attribution topology', () => {
                     phaseStart(
                         cancel,
                         PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS,
-                        'content-save-live'
+                        'content-save-vod'
                     ) - 2
                 ),
             },

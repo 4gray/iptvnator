@@ -9,10 +9,10 @@ import {
 describe('Xtream database-worker request inventory', () => {
     it('defines the exact operation, outcome, and phase multiset for every scenario', () => {
         const expectedTotals = new Map([
-            [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 30],
-            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 51],
-            [XTREAM_SCENARIO_ID.DELETE_LARGE, 2],
-            [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 24],
+            [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 31],
+            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 62],
+            [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
+            [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 25],
             [XTREAM_SCENARIO_ID.BACKGROUND_UI, 54],
         ]);
 
@@ -35,23 +35,16 @@ describe('Xtream database-worker request inventory', () => {
         }
     });
 
-    it('includes the route hydration requests observed after refresh commit', () => {
-        for (const scenarioId of [
-            XTREAM_SCENARIO_ID.REFRESH_LARGE,
-            XTREAM_SCENARIO_ID.BACKGROUND_UI,
-        ]) {
-            const counts = new Map(
-                expectedXtreamWorkerRequestInventory(scenarioId).map(
-                    ({ count, operation }) => [operation, count]
-                )
-            );
+    it('expects the refreshed source to be opened exactly once', () => {
+        const counts = new Map(
+            expectedXtreamWorkerRequestInventory(
+                XTREAM_SCENARIO_ID.REFRESH_LARGE
+            ).map(({ count, operation }) => [operation, count])
+        );
 
-            assert.equal(counts.get('DB_GET_PLAYLIST'), 2);
-            assert.equal(counts.get('DB_GET_APP_STATE'), 12);
-            assert.equal(counts.get('DB_GET_CATEGORIES'), 9);
-            assert.equal(counts.get('DB_GET_CONTENT'), 9);
-            assert.equal(counts.get('DB_SET_APP_STATE'), 6);
-        }
+        assert.equal(counts.get('DB_GET_PLAYLIST'), 1);
+        assert.equal(counts.get('DB_GET_CATEGORIES'), 3);
+        assert.equal(counts.get('DB_GET_CONTENT'), 3);
     });
 
     it('attributes portal-route hydration without accepting dashboard work', () => {

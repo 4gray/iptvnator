@@ -11,18 +11,19 @@ const CATEGORIES = [
     { count: 20, type: SEMANTIC.VOD_CATEGORIES },
     { count: 20, type: SEMANTIC.SERIES_CATEGORIES },
 ] as const;
+/** In import order: the opened section (VOD) comes first. */
 const CONTENT = [
-    {
-        categoryCount: 60,
-        itemCount: 60_000,
-        storePhase: PHASE.STORE_PUBLISH_LIVE,
-        type: SEMANTIC.LIVE_CONTENT,
-    },
     {
         categoryCount: 20,
         itemCount: 20_000,
         storePhase: PHASE.STORE_PUBLISH_VOD,
         type: SEMANTIC.VOD_CONTENT,
+    },
+    {
+        categoryCount: 60,
+        itemCount: 60_000,
+        storePhase: PHASE.STORE_PUBLISH_LIVE,
+        type: SEMANTIC.LIVE_CONTENT,
     },
     {
         categoryCount: 20,
@@ -59,11 +60,15 @@ export function assertXtreamProviderCausality(
     spans: readonly XtreamTopologyPhaseSpan[]
 ): void {
     assertSemanticOwnership(spans);
-    if (scenarioId === 'xtream-delete-large') return;
+    // assertXtreamInPlaceRefreshTopology owns the order of the refresh.
+    if (
+        scenarioId === 'xtream-delete-large' ||
+        scenarioId === 'xtream-refresh-large'
+    ) {
+        return;
+    }
 
-    const routeHydratesAfterImport =
-        scenarioId === 'xtream-refresh-large' ||
-        scenarioId === 'xtream-background-ui';
+    const routeHydratesAfterImport = scenarioId === 'xtream-background-ui';
     const accounts = semanticMany(spans, PHASE.NETWORK_TOTAL, SEMANTIC.ACCOUNT);
     if (accounts.length !== 2) invalid();
     if (
@@ -221,9 +226,7 @@ function assertContentCausality(
         write
     );
     if (scenarioId === 'xtream-cancel-import') return;
-    const routeHydratesAfterImport =
-        scenarioId === 'xtream-refresh-large' ||
-        scenarioId === 'xtream-background-ui';
+    const routeHydratesAfterImport = scenarioId === 'xtream-background-ui';
     const completedReads = semanticMany(
         spans,
         PHASE.SQLITE_CONTENT_READ,

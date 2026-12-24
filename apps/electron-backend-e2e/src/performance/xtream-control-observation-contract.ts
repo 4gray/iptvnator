@@ -6,13 +6,14 @@ import {
     type XtreamScenarioId,
 } from './xtream-benchmark-contract';
 
+/** Content follows the opened section: a new source opens on VOD. */
 const FULL_ACTIONS = [
     'get_account_info',
     'get_live_categories',
     'get_vod_categories',
     'get_series_categories',
-    'get_live_streams',
     'get_vod_streams',
+    'get_live_streams',
     'get_series',
 ] as const;
 const CATEGORY_ACTIONS = FULL_ACTIONS.slice(1, 4);
@@ -86,7 +87,11 @@ function expectedActions(
             : FULL_ACTIONS;
     return actions.map((action) => ({
         action,
-        count: action === 'get_account_info' ? 2 : 1,
+        count:
+            action === 'get_account_info' &&
+            scenarioId !== XTREAM_SCENARIO_ID.REFRESH_LARGE
+                ? 2
+                : 1,
     }));
 }
 
@@ -134,15 +139,18 @@ function assertActionOrder(
     lifecycle: ReadonlyMap<string, readonly RequestLifecycle[]>
 ): void {
     if (expected.length === 0) return;
+    if (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
+        assertInPlaceRefreshOrder(lifecycle);
+        return;
+    }
     const accounts = lifecycle.get('get_account_info');
     const routeHydratesAfterImport =
-        scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
         scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
     const account = routeHydratesAfterImport ? accounts?.[0] : accounts?.at(-1);
     const liveCategory = lifecycle.get(CATEGORY_ACTIONS[0])?.[0];
     const vodCategory = lifecycle.get(CATEGORY_ACTIONS[1])?.[0];
     const seriesCategory = lifecycle.get(CATEGORY_ACTIONS[2])?.[0];
-    const live = lifecycle.get('get_live_streams')?.[0];
+    const vod = lifecycle.get('get_vod_streams')?.[0];
     if (
         !account ||
         !liveCategory ||
@@ -154,26 +162,50 @@ function assertActionOrder(
                 vodCategory.arrived,
                 seriesCategory.arrived
             ) ||
-        !live ||
+        !vod ||
         Math.max(
             liveCategory.responded,
             vodCategory.responded,
             seriesCategory.responded
-        ) > live.arrived
+        ) > vod.arrived
     ) {
         throw new Error('action order');
     }
-    const vod = lifecycle.get('get_vod_streams')?.[0];
+    const live = lifecycle.get('get_live_streams')?.[0];
     const series = lifecycle.get('get_series')?.[0];
     if (
-        (vod && live.responded > vod.arrived) ||
-        (series && (!vod || vod.responded > series.arrived)) ||
+        (live && vod.responded > live.arrived) ||
+        (series && (!live || live.responded > series.arrived)) ||
         (routeHydratesAfterImport &&
             (!series ||
                 !accounts?.[1] ||
                 series.responded > accounts[1].arrived))
     ) {
         throw new Error('content order');
+    }
+}
+
+/** Sections in turn, each with both requests, then the opened source. */
+function assertInPlaceRefreshOrder(
+    lifecycle: ReadonlyMap<string, readonly RequestLifecycle[]>
+): void {
+    let responded = Number.NEGATIVE_INFINITY;
+    for (const actions of [
+        ['get_vod_categories', 'get_vod_streams'],
+        ['get_live_categories', 'get_live_streams'],
+        ['get_series_categories', 'get_series'],
+        ['get_account_info'],
+    ]) {
+        const requests = actions.flatMap(
+            (action) => lifecycle.get(action) ?? []
+        );
+        if (
+            requests.length !== actions.length ||
+            requests.some(({ arrived }) => arrived < responded)
+        ) {
+            throw new Error('refresh order');
+        }
+        responded = Math.max(...requests.map((request) => request.responded));
     }
 }
 

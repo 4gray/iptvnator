@@ -8,6 +8,7 @@ import type {
     XtreamPhaseContentType,
     XtreamPhaseProviderAction,
 } from './xtream-phase-semantic-source';
+import { assertXtreamInPlaceRefreshTopology } from './xtream-in-place-refresh-phase-topology';
 import { assertXtreamProviderCausality } from './xtream-provider-phase-topology';
 import { assertXtreamRefreshRouteHydration } from './xtream-refresh-route-phase-topology';
 import { assertXtreamWorkerCorrelationOwnership } from './xtream-worker-phase-topology';
@@ -42,10 +43,11 @@ export function assertXtreamPhaseTopology(
         assertDeleteTopology(spans);
         return;
     }
-    if (
-        scenarioId === 'xtream-refresh-large' ||
-        scenarioId === 'xtream-background-ui'
-    ) {
+    if (scenarioId === 'xtream-refresh-large') {
+        assertXtreamInPlaceRefreshTopology(spans);
+        return;
+    }
+    if (scenarioId === 'xtream-background-ui') {
         assertRefreshPrelude(spans);
     }
     if (scenarioId === 'xtream-cancel-import') {
@@ -144,7 +146,6 @@ function assertCategoryCorrelation(
         PHASE.SQLITE_CATEGORIES_WRITE_TRANSACTIONS
     ).map(({ itemCount }) => itemCount);
     const expectedCompletedReads =
-        scenarioId === 'xtream-refresh-large' ||
         scenarioId === 'xtream-background-ui'
             ? [...normalized, ...normalized]
             : normalized;
@@ -185,9 +186,7 @@ function assertFullImportTopology(
     scenarioId: XtreamScenarioId,
     spans: readonly XtreamTopologyPhaseSpan[]
 ): void {
-    const routeHydratesAfterImport =
-        scenarioId === 'xtream-refresh-large' ||
-        scenarioId === 'xtream-background-ui';
+    const routeHydratesAfterImport = scenarioId === 'xtream-background-ui';
     const categoryStores = select(spans, PHASE.STORE_PUBLISH_CATEGORIES);
     if (categoryStores.length !== (routeHydratesAfterImport ? 2 : 1)) {
         invalid();
@@ -195,8 +194,8 @@ function assertFullImportTopology(
     const categoryStore = required(categoryStores, 0);
     assertCategoriesBeforeStore(spans, categoryStore);
     const storeGroups = [
-        select(spans, PHASE.STORE_PUBLISH_LIVE),
         select(spans, PHASE.STORE_PUBLISH_VOD),
+        select(spans, PHASE.STORE_PUBLISH_LIVE),
         select(spans, PHASE.STORE_PUBLISH_SERIES),
     ];
     const expectedStoreCount = routeHydratesAfterImport ? 2 : 1;
@@ -280,14 +279,11 @@ function assertCancelTopology(spans: readonly XtreamTopologyPhaseSpan[]): void {
 }
 
 function assertDeleteTopology(spans: readonly XtreamTopologyPhaseSpan[]): void {
-    const collects = select(spans, PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS);
-    const writes = select(
-        spans,
-        PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS
+    ordered(
+        one(spans, PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS),
+        one(spans, PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS),
+        one(spans, PHASE.STORE_DELETE_ROW)
     );
-    const store = one(spans, PHASE.STORE_DELETE_ROW);
-    if (collects.length !== 2 || writes.length !== 2) invalid();
-    ordered(collects[0], writes[0], store, collects[1], writes[1]);
 }
 
 function assertCategoriesBeforeStore(

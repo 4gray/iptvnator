@@ -31,9 +31,20 @@ const FULL_ACTIONS = [
     'get_live_categories',
     'get_vod_categories',
     'get_series_categories',
-    'get_live_streams',
     'get_vod_streams',
+    'get_live_streams',
     'get_series',
+] as const;
+
+/** Sections in turn, then the opened source checks its account. */
+const IN_PLACE_REFRESH_ACTIONS = [
+    'get_vod_categories',
+    'get_vod_streams',
+    'get_live_categories',
+    'get_live_streams',
+    'get_series_categories',
+    'get_series',
+    'get_account_info',
 ] as const;
 
 describe('Xtream mock observation contract', () => {
@@ -50,14 +61,18 @@ describe('Xtream mock observation contract', () => {
                 controlState(FULL_ACTIONS.slice(0, 5), 2)
             )
         );
-        for (const scenarioId of [
-            XTREAM_SCENARIO_ID.REFRESH_LARGE,
-            XTREAM_SCENARIO_ID.BACKGROUND_UI,
-        ] as const) {
-            assert.doesNotThrow(() =>
-                validate(scenarioId, controlState(FULL_ACTIONS, 2, true))
-            );
-        }
+        assert.doesNotThrow(() =>
+            validate(
+                XTREAM_SCENARIO_ID.BACKGROUND_UI,
+                controlState(FULL_ACTIONS, 2, true)
+            )
+        );
+        assert.doesNotThrow(() =>
+            validate(
+                XTREAM_SCENARIO_ID.REFRESH_LARGE,
+                controlState(IN_PLACE_REFRESH_ACTIONS, 1)
+            )
+        );
         assert.doesNotThrow(() =>
             validate(XTREAM_SCENARIO_ID.DELETE_LARGE, controlState([], 0))
         );

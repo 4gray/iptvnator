@@ -255,13 +255,13 @@ export function createTerminal(
             : {
                   armedEpochMs: raw.phaseCapture.operationStartEpochMs - 0.5,
                   clickEpochMs: raw.cancellation.clickEpochMs,
-                  current: 6_000,
+                  current: 2_000,
                   operationId: requireFixtureValue(
                       raw.cancellation.failedOperationId
                   ),
                   progressEpochMs: raw.cancellation.clickEpochMs - 0.1,
-                  threshold: 6_000,
-                  total: 60_000,
+                  threshold: 2_000,
+                  total: 20_000,
               };
     const operation =
         background === null

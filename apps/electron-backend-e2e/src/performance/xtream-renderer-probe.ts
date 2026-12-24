@@ -133,7 +133,6 @@ export async function installXtreamRendererProbe(
                 uiPaintedEpochMs: null,
             };
             const routeHydratesAfterImport =
-                scenarioId === 'xtream-refresh-large' ||
                 scenarioId === 'xtream-background-ui';
             const requiredStoreTerminalCount = routeHydratesAfterImport ? 2 : 1;
             const isVisible = (element: Element | null): boolean =>
@@ -151,9 +150,7 @@ export async function installXtreamRendererProbe(
                     document.querySelector('.workspace-loading-overlay')
                 );
             const sourceRowAbsent = (): boolean =>
-                !Array.from(
-                    document.querySelectorAll('app-source-row')
-                ).some(
+                !Array.from(document.querySelectorAll('app-source-row')).some(
                     (row) =>
                         row
                             .querySelector('.source-row__name')

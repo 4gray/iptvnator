@@ -219,10 +219,10 @@ function assertInventory(
             .sort((left, right) => left.startEpochMs - right.startEpochMs)
             .map(({ itemCount }) => itemCount);
         if (
-            !isFiniteNonNegative(counts[0]) ||
-            counts[0] < 6_060 ||
-            counts[0] >= 60_060 ||
-            !sameValues(counts.slice(1), [20, 20])
+            !isFiniteNonNegative(counts[1]) ||
+            counts[1] < 2_020 ||
+            counts[1] >= 20_020 ||
+            !sameValues([counts[0], ...counts.slice(2)], [60, 20])
         ) {
             invalid();
         }

@@ -593,6 +593,26 @@ installing main capture. Its result is discarded: this pre-arm only guarantees
 that the exact worker can be profiled and happens before seed or measured
 capture.
 
+Each scenario pins the exact worker requests, phases, IPC calls and their
+order. They follow the app, not the other way round:
+
+- An import saves the opened section first, so a new source loads VOD, then
+  Live, then Series, and `xtream-cancel-import` cancels the VOD write.
+- `xtream-refresh-large` covers the in-place refresh: every section is
+  downloaded (categories and content together), then the old catalog is
+  deleted, the new one is saved, and the source is opened once from SQLite.
+  The seed import stores no fingerprint, so this refresh always replaces the
+  catalog. A run that opens the source twice fails with
+  `xtream-main-settlement-invalid`; that is an app race, not a harness fault.
+- `xtream-background-ui` still describes the refresh that deleted first and
+  re-imported on the opened route. It cannot pass against the in-place refresh
+  until its operation window and terminal are redefined.
+
+A renderer chunk without a source map is accepted only when it contains
+nothing but imports and one re-export; its bytes are still part of the build
+identity. `DEBUG` is allowed only with the app's own proxy-agent suppression
+value.
+
 The renderer heartbeat is sampled on a fixed 50 ms deadline grid. One CDP
 delivery records every elapsed grid point, and successful capture shutdown
 waits for an in-flight delivery before performing one terminal-clipped drain.

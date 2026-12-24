@@ -62,16 +62,6 @@ export function validXtreamWorkerRequestIdentity(
     }
     if (!hasOrderedIpcIdentity(value)) return false;
     if (kind === XTREAM_WORKER_REQUEST_IDENTITY_KIND.PRODUCER_OPERATION) {
-        if (operation === 'DB_DELETE_PLAYLIST') {
-            // The explicit Xtream delete has an operation ID, while the NgRx
-            // persistence follow-up is a real correlated preload call without
-            // one. Request evidence binds each shape to its exact row counts.
-            return (
-                value['operationIdUnavailableReason'] === null &&
-                (nonEmptyString(value['operationId']) ||
-                    value['operationId'] === null)
-            );
-        }
         return (
             nonEmptyString(value['operationId']) &&
             value['operationIdUnavailableReason'] === null

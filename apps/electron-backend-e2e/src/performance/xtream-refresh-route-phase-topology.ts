@@ -3,14 +3,14 @@ import type { XtreamTopologyPhaseSpan } from './xtream-phase-topology';
 
 const EXPECTED_ROUTE_CONTENT = [
     {
-        count: 60_000,
-        semanticType: 'live-content',
-        storePhase: PHASE.STORE_PUBLISH_LIVE,
-    },
-    {
         count: 20_000,
         semanticType: 'vod-content',
         storePhase: PHASE.STORE_PUBLISH_VOD,
+    },
+    {
+        count: 60_000,
+        semanticType: 'live-content',
+        storePhase: PHASE.STORE_PUBLISH_LIVE,
     },
     {
         count: 20_000,

@@ -41,13 +41,15 @@ describe('Xtream phase attribution', () => {
                 scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
                 scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
             ) {
+                const opened =
+                    scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ? 1 : 2;
                 assert.equal(
                     input.events.filter(
                         ({ boundary, phase }) =>
                             boundary === 'end' &&
                             phase === PHASE.SQLITE_CONTENT_READ
                     ).length,
-                    9
+                    opened === 1 ? 3 : 9
                 );
                 for (const phase of [
                     PHASE.STORE_PUBLISH_LIVE,
@@ -60,7 +62,7 @@ describe('Xtream phase attribution', () => {
                                 event.boundary === 'end' &&
                                 event.phase === phase
                         ).length,
-                        2
+                        opened
                     );
                 }
             }
@@ -181,15 +183,15 @@ describe('Xtream phase attribution', () => {
         }
     });
 
-    it('requires the exact cancel prefix, cleanup, and unsuccessful live write', () => {
+    it('requires the exact cancel prefix, cleanup, and unsuccessful VOD write', () => {
         const cancel = scenarioCapture(XTREAM_SCENARIO_ID.CANCEL_IMPORT);
-        const liveWrite = cancel.events.findIndex(
+        const vodWrite = cancel.events.findIndex(
             (event) =>
                 event.phase === PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS &&
                 event.boundary === 'end'
         );
         const withSuccessfulWrite = cancel.events.map((event, index) =>
-            index === liveWrite ? { ...event, itemCount: 60_000 } : event
+            index === vodWrite ? { ...event, itemCount: 20_000 } : event
         );
         const missingCacheClear = removePair(
             cancel.events,
@@ -199,10 +201,10 @@ describe('Xtream phase attribution', () => {
         const misorderedCacheClear = cancel.events.map((event) => {
             if (event.boundary !== 'end') return event;
             if (event.correlationId === 'cache-clear-live') {
-                return { ...event, itemCount: 20 };
+                return { ...event, itemCount: 2_020 };
             }
             if (event.correlationId === 'cache-clear-movie') {
-                return { ...event, itemCount: 6_060 };
+                return { ...event, itemCount: 60 };
             }
             return event;
         });

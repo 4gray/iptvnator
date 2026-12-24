@@ -10,10 +10,10 @@ import { isXtreamMainCaptureSettled } from './xtream-main-settlement';
 
 describe('Xtream main capture settlement', () => {
     for (const [scenarioId, expectedCount] of [
-        [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 30],
-        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 51],
-        [XTREAM_SCENARIO_ID.DELETE_LARGE, 2],
-        [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 24],
+        [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 31],
+        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 62],
+        [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
+        [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 25],
         [XTREAM_SCENARIO_ID.BACKGROUND_UI, 54],
     ] as const) {
         it(`accepts the exact terminal inventory for ${scenarioId}`, () => {
@@ -72,7 +72,7 @@ describe('Xtream main capture settlement', () => {
             ({ operation }) => operation === 'DB_GET_CONTENT'
         );
         assert.deepEqual(content, {
-            count: 9,
+            count: 3,
             operation: 'DB_GET_CONTENT',
             outcome: 'success',
         });
@@ -95,7 +95,7 @@ describe('Xtream main capture settlement', () => {
                             (entry) => entry !== content
                         ),
                         {
-                            count: 6,
+                            count: 1,
                             operation: 'DB_GET_CONTENT',
                             outcome: 'success',
                         },
@@ -214,6 +214,7 @@ function expectedOutcomes(
         [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: [
             ['DB_UPSERT_APP_PLAYLIST', 1],
             ['DB_GET_PLAYLIST', 1],
+            ['DB_SET_PLAYLIST_SERVER_TIMEZONE', 1],
             ['DB_GET_ALL_PLAYBACK_POSITIONS', 1],
             ['DB_GET_APP_STATE', 6],
             ['DB_GET_CATEGORIES', 6],
@@ -224,24 +225,28 @@ function expectedOutcomes(
         ],
         [XTREAM_SCENARIO_ID.REFRESH_LARGE]: [
             ['DB_DELETE_XTREAM_CONTENT', 1],
+            ['DB_GET_ALL_CATEGORIES', 6],
             ['DB_GET_ALL_PLAYBACK_POSITIONS', 1],
             ['DB_UPDATE_PLAYLIST', 1],
             ['DB_GET_APP_PLAYLIST', 1],
-            ['DB_GET_PLAYLIST', 2],
+            ['DB_GET_M3U_DOCUMENT_META', 1],
+            ['DB_GET_PLAYLIST', 1],
+            ['DB_GET_RECENT_ITEMS', 1],
+            ['DB_SET_PLAYLIST_SERVER_TIMEZONE', 1],
             ['DB_UPSERT_APP_PLAYLIST', 1],
-            ['DB_GET_APP_STATE', 12],
-            ['DB_GET_CATEGORIES', 9],
+            ['DB_GET_APP_STATE', 20],
+            ['DB_GET_CATEGORIES', 3],
             ['DB_SAVE_CATEGORIES', 3],
-            ['DB_GET_CONTENT', 9],
+            ['DB_GET_CONTENT', 3],
             ['DB_SAVE_CONTENT', 3],
-            ['DB_SET_APP_STATE', 6],
+            ['DB_SET_APP_STATE', 14],
             ['DB_RESTORE_XTREAM_USER_DATA', 1],
-            ['DB_CLEAR_ALL_PLAYBACK_POSITIONS', 1],
         ],
-        [XTREAM_SCENARIO_ID.DELETE_LARGE]: [['DB_DELETE_PLAYLIST', 2]],
+        [XTREAM_SCENARIO_ID.DELETE_LARGE]: [['DB_DELETE_PLAYLIST', 1]],
         [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: [
             ['DB_UPSERT_APP_PLAYLIST', 1],
             ['DB_GET_PLAYLIST', 1],
+            ['DB_SET_PLAYLIST_SERVER_TIMEZONE', 1],
             ['DB_GET_ALL_PLAYBACK_POSITIONS', 1],
             ['DB_GET_APP_STATE', 4],
             ['DB_GET_CATEGORIES', 6],

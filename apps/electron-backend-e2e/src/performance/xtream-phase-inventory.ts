@@ -132,7 +132,9 @@ export function expectedXtreamPhases(
             ? 0
             : scenarioId === 'xtream-cancel-import'
               ? 6
-              : 8;
+              : scenarioId === 'xtream-refresh-large'
+                ? 7
+                : 8;
     for (const phase of [
         PHASE.NETWORK_TOTAL,
         PHASE.JSON_TRANSFORM,
@@ -141,8 +143,8 @@ export function expectedXtreamPhases(
         add(phase, provider);
     }
     if (scenarioId === 'xtream-delete-large') {
-        add(PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS, 2, [100_100, 0]);
-        add(PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS, 2, [100_101, 1]);
+        add(PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS, 1, [100_100]);
+        add(PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS, 1, [100_101]);
         add(PHASE.STORE_DELETE_ROW, 1, [1]);
         return result;
     }
@@ -155,15 +157,21 @@ export function expectedXtreamPhases(
             : 0;
     add(PHASE.SQLITE_GENERIC_READ, playlistReads);
     add(PHASE.DESERIALIZE_PLAYLIST, playlistReads);
-    const routeHydratesAfterImport =
-        scenarioId === 'xtream-refresh-large' ||
-        scenarioId === 'xtream-background-ui';
-    addFullCategories(add, routeHydratesAfterImport);
+    const routeHydratesAfterImport = scenarioId === 'xtream-background-ui';
+    const inPlaceRefresh = scenarioId === 'xtream-refresh-large';
+    if (inPlaceRefresh) {
+        // The source is opened once, on the saved catalog: no empty reads.
+        add(PHASE.SQLITE_CATEGORIES_READ, 3, [60, 20, 20]);
+        add(PHASE.NORMALIZE_CATEGORIES, 3, [60, 20, 20]);
+        add(PHASE.SQLITE_CATEGORIES_WRITE_TRANSACTIONS, 3, [60, 20, 20]);
+    } else {
+        addFullCategories(add, routeHydratesAfterImport);
+    }
     if (scenarioId === 'xtream-cancel-import') {
         add(PHASE.CANCEL_SESSION, 1);
         add(PHASE.SQLITE_CONTENT_READ, 1, [0]);
-        add(PHASE.SQLITE_CONTENT_CATEGORY_MAP_READ, 1, [60]);
-        add(PHASE.NORMALIZE_CONTENT, 1, [60_000]);
+        add(PHASE.SQLITE_CONTENT_CATEGORY_MAP_READ, 1, [20]);
+        add(PHASE.NORMALIZE_CONTENT, 1, [20_000]);
         add(PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS, 1, [null]);
         add(PHASE.SQLITE_XTREAM_CACHE_CLEAR_WRITE_TRANSACTIONS, 3);
         add(PHASE.STORE_PUBLISH_CATEGORIES, 1, [100]);
@@ -176,9 +184,14 @@ export function expectedXtreamPhases(
     ) {
         add(PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA, 1, [100_100]);
         add(PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS, 1, [100_100]);
+    }
+    if (scenarioId === 'xtream-background-ui') {
         add(PHASE.STORE_REFRESH_META, 1, [1]);
     }
     addFullContent(add, routeHydratesAfterImport);
+    if (inPlaceRefresh) {
+        add(PHASE.SQLITE_CONTENT_READ, 3, [20_000, 60_000, 20_000]);
+    }
     add(
         PHASE.STORE_PUBLISH_CATEGORIES,
         routeHydratesAfterImport ? 2 : 1,
@@ -212,7 +225,7 @@ export function expectedXtreamIpc(
 ): ReadonlyMap<string, XtreamIpcOutcomeCounts> {
     const counts =
         scenarioId === 'xtream-delete-large'
-            ? { dbDeletePlaylist: 2 }
+            ? { dbDeletePlaylist: 1 }
             : scenarioId === 'xtream-cancel-import'
               ? {
                     dbCancelOperation: 1,
@@ -229,13 +242,16 @@ export function expectedXtreamIpc(
                 ? {
                       dbDeleteXtreamContent: 1,
                       dbGetAppPlaylist: 1,
-                      dbGetCategories: 9,
-                      dbGetContent: 9,
+                      dbGetCategories:
+                          scenarioId === 'xtream-refresh-large' ? 3 : 9,
+                      dbGetContent:
+                          scenarioId === 'xtream-refresh-large' ? 3 : 9,
                       dbRestoreXtreamUserData: 1,
                       dbSaveCategories: 3,
                       dbSaveContent: 3,
                       dbUpsertAppPlaylist: 1,
-                      xtreamRequest: 8,
+                      xtreamRequest:
+                          scenarioId === 'xtream-refresh-large' ? 7 : 8,
                   }
                 : {
                       dbGetCategories: 6,
@@ -276,10 +292,10 @@ function addFullContent(
         PHASE.SQLITE_CONTENT_READ,
         routeHydratesAfterImport ? 9 : 6,
         routeHydratesAfterImport
-            ? [0, 60_000, 0, 20_000, 0, 20_000, 60_000, 20_000, 20_000]
-            : [0, 60_000, 0, 20_000, 0, 20_000]
+            ? [0, 20_000, 0, 60_000, 0, 20_000, 20_000, 60_000, 20_000]
+            : [0, 20_000, 0, 60_000, 0, 20_000]
     );
-    add(PHASE.SQLITE_CONTENT_CATEGORY_MAP_READ, 3, [60, 20, 20]);
-    add(PHASE.NORMALIZE_CONTENT, 3, [60_000, 20_000, 20_000]);
-    add(PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS, 3, [60_000, 20_000, 20_000]);
+    add(PHASE.SQLITE_CONTENT_CATEGORY_MAP_READ, 3, [20, 60, 20]);
+    add(PHASE.NORMALIZE_CONTENT, 3, [20_000, 60_000, 20_000]);
+    add(PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS, 3, [20_000, 60_000, 20_000]);
 }

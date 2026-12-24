@@ -330,35 +330,6 @@ describe('Xtream raw iteration assembler', () => {
         );
     });
 
-    it('includes trailing delete database and IPC evidence after the visible paint', () => {
-        const input = createXtreamAssemblerFixture(
-            XTREAM_SCENARIO_ID.DELETE_LARGE
-        );
-        const rendererTerminalEpochMs =
-            input.rendererCapture.probe.uiPaintedEpochMs;
-        assert.ok(rendererTerminalEpochMs !== null);
-
-        const result = assembleXtreamRawIteration({
-            ...input,
-            rendererCapture: {
-                ...input.rendererCapture,
-                probe: {
-                    ...input.rendererCapture.probe,
-                    terminalEpochMs: rendererTerminalEpochMs,
-                },
-            },
-        });
-
-        assert.ok(
-            result.phaseCapture.terminalEpochMs > rendererTerminalEpochMs
-        );
-        assert.equal(
-            result.phases.totalMs,
-            result.phaseCapture.terminalEpochMs -
-                result.phaseCapture.operationStartEpochMs
-        );
-    });
-
     it('binds diagnostic durations and worker ordinal only from validated artifact evidence', () => {
         const input = createXtreamAssemblerFixture(
             XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
