@@ -222,15 +222,12 @@ export function runEpgFetch(
                         // The preceding import owns its watchdog while we wait.
                         clearFetchTimeout();
                         await context.slot.previous;
-                        if (settled || isExternallyRetired()) return;
-                        let shutdown = context.runtime.drainTerminations();
-                        while (shutdown) {
-                            await shutdown;
-                            shutdown = context.runtime.drainTerminations();
-                        }
-                        if (settled || cancelRequested || cancelIfRetired()) return;
-                        scheduleFetchTimeout();
-                        activeWorker.postMessage({ type: 'EPG_WRITER_READY' });
+                        if (settled || cancelIfRetired()) return;
+                        await context.runtime.withDatabaseAccess(() => {
+                            if (settled || cancelRequested || cancelIfRetired()) return;
+                            scheduleFetchTimeout();
+                            activeWorker.postMessage({ type: 'EPG_WRITER_READY' });
+                        });
                         break;
                     }
                     case 'EPG_COMPLETE':

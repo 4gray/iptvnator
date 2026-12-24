@@ -33,7 +33,7 @@ jest.mock('../workers/worker-runtime-paths', () => ({
 }));
 
 import { EpgWorkerService } from './epg-worker.service';
-import { epgSourceGeneration } from './epg-source-generation';
+import { epgSourceGeneration, retireEpgSource } from './epg-source-generation';
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 const firstUrl = 'https://first.example/guide';
@@ -183,6 +183,61 @@ describe('EPG import queue', () => {
         expect(preparing.postMessage).toHaveBeenCalledTimes(1);
         expect(writer.terminate).toHaveBeenCalledTimes(1);
         expect(preparing.terminate).toHaveBeenCalledTimes(1);
+    });
+
+    it('settles a retired preparation even if reconciliation never reaches its clear', async () => {
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        const third = service.fetchEpgFromUrl('https://third.example/guide');
+        saving(mockWorkers[0]);
+        await flush();
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        retireEpgSource(queuedUrl);
+        writer.emit('message', { type: 'EPG_COMPLETE' });
+        await first;
+        await flush();
+        expect(preparing.terminate).toHaveBeenCalledTimes(1);
+        expect(preparing.postMessage).toHaveBeenCalledTimes(1);
+        await second;
+        expect(service.getLastFetchOutcome(queuedUrl)).toBe('cancelled');
+        complete(mockWorkers[2]);
+        await third;
+    });
+
+    it('waits for a source clear already writing when the previous import exits', async () => {
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        saving(mockWorkers[0]);
+        await flush();
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        preparing.emit('message', { type: 'EPG_DATABASE_READY' });
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        const clear = service.clearEpgDataForSource(
+            'https://removed.example/guide'
+        );
+        await flush();
+        const clearing = mockWorkers[2];
+        clearing.emit('message', { type: 'READY' });
+        await flush();
+        expect(clearing.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'CLEAR_EPG_SOURCE' })
+        );
+        writer.emit('message', { type: 'EPG_COMPLETE' });
+        await first;
+        await flush();
+        const commandsBeforeClear = preparing.postMessage.mock.calls.length;
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        await flush();
+        expect(preparing.postMessage).toHaveBeenLastCalledWith({
+            type: 'EPG_WRITER_READY',
+        });
+        preparing.emit('message', { type: 'EPG_COMPLETE' });
+        await second;
+        expect(commandsBeforeClear).toBe(1);
     });
 
     it('rejects a prepared successor when writer shutdown cannot be confirmed', async () => {

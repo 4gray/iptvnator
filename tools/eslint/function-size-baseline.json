@@ -70,11 +70,11 @@
     },
     "apps/electron-backend/src/app/events/epg-fetch-operation.ts": {
         "complexity": {
-            "Async arrow function": [25]
+            "Async arrow function": [21]
         },
         "max-lines-per-function": {
-            "Arrow function": [197],
-            "Function 'runEpgFetch'": [301]
+            "Arrow function": [194],
+            "Function 'runEpgFetch'": [298]
         }
     },
     "apps/electron-backend/src/app/events/epg-fetch.service.ts": {

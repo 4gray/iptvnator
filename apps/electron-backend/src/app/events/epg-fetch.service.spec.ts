@@ -95,6 +95,29 @@ describe('handleFetchEpg cancellation outcomes', () => {
         });
     });
 
+    it('defers a local permission prompt after the preceding preparation fails', async () => {
+        const { handleFetchEpg } = await import('./epg-fetch.service');
+        const { epgWorkerService } = await import('./epg-worker.service');
+        const ensureAllowed = jest.fn().mockResolvedValue(false);
+        epgWorkerService.localSourceAuthorizer = { authorize: jest.fn(), ensureAllowed };
+        const pending = handleFetchEpg(
+            ['https://a.example/guide', 'https://b.example/guide', '/tmp/example.xml'],
+            {},
+            true
+        );
+        await flushPromises();
+        const writer = mockWorkerInstances[0];
+        writer.emit('message', { type: 'EPG_COMMIT_START', canPrepareNext: true });
+        await flushPromises();
+        mockWorkerInstances[1].emit('message', { type: 'EPG_ERROR', error: 'invalid XML' });
+        await flushPromises();
+        const early = ensureAllowed.mock.calls.length;
+        writer.emit('message', { type: 'EPG_COMPLETE' });
+        await expect(pending).resolves.toMatchObject({ success: true });
+        expect(early).toBe(0);
+        expect(ensureAllowed).toHaveBeenCalledTimes(1);
+    });
+
     it('reports cancelled instead of success when an active forced fetch is cancelled', async () => {
         const { handleFetchEpg } = await import('./epg-fetch.service');
         const { epgWorkerService: service } =

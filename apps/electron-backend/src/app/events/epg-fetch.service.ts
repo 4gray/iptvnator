@@ -321,6 +321,9 @@ async function fetchQueuedSources(
 
     const attempts: ReturnType<typeof fetchOne>[] = [];
     for (const [index, url] of urlsToFetch.entries()) {
+        // A failed preparation can settle while an earlier writer is still
+        // active. Keep native permission prompts behind the entire batch so far.
+        if (index > 1 && !/^https?:/i.test(url)) await Promise.all(attempts);
         const current = fetchOne(url);
         attempts.push(current);
         // Keep local permission prompts and shared attempts in batch order.
