@@ -2,7 +2,7 @@ import { createSourceSaver, createSourceSwitcher } from './source-selection';
 import { useNotice, connectionNotice } from './use-notice';
 import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
-import { useFavoritesSync } from './use-favorites-sync';
+import { useTvSharing } from './use-tv-sharing';
 import { useBackend } from './use-backend';
 import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
@@ -19,7 +19,7 @@ import { useContent } from './use-content';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cancelConnectionOnBack, useProvider } from './use-provider';
 import { useSourceNavigation } from './use-source-navigation';
-import { LatestRequest, Media, resumeSeconds } from '@iptvnator/tv/util';
+import { LatestRequest, Media } from '@iptvnator/tv/util';
 import { focusKey, platformBack, restoreFocus } from '@iptvnator/tv/ui';
 export function useTv(
     video: { current: HTMLVideoElement | null },
@@ -67,7 +67,7 @@ export function useTv(
         pendingScroll.current = undefined;
     });
     const library = useLibrary(data, storageReady, !!playing, update);
-    const favoritesSync = useFavoritesSync(user, !!playing);
+    const sharing = useTvSharing(user, !!playing);
     const backend = useBackend(data, storageReady, update);
     const connection = useProvider(data, storageReady, retry, {
         update,
@@ -227,9 +227,7 @@ export function useTv(
                 setFullscreen(true);
                 restoreFocus('player-toggle');
             }
-            const position = resumeSeconds(
-                repo.current!.data.positions[item.id]
-            );
+            const position = sharing.resume(item.id);
             await player.current!.play(
                 item,
                 resolved,
@@ -342,8 +340,7 @@ export function useTv(
     return {
         ...user,
         library,
-        favoritesSync,
-        ...favoritesSync.bindings,
+        ...sharing,
         guideClient: ready ? provider.current : undefined,
         retryPlayback,
         retryConnection,

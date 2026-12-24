@@ -26,6 +26,7 @@ function personal(data: UserData): ProfilePersonalState {
         ...local(data),
         favoritesMode: data.favoritesMode,
         favoritesConsent: data.favoritesConsent,
+        activityReadConsent: data.activityReadConsent,
         sharedFavorites: data.sharedFavorites,
         sharedFavoriteContexts: data.sharedFavoriteContexts,
     };
@@ -77,6 +78,7 @@ function projection(data: UserData, named?: NamedSession): UserData {
     return {
         ...data,
         ...named.state,
+        activityReadConsent: named.state.activityReadConsent,
         sharedFavoriteContexts: namedContexts(named, data.library.instanceId),
     };
 }

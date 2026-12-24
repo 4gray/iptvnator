@@ -3,6 +3,7 @@ import { phonePairingAvailable } from '@iptvnator/tv/util';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
+import { ServerActivitySettings } from './server-activity-settings';
 
 export function LibrarySettings({ tv }: { tv: TvModel }) {
     if (tv.namedProfile)
@@ -13,7 +14,7 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
                     Return to the Default profile before changing the server
                     library connection or copying sources.
                 </p>
-                <SharedFavorites tv={tv} />
+                <LibrarySharingSettings tv={tv} />
             </section>
         );
     return <DefaultLibrarySettings tv={tv} />;
@@ -158,10 +159,19 @@ function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
                             </button>
                         </form>
                     ) : null}
-                    <SharedFavorites tv={tv} />
+                    <LibrarySharingSettings tv={tv} />
                 </>
             ) : null}
         </section>
+    );
+}
+
+function LibrarySharingSettings({ tv }: { tv: TvModel }) {
+    return (
+        <>
+            <SharedFavorites tv={tv} />
+            <ServerActivitySettings tv={tv} />
+        </>
     );
 }
 

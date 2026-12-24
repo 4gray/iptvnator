@@ -65,7 +65,7 @@ const emptyState = (): ProfilePersonalState => ({
     history: [],
     positions: {},
 });
-const stateKeys = Object.keys(emptyState());
+const stateKeys = [...Object.keys(emptyState()), 'activityReadConsent'];
 const recordVersion = 1;
 const invalid = () =>
     new ProfileStateError(
@@ -178,6 +178,26 @@ function validateState(
         throw invalid();
     const state = value as ProfilePersonalState;
     try {
+        const consent = state.activityReadConsent;
+        if (consent !== undefined) {
+            if (
+                !objectRecord(consent) ||
+                Object.keys(consent).some(
+                    (key) =>
+                        !['url', 'instanceId', 'scope', 'generation'].includes(
+                            key
+                        )
+                ) ||
+                JSON.stringify([
+                    'profile-personal-state',
+                    consent.url,
+                    consent.instanceId,
+                    consent.scope,
+                ]) !== binding.key
+            )
+                throw invalid();
+            assertActivityToken(consent.generation);
+        }
         checkShared(state, binding);
     } catch {
         throw invalid();
