@@ -83,7 +83,7 @@
 .web-player-diagnostic__facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 16px;
+    gap: var(--app-space-1) var(--app-space-4);
     margin-top: 9px;
     color: rgb(255 255 255 / 48%);
     font-size: var(--app-text-sm);
@@ -94,7 +94,7 @@
     display: inline-flex;
     min-width: 0;
     align-items: baseline;
-    gap: 6px;
+    gap: var(--app-space-1);
 }
 
 .web-player-diagnostic__meta {
