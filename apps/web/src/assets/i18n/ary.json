@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "دوز المقدمة",
             "SKIP_RECAP": "دوز الملخص",
             "SKIP_UNDO": "تراجع",
+            "SKIP_DONE": "تم التخطي. ضغط على S باش ترجع.",
             "CLOSE_SETTINGS": "سد الإعدادات",
             "SUBTITLE_DELAY": "تأخير الترجمة",
             "SUBTITLE_DELAY_DECREASE": "ورّي الترجمة قبل",

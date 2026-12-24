@@ -52,14 +52,6 @@ Repository skills are shared with Codex from `.agents/skills/`. Each skill has
 a relative directory symlink in `.claude/skills/`, so both agents load the same
 source. See [Repository skills](#repository-skills) for maintenance and checkout setup.
 
-Four specs run their store against a real browser: the IndexedDB specs in
-`libs/shared/sync` and `libs/services/src/lib/favorites-sync`. They launch the
-Chromium that belongs to the repository's Playwright version. A cloud container
-ships another revision, so there they fail with "Executable doesn't exist".
-Set `IPTVNATOR_CHROMIUM_PATH` to the installed binary (in Claude Code cloud
-sessions `/opt/pw-browsers/chromium`) and they use it. Leave it unset on a
-developer machine and in CI.
-
 When moving to a new model, run `/doctor prompt-audit`. Write rules as plain
 sentences with their reason, without capitals for emphasis, and leave out what
 the code already shows.

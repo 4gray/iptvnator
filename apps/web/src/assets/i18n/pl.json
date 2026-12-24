@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "Pomiń czołówkę",
             "SKIP_RECAP": "Pomiń streszczenie",
             "SKIP_UNDO": "Cofnij",
+            "SKIP_DONE": "Pominięto. Naciśnij S, aby cofnąć.",
             "CLOSE_SETTINGS": "Zamknij ustawienia",
             "SUBTITLE_DELAY": "Opóźnienie napisów",
             "SUBTITLE_DELAY_DECREASE": "Pokaż napisy wcześniej",

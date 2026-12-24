@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "跳过片头",
             "SKIP_RECAP": "跳过前情提要",
             "SKIP_UNDO": "撤销",
+            "SKIP_DONE": "已跳过。按 S 撤销。",
             "CLOSE_SETTINGS": "关闭设置",
             "SUBTITLE_DELAY": "字幕延迟",
             "SUBTITLE_DELAY_DECREASE": "提前显示字幕",

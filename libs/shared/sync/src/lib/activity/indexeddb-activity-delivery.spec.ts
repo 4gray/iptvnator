@@ -18,6 +18,7 @@ describe('activity delivery across real browser tabs', () => {
             import { build } from 'esbuild';
             import { runtimeCoveragePlugin, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
             import { chromium } from '@playwright/test';
+            import { launchTestChromium } from '@iptvnator/shared/testing/real-browser';
             import { applyActivityOperation, emptyActivityState } from './libs/shared/interfaces/src/lib/activity-sync/activity-sync.reducer.ts';
             const bundle = (await build({ stdin: {
                 contents: 'import { ActivitySyncClient, IndexedDbActivityLocalStore } from "@iptvnator/shared/sync/activity"; window.activityTest = { ActivitySyncClient, IndexedDbActivityLocalStore };',
@@ -33,7 +34,7 @@ describe('activity delivery across real browser tabs', () => {
             remoteStart('synthetic-remote-first');
             const snapshots = [];
             const capture = async page => snapshots.push(await page.evaluate(() => globalThis.__coverage__ ?? {}));
-            const browser = await chromium.launch({ headless: true, executablePath: process.env.IPTVNATOR_CHROMIUM_PATH || undefined });
+            const browser = await launchTestChromium(chromium);
             try {
                 const context = await browser.newContext();
                 await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));

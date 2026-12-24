@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "Pular abertura",
             "SKIP_RECAP": "Pular resumo",
             "SKIP_UNDO": "Desfazer",
+            "SKIP_DONE": "Pulado. Pressione S para desfazer.",
             "CLOSE_SETTINGS": "Fechar configurações",
             "SUBTITLE_DELAY": "Atraso das legendas",
             "SUBTITLE_DELAY_DECREASE": "Mostrar legendas mais cedo",

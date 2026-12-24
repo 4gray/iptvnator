@@ -20,6 +20,7 @@ describe('activity outbox in real browser IndexedDB', () => {
             import { build } from 'esbuild';
             import { runtimeCoveragePlugin, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
             import { chromium } from '@playwright/test';
+            import { launchTestChromium } from '@iptvnator/shared/testing/real-browser';
             const bundle = (await build({
                 stdin: {
                     contents: 'import { IndexedDbActivityLocalStore } from "@iptvnator/shared/sync/activity"; import { appendActivityIntent, emptyActivityState } from "@iptvnator/shared/interfaces/activity-sync"; window.activityTest = { IndexedDbActivityLocalStore, appendActivityIntent, emptyActivityState };',
@@ -29,7 +30,7 @@ describe('activity outbox in real browser IndexedDB', () => {
             })).outputFiles[0].text;
             const snapshots = [];
             const capture = async page => snapshots.push(await page.evaluate(() => globalThis.__coverage__ ?? {}));
-            const browser = await chromium.launch({ headless: true, executablePath: process.env.IPTVNATOR_CHROMIUM_PATH || undefined });
+            const browser = await launchTestChromium(chromium);
             try {
                 const context = await browser.newContext();
                 await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));

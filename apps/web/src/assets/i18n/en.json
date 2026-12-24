@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "Skip intro",
             "SKIP_RECAP": "Skip recap",
             "SKIP_UNDO": "Undo",
+            "SKIP_DONE": "Skipped. Press S to undo.",
             "CLOSE_SETTINGS": "Close settings",
             "SUBTITLE_DELAY": "Subtitle delay",
             "SUBTITLE_DELAY_DECREASE": "Show subtitles earlier",

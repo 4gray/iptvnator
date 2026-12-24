@@ -55,6 +55,7 @@ describe('PlayerSkipSegmentButtonComponent', () => {
                     SKIP_INTRO: 'Skip intro',
                     SKIP_RECAP: 'Skip recap',
                     SKIP_UNDO: 'Undo',
+                    SKIP_DONE: 'Skipped. Press S to undo.',
                 },
             },
         });
@@ -147,6 +148,36 @@ describe('PlayerSkipSegmentButtonComponent', () => {
 
         expect(button()?.textContent).toContain('Skip intro');
         expect(undoButton()).not.toBeNull();
+        // Screen readers hear both: the skip can be taken back, and the
+        // next one is on offer.
+        expect(
+            (
+                fixture.nativeElement.querySelector(
+                    '[data-test-id="player-controls-skip-status"]'
+                ) as HTMLElement
+            ).textContent
+                ?.replace(/\s+/g, ' ')
+                .trim()
+        ).toBe('Undo. Skip intro');
+    });
+
+    it('announces the offer and a finished skip to screen readers', () => {
+        const status = () =>
+            (
+                fixture.nativeElement.querySelector(
+                    '[data-test-id="player-controls-skip-status"]'
+                ) as HTMLElement
+            ).textContent?.trim();
+        fixture.componentRef.setInput('raised', true);
+        at(50);
+        expect(status()).toBe('');
+
+        at(75);
+        expect(status()).toBe('Skip intro');
+
+        button()?.click();
+        at(110);
+        expect(status()).toBe('Skipped. Press S to undo.');
     });
 
     it('hides after the first seconds of a segment while the dock is hidden', () => {

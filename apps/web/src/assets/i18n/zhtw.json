@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "略過片頭",
             "SKIP_RECAP": "略過前情提要",
             "SKIP_UNDO": "復原",
+            "SKIP_DONE": "已略過。按 S 復原。",
             "CLOSE_SETTINGS": "關閉設定",
             "SUBTITLE_DELAY": "字幕延遲",
             "SUBTITLE_DELAY_DECREASE": "提前顯示字幕",
