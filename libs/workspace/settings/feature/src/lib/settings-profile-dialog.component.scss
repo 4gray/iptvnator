@@ -98,12 +98,10 @@
     display: none;
 }
 
-// The box lines up with the form's text edge instead of the checkbox's
-// touch-target padding, as the sync consent checkboxes do in Settings.
+// A smaller state layer keeps the box near the form's text edge instead of
+// 11px inside it; the label stays part of the click target.
 .profile-dialog__kids mat-checkbox {
-    // The 40px state layer pads the 18px box by 11px on each side.
-    margin-block: calc(var(--app-space-2-5) * -1);
-    margin-inline-start: calc(var(--app-space-2-5) * -1);
+    --mat-checkbox-state-layer-size: var(--app-space-6);
 }
 
 .profile-dialog__kids p,
