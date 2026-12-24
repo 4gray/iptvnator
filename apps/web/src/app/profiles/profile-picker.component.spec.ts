@@ -4,11 +4,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
+import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
 import {
     ProfileSwitchService,
     ProfilesRuntime,
     ProfilesKidsLock,
+    writeActiveProfileId,
 } from '@iptvnator/workspace/runtime/data-access';
 import { ProfilePickerComponent } from './profile-picker.component';
 import {
@@ -128,14 +130,20 @@ async function setup(
     };
 }
 
-/** jsdom has no layout: put the tiles on rows of `columns`. */
+/** jsdom has no layout: put the tiles on rows of `columns`, a short last row centred. */
 function layOut(tiles: HTMLElement[], columns: number) {
-    tiles.forEach((tile, index) =>
-        Object.defineProperty(tile, 'offsetTop', {
-            configurable: true,
-            value: Math.floor(index / columns) * 200,
-        })
-    );
+    const width = 100;
+    const lastRow = Math.floor((tiles.length - 1) / columns);
+    const lastCount = tiles.length - lastRow * columns;
+    tiles.forEach((tile, index) => {
+        const row = Math.floor(index / columns);
+        const inset = row === lastRow ? ((columns - lastCount) * width) / 2 : 0;
+        const set = (name: string, value: number) =>
+            Object.defineProperty(tile, name, { configurable: true, value });
+        set('offsetTop', row * 200);
+        set('offsetLeft', inset + (index % columns) * width);
+        set('offsetWidth', width);
+    });
 }
 
 describe('ProfilePickerComponent', () => {
@@ -223,21 +231,24 @@ describe('ProfilePickerComponent', () => {
     it('moves with the arrow keys in the grid and leaves the edges to the page', async () => {
         const { tiles, press, fixture } = await setup();
         document.body.appendChild(fixture.nativeElement);
-        layOut(tiles(), 3); // rows: [0 1 2] [3 add]
+        layOut(tiles(), 3); // rows: [0 1 2] and, centred under them, [3 add]
         tiles()[0].focus();
         expect(press(tiles()[0], 'ArrowRight').defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(tiles()[1]);
-        expect(press(tiles()[1], 'ArrowDown').defaultPrevented).toBe(true);
-        expect(document.activeElement).toBe(tiles()[4]); // the add tile
-        expect(press(tiles()[4], 'ArrowRight').defaultPrevented).toBe(false);
-        expect(press(tiles()[1], 'ArrowRight').defaultPrevented).toBe(true);
         expect(press(tiles()[2], 'ArrowRight').defaultPrevented).toBe(false); // row end
-        expect(press(tiles()[2], 'ArrowDown').defaultPrevented).toBe(false);
+        expect(press(tiles()[0], 'ArrowLeft').defaultPrevented).toBe(false); // row start
+        expect(press(tiles()[3], 'ArrowLeft').defaultPrevented).toBe(false);
+        // Down and up go to the nearest tile of the centred short row.
         press(tiles()[0], 'ArrowDown');
         expect(document.activeElement).toBe(tiles()[3]);
-        expect(press(tiles()[3], 'ArrowUp').defaultPrevented).toBe(true);
+        press(tiles()[2], 'ArrowDown');
+        expect(document.activeElement).toBe(tiles()[4]); // the add tile
+        press(tiles()[4], 'ArrowUp');
+        expect(document.activeElement).toBe(tiles()[1]);
+        press(tiles()[3], 'ArrowUp');
         expect(document.activeElement).toBe(tiles()[0]);
-        expect(press(tiles()[0], 'ArrowLeft').defaultPrevented).toBe(false); // row start
+        expect(press(tiles()[4], 'ArrowDown').defaultPrevented).toBe(false);
+        expect(press(tiles()[0], 'ArrowUp').defaultPrevented).toBe(false);
         press(tiles()[0], 'End');
         expect(document.activeElement).toBe(tiles()[4]);
         press(tiles()[4], 'Home');
@@ -311,6 +322,24 @@ describe('ProfilePickerComponent', () => {
         expect(tile(KIDS_ID).textContent).not.toContain(
             'PROFILES.PICKER.LAST_USED'
         );
+    });
+
+    it('marks a saved PIN profile as last used although Default is shown until its PIN', async () => {
+        localStorage.setItem(
+            'iptvnator:source-server',
+            JSON.stringify({
+                apiUrl: 'https://nas.example/api',
+                instanceId: 'synthetic-nas',
+            })
+        );
+        await prepareSourceConnection();
+        writeActiveProfileId('synthetic-nas', PIN_ID);
+        const { tile } = await setup();
+        expect(tile(PIN_ID).textContent).toContain('PROFILES.PICKER.LAST_USED');
+        expect(tile(DEFAULT_PROFILE_ID).textContent).not.toContain(
+            'PROFILES.PICKER.LAST_USED'
+        );
+        expect(document.activeElement).toBe(tile(PIN_ID));
     });
 
     it('puts Kids and the lock on the avatar, with a named lock icon', async () => {

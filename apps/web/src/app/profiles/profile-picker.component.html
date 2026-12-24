@@ -32,11 +32,11 @@
                     type="button"
                     class="profile-picker__tile"
                     [class.profile-picker__tile--active]="
-                        profile.id === activeId()
+                        profile.id === lastUsedId()
                     "
                     [attr.data-test-id]="'profile-tile-' + profile.id"
                     [attr.aria-current]="
-                        profile.id === activeId() ? 'true' : null
+                        profile.id === lastUsedId() ? 'true' : null
                     "
                     [disabled]="busy()"
                     (click)="choose(profile)"
@@ -67,7 +67,7 @@
                     </span>
                     <span class="profile-picker__name">{{ profile.name }}</span>
                     <span class="profile-picker__sub">
-                        @if (profile.id === activeId() && profiles().length > 1) {
+                        @if (profile.id === lastUsedId() && profiles().length > 1) {
                             {{ 'PROFILES.PICKER.LAST_USED' | translate }}
                         }
                     </span>
