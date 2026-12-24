@@ -89,6 +89,30 @@ describe('WorkspaceShellCommandPaletteService', () => {
         ]);
     });
 
+    it('labels a content search with the typed phrase and its scope', async () => {
+        const translate = jest.fn(
+            (key: string, params?: { query: string }) =>
+                `${key}:${params?.query}`
+        );
+        const opening = service.openCommandPalette(() => ({
+            ctx: {
+                route: 'dashboard',
+                translate,
+            } as unknown as CommandBuilderContext,
+            query: '',
+        }));
+        resolveProbe();
+        await opening;
+
+        const { searchLabel } = dialog.open.mock.calls[0]?.[1]?.data;
+        expect(searchLabel('global-search', 'news')).toBe(
+            'WORKSPACE.COMMAND_PALETTE.SEARCH_ALL_SOURCES:news'
+        );
+        expect(searchLabel('playlist-search', 'news')).toBe(
+            'WORKSPACE.COMMAND_PALETTE.SEARCH_THIS_SOURCE:news'
+        );
+    });
+
     it('skips a pending open that is no longer allowed', async () => {
         const opening = service.openCommandPalette(() => null);
         resolveProbe();
