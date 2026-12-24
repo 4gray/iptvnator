@@ -88,7 +88,7 @@ function setup(scenario: Scenario = {}, lab: LabDefinition = EXPLORE_LAB) {
             {
                 provide: UnifiedRecentDataService,
                 useValue: {
-                    getRecentItems: jest
+                    getRecentItems: vi
                         .fn()
                         .mockResolvedValue(scenario.recents ?? []),
                 },
@@ -224,7 +224,7 @@ describe('LabRequirementsComponent', () => {
         });
         TestBed.resetTestingModule();
         (window as unknown as { electron: unknown }).electron = {
-            dbSaveStalkerCatalogPage: jest.fn(),
+            dbSaveStalkerCatalogPage: vi.fn(),
         };
         try {
             expect(

@@ -16,7 +16,7 @@ interface TemplateRow {
     descriptionKey: string | null;
 }
 
-// The web jest config runs as ESM, so there is no `__dirname` here.
+// The Nx test target runs from the workspace root.
 const SETTINGS_DIR = resolve(
     process.cwd(),
     'libs/workspace/settings/feature/src/lib'
