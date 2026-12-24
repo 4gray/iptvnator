@@ -37,6 +37,9 @@
             "options": {
                 "outputPath": "dist/apps/web-backend",
                 "main": "apps/web-backend/src/main.ts",
+                "additionalEntryPoints": [
+                    "apps/web-backend/src/app/storage/catalogue-index.worker.ts"
+                ],
                 "tsConfig": "apps/web-backend/tsconfig.app.json",
                 "format": ["cjs"],
                 "platform": "node",

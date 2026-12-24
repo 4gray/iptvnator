@@ -54,11 +54,9 @@ import {
     resolveHostname,
     validateProviderUrl,
 } from './provider-url-policy';
-import {
-    DEFAULT_MAX_DOCUMENT_BYTES,
-    mountServerStorage,
-} from './storage/mount-server-storage';
+import { mountConfiguredServerStorage } from './storage/mount-server-storage';
 import type { ServerStorage } from './storage/server-storage';
+import { storedCatalogueFetcher } from './storage/catalogue-fetch';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('web-backend');
@@ -161,17 +159,12 @@ export function createWebBackendApp(
 
     mountTvSetup(app, corsMiddleware, options.accessToken ?? null);
 
-    mountServerStorage(app, {
+    mountConfiguredServerStorage(
+        app,
+        options,
         corsMiddleware,
-        storage: options.storage ?? null,
-        accessToken: options.accessToken ?? null,
-        devicePairingEnabled: options.devicePairingEnabled,
-        hostedIngress: options.hostedIngress,
-        cloudflareAccess: options.cloudflareAccess,
-        hostedMode: options.hostedMode,
-        maxDocumentBytes:
-            options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
-    });
+        storedCatalogueFetcher(httpClient, hostGuard)
+    );
 
     app.options('/provider-targets', corsMiddleware);
     app.post(

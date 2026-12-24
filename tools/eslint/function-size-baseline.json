@@ -320,7 +320,7 @@
     },
     "apps/web-backend/src/app/web-backend-app.ts": {
         "max-lines-per-function": {
-            "Function 'createWebBackendApp'": [306]
+            "Function 'createWebBackendApp'": [301]
         }
     },
     "apps/web-backend/src/main.ts": {
