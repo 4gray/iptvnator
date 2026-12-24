@@ -18,6 +18,7 @@ import {
     buildXtreamImportSourceLabel,
     buildXtreamImportTypeLabel,
     buildXtreamRefreshPreparationPhaseLabel,
+    buildXtreamRefreshPreparationTone,
     buildXtreamRefreshPreparationProgressLabel,
     formatLocalizedNumber,
 } from './helpers/workspace-shell-import-labels';
@@ -260,8 +261,9 @@ export class WorkspaceShellXtreamImportService {
     });
 
     readonly xtreamImportPhaseTone = computed<XtreamImportPhaseTone>(() => {
-        if (this.activeRefreshPreparation()) {
-            return 'local';
+        const preparation = this.activeRefreshPreparation();
+        if (preparation) {
+            return buildXtreamRefreshPreparationTone(preparation.phase);
         }
 
         return buildXtreamImportPhaseTone(this.xtreamImportPhase());
@@ -296,7 +298,9 @@ export class WorkspaceShellXtreamImportService {
         this.languageTick();
         if (this.activeRefreshPreparation()) {
             return this.translateText(
-                'WORKSPACE.SHELL.XTREAM_REFRESH_DETAIL_LOCAL'
+                this.xtreamImportPhaseTone() === 'remote'
+                    ? 'WORKSPACE.SHELL.XTREAM_IMPORT_DETAIL_REMOTE'
+                    : 'WORKSPACE.SHELL.XTREAM_REFRESH_DETAIL_LOCAL'
             );
         }
 

@@ -102,9 +102,15 @@ const settle = async (rounds = 40) => {
     for (let i = 0; i < rounds; i++) await Promise.resolve();
 };
 
+let service: StalkerCatalogSyncService;
+/** The source whose catalog is being read, if any. */
+const activePlaylistId = () =>
+    Object.entries(service.all()).find(
+        ([, snapshot]) => snapshot.activeType !== null
+    )?.[0] ?? null;
+
 describe('StalkerCatalogSyncService', () => {
     let db: FakeCatalogDb;
-    let service: StalkerCatalogSyncService;
     let requests: Params[];
     /** Rows per page, keyed by `type:page`; a function may throw. */
     let pages: Record<string, unknown[] | (() => unknown)>;
@@ -235,7 +241,7 @@ describe('StalkerCatalogSyncService', () => {
                 }),
             ],
         });
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         const stored = db.writes.find((write) => write.items.length === 2);
         expect(stored?.items[0]).toEqual({
             providerId: '1',
@@ -355,7 +361,7 @@ describe('StalkerCatalogSyncService', () => {
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
         ).toEqual(['failed', 'stopped']);
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
     });
 
     it('marks a page that keeps failing and can be continued by hand', async () => {
@@ -506,14 +512,14 @@ describe('StalkerCatalogSyncService', () => {
         };
         await service.start(PLAYLIST);
         await settle(200);
-        expect(service.activePlaylistId()).toBe(PLAYLIST._id);
+        expect(activePlaylistId()).toBe(PLAYLIST._id);
         expect(service.snapshot(PLAYLIST._id)?.activeType).toBe('vod');
 
         await service.stop(PLAYLIST._id);
         await settle(200);
         release();
 
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
         ).toEqual(['stopped', 'stopped']);
@@ -550,7 +556,7 @@ describe('StalkerCatalogSyncService', () => {
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
         ).toEqual(['complete', 'complete']);
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
     });
 
     it('never starts a portal repair, which would probe a portal that refused', async () => {
@@ -604,7 +610,7 @@ describe('StalkerCatalogSyncService', () => {
         await service.stopAll();
         await settle(200);
 
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         for (const playlist of [PLAYLIST, OTHER]) {
             expect(
                 service.snapshot(playlist._id)?.types.map((s) => s.status)
@@ -634,7 +640,7 @@ describe('StalkerCatalogSyncService', () => {
         await settle(200);
 
         expect(requests).toEqual([]);
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((s) => s.status)
         ).toEqual(['stopped', 'stopped']);
@@ -725,7 +731,7 @@ describe('StalkerCatalogSyncService', () => {
         await service.start(PLAYLIST);
         await service.start(OTHER);
         await settle(200);
-        expect(service.activePlaylistId()).toBe(PLAYLIST._id);
+        expect(activePlaylistId()).toBe(PLAYLIST._id);
         expect(requests).toHaveLength(1);
 
         await service.remove(PLAYLIST._id);
@@ -736,7 +742,7 @@ describe('StalkerCatalogSyncService', () => {
             types: [],
             activeType: null,
         });
-        expect(service.activePlaylistId()).toBe(OTHER._id);
+        expect(activePlaylistId()).toBe(OTHER._id);
     });
 
     it('marks the copy failed when a page cannot be stored', async () => {

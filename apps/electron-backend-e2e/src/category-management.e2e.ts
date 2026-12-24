@@ -583,9 +583,10 @@ async function refreshFromWorkspaceHeader(page: Page): Promise<void> {
             exact: true,
         })
     ).toBeVisible();
-    await expect(refreshOverlay).toContainText(/Local library/);
+    // The refresh downloads the catalog before it replaces the saved one.
+    await expect(refreshOverlay).toContainText(/Local library|Remote source/);
     await expect(refreshOverlay).toContainText(
-        /Preserving your library data|Removing cached streams|Removing cached categories/
+        /Preserving your library data|Fetching account data|Saving account data|Restoring recently viewed/
     );
 
     await page.waitForSelector('mat-dialog-container', { state: 'detached' });

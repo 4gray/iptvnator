@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
+import { XtreamSelectedCatalogRefreshService } from '@iptvnator/services/xtream-catalog-refresh';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     DataService,
@@ -83,6 +84,10 @@ function createPlaylistMeta(
 }
 
 describe('PlaylistRefreshActionService', () => {
+    const inPlaceRefresh = {
+        progress: signal<unknown>(null),
+        refresh: jest.fn(),
+    };
     let service: PlaylistRefreshActionService;
     let databaseService: {
         readAppState: jest.Mock;
@@ -133,6 +138,11 @@ describe('PlaylistRefreshActionService', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        // The Xtream cases below cover the refresh that clears first; the
+        // in-place case removes the switch again.
+        localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off');
+        inPlaceRefresh.progress.set(null);
+        inPlaceRefresh.refresh.mockReset();
 
         databaseService = {
             readAppState: jest.fn().mockResolvedValue({ value: null }),
@@ -217,6 +227,10 @@ describe('PlaylistRefreshActionService', () => {
         TestBed.configureTestingModule({
             providers: [
                 PlaylistRefreshActionService,
+                {
+                    provide: XtreamSelectedCatalogRefreshService,
+                    useValue: inPlaceRefresh,
+                },
                 {
                     provide: Router,
                     useValue: router,
@@ -811,6 +825,50 @@ describe('PlaylistRefreshActionService', () => {
         await confirmPromise;
 
         expect(service.refreshPreparation()).toBeNull();
+    });
+
+    it('shows download and save phases of an in-place Xtream refresh', async () => {
+        localStorage.removeItem('iptvnator.xtreamRefreshInPlace');
+        const item = createPlaylistMeta({ _id: 'playlist-in-place' });
+        const download = createDeferred<void>();
+        const started = createDeferred<void>();
+        inPlaceRefresh.refresh.mockImplementation(() => {
+            started.resolve();
+            return download.promise;
+        });
+        let confirmPromise: Promise<void> | undefined;
+        dialogService.openConfirmDialog.mockImplementation(
+            ({ onConfirm }: { onConfirm?: () => Promise<void> }) => {
+                confirmPromise = onConfirm?.();
+            }
+        );
+
+        service.refresh(item);
+        await started.promise;
+        inPlaceRefresh.progress.set({
+            playlistId: item._id,
+            type: 'live',
+            phase: 'saving-content',
+            current: 1,
+            total: 4,
+        });
+        TestBed.tick();
+
+        expect(service.refreshPreparation()).toEqual(
+            expect.objectContaining({
+                playlistId: item._id,
+                phase: 'saving-content',
+                current: 1,
+                total: 4,
+            })
+        );
+        expect(
+            databaseService.deleteXtreamPlaylistContent
+        ).not.toHaveBeenCalled();
+
+        download.resolve();
+        await confirmPromise;
+        expect(service.isRefreshing()).toBe(false);
     });
 
     it('updates refresh-preparation phase and progress from worker events', async () => {

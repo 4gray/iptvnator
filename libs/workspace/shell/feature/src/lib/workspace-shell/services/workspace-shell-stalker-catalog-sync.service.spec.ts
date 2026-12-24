@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     StalkerCatalogSyncService,
@@ -33,7 +34,10 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         title: 'Demo Portal',
     });
     const snapshots = signal<Record<string, StalkerCatalogSyncSnapshot>>({});
+    const playlists = signal<Record<string, unknown>[]>([]);
+    const router = { navigate: jest.fn() };
     const sync = {
+        all: snapshots,
         snapshot: (id: string) => snapshots()[id] ?? null,
         open: jest.fn(async (playlist: { _id: string }) => {
             snapshots.update((all) => ({
@@ -57,8 +61,13 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 { provide: StalkerCatalogSyncService, useValue: sync },
                 {
                     provide: WorkspaceShellRouteStateService,
-                    useValue: { currentContext: context, activePlaylist },
+                    useValue: {
+                        currentContext: context,
+                        activePlaylist,
+                        playlists,
+                    },
                 },
+                { provide: Router, useValue: router },
             ],
         });
         service = TestBed.inject(WorkspaceShellStalkerCatalogSyncService);
@@ -69,6 +78,10 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         context.set({ provider: 'stalker', playlistId: 'portal-1' });
         activePlaylist.set({ _id: 'portal-1', title: 'Demo Portal' });
         snapshots.set({});
+        playlists.set([
+            { _id: 'portal-1', title: 'Demo Portal' },
+            { _id: 'portal-2', title: 'Second Portal' },
+        ]);
         jest.clearAllMocks();
         (window as unknown as { electron: unknown }).electron = {
             dbSaveStalkerCatalogPage: jest.fn(),
@@ -204,5 +217,155 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         const view = service.view();
         expect(view?.rows[0].detail).toBe('1,200');
         expect(view?.actionLabel).toBe('HOME.PLAYLISTS.REFRESH');
+    });
+
+    describe('copies of sources that are not on screen', () => {
+        const copy = (
+            status: 'running' | 'queued' | 'complete' | 'stopped' | 'refused',
+            activeType: 'vod' | null = null
+        ): StalkerCatalogSyncSnapshot => ({
+            activeType,
+            types: [
+                {
+                    type: 'vod',
+                    status,
+                    run: 1,
+                    nextPage: 2,
+                    total: 100,
+                    loaded: 40,
+                    stored: 40,
+                    completedAt: null,
+                },
+            ],
+        });
+        const leave = () => {
+            context.set({ provider: 'xtreams', playlistId: 'other' });
+            activePlaylist.set(null);
+        };
+
+        it('lists a copy that keeps running after its source was left', async () => {
+            create();
+            await settle();
+            snapshots.set({ 'portal-1': copy('running', 'vod') });
+            // On its own source the panel above already shows it.
+            expect(service.backgroundJobs()).toEqual([]);
+
+            leave();
+            await settle();
+
+            expect(service.view()).toBeNull();
+            expect(service.backgroundJobs()).toEqual([
+                expect.objectContaining({
+                    id: 'portal-1',
+                    title: 'Demo Portal',
+                    state: 'running',
+                    percent: 40,
+                }),
+            ]);
+        });
+
+        it('lists the waiting copy of another source beside the open one', async () => {
+            create();
+            await settle();
+            snapshots.set({
+                'portal-1': copy('running', 'vod'),
+                'portal-2': copy('queued'),
+                // A source that was deleted has no line.
+                'portal-gone': copy('queued'),
+            });
+
+            expect(service.backgroundJobs()).toEqual([
+                expect.objectContaining({
+                    id: 'portal-2',
+                    state: 'queued',
+                    detail: expect.stringContaining('CATALOG_SYNC_WAITING_FOR'),
+                }),
+            ]);
+        });
+
+        it('keeps an ended copy until the panel has been closed', async () => {
+            create();
+            await settle();
+            snapshots.set({ 'portal-1': copy('running', 'vod') });
+            leave();
+            await settle();
+
+            snapshots.set({ 'portal-1': copy('complete') });
+            await settle();
+            expect(service.backgroundJobs()).toEqual([
+                expect.objectContaining({ id: 'portal-1', state: 'done' }),
+            ]);
+
+            service.runAction('seen');
+            expect(service.backgroundJobs()).toEqual([]);
+        });
+
+        it('reports a refusal but not a copy the user stopped', async () => {
+            create();
+            await settle();
+            snapshots.set({
+                'portal-1': copy('running', 'vod'),
+                'portal-2': copy('queued'),
+            });
+            leave();
+            await settle();
+
+            snapshots.set({
+                'portal-1': copy('refused'),
+                'portal-2': copy('stopped'),
+            });
+            await settle();
+
+            expect(service.backgroundJobs()).toEqual([
+                expect.objectContaining({ id: 'portal-1', state: 'trouble' }),
+            ]);
+        });
+
+        it('forgets an ending once its source is opened', async () => {
+            create();
+            await settle();
+            snapshots.set({ 'portal-1': copy('running', 'vod') });
+            leave();
+            await settle();
+            snapshots.set({ 'portal-1': copy('complete') });
+            await settle();
+
+            context.set({ provider: 'stalker', playlistId: 'portal-1' });
+            activePlaylist.set({ _id: 'portal-1', title: 'Demo Portal' });
+            await settle();
+            leave();
+            await settle();
+
+            expect(service.backgroundJobs()).toEqual([]);
+        });
+
+        it('shows nothing while the experiment is off', async () => {
+            create();
+            await settle();
+            snapshots.set({ 'portal-2': copy('running', 'vod') });
+            expect(service.backgroundJobs()).toHaveLength(1);
+
+            stalkerCatalogLab.set(false);
+            expect(service.backgroundJobs()).toEqual([]);
+        });
+
+        it('stops one copy or all, and opens a source', async () => {
+            create();
+            await settle();
+
+            service.runAction({ job: 'portal-2', do: 'stop' });
+            expect(sync.stop).toHaveBeenCalledWith('portal-2');
+            expect(sync.start).not.toHaveBeenCalled();
+
+            service.runAction('stop-all');
+            expect(sync.stopAll).toHaveBeenCalledTimes(1);
+
+            service.runAction({ job: 'portal-2', do: 'open' });
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/workspace',
+                'stalker',
+                'portal-2',
+            ]);
+        });
     });
 });

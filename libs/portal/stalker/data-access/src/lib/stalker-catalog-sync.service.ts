@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import { DataService } from '@iptvnator/services';
 import {
@@ -89,13 +89,8 @@ export class StalkerCatalogSyncService {
         'delayMs' | 'jitterMs' | 'retryDelayMs' | 'wait'
     > = {};
 
-    /** The source whose catalog is being read, if any. */
-    readonly activePlaylistId = computed(
-        () =>
-            Object.entries(this.snapshots()).find(
-                ([, snapshot]) => snapshot.activeType !== null
-            )?.[0] ?? null
-    );
+    /** Every source whose stored state has been read, by playlist id. */
+    readonly all = this.snapshots.asReadonly();
 
     get isAvailable(): boolean {
         return (

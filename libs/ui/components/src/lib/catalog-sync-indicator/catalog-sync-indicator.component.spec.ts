@@ -217,4 +217,148 @@ describe('CatalogSyncIndicatorComponent', () => {
 
         expect(requested.mock.calls).toEqual([['secondary'], ['primary']]);
     });
+
+    describe('syncs of other sources', () => {
+        const withJobs: CatalogSyncView = {
+            state: 'idle',
+            title: 'Demo Portal',
+            status: 'Synced: today',
+            ariaLabel: 'Catalog sync',
+            percent: 100,
+            rows: [],
+            jobsTitle: 'Other sources',
+            stopAllLabel: 'Stop all',
+            activity: { state: 'syncing', percent: 25, count: 2 },
+            jobs: [
+                {
+                    id: 'portal-2',
+                    title: 'Second Portal',
+                    tag: 'Stalker',
+                    state: 'running',
+                    percent: 25,
+                    detail: 'Movies · 25 of 100',
+                    stopLabel: 'Stop sync: Second Portal',
+                },
+                {
+                    id: 'portal-3',
+                    title: 'Third Portal',
+                    tag: 'Stalker',
+                    state: 'done',
+                    percent: 100,
+                    detail: 'Local copy saved',
+                },
+            ],
+        };
+
+        function job(id: string): HTMLElement | null {
+            return overlay.querySelector(
+                `[data-test-id="catalog-sync-job-${id}"]`
+            );
+        }
+
+        beforeEach(() => {
+            fixture.componentRef.setInput('view', withJobs);
+            fixture.detectChanges();
+        });
+
+        it('draws their progress and count on a resting button', () => {
+            expect(
+                trigger().querySelector('.catalog-sync__ring')
+            ).not.toBeNull();
+            expect(
+                trigger().querySelector('[data-test-id="catalog-sync-badge"]')
+                    ?.textContent
+            ).toBe('2');
+        });
+
+        it('shows no badge for a single sync and a check once all ended', () => {
+            fixture.componentRef.setInput('view', {
+                ...withJobs,
+                activity: { state: 'done', percent: null, count: 0 },
+            });
+            fixture.detectChanges();
+
+            expect(
+                trigger().querySelector('[data-test-id="catalog-sync-badge"]')
+            ).toBeNull();
+            expect(trigger().textContent).toContain('check_circle');
+        });
+
+        it('lists one line per source under its own heading', () => {
+            trigger().click();
+            fixture.detectChanges();
+
+            expect(
+                overlay.querySelector('.catalog-sync__section')?.textContent
+            ).toContain('Other sources');
+            expect(job('portal-2')?.textContent).toContain('Second Portal');
+            expect(job('portal-2')?.textContent).toContain(
+                'Movies · 25 of 100'
+            );
+            expect(job('portal-2')?.textContent).toContain('25%');
+            // Nothing is left to stop once a copy has ended.
+            expect(
+                job('portal-3')?.querySelector('.catalog-sync__job-stop')
+            ).toBeNull();
+            expect(overlay.querySelector('.catalog-sync__rows')).toBeNull();
+        });
+
+        it('stops one source, or all of them', () => {
+            const requested = vi.fn();
+            fixture.componentInstance.actionRequested.subscribe(requested);
+            trigger().click();
+            fixture.detectChanges();
+
+            job('portal-2')
+                ?.querySelector<HTMLButtonElement>('.catalog-sync__job-stop')
+                ?.click();
+            overlay
+                .querySelector<HTMLButtonElement>(
+                    '[data-test-id="catalog-sync-stop-all"]'
+                )
+                ?.click();
+
+            expect(requested.mock.calls).toEqual([
+                [{ job: 'portal-2', do: 'stop' }],
+                ['stop-all'],
+            ]);
+            expect(panel()).not.toBeNull();
+        });
+
+        it('closes and opens the source on a click on its name', () => {
+            const requested = vi.fn();
+            fixture.componentInstance.actionRequested.subscribe(requested);
+            trigger().click();
+            fixture.detectChanges();
+
+            job('portal-3')
+                ?.querySelector<HTMLButtonElement>('.catalog-sync__job-title')
+                ?.click();
+            fixture.detectChanges();
+
+            expect(panel()).toBeNull();
+            expect(requested.mock.calls).toEqual([
+                ['seen'],
+                [{ job: 'portal-3', do: 'open' }],
+            ]);
+        });
+    });
+
+    it('closes on a click outside, also over the window drag region', () => {
+        const requested = vi.fn();
+        fixture.componentInstance.actionRequested.subscribe(requested);
+        trigger().click();
+        fixture.detectChanges();
+
+        const backdrop = overlay.querySelector<HTMLElement>(
+            '.cdk-overlay-backdrop'
+        );
+        // The global rule on this class keeps the backdrop clickable there.
+        expect(backdrop?.classList).toContain('catalog-sync-backdrop');
+        backdrop?.click();
+        fixture.detectChanges();
+
+        expect(panel()).toBeNull();
+        expect(requested).toHaveBeenCalledWith('seen');
+    });
 });

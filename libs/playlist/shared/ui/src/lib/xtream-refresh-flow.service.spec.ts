@@ -102,6 +102,9 @@ describe('XtreamRefreshFlowService', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        // This suite covers the refresh that clears first, which stays behind
+        // the kill switch and for sources with a restore still pending.
+        localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off');
         confirmPromise = undefined;
         order = [];
 
