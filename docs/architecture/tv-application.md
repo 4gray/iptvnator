@@ -893,10 +893,14 @@ modes, including Home and refresh; movie/series sort preferences are unchanged.
 Update now explicitly rebuilds the current kind on the
 server, at most one refresh per kind and two catalogue requests per provider.
 A successful refresh reloads page one of the visible query without requesting
-another rebuild; a failed rebuild retains the displayed page. Details,
-episodes, EPG and playback stay on the
-existing provider gateway. The original local list cache remains usable
-after an explicit switch back.
+another rebuild; a failed rebuild retains the displayed page. In this mode,
+details, episodes and EPG reuse the existing authenticated library provider
+gateway when no separate backend is configured. Each request verifies the
+stored provider account and library revision before and after use; a replaced
+source is not accepted and there is no silent fallback. An explicitly configured
+backend still wins. Playback media URLs remain handled by the selected TV player,
+not proxied by the new mode. The original local list cache and direct/device
+provider paths remain usable after an explicit switch back.
 
 Saved Favorites and History covers without artwork can request exact provider
 IDs from the verified stored Xtream catalogue in sequential bounded batches.

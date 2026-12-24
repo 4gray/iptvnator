@@ -1,4 +1,4 @@
-import type { UserData } from '@iptvnator/tv/util';
+import type { Source, UserData } from '@iptvnator/tv/util';
 import {
     DeviceServiceLocator,
     DeviceServiceTransport,
@@ -9,6 +9,7 @@ import type { ProviderGateway } from './gateway';
 import { LoggedGateway } from './logged-gateway';
 import { hasLunaBus } from './luna';
 import { ProviderTransport } from './transport';
+import { PairedProviderGateway } from './paired-provider-gateway';
 
 /**
  * - `server`: the home server the user configured; never replaced silently.
@@ -16,7 +17,15 @@ import { ProviderTransport } from './transport';
  * - `direct`: the TV app requests providers itself (no Stalker).
  */
 export type ProviderGatewayMode = 'server' | 'device' | 'direct';
-type GatewaySettings = Pick<UserData, 'backend' | 'backendToken'>;
+type GatewaySettings = Pick<UserData, 'backend' | 'backendToken' | 'library'>;
+
+function usesPairedServer(source?: Source): source is Source {
+    return (
+        source?.provider === 'xtream' &&
+        !!source.libraryId &&
+        source.searchBrowsing === 'server'
+    );
+}
 
 let webOs: WebOsDeviceService | undefined;
 
@@ -30,17 +39,21 @@ export function deviceServiceLocator(): DeviceServiceLocator | undefined {
 }
 
 export function providerGatewayMode(
-    settings: GatewaySettings
+    settings: GatewaySettings,
+    source?: Source
 ): ProviderGatewayMode {
-    if (settings.backend) return 'server';
+    if (settings.backend || usesPairedServer(source)) return 'server';
     return deviceServiceLocator() ? 'device' : 'direct';
 }
 
 export function createProviderGateway(
-    settings: GatewaySettings
+    settings: GatewaySettings,
+    source?: Source
 ): ProviderGateway {
     if (settings.backend)
         return new ProviderTransport(settings.backend, settings.backendToken);
+    if (usesPairedServer(source))
+        return new PairedProviderGateway({ ...source }, settings.library);
     const locator = deviceServiceLocator();
     return locator
         ? new DeviceServiceTransport(locator)
@@ -48,9 +61,12 @@ export function createProviderGateway(
 }
 
 /** {@link createProviderGateway} with every request recorded in the TV log. */
-export function loggedProviderGateway(settings: GatewaySettings) {
+export function loggedProviderGateway(
+    settings: GatewaySettings,
+    source?: Source
+) {
     return new LoggedGateway(
-        createProviderGateway(settings),
-        providerGatewayMode(settings)
+        createProviderGateway(settings, source),
+        providerGatewayMode(settings, source)
     );
 }

@@ -40,6 +40,14 @@ function failureMessage(error: unknown, backend: string) {
         : 'The request failed. Check your source and this TV’s network, then retry.';
 }
 
+function retryableConnectionFailure(error: unknown) {
+    return (
+        !(error instanceof XtreamAccountError) &&
+        !(error instanceof ProviderUnavailableError && !error.retryable) &&
+        !exceedsSizeLimit(error)
+    );
+}
+
 /** A change to any of these needs a new connection. */
 const sourceFingerprint = (source: Source, library: UserData['library']) =>
     JSON.stringify([
@@ -123,7 +131,7 @@ export function useProvider(
         const snapshot = { ...active };
         const client = createBrowsingProvider(
             snapshot,
-            loggedProviderGateway(data),
+            loggedProviderGateway(data, snapshot),
             data,
             (source) =>
                 callbacks.current.update((d) => ({
@@ -148,7 +156,7 @@ export function useProvider(
         const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
         tvLog().info(
             'source',
-            `Connecting to the ${PROVIDER_NAMES[active.provider]} source (${GATEWAY_NAMES[providerGatewayMode(data)]})`
+            `Connecting to the ${PROVIDER_NAMES[active.provider]} source (${GATEWAY_NAMES[providerGatewayMode(data, snapshot)]})`
         );
         client
             .connect(abort.signal)
@@ -170,13 +178,13 @@ export function useProvider(
                     // A refused account, a missing home server or a playlist
                     // over a size limit stays so until someone acts.
                     callbacks.current.report(
-                        failureMessage(error, data.backend),
-                        !(error instanceof XtreamAccountError) &&
-                            !(
-                                error instanceof ProviderUnavailableError &&
-                                !error.retryable
-                            ) &&
-                            !exceedsSizeLimit(error)
+                        failureMessage(
+                            error,
+                            providerGatewayMode(data, snapshot) === 'server'
+                                ? 'server'
+                                : ''
+                        ),
+                        retryableConnectionFailure(error)
                     );
                 }
             })

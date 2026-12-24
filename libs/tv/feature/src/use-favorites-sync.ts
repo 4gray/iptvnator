@@ -154,7 +154,7 @@ export function useFavoritesSync(
                     const media = await resolveFavoriteEntries(
                         source,
                         entries,
-                        loggedProviderGateway(start),
+                        loggedProviderGateway(start, source),
                         job.signal,
                         current().favorites
                     );
