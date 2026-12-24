@@ -1,33 +1,25 @@
-// Same theme scope as the actor page — cascades into app-title-results.
+@use '../../../../styles/app-controls' as controls;
+
+// The page sits on the workspace content surface and reads the app tokens.
+// The names below are the ones the embedded app-title-results grid expects.
 :host {
-    --surface-bg: #fffaf5;
-    --text-primary: #1a1a1a;
-    --text-muted: rgba(26, 26, 26, 0.5);
-    --chip-bg: rgba(0, 0, 0, 0.06);
-    --chip-border: rgba(0, 0, 0, 0.12);
-    --poster-fallback-bg: rgba(0, 0, 0, 0.08);
+    --text-primary: var(--app-on-surface);
+    --text-muted: var(--app-muted-color);
+    --chip-bg: var(--app-neutral-tag-surface);
+    --chip-border: var(--app-separator);
+    --poster-fallback-bg: var(--app-hover-overlay);
 
     display: block;
     height: 100%;
     min-height: 0;
 }
 
-:host-context(.dark-theme) {
-    --surface-bg: #141414;
-    --text-primary: #fff;
-    --text-muted: rgba(255, 255, 255, 0.5);
-    --chip-bg: rgba(255, 255, 255, 0.1);
-    --chip-border: rgba(255, 255, 255, 0.2);
-    --poster-fallback-bg: rgba(255, 255, 255, 0.08);
-}
-
 .discover-view {
-    background: var(--surface-bg);
     color: var(--text-primary);
     display: block;
     height: 100%;
     overflow-y: auto;
-    padding: 24px 32px 48px;
+    padding: var(--app-space-6) var(--app-space-8) var(--app-space-12);
     position: relative;
 
     &__loading {
@@ -46,10 +38,37 @@
 
         h1 {
             color: var(--text-primary);
-            font-size: 2rem;
-            font-weight: 700;
+            font-size: var(--app-text-2xl);
+            font-weight: 600;
             margin: 0;
         }
+    }
+
+    &__notice {
+        align-items: center;
+        color: var(--text-muted);
+        display: flex;
+        flex-direction: column;
+        gap: var(--app-space-3);
+        padding: var(--app-space-12) 0;
+        text-align: center;
+
+        mat-icon {
+            font-size: 40px;
+            height: 40px;
+            width: 40px;
+        }
+
+        p {
+            color: var(--text-primary);
+            font-size: var(--app-text-lg);
+            margin: 0;
+            max-width: 50ch;
+        }
+    }
+
+    &__action {
+        @include controls.accent-button;
     }
 
     &__facets {
@@ -61,7 +80,7 @@
     &__facet-chip {
         background: var(--chip-bg);
         border: 1px solid var(--chip-border);
-        border-radius: 999px;
+        border-radius: var(--app-radius-full);
         color: var(--text-primary);
         font-size: var(--app-text-md);
         font-weight: 500;

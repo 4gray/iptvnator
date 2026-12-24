@@ -127,9 +127,9 @@
         padding: 4px 14px;
 
         &--active {
-            border-color: transparent;
-            background: #2f7bff;
-            color: #fff;
+            border-color: var(--app-selection-border);
+            background: var(--app-selection-surface);
+            color: var(--app-selection-color);
         }
     }
 
