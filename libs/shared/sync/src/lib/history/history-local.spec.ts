@@ -118,7 +118,7 @@ describe('atomic history local stores', () => {
             import {chromium} from '@playwright/test';
             import {runtimeCoveragePlugin,writeRuntimeCoverage} from '@iptvnator/shared/testing/runtime-coverage';
             const bundle=(await build({stdin:{contents:"export {IndexedDbHistoryStore} from './libs/shared/sync/src/lib/history/history-local';",resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'iife',globalName:'historyTest',tsconfig:'tsconfig.base.json',platform:'browser',plugins:[runtimeCoveragePlugin(/history-local[.]ts$/)]})).outputFiles[0].text;
-            const browser=await chromium.launch({headless:true});
+            const browser=await chromium.launch({headless:true,executablePath:process.env.IPTVNATOR_CHROMIUM_PATH||undefined});
             try {
                 const context=await browser.newContext();const pages=[await context.newPage(),await context.newPage()];
                 for(const page of pages){await page.route('http://history.test/**',route=>route.fulfill({contentType:'text/html',body:'Synthetic history test'}));await page.goto('http://history.test');await page.evaluate(()=>Object.defineProperty(navigator,'locks',{value:undefined}));await page.addScriptTag({content:bundle});}

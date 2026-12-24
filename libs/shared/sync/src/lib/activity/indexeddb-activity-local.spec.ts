@@ -29,7 +29,7 @@ describe('activity outbox in real browser IndexedDB', () => {
             })).outputFiles[0].text;
             const snapshots = [];
             const capture = async page => snapshots.push(await page.evaluate(() => globalThis.__coverage__ ?? {}));
-            const browser = await chromium.launch({ headless: true });
+            const browser = await chromium.launch({ headless: true, executablePath: process.env.IPTVNATOR_CHROMIUM_PATH || undefined });
             try {
                 const context = await browser.newContext();
                 await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
