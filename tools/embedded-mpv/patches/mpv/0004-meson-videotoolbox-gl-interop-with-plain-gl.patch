@@ -17,7 +17,7 @@ macOS when plain-gl is built and the framework is found, and link it.
  1 file changed, 15 insertions(+), 2 deletions(-)
 
 diff --git a/meson.build b/meson.build
-index be158beb0cbe019e6567cdf09124c69777773526..76111a27d9655e448fd8e0a4691035a4ff10fcb1 100644
+index be158beb0cbe019e6567cdf09124c69777773526..b61e9f3b64460f1de0e28f58085a6f8e60583545 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -1505,11 +1505,23 @@ if features['vdpau'] and features['vdpau-gl-x11']
@@ -28,7 +28,7 @@ index be158beb0cbe019e6567cdf09124c69777773526..76111a27d9655e448fd8e0a4691035a4
 +# Cocoa window backend: a libmpv embedded through the render API brings its
 +# own CGL context.
 +videotoolbox_plain_gl = dependency('', required: false)
-+if darwin and features['plain-gl'] and not features['gl-cocoa'] and not features['ios-gl']
++if darwin and plain_gl.allowed() and not features['gl-cocoa'] and not features['ios-gl']
 +    videotoolbox_plain_gl = dependency('appleframeworks',
 +                                       modules: ['OpenGL', 'IOSurface', 'CoreVideo'],
 +                                       required: false)

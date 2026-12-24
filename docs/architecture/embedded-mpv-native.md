@@ -1568,7 +1568,7 @@ Without the interop `hwdec=auto` selects `videotoolbox-copy`, which downloads
 every decoded frame to system memory and uploads it again, and an explicit
 `hwdec=videotoolbox` falls back to software decoding. Measured on an M5 Pro
 with the frame-copy helper alone, 2160p60 HEVC costs about 1.2 W of CPU power
-with the copy and 0.1 to 0.25 W with a libmpv that has the interop. The patch
+with the copy and 0.1 to 0.25 W with the interop (about 0.1 W with this runtime after the patch). The patch
 enables `videotoolbox-gl` on macOS when `plain-gl` is built and links the
 OpenGL framework; `hwdec_mac_gl.c` only needs the embedder's CGL context. The
 builder passes `-Dvideotoolbox-gl=enabled`, so a build that loses the interop
