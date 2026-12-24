@@ -28,14 +28,14 @@ function game(
                 {
                     startMs: start * MINUTE,
                     stopMs: stop * MINUTE,
+                    channel: 'Sample Sport 1',
+                    source: 1,
                     title: `Football. Home ${id} - Away ${id}`,
                     evidence: { state, reason: 'title' },
                     options: [
                         {
-                            channelId: 'sample.one',
                             name: 'Sample Sport 1',
                             playlistId: 'p1',
-                            playlistType: 'm3u',
                             itemId: '101',
                             via: 'tvg-id',
                         },
@@ -45,7 +45,7 @@ function game(
         })),
         channels: 1,
         sources: 1,
-    } as SportsGuideMatch;
+    };
 }
 
 describe('sports live and replay sides', () => {
