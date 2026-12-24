@@ -206,6 +206,9 @@
                 (restorePanels)="livePanels.toggleSidebar()"
                 (showCategories)="livePanels.showCategories()"
                 (visibleChannelsChanged)="overviewVisibleChannels.set($event)"
+                (channelContextMenu)="
+                    onChannelContextMenu($event.channel, $event.event)
+                "
                 (previewRefreshRequested)="scheduleEpgPreviewRefresh()"
                 (channelActivated)="playChannel($event, true)"
             />

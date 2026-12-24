@@ -8,6 +8,7 @@ describe('Stalker live channel menu: stream address and details', () => {
         stream_id: 'provider-17',
         cmd: 'ffrt4://example.test/itv/17',
         name: 'Motion Arena',
+        tv_genre_id: 4,
         logo: 'https://logos.example.test/motion-arena.png',
     };
 
@@ -23,10 +24,17 @@ describe('Stalker live channel menu: stream address and details', () => {
         const component: StalkerLiveStreamLayoutComponent = Object.assign(
             Object.create(StalkerLiveStreamLayoutComponent.prototype),
             {
-                stalkerStore: { resolveItvPlayback, resolveRadioPlayback },
+                stalkerStore: {
+                    resolveItvPlayback,
+                    resolveRadioPlayback,
+                    itvCategories: () => [
+                        { category_id: '*', category_name: '' },
+                        { category_id: '4', category_name: 'Sports' },
+                    ],
+                },
                 contextMenuChannel: signal(channel),
                 isRadioMode: signal(radio),
-                selectedCategoryTitle: () => 'Sports',
+                selectedCategoryTitle: () => 'All categories',
                 streamUrlCopier: { copy },
                 dialog,
             }
@@ -50,7 +58,7 @@ describe('Stalker live channel menu: stream address and details', () => {
         }
     );
 
-    it('opens the details with the category and no stream address or archive row', () => {
+    it('opens the details with the category of the channel, not the title of the list, and no stream address or archive row', () => {
         const { component, dialog, resolveItvPlayback } = setup();
         const openForPortal = jest.spyOn(
             ChannelDetailsDialogComponent,

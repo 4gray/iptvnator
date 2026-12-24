@@ -125,7 +125,11 @@
                             : ''
                     "
                     [showProgramInfoButton]="false"
+                    [showDetailsContextMenu]="true"
                     (clicked)="onChannelClicked(channel)"
+                    (contextMenuRequested)="
+                        channelContextMenu.emit({ channel, event: $event })
+                    "
                     (activated)="channelActivated.emit(channel)"
                     (keyboardActivated)="channelActivated.emit(channel)"
                 />

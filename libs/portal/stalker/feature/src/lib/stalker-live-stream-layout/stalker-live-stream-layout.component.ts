@@ -1520,9 +1520,24 @@ export class StalkerLiveStreamLayoutComponent
                 id: firstNonBlankStalkerIdText(channel.stream_id, channel.id),
                 name: channel.o_name || channel.name || '',
                 logo: channel.logo,
-                category: this.selectedCategoryTitle(),
+                category: this.categoryTitleOf(channel),
             })
         );
+    }
+
+    /**
+     * The channel's own category: the list may be every channel of the
+     * portal, whose title names the list. Radio has no categories.
+     */
+    private categoryTitleOf(channel: StalkerItvChannel): string | null {
+        if (this.isRadioMode()) return null;
+        const genreId = String(channel.tv_genre_id ?? '').trim();
+        const category = genreId
+            ? this.stalkerStore
+                  .itvCategories()
+                  .find((item) => String(item.category_id) === genreId)
+            : undefined;
+        return category?.category_name?.trim() || null;
     }
 
     favoriteFolderMenuAction(): FavoriteFolderMenuAction | null {
