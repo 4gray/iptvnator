@@ -1244,6 +1244,7 @@
             "SKIP_INTRO": "İntroyu geç",
             "SKIP_RECAP": "Özeti geç",
             "SKIP_UNDO": "Geri al",
+            "SKIP_DONE": "Atlandı. Geri almak için S tuşuna basın.",
             "CLOSE_SETTINGS": "Ayarları kapat",
             "SUBTITLE_DELAY": "Altyazı gecikmesi",
             "SUBTITLE_DELAY_DECREASE": "Altyazıları daha erken göster",

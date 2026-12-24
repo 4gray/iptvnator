@@ -45,6 +45,7 @@
     font-weight: 600;
     // The controls host is transparent to the mouse; the button opts back in.
     pointer-events: auto;
+    position: relative;
     white-space: nowrap;
     animation: player-skip-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
     transition:
@@ -80,6 +81,14 @@
     min-height: 36px;
     padding: 0 var(--app-space-2-5) 0 var(--app-space-4);
     font-size: var(--app-text-md);
+}
+
+// The compact button stays 36px tall so it covers less of a small picture;
+// its hit area still reaches 44px.
+:host(.player-skip--compact) .player-skip__button::before {
+    position: absolute;
+    inset: calc(var(--app-space-1) * -1) 0;
+    content: '';
 }
 
 :host(.player-skip--compact) .player-skip__button--undo {

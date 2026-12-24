@@ -1244,6 +1244,7 @@
             "SKIP_INTRO": "Intro überspringen",
             "SKIP_RECAP": "Rückblick überspringen",
             "SKIP_UNDO": "Rückgängig",
+            "SKIP_DONE": "Übersprungen. S drücken, um zurückzukehren.",
             "CLOSE_SETTINGS": "Einstellungen schließen",
             "SUBTITLE_DELAY": "Untertitelverzögerung",
             "SUBTITLE_DELAY_DECREASE": "Untertitel früher anzeigen",

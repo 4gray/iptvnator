@@ -1244,6 +1244,7 @@
             "SKIP_INTRO": "Salta intro",
             "SKIP_RECAP": "Salta riepilogo",
             "SKIP_UNDO": "Annulla",
+            "SKIP_DONE": "Saltato. Premi S per annullare.",
             "CLOSE_SETTINGS": "Chiudi impostazioni",
             "SUBTITLE_DELAY": "Ritardo sottotitoli",
             "SUBTITLE_DELAY_DECREASE": "Mostra i sottotitoli prima",

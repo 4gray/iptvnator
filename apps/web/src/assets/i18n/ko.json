@@ -1244,6 +1244,7 @@
             "SKIP_INTRO": "오프닝 건너뛰기",
             "SKIP_RECAP": "요약 건너뛰기",
             "SKIP_UNDO": "실행 취소",
+            "SKIP_DONE": "건너뛰었습니다. S 키를 눌러 되돌립니다.",
             "CLOSE_SETTINGS": "설정 닫기",
             "SUBTITLE_DELAY": "자막 지연",
             "SUBTITLE_DELAY_DECREASE": "자막을 더 빨리 표시",
