@@ -773,6 +773,18 @@ Xtream-only row shape:
    lazy loading without requiring a separate count query. Candidate selection
    uses a stable max-size pool for every page so score-based in-memory ranking
    cannot shift already-rendered items into later pages.
+   The Xtream pool is the 5,000 best matches by FTS rank, ordered by `rank`
+   alone (`content-search-order.ts`). FTS5 serves that order itself, so the
+   worker joins and filters only the rows the pool needs; with a second order
+   term SQLite joined and sorted every match. A three-letter fragment that
+   matches 88,000 of 900,000 titles took 324 ms through `globalSearch` on a
+   4-core Linux VM and takes 167 ms now, and a search with fewer matches than
+   the pool returns the same rows as before. Above the pool size, rows that
+   tie on rank at the cut are no longer picked by title.
+   `content-search-order.sqlite.spec.ts` holds the query plan and the result
+   order on real SQLite. Restart Electron with
+   `IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL=1` for the previous order;
+   remove the switch after 0.28.
 5. Candidate rows are ranked in the worker after the coarse SQL prefilter.
    Exact and prefix matches sort ahead of word-prefix and substring matches;
    short first tokens such as `tv` stay anchored to the start of the title, so
