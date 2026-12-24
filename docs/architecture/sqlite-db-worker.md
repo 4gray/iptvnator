@@ -719,6 +719,20 @@ boundary if a handler becomes heavy enough to block the main process.
 6. `DB_GLOBAL_SEARCH`
 7. `DB_GET_GLOBAL_RECENTLY_ADDED`
 
+`DB_GET_CONTENT` (`content-list.ts`) returns one source's saved rows of a
+content type: live in row order, movies and series newest first, equal
+`added` values newest row first. `content` has no source column, so the
+query names the join order itself: `FROM categories CROSS JOIN content`
+makes the source's categories the outer loop, and the read costs the rows it
+returns. Left to the planner, the join started from
+`idx_content_type_added (type)` and walked that type's rows of every source.
+A 60,000-movie source in a library of 900,000 rows took 878 ms on a 4-core
+Linux VM and takes 229 ms now (20,000 series: 233 ms and 72 ms; 20,000 live
+channels: 57 ms either way). `content-list.sqlite.spec.ts` holds the row
+order and the join order on real SQLite. Restart Electron with
+`IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ=1` for the type-first read;
+remove the switch after 0.28.
+
 `DB_GLOBAL_SEARCH` returns a shared global-search result union rather than an
 Xtream-only row shape:
 

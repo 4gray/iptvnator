@@ -62,8 +62,8 @@ describe('content import performance phases', () => {
         });
         const orderBy = jest.fn(() => pending);
         const where = jest.fn(() => ({ orderBy }));
-        const innerJoin = jest.fn(() => ({ where }));
-        const from = jest.fn(() => ({ innerJoin }));
+        const crossJoin = jest.fn(() => ({ where }));
+        const from = jest.fn(() => ({ crossJoin }));
         const db = {
             select: jest.fn(() => ({ from })),
         } as unknown as AppDatabase;
@@ -96,8 +96,8 @@ describe('content import performance phases', () => {
         async (type, withCatalogDate) => {
             const orderBy = jest.fn(async () => []);
             const where = jest.fn(() => ({ orderBy }));
-            const innerJoin = jest.fn(() => ({ where }));
-            const from = jest.fn(() => ({ innerJoin }));
+            const crossJoin = jest.fn(() => ({ where }));
+            const from = jest.fn(() => ({ crossJoin }));
             const select = jest.fn((_fields: object) => ({ from }));
             const db = { select } as unknown as AppDatabase;
 

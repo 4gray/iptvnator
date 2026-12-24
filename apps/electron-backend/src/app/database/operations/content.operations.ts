@@ -2,8 +2,9 @@ import { selectContentFields } from './content-fields';
 import { setAppState } from './playlist.operations';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 export { getContentByXtreamId } from './content-identity-lookup';
+export { getContent } from './content-list';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { CONTENT_TITLE_FTS_MIGRATION_KEY } from '@iptvnator/shared/database/content-title-fts';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
@@ -482,47 +483,6 @@ export async function hasContent(
         );
 
     return result[0].count > 0;
-}
-
-export async function getContent(
-    db: AppDatabase,
-    playlistId: string,
-    type: 'live' | 'movie' | 'series',
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
-) {
-    const fields = selectContentFields();
-    const baseQuery = db
-        .select(
-            type === 'live'
-                ? fields
-                : { ...fields, catalog_added: schema.content.catalogAdded }
-        )
-        .from(schema.content)
-        .innerJoin(
-            schema.categories,
-            eq(schema.content.categoryId, schema.categories.id)
-        )
-        .where(
-            and(
-                eq(schema.categories.playlistId, playlistId),
-                eq(schema.content.type, type),
-                enabledXtreamCatalogCondition(),
-                unlockedCategoryCondition()
-            )
-        );
-
-    const query =
-        type === 'live'
-            ? baseQuery.orderBy(asc(schema.content.id))
-            : baseQuery.orderBy(desc(schema.content.added));
-
-    return capturePhase
-        ? capturePhase.captureAsync(
-              XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CONTENT_READ,
-              async () => query,
-              (rows) => ({ itemCount: rows.length })
-          )
-        : query;
 }
 
 export type RecentlyAddedPlaylistType =
