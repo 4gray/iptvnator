@@ -4,6 +4,7 @@ import {
     UserDataStorage,
     UserDataRepository,
     ProfileRuntime,
+    checkpointFingerprint,
 } from '@iptvnator/tv/data-access';
 import { type Progress } from '@iptvnator/tv/util';
 import {
@@ -16,7 +17,7 @@ import {
     signal,
 } from './profile-runtime-fixture';
 import { liveItem } from './favorites-fixture';
-import { settle } from './catalog-fixtures';
+import { settle, source as catalogSource } from './catalog-fixtures';
 import type { FakeIndexedDb } from './fake-idb';
 
 const progress: Progress = {
@@ -266,3 +267,26 @@ for (const [character, label] of [
         );
     });
 }
+
+test('a linked playlist is hashed once per loaded list and a changed list changes the account', () => {
+    let reads = 0;
+    const item = {
+        get name() {
+            reads++;
+            return 'Channel';
+        },
+    };
+    const source = { ...catalogSource, m3uItems: [item] };
+    const first = checkpointFingerprint(source);
+    const after = reads;
+    assert.equal(checkpointFingerprint({ ...source }), first);
+    assert.equal(reads, after);
+    assert.notEqual(
+        checkpointFingerprint({ ...source, password: 'other' }),
+        first
+    );
+    assert.notEqual(
+        checkpointFingerprint({ ...source, m3uItems: [{ name: 'Other' }] }),
+        first
+    );
+});

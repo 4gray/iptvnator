@@ -31,7 +31,20 @@ function utf8Length(value: string): number {
 }
 export const journalKey = (key: string) =>
     JSON.stringify(['playback-checkpoints', key]);
+type CachedFingerprint = { account: string; fingerprint: string };
+const linkedFingerprints = new WeakMap<object, CachedFingerprint>();
+/** Checkpoints run every few seconds; a linked playlist is hashed once per loaded list. */
 export function checkpointFingerprint(source: Source) {
+    const items = source.m3uItems;
+    if (!items) return accountFingerprint(source);
+    const account = JSON.stringify({ ...source, m3uItems: undefined });
+    const cached = linkedFingerprints.get(items);
+    if (cached?.account === account) return cached.fingerprint;
+    const fingerprint = accountFingerprint(source);
+    linkedFingerprints.set(items, { account, fingerprint });
+    return fingerprint;
+}
+function accountFingerprint(source: Source) {
     return catalogFingerprint({
         ...source,
         username: JSON.stringify([

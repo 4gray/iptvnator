@@ -280,7 +280,9 @@ export class ServerCatalogProvider implements ProviderClient {
                 result.sourceEtag !== etag
             )
                 throw unavailable();
-            if (result.stale)
+            // Browsing keeps the server's last list while the provider is down;
+            // only an explicit update reports the failed refresh.
+            if (refresh && result.stale)
                 throw new ProviderUnavailableError(
                     'Server catalogue could not refresh. Retry or choose Use this TV in Settings.'
                 );
