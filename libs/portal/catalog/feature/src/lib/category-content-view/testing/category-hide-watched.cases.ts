@@ -24,7 +24,7 @@ export function registerHideWatchedCases({
 }) {
     it('offers only the Stalker hide-watched checkbox, with a removable chip and truthful loaded count', () => {
         const enabled = signal(false);
-        const setEnabled = jest.fn((value: boolean) => enabled.set(value));
+        const setEnabled = vi.fn((value: boolean) => enabled.set(value));
         catalog.provider = 'stalker';
         catalog.hideWatched = {
             enabled,
@@ -33,9 +33,9 @@ export function registerHideWatchedCases({
             paused: signal(false),
             resumeVersion: signal(0),
             setEnabled,
-            retryPositions: jest.fn(),
-            continueLoading: jest.fn(),
-            pauseAutomaticLoading: jest.fn(),
+            retryPositions: vi.fn(),
+            continueLoading: vi.fn(),
+            pauseAutomaticLoading: vi.fn(),
         };
         isPaginatedContentLoading.set(false);
         categoryItemCount.set(100);
@@ -65,17 +65,17 @@ export function registerHideWatchedCases({
     it('disables the checkbox without a progress snapshot and exposes progress retry', () => {
         catalog.provider = 'stalker';
         const loadState = signal<'error' | 'retrying'>('error');
-        const retryPositions = jest.fn(() => loadState.set('retrying'));
+        const retryPositions = vi.fn(() => loadState.set('retrying'));
         catalog.hideWatched = {
             enabled: signal(false),
             loadState,
             hasSnapshot: signal(false),
             paused: signal(false),
             resumeVersion: signal(0),
-            setEnabled: jest.fn(),
+            setEnabled: vi.fn(),
             retryPositions,
-            continueLoading: jest.fn(),
-            pauseAutomaticLoading: jest.fn(),
+            continueLoading: vi.fn(),
+            pauseAutomaticLoading: vi.fn(),
         };
         isPaginatedContentLoading.set(false);
         const fixture = getFixture();
@@ -107,7 +107,7 @@ export function registerHideWatchedCases({
 
     it('returns keyboard focus to Refine after clearing the hide-watched chip', async () => {
         const enabled = signal(true);
-        const setEnabled = jest.fn((value: boolean) => enabled.set(value));
+        const setEnabled = vi.fn((value: boolean) => enabled.set(value));
         catalog.provider = 'stalker';
         catalog.hideWatched = {
             enabled,
@@ -116,9 +116,9 @@ export function registerHideWatchedCases({
             paused: signal(false),
             resumeVersion: signal(0),
             setEnabled,
-            retryPositions: jest.fn(),
-            continueLoading: jest.fn(),
-            pauseAutomaticLoading: jest.fn(),
+            retryPositions: vi.fn(),
+            continueLoading: vi.fn(),
+            pauseAutomaticLoading: vi.fn(),
         };
         isPaginatedContentLoading.set(false);
         const fixture = getFixture();
@@ -148,10 +148,10 @@ export function registerHideWatchedCases({
             hasSnapshot: signal(true),
             paused: signal(true),
             resumeVersion: signal(0),
-            setEnabled: jest.fn(),
-            retryPositions: jest.fn(),
-            continueLoading: jest.fn(),
-            pauseAutomaticLoading: jest.fn(),
+            setEnabled: vi.fn(),
+            retryPositions: vi.fn(),
+            continueLoading: vi.fn(),
+            pauseAutomaticLoading: vi.fn(),
         };
         hasMore.set(true);
         isPaginatedContentLoading.set(false);

@@ -93,12 +93,12 @@ describe('createVodWatchedToggle', () => {
         const feedback: VodWatchedToggleFeedback[] = [];
         const persisted: string[] = [];
         const playbackPositions = {
-            savePlaybackPositionOrThrow: jest.fn().mockResolvedValue(undefined),
-            clearPlaybackPositionOrThrow: jest
+            savePlaybackPositionOrThrow: vi.fn().mockResolvedValue(undefined),
+            clearPlaybackPositionOrThrow: vi
                 .fn()
                 .mockResolvedValue(undefined),
         };
-        const logger = { error: jest.fn() };
+        const logger = { error: vi.fn() };
         const toggle = createVodWatchedToggle({
             playbackPositions,
             position,
@@ -210,19 +210,19 @@ describe('createVodWatchedToggle', () => {
 
     it('logs a failed post-write refresh without failing the toggle', async () => {
         const position = signal<PlaybackPositionData | null>(null);
-        const logger = { error: jest.fn() };
+        const logger = { error: vi.fn() };
         const toggle = createVodWatchedToggle({
             playbackPositions: {
-                savePlaybackPositionOrThrow: jest
+                savePlaybackPositionOrThrow: vi
                     .fn()
                     .mockResolvedValue(undefined),
-                clearPlaybackPositionOrThrow: jest
+                clearPlaybackPositionOrThrow: vi
                     .fn()
                     .mockResolvedValue(undefined),
             },
             position,
             applyPosition: (next) => position.set(next),
-            notify: jest.fn(),
+            notify: vi.fn(),
             onPersisted: () => Promise.reject(new Error('ipc down')),
             logger,
         });
@@ -257,18 +257,18 @@ describe('createVodWatchedToggle', () => {
     it('stays disabled until the stored row is in hand', async () => {
         const position = signal<PlaybackPositionData | null>(null);
         const positionReady = signal(false);
-        const save = jest.fn().mockResolvedValue(undefined);
+        const save = vi.fn().mockResolvedValue(undefined);
         const toggle = createVodWatchedToggle({
             playbackPositions: {
                 savePlaybackPositionOrThrow: save,
-                clearPlaybackPositionOrThrow: jest
+                clearPlaybackPositionOrThrow: vi
                     .fn()
                     .mockResolvedValue(undefined),
             },
             position,
             applyPosition: (next) => position.set(next),
             positionReady,
-            notify: jest.fn(),
+            notify: vi.fn(),
         });
         const target = {
             playlistId: PLAYLIST,

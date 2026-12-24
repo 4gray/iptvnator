@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
     type DiscoverTitle,
@@ -26,9 +27,9 @@ describe('createDiscoverRouteState', () => {
         type: 'movie',
         year: '2001',
     });
-    const back = jest.fn();
+    const back = vi.fn();
     const pending: ((value: DiscoverTitle[] | null) => void)[] = [];
-    let discoverTitles: jest.Mock;
+    let discoverTitles: Mock;
 
     function create(catalogReady = signal(true)) {
         const state = TestBed.runInInjectionContext(() =>
@@ -52,7 +53,7 @@ describe('createDiscoverRouteState', () => {
         queryParams.next({ type: 'movie', year: '2001' });
         back.mockReset();
         pending.length = 0;
-        discoverTitles = jest.fn(
+        discoverTitles = vi.fn(
             () =>
                 new Promise<DiscoverTitle[] | null>((resolve) =>
                     pending.push(resolve)
@@ -60,7 +61,7 @@ describe('createDiscoverRouteState', () => {
         );
         TestBed.configureTestingModule({
             providers: [
-                { provide: Router, useValue: { navigate: jest.fn() } },
+                { provide: Router, useValue: { navigate: vi.fn() } },
                 {
                     provide: ActivatedRoute,
                     useValue: {
@@ -80,7 +81,7 @@ describe('createDiscoverRouteState', () => {
                     provide: CatalogTitleMatchService,
                     useValue: {
                         isAvailable: false,
-                        matchTitles: jest.fn(),
+                        matchTitles: vi.fn(),
                         visibleMatches: (matches: unknown[]) => matches,
                     },
                 },

@@ -16,8 +16,8 @@ function playbackWithInfo(): ResolvedPortalPlayback {
 
 function setup(initial: ResolvedPortalPlayback | null = playbackWithInfo()) {
     const playback = signal<ResolvedPortalPlayback | null>(initial);
-    const save = jest.fn();
-    const onSaved = jest.fn();
+    const save = vi.fn();
+    const onSaved = vi.fn();
     const writer = createInlinePlaybackPositionWriter({
         playback,
         save,
@@ -60,14 +60,14 @@ describe('createInlinePlaybackPositionWriter', () => {
     });
 
     it('deduplicates paused reports until the asynchronous save is acknowledged', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { writer, save, onSaved } = setup();
         let finish!: () => void;
         save.mockReturnValue(new Promise<void>((done) => (finish = done)));
         const event = { currentTime: 42, duration: 100, playing: false };
         writer.handleTimeUpdate(event);
         writer.handleTimeUpdate(event);
-        jest.advanceTimersByTime(20_000);
+        vi.advanceTimersByTime(20_000);
         writer.handleTimeUpdate(event);
         writer.flush();
         expect(save).toHaveBeenCalledTimes(1);
@@ -209,7 +209,7 @@ describe('createInlinePlaybackPositionWriter', () => {
     );
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('writes the first update immediately', () => {
@@ -228,7 +228,7 @@ describe('createInlinePlaybackPositionWriter', () => {
     });
 
     it('flushes the newest accepted position under its original media key', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { playback, writer, save } = setup();
         writer.handleTimeUpdate({ currentTime: 12, duration: 100 });
         writer.handleTimeUpdate({ currentTime: 21, duration: 100 });
@@ -248,30 +248,30 @@ describe('createInlinePlaybackPositionWriter', () => {
     });
 
     it('throttles subsequent updates to one per 15s', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { writer, save } = setup();
 
         writer.handleTimeUpdate({ currentTime: 1, duration: 100 });
         expect(save).toHaveBeenCalledTimes(1);
 
         // The player fires ~4x/second; none of these may reach storage.
-        jest.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
         writer.handleTimeUpdate({ currentTime: 6, duration: 100 });
-        jest.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
         writer.handleTimeUpdate({ currentTime: 11, duration: 100 });
         expect(save).toHaveBeenCalledTimes(1);
 
-        jest.advanceTimersByTime(6000);
+        vi.advanceTimersByTime(6000);
         writer.handleTimeUpdate({ currentTime: 17, duration: 100 });
         expect(save).toHaveBeenCalledTimes(2);
     });
 
     it('reset persists the held position, then the next update writes immediately', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { writer, save } = setup();
 
         writer.handleTimeUpdate({ currentTime: 1, duration: 100 });
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         writer.handleTimeUpdate({ currentTime: 2, duration: 100 });
         expect(save).toHaveBeenCalledTimes(1);
 
@@ -291,14 +291,14 @@ describe('createInlinePlaybackPositionWriter', () => {
             // The audit reproduction: one tick per second from 600 s, then
             // the player closes. Only 600 reached storage, so Resume went
             // back 14 seconds.
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { playback, writer, save } = setup();
             for (let second = 600; second <= 614; second++) {
                 writer.handleTimeUpdate({
                     currentTime: second,
                     duration: 7200,
                 });
-                jest.advanceTimersByTime(1000);
+                vi.advanceTimersByTime(1000);
             }
             playback.set(null);
 
@@ -355,8 +355,8 @@ describe('createInlinePlaybackPositionWriter', () => {
 
         it('skips onSaved once the page shows another owner, but still saves', () => {
             const owner = signal('movie-42');
-            const save = jest.fn();
-            const onSaved = jest.fn();
+            const save = vi.fn();
+            const onSaved = vi.fn();
             const writer = createInlinePlaybackPositionWriter({
                 playback: signal(playbackWithInfo()),
                 save,
@@ -378,7 +378,7 @@ describe('createInlinePlaybackPositionWriter', () => {
     });
 
     it('flushes a writer without onSaved, as second-stream slots use it', () => {
-        const save = jest.fn();
+        const save = vi.fn();
         const writer = createInlinePlaybackPositionWriter({
             playback: signal(playbackWithInfo()),
             save,
@@ -396,10 +396,10 @@ describe('createInlinePlaybackPositionWriter', () => {
 
     describe('pause and page hide', () => {
         it('persists a paused position at once, and only once', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { writer, save } = setup();
             writer.handleTimeUpdate({ currentTime: 600, duration: 7200 });
-            jest.advanceTimersByTime(4000);
+            vi.advanceTimersByTime(4000);
             writer.handleTimeUpdate({
                 currentTime: 604,
                 duration: 7200,
@@ -423,7 +423,7 @@ describe('createInlinePlaybackPositionWriter', () => {
         });
 
         it('persists a seek made while paused', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { writer, save } = setup();
             writer.handleTimeUpdate({
                 currentTime: 600,
@@ -443,7 +443,7 @@ describe('createInlinePlaybackPositionWriter', () => {
         });
 
         it('persists every held position when the page is hidden', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const first = setup();
             const second = setup();
             for (const { writer } of [first, second]) {
@@ -533,7 +533,7 @@ describe('createInlinePlaybackPositionWriter', () => {
         });
 
         it('persists a final checkpoint inside the ordinary write throttle', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { writer, save } = setup();
             writer.handleTimeUpdate({ currentTime: 10, duration: 100 });
             writer.handleTimeUpdate({
@@ -549,14 +549,14 @@ describe('createInlinePlaybackPositionWriter', () => {
         });
 
         it('releases once, so a later seek backwards is still saved', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const { writer, save } = setup(resuming(2538));
 
             writer.handleTimeUpdate({ currentTime: 12, duration: 7744 });
             // Reaching the resume point latches the guard open for good.
             writer.handleTimeUpdate({ currentTime: 2540, duration: 7744 });
 
-            jest.advanceTimersByTime(16000);
+            vi.advanceTimersByTime(16000);
             expect(
                 writer.handleTimeUpdate({ currentTime: 30, duration: 7744 })
             ).toBe(true);

@@ -25,7 +25,7 @@ describe('downloadErrorReason', () => {
         ['Request failed with status code 403', 'SOURCE'],
         ['Unsupported download media type', 'SOURCE'],
         ['Archive partial changed before promotion', 'GENERIC'],
-    ])('maps %p to %p', (message, reason) => {
+    ])('maps %o to %o', (message, reason) => {
         expect(downloadErrorReason(message)).toBe(reason);
     });
 

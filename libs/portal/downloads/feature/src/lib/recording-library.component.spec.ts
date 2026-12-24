@@ -216,7 +216,7 @@ describe('RecordingLibraryComponent', () => {
             playlistName: 'Alpha Source',
         });
         const emitted: RecordingItemAction[] = [];
-        const opened = jest.fn();
+        const opened = vi.fn();
         fixture.componentInstance.itemAction.subscribe((action) =>
             emitted.push(action)
         );

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import type {
     ExploreGraph,
     ExploreLibraryMatch,
@@ -91,7 +91,7 @@ describe('ExplorePanelComponent', () => {
             canMatchLibrary: true,
             availability: new Map([['movie:20', match('Harbour Portal')]]),
         });
-        const opened = jest.fn();
+        const opened = vi.fn();
         fixture.componentInstance.matchOpened.subscribe(opened);
 
         expect(
@@ -124,7 +124,7 @@ describe('ExplorePanelComponent', () => {
             canMatchLibrary: true,
             availability: new Map([['movie:10', match('Harbour Portal')]]),
         });
-        const opened = jest.fn();
+        const opened = vi.fn();
         fixture.componentInstance.matchOpened.subscribe(opened);
         query<HTMLButtonElement>(fixture, 'explore-open-centre')?.click();
         expect(opened).toHaveBeenCalledTimes(1);
@@ -136,7 +136,7 @@ describe('ExplorePanelComponent', () => {
             { ...movieGraph, links: [] },
             { canMatchLibrary: true, filter: { scope: 'library', kind: 'all' } }
         );
-        const changed = jest.fn();
+        const changed = vi.fn();
         fixture.componentInstance.filterChanged.subscribe(changed);
 
         expect(
@@ -177,8 +177,8 @@ describe('ExploreStartComponent', () => {
         ]);
         fixture.componentRef.setInput('setupMissing', 2);
         fixture.detectChanges();
-        const started = jest.fn();
-        const setup = jest.fn();
+        const started = vi.fn();
+        const setup = vi.fn();
         fixture.componentInstance.startPointSelected.subscribe(started);
         fixture.componentInstance.setupRequested.subscribe(setup);
 
@@ -201,14 +201,14 @@ describe('ExploreStartComponent', () => {
 });
 
 describe('ExploreSearchComponent', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('sends the settled query and picks a result from the keyboard', () => {
         const fixture = TestBed.createComponent(ExploreSearchComponent);
         fixture.detectChanges();
-        const queries = jest.fn();
-        const picked = jest.fn();
+        const queries = vi.fn();
+        const picked = vi.fn();
         fixture.componentInstance.queryChanged.subscribe(queries);
         fixture.componentInstance.picked.subscribe(picked);
         const input = query<HTMLInputElement>(fixture, 'explore-search');
@@ -223,7 +223,7 @@ describe('ExploreSearchComponent', () => {
         type('an');
         type('anna');
         expect(queries).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(EXPLORE_SEARCH_DEBOUNCE_MS);
+        vi.advanceTimersByTime(EXPLORE_SEARCH_DEBOUNCE_MS);
         expect(queries).toHaveBeenCalledTimes(1);
         expect(queries).toHaveBeenCalledWith('anna');
 
@@ -313,9 +313,9 @@ describe('ExploreViewComponent', () => {
                 { key: 'movie:10', title: 'Northern Route' },
             ],
         });
-        const trail = jest.fn();
-        const home = jest.fn();
-        const out = jest.fn();
+        const trail = vi.fn();
+        const home = vi.fn();
+        const out = vi.fn();
         fixture.componentInstance.trailSelected.subscribe(trail);
         fixture.componentInstance.homeSelected.subscribe(home);
         fixture.componentInstance.backClicked.subscribe(out);

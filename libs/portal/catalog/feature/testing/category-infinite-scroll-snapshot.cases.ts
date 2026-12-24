@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture } from '@angular/core/testing';
 import { CategoryContentViewComponent } from '../src/lib/category-content-view/category-content-view.component';
 
@@ -9,11 +10,11 @@ export function registerInfiniteScrollSnapshotCases({
 }: {
     createFixture(): ComponentFixture<CategoryContentViewComponent>;
     catalog: {
-        saveScrollPosition: jest.Mock;
-        selectItem: jest.Mock;
-        consumeSavedScrollPosition: jest.Mock;
+        saveScrollPosition: Mock;
+        selectItem: Mock;
+        consumeSavedScrollPosition: Mock;
     };
-    navigate(): jest.Mock;
+    navigate(): Mock;
     flushAnimationFrames(): void;
 }): void {
     it('saves the grid scroll position before opening a detail', () => {
@@ -83,7 +84,7 @@ export function registerInfiniteScrollSnapshotCases({
         const grid = infiniteFixture.nativeElement.querySelector(
             'app-grid-list'
         ) as HTMLElement;
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         Object.defineProperty(grid, 'scrollTo', {
             configurable: true,
             value: scrollTo,

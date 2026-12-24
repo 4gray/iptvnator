@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -38,8 +39,8 @@ function match(
 }
 
 describe('createTitleScopeState', () => {
-    const navigate = jest.fn();
-    let matchTitles: jest.Mock;
+    const navigate = vi.fn();
+    let matchTitles: Mock;
     const titles = signal<readonly Title[]>([]);
     const subject = signal<unknown>('a');
 
@@ -64,7 +65,7 @@ describe('createTitleScopeState', () => {
 
     beforeEach(() => {
         navigate.mockReset();
-        matchTitles = jest.fn().mockResolvedValue([match('Heat')]);
+        matchTitles = vi.fn().mockResolvedValue([match('Heat')]);
         titles.set([heat, fargo]);
         subject.set('a');
         TestBed.configureTestingModule({

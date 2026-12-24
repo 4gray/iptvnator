@@ -5,7 +5,7 @@ import {
     DiscoverTitle,
     TmdbEnrichmentService,
 } from '@iptvnator/shared/tmdb-runtime';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import {
     createLatestRequestGuard,
     workspacePortalCommands,

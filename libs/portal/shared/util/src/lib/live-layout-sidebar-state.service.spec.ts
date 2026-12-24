@@ -167,7 +167,7 @@ describe('LiveLayoutSidebarStateService', () => {
         beforeEach(() => {
             matches = true;
             listeners = [];
-            window.matchMedia = jest.fn((query: string) => ({
+            window.matchMedia = vi.fn((query: string) => ({
                 get matches() {
                     return matches;
                 },
@@ -176,7 +176,7 @@ describe('LiveLayoutSidebarStateService', () => {
                     _type: string,
                     listener: (event: MediaQueryListEvent) => void
                 ) => listeners.push(listener),
-                removeEventListener: jest.fn(),
+                removeEventListener: vi.fn(),
             })) as unknown as typeof window.matchMedia;
         });
 

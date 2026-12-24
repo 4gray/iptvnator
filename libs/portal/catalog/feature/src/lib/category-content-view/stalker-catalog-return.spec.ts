@@ -25,7 +25,7 @@ describe('Stalker catalog return from Similar', () => {
                 trigger: 'imperative' | 'popstate';
                 finalUrl?: { fragment: string };
             } | null>(null);
-            const isStalkerCategoryLocked = jest.fn(() => false);
+            const isStalkerCategoryLocked = vi.fn(() => false);
             const reopen = signal<Record<string, unknown> | null>(null);
             const miniPlayer = {
                 reopenInPlace: reopen,
@@ -49,17 +49,17 @@ describe('Stalker catalog return from Similar', () => {
                 hasMore: signal(false),
                 isAppending: signal(false),
                 appendError: signal(false),
-                loadMore: jest.fn(),
-                retryAppend: jest.fn(),
-                initialize: jest.fn(),
+                loadMore: vi.fn(),
+                retryAppend: vi.fn(),
+                initialize: vi.fn(),
                 clearSelectedItem: () => selectedItem.set(null),
-                setContentSortMode: jest.fn(),
+                setContentSortMode: vi.fn(),
                 selectItem: (item: Item) => {
                     selectedItem.set(item);
                     return null;
                 },
                 getItemProgress: () => ({}),
-                restoreCatalogSimilarReturn: jest.fn(),
+                restoreCatalogSimilarReturn: vi.fn(),
             } satisfies PortalCatalogFacade<{ id: string }, Item, Item>;
 
             TestBed.configureTestingModule({
