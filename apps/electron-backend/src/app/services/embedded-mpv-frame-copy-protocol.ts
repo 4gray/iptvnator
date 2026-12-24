@@ -5,6 +5,7 @@ import {
 import { joinMpvHeaderFields } from '../util/mpv-string-list.util';
 import type { NativeEmbeddedMpvSessionSnapshot } from './embedded-mpv-native.service';
 import { createLogger } from '@iptvnator/shared/logging';
+import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/shared/m3u-utils';
 
 const logger = createLogger('embedded-mpv-fc');
 
@@ -80,24 +81,13 @@ const LIVE_MPEG_TS_LOAD_OPTIONS = [
 ];
 
 function isLiveMpegTsPlayback(playback: ResolvedPortalPlayback): boolean {
-    if (playback.isLive !== true) {
-        return false;
-    }
-    const streamUrl = playback.streamUrl;
-    try {
-        const url = new URL(streamUrl);
-        if (/\.ts$/i.test(url.pathname)) {
-            return true;
-        }
-        // Stalker portals build `/play/live.php?...&extension=ts` and the
-        // portal redirects it to an extensionless MPEG-TS stream.
-        return (url.searchParams.get('extension') ?? '').toLowerCase() === 'ts';
-    } catch {
-        return (
-            /\.ts(?:[?#]|$)/i.test(streamUrl) ||
-            /[?&]extension=ts(?:&|$)/i.test(streamUrl)
-        );
-    }
+    // The shared helper reads the path and the query the way the players do:
+    // an explicit `extension=m3u8` wins over a `.ts` path, and a Stalker
+    // `/play/live.php?...&extension=ts` link counts as MPEG-TS.
+    return (
+        playback.isLive === true &&
+        getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'ts'
+    );
 }
 
 /** Build the `load` command line for a resolved playback target. */

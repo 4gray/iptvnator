@@ -70,6 +70,17 @@ describe('buildLoadPlaybackCommand', () => {
         expect(command).not.toContain('opt.demuxer-max-back-bytes=');
     });
 
+    it('treats a .ts path with an explicit HLS format as HLS', () => {
+        const command = buildLoadPlaybackCommand({
+            ...basePlayback,
+            streamUrl: 'https://cdn.example/live/channel.ts?extension=m3u8',
+            isLive: true,
+        });
+
+        expect(command).not.toContain('opt.stream-lavf-o=');
+        expect(command).not.toContain('opt.cache-secs=');
+    });
+
     it('leaves VOD and non-live playback untouched', () => {
         const command = buildLoadPlaybackCommand({
             ...basePlayback,
