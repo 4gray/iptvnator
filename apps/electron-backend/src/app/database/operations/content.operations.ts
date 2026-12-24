@@ -17,6 +17,7 @@ import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedEpochSeconds,
+    xtreamCatalogFingerprintKey,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
 import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
@@ -791,6 +792,9 @@ export async function saveContent(
         `xtream-import-status:${playlistId}:${type}`,
         'importing'
     );
+    // The rows about to be written are not the ones a stored fingerprint
+    // describes; the refresh stores a new one once it has finished.
+    await setAppState(db, xtreamCatalogFingerprintKey(playlistId, type), '');
 
     return capturePhase
         ? capturePhase.captureAsync(

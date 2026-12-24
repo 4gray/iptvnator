@@ -262,6 +262,14 @@ describe('content.operations', () => {
             )
         ).resolves.toEqual({ success: true, count: 1 });
 
+        // A stored fingerprint describes the rows this write replaces.
+        expect(
+            jest.requireMock('./playlist.operations').setAppState
+        ).toHaveBeenCalledWith(
+            db,
+            'xtream-catalog-fingerprint:playlist-1:live',
+            ''
+        );
         expect(transactionResults).toEqual([undefined]);
         expect(values).toHaveBeenCalledWith([
             expect.objectContaining({
