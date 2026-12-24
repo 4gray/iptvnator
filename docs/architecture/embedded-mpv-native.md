@@ -58,6 +58,16 @@ On Linux, `embedded_mpv.node` must not link directly to `libmpv` or load libmpv 
 
 Linux native Wayland embedding is not implemented. When Electron is started on Xwayland, the Linux backend also starts the child MPV process with `WAYLAND_DISPLAY` removed, `XDG_SESSION_TYPE=x11`, `--vo=gpu,x11`, and `--gpu-context=x11egl`. This prevents MPV from choosing a Wayland VO in a Wayland desktop session, which would ignore the X11 `--wid` target and open a separate top-level MPV window.
 
+On macOS the native-view `NSOpenGLView` surface carries no colour space, so
+the window server shows its values in the display's own gamut. BT.709 video
+then looks oversaturated on a wide-gamut (P3) screen. When the host window's
+screen can represent P3, the addon sets mpv's `target-prim=display-p3` before
+the session options, so a user `target-prim` line still wins. The screen is
+read once per session; a window moved to a screen with another gamut gets the
+right colours with its next stream. `target-trc` stays automatic: forcing
+`srgb` darkens shadows. Frame-copy is not affected, its canvas is colour
+managed by Chromium.
+
 ## Linux Support Matrix
 
 Official Linux frame-copy packaging is x64-only. The native-view and frame-copy

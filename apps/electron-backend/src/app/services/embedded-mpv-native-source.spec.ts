@@ -1256,4 +1256,20 @@ describe('Embedded MPV native build configuration', () => {
             'LINUX_NATIVE_LIBRARY_DIR'
         );
     });
+
+    it('reads mpv string properties through the char** the API hands out', () => {
+        expect(nativeSource).not.toMatch(
+            /static_cast<char\*>\(property->data\)/
+        );
+    });
+
+    it('sets the P3 target primaries before the user session options', () => {
+        const targetPrim = nativeSource.indexOf(
+            'mpv_set_option_string(session->handle, "target-prim", "display-p3")'
+        );
+        expect(targetPrim).toBeGreaterThan(-1);
+        expect(targetPrim).toBeLessThan(
+            nativeSource.indexOf('readEmbeddedMpvExtraOptions(info, 4)')
+        );
+    });
 });

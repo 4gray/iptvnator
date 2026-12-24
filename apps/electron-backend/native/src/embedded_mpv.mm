@@ -1478,7 +1478,7 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
                     const auto* pathValue =
-                        static_cast<char*>(property->data);
+                        *static_cast<char**>(property->data);
                     session->snapshot.streamUrl = pathValue ? pathValue : "";
                     break;
                 }
@@ -1555,7 +1555,7 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
                     const auto* aspectValue =
-                        static_cast<char*>(property->data);
+                        *static_cast<char**>(property->data);
                     session->snapshot.aspectOverride =
                         aspectValue ? aspectValue : "no";
                     break;
@@ -1948,6 +1948,18 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
     mpv_set_option_string(session->handle, "vo", "libmpv");
     if (session->renderBackend == RenderBackend::OpenGL) {
         mpv_set_option_string(session->handle, "hwdec", "auto-safe");
+        // The OpenGL surface is untagged, so BT.709 values would show in the
+        // display's own gamut and look oversaturated on P3 screens. Read once
+        // per session: a window moved to a screen with another gamut gets the
+        // right colours with its next stream.
+        __block bool wideGamut = false;
+        runOnMainSync(^{
+          wideGamut = [session->hostView.window.screen
+              canRepresentDisplayGamut:NSDisplayGamutP3];
+        });
+        if (wideGamut) {
+            mpv_set_option_string(session->handle, "target-prim", "display-p3");
+        }
     }
 
     const auto initialVolume =
