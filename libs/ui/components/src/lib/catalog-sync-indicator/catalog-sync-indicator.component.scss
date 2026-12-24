@@ -57,7 +57,7 @@
     width: 320px;
     max-width: calc(100vw - 24px);
     // Many sources at once must not push Stop below the window's edge.
-    max-height: calc(100vh - 80px);
+    max-height: calc(100vh - 96px);
     overflow-y: auto;
     padding: var(--app-space-3) var(--app-space-4);
     border: 1px solid var(--app-widget-border, var(--app-separator));
