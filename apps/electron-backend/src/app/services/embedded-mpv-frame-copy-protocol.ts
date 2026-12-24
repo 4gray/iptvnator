@@ -75,8 +75,10 @@ export function createInitialSnapshot(): NativeEmbeddedMpvSessionSnapshot {
 const LIVE_MPEG_TS_LOAD_OPTIONS = [
     'stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=1',
     // A reconnect restarts the provider's live buffer from its beginning.
-    // Keeping the live cache short stops MPV replaying the last seconds.
-    'cache-secs=2',
+    // Keeping the live cache short stops MPV replaying the last seconds and
+    // bounds the post-reconnect position rewind to the cache window (the
+    // observed 1 s rewind is shortened to <= 0.5 s).
+    'cache-secs=0.5',
     'demuxer-max-back-bytes=0',
 ];
 
