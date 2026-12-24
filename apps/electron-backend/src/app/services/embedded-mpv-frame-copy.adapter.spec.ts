@@ -17,6 +17,7 @@ jest.mock('child_process', () => ({
 }));
 
 import type { EmbeddedMpvFrameCopyAdapter } from './embedded-mpv-frame-copy.adapter';
+import { frameCopyHwdecArgs } from './embedded-mpv-frame-copy-spawn';
 import { EmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
 import {
     createFrameCopyAdapter,
@@ -130,6 +131,23 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             expect(
                 spawnMock.mock.calls[0][1].includes('--deferred-publish')
             ).toBe(expected);
+        }
+    );
+
+    it.each([
+        ['darwin', '1', ['--hwdec', 'videotoolbox-copy']],
+        ['darwin', undefined, []],
+        ['darwin', '0', []],
+        ['linux', '1', []],
+        ['win32', '1', []],
+    ] as const)(
+        'zero-copy kill switch on %s with env %s -> %j',
+        (platform, value, expected) => {
+            expect(
+                frameCopyHwdecArgs(platform, {
+                    IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING: value,
+                })
+            ).toEqual(expected);
         }
     );
 

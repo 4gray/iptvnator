@@ -524,8 +524,9 @@ next render call, and after a 2 ms settle time when no further frame is
 announced. Publishing after the render call instead puts every frame into the
 ring one frame interval late (40 ms at 25 fps), which shows as video trailing
 the audio. `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH=1` spawns the
-helper with `--deferred-publish` and restores that earlier timing for
-comparison. Measured with the helper alone on Linux with a software GL
+helper with `--deferred-publish` and restores that earlier timing; it is the
+kill switch for this change and is registered in
+`tools/kill-switches/kill-switches.json`. Measured with the helper alone on Linux with a software GL
 renderer, time from the end of the render call to the frame in the ring:
 1080p at 25 fps 41.6 ms before and 17.5 ms after, 720p at 50 fps 20.8 ms
 before and 8.1 ms after; the remainder is the software readback itself.
@@ -1601,6 +1602,12 @@ OpenGL framework; `hwdec_mac_gl.c` only needs the embedder's CGL context. The
 builder passes `-Dvideotoolbox-gl=enabled`, so a build that loses the interop
 fails. Both engines link this libmpv. The helper reports the active decoder
 as `hwdec-current` on stderr.
+
+Kill switch: `IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING=1` makes both
+macOS engines request `hwdec=videotoolbox-copy`, the decoder `auto` selected
+before the interop (frame-copy through the helper's `--hwdec` argument,
+native-view in the addon). A user line `hwdec=...` in the extra options still
+wins. Registered in `tools/kill-switches/kill-switches.json`.
 
 After building an LGPL-compatible prefix for a platform/architecture:
 

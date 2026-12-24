@@ -1950,7 +1950,15 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
     // surface instead of asking mpv to own a foreign Cocoa subwindow.
     mpv_set_option_string(session->handle, "vo", "libmpv");
     if (session->renderBackend == RenderBackend::OpenGL) {
-        mpv_set_option_string(session->handle, "hwdec", "auto-safe");
+        // Kill switch (tools/kill-switches/kill-switches.json): the copying
+        // decoder is what auto-safe selected before the runtime had the
+        // VideoToolbox OpenGL interop.
+        const std::string zeroCopyDisabled = normalizeEnvValue(std::getenv(
+            "IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING"));
+        mpv_set_option_string(
+            session->handle,
+            "hwdec",
+            zeroCopyDisabled == "1" ? "videotoolbox-copy" : "auto-safe");
         // The OpenGL surface is untagged, so BT.709 values would show in the
         // display's own gamut and look oversaturated on P3 screens. Read once
         // per session: a window moved to a screen with another gamut gets the

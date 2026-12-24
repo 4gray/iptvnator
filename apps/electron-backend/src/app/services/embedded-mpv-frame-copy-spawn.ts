@@ -48,6 +48,21 @@ function isFrameCopyVideoSizeRenderingEnabled(
     return setting;
 }
 
+/**
+ * Kill switch for zero-copy VideoToolbox decoding on macOS: the copying
+ * decoder is what `hwdec=auto` selected before the runtime had the interop.
+ * The native-view addon reads the same variable.
+ */
+export function frameCopyHwdecArgs(
+    platform: NodeJS.Platform,
+    environment: NodeJS.ProcessEnv
+): string[] {
+    return platform === 'darwin' &&
+        environment.IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING === '1'
+        ? ['--hwdec', 'videotoolbox-copy']
+        : [];
+}
+
 export function resolveFrameCopyHelperSpawn(
     request: FrameCopyHelperSpawnRequest
 ): FrameCopyHelperSpawnPlan {
@@ -91,12 +106,13 @@ export function resolveFrameCopyHelperSpawn(
         )
             ? ['--render-at-video-size']
             : []),
-        // Diagnostics only: publish each frame when the next one renders,
-        // as the helper did before, to compare video latency.
+        // Kill switch: publish each frame when the next one renders, as the
+        // helper did before (tools/kill-switches/kill-switches.json).
         ...(process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH ===
         '1'
             ? ['--deferred-publish']
             : []),
+        ...frameCopyHwdecArgs(process.platform, process.env),
     ];
 
     if (process.platform !== 'linux') {
