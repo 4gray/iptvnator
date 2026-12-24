@@ -1,5 +1,11 @@
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    copyFileSync,
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { strict as assert } from 'node:assert';
 import { createRequire } from 'node:module';
 import { resolve, sep } from 'node:path';
@@ -10,6 +16,11 @@ const app = JSON.parse(readFileSync('dist/apps/tv/appinfo.json', 'utf8'));
 const { version } = app;
 // webOS requires a service ID that extends the owning app ID.
 const id = `${app.id}.service`;
+assert.doesNotMatch(
+    id,
+    /-|\.\d/,
+    'LG Luna service names cannot contain hyphens or period-number'
+);
 const out = 'dist/apps/tv-webos-service';
 const description = 'IPTVnator provider requests for this TV';
 const libraries = resolve('libs') + sep;
@@ -46,6 +57,18 @@ const pureLibraries = {
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+for (const file of [
+    'bootstrap.cjs',
+    'native-pairing.cjs',
+    'isrg-root-x2.pem',
+]) {
+    copyFileSync('apps/tv-webos-service/' + file, out + '/' + file);
+    if (file.endsWith('.cjs'))
+        parser.parse(readFileSync(out + '/' + file, 'utf8'), {
+            ecmaVersion: 5,
+            sourceType: 'script',
+        });
+}
 await build({
     entryPoints: ['apps/tv-webos-service/src/main.ts'],
     outfile: `${out}/main.js`,
@@ -64,7 +87,7 @@ await build({
 writeFileSync(
     `${out}/package.json`,
     JSON.stringify(
-        { name: id, version, description, main: 'main.js' },
+        { name: id, version, description, main: 'bootstrap.cjs' },
         null,
         4
     ) + '\n'
@@ -72,7 +95,20 @@ writeFileSync(
 writeFileSync(
     `${out}/services.json`,
     JSON.stringify(
-        { id, description, services: [{ name: id, description }] },
+        {
+            id,
+            description,
+            services: [
+                {
+                    name: id,
+                    description,
+                    commands: [
+                        { name: 'start', public: false },
+                        { name: 'libraryPairing', public: false },
+                    ],
+                },
+            ],
+        },
         null,
         4
     ) + '\n'
