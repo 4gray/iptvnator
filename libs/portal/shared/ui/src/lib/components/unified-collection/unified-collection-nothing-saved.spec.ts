@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { DialogService } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
@@ -80,7 +80,7 @@ describe('collection with nothing saved', () => {
                 { provide: ActivatedRoute, useValue: route },
                 {
                     provide: Router,
-                    useValue: { navigate, url: '/workspace' },
+                    useValue: { navigate, url: '/workspace', events: EMPTY },
                 },
                 {
                     provide: Store,

@@ -7,7 +7,7 @@ import {
     OPEN_COLLECTION_DETAIL_STATE_KEY,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { createCollectionDetailState } from './unified-collection-detail-state';
 import {
     CollectionViewStateHistory,
@@ -37,7 +37,10 @@ describe('dashboard favorite detail handoff', () => {
             providers: [
                 {
                     provide: Router,
-                    useValue: { url: '/workspace/global-recent' },
+                    useValue: {
+                        url: '/workspace/global-recent',
+                        events: EMPTY,
+                    },
                 },
             ],
         });
@@ -92,7 +95,10 @@ describe('dashboard favorite detail handoff', () => {
             providers: [
                 {
                     provide: Router,
-                    useValue: { url: '/workspace/global-recent' },
+                    useValue: {
+                        url: '/workspace/global-recent',
+                        events: EMPTY,
+                    },
                 },
                 { provide: MiniPlayerService, useValue: miniPlayer },
             ],
@@ -157,7 +163,10 @@ describe('dashboard favorite detail handoff', () => {
             providers: [
                 {
                     provide: Router,
-                    useValue: { url: '/workspace/global-favorites' },
+                    useValue: {
+                        url: '/workspace/global-favorites',
+                        events: EMPTY,
+                    },
                 },
             ],
         });
@@ -215,7 +224,10 @@ describe('dashboard favorite detail handoff', () => {
                 providers: [
                     {
                         provide: Router,
-                        useValue: { url: '/workspace/global-favorites' },
+                        useValue: {
+                            url: '/workspace/global-favorites',
+                            events: EMPTY,
+                        },
                     },
                     {
                         provide: ActivatedRoute,
