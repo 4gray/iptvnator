@@ -27,7 +27,7 @@ const EXPECTED_ACCOUNT_CALLS: Readonly<Record<XtreamScenarioId, number>> = {
     [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 1,
     [XTREAM_SCENARIO_ID.DELETE_LARGE]: 0,
     [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: 2,
-    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 2,
+    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 1,
 };
 
 describe('Xtream account phase inventory', () => {

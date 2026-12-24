@@ -267,13 +267,13 @@ function expectedItemCounts(
     if (operation === 'DB_UPSERT_APP_PLAYLIST') return [[null, 1]];
     if (operation === 'DB_GET_APP_PLAYLIST') return [[1, 0]];
     if (operation === 'DB_GET_CATEGORIES') {
-        if (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
+        if (
+            scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+            scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+        ) {
             return [[60], [20], [20]];
         }
-        const importReads = [[0], [0], [0], [60], [20], [20]] as const;
-        return scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
-            ? [...importReads, [60], [20], [20]]
-            : importReads;
+        return [[0], [0], [0], [60], [20], [20]];
     }
     if (operation === 'DB_SAVE_CATEGORIES') {
         return [
@@ -284,20 +284,13 @@ function expectedItemCounts(
     }
     if (operation === 'DB_GET_CONTENT') {
         if (scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT) return [[0]];
-        if (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
+        if (
+            scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+            scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+        ) {
             return [[20_000], [60_000], [20_000]];
         }
-        const importReads = [
-            [0],
-            [60_000],
-            [0],
-            [20_000],
-            [0],
-            [20_000],
-        ] as const;
-        return scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
-            ? [...importReads, [60_000], [20_000], [20_000]]
-            : importReads;
+        return [[0], [60_000], [0], [20_000], [0], [20_000]];
     }
     if (operation === 'DB_SAVE_CONTENT') {
         return scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT

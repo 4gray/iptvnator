@@ -13,7 +13,7 @@ describe('Xtream database-worker request inventory', () => {
             [XTREAM_SCENARIO_ID.REFRESH_LARGE, 62],
             [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
             [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 25],
-            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 54],
+            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 65],
         ]);
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {

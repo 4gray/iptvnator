@@ -41,15 +41,13 @@ describe('Xtream phase attribution', () => {
                 scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
                 scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
             ) {
-                const opened =
-                    scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ? 1 : 2;
                 assert.equal(
                     input.events.filter(
                         ({ boundary, phase }) =>
                             boundary === 'end' &&
                             phase === PHASE.SQLITE_CONTENT_READ
                     ).length,
-                    opened === 1 ? 3 : 9
+                    3
                 );
                 for (const phase of [
                     PHASE.STORE_PUBLISH_LIVE,
@@ -62,7 +60,7 @@ describe('Xtream phase attribution', () => {
                                 event.boundary === 'end' &&
                                 event.phase === phase
                         ).length,
-                        opened
+                        1
                     );
                 }
             }

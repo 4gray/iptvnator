@@ -60,15 +60,15 @@ export function assertXtreamProviderCausality(
     spans: readonly XtreamTopologyPhaseSpan[]
 ): void {
     assertSemanticOwnership(spans);
-    // assertXtreamInPlaceRefreshTopology owns the order of the refresh.
+    // assertXtreamInPlaceRefreshTopology owns the order of a refresh.
     if (
         scenarioId === 'xtream-delete-large' ||
-        scenarioId === 'xtream-refresh-large'
+        scenarioId === 'xtream-refresh-large' ||
+        scenarioId === 'xtream-background-ui'
     ) {
         return;
     }
 
-    const routeHydratesAfterImport = scenarioId === 'xtream-background-ui';
     const accounts = semanticMany(spans, PHASE.NETWORK_TOTAL, SEMANTIC.ACCOUNT);
     if (accounts.length !== 2) invalid();
     if (
@@ -84,33 +84,9 @@ export function assertXtreamProviderCausality(
     const accountResponses = accounts.map((network) =>
         accountResponse(spans, network)
     );
-    // Fresh-add windows start the passive Sources check before route bootstrap,
-    // so the later response gates the import. Refresh windows first run the
-    // import and only then hydrate the recreated route from SQLite.
-    const account = required(
-        accountResponses,
-        routeHydratesAfterImport ? 0 : accountResponses.length - 1
-    );
-    const routeAccount = routeHydratesAfterImport
-        ? required(accountResponses, 1)
-        : null;
-    const routeAccountNetwork = routeHydratesAfterImport
-        ? required(accounts, 1)
-        : null;
-    const routeStore = routeHydratesAfterImport
-        ? required(phaseMany(spans, PHASE.STORE_PUBLISH_CATEGORIES), 1)
-        : null;
-    const terminal = routeHydratesAfterImport
-        ? required(phaseMany(spans, PHASE.STORE_IMPORT_TERMINAL), 0)
-        : null;
-    if (
-        routeAccount &&
-        routeAccountNetwork &&
-        terminal &&
-        terminal.endEpochMs > routeAccountNetwork.startEpochMs
-    ) {
-        invalid();
-    }
+    // A new source starts the passive Sources check before route bootstrap, so
+    // the later response gates the import.
+    const account = required(accountResponses, accountResponses.length - 1);
     for (const category of CATEGORIES) {
         const preRead = semanticOne(
             spans,
@@ -140,14 +116,11 @@ export function assertXtreamProviderCausality(
             PHASE.SQLITE_CATEGORIES_READ,
             category.type
         ).filter(({ itemCount }) => itemCount === category.count);
-        if (completedReads.length !== (routeHydratesAfterImport ? 2 : 1)) {
+        if (completedReads.length !== 1) {
             invalid();
         }
         const postRead = required(completedReads, 0);
         ordered(account, preRead, response, normalization, write, postRead);
-        if (routeAccount && routeStore) {
-            ordered(routeAccount, required(completedReads, 1), routeStore);
-        }
     }
 
     const expectedContent =
@@ -226,7 +199,6 @@ function assertContentCausality(
         write
     );
     if (scenarioId === 'xtream-cancel-import') return;
-    const routeHydratesAfterImport = scenarioId === 'xtream-background-ui';
     const completedReads = semanticMany(
         spans,
         PHASE.SQLITE_CONTENT_READ,
@@ -235,25 +207,8 @@ function assertContentCausality(
     const stores = semanticMany(spans, content.storePhase, content.type).filter(
         ({ itemCount }) => itemCount === content.itemCount
     );
-    const expectedCount = routeHydratesAfterImport ? 2 : 1;
-    if (
-        completedReads.length !== expectedCount ||
-        stores.length !== expectedCount
-    ) {
-        invalid();
-    }
+    if (completedReads.length !== 1 || stores.length !== 1) invalid();
     ordered(write, required(completedReads, 0), required(stores, 0));
-    if (routeHydratesAfterImport) {
-        const routeCategoryStore = required(
-            phaseMany(spans, PHASE.STORE_PUBLISH_CATEGORIES),
-            1
-        );
-        ordered(
-            routeCategoryStore,
-            required(completedReads, 1),
-            required(stores, 1)
-        );
-    }
 }
 
 function assertSemanticOwnership(

@@ -64,7 +64,7 @@ describe('Xtream mock observation contract', () => {
         assert.doesNotThrow(() =>
             validate(
                 XTREAM_SCENARIO_ID.BACKGROUND_UI,
-                controlState(FULL_ACTIONS, 2, true)
+                controlState([...IN_PLACE_REFRESH_ACTIONS, 'get_vod_info'], 1)
             )
         );
         assert.doesNotThrow(() =>
@@ -89,7 +89,10 @@ describe('Xtream mock observation contract', () => {
                 controlState(FULL_ACTIONS.slice(0, 5), 1),
             ],
             [XTREAM_SCENARIO_ID.REFRESH_LARGE, controlState(FULL_ACTIONS, 1)],
-            [XTREAM_SCENARIO_ID.BACKGROUND_UI, controlState(FULL_ACTIONS, 1)],
+            [
+                XTREAM_SCENARIO_ID.BACKGROUND_UI,
+                controlState(IN_PLACE_REFRESH_ACTIONS, 1),
+            ],
         ] as const) {
             assert.throws(
                 () => validate(scenarioId, state),

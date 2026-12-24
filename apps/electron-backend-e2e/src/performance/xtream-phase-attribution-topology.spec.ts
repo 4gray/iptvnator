@@ -14,7 +14,6 @@ describe('Xtream phase attribution topology', () => {
             XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE
         );
         const refresh = scenarioCapture(XTREAM_SCENARIO_ID.REFRESH_LARGE);
-        const background = scenarioCapture(XTREAM_SCENARIO_ID.BACKGROUND_UI);
         const cancel = scenarioCapture(XTREAM_SCENARIO_ID.CANCEL_IMPORT);
         const deletion = scenarioCapture(XTREAM_SCENARIO_ID.DELETE_LARGE);
         const phaseStart = (
@@ -51,42 +50,6 @@ describe('Xtream phase attribution topology', () => {
                         PHASE.STORE_PUBLISH_LIVE,
                         'store-live'
                     ) + 2
-                ),
-            },
-            {
-                ...background,
-                events: movePair(
-                    background.events,
-                    PHASE.STORE_REFRESH_META,
-                    'refresh-meta',
-                    background.terminalEpochMs - 3
-                ),
-                uiPaintEpochMs: background.terminalEpochMs - 1,
-            },
-            {
-                ...background,
-                events: movePair(
-                    background.events,
-                    PHASE.STORE_REFRESH_META,
-                    'refresh-meta',
-                    phaseStart(
-                        background,
-                        PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
-                        'refresh-delete'
-                    )
-                ),
-            },
-            {
-                ...background,
-                events: movePair(
-                    background.events,
-                    PHASE.STORE_PUBLISH_CATEGORIES,
-                    'store-categories-route',
-                    phaseStart(
-                        background,
-                        PHASE.STORE_IMPORT_TERMINAL,
-                        'store-terminal'
-                    ) - 2
                 ),
             },
             ...(

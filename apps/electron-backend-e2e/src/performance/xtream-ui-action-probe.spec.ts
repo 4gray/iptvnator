@@ -7,8 +7,6 @@ interface UiActionModule {
     runXtreamBackgroundUiActions?: (
         page: unknown,
         options: {
-            readonly operationId: string;
-            readonly playlistId: string;
             readonly searchTerm: string;
         }
     ) => Promise<unknown>;
@@ -60,7 +58,7 @@ test('requires the full refresh lifecycle before and after every action', () => 
 
     assert.match(source, /assertXtreamBackgroundRefreshActive/);
     assert.match(source, /refresh-lifecycle/);
-    assert.doesNotMatch(source, /assertXtreamBackgroundDeleteActive/);
+    assert.match(source, /waitForXtreamRefreshSaving\(page\)/);
     assert.match(source, /activeBefore/);
     assert.match(source, /activeAfter/);
 });
@@ -85,8 +83,6 @@ test('keeps the debounced search last and finishes only after its result paint',
     const page = new SearchCompletionFakePage();
 
     await module.runXtreamBackgroundUiActions(page, {
-        operationId: 'delete-operation-1',
-        playlistId: 'playlist-1',
         searchTerm: 'Performance',
     });
 

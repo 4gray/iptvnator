@@ -197,7 +197,10 @@ function phaseItemCounts(
         return [100_100, 100_101];
     }
     if (operation === 'DB_GET_CATEGORIES') {
-        if (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
+        if (
+            scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+            scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+        ) {
             return [[60, 20, 20][ordinal - 1] ?? null];
         }
         return (
@@ -211,7 +214,10 @@ function phaseItemCounts(
     }
     if (operation === 'DB_GET_CONTENT') {
         if (scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT) return [0];
-        if (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
+        if (
+            scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+            scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+        ) {
             return [[20_000, 60_000, 20_000][ordinal - 1] ?? null];
         }
         return (

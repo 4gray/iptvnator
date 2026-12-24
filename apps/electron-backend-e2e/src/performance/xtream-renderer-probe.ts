@@ -132,9 +132,6 @@ export async function installXtreamRendererProbe(
                 terminalEpochMs: null,
                 uiPaintedEpochMs: null,
             };
-            const routeHydratesAfterImport =
-                scenarioId === 'xtream-background-ui';
-            const requiredStoreTerminalCount = routeHydratesAfterImport ? 2 : 1;
             const isVisible = (element: Element | null): boolean =>
                 element instanceof HTMLElement &&
                 element.getClientRects().length > 0;
@@ -197,13 +194,9 @@ export async function installXtreamRendererProbe(
                     event.phase === requiredPhase
                 ) {
                     state.storeTerminalCount += 1;
-                    if (
-                        state.storeTerminalCount === requiredStoreTerminalCount
-                    ) {
+                    if (state.storeTerminalCount === 1) {
                         state.storeTerminalEpochMs = event.epochMs;
-                    } else if (
-                        state.storeTerminalCount > requiredStoreTerminalCount
-                    ) {
+                    } else {
                         state.invalidReason ??= 'duplicate-store-terminal';
                     }
                 }
@@ -396,10 +389,10 @@ export async function installXtreamRendererProbe(
 
 export {
     assertCompleteXtreamRendererProbe,
-    assertXtreamBackgroundDeleteActive,
     assertXtreamBackgroundRefreshActive,
     beginXtreamRendererOperation,
     recordXtreamRendererHeartbeat,
     stopXtreamRendererProbe,
+    waitForXtreamRefreshSaving,
     waitForXtreamRendererTerminal,
 } from './xtream-renderer-probe-control';

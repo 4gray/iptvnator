@@ -312,7 +312,7 @@ const WORKER_REQUEST_INVENTORY: Readonly<
         request('DB_CLEAR_XTREAM_IMPORT_CACHE', 3, PHASES.xtreamCacheClear)
     ),
     [XTREAM_SCENARIO_ID.BACKGROUND_UI]: inventory(
-        ...refreshRequests(),
+        ...inPlaceRefreshRequests(),
         request('DB_GET_RECENTLY_VIEWED', 1),
         request('DB_GET_ALL_GLOBAL_FAVORITES', 1),
         request('DB_GET_GLOBAL_RECENTLY_ADDED', 1)
@@ -357,25 +357,6 @@ function inPlaceRefreshRequests(): readonly XtreamWorkerRequestInventoryEntry[] 
             setAppState: 14,
         }),
         request('DB_RESTORE_XTREAM_USER_DATA', 1)
-    );
-}
-
-function refreshRequests(): readonly XtreamWorkerRequestInventoryEntry[] {
-    return inventory(
-        request('DB_DELETE_XTREAM_CONTENT', 1, PHASES.xtreamDelete),
-        request('DB_GET_ALL_PLAYBACK_POSITIONS', 1),
-        request('DB_UPDATE_PLAYLIST', 1),
-        request('DB_GET_APP_PLAYLIST', 1, PHASES.playlistGet),
-        request('DB_GET_PLAYLIST', 2),
-        request('DB_UPSERT_APP_PLAYLIST', 1, PHASES.playlistUpsert),
-        ...fullImportRequests({
-            appState: 12,
-            categories: 9,
-            content: 9,
-            setAppState: 6,
-        }),
-        request('DB_RESTORE_XTREAM_USER_DATA', 1),
-        request('DB_CLEAR_ALL_PLAYBACK_POSITIONS', 1)
     );
 }
 

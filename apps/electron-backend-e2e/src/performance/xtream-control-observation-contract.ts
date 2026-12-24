@@ -84,15 +84,24 @@ function expectedActions(
     const actions =
         scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT
             ? FULL_ACTIONS.slice(0, 5)
-            : FULL_ACTIONS;
+            : scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+              ? // The dashboard hero asks for one film's details.
+                [...FULL_ACTIONS, 'get_vod_info']
+              : FULL_ACTIONS;
     return actions.map((action) => ({
         action,
         count:
-            action === 'get_account_info' &&
-            scenarioId !== XTREAM_SCENARIO_ID.REFRESH_LARGE
+            action === 'get_account_info' && !isInPlaceRefresh(scenarioId)
                 ? 2
                 : 1,
     }));
+}
+
+function isInPlaceRefresh(scenarioId: XtreamScenarioId): boolean {
+    return (
+        scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+        scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+    );
 }
 
 function requestLifecycle(
@@ -139,14 +148,11 @@ function assertActionOrder(
     lifecycle: ReadonlyMap<string, readonly RequestLifecycle[]>
 ): void {
     if (expected.length === 0) return;
-    if (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
+    if (isInPlaceRefresh(scenarioId)) {
         assertInPlaceRefreshOrder(lifecycle);
         return;
     }
-    const accounts = lifecycle.get('get_account_info');
-    const routeHydratesAfterImport =
-        scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI;
-    const account = routeHydratesAfterImport ? accounts?.[0] : accounts?.at(-1);
+    const account = lifecycle.get('get_account_info')?.at(-1);
     const liveCategory = lifecycle.get(CATEGORY_ACTIONS[0])?.[0];
     const vodCategory = lifecycle.get(CATEGORY_ACTIONS[1])?.[0];
     const seriesCategory = lifecycle.get(CATEGORY_ACTIONS[2])?.[0];
@@ -175,11 +181,7 @@ function assertActionOrder(
     const series = lifecycle.get('get_series')?.[0];
     if (
         (live && vod.responded > live.arrived) ||
-        (series && (!live || live.responded > series.arrived)) ||
-        (routeHydratesAfterImport &&
-            (!series ||
-                !accounts?.[1] ||
-                series.responded > accounts[1].arrived))
+        (series && (!live || live.responded > series.arrived))
     ) {
         throw new Error('content order');
     }

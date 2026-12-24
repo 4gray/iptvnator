@@ -52,7 +52,13 @@ export function scenarioCapture(
         );
     }
 
-    if (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE) {
+    if (
+        scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+        scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+    ) {
+        if (scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
+            builder.addProvider('provider-details', SEMANTIC.VOD_DETAILS);
+        }
         addInPlaceRefresh(builder);
         return builder.capture(
             scenarioId,
@@ -65,40 +71,8 @@ export function scenarioCapture(
                 dbSaveCategories: 3,
                 dbSaveContent: 3,
                 dbUpsertAppPlaylist: 1,
-                xtreamRequest: 7,
-            })
-        );
-    }
-
-    if (scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
-            'refresh-delete',
-            100_100
-        );
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
-            'refresh-delete',
-            100_100
-        );
-        builder.add(PHASE.STORE_REFRESH_META, 'refresh-meta', 1);
-        addPlaylistRead(builder, 'refresh-effect');
-        addPlaylistUpsert(builder);
-        builder.addProvider('provider-account', SEMANTIC.ACCOUNT);
-        addImportFlow(builder);
-        addRouteHydration(builder);
-        return builder.capture(
-            scenarioId,
-            ipcInventory({
-                dbDeleteXtreamContent: 1,
-                dbGetAppPlaylist: 1,
-                dbGetCategories: 9,
-                dbGetContent: 9,
-                dbRestoreXtreamUserData: 1,
-                dbSaveCategories: 3,
-                dbSaveContent: 3,
-                dbUpsertAppPlaylist: 1,
-                xtreamRequest: 8,
+                xtreamRequest:
+                    scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ? 7 : 8,
             })
         );
     }
@@ -232,12 +206,6 @@ function addInPlaceRefresh(builder: InventoryBuilder): void {
     addPlaylistRead(builder, 'refresh-effect');
     addPlaylistUpsert(builder);
     addRouteHydration(builder);
-}
-
-function addImportFlow(builder: InventoryBuilder): void {
-    addCategories(builder);
-    builder.add(PHASE.STORE_PUBLISH_CATEGORIES, 'store-categories', 100);
-    addContentAndStores(builder);
 }
 
 function addRouteHydration(builder: InventoryBuilder): void {

@@ -604,9 +604,13 @@ order. They follow the app, not the other way round:
   The seed import stores no fingerprint, so this refresh always replaces the
   catalog. A run that opens the source twice fails with
   `xtream-main-settlement-invalid`; that is an app race, not a harness fault.
-- `xtream-background-ui` still describes the refresh that deleted first and
-  re-imported on the opened route. It cannot pass against the in-place refresh
-  until its operation window and terminal are redefined.
+- `xtream-background-ui` uses the app during the same refresh. The type filter,
+  the dashboard and the way back to Sources start while sections download; the
+  sort and the search wait for the first save. Every action must finish before
+  the last section is saved, which ends the interaction window. The app does
+  not open a source the user has left, so the journey opens it itself once its
+  row offers another refresh; that opening ends the iteration total. The
+  dashboard adds three list reads and one `get_vod_info` for its hero.
 
 A renderer chunk without a source map is accepted only when it contains
 nothing but imports and one re-export; its bytes are still part of the build

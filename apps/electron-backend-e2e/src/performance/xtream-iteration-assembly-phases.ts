@@ -35,7 +35,7 @@ const LEGACY_METHODS = Object.freeze({
     DB_GET_APP_PLAYLIST: 'dbGetAppPlaylist',
     DB_UPSERT_APP_PLAYLIST: 'dbUpsertAppPlaylist',
 });
-const LEGACY_RESPONSE_CLOCK_SKEW_TOLERANCE_MS = 1;
+const LEGACY_CLOCK_SKEW_TOLERANCE_MS = 1;
 
 export function deriveXtreamPhaseCapture(
     scenarioId: XtreamPhaseAttributionInput['scenarioId'],
@@ -264,7 +264,7 @@ function legacyIpcPair(
     const requestTimeline = oneTimeline(main, request, 'db-request');
     const success = oneTimeline(main, request, 'preload-performance-success');
     const responseStartEpochMs = requireEpoch(request.responseEpochMs);
-    const responseEndEpochMs = normalizeLegacyResponseEndEpochMs(
+    const responseEndEpochMs = normalizeLegacyEndEpochMs(
         requireEpoch(success.sourceEpochMs),
         responseStartEpochMs
     );
@@ -276,7 +276,10 @@ function legacyIpcPair(
         {
             boundary: 'request',
             correlationId,
-            endEpochMs: requestTimeline.epochMs,
+            endEpochMs: normalizeLegacyEndEpochMs(
+                requestTimeline.epochMs,
+                sourceEpochMs
+            ),
             ipcCallId,
             method,
             outcome: 'success',
@@ -296,15 +299,12 @@ function legacyIpcPair(
     ];
 }
 
-function normalizeLegacyResponseEndEpochMs(
+function normalizeLegacyEndEpochMs(
     endEpochMs: number,
     startEpochMs: number
 ): number {
     if (endEpochMs >= startEpochMs) return endEpochMs;
-    if (
-        startEpochMs - endEpochMs >=
-        LEGACY_RESPONSE_CLOCK_SKEW_TOLERANCE_MS
-    ) {
+    if (startEpochMs - endEpochMs >= LEGACY_CLOCK_SKEW_TOLERANCE_MS) {
         invalid();
     }
     return startEpochMs;
