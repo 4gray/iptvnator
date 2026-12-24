@@ -8,7 +8,8 @@
     right: 32px;
     bottom: 40px;
     z-index: 3;
-    display: block;
+    display: flex;
+    gap: 8px;
     transition: bottom 180ms ease-out;
 }
 

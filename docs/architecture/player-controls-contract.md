@@ -701,8 +701,10 @@ move the mouse. After that it shows only while the dock is shown, above it.
 
 After any skip the same corner offers **"Undo"**
 (`data-test-id="player-controls-skip-undo"`) for 5 s. It seeks back to the
-position before the skip, and `S` does the same while it is on offer. The
-offer is dropped when the segment list changes (another episode).
+position before the skip, and `S` does the same while it is on offer. When
+a recap runs straight into the intro, "Undo" shows beside the next "Skip"
+button, `S` skips again, and "Undo" still returns to the first position.
+The offer is dropped when the segment list changes (another episode).
 
 The only producer today is the Embedded MPV frame-copy host:
 `injectEmbeddedMpvSkipSegments()` (`embedded-mpv-chapter-segments.ts`) maps

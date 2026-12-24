@@ -219,6 +219,23 @@ describe('ControlsSkipSegment', () => {
             expect(seekTo.mock.calls).toEqual([[120], [61]]);
         });
 
+        it('keeps Undo, and the first return point, when the recap runs into the intro', () => {
+            const adjacentIntro = { ...intro, startSeconds: 45 };
+            segments.set([recap, adjacentIntro]);
+            at(5);
+            skip.skip();
+            at(45);
+
+            expect(skip.buttonSegment()).toBe(adjacentIntro);
+            expect(skip.canUndo()).toBe(true);
+
+            skip.skip();
+            at(120);
+            skip.undo();
+
+            expect(seekTo.mock.calls).toEqual([[45], [120], [5]]);
+        });
+
         it('lets the shortcut skip first and undo second', () => {
             expect(skip.activate()).toBe(true);
             at(120);

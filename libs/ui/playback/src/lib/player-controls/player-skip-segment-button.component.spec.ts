@@ -136,6 +136,19 @@ describe('PlayerSkipSegmentButtonComponent', () => {
         expect(undoButton()).toBeNull();
     });
 
+    it('shows "Undo" beside the next skip when segments touch', () => {
+        fixture.componentRef.setInput('segments', [
+            { kind: 'recap', startSeconds: 0, endSeconds: 40 },
+            { kind: 'intro', startSeconds: 40, endSeconds: 110 },
+        ]);
+        at(5);
+        button()?.click();
+        at(40);
+
+        expect(button()?.textContent).toContain('Skip intro');
+        expect(undoButton()).not.toBeNull();
+    });
+
     it('hides after the first seconds of a segment while the dock is hidden', () => {
         at(62);
         expect(button()).not.toBeNull();

@@ -140,7 +140,10 @@ export class ControlsSkipSegment {
 
     /**
      * The keyboard shortcut: skips the offered segment, or takes the last
-     * skip back while "Undo" is on offer. False when there was neither.
+     * skip back while "Undo" is on offer. Skipping wins when both are on
+     * offer (a recap followed at once by the intro), so two presses clear
+     * both; the "Undo" button stays beside "Skip". False when there was
+     * neither.
      */
     activate(): boolean {
         if (this.buttonSegment()) {
@@ -181,10 +184,15 @@ export class ControlsSkipSegment {
             return;
         }
         const { durationSeconds, positionSeconds } = this.deps.state();
+        // A second skip inside the undo window (a recap that runs straight
+        // into the intro) keeps the first return point.
+        const origin = this.canUndo()
+            ? this.undoState()?.positionSeconds
+            : undefined;
         this.clearUndo();
         this.undoState.set({
             segment,
-            positionSeconds: Math.max(0, positionSeconds),
+            positionSeconds: origin ?? Math.max(0, positionSeconds),
         });
         this.undoTimer = setTimeout(
             () => this.clearUndo(),
