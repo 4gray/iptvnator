@@ -119,7 +119,7 @@ export class XtreamProvider implements ProviderClient {
             return kept ?? [];
         }
     }
-    private media(
+    media(
         raw: Record<string, unknown>,
         kind: Kind,
         categoryName?: string

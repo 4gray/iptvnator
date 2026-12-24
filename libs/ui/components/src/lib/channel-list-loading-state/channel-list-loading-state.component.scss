@@ -200,7 +200,7 @@
 }
 
 .groups-loading-content__subtitle {
-    @include panel.standard-panel-subtitle($background: transparent);
+    @include panel.standard-panel-subtitle();
     @extend %line-placeholder;
     width: 32px;
 

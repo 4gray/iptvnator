@@ -1431,19 +1431,10 @@
         "TRY_DIFFERENT_SEARCH": "Попробуйте другой поисковый запрос",
         "DETAILS_DIALOG": {
             "TITLE": "Сведения о канале",
-            "DESCRIPTION": "Метаданные только для чтения, прочитанные из файла плейлиста.",
-            "SUMMARY": "Сводка",
-            "TVG": "Метаданные TVG",
             "CATCHUP": "Архив передач",
-            "HTTP": "HTTP-заголовки",
-            "NAME": "Название",
             "CHANNEL_ID": "ID канала",
             "STREAM_URL": "URL потока",
-            "COPY_STREAM_URL": "Скопировать URL потока",
-            "GROUP": "Группа",
             "RADIO": "Радио",
-            "CATCHUP_AVAILABLE": "Архив доступен",
-            "WINDOW": "Окно архива",
             "PLAYBACK_SUPPORTED": "Воспроизведение поддерживается",
             "EPG_PARAMS": "Параметры EPG",
             "TIMESHIFT": "Таймшифт",
@@ -1454,14 +1445,14 @@
             "TVG_REC": "TVG запись",
             "CATCHUP_TYPE": "Тип архива",
             "CATCHUP_SOURCE": "Источник архива",
-            "CATCHUP_DAYS": "Дней в архиве",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Не указано",
-            "NOT_AVAILABLE": "Недоступно",
             "DAYS_ONE": "1 день",
-            "DAYS_OTHER": "{{count}} дн."
+            "DAYS_OTHER": "{{count}} дн.",
+            "CATCHUP_NONE": "В этом плейлисте нет",
+            "NOT_SET": "В плейлисте не задано:",
+            "COPY_VALUE": "Скопировать: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Управление группами"
@@ -2662,7 +2653,10 @@
             "GROUP_GLOBAL": "Глобальные действия",
             "GROUP_VIEW": "Текущее представление",
             "GROUP_RECENT": "Недавно использованные",
-            "GROUP_SETTINGS": "Настройки"
+            "GROUP_SETTINGS": "Настройки",
+            "GROUP_SEARCH": "Поиск по контенту",
+            "SEARCH_THIS_SOURCE": "Искать «{{query}}» в этом источнике",
+            "SEARCH_ALL_SOURCES": "Искать «{{query}}» во всех источниках"
         },
         "SHORTCUTS": {
             "TITLE": "Сочетания клавиш",

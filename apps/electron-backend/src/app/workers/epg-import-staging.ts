@@ -43,6 +43,39 @@ function canStreamPublication(
         .get();
 }
 
+// SQLite omits IF NOT EXISTS in sqlite_schema. Check both definitions
+// exactly so a custom, unique or partial index never qualifies by name.
+function hasGuideIndex(db: BetterSqlite3.Database, ddl: string): boolean {
+    return !!db
+        .prepare(
+            "SELECT 1 FROM main.sqlite_schema WHERE type='index' AND tbl_name='epg_programs' AND sql=?"
+        )
+        .get(ddl.replace(' IF NOT EXISTS', ''));
+}
+
+function maintainGuideIndexes(db: BetterSqlite3.Database, total: number): void {
+    if (total < 10_000 || !epgCacheReady(db)) return;
+    // Each short key is already the leftmost column of a range index.
+    for (const [prefix, column, range, columns] of [
+        ['channel', 'channel_id', 'time_range', 'channel_id, start, stop'],
+        [
+            'source',
+            'source_url',
+            'source_time_range',
+            'source_url, channel_id, start, stop',
+        ],
+    ]) {
+        const name = `idx_epg_programs_${prefix}`;
+        const short = `CREATE INDEX IF NOT EXISTS ${name} ON epg_programs(${column})`;
+        const covering = `CREATE INDEX idx_epg_programs_${range} ON epg_programs(${columns})`;
+        if (process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1') {
+            db.exec(short);
+        } else if (hasGuideIndex(db, short) && hasGuideIndex(db, covering)) {
+            db.exec(`DROP INDEX main.${name}`);
+        }
+    }
+}
+
 // Build secondary indexes once for a large first load. Use only our
 // definitions, keeping the unique key, optional indexes and rollback intact.
 function deferEmptyGuideIndexes(
@@ -57,9 +90,6 @@ function deferEmptyGuideIndexes(
     )
         return [];
 
-    const exists = db.prepare(
-        "SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?"
-    );
     const restore: string[] = [];
     for (const ddl of [
         ...EPG_CACHE_SCHEMA,
@@ -70,8 +100,8 @@ function deferEmptyGuideIndexes(
             /^CREATE INDEX IF NOT EXISTS (idx_epg_programs_\w+) ON epg_programs\(/.exec(
                 ddl
             )?.[1];
-        if (!name || !exists.get(name)) continue;
-        db.exec(`DROP INDEX ${name}`);
+        if (!name || !hasGuideIndex(db, ddl)) continue;
+        db.exec(`DROP INDEX main.${name}`);
         restore.push(ddl);
     }
     return restore;
@@ -80,15 +110,20 @@ function deferEmptyGuideIndexes(
 // Only the placeholder count varies. Every provider value stays bound.
 function prepareProgrammeBatch(db: BetterSqlite3.Database, size: number) {
     const values = Array(size).fill('(?,?,?,?,?,?,?,?,?)').join(',');
+    // OFFSET prevents SQLite from flattening the batch and evaluating the
+    // two timestamps again for the filter. Stream the payload, without a spool.
+    const barrier = size > 1 ? 'LIMIT -1 OFFSET 0' : '';
     return db.prepare(`
         WITH incoming(channel_id, start, stop, title, description, category, icon_url, rating, episode_num)
-            AS (VALUES ${values})
+            AS (VALUES ${values}),
+        timed AS (
+            SELECT *, unixepoch(start, 'subsec') AS start_at, unixepoch(stop, 'subsec') AS stop_at
+            FROM incoming ${barrier}
+        )
         INSERT INTO epg_import_programmes
             (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, start_at, stop_at)
-        SELECT *, unixepoch(start, 'subsec'), unixepoch(stop, 'subsec')
-        FROM incoming
-        WHERE unixepoch(start, 'subsec') IS NOT NULL
-          AND (stop = '' OR unixepoch(start, 'subsec') < unixepoch(stop, 'subsec'))
+        SELECT * FROM timed
+        WHERE start_at IS NOT NULL AND (stop = '' OR start_at < stop_at)
         ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
             start = excluded.start,
             stop = COALESCE(NULLIF(excluded.stop, ''), epg_import_programmes.stop),
@@ -118,11 +153,15 @@ export class EpgImportStaging {
             total: number,
             checkpointSql: string
         ) => void,
-        private readonly preparePublication?: () => void
+        private readonly preparePublication?: (total: number) => void
     ) {
         // Connection-private, file-backed tables keep JS memory bounded and
         // hold no live-database write lock while the source is downloading.
         db.pragma('temp_store = FILE');
+        // Larger temporary pages fit more descriptions inline. Set the cache
+        // budget in KiB after selecting the page size, before any temp DDL.
+        const fast = process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1';
+        if (fast) db.pragma('temp.page_size = 16384');
         db.pragma('temp.cache_size = -2048');
         db.exec(`
             CREATE TEMP TABLE epg_import_channels (
@@ -173,8 +212,7 @@ export class EpgImportStaging {
                 });
         });
 
-        const batchSize =
-            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1' ? 1 : 250;
+        const batchSize = fast ? 250 : 1;
         const batch = prepareProgrammeBatch(db, batchSize);
         const single = batchSize === 1 ? batch : prepareProgrammeBatch(db, 1);
         this.stageProgrammes = db.transaction((rows: ParsedProgram[]) => {
@@ -232,7 +270,7 @@ export class EpgImportStaging {
         this.assertNotCancelled(cancelHooks);
         const total = this.countProgrammes();
         prepareEpgCoverage(this.db, () => this.assertNotCancelled(cancelHooks));
-        this.preparePublication?.();
+        this.preparePublication?.(total);
         this.assertNotCancelled(cancelHooks);
         let reported = 0;
         const checkpoint = (done: number) => {
@@ -245,6 +283,7 @@ export class EpgImportStaging {
             return 1;
         };
         const publish = this.db.transaction(() => {
+            maintainGuideIndexes(this.db, total);
             let clear = true;
             this.readChannels((rows) => {
                 this.assertNotCancelled(cancelHooks);

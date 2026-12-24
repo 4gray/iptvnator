@@ -136,8 +136,8 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                     ) : null}
                     <p class="muted">
                         Viewing history and favorites stay separate on this TV.
-                        Shared favorites for named profiles are not available
-                        yet.
+                        Each profile can choose whether to share favorites with
+                        the server.
                     </p>
                 </>
             )}

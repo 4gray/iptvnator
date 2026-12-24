@@ -1431,19 +1431,10 @@
         "TRY_DIFFERENT_SEARCH": "Spróbuj innego zapytania",
         "DETAILS_DIALOG": {
             "TITLE": "Szczegóły kanału",
-            "DESCRIPTION": "Metadane tylko do odczytu pochodzące z pliku listy odtwarzania.",
-            "SUMMARY": "Podsumowanie",
-            "TVG": "Metadane TVG",
             "CATCHUP": "Archiwum TV",
-            "HTTP": "Nagłówki HTTP",
-            "NAME": "Nazwa",
             "CHANNEL_ID": "ID kanału",
             "STREAM_URL": "URL strumienia",
-            "COPY_STREAM_URL": "Kopiuj URL strumienia",
-            "GROUP": "Grupa",
             "RADIO": "Radio internetowe",
-            "CATCHUP_AVAILABLE": "Archiwum TV dostępne",
-            "WINDOW": "Okno archiwum",
             "PLAYBACK_SUPPORTED": "Odtwarzanie obsługiwane",
             "EPG_PARAMS": "Parametry EPG",
             "TIMESHIFT": "Przesunięcie czasowe",
@@ -1454,14 +1445,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Typ archiwum TV",
             "CATCHUP_SOURCE": "Źródło archiwum TV",
-            "CATCHUP_DAYS": "Dni archiwum TV",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Nie podano",
-            "NOT_AVAILABLE": "Niedostępne",
             "DAYS_ONE": "1 dzień",
-            "DAYS_OTHER": "{{count}} dni"
+            "DAYS_OTHER": "{{count}} dni",
+            "CATCHUP_NONE": "Ta playlista tego nie oferuje",
+            "NOT_SET": "Nie ustawiono w playliście:",
+            "COPY_VALUE": "Kopiuj: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Zarządzaj grupami"
@@ -2662,7 +2653,10 @@
             "GROUP_GLOBAL": "Akcje globalne",
             "GROUP_VIEW": "Bieżący widok",
             "GROUP_RECENT": "Ostatnio używane",
-            "GROUP_SETTINGS": "Ustawienia"
+            "GROUP_SETTINGS": "Ustawienia",
+            "GROUP_SEARCH": "Szukaj treści",
+            "SEARCH_THIS_SOURCE": "Szukaj „{{query}}” w tym źródle",
+            "SEARCH_ALL_SOURCES": "Szukaj „{{query}}” we wszystkich źródłach"
         },
         "SHORTCUTS": {
             "TITLE": "Skróty klawiaturowe",

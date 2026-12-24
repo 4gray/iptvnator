@@ -1431,19 +1431,10 @@
         "TRY_DIFFERENT_SEARCH": "Farklı bir arama terimi deneyin",
         "DETAILS_DIALOG": {
             "TITLE": "Kanal ayrıntıları",
-            "DESCRIPTION": "Oynatma listesi dosyasından ayrıştırılan salt okunur üst veri.",
-            "SUMMARY": "Özet",
-            "TVG": "TVG üst verisi",
             "CATCHUP": "Geri izleme",
-            "HTTP": "HTTP başlıkları",
-            "NAME": "Ad",
             "CHANNEL_ID": "Kanal ID",
             "STREAM_URL": "Yayın URL'si",
-            "COPY_STREAM_URL": "Akış URL’sini kopyala",
-            "GROUP": "Grup",
             "RADIO": "Canlı radyo",
-            "CATCHUP_AVAILABLE": "Geri izleme mevcut",
-            "WINDOW": "Arşiv penceresi",
             "PLAYBACK_SUPPORTED": "Oynatma destekleniyor",
             "EPG_PARAMS": "EPG parametreleri",
             "TIMESHIFT": "Zaman kaydırma",
@@ -1454,14 +1445,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Geri izleme türü",
             "CATCHUP_SOURCE": "Geri izleme kaynağı",
-            "CATCHUP_DAYS": "Geri izleme günleri",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Sağlanmadı",
-            "NOT_AVAILABLE": "Mevcut değil",
             "DAYS_ONE": "1 gün",
-            "DAYS_OTHER": "{{count}} gün"
+            "DAYS_OTHER": "{{count}} gün",
+            "CATCHUP_NONE": "Bu çalma listesi sunmuyor",
+            "NOT_SET": "Çalma listesinde ayarlanmamış:",
+            "COPY_VALUE": "Kopyala: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Grupları yönet"
@@ -2662,7 +2653,10 @@
             "GROUP_GLOBAL": "Genel işlemler",
             "GROUP_VIEW": "Geçerli görünüm",
             "GROUP_RECENT": "Son kullanılanlar",
-            "GROUP_SETTINGS": "Ayarlar"
+            "GROUP_SETTINGS": "Ayarlar",
+            "GROUP_SEARCH": "İçerik ara",
+            "SEARCH_THIS_SOURCE": "Bu kaynakta “{{query}}” ara",
+            "SEARCH_ALL_SOURCES": "Tüm kaynaklarda “{{query}}” ara"
         },
         "SHORTCUTS": {
             "TITLE": "Klavye kısayolları",

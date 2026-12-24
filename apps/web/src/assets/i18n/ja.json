@@ -1431,19 +1431,10 @@
         "TRY_DIFFERENT_SEARCH": "別の検索キーワードをお試しください",
         "DETAILS_DIALOG": {
             "TITLE": "チャンネルの詳細",
-            "DESCRIPTION": "プレイリストファイルから解析された読み取り専用のメタデータです。",
-            "SUMMARY": "概要",
-            "TVG": "TVGメタデータ",
             "CATCHUP": "見逃し配信",
-            "HTTP": "HTTPヘッダー",
-            "NAME": "名前",
             "CHANNEL_ID": "チャンネルID",
             "STREAM_URL": "ストリームURL",
-            "COPY_STREAM_URL": "ストリーム URL をコピー",
-            "GROUP": "グループ",
             "RADIO": "ラジオ",
-            "CATCHUP_AVAILABLE": "見逃し配信に対応",
-            "WINDOW": "アーカイブ期間",
             "PLAYBACK_SUPPORTED": "再生対応",
             "EPG_PARAMS": "EPGパラメーター",
             "TIMESHIFT": "タイムシフト",
@@ -1454,14 +1445,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "見逃し配信タイプ",
             "CATCHUP_SOURCE": "見逃し配信ソース",
-            "CATCHUP_DAYS": "見逃し配信の日数",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "未設定",
-            "NOT_AVAILABLE": "利用不可",
             "DAYS_ONE": "1日",
-            "DAYS_OTHER": "{{count}}日"
+            "DAYS_OTHER": "{{count}}日",
+            "CATCHUP_NONE": "このプレイリストでは提供されていません",
+            "NOT_SET": "プレイリストで未設定:",
+            "COPY_VALUE": "{{field}} をコピー"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "グループを管理"
@@ -2662,7 +2653,10 @@
             "GROUP_GLOBAL": "グローバルアクション",
             "GROUP_VIEW": "現在のビュー",
             "GROUP_RECENT": "最近使用",
-            "GROUP_SETTINGS": "設定"
+            "GROUP_SETTINGS": "設定",
+            "GROUP_SEARCH": "コンテンツを検索",
+            "SEARCH_THIS_SOURCE": "このソースで「{{query}}」を検索",
+            "SEARCH_ALL_SOURCES": "すべてのソースで「{{query}}」を検索"
         },
         "SHORTCUTS": {
             "TITLE": "キーボードショートカット",

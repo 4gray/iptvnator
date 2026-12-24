@@ -13,7 +13,10 @@
     padding: $padding;
     min-height: $min-height;
     flex-shrink: 0;
-    background: var(--app-widget-header-bg, var(--mat-sys-surface-container-high));
+    background: var(
+        --app-widget-header-bg,
+        var(--mat-sys-surface-container-high)
+    );
     border-bottom: 1px solid $border-color;
 
     @if $sticky {
@@ -45,19 +48,17 @@
     letter-spacing: -0.01em;
 }
 
+/// The count or note beside a panel title: plain text on the title's
+/// baseline, never a pill, so every panel header writes it the same way.
 @mixin standard-panel-subtitle(
-    $font-size: var(--app-text-xs),
-    $font-weight: 500,
-    $padding: var(--app-space-0-5) var(--app-space-2),
-    $color: var(--app-body-color, var(--mat-sys-on-surface-variant)),
-    $background: var(--mat-sys-surface-container)
+    $font-size: var(--app-text-sm),
+    $font-weight: 400,
+    $color: var(--app-body-color, var(--mat-sys-on-surface-variant))
 ) {
     white-space: nowrap;
     font-size: $font-size;
     font-weight: $font-weight;
+    font-variant-numeric: tabular-nums;
     color: $color;
-    background: $background;
-    padding: $padding;
-    border-radius: var(--app-radius-full);
     flex-shrink: 0;
 }
