@@ -4,12 +4,14 @@ import {
     ElementRef,
     EnvironmentInjector,
     computed,
+    effect,
     inject,
     signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
@@ -120,6 +122,27 @@ export class SettingsProfilesSectionComponent {
                 void runtime.refresh();
             })
             .catch(() => this.failed.set(true));
+        this.openAddWhenAsked();
+    }
+
+    /**
+     * The picker's "Add profile" tile arrives with `?add=1`: open the form
+     * once the list is known, and drop the flag so a reload does not repeat it.
+     */
+    private openAddWhenAsked(): void {
+        const router = inject(Router, { optional: true });
+        if (!router || router.parseUrl(router.url).queryParams['add'] !== '1')
+            return;
+        const asked = effect(() => {
+            if (!this.loaded()) return;
+            asked.destroy();
+            void router.navigate([], {
+                queryParams: { add: null },
+                queryParamsHandling: 'merge',
+                replaceUrl: true,
+            });
+            if (this.enabled() && !this.atLimit()) void this.facade.add();
+        });
     }
 
     /** The one button of the offer: turns on the syncs that are off, nothing else. */

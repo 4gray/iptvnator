@@ -3229,6 +3229,7 @@
         },
         "PICKER": {
             "TITLE": "Quem está assistindo?",
+            "LAST_USED": "Último usado",
             "MANAGE": "Gerenciar perfis",
             "OPEN_PARENTAL_LOCK": "Abrir as configurações de controle parental",
             "LOADING": "Abrindo perfis…",

@@ -3229,6 +3229,7 @@
         },
         "PICKER": {
             "TITLE": "Kim izliyor?",
+            "LAST_USED": "Son kullanılan",
             "MANAGE": "Profilleri yönet",
             "OPEN_PARENTAL_LOCK": "Ebeveyn kilidi ayarlarını aç",
             "LOADING": "Profiller açılıyor…",

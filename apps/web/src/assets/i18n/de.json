@@ -3229,6 +3229,7 @@
         },
         "PICKER": {
             "TITLE": "Wer schaut zu?",
+            "LAST_USED": "Zuletzt verwendet",
             "MANAGE": "Profile verwalten",
             "OPEN_PARENTAL_LOCK": "Einstellungen der Kindersicherung öffnen",
             "LOADING": "Profile werden geöffnet …",

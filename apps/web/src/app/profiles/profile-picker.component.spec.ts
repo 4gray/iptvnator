@@ -159,8 +159,13 @@ describe('ProfilePickerComponent', () => {
             `profile-tile-${ADULT_ID}`,
             `profile-tile-${KIDS_ID}`,
             `profile-tile-${PIN_ID}`,
+            'profile-picker-add',
         ]);
-        expect(tiles().every((tile) => tile.tagName === 'BUTTON')).toBe(true);
+        expect(
+            tiles()
+                .slice(0, -1)
+                .every((tile) => tile.tagName === 'BUTTON')
+        ).toBe(true);
         expect(el.textContent).toContain('PROFILES.BADGE_KIDS');
         expect(
             el.querySelector('[data-test-id="profile-picker-manage"]')
@@ -218,11 +223,13 @@ describe('ProfilePickerComponent', () => {
     it('moves with the arrow keys in the grid and leaves the edges to the page', async () => {
         const { tiles, press, fixture } = await setup();
         document.body.appendChild(fixture.nativeElement);
-        layOut(tiles(), 3); // rows: [0 1 2] [3]
+        layOut(tiles(), 3); // rows: [0 1 2] [3 add]
         tiles()[0].focus();
         expect(press(tiles()[0], 'ArrowRight').defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(tiles()[1]);
-        expect(press(tiles()[1], 'ArrowDown').defaultPrevented).toBe(false); // nothing below column 1
+        expect(press(tiles()[1], 'ArrowDown').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(tiles()[4]); // the add tile
+        expect(press(tiles()[4], 'ArrowRight').defaultPrevented).toBe(false);
         expect(press(tiles()[1], 'ArrowRight').defaultPrevented).toBe(true);
         expect(press(tiles()[2], 'ArrowRight').defaultPrevented).toBe(false); // row end
         expect(press(tiles()[2], 'ArrowDown').defaultPrevented).toBe(false);
@@ -232,8 +239,8 @@ describe('ProfilePickerComponent', () => {
         expect(document.activeElement).toBe(tiles()[0]);
         expect(press(tiles()[0], 'ArrowLeft').defaultPrevented).toBe(false); // row start
         press(tiles()[0], 'End');
-        expect(document.activeElement).toBe(tiles()[3]);
-        press(tiles()[3], 'Home');
+        expect(document.activeElement).toBe(tiles()[4]);
+        press(tiles()[4], 'Home');
         expect(document.activeElement).toBe(tiles()[0]);
         fixture.nativeElement.remove();
     });
@@ -290,6 +297,49 @@ describe('ProfilePickerComponent', () => {
         expect(el.querySelector('[role="alert"]')?.textContent).toContain(
             'PROFILES.ERRORS.KIDS_NEEDS_PARENTAL_PIN'
         );
+    });
+
+    it('marks the last used profile with a caption, and only that one', async () => {
+        const { el, tile } = await setup();
+        const marked = Array.from(
+            el.querySelectorAll('.profile-picker__tile')
+        ).filter((item) =>
+            item.textContent?.includes('PROFILES.PICKER.LAST_USED')
+        );
+        expect(marked).toHaveLength(1);
+        expect(marked[0].getAttribute('aria-current')).toBe('true');
+        expect(tile(KIDS_ID).textContent).not.toContain(
+            'PROFILES.PICKER.LAST_USED'
+        );
+    });
+
+    it('puts Kids and the lock on the avatar, with a named lock icon', async () => {
+        const { tile } = await setup();
+        expect(
+            tile(KIDS_ID).querySelector('.profile-picker__mark')?.textContent
+        ).toContain('PROFILES.BADGE_KIDS');
+        const lock = tile(PIN_ID).querySelector('.profile-picker__mark mat-icon');
+        expect(lock?.getAttribute('role')).toBe('img');
+        expect(lock?.getAttribute('aria-label')).toBe('PROFILES.BADGE_PIN');
+        expect(tile(ADULT_ID).querySelector('.profile-picker__mark')).toBeNull();
+    });
+
+    it('ends the row with a tile that opens the add form in Settings', async () => {
+        const { el, tiles } = await setup();
+        const add = el.querySelector<HTMLAnchorElement>(
+            '[data-test-id="profile-picker-add"]'
+        );
+        expect(add?.textContent).toContain('SETTINGS.PROFILES.ADD');
+        expect(tiles().at(-1)).toBe(add);
+    });
+
+    it('offers no add tile while profiles are off', async () => {
+        const { el, fake, fixture } = await setup();
+        fake.list.update((list) => ({ ...list!, enabled: false }));
+        fixture.detectChanges();
+        expect(
+            el.querySelector('[data-test-id="profile-picker-add"]')
+        ).toBeNull();
     });
 
     it('offers a link to Settings > Parental lock beside the message, and only then', async () => {
