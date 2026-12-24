@@ -659,6 +659,9 @@ void renderSoftwareFrame(const std::shared_ptr<Session>& session)
         );
         return;
     }
+    // consumeHiddenFrame reports swaps, and once mpv has seen one it waits
+    // up to 200 ms for the swap of every later frame.
+    mpv_render_context_report_swap(session->renderContext);
 
     CFDataRef frameData = CFDataCreate(
         kCFAllocatorDefault,

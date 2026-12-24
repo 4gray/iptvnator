@@ -1807,6 +1807,9 @@ and fails above 15 s. mpv announces the next frame while the software renderer
 still draws the current one; the render queue has to remember that request,
 otherwise the frame is drawn only after mpv gives up waiting for it and
 playback runs at a few frames per second.
+The software renderer must also call `mpv_render_context_report_swap` for every
+frame: hidden frames report theirs, and once mpv has seen one report it waits up
+to 200 ms for each later one.
 Bundled package layouts must include the generated notices and exact license
 tree. The separately uploaded
 `linux-frame-copy-runtime-sources.tar.xz` contains the exact archive set,
