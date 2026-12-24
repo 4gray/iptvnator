@@ -249,6 +249,9 @@
             "@iptvnator/shared/testing/runtime-coverage": [
                 "libs/shared/testing/src/lib/runtime-coverage.ts"
             ],
+            "@iptvnator/shared/testing/real-browser": [
+                "libs/shared/testing/src/lib/real-browser.ts"
+            ],
             "@iptvnator/shared/logging": ["libs/shared/logging/src/index.ts"],
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"

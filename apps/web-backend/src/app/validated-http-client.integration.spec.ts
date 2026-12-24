@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, Agent as HttpsAgent } from 'node:https';
 import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import { TLSSocket } from 'node:tls';
 import { gzipSync } from 'node:zlib';
 import {
@@ -13,6 +14,10 @@ import {
     WebBackendHttpClient,
 } from './validated-http-client';
 import { withServer } from './web-backend-app.spec-helpers';
+
+const hasIpv6Loopback = Object.values(networkInterfaces()).some((addresses) =>
+    addresses?.some((address) => address.address === '::1')
+);
 
 const lan = {
     allowPrivateNetworkTargets: true,
@@ -331,19 +336,23 @@ describe('real axios validated transport', () => {
             expect(requests).toBe(1);
         });
     });
-    it('connects to a pinned IPv6 address and an IPv6 literal in trusted LAN mode', async () => {
-        const server = new Server((_req, res) => res.end('ipv6'));
-        await withListeningServer(server, '::1', async (port) => {
-            const client = new ValidatedHttpClient({
-                ...lan,
-                resolveHostname: async () => ['::1'],
+    // A container without an IPv6 stack cannot bind `::1` at all.
+    (hasIpv6Loopback ? it : it.skip)(
+        'connects to a pinned IPv6 address and an IPv6 literal in trusted LAN mode',
+        async () => {
+            const server = new Server((_req, res) => res.end('ipv6'));
+            await withListeningServer(server, '::1', async (port) => {
+                const client = new ValidatedHttpClient({
+                    ...lan,
+                    resolveHostname: async () => ['::1'],
+                });
+                expect(
+                    (await client.get(`http://provider.example:${port}/`)).data
+                ).toBe('ipv6');
+                expect((await client.get(`http://[::1]:${port}/`)).data).toBe(
+                    'ipv6'
+                );
             });
-            expect(
-                (await client.get(`http://provider.example:${port}/`)).data
-            ).toBe('ipv6');
-            expect((await client.get(`http://[::1]:${port}/`)).data).toBe(
-                'ipv6'
-            );
-        });
-    });
+        }
+    );
 });

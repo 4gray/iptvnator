@@ -15,6 +15,13 @@ jest.mock('electron', () => ({
     },
 }));
 
+// The probe resolves the host before it asks axios, and a sandbox without DNS
+// cannot resolve even a reserved example domain. A documentation address
+// stands in for the lookup.
+jest.mock('node:dns/promises', () => ({
+    lookup: jest.fn(async () => [{ address: '203.0.113.10', family: 4 }]),
+}));
+
 jest.mock('axios', () => ({
     __esModule: true,
     default: axiosMock,
