@@ -14,8 +14,9 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 
 type CatalogSyncRowState = 'queued' | 'running' | 'done';
@@ -135,7 +136,11 @@ const UNKNOWN_PROGRESS_PERCENT = 12;
         CdkOverlayOrigin,
         CdkTrapFocus,
         MatIcon,
+        MatButton,
         MatIconButton,
+        MatMenu,
+        MatMenuItem,
+        MatMenuTrigger,
         MatTooltip,
     ],
     templateUrl: './catalog-sync-indicator.component.html',
@@ -157,6 +162,13 @@ export class CatalogSyncIndicatorComponent {
     protected readonly glyph = computed(
         () => this.view().activity?.state ?? this.state()
     );
+    protected readonly scheduleLabel = computed(() => {
+        const schedule = this.view().schedule;
+        return (
+            schedule?.options.find((option) => option.value === schedule.value)
+                ?.label ?? ''
+        );
+    });
     protected readonly badge = computed(() => {
         const count = this.view().activity?.count ?? 0;
         return count > 1 ? count : null;
@@ -228,12 +240,6 @@ export class CatalogSyncIndicatorComponent {
     protected showNew(): void {
         this.close();
         this.actionRequested.emit('show-new');
-    }
-
-    protected onScheduleChange(event: Event): void {
-        this.actionRequested.emit({
-            schedule: (event.target as HTMLSelectElement).value,
-        });
     }
 
     protected openJob(job: string): void {

@@ -168,29 +168,55 @@
             </ul>
         }
         @if (view().schedule; as schedule) {
-            <label class="catalog-sync__schedule">
-                <span class="catalog-sync__schedule-label">{{
-                    schedule.label
-                }}</span>
-                <select
-                    class="catalog-sync__schedule-select"
-                    data-test-id="catalog-sync-schedule"
-                    [value]="schedule.value"
-                    (change)="onScheduleChange($event)"
+            <div class="catalog-sync__schedule">
+                <span
+                    class="catalog-sync__schedule-label"
+                    id="catalog-sync-schedule-label"
+                    >{{ schedule.label }}</span
                 >
+                <button
+                    type="button"
+                    mat-flat-button
+                    class="catalog-sync__schedule-select"
+                    id="catalog-sync-schedule-value"
+                    data-test-id="catalog-sync-schedule"
+                    aria-labelledby="catalog-sync-schedule-label catalog-sync-schedule-value"
+                    [matMenuTriggerFor]="scheduleMenu"
+                >
+                    <span>{{ scheduleLabel() }}</span>
+                    <mat-icon
+                        class="catalog-sync__schedule-chevron"
+                        iconPositionEnd
+                        aria-hidden="true"
+                        >expand_more</mat-icon
+                    >
+                </button>
+                <mat-menu #scheduleMenu="matMenu">
                     @for (option of schedule.options; track option.value) {
-                        <option
-                            [value]="option.value"
-                            [selected]="option.value === schedule.value"
+                        <button
+                            type="button"
+                            mat-menu-item
+                            role="menuitemradio"
+                            [attr.aria-checked]="
+                                option.value === schedule.value
+                            "
+                            [attr.data-test-id]="
+                                'catalog-sync-schedule-' + option.value
+                            "
+                            (click)="
+                                actionRequested.emit({
+                                    schedule: option.value,
+                                })
+                            "
                         >
                             {{ option.label }}
-                        </option>
+                        </button>
                     }
-                </select>
+                </mat-menu>
                 <span class="catalog-sync__schedule-hint">{{
                     schedule.hint
                 }}</span>
-            </label>
+            </div>
         }
         @if (view().actionLabel || view().secondaryActionLabel) {
             <div class="catalog-sync__footer">

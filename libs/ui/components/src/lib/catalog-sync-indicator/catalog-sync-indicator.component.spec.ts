@@ -423,15 +423,25 @@ describe('CatalogSyncIndicatorComponent', () => {
             trigger().click();
             fixture.detectChanges();
 
-            const select = overlay.querySelector<HTMLSelectElement>(
+            const picker = overlay.querySelector<HTMLButtonElement>(
                 '[data-test-id="catalog-sync-schedule"]'
             );
-            expect(select?.value).toBe('1');
-            expect(select?.labels?.[0]?.textContent).toContain(
-                'Check for new titles'
+            expect(picker?.textContent).toContain('Every day');
+            expect(picker?.getAttribute('aria-labelledby')).toContain(
+                'catalog-sync-schedule-label'
             );
-            (select as HTMLSelectElement).value = '0';
-            select?.dispatchEvent(new Event('change'));
+            picker?.click();
+            fixture.detectChanges();
+
+            const manual = overlay.querySelector<HTMLButtonElement>(
+                '[data-test-id="catalog-sync-schedule-0"]'
+            );
+            expect(
+                overlay
+                    .querySelector('[data-test-id="catalog-sync-schedule-1"]')
+                    ?.getAttribute('aria-checked')
+            ).toBe('true');
+            manual?.click();
 
             expect(requested).toHaveBeenCalledWith({ schedule: '0' });
         });
