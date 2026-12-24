@@ -1,14 +1,9 @@
-<app-dialog-shell icon="live_tv" [heading]="channel.name" [subtitle]="subtitle">
-    @if (channel.tvg.logo && !logoError) {
-        <img
-            appDialogHeaderEnd
-            class="channel-dialog__logo"
-            [src]="channel.tvg.logo"
-            alt=""
-            (error)="logoError = true"
-        />
-    }
-
+<app-dialog-shell
+    icon="live_tv"
+    [iconImage]="channel.tvg?.logo"
+    [heading]="channel.name"
+    [subtitle]="subtitle"
+>
     <dl class="channel-details">
         @for (row of rows; track row.labelKey) {
             <div class="channel-details__row">

@@ -5,13 +5,6 @@
     color: var(--app-body-color, var(--mat-sys-on-surface));
 }
 
-.channel-dialog__logo {
-    width: 36px;
-    height: 36px;
-    object-fit: contain;
-    border-radius: var(--app-radius-sm);
-}
-
 // One list of what the playlist says about the channel. Rows that the
 // playlist leaves out are named once below the list.
 .channel-details {

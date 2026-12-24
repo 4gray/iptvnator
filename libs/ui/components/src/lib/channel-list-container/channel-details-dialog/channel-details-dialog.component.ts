@@ -20,10 +20,7 @@ import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
-import {
-    DialogFooterDirective,
-    DialogHeaderEndDirective,
-} from '@iptvnator/ui/dialog';
+import { DialogFooterDirective } from '@iptvnator/ui/dialog';
 
 interface ChannelDetailRow {
     readonly labelKey: string;
@@ -44,7 +41,6 @@ type DetailField = readonly [
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         DialogFooterDirective,
-        DialogHeaderEndDirective,
         DialogShellComponent,
         ClipboardModule,
         MatButtonModule,
@@ -69,6 +65,7 @@ export class ChannelDetailsDialogComponent {
         });
     }
     private readonly dialog = inject(MatDialog);
+    private readonly dialogRef = inject(MatDialogRef, { optional: true });
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     get supportsEpgMapping(): boolean {
         return (
@@ -81,8 +78,6 @@ export class ChannelDetailsDialogComponent {
     readonly catchupPlaybackSupported = isM3uCatchupPlaybackSupported(
         this.channel
     );
-
-    logoError = false;
 
     readonly archiveWindowKey =
         this.archiveDays === 1
@@ -171,6 +166,9 @@ export class ChannelDetailsDialogComponent {
             return;
         }
 
+        // The mapping dialog takes this one's place: two stacked dialogs
+        // would need two dismissals to get back to the list.
+        this.dialogRef?.close();
         EpgMappingDialogComponent.open(this.dialog, {
             channelKey,
             channelName: this.channel.name ?? channelKey,
