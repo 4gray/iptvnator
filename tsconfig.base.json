@@ -59,11 +59,17 @@
             "@iptvnator/portal/shared/ui": [
                 "libs/portal/shared/ui/src/index.ts"
             ],
+            "@iptvnator/portal/shared/ui/catalog-grid": [
+                "libs/portal/shared/ui/src/catalog-grid.ts"
+            ],
             "@iptvnator/portal/shared/ui/global-favorites-list": [
                 "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts"
             ],
             "@iptvnator/portal/shared/data-access": [
                 "libs/portal/shared/data-access/src/index.ts"
+            ],
+            "@iptvnator/portal/shared/data-access/workspace-back": [
+                "libs/portal/shared/data-access/src/workspace-back.ts"
             ],
             "@iptvnator/portal/shared/util": [
                 "libs/portal/shared/util/src/index.ts"

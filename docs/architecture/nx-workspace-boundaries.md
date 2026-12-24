@@ -153,9 +153,13 @@ the Jest plugin's include list.
 default environment. Individual browser specs can opt into jsdom with
 `@vitest-environment jsdom`. Projects that use Angular TestBed run in
 jsdom with zoneless change detection. Service suites such as
-`shared-server-storage` and `shared-tmdb-runtime` use this setup without the
-Angular JIT plugin. The plugin compiles templates for the UI, profile,
-release notes and settings component suites listed in `compileComponents`.
+`portal-shared-util`, `shared-server-storage` and `shared-tmdb-runtime` use
+this setup without the Angular JIT plugin. The plugin compiles templates
+for the suites listed in `compileComponents`. The three portal component
+suites (`portal-catalog-feature`, `portal-downloads-feature` and
+`shared-portals`) opt into the plugin's single-pass JIT transform with
+`fastCompile`. Keep the spec type check and the Angular web build as the
+separate checks for TypeScript and template diagnostics.
 EPG and playback load their own browser API shims. Use async hooks and
 await external IPC promises before `fixture.whenStable()`.
 
@@ -387,6 +391,14 @@ sub-entrypoints are `@iptvnator/shared/interfaces/ipc-commands` and
 `@iptvnator/shared/interfaces` barrel pulls in `ngx-indexed-db`, which the
 preload bundle must not carry, so the preload only type-imports the barrel
 and value-imports those two dependency-free modules directly.
+
+Use `@iptvnator/portal/shared/ui/catalog-grid` for the catalog grid and
+infinite scroll directive, and `@iptvnator/portal/shared/data-access/workspace-back`
+for back navigation in shared portal views. These public entry points let
+Angular tests load the same components and injection tokens without
+traversing unrelated portal features. Import them consistently in specs
+and production code.
+
 `@iptvnator/workspace/shell/util/settings-search` exists for the opposite
 reason: the main `workspace-shell-util` barrel is imported eagerly, and the
 settings search index must stay in the lazy settings and shell chunks.

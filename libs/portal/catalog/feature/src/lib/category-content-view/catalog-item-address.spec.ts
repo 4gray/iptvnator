@@ -39,17 +39,17 @@ describe('createCatalogItemAddress', () => {
             previousNavigation: options.first === false ? {} : null,
             finalUrl: serializer.parse(url),
         });
-        const replaceState = jest.fn((path: string) => {
+        const replaceState = vi.fn((path: string) => {
             url = path;
         });
-        const resolve = jest.fn(
+        const resolve = vi.fn(
             options.resolve ?? (async (id: string) => ({ id }))
         );
-        const selectItem = jest.fn((item: Item) => {
+        const selectItem = vi.fn((item: Item) => {
             selectedItem.set(item);
             return null;
         });
-        const refreshSnapshotSelection = jest.fn();
+        const refreshSnapshotSelection = vi.fn();
         const catalog = {
             selectedItem,
             playlist,

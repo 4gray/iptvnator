@@ -25,7 +25,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     GridListComponent,
     InfiniteScrollDirective,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/portal/shared/ui/catalog-grid';
 import {
     APP_ICONS,
     MenuItemRadioCheckDirective,

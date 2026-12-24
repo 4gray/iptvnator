@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -67,17 +68,16 @@ interface DownloadsFake {
     readonly downloads: ReturnType<typeof signal<DownloadItem[]>>;
     readonly isLoadingDownloads: ReturnType<typeof signal<boolean>>;
     readonly hasLoadedDownloads: ReturnType<typeof signal<boolean>>;
-    readonly loadDownloads: jest.Mock<Promise<void>, []>;
-    readonly formatBytes: jest.Mock<string, [number]>;
+    readonly loadDownloads: Mock<() => Promise<void>>;
+    readonly formatBytes: Mock<(bytes: number) => string>;
 }
 
 interface ActionsFake {
     readonly pendingIds: ReturnType<typeof signal<ReadonlySet<number>>>;
-    readonly run: jest.Mock<
-        Promise<DownloadActionResult>,
-        [DownloadItemAction]
+    readonly run: Mock<
+        (action: DownloadItemAction) => Promise<DownloadActionResult>
     >;
-    readonly showActionError: jest.Mock<void, []>;
+    readonly showActionError: Mock<() => void>;
 }
 
 function deferred<T>(): Deferred<T> {
@@ -131,25 +131,23 @@ describe('DownloadOfflineDetailComponent', () => {
     let downloads: DownloadsFake;
     let actions: ActionsFake;
     let navigation: {
-        resolveProviderTarget: jest.Mock<
-            Promise<WorkspaceNavigationTarget | null>,
-            [DownloadItem]
+        resolveProviderTarget: Mock<
+            (item: DownloadItem) => Promise<WorkspaceNavigationTarget | null>
         >;
-        navigateResolvedTarget: jest.Mock<
-            Promise<boolean>,
-            [WorkspaceNavigationTarget]
+        navigateResolvedTarget: Mock<
+            (target: WorkspaceNavigationTarget) => Promise<boolean>
         >;
     };
     let metadata: {
-        resolve: jest.Mock<Promise<DownloadMetadataSnapshot>, [unknown]>;
+        resolve: Mock<(value: unknown) => Promise<DownloadMetadataSnapshot>>;
     };
     let router: {
         url: string;
-        navigate: jest.Mock;
-        navigateByUrl: jest.Mock;
+        navigate: Mock;
+        navigateByUrl: Mock;
     };
     let historyState: Record<string, unknown>;
-    let location: { back: jest.Mock; getState: jest.Mock };
+    let location: { back: Mock; getState: Mock };
 
     beforeEach(async () => {
         routeParams = new BehaviorSubject(
@@ -159,20 +157,20 @@ describe('DownloadOfflineDetailComponent', () => {
             downloads: signal<DownloadItem[]>([]),
             isLoadingDownloads: signal(false),
             hasLoadedDownloads: signal(true),
-            loadDownloads: jest.fn().mockResolvedValue(undefined),
-            formatBytes: jest.fn((bytes: number) => `${bytes / 1_024} KB`),
+            loadDownloads: vi.fn().mockResolvedValue(undefined),
+            formatBytes: vi.fn((bytes: number) => `${bytes / 1_024} KB`),
         };
         actions = {
             pendingIds: signal<ReadonlySet<number>>(new Set()),
-            run: jest.fn().mockResolvedValue('success'),
-            showActionError: jest.fn(),
+            run: vi.fn().mockResolvedValue('success'),
+            showActionError: vi.fn(),
         };
         navigation = {
-            resolveProviderTarget: jest.fn().mockResolvedValue(PROVIDER_TARGET),
-            navigateResolvedTarget: jest.fn().mockResolvedValue(true),
+            resolveProviderTarget: vi.fn().mockResolvedValue(PROVIDER_TARGET),
+            navigateResolvedTarget: vi.fn().mockResolvedValue(true),
         };
         metadata = {
-            resolve: jest.fn(async (detail: unknown) => {
+            resolve: vi.fn(async (detail: unknown) => {
                 const value = detail as {
                     kind: 'movie' | 'series';
                     item?: DownloadItem;
@@ -188,13 +186,13 @@ describe('DownloadOfflineDetailComponent', () => {
         };
         router = {
             url: '/workspace/downloads/17',
-            navigate: jest.fn().mockResolvedValue(true),
-            navigateByUrl: jest.fn().mockResolvedValue(true),
+            navigate: vi.fn().mockResolvedValue(true),
+            navigateByUrl: vi.fn().mockResolvedValue(true),
         };
         historyState = {};
         location = {
-            back: jest.fn(),
-            getState: jest.fn(() => historyState),
+            back: vi.fn(),
+            getState: vi.fn(() => historyState),
         };
 
         const activatedRoute = {

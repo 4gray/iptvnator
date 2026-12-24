@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import { DiscoverViewComponent } from './discover-view.component';
 
 describe('DiscoverViewComponent', () => {
@@ -17,7 +17,7 @@ describe('DiscoverViewComponent', () => {
             countryCode: null,
             countryLabel: null,
         });
-        const backClicked = jest.fn();
+        const backClicked = vi.fn();
         fixture.componentInstance.backClicked.subscribe(backClicked);
         fixture.detectChanges();
         const backNavigation = TestBed.inject(WorkspaceBackNavigationService);

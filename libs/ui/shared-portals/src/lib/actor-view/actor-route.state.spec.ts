@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
     TmdbEnrichmentService,
@@ -33,9 +34,9 @@ describe('createActorRouteState', () => {
     const params = new BehaviorSubject<Record<string, string>>({
         personId: '1',
     });
-    const back = jest.fn();
-    let getPersonDetails: jest.Mock;
-    let matchTitles: jest.Mock;
+    const back = vi.fn();
+    let getPersonDetails: Mock;
+    let matchTitles: Mock;
     let catalogMatchAvailable: boolean;
     const appLanguage = signal('en-US');
     const pending = new Map<number, (value: unknown) => void>();
@@ -62,15 +63,15 @@ describe('createActorRouteState', () => {
         params.next({ personId: '1' });
         back.mockReset();
         pending.clear();
-        getPersonDetails = jest.fn(
+        getPersonDetails = vi.fn(
             (id: number) => new Promise((resolve) => pending.set(id, resolve))
         );
-        matchTitles = jest.fn().mockResolvedValue([]);
+        matchTitles = vi.fn().mockResolvedValue([]);
         catalogMatchAvailable = false;
         appLanguage.set('en-US');
         TestBed.configureTestingModule({
             providers: [
-                { provide: Router, useValue: { navigate: jest.fn() } },
+                { provide: Router, useValue: { navigate: vi.fn() } },
                 {
                     provide: ActivatedRoute,
                     useValue: {

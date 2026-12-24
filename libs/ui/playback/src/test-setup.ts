@@ -18,3 +18,7 @@ if (!Element.prototype.animate) {
 }
 
 installDuplicateVideoJsQualityLevelsWarnFilter();
+
+// Shared controls can start PlayerPictureStore's lazy settings import.
+// Let it settle after fixture teardown, before Vitest closes this file's VM.
+afterAll(() => vi.dynamicImportSettled());
