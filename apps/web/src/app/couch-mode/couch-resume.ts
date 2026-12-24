@@ -3,6 +3,10 @@
  * does. The category and channel are read from the page and replayed through
  * its own buttons, so locks and playback settings apply as for a click.
  */
+import {
+    activePersonalScope,
+    personalScopeGeneration,
+} from '@iptvnator/services/profiles/active-scope';
 import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { sectionLink } from './couch-selection';
 import { createLogger } from '@iptvnator/shared/logging';
@@ -10,6 +14,12 @@ import { createLogger } from '@iptvnator/shared/logging';
 const logger = createLogger('Couch mode');
 
 const STORAGE_KEY = 'iptvnator:couch-last-live';
+
+/** One record per profile; the Default (shared) scope keeps the plain key. */
+const storageKey = (): string => {
+    const scope = activePersonalScope();
+    return scope === 'shared' ? STORAGE_KEY : `${STORAGE_KEY}:${scope}`;
+};
 /** Set once per application window: a reload must not start over. */
 const DONE_KEY = 'iptvnator:couch-resumed';
 
@@ -58,6 +68,8 @@ const idOf = (item: Element) =>
 export class CouchResume {
     private saver: ReturnType<typeof setInterval> | undefined;
     private cancelled = false;
+    /** The profile the replay started in: a switch ends it. */
+    private scopeGeneration = personalScopeGeneration();
     private detachers: (() => void)[] = [];
 
     constructor(private readonly doc: Document) {}
@@ -71,6 +83,7 @@ export class CouchResume {
         if (view.location.href.includes('/settings')) return nothing;
         if (this.read(view.sessionStorage, DONE_KEY)) return nothing;
         this.write(view.sessionStorage, DONE_KEY, '1');
+        this.scopeGeneration = personalScopeGeneration();
         const saved = this.saved();
         if (!saved) return nothing;
         // Never against the user: any input of theirs ends the replay.
@@ -226,14 +239,14 @@ export class CouchResume {
         const state = this.current();
         if (!state) return;
         const view = this.doc.defaultView ?? window;
-        this.write(view.localStorage, STORAGE_KEY, JSON.stringify(state));
+        this.write(view.localStorage, storageKey(), JSON.stringify(state));
     }
 
     private saved(): LastLiveChannel | null {
         const view = this.doc.defaultView ?? window;
         try {
             const value = JSON.parse(
-                this.read(view.localStorage, STORAGE_KEY) ?? 'null'
+                this.read(view.localStorage, storageKey()) ?? 'null'
             ) as LastLiveChannel | null;
             return value?.category && value.channel ? value : null;
         } catch {
@@ -264,6 +277,7 @@ export class CouchResume {
     /** False when the replay was cancelled meanwhile. */
     private async sleep(ms: number): Promise<boolean> {
         await new Promise((resolve) => setTimeout(resolve, ms));
+        if (personalScopeGeneration() !== this.scopeGeneration) this.cancel();
         return !this.cancelled;
     }
 

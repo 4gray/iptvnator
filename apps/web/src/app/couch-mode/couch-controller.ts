@@ -122,6 +122,8 @@ export class CouchController {
 
     /** The Home key, when the application receives it instead of the page. */
     pressHome(): void {
+        // An open dialog keeps the remote's keys, as for the page's own Home.
+        if (this.doc.querySelector(OPEN_OVERLAY)) return;
         this.releasePicture();
         this.goHome();
     }
@@ -409,6 +411,8 @@ export class CouchController {
             void this.doc.exitFullscreen().catch(() => undefined);
             return true;
         }
+        // Never put the picture in fullscreen behind an open dialog.
+        if (this.doc.querySelector(OPEN_OVERLAY)) return false;
         // Pressing the player's own button works for every player that has one.
         // A player whose keys a surface took over (the docked mini player) is
         // left to that surface.

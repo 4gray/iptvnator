@@ -125,6 +125,18 @@ describe('CouchController', () => {
             expect(document.activeElement).toBe(element('#in-dialog'));
         });
 
+        it('ignores Home delivered by the application over an open dialog', () => {
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<div class="cdk-overlay-pane"><div role="dialog"><button id="in-dialog">ok</button></div></div>'
+            );
+            element('#in-dialog').focus();
+
+            controller.pressHome();
+
+            expect(document.activeElement).toBe(element('#in-dialog'));
+        });
+
         it('moves one area per press, however quick', () => {
             channel().focus();
 

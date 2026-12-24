@@ -76,6 +76,20 @@ describe('settings form utils — strip country prefix', () => {
         expect(offset?.valid).toBe(true);
     });
 
+    it('asks for a whole number as the couch mode channel offset', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const offset = form.get('couchChannelOffset');
+
+        offset?.setValue(0.5);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-1.25);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-3);
+        expect(offset?.valid).toBe(true);
+        offset?.setValue(12);
+        expect(offset?.valid).toBe(true);
+    });
+
     it('defaults the form control to false', () => {
         const form = createSettingsForm(formBuilder, true);
 

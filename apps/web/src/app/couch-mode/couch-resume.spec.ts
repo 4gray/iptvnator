@@ -1,6 +1,8 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { CouchResume, RESUME_TIMINGS } from './couch-resume';
 
 const KEY = 'iptvnator:couch-last-live';
+const PROFILE = 'profile:11111111-1111-4111-8111-111111111111' as const;
 
 describe('CouchResume', () => {
     let resume: CouchResume;
@@ -65,6 +67,7 @@ describe('CouchResume', () => {
     });
 
     afterEach(() => {
+        setActivePersonalScope('shared');
         resume.stop();
         info.mockRestore();
         jest.useRealTimers();
@@ -218,6 +221,43 @@ describe('CouchResume', () => {
         await run();
 
         expect(played).toEqual(['Two']);
+    });
+
+    it('keeps one last channel per profile', async () => {
+        saved('Two');
+        setActivePersonalScope(PROFILE);
+        livePage();
+
+        resume.start();
+        await run();
+
+        // The Default's record is not played for a profile.
+        expect(played).toEqual([]);
+
+        (document.querySelector('.category-item') as HTMLElement).click();
+        (
+            document.querySelectorAll(
+                'button.channel-content'
+            )[0] as HTMLElement
+        ).click();
+        await run(RESUME_TIMINGS.saveMs);
+
+        expect(
+            JSON.parse(localStorage.getItem(`${KEY}:${PROFILE}`) ?? '{}')
+        ).toMatchObject({ channel: 'One' });
+        expect(JSON.parse(localStorage.getItem(KEY) ?? '{}')).toMatchObject({
+            channel: 'Two',
+        });
+    });
+
+    it('stops replaying when the profile changes', async () => {
+        saved();
+        livePage({ playsOnClick: true });
+        resume.start();
+        setActivePersonalScope(PROFILE);
+        await run();
+
+        expect(played).toEqual([]);
     });
 
     it('does nothing without a usable saved channel', async () => {

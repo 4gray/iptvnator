@@ -125,7 +125,11 @@ export function createSettingsForm(
         couchMode: false,
         couchChannelOffset: [
             DEFAULT_COUCH_CHANNEL_OFFSET,
-            [Validators.min(-1000), Validators.max(1000)],
+            [
+                Validators.min(-1000),
+                Validators.max(1000),
+                Validators.pattern(/^-?\d+$/),
+            ],
         ],
         couchResumeLastChannel: true,
         remoteControlPort: [
