@@ -1,28 +1,88 @@
 import type { SharedFavoriteEntry, Source, UserData } from '@iptvnator/tv/util';
-import { userDataOwner } from './profile-runtime-owner';
+import { userDataOwner, userDataScope } from './profile-runtime-owner';
+import {
+    DEFAULT_PERSONAL_SCOPE,
+    type PersonalScope,
+} from '@iptvnator/shared/interfaces/profiles';
 
-export const favoriteContextKey = (instanceId: string, sourceId: string) =>
-    JSON.stringify([instanceId, sourceId]);
+/** The Default key stays compatible with every pre-profile TV snapshot. */
+export const favoriteContextKey = (
+    instanceId: string,
+    sourceId: string,
+    scope: PersonalScope = DEFAULT_PERSONAL_SCOPE
+) =>
+    JSON.stringify(
+        scope === DEFAULT_PERSONAL_SCOPE
+            ? [instanceId, sourceId]
+            : [instanceId, scope, sourceId]
+    );
+export const favoritePersonalScope = userDataScope;
 
 /** Retained rows from disconnected libraries or replaced sources stay inactive. */
-export function activeFavorite(data: UserData, entry: SharedFavoriteEntry) {
+function matchesActive(
+    data: UserData,
+    entry: SharedFavoriteEntry,
+    matchesSource: (
+        address: SharedFavoriteEntry['address'],
+        media: SharedFavoriteEntry['media']
+    ) => boolean
+) {
     const address = entry.address;
     return (
-        address.scope === 'shared' &&
+        address.scope === userDataScope(data) &&
         !!data.library &&
         address.instanceId === data.library.instanceId &&
-        data.sources.some(
-            (source) =>
-                source.libraryId === address.sourceId &&
-                source.provider === address.content.provider &&
-                (!entry.media || source.id === entry.media.sourceId)
-        ) &&
+        matchesSource(address, entry.media) &&
         data.sharedFavoriteContexts[
-            favoriteContextKey(address.instanceId, address.sourceId)
+            favoriteContextKey(
+                address.instanceId,
+                address.sourceId,
+                address.scope
+            )
         ]?.sourceIncarnation === address.sourceIncarnation
     );
 }
 
+export function activeFavorite(data: UserData, entry: SharedFavoriteEntry) {
+    return matchesActive(data, entry, (address, media) =>
+        data.sources.some(
+            (source) =>
+                source.libraryId === address.sourceId &&
+                source.provider === address.content.provider &&
+                (!media || source.id === media.sourceId)
+        )
+    );
+}
+
+/** Index a snapshot's linked sources once for a full projection. */
+export function activeFavoriteMatcher(data: UserData) {
+    const links = new Set<string>();
+    const resolved = new Set<string>();
+    for (const source of data.sources) {
+        if (source.libraryId === undefined) continue;
+        links.add(JSON.stringify([source.libraryId, source.provider]));
+        resolved.add(
+            JSON.stringify([source.libraryId, source.provider, source.id])
+        );
+    }
+    return (entry: SharedFavoriteEntry) =>
+        matchesActive(data, entry, (address, media) =>
+            media
+                ? resolved.has(
+                      JSON.stringify([
+                          address.sourceId,
+                          address.content.provider,
+                          media.sourceId,
+                      ])
+                  )
+                : links.has(
+                      JSON.stringify([
+                          address.sourceId,
+                          address.content.provider,
+                      ])
+                  )
+        );
+}
 /** Async work may only publish under the consent and connection that started it. */
 export function sameFavoriteScope(
     current: UserData,
@@ -31,6 +91,7 @@ export function sameFavoriteScope(
 ) {
     return (
         userDataOwner(current) === userDataOwner(start) &&
+        userDataScope(current) === userDataScope(start) &&
         current.favoritesMode === 'shared' &&
         current.favoritesConsent === start.favoritesConsent &&
         !!current.library &&

@@ -115,7 +115,7 @@ test('connected active-source sync waits for an edit-time catalog save before bo
         );
         const commands = page.locator('app-workspace-command-palette');
         await commands.locator('input[type="search"]').fill('Source details');
-        await commands.getByRole('button', { name: /Source details/ }).click();
+        await commands.getByRole('button', { name: /^Source details/ }).click();
         const dialog = page.locator('mat-dialog-container').last();
         await dialog.locator('input[formcontrolname="title"]').fill(renamed);
         await dialog

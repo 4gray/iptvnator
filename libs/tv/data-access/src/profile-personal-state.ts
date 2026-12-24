@@ -65,7 +65,11 @@ const emptyState = (): ProfilePersonalState => ({
     history: [],
     positions: {},
 });
-const stateKeys = Object.keys(emptyState());
+const stateKeys = [
+    ...Object.keys(emptyState()),
+    'activityReadConsent',
+    'historyReadConsent',
+];
 const recordVersion = 1;
 const invalid = () =>
     new ProfileStateError(
@@ -124,7 +128,14 @@ function checkShared(
         assertActivityToken(context.sourceId);
         assertActivityToken(context.sourceIncarnation);
         if (
-            key !== favoriteContextKey(binding.instanceId, context.sourceId) ||
+            (key !==
+                favoriteContextKey(
+                    binding.instanceId,
+                    context.sourceId,
+                    binding.scope
+                ) &&
+                key !==
+                    favoriteContextKey(binding.instanceId, context.sourceId)) ||
             !['m3u', 'xtream', 'stalker'].includes(context.provider)
         )
             throw invalid();
@@ -158,6 +169,67 @@ function validFavoriteSettings(value: Record<string, unknown>): boolean {
     );
 }
 
+function checkHistoryConsent(
+    state: ProfilePersonalState,
+    binding: ProfileStateBinding
+) {
+    const history = state.historyReadConsent;
+    if (history !== undefined) {
+        if (
+            !objectRecord(history) ||
+            Object.keys(history).some(
+                (key) =>
+                    ![
+                        'url',
+                        'instanceId',
+                        'scope',
+                        'generation',
+                        'mode',
+                        'contexts',
+                    ].includes(key)
+            ) ||
+            JSON.stringify([
+                'profile-personal-state',
+                history.url,
+                history.instanceId,
+                history.scope,
+            ]) !== binding.key
+        )
+            throw invalid();
+        assertActivityToken(history.generation);
+        if (history.mode !== undefined && history.mode !== 'write')
+            throw invalid();
+        if (history.contexts !== undefined) {
+            if (
+                history.mode !== 'write' ||
+                !Array.isArray(history.contexts) ||
+                history.contexts.length > 1000
+            )
+                throw invalid();
+            const seen = new Set<string>();
+            for (const entry of history.contexts) {
+                if (
+                    !objectRecord(entry) ||
+                    Object.keys(entry).some(
+                        (key) =>
+                            ![
+                                'localId',
+                                'sourceId',
+                                'sourceIncarnation',
+                            ].includes(key)
+                    )
+                )
+                    throw invalid();
+                assertActivityToken(entry.localId);
+                assertActivityToken(entry.sourceId);
+                assertActivityToken(entry.sourceIncarnation);
+                if (seen.has(entry.sourceId)) throw invalid();
+                seen.add(entry.sourceId);
+            }
+        }
+    }
+}
+
 function validateState(
     value: unknown,
     binding: ProfileStateBinding
@@ -171,6 +243,62 @@ function validateState(
         throw invalid();
     const state = value as ProfilePersonalState;
     try {
+        const consent = state.activityReadConsent;
+        if (consent !== undefined) {
+            if (
+                !objectRecord(consent) ||
+                Object.keys(consent).some(
+                    (key) =>
+                        ![
+                            'url',
+                            'instanceId',
+                            'scope',
+                            'generation',
+                            'mode',
+                            'contexts',
+                        ].includes(key)
+                ) ||
+                JSON.stringify([
+                    'profile-personal-state',
+                    consent.url,
+                    consent.instanceId,
+                    consent.scope,
+                ]) !== binding.key
+            )
+                throw invalid();
+            assertActivityToken(consent.generation);
+            if (consent.mode !== undefined && consent.mode !== 'write')
+                throw invalid();
+            if (consent.contexts !== undefined) {
+                if (
+                    consent.mode !== 'write' ||
+                    !Array.isArray(consent.contexts) ||
+                    consent.contexts.length > 1000
+                )
+                    throw invalid();
+                const seen = new Set<string>();
+                for (const entry of consent.contexts) {
+                    if (
+                        !objectRecord(entry) ||
+                        Object.keys(entry).some(
+                            (key) =>
+                                ![
+                                    'localId',
+                                    'sourceId',
+                                    'sourceIncarnation',
+                                ].includes(key)
+                        )
+                    )
+                        throw invalid();
+                    assertActivityToken(entry.localId);
+                    assertActivityToken(entry.sourceId);
+                    assertActivityToken(entry.sourceIncarnation);
+                    if (seen.has(entry.sourceId)) throw invalid();
+                    seen.add(entry.sourceId);
+                }
+            }
+        }
+        checkHistoryConsent(state, binding);
         checkShared(state, binding);
     } catch {
         throw invalid();

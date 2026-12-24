@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "Essayez un autre terme de recherche",
         "DETAILS_DIALOG": {
             "TITLE": "Détails de la chaîne",
-            "DESCRIPTION": "Métadonnées en lecture seule extraites du fichier de la liste de lecture.",
-            "SUMMARY": "Résumé",
-            "TVG": "Métadonnées TVG",
             "CATCHUP": "Replay TV",
-            "HTTP": "En-têtes HTTP",
-            "NAME": "Nom",
             "CHANNEL_ID": "ID de la chaîne",
             "STREAM_URL": "URL du flux",
-            "COPY_STREAM_URL": "Copier l’URL du flux",
-            "GROUP": "Groupe",
             "RADIO": "Radio en direct",
-            "CATCHUP_AVAILABLE": "Replay disponible",
-            "WINDOW": "Fenêtre d'archivage",
             "PLAYBACK_SUPPORTED": "Lecture prise en charge",
             "EPG_PARAMS": "Paramètres EPG",
             "TIMESHIFT": "Décalage temporel",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Type de replay",
             "CATCHUP_SOURCE": "Source du replay",
-            "CATCHUP_DAYS": "Jours de replay",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Non fourni",
-            "NOT_AVAILABLE": "Non disponible",
             "DAYS_ONE": "1 jour",
-            "DAYS_OTHER": "{{count}} jours"
+            "DAYS_OTHER": "{{count}} jours",
+            "CATCHUP_NONE": "Non proposé par cette playlist",
+            "NOT_SET": "Non défini dans la playlist :",
+            "COPY_VALUE": "Copier : {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Gérer les groupes"
@@ -2661,7 +2652,10 @@
             "GROUP_GLOBAL": "Actions globales",
             "GROUP_VIEW": "Vue actuelle",
             "GROUP_RECENT": "Récemment utilisées",
-            "GROUP_SETTINGS": "Paramètres"
+            "GROUP_SETTINGS": "Paramètres",
+            "GROUP_SEARCH": "Rechercher du contenu",
+            "SEARCH_THIS_SOURCE": "Rechercher « {{query}} » dans cette source",
+            "SEARCH_ALL_SOURCES": "Rechercher « {{query}} » dans toutes les sources"
         },
         "SHORTCUTS": {
             "TITLE": "Raccourcis clavier",

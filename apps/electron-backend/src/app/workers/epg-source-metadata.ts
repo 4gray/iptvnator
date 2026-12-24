@@ -43,25 +43,33 @@ export function restoreSurvivingChannelMetadata(
                 AND ${retainedProgrammeStart('programme.start')}
           )`
             : '';
-    const survivingValue = (column: string) => `(
-        SELECT ${column} FROM epg_channel_sources AS snapshot
-        WHERE snapshot.channel_id = epg_channels.id
-          AND (snapshot.source_url != @sourceUrl ${refreshedArchive})
-        ORDER BY snapshot.updated_at IS NULL, snapshot.write_order DESC,
-                 snapshot.updated_at DESC, snapshot.source_url LIMIT 1
-    )`;
+    const match = `snapshot.channel_id = epg_channels.id
+          AND (snapshot.source_url != @sourceUrl ${refreshedArchive})`;
+    const rank = `ORDER BY snapshot.updated_at IS NULL, snapshot.write_order DESC,
+                 snapshot.updated_at DESC, snapshot.source_url LIMIT 1`;
+    const legacy = process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1';
+    const value = (column: string) =>
+        legacy
+            ? `(SELECT ${column} FROM epg_channel_sources AS snapshot WHERE ${match} ${rank})`
+            : `snapshot.${column}`;
+    // The single seed row keeps the ID and source fallbacks even when there
+    // is no surviving snapshot. Nullable fields all belong to the same winner.
+    const winner = legacy
+        ? ''
+        : `FROM (SELECT 1) LEFT JOIN epg_channel_sources AS snapshot ON ${match} ${rank}`;
     db.prepare(
         `
         UPDATE epg_channels SET
-            display_name = COALESCE(${survivingValue('display_name')}, id),
-            icon_url = ${survivingValue('icon_url')},
-            url = ${survivingValue('url')},
-            updated_at = ${survivingValue('updated_at')},
-            source_url = COALESCE(${survivingValue('source_url')}, (
-                SELECT source_url FROM epg_programs
-                WHERE channel_id = epg_channels.id AND source_url != @sourceUrl
-                ORDER BY source_url LIMIT 1
-            ), @sourceUrl)
+            (display_name, icon_url, url, updated_at, source_url) = (
+                SELECT COALESCE(${value('display_name')}, epg_channels.id),
+                    ${value('icon_url')}, ${value('url')}, ${value('updated_at')},
+                    COALESCE(${value('source_url')}, (
+                        SELECT source_url FROM epg_programs
+                        WHERE channel_id = epg_channels.id AND source_url != @sourceUrl
+                        ORDER BY source_url LIMIT 1
+                    ), @sourceUrl)
+                ${winner}
+            )
         WHERE source_url = @sourceUrl
             OR id IN (SELECT channel_id FROM epg_channel_sources WHERE source_url = @sourceUrl)
             OR id IN (${programmeChannelIdsSql(db)})

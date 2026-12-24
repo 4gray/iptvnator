@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "Tente um termo de pesquisa diferente",
         "DETAILS_DIALOG": {
             "TITLE": "Detalhes do canal",
-            "DESCRIPTION": "Metadados somente para leitura obtidos do arquivo da lista de reprodução.",
-            "SUMMARY": "Resumo",
-            "TVG": "Metadados TVG",
             "CATCHUP": "Catch-up",
-            "HTTP": "Cabeçalhos HTTP",
-            "NAME": "Nome",
             "CHANNEL_ID": "ID do canal",
             "STREAM_URL": "URL da transmissão",
-            "COPY_STREAM_URL": "Copiar URL da transmissão",
-            "GROUP": "Grupo",
             "RADIO": "Rádio",
-            "CATCHUP_AVAILABLE": "Programas anteriores disponíveis",
-            "WINDOW": "Período disponível para rever programas",
             "PLAYBACK_SUPPORTED": "Reprodução suportada",
             "EPG_PARAMS": "Parâmetros de EPG",
             "TIMESHIFT": "Timeshift",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Tipo de catch-up",
             "CATCHUP_SOURCE": "Fonte de catch-up",
-            "CATCHUP_DAYS": "Dias de catch-up",
             "HTTP_ORIGIN": "Cabeçalho Origin",
             "HTTP_REFERRER": "Cabeçalho Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Não fornecido",
-            "NOT_AVAILABLE": "Não disponível",
             "DAYS_ONE": "1 dia",
-            "DAYS_OTHER": "{{count}} dias"
+            "DAYS_OTHER": "{{count}} dias",
+            "CATCHUP_NONE": "Não oferecido por esta playlist",
+            "NOT_SET": "Não definido na playlist:",
+            "COPY_VALUE": "Copiar: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Gerenciar grupos"
@@ -2661,7 +2652,10 @@
             "GROUP_GLOBAL": "Ações globais",
             "GROUP_VIEW": "Visualização atual",
             "GROUP_RECENT": "Usados recentemente",
-            "GROUP_SETTINGS": "Configurações"
+            "GROUP_SETTINGS": "Configurações",
+            "GROUP_SEARCH": "Buscar conteúdo",
+            "SEARCH_THIS_SOURCE": "Buscar “{{query}}” nesta fonte",
+            "SEARCH_ALL_SOURCES": "Buscar “{{query}}” em todas as fontes"
         },
         "SHORTCUTS": {
             "TITLE": "Atalhos de teclado",

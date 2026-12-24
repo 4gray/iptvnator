@@ -10,7 +10,10 @@ import { createAccessGuard } from './access-guard';
 import { createInstanceRouter } from './instance-router';
 import { createPlaylistsRouter } from './playlists-router';
 import type { ServerStorage } from './server-storage';
-import { StorageRequestError, storageErrorHandler } from './storage-route-errors';
+import {
+    StorageRequestError,
+    storageErrorHandler,
+} from './storage-route-errors';
 import { createUserStateRouter } from './user-state-router';
 import { createSourcesRouter } from './sources-router';
 import { createHistoryRouter } from './history-router';
@@ -21,19 +24,56 @@ import {
     cloudflareDeviceState,
 } from './cloudflare-device-access';
 import { createProfilesRouter } from './profiles-router';
+import { createCatalogueRouter } from './catalogue-router';
+import type { StoredCatalogueFetcher } from './catalogue-fetch';
 import { createTmdbTransferRouter } from '../tmdb-transfer/tmdb-transfer-router';
 
-export const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
+const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
 
-export interface ServerStorageMountOptions {
+interface ServerStorageMountOptions {
     readonly corsMiddleware: RequestHandler;
     readonly storage: ServerStorage | null;
     readonly accessToken: string | null;
     readonly maxDocumentBytes: number;
+    readonly catalogueFetcher?: StoredCatalogueFetcher;
     readonly devicePairingEnabled?: boolean;
     readonly hostedIngress?: HostedIngressState;
     readonly cloudflareAccess?: import('../cloudflare-access').CloudflareAccessCheck;
     readonly hostedMode?: 'lan' | 'https' | 'proxy' | 'cloudflare';
+}
+
+type ServerStorageConfig = Omit<
+    ServerStorageMountOptions,
+    | 'corsMiddleware'
+    | 'storage'
+    | 'accessToken'
+    | 'maxDocumentBytes'
+    | 'catalogueFetcher'
+> &
+    Partial<
+        Pick<
+            ServerStorageMountOptions,
+            'storage' | 'accessToken' | 'maxDocumentBytes'
+        >
+    >;
+
+export function mountConfiguredServerStorage(
+    app: Express,
+    config: ServerStorageConfig,
+    corsMiddleware: RequestHandler,
+    catalogueFetcher: StoredCatalogueFetcher
+) {
+    mountServerStorage(app, {
+        corsMiddleware,
+        storage: config.storage ?? null,
+        accessToken: config.accessToken ?? null,
+        devicePairingEnabled: config.devicePairingEnabled,
+        hostedIngress: config.hostedIngress,
+        cloudflareAccess: config.cloudflareAccess,
+        hostedMode: config.hostedMode,
+        maxDocumentBytes: config.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES,
+        catalogueFetcher: config.storage ? catalogueFetcher : undefined,
+    });
 }
 
 /**
@@ -42,7 +82,7 @@ export interface ServerStorageMountOptions {
  * the CORS headers apply to every route, so a cross-origin 401 stays
  * readable for the PWA in development.
  */
-export function mountServerStorage(
+function mountServerStorage(
     app: Express,
     options: ServerStorageMountOptions
 ): void {
@@ -110,12 +150,14 @@ export function mountServerStorage(
         '/v1',
         createInstanceRouter({
             storage: options.storage,
+            catalogue: !!options.catalogueFetcher,
             accessTokenRequired: !!options.accessToken,
             cloudflareAccess: options.cloudflareAccess,
             cloudflareDeviceRegistration: !!cloudflare && !!pairing,
             browserPairing:
                 !!pairing &&
-                (options.hostedMode === 'lan' || options.hostedMode === 'https'),
+                (options.hostedMode === 'lan' ||
+                    options.hostedMode === 'https'),
             workerOnlyStatus: !!options.hostedMode,
         })
     );
@@ -141,6 +183,11 @@ export function mountServerStorage(
         app.use('/v1', createActivityRouter(options.storage));
         app.use('/v1', createFavoriteRouter(options.storage));
         app.use('/v1', createHistoryRouter(options.storage));
+        if (options.catalogueFetcher)
+            app.use(
+                '/v1',
+                createCatalogueRouter(options.storage, options.catalogueFetcher)
+            );
         app.use(
             '/v1',
             createSourcesRouter(options.storage, options.maxDocumentBytes)

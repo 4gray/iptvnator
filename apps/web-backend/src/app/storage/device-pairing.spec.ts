@@ -4,17 +4,25 @@ import { requestTestServer, serverOrigin } from '../http-server.spec-helpers';
 import { listenHosted } from '../hosted-listener';
 import { closeGracefully } from '../graceful-shutdown';
 import { createWebBackendApp } from '../web-backend-app';
-import { withServer } from '../web-backend-app.spec-helpers';
+import {
+    resolvePublicHost,
+    StubHttpClient,
+    withServer,
+} from '../web-backend-app.spec-helpers';
 import { withTempStorage } from './server-storage.spec-helpers';
 import { DevicePairingStore } from './device-pairing-store';
 
 describe('device pairing', () => {
     it('requires local admin approval, persists revocable device access and consumes claims', () =>
         withTempStorage(async (storage) => {
+            const provider = new StubHttpClient();
+            provider.queueResponse({ movie_data: { stream_id: 1 } });
             const app = createWebBackendApp({
                 storage,
                 accessToken: 'admin-secret',
                 devicePairingEnabled: true,
+                httpClient: provider,
+                resolveHostname: resolvePublicHost,
             });
             await withServer(app, async (base, fetch, server) => {
                 const admin = {
@@ -131,6 +139,32 @@ describe('device pairing', () => {
                 });
                 expect(playlists.status).toBe(200);
                 expect(playlists.headers.get('ratelimit')).toBeNull();
+                const register = (url: string) =>
+                    fetch(`${base}/provider-targets`, {
+                        method: 'POST',
+                        headers: {
+                            ...deviceHeaders,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ url }),
+                    });
+                expect((await register('http://127.0.0.1/')).status).toBe(400);
+                const registered = await register('https://provider.example/');
+                expect(registered.status).toBe(200);
+                const { targetId } = (await registered.json()) as {
+                    targetId: string;
+                };
+                const details = `${base}/xtream?targetId=${targetId}&username=synthetic-user&password=synthetic-password&action=get_vod_info&vod_id=1&userAgent=Synthetic%2F1.0`;
+                expect((await fetch(details)).status).toBe(401);
+                const reply = await fetch(details, { headers: deviceHeaders });
+                expect(reply.status).toBe(200);
+                expect(await reply.json()).toMatchObject({
+                    payload: { movie_data: { stream_id: 1 } },
+                });
+                expect(provider.requests).toHaveLength(1);
+                expect(provider.requests[0].headers).toMatchObject({
+                    'User-Agent': 'Synthetic/1.0',
+                });
                 expect(
                     (
                         await fetch(`${base}/v1/devices`, {
@@ -162,6 +196,13 @@ describe('device pairing', () => {
                         })
                     ).status
                 ).toBe(401);
+                expect(
+                    (await fetch(details, { headers: deviceHeaders })).status
+                ).toBe(401);
+                expect(
+                    (await register('https://provider.example/')).status
+                ).toBe(401);
+                expect(provider.requests).toHaveLength(1);
             });
         }));
 
@@ -374,7 +415,8 @@ describe('device pairing', () => {
                     ...browser,
                     cookie: session.cookie.split(';')[0],
                 };
-                const [cookieName, cookieValue] = authenticated.cookie.split('=');
+                const [cookieName, cookieValue] =
+                    authenticated.cookie.split('=');
                 const tampered = Buffer.from(cookieValue, 'base64url');
                 tampered[tampered.length - 1] ^= 1;
                 expect(
@@ -383,7 +425,10 @@ describe('device pairing', () => {
                             remote,
                             'browser-request',
                             { claimId: claim.claimId },
-                            { ...browser, cookie: `${cookieName}=${tampered.toString('base64url')}` }
+                            {
+                                ...browser,
+                                cookie: `${cookieName}=${tampered.toString('base64url')}`,
+                            }
                         )
                     ).status
                 ).toBe(401);

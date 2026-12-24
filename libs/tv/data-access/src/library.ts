@@ -1,6 +1,18 @@
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import type {
+    HistoryScope,
+    HistoryOperation,
+} from '@iptvnator/shared/interfaces/history-sync';
+import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
+import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
+import type {
+    Playlist,
+    ServerInstanceInfo,
+} from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PROFILE_ID,
+    DEFAULT_PERSONAL_SCOPE,
+    parsePersonalScope,
+    type PersonalScope,
     PROFILE_LIMIT,
     PROFILES_CAPABILITY,
     parseServerProfileList,
@@ -10,19 +22,23 @@ import {
 } from '@iptvnator/shared/interfaces/profiles';
 import type { Source, LibrarySettings } from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
+import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import {
     librarySource,
     sameLibrarySource,
     sourceDocument,
 } from './library-sources';
 
+type LibraryInit = RequestInit & {
+    readEtag?: (v: string | null) => void;
+};
 export class LibraryError extends Error {}
 export class ServerLibrary {
     readonly url: string;
     constructor(
         url: string,
         private token: string,
-        private expectedInstance = ''
+        protected expectedInstance = ''
     ) {
         try {
             this.url = backendUrl(url);
@@ -35,14 +51,16 @@ export class ServerLibrary {
     private async request(
         path: string,
         signal: AbortSignal,
-        init: RequestInit = {},
-        publicRequest = false
+        init: LibraryInit = {},
+        publicRequest = false,
+        namedHistory = false,
+        timeout = 15000
     ) {
         const controller = new AbortController();
         const cancel = () => controller.abort();
         signal.addEventListener('abort', cancel);
         if (signal.aborted) cancel();
-        const timer = setTimeout(cancel, 15000);
+        const timer = setTimeout(cancel, timeout);
         try {
             const response = await fetch(`${this.url}/v1${path}`, {
                 ...init,
@@ -56,7 +74,8 @@ export class ServerLibrary {
                     ...init.headers,
                 },
             });
-            if (!response.ok)
+            if (!response.ok) {
+                if (namedHistory) await preserveRefusal(response);
                 throw new LibraryError(
                     response.status === 401
                         ? 'Server access denied. Check the library access token.'
@@ -64,9 +83,15 @@ export class ServerLibrary {
                           ? 'This source already exists. Refresh the library before trying again.'
                           : 'The server library request failed. Your saved library is unchanged.'
                 );
+            }
+            init.readEtag?.(response.headers.get('etag'));
             return await response.json();
         } catch (error) {
-            if (error instanceof LibraryError) throw error;
+            if (
+                error instanceof LibraryError ||
+                error instanceof HistoryRefusal
+            )
+                throw error;
             throw new LibraryError(
                 'Server library unavailable. Check its address, network and allowed TV origin. Saved sources remain available.'
             );
@@ -79,7 +104,7 @@ export class ServerLibrary {
         return (await this.inspect(signal)).instanceId;
     }
 
-    private async inspect(signal: AbortSignal) {
+    protected async inspect(signal: AbortSignal) {
         // Never send a saved token or write before verifying the public instance identity.
         const info = await this.request(
             '/instance',
@@ -103,14 +128,10 @@ export class ServerLibrary {
                 'The server library has changed. Connect again to confirm the new library.'
             );
         this.expectedInstance = info.instanceId;
-        return info as {
-            instanceId: string;
-            auth: 'none' | 'token';
-            capabilities?: unknown;
-        };
+        return info as ServerInstanceInfo & { instanceId: string };
     }
 
-    private requireProfileRequest(signal: AbortSignal) {
+    protected requireProfileRequest(signal: AbortSignal) {
         if (signal.aborted)
             throw new LibraryError('Profile request cancelled.');
         if (!this.expectedInstance)
@@ -135,20 +156,29 @@ export class ServerLibrary {
         return true;
     }
 
-    private async profileRequest(
+    protected async profileRequest(
         path: string,
         signal: AbortSignal,
-        init: RequestInit = {}
+        init: LibraryInit = {},
+        namedHistory = false,
+        timeout = 15000
     ) {
         this.requireProfileRequest(signal);
-        const result: unknown = await this.request(path, signal, {
-            ...init,
-            credentials: 'omit',
-            headers: {
-                ...init.headers,
-                'x-iptvnator-instance-id': this.expectedInstance,
+        const result: unknown = await this.request(
+            path,
+            signal,
+            {
+                ...init,
+                credentials: 'omit',
+                headers: {
+                    ...init.headers,
+                    'x-iptvnator-instance-id': this.expectedInstance,
+                },
             },
-        });
+            false,
+            namedHistory,
+            timeout
+        );
         this.requireProfileRequest(signal);
         return result;
     }
@@ -220,6 +250,94 @@ export class ServerLibrary {
             throw new LibraryError('Server profiles changed. Choose again.');
         return selected;
     }
+    protected async supports(capability: string, signal: AbortSignal) {
+        this.requireProfileRequest(signal);
+        const info = await this.inspect(signal);
+        this.requireProfileRequest(signal);
+        const capabilities = info.capabilities;
+        return Array.isArray(capabilities) && capabilities.includes(capability);
+    }
+    supportsActivity(signal: AbortSignal) {
+        return this.supports(ACTIVITY_SYNC_CAPABILITY, signal);
+    }
+    supportsHistory(signal: AbortSignal) {
+        return this.supports(HISTORY_SYNC_CAPABILITY, signal);
+    }
+    historyContext(sourceId: string, signal: AbortSignal) {
+        return this.profileRequest(
+            '/favorites/sources/' + encodeURIComponent(sourceId),
+            signal
+        );
+    }
+    historyState(sourceId: string, scope: PersonalScope, signal: AbortSignal) {
+        const verified = parsePersonalScope(scope);
+        const query =
+            verified === DEFAULT_PERSONAL_SCOPE
+                ? ''
+                : '?scope=' + encodeURIComponent(verified);
+        return this.profileRequest(
+            '/history/sources/' + encodeURIComponent(sourceId) + query,
+            signal,
+            {},
+            verified !== DEFAULT_PERSONAL_SCOPE
+        );
+    }
+
+    historyApply(
+        scope: HistoryScope,
+        operation: HistoryOperation,
+        signal: AbortSignal
+    ) {
+        return this.profileRequest(
+            '/history/operations',
+            signal,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ scope, operation }),
+            },
+            scope.personalScope !== undefined &&
+                scope.personalScope !== DEFAULT_PERSONAL_SCOPE
+        );
+    }
+
+    async activitySource(sourceId: string, signal: AbortSignal) {
+        const document = (await this.profileRequest(
+            '/playlists/' + encodeURIComponent(sourceId),
+            signal
+        )) as Playlist;
+        return librarySource(document, this.expectedInstance);
+    }
+
+    activityContext(sourceId: string, signal: AbortSignal) {
+        return this.profileRequest(
+            '/activity/sources/' + encodeURIComponent(sourceId),
+            signal
+        );
+    }
+
+    activityPage(
+        sourceId: string,
+        scope: PersonalScope,
+        signal: AbortSignal,
+        cursor?: string
+    ) {
+        const verified = parsePersonalScope(scope);
+        const query = [
+            ...(verified === DEFAULT_PERSONAL_SCOPE
+                ? []
+                : ['scope=' + encodeURIComponent(verified)]),
+            ...(cursor ? ['cursor=' + encodeURIComponent(cursor)] : []),
+        ].join('&');
+        return this.profileRequest(
+            '/activity/sources/' +
+                encodeURIComponent(sourceId) +
+                '/items' +
+                (query ? '?' + query : ''),
+            signal
+        );
+    }
+
     async read(
         signal: AbortSignal
     ): Promise<{ settings: LibrarySettings; sources: Source[] }> {

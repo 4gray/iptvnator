@@ -147,7 +147,14 @@ export function mergeLibrary(
         }
         available.splice(available.indexOf(existing), 1);
         if (!existing.libraryId) originals[existing.id] = existing;
-        const next = { ...remote, id: existing.id };
+        const next = {
+            ...remote,
+            id: existing.id,
+            searchBrowsing:
+                existing.libraryId && sameAccount
+                    ? existing.searchBrowsing
+                    : undefined,
+        };
         // Preserve this TV's negotiated session only while connection inputs match.
         const config = (s: Source) =>
             JSON.stringify([
@@ -203,9 +210,14 @@ export function disconnectLibrary(data: UserData): UserData {
         favoritesConsent: '',
         sources: data.sources.map((s) => {
             const original = data.library?.originals[s.id];
-            if (original) return original;
+            if (original)
+                return original.searchBrowsing === 'server'
+                    ? { ...original, searchBrowsing: 'tv' }
+                    : original;
             const { libraryId: _link, ...local } = s;
-            return local;
+            return local.searchBrowsing === 'server'
+                ? { ...local, searchBrowsing: 'tv' }
+                : local;
         }),
     };
 }

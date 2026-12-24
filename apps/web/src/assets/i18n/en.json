@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "Try a different search term",
         "DETAILS_DIALOG": {
             "TITLE": "Channel details",
-            "DESCRIPTION": "Read-only metadata parsed from the playlist file.",
-            "SUMMARY": "Summary",
-            "TVG": "TVG metadata",
             "CATCHUP": "Catchup",
-            "HTTP": "HTTP headers",
-            "NAME": "Name",
             "CHANNEL_ID": "Channel ID",
             "STREAM_URL": "Stream URL",
-            "COPY_STREAM_URL": "Copy stream URL",
-            "GROUP": "Group",
             "RADIO": "Radio",
-            "CATCHUP_AVAILABLE": "Catchup available",
-            "WINDOW": "Archive window",
             "PLAYBACK_SUPPORTED": "Playback supported",
             "EPG_PARAMS": "EPG params",
             "TIMESHIFT": "Timeshift",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Catchup type",
             "CATCHUP_SOURCE": "Catchup source",
-            "CATCHUP_DAYS": "Catchup days",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Not provided",
-            "NOT_AVAILABLE": "Not available",
             "DAYS_ONE": "1 day",
-            "DAYS_OTHER": "{{count}} days"
+            "DAYS_OTHER": "{{count}} days",
+            "CATCHUP_NONE": "Not offered by this playlist",
+            "NOT_SET": "Not set in the playlist:",
+            "COPY_VALUE": "Copy {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Manage groups"
@@ -2661,7 +2652,10 @@
             "GROUP_GLOBAL": "Global actions",
             "GROUP_VIEW": "Current view",
             "GROUP_RECENT": "Recently used",
-            "GROUP_SETTINGS": "Settings"
+            "GROUP_SETTINGS": "Settings",
+            "GROUP_SEARCH": "Search content",
+            "SEARCH_THIS_SOURCE": "Search for “{{query}}” in this source",
+            "SEARCH_ALL_SOURCES": "Search for “{{query}}” in all sources"
         },
         "SHORTCUTS": {
             "TITLE": "Keyboard shortcuts",

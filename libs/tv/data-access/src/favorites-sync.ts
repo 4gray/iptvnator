@@ -1,6 +1,7 @@
 import type { ProviderGateway } from './gateway';
 import { validList } from './catalog-cache';
 import { activeFavorite } from './favorites-scope';
+import { userDataScope, retainUserDataScope } from './profile-runtime-owner';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import {
     assertFavoriteState,
@@ -56,7 +57,7 @@ export function queueFavorite(
         throw new FavoritesError('Shared favorite source mismatch.');
     const address: FavoriteAddress = {
         instanceId: data.library.instanceId,
-        scope: 'shared',
+        scope: userDataScope(data),
         sourceId: context.sourceId,
         sourceIncarnation: context.sourceIncarnation,
         content,
@@ -99,10 +100,10 @@ export function queueFavorite(
         importOnly,
     };
     return {
-        data: {
+        data: retainUserDataScope(data, {
             ...data,
             sharedFavorites: { ...data.sharedFavorites, [key]: entry },
-        },
+        }),
         entry,
     };
 }
@@ -151,7 +152,7 @@ export function commitFavoriteResult(
         !entry.importOnly
     ) {
         return {
-            data: {
+            data: retainUserDataScope(data, {
                 ...data,
                 sharedFavorites: {
                     ...data.sharedFavorites,
@@ -160,7 +161,7 @@ export function commitFavoriteResult(
                         record: { ...entry.record, base, conflict: base },
                     },
                 },
-            },
+            }),
             delivered: false,
             rebased: false,
         };
@@ -178,10 +179,10 @@ export function commitFavoriteResult(
         },
     };
     return {
-        data: {
+        data: retainUserDataScope(data, {
             ...data,
             sharedFavorites: { ...data.sharedFavorites, [key]: applied },
-        },
+        }),
         delivered: true,
         rebased: false,
     };
@@ -201,7 +202,7 @@ export function resolveFavoriteConflict(
     )
         return data;
     const base = entry.record.base;
-    const next = {
+    const next = retainUserDataScope(data, {
         ...data,
         sharedFavorites: {
             ...data.sharedFavorites,
@@ -216,7 +217,7 @@ export function resolveFavoriteConflict(
                 },
             },
         },
-    };
+    });
     const source = data.sources.find((s) => s.id === entry.media?.sourceId);
     if (!local || !source || !entry.media) return next;
     return queueFavorite(
@@ -309,7 +310,7 @@ export function mergeFavoriteSource(
         const address = parseFavoriteAddress(entry.address);
         assertFavoriteState(entry.state);
         if (
-            address.scope !== 'shared' ||
+            address.scope !== userDataScope(data) ||
             address.instanceId !== data.library?.instanceId ||
             address.sourceId !== context.sourceId ||
             address.sourceIncarnation !== context.sourceIncarnation ||
@@ -362,7 +363,7 @@ export function mergeFavoriteSource(
             },
         };
     }
-    return { ...data, sharedFavorites };
+    return retainUserDataScope(data, { ...data, sharedFavorites });
 }
 
 /** Server member references, for import deduplication. */

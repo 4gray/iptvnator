@@ -38,38 +38,110 @@ describe('ChannelDetailsDialogComponent', () => {
         timeshift: '5',
     };
 
-    beforeEach(async () => {
+    async function setup(data: Channel): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [
                 ChannelDetailsDialogComponent,
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
             ],
-            providers: [
-                {
-                    provide: MAT_DIALOG_DATA,
-                    useValue: channel,
-                },
-            ],
+            providers: [{ provide: MAT_DIALOG_DATA, useValue: data }],
         }).compileComponents();
 
         fixture = TestBed.createComponent(ChannelDetailsDialogComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
-    });
+    }
 
-    it('derives archive window and playback support from parsed catchup metadata', () => {
+    function text(): string {
+        return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('derives archive window and playback support from parsed catchup metadata', async () => {
+        await setup(channel);
+
         expect(component.archiveDays).toBe(5);
         expect(component.catchupAvailable).toBe(true);
         expect(component.catchupPlaybackSupported).toBe(true);
-        expect(component.heroStats).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    labelKey: 'CHANNELS.DETAILS_DIALOG.WINDOW',
-                    translateParams: { count: 5 },
-                    valueKey: 'CHANNELS.DETAILS_DIALOG.DAYS_OTHER',
-                }),
-            ])
+        expect(component.archiveWindowKey).toBe(
+            'CHANNELS.DETAILS_DIALOG.DAYS_OTHER'
         );
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
+    });
+
+    it('reports playback support when the playlist gives no archive window', async () => {
+        await setup({
+            ...channel,
+            tvg: { ...channel.tvg, rec: '' },
+            catchup: {
+                source: 'https://provider.example.com/catchup.m3u8',
+                type: 'append',
+            },
+            timeshift: '',
+        });
+
+        expect(component.archiveDays).toBe(0);
+        expect(component.catchupPlaybackSupported).toBe(true);
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.DAYS_');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
+    });
+
+    it('lists every field the playlist sets, each once, with a copy button on addresses and ids', async () => {
+        await setup(channel);
+
+        expect(component.rows.map((row) => row.labelKey)).toEqual([
+            'CHANNELS.DETAILS_DIALOG.STREAM_URL',
+            'CHANNELS.DETAILS_DIALOG.CHANNEL_ID',
+            'CHANNELS.DETAILS_DIALOG.TVG_ID',
+            'CHANNELS.DETAILS_DIALOG.TVG_NAME',
+            'CHANNELS.DETAILS_DIALOG.TVG_LOGO',
+            'CHANNELS.DETAILS_DIALOG.TVG_URL',
+            'CHANNELS.DETAILS_DIALOG.EPG_PARAMS',
+            'CHANNELS.DETAILS_DIALOG.TVG_REC',
+            'CHANNELS.DETAILS_DIALOG.TIMESHIFT',
+            'CHANNELS.DETAILS_DIALOG.CATCHUP_TYPE',
+            'CHANNELS.DETAILS_DIALOG.CATCHUP_SOURCE',
+            'CHANNELS.DETAILS_DIALOG.HTTP_ORIGIN',
+            'CHANNELS.DETAILS_DIALOG.HTTP_REFERRER',
+            'CHANNELS.DETAILS_DIALOG.HTTP_USER_AGENT',
+        ]);
+        expect(component.missingLabelKeys).toEqual([]);
+        expect(component.subtitle).toBe('News');
+        expect(
+            fixture.nativeElement.querySelectorAll('.channel-details__copy')
+        ).toHaveLength(component.rows.filter((row) => row.monospace).length);
+        expect(
+            fixture.nativeElement.querySelector('.channel-details__missing')
+        ).toBeNull();
+    });
+
+    it('names the missing guide fields in one line and says that catch-up is not offered', async () => {
+        await setup({
+            id: 'channel-2',
+            name: 'Bare Channel',
+            url: 'https://provider.example.com/bare.m3u8',
+            radio: 'true',
+            group: { title: '' },
+            tvg: { id: '', logo: '', name: '', rec: '', url: '' },
+            http: { origin: '', referrer: '', 'user-agent': '' },
+        } as Channel);
+
+        expect(component.rows.map((row) => row.value)).toEqual([
+            'https://provider.example.com/bare.m3u8',
+            'channel-2',
+        ]);
+        expect(component.missingLabelKeys).toEqual([
+            'CHANNELS.DETAILS_DIALOG.TVG_ID',
+            'CHANNELS.DETAILS_DIALOG.TVG_NAME',
+            'CHANNELS.DETAILS_DIALOG.TVG_LOGO',
+            'CHANNELS.DETAILS_DIALOG.TVG_URL',
+            'CHANNELS.DETAILS_DIALOG.EPG_PARAMS',
+        ]);
+        expect(component.subtitle).toBe('CHANNELS.DETAILS_DIALOG.RADIO');
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.NOT_SET');
+        expect(fixture.nativeElement.querySelector('img')).toBeNull();
     });
 });

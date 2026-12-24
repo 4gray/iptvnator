@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "尝试其他搜索词",
         "DETAILS_DIALOG": {
             "TITLE": "频道详情",
-            "DESCRIPTION": "从播放列表文件中解析的只读元数据。",
-            "SUMMARY": "摘要",
-            "TVG": "TVG 元数据",
             "CATCHUP": "回看",
-            "HTTP": "HTTP 头",
-            "NAME": "名称",
             "CHANNEL_ID": "频道 ID",
             "STREAM_URL": "流 URL",
-            "COPY_STREAM_URL": "复制流 URL",
-            "GROUP": "分组",
             "RADIO": "电台",
-            "CATCHUP_AVAILABLE": "支持回看",
-            "WINDOW": "归档窗口",
             "PLAYBACK_SUPPORTED": "支持播放",
             "EPG_PARAMS": "EPG 参数",
             "TIMESHIFT": "时移",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "回看类型",
             "CATCHUP_SOURCE": "回看源",
-            "CATCHUP_DAYS": "回看天数",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "未提供",
-            "NOT_AVAILABLE": "不可用",
             "DAYS_ONE": "1 天",
-            "DAYS_OTHER": "{{count}} 天"
+            "DAYS_OTHER": "{{count}} 天",
+            "CATCHUP_NONE": "此播放列表未提供",
+            "NOT_SET": "播放列表中未设置：",
+            "COPY_VALUE": "复制 {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "管理分组"
@@ -2661,7 +2652,10 @@
             "GROUP_GLOBAL": "全局操作",
             "GROUP_VIEW": "当前视图",
             "GROUP_RECENT": "最近使用",
-            "GROUP_SETTINGS": "设置"
+            "GROUP_SETTINGS": "设置",
+            "GROUP_SEARCH": "搜索内容",
+            "SEARCH_THIS_SOURCE": "在此来源中搜索“{{query}}”",
+            "SEARCH_ALL_SOURCES": "在所有来源中搜索“{{query}}”"
         },
         "SHORTCUTS": {
             "TITLE": "键盘快捷键",
