@@ -88,7 +88,10 @@ export class CouchModeService {
     private loadTvLayer(): Promise<void> {
         return (this.layerLoad ??= new Promise((resolve, reject) => {
             const script = this.document.createElement('script');
-            script.src = TV_LAYER_SRC;
+            // From where this code was loaded, not from `<base href>`: the
+            // packaged build's `./` follows the route, so a script requested
+            // from Settings would be looked for under the Settings path.
+            script.src = new URL(TV_LAYER_SRC, import.meta.url).href;
             // Keeps the pointer, the scrollbars, the network and the clipboard
             // as they are on a desktop.
             script.setAttribute('data-layout', 'desktop');

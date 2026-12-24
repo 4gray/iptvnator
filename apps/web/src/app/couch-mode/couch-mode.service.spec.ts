@@ -29,7 +29,7 @@ describe('CouchModeService', () => {
     const layers = () =>
         Array.from(
             document.querySelectorAll<HTMLScriptElement>(
-                `script[src="${TV_LAYER_SRC}"]`
+                `script[src$="/${TV_LAYER_SRC}"]`
             )
         );
     const active = () =>
@@ -50,6 +50,24 @@ describe('CouchModeService', () => {
         await settle();
         expect(active()).toBe(true);
         expect(service.isRunning).toBe(true);
+    });
+
+    it('looks for the layer beside the application, not under the route', async () => {
+        // The packaged build's `<base href="./">` follows the route.
+        document.head.insertAdjacentHTML(
+            'beforeend',
+            '<base id="route-base" href="http://route.test/workspace/settings/">'
+        );
+        try {
+            service.start();
+            TestBed.tick();
+
+            expect(layers()[0]?.src).toMatch(/\/tvshell\/tv\.js$/);
+            expect(layers()[0]?.src).not.toContain('route.test');
+            await settle();
+        } finally {
+            document.getElementById('route-base')?.remove();
+        }
     });
 
     it('loads nothing while switched off', async () => {
