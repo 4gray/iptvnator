@@ -103,16 +103,14 @@ export interface PlayerUpNextItem {
     progressPercent: number | null;
 }
 
-/** What a skip button jumps over: the opening titles or a "previously on". */
-export type PlayerSkipSegmentKind = SkipSegmentKind;
-
 /**
  * A stretch of an episode the viewer can jump past, for the "Skip intro"
  * button. The player host supplies it (today from the file's chapters);
  * the controls decide when the button shows and seek to `endSeconds` when it is pressed.
  */
 export interface PlayerSkipSegment {
-    kind: PlayerSkipSegmentKind;
+    /** The opening titles or a "previously on". */
+    kind: SkipSegmentKind;
     startSeconds: number;
     endSeconds: number;
     /**
