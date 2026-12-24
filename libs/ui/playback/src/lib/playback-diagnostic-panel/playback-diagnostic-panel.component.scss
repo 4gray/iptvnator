@@ -64,11 +64,12 @@
 
 .web-player-diagnostic__headline mat-icon {
     width: 1em;
-    height: 1em;
-    /* Sits on the first line of a title that wraps. */
-    margin-top: 0.075em;
+    /* As tall as one line of the title, so the glyph centres on the first
+     * line of a title that wraps. */
+    height: 1lh;
     color: #ffb24c;
     font-size: inherit;
+    line-height: inherit;
 }
 
 .web-player-diagnostic__description {
@@ -79,12 +80,26 @@
     line-height: 1.48;
 }
 
-.web-player-diagnostic__meta {
+.web-player-diagnostic__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
     margin-top: 9px;
     color: rgb(255 255 255 / 48%);
-    font-family: var(--app-font-mono, monospace);
     font-size: var(--app-text-sm);
     line-height: 1.35;
+}
+
+.web-player-diagnostic__fact {
+    display: inline-flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.web-player-diagnostic__meta {
+    color: rgb(255 255 255 / 73%);
+    font-family: var(--app-font-mono, monospace);
     overflow-wrap: anywhere;
 }
 
@@ -461,7 +476,7 @@
         line-height: 1.38;
     }
 
-    .web-player-diagnostic__meta {
+    .web-player-diagnostic__facts {
         margin-top: 6px;
     }
 
@@ -503,7 +518,7 @@
         line-height: 1.38;
     }
 
-    .web-player-diagnostic__meta {
+    .web-player-diagnostic__facts {
         margin-top: 8px;
         font-size: var(--app-text-xs);
     }

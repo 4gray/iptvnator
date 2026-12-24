@@ -18,7 +18,7 @@ import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey as resolveDiagnosticDescriptionKey,
     getDiagnosticDetails,
-    getDiagnosticMeta,
+    getDiagnosticFacts,
     getDiagnosticTitleKey,
 } from '../playback-diagnostic-panel/playback-diagnostic-view.util';
 import {
@@ -231,7 +231,7 @@ describe('WebPlayerViewComponent', () => {
 
         expect(banner.nativeElement.textContent).toContain('HTTP 404');
         expect(mpvButton).toBeNull();
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(getDiagnosticDetails(issue)).toEqual(
             expect.arrayContaining([
                 {
@@ -374,7 +374,7 @@ describe('WebPlayerViewComponent', () => {
         const details = getDiagnosticDetails(issue);
         const renderedDetails = details.map(({ value }) => value).join(' ');
 
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(details).toEqual(
             expect.arrayContaining([
                 {

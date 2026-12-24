@@ -22,9 +22,19 @@
                 {{ getDiagnosticDescriptionKey(issue) | translate }}
             </div>
 
-            @if (getDiagnosticMeta(issue); as meta) {
-                <div class="web-player-diagnostic__meta">
-                    {{ meta }}
+            @let facts = getDiagnosticFacts(issue);
+            @if (facts.length > 0) {
+                <div class="web-player-diagnostic__facts">
+                    @for (fact of facts; track fact.labelKey ?? fact.value) {
+                        <span class="web-player-diagnostic__fact">
+                            @if (fact.labelKey) {
+                                <span>{{ fact.labelKey | translate }}:</span>
+                            }
+                            <span class="web-player-diagnostic__meta">{{
+                                fact.value
+                            }}</span>
+                        </span>
+                    }
                 </div>
             }
 

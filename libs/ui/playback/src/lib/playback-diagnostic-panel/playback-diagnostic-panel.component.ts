@@ -35,7 +35,7 @@ import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey,
     getDiagnosticDetails,
-    getDiagnosticMeta,
+    getDiagnosticFacts,
     getDiagnosticTitleKey,
 } from './playback-diagnostic-view.util';
 import {
@@ -234,7 +234,7 @@ export class PlaybackDiagnosticPanelComponent {
     );
 
     readonly getDiagnosticTitleKey = getDiagnosticTitleKey;
-    readonly getDiagnosticMeta = getDiagnosticMeta;
+    readonly getDiagnosticFacts = getDiagnosticFacts;
     readonly getDiagnosticCodecHint = getDiagnosticCodecHint;
     readonly getDiagnosticDetails = getDiagnosticDetails;
     readonly getRecommendationKey = getRecommendationKey;

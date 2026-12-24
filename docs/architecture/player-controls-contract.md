@@ -150,6 +150,8 @@ the description and the ranked actions. When the policy ranks neither a retry
 nor a player to switch to, the panel adds its own Retry card (`playback-retry`,
 primary unless another source is the primary recommendation), so the screen
 never ends with only the copy utilities. A ranked retry shows no reason caption.
+The one fact under the description (HTTP status, else codecs, else container or
+MIME type) carries its detail label, and only the value is monospace.
 On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.
