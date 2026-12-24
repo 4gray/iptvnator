@@ -104,7 +104,7 @@ describe('WorkspaceShellCommandPaletteService', () => {
         resolveProbe();
         await opening;
 
-        const { searchLabel } = dialog.open.mock.calls[0]?.[1]?.data;
+        const searchLabel = dialog.open.mock.calls[0]?.[1]?.data?.searchLabel;
         expect(searchLabel('global-search', 'news')).toBe(
             'WORKSPACE.COMMAND_PALETTE.SEARCH_ALL_SOURCES:news'
         );
