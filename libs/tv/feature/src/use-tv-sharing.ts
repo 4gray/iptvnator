@@ -2,6 +2,8 @@ import { useFavoritesSync } from './use-favorites-sync';
 import { useServerHistory } from './use-server-history';
 import { useServerActivity } from './use-server-activity';
 import type { useUserData } from './user-data';
+import type { PlayerSaveScope } from '@iptvnator/tv/data-access';
+import type { Media } from '@iptvnator/tv/util';
 import { resumeSeconds } from '@iptvnator/tv/util';
 
 export function useTvSharing(
@@ -15,6 +17,8 @@ export function useTvSharing(
         favoritesSync,
         activitySync,
         historySync,
+        playback: (item: Media, local: PlayerSaveScope) =>
+            activitySync.playback(item, historySync.playback(item, local)),
         data: activitySync.data,
         resume: (id: string) =>
             resumeSeconds(

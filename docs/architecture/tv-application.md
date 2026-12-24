@@ -785,8 +785,8 @@ catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the
 selected scope. Named shared favorites and server viewing progress are optional
-per profile. Recently viewed read-only history is also separately optional;
-outgoing history sync and kids' parental enforcement remain separate work.
+per profile. Recently viewed history also has separate read or share consent;
+kids' parental enforcement remains separate work.
 
 ## Optional server viewing progress
 
@@ -839,7 +839,7 @@ Mark watched and explicit Reset progress use the upstream operations; Mark
 unwatched remains local because the upstream protocol cannot unset watched
 while preserving resume. Conflict choices concern the server copy and do not
 erase the locally saved positions/history. Receiving or writing activity for
-Stalker/M3U and outgoing recently viewed history remain separate work.
+Stalker/M3U viewing progress remains separate work.
 
 ## Optional server recently viewed
 
@@ -852,8 +852,25 @@ without inventing episode resume or becoming local history. Server removals and
 clear revisions hide remote entries; the TV's existing local history is retained
 and newer local viewing takes precedence. A failed/disabled read or profile,
 library or consent change drops the associated remote projection. Read mode never
-uploads recently viewed entries or affects viewing progress; outgoing history and
-explicit removal/clear controls are separate follow-up work.
+uploads recently viewed entries or affects viewing progress.
+
+“Share with server” separately enables newly confirmed playback history, using the
+shared history engine's atomic record/outbox, idempotent operation receipts and
+clear/removal revision barrier. A confirmed playback session queues one touch
+(movie, channel or episode's verified series parent) after its local checkpoint;
+no old TV history is uploaded. The TV physically partitions the history database
+by normalized library URL, instance, personal scope and consent generation. The
+legacy web database name is unchanged. Prior generations cannot replay; their
+storage is retained until an explicit safe cleanup policy exists. Previously
+verified source incarnations are remembered before enqueue for offline retry;
+otherwise viewing history remains local. The server projection uses only the
+acknowledged base, never the shared engine's rejected local archive, so a stale
+touch rejected after a clear cannot resurrect a server entry. Explicit remove
+and per-source clear confirmations affect the selected scope on the server only;
+local history and viewing progress stay intact. Closing the title removal
+confirmation restores card focus and scroll; if removal drops that card, lost
+focus falls back to the current History navigation button. Old view/consent requests are
+fenced, and delivery remains retryable after restart.
 
 ## Optional shared favorites
 
@@ -1388,8 +1405,12 @@ whose source is no longer available remains visible with an unavailable-source
 label and a recovery message, without borrowing another source's provider.
 Explicit local source removal still removes that source's viewing data. A queued
 progress save or retry checks that the source still exists before writing.
-Global history is local TV activity, without cross-device synchronization or
-parallel connections to every provider.
+Global history defaults to local TV activity, without parallel connections to
+every provider. For opted-in server history, a verified named-history HTTP 409
+profile_missing refusal clears only that profile's pending history queues. A
+profiles_disabled refusal, outage, or unknown response retains pending intents
+for retry; only the recognized refusal code, never arbitrary server diagnostics,
+reaches the history sync engine.
 Playback-resolution retries retain the full originating control and scroll,
 including when source activation has reset the visible Home position.
 New Home actions, Cancel and Back also retire an unfinished series-details

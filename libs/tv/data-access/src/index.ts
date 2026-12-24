@@ -104,3 +104,6 @@ export * from './activity-episode-identity';
 
 export * from './server-history';
 export * from './history-projection';
+
+export * from './tv-history-store';
+export * from './tv-history-writer';

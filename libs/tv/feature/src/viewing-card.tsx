@@ -19,6 +19,7 @@ export function ViewingCard({
     actions,
     date,
     historyOnly = false,
+    serverHistory = false,
     focusKey = progress.item.id,
 }: {
     tv: TvModel;
@@ -30,9 +31,11 @@ export function ViewingCard({
     };
     date?: number;
     historyOnly?: boolean;
+    serverHistory?: boolean;
     focusKey?: string;
 }) {
     const [menu, setMenu] = useState(false);
+    const [remove, setRemove] = useState(false);
     const origin = useRef<NavigationOrigin>({ focus: focusKey, scroll: 0 });
     const { item } = progress;
     const source = tv.data.sources.find((s) => s.id === item.sourceId);
@@ -103,6 +106,16 @@ export function ViewingCard({
                                 Details
                             </button>
                         ) : null}
+                        {serverHistory ? (
+                            <button
+                                onClick={() => {
+                                    close();
+                                    setRemove(true);
+                                }}
+                            >
+                                Remove from server history
+                            </button>
+                        ) : null}
                         {!historyOnly &&
                         (item.kind === 'movie' || item.kind === 'episode') ? (
                             <WatchedButton
@@ -125,6 +138,69 @@ export function ViewingCard({
                     </div>
                 </TvDialog>
             ) : null}
+            {remove ? (
+                <RemoveServerHistory
+                    tv={tv}
+                    item={item}
+                    origin={origin.current}
+                    close={() => setRemove(false)}
+                />
+            ) : null}
         </>
+    );
+}
+
+function RemoveServerHistory({
+    tv,
+    item,
+    origin,
+    close,
+}: {
+    tv: TvModel;
+    item: Media;
+    origin: NavigationOrigin;
+    close: () => void;
+}) {
+    const restore = (onlyIfLost = false) => {
+        restoreFocus(origin.focus, 'nav:history', origin.scroll, () => {
+            const history = document.querySelector(
+                '[data-focus="nav:history"][aria-current="page"]'
+            );
+            return (
+                tv.ownsView() &&
+                !!history &&
+                !history.closest('[hidden]') &&
+                !document.querySelector('[data-tv-modal]') &&
+                (!onlyIfLost || document.activeElement === document.body)
+            );
+        });
+    };
+    const cancel = () => {
+        close();
+        restore();
+    };
+    return (
+        <TvDialog title="Remove from server history?" close={cancel}>
+            <p>
+                Remove {mediaTitle(item)} from this profile's server history?
+                This TV's local history and viewing progress remain.
+            </p>
+            <div class="tv-card-options">
+                <button data-dialog-initial onClick={cancel}>
+                    Cancel
+                </button>
+                <button
+                    onClick={async () => {
+                        cancel();
+                        await tv.historySync.command('remove', item);
+                        // A remote-only card can disappear after the server
+                        // refresh. Recover only lost focus, not a new choice.
+                        restore(true);
+                    }}
+                >
+                    Remove from server history
+                </button>
+            </div>
+        </TvDialog>
     );
 }

@@ -30,7 +30,7 @@ function expectedScope(
 }
 
 /** The history incarnation shares favorites' scope, independently of playback activity. */
-export async function readServerHistory(
+export async function readVerifiedServerHistory(
     client: Pick<
         ServerLibrary,
         'supportsHistory' | 'historyContext' | 'activitySource' | 'historyState'
@@ -39,7 +39,7 @@ export async function readServerHistory(
     instanceId: string,
     personalScope: PersonalScope,
     signal: AbortSignal
-): Promise<HistoryState> {
+): Promise<{ scope: HistoryScope; state: HistoryState }> {
     if (
         !source.libraryId ||
         source.provider !== 'xtream' ||
@@ -90,5 +90,11 @@ export async function readServerHistory(
     check();
     if (historyScopeKey(final) !== historyScopeKey(scope))
         throw new Error('History source changed.');
-    return response.state;
+    return { scope, state: response.state };
+}
+
+export async function readServerHistory(
+    ...args: Parameters<typeof readVerifiedServerHistory>
+): Promise<HistoryState> {
+    return (await readVerifiedServerHistory(...args)).state;
 }

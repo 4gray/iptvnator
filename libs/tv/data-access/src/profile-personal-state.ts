@@ -179,7 +179,14 @@ function checkHistoryConsent(
             !objectRecord(history) ||
             Object.keys(history).some(
                 (key) =>
-                    !['url', 'instanceId', 'scope', 'generation'].includes(key)
+                    ![
+                        'url',
+                        'instanceId',
+                        'scope',
+                        'generation',
+                        'mode',
+                        'contexts',
+                    ].includes(key)
             ) ||
             JSON.stringify([
                 'profile-personal-state',
@@ -190,6 +197,36 @@ function checkHistoryConsent(
         )
             throw invalid();
         assertActivityToken(history.generation);
+        if (history.mode !== undefined && history.mode !== 'write')
+            throw invalid();
+        if (history.contexts !== undefined) {
+            if (
+                history.mode !== 'write' ||
+                !Array.isArray(history.contexts) ||
+                history.contexts.length > 1000
+            )
+                throw invalid();
+            const seen = new Set<string>();
+            for (const entry of history.contexts) {
+                if (
+                    !objectRecord(entry) ||
+                    Object.keys(entry).some(
+                        (key) =>
+                            ![
+                                'localId',
+                                'sourceId',
+                                'sourceIncarnation',
+                            ].includes(key)
+                    )
+                )
+                    throw invalid();
+                assertActivityToken(entry.localId);
+                assertActivityToken(entry.sourceId);
+                assertActivityToken(entry.sourceIncarnation);
+                if (seen.has(entry.sourceId)) throw invalid();
+                seen.add(entry.sourceId);
+            }
+        }
     }
 }
 

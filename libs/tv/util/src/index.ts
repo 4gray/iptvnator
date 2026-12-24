@@ -199,7 +199,7 @@ export interface ActivityReadConsent {
 /** Independent consent for reading server recently viewed history. */
 export type HistoryReadConsent = Pick<
     ActivityReadConsent,
-    'url' | 'instanceId' | 'scope' | 'generation'
+    'url' | 'instanceId' | 'scope' | 'generation' | 'mode' | 'contexts'
 >;
 /** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
 export interface SharedFavoriteEntry {
@@ -229,6 +229,7 @@ export interface UserData {
     sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
     activityReadConsent?: ActivityReadConsent;
     historyReadConsent?: HistoryReadConsent;
+    historyDeviceId?: string;
     activityDeviceId?: string;
     history: Progress[];
     positions: Record<string, Progress>;

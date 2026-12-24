@@ -1,3 +1,7 @@
+import type {
+    HistoryScope,
+    HistoryOperation,
+} from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
@@ -15,6 +19,7 @@ import {
 } from '@iptvnator/shared/interfaces/profiles';
 import type { Source, LibrarySettings } from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
+import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
 import {
     librarySource,
     sameLibrarySource,
@@ -41,7 +46,8 @@ export class ServerLibrary {
         path: string,
         signal: AbortSignal,
         init: RequestInit = {},
-        publicRequest = false
+        publicRequest = false,
+        namedHistory = false
     ) {
         const controller = new AbortController();
         const cancel = () => controller.abort();
@@ -61,7 +67,8 @@ export class ServerLibrary {
                     ...init.headers,
                 },
             });
-            if (!response.ok)
+            if (!response.ok) {
+                if (namedHistory) await preserveRefusal(response);
                 throw new LibraryError(
                     response.status === 401
                         ? 'Server access denied. Check the library access token.'
@@ -69,9 +76,14 @@ export class ServerLibrary {
                           ? 'This source already exists. Refresh the library before trying again.'
                           : 'The server library request failed. Your saved library is unchanged.'
                 );
+            }
             return await response.json();
         } catch (error) {
-            if (error instanceof LibraryError) throw error;
+            if (
+                error instanceof LibraryError ||
+                error instanceof HistoryRefusal
+            )
+                throw error;
             throw new LibraryError(
                 'Server library unavailable. Check its address, network and allowed TV origin. Saved sources remain available.'
             );
@@ -143,17 +155,24 @@ export class ServerLibrary {
     private async profileRequest(
         path: string,
         signal: AbortSignal,
-        init: RequestInit = {}
+        init: RequestInit = {},
+        namedHistory = false
     ) {
         this.requireProfileRequest(signal);
-        const result: unknown = await this.request(path, signal, {
-            ...init,
-            credentials: 'omit',
-            headers: {
-                ...init.headers,
-                'x-iptvnator-instance-id': this.expectedInstance,
+        const result: unknown = await this.request(
+            path,
+            signal,
+            {
+                ...init,
+                credentials: 'omit',
+                headers: {
+                    ...init.headers,
+                    'x-iptvnator-instance-id': this.expectedInstance,
+                },
             },
-        });
+            false,
+            namedHistory
+        );
         this.requireProfileRequest(signal);
         return result;
     }
@@ -258,7 +277,27 @@ export class ServerLibrary {
                 : '?scope=' + encodeURIComponent(verified);
         return this.profileRequest(
             '/history/sources/' + encodeURIComponent(sourceId) + query,
-            signal
+            signal,
+            {},
+            verified !== DEFAULT_PERSONAL_SCOPE
+        );
+    }
+
+    historyApply(
+        scope: HistoryScope,
+        operation: HistoryOperation,
+        signal: AbortSignal
+    ) {
+        return this.profileRequest(
+            '/history/operations',
+            signal,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ scope, operation }),
+            },
+            scope.personalScope !== undefined &&
+                scope.personalScope !== DEFAULT_PERSONAL_SCOPE
         );
     }
 
