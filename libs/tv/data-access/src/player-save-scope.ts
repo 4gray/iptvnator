@@ -3,7 +3,7 @@ import type { Progress } from '@iptvnator/tv/util';
 /** A playback session captures its viewing-state destination before starting. */
 export interface PlayerSaveScope {
     owns(): boolean;
-    save(progress: Progress): Promise<void>;
+    save(progress: Progress, afterLocal?: () => Promise<void>): Promise<void>;
 }
 
 export function savePlaybackCheckpoint(

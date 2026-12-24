@@ -233,7 +233,7 @@ export function useTv(
                 resolved,
                 position,
                 revision,
-                user.playback
+                sharing.activitySync.playback(item, user.playback)
             );
             return lane.owns(job);
         } catch {

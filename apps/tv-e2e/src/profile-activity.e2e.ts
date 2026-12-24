@@ -419,3 +419,292 @@ test('late profile read and foreign response cannot populate another profile or 
     );
     await detail(page, 'Watch again');
 });
+
+const outgoing = (page: Page) =>
+    page.getByRole('region', {
+        name: 'Outgoing viewing progress',
+        exact: true,
+    });
+async function share(page: Page, profile: ServerProfile) {
+    await settings(page);
+    await chooseTv(page, 'Viewing progress', 'write');
+    await expect
+        .poll(
+            async () => (await state(page, profile))?.activityReadConsent?.mode
+        )
+        .toBe('write');
+    await expect(
+        activity(page).getByText('Server progress received', { exact: true })
+    ).toBeVisible();
+    await expect(outgoing(page).getByRole('status')).toHaveText(
+        'Viewing progress shared'
+    );
+}
+async function playAndSeek(page: Page, from: string, seconds: number) {
+    await detail(page, from);
+    await page.locator('[data-focus="detail-play"]').click();
+    const video = page.locator('video');
+    await expect
+        .poll(() =>
+            video.evaluate(
+                (v: HTMLVideoElement) => !v.seeking && v.currentTime >= 0.1
+            )
+        )
+        .toBe(true);
+    await page.getByLabel('Playback position').fill(String(seconds));
+    await expect
+        .poll(() =>
+            video.evaluate(
+                (v: HTMLVideoElement, target) =>
+                    !v.seeking && v.currentTime >= target,
+                seconds
+            )
+        )
+        .toBe(true);
+    await backFromPlayback(page);
+}
+test('shared activity writes actual begin/checkpoint and explicit watched/reset only for the selected profile', async ({
+    page,
+    request,
+}, testInfo) => {
+    const commands: Array<{
+        address: { scope: string };
+        operation: {
+            kind: string;
+            sessionId?: string;
+            generation?: number;
+            sequence?: number;
+        };
+    }> = [];
+    page.on('request', (event) => {
+        if (event.url().endsWith('/v1/activity/operations'))
+            commands.push(event.postDataJSON());
+    });
+    await connect(page);
+    await choose(page, robin);
+    await share(page, robin);
+    await outgoing(page).scrollIntoViewIfNeeded();
+    await page.screenshot({
+        path:
+            process.env['TV_PROFILE_ACTIVITY_WRITE_SCREENSHOT'] ||
+            testInfo.outputPath('shared-activity.png'),
+    });
+    await playAndSeek(page, 'Resume from 0:08', 12);
+    await expect
+        .poll(async () =>
+            Number(
+                (await rows(request, robin.scope))[0].state.resume
+                    .positionSeconds
+            )
+        )
+        .toBeGreaterThanOrEqual(12);
+    const begin = commands.find(
+        (command) => command.operation.kind === 'begin'
+    );
+    const checkpoint = commands.find(
+        (command) => command.operation.kind === 'checkpoint'
+    );
+    expect(begin).toBeDefined();
+    expect(checkpoint?.operation.sessionId).toBe(begin?.operation.sessionId);
+    expect(checkpoint?.operation.sequence).toBeGreaterThan(0);
+    expect(
+        commands.every((command) => command.address.scope === robin.scope)
+    ).toBe(true);
+    await detail(page, 'Resume from 0:');
+    await moreAction(page, 'Mark watched');
+    await expect
+        .poll(async () => (await rows(request, robin.scope))[0].state.watched)
+        .toBe(true);
+    await moreAction(page, 'Mark unwatched');
+    expect((await rows(request, robin.scope))[0].state.watched).toBe(true);
+    await moreAction(page, 'Reset progress');
+    await expect
+        .poll(async () => (await rows(request, robin.scope))[0].state.resume)
+        .toBeNull();
+    expect((await rows(request, robin.scope))[0].state.watched).toBe(false);
+    expect((await rows(request, taylor.scope))[0].state.watched).toBe(true);
+    expect(
+        (await rows(request, 'shared'))[0].state.resume.positionSeconds
+    ).toBe(4);
+    expect(
+        commands.every((command) => command.address.scope === robin.scope)
+    ).toBe(true);
+});
+
+test('offline activity checkpoints persist across restart and only the original verified profile retries them', async ({
+    page,
+    request,
+}) => {
+    await connect(page);
+    await choose(page, robin);
+    await share(page, robin);
+    const operations = '**/v1/activity/operations';
+    await page.route(operations, (route) => route.abort());
+    await playAndSeek(page, 'Resume from 0:08', 13);
+    await expect
+        .poll(async () =>
+            Object.values((await state(page, robin))?.positions ?? {}).some(
+                (p) => p.seconds >= 13
+            )
+        )
+        .toBe(true);
+    await settings(page);
+    await expect(outgoing(page).getByRole('status')).toHaveText(
+        'Server unavailable. Saved changes will retry.'
+    );
+    expect(
+        (await rows(request, robin.scope))[0].state.resume.positionSeconds
+    ).toBe(8);
+    const generation = (await state(page, robin))!.activityReadConsent!
+        .generation;
+    const database = await page.evaluate(async () =>
+        (await indexedDB.databases()).map((d) => d.name)
+    );
+    expect(
+        database.some((name) =>
+            name?.includes(JSON.stringify([server, robin.scope, generation]))
+        )
+    ).toBe(true);
+    await page.reload();
+    await expect(
+        page.getByRole('dialog', { name: "Who's watching?" })
+    ).toBeVisible();
+    await page.unroute(operations);
+    await choose(page, taylor);
+    await share(page, taylor);
+    await detail(page, 'Watch again');
+    await moreAction(page, 'Reset progress');
+    await expect
+        .poll(async () => (await rows(request, taylor.scope))[0].state.resume)
+        .toBeNull();
+    expect(
+        (await rows(request, robin.scope))[0].state.resume.positionSeconds
+    ).toBe(8);
+    await choose(page, robin);
+    await settings(page);
+    await expect(outgoing(page).getByRole('status')).toHaveText(
+        'Viewing progress shared'
+    );
+    await expect
+        .poll(async () =>
+            Number(
+                (await rows(request, robin.scope))[0].state.resume
+                    .positionSeconds
+            )
+        )
+        .toBeGreaterThanOrEqual(13);
+    expect(
+        (await rows(request, 'shared'))[0].state.resume.positionSeconds
+    ).toBe(4);
+    expect((await state(page, robin))?.activityReadConsent?.generation).toBe(
+        generation
+    );
+});
+
+test('changing sharing consent does not replay the earlier consent outbox or upload the local archive', async ({
+    page,
+    request,
+}) => {
+    await connect(page);
+    await choose(page, robin);
+    await share(page, robin);
+    const operations = '**/v1/activity/operations';
+    await page.route(operations, (route) => route.abort());
+    await playAndSeek(page, 'Resume from 0:08', 14);
+    await settings(page);
+    await expect(outgoing(page).getByRole('status')).toHaveText(
+        'Server unavailable. Saved changes will retry.'
+    );
+    const old = (await state(page, robin))!.activityReadConsent!.generation;
+    await chooseTv(page, 'Viewing progress', 'server');
+    await expect
+        .poll(async () => (await state(page, robin))?.activityReadConsent?.mode)
+        .toBeUndefined();
+    await page.unroute(operations);
+    await share(page, robin);
+    expect(
+        (await state(page, robin))?.activityReadConsent?.generation
+    ).not.toBe(old);
+    expect(
+        (await rows(request, robin.scope))[0].state.resume.positionSeconds
+    ).toBe(8);
+    expect(
+        Object.values((await state(page, robin))?.positions ?? {}).some(
+            (p) => p.seconds >= 14
+        )
+    ).toBe(true);
+});
+
+test('a server-committed begin reply held during profile switch cannot publish into the next scope', async ({
+    page,
+    request,
+}) => {
+    await connect(page);
+    await choose(page, robin);
+    await share(page, robin);
+    const operations = '**/v1/activity/operations';
+    let release!: () => void;
+    let capture!: () => void;
+    let held = false;
+    const wait = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+        capture = resolve;
+    });
+    const seen: string[] = [];
+    await page.route(operations, async (route) => {
+        const command = route.request().postDataJSON();
+        seen.push(command.address.scope);
+        if (
+            !held &&
+            command.address.scope === robin.scope &&
+            command.operation.kind === 'begin'
+        ) {
+            held = true;
+            const response = await route.fetch();
+            expect(response.ok()).toBeTruthy();
+            capture();
+            await wait;
+            await route.fulfill({ response }).catch(() => undefined);
+        } else await route.fallback();
+    });
+    await playAndSeek(page, 'Resume from 0:08', 15);
+    await started;
+    try {
+        await choose(page, taylor);
+        const count = seen.length;
+        await share(page, taylor);
+        await detail(page, 'Watch again');
+        await moreAction(page, 'Reset progress');
+        await expect
+            .poll(
+                async () => (await rows(request, taylor.scope))[0].state.resume
+            )
+            .toBeNull();
+        expect(seen.slice(count).every((scope) => scope === taylor.scope)).toBe(
+            true
+        );
+        expect(
+            (await rows(request, robin.scope))[0].state.resume.positionSeconds
+        ).toBe(8);
+    } finally {
+        release();
+    }
+    await page.unroute(operations);
+    await choose(page, robin);
+    await settings(page);
+    await expect
+        .poll(
+            async () =>
+                Number(
+                    (await rows(request, robin.scope))[0].state.resume
+                        .positionSeconds
+                ),
+            { timeout: 20000 }
+        )
+        .toBeGreaterThanOrEqual(15);
+    expect(
+        (await rows(request, 'shared'))[0].state.resume.positionSeconds
+    ).toBe(4);
+});

@@ -92,7 +92,12 @@ export * from './favorites-import';
 
 export { hydrateStalkerFavorite } from './favorites-stalker';
 export { ProfileRuntime, ProfileCheckpointError } from './profile-runtime';
+export type { PlayerSaveScope } from './player-save-scope';
 
 export * from './server-activity';
 export * from './activity-projection';
+
+export * from './tv-activity-writer';
+export * from './tv-activity-position';
+export * from './tv-activity-store';
 export * from './activity-episode-identity';

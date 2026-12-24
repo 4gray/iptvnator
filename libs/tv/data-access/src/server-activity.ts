@@ -12,11 +12,11 @@ import { sameLibrarySource } from './library-sources';
 import type { ServerLibrary } from './library';
 
 export type ActivityEntry = ActivityListResponse['entries'][number];
-const MAX_ACTIVITY_ENTRIES = 10000;
-const ACTIVITY_PAGE_SIZE = 100;
+export const MAX_ACTIVITY_ENTRIES = 10000;
+export const ACTIVITY_PAGE_SIZE = 100;
 // Permit half-full server pages and one empty terminal page, but bound requests
 // independently of entry count.
-const MAX_ACTIVITY_PAGES =
+export const MAX_ACTIVITY_PAGES =
     2 * Math.ceil(MAX_ACTIVITY_ENTRIES / ACTIVITY_PAGE_SIZE) + 1;
 const integer = (value: unknown): value is number =>
     Number.isSafeInteger(value) && Number(value) >= 0;
@@ -38,7 +38,7 @@ function validMetadata(meta: ActivityState['positionMetadata']) {
             (meta.playedAt === undefined || timestamp(meta.playedAt)))
     );
 }
-function validateState(state: ActivityState) {
+export function validateActivityState(state: ActivityState) {
     if (
         !state ||
         !integer(state.revision) ||
@@ -69,7 +69,10 @@ function validateState(state: ActivityState) {
         assertActivityToken(state.owner.sessionId);
     }
 }
-function verifyContext(value: unknown, source: Source): ActivitySourceContext {
+export function verifyActivityContext(
+    value: unknown,
+    source: Source
+): ActivitySourceContext {
     const context = value as ActivitySourceContext;
     if (
         !context ||
@@ -80,7 +83,7 @@ function verifyContext(value: unknown, source: Source): ActivitySourceContext {
     assertActivityToken(context.sourceIncarnation);
     return context;
 }
-function verifyEntry(
+export function verifyActivityEntry(
     entry: ActivityEntry,
     scope: PersonalScope,
     instanceId: string,
@@ -95,7 +98,7 @@ function verifyEntry(
         address.content.provider !== context.provider
     )
         throw new Error('Activity scope mismatch.');
-    validateState(entry.state);
+    validateActivityState(entry.state);
     return { address, state: entry.state };
 }
 
@@ -137,7 +140,7 @@ export async function readServerActivity(
     const check = () => {
         if (signal.aborted) throw new Error('Activity read cancelled.');
     };
-    const context = verifyContext(
+    const context = verifyActivityContext(
         await client.activityContext(source.libraryId, signal),
         source
     );
@@ -171,7 +174,7 @@ export async function readServerActivity(
         )
             throw new Error('Invalid activity list.');
         for (const raw of page.entries) {
-            const entry = verifyEntry(raw, scope, instanceId, context);
+            const entry = verifyActivityEntry(raw, scope, instanceId, context);
             const key = activityAddressKey(entry.address);
             if (addresses.has(key))
                 throw new Error('Duplicate activity address.');
@@ -182,7 +185,7 @@ export async function readServerActivity(
         validateActivityCursor(cursor, page.entries.length, cursors);
     } while (cursor);
     // A replacement between account verification and the last page is not a valid snapshot.
-    const final = verifyContext(
+    const final = verifyActivityContext(
         await client.activityContext(source.libraryId, signal),
         source
     );

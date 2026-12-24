@@ -44,15 +44,24 @@ export class ProfileRuntime {
             this.repository.update(change, owner);
         const playback: PlayerSaveScope = {
             owns,
-            save: (progress: Progress) => {
-                const save = () =>
-                    update((data) =>
-                        data.sources.some(
-                            (source) => source.id === progress.item.sourceId
+            save: (progress: Progress, afterLocal) => {
+                const save = async () => {
+                    let accepted = false;
+                    await update((data) => {
+                        if (
+                            !data.sources.some(
+                                (source) => source.id === progress.item.sourceId
+                            )
                         )
-                            ? recordProgress(data, progress)
-                            : data
-                    );
+                            return data;
+                        const next = recordProgress(data, progress);
+                        accepted = next !== data;
+                        return next;
+                    });
+                    // The actual local revision must commit before the same
+                    // checkpoint enters its view-owned durable outbox.
+                    if (accepted && owns()) await afterLocal?.();
+                };
                 if (!owns()) return save();
                 const previous = this.checkpoints.get(progress.item.id);
                 // A delayed manual retry of an older position must not erase a
