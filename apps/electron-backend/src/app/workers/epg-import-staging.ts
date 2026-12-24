@@ -325,8 +325,21 @@ export class EpgImportStaging {
         });
         // Wait for the writer lock before touching the main schema. A
         // deferred WAL snapshot can become stale before the first write.
-        publish.immediate();
-        this.committed = true;
+        // Keep the larger working set local to writes on the dedicated guide.
+        // Negative cache_size values are in KiB. Respect custom page budgets.
+        const boost =
+            total >= 100_000 &&
+            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1' &&
+            process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] !== '1' &&
+            epgCacheReady(this.db) &&
+            this.db.pragma('main.cache_size', { simple: true }) === -8192;
+        if (boost) this.db.pragma('main.cache_size = -32768');
+        try {
+            publish.immediate();
+            this.committed = true;
+        } finally {
+            if (boost) this.db.pragma('main.cache_size = -8192');
+        }
         // Closing the owning connection discards all temporary rows, including
         // after a parse error, failed commit or worker termination.
     }

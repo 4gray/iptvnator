@@ -14,6 +14,7 @@ describe('EPG publication on a populated guide', () => {
         jest.replaceProperty(process, 'env', {
             ...process.env,
             IPTVNATOR_DISABLE_EPG_FAST_IMPORT: '0',
+            IPTVNATOR_DISABLE_EPG_WAL_TUNING: '0',
         });
         db = new Database(':memory:');
         registerEpgTimestampFunction(db);
@@ -55,6 +56,47 @@ describe('EPG publication on a populated guide', () => {
             .pluck()
             .all();
     }
+
+    it.each([true, false])(
+        'scopes the larger page cache to publication even on rollback (commit %s)',
+        (commit) => {
+            db.pragma('main.cache_size = -8192');
+            const size = () => db.pragma('main.cache_size', { simple: true });
+            const run = () =>
+                publish(100_000, () => {
+                    expect(size()).toBe(-32768);
+                    expect(db.pragma('temp.cache_size', { simple: true })).toBe(
+                        -2048
+                    );
+                    return commit;
+                });
+            if (commit) run();
+            else expect(run).toThrow(EpgImportCancelledError);
+            expect(size()).toBe(-8192);
+            expect(db.inTransaction).toBe(false);
+        }
+    );
+
+    it.each([
+        ['small XML', 4, -8192],
+        ['below the threshold', 99_999, -8192],
+        ['custom cache', 100_000, -64000],
+        ['legacy catalogue', 100_000, -8192],
+        ['disabled fast import', 100_000, -8192],
+        ['disabled WAL tuning', 100_000, -8192],
+    ] as const)('preserves the page budget for %s', (scenario, total, size) => {
+        if (scenario === 'legacy catalogue')
+            db.exec('DROP TABLE epg_cache_version');
+        if (scenario === 'disabled fast import')
+            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] = '1';
+        if (scenario === 'disabled WAL tuning')
+            process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] = '1';
+        db.pragma(`main.cache_size = ${size}`);
+        publish(total, () => {
+            expect(db.pragma('main.cache_size', { simple: true })).toBe(size);
+            return true;
+        });
+    });
 
     const channelIndex = 'idx_epg_programs_channel';
     const sourceIndex = 'idx_epg_programs_source';
