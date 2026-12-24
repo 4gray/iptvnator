@@ -75,20 +75,11 @@ function troubleResult(
     const trouble = TROUBLE.find(([status]) =>
         input.types.some((state) => state.status === status)
     );
-    const copyFrom = input.types
-        .map((state) => state.completedAt)
-        .filter((time): time is string => !!time)
-        .sort()[0];
-    return trouble && copyFrom
+    return trouble
         ? {
               tone: 'trouble',
               text: input.translate(trouble[1]),
-              detail: input.translate(
-                  'WORKSPACE.SHELL.CATALOG_SYNC_COPY_KEPT',
-                  {
-                      time: input.formatTime(copyFrom),
-                  }
-              ),
+              detail: input.translate('WORKSPACE.SHELL.CATALOG_SYNC_COPY_KEPT'),
           }
         : null;
 }
@@ -131,6 +122,13 @@ export function withStalkerCatalogCheck(
                   })
                 : '',
             result: trouble,
+            // What the copy holds, not how far the failed pass came.
+            rows: view.rows.map((row) => {
+                const state = types.find((type) => type.type === row.id);
+                return state
+                    ? { ...row, detail: input.formatNumber(state.stored) }
+                    : row;
+            }),
             actionLabel: translate('WORKSPACE.SHELL.CATALOG_SYNC_CHECK_NOW'),
             attention: !!last && last.scheduled && !last.seen,
             schedule,

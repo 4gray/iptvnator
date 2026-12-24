@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "Локальну копію збережено",
             "CATALOG_SYNC_CHECKING": "Перевірка нових назв…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "Остання перевірка не вдалася: {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "Копія від {{time}} і далі використовується.",
+            "CATALOG_SYNC_COPY_KEPT": "Збережена копія і далі використовується.",
             "CATALOG_SYNC_NEW_TITLES": "Нових назв: {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "Нічого нового",
             "CATALOG_SYNC_CHECK_NOW": "Перевірити зараз",

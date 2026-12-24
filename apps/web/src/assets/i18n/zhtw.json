@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "本機副本已儲存",
             "CATALOG_SYNC_CHECKING": "正在檢查新內容…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "上次檢查失敗：{{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "{{time}} 的副本仍在使用。",
+            "CATALOG_SYNC_COPY_KEPT": "已儲存的副本仍在使用。",
             "CATALOG_SYNC_NEW_TITLES": "新內容：{{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "沒有新內容",
             "CATALOG_SYNC_CHECK_NOW": "立即檢查",

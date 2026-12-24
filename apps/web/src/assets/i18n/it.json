@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "Copia locale salvata",
             "CATALOG_SYNC_CHECKING": "Ricerca di nuovi titoli…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "Ultimo controllo non riuscito: {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "La copia del {{time}} è ancora in uso.",
+            "CATALOG_SYNC_COPY_KEPT": "La copia salvata è ancora in uso.",
             "CATALOG_SYNC_NEW_TITLES": "Nuovi titoli: {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "Niente di nuovo",
             "CATALOG_SYNC_CHECK_NOW": "Controlla ora",

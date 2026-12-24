@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "Το τοπικό αντίγραφο αποθηκεύτηκε",
             "CATALOG_SYNC_CHECKING": "Έλεγχος για νέους τίτλους…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "Ο τελευταίος έλεγχος απέτυχε: {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "Το αντίγραφο από {{time}} εξακολουθεί να χρησιμοποιείται.",
+            "CATALOG_SYNC_COPY_KEPT": "Το αποθηκευμένο αντίγραφο εξακολουθεί να χρησιμοποιείται.",
             "CATALOG_SYNC_NEW_TITLES": "Νέοι τίτλοι: {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "Τίποτα νέο",
             "CATALOG_SYNC_CHECK_NOW": "Έλεγχος τώρα",

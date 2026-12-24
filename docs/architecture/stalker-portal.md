@@ -1773,7 +1773,8 @@ library features over a whole catalog instead of one server page.
   not at every look. The panel (`withStalkerCatalogCheck`) shows the interval
   select, "Check now", and one result line: new titles with a per-row
   "+N" and a "Show new" link to the section (newest first), "Nothing new",
-  or the failure together with the date of the copy that is still in use.
+  or the failure together with the word that the saved copy is still in use
+  (rows keep the stored totals).
   The button shows a check mark for unseen new titles and a dot for an
   unseen failed scheduled check; a background check that found nothing
   leaves no mark.

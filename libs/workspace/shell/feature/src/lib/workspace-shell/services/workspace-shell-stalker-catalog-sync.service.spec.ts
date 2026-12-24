@@ -404,7 +404,8 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 run: 2,
                 nextPage: 1,
                 total: 100,
-                loaded: 100,
+                // A pass that failed at once has loaded nothing itself.
+                loaded: type === 'vod' && status === 'failed' ? 0 : 100,
                 stored: 100,
                 completedAt: '2026-01-02T10:00:00.000Z',
             })),

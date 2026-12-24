@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "تسجلات النسخة المحلية",
             "CATALOG_SYNC_CHECKING": "كنقلبو على عناوين جداد…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "آخر فحص ما نجحش: {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "النسخة ديال {{time}} مازال خدامة.",
+            "CATALOG_SYNC_COPY_KEPT": "النسخة المحفوظة مازال خدامة.",
             "CATALOG_SYNC_NEW_TITLES": "عناوين جداد: {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "والو جديد",
             "CATALOG_SYNC_CHECK_NOW": "فحص دابا",

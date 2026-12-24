@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "ローカルコピーを保存しました",
             "CATALOG_SYNC_CHECKING": "新しいタイトルを確認中…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "前回の確認に失敗しました: {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "{{time}} のコピーを引き続き使用しています。",
+            "CATALOG_SYNC_COPY_KEPT": "保存済みのコピーを引き続き使用しています。",
             "CATALOG_SYNC_NEW_TITLES": "新しいタイトル: {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "新着はありません",
             "CATALOG_SYNC_CHECK_NOW": "今すぐ確認",

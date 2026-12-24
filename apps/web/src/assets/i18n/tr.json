@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "Yerel kopya kaydedildi",
             "CATALOG_SYNC_CHECKING": "Yeni içerikler denetleniyor…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "Son denetim başarısız oldu: {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "{{time}} tarihli kopya kullanılmaya devam ediyor.",
+            "CATALOG_SYNC_COPY_KEPT": "Kayıtlı kopya kullanılmaya devam ediyor.",
             "CATALOG_SYNC_NEW_TITLES": "Yeni içerik: {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "Yeni bir şey yok",
             "CATALOG_SYNC_CHECK_NOW": "Şimdi denetle",

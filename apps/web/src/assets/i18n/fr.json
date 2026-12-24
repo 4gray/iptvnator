@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "Copie locale enregistrée",
             "CATALOG_SYNC_CHECKING": "Recherche de nouveaux titres…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "Dernière vérification échouée : {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "La copie du {{time}} reste utilisée.",
+            "CATALOG_SYNC_COPY_KEPT": "La copie enregistrée reste utilisée.",
             "CATALOG_SYNC_NEW_TITLES": "Nouveaux titres : {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "Rien de nouveau",
             "CATALOG_SYNC_CHECK_NOW": "Vérifier maintenant",

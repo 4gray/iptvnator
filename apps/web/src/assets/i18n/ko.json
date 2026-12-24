@@ -2553,7 +2553,7 @@
             "CATALOG_SYNC_LOCAL_SAVED": "로컬 사본이 저장되었습니다",
             "CATALOG_SYNC_CHECKING": "새 타이틀 확인 중…",
             "CATALOG_SYNC_CHECK_FAILED_AT": "마지막 확인 실패: {{time}}",
-            "CATALOG_SYNC_COPY_KEPT": "{{time}}의 사본을 계속 사용합니다.",
+            "CATALOG_SYNC_COPY_KEPT": "저장된 사본을 계속 사용합니다.",
             "CATALOG_SYNC_NEW_TITLES": "새 타이틀: {{count}}",
             "CATALOG_SYNC_NOTHING_NEW": "새 항목 없음",
             "CATALOG_SYNC_CHECK_NOW": "지금 확인",
