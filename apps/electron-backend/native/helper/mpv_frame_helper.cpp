@@ -861,6 +861,9 @@ void handleCommand(const Command& command) {
     } else if (command.name == "sub-scale") {
         double scale = std::clamp(command.getDouble("value", 1), 0.25, 4.0);
         mpv_set_property(g_state.mpv, "sub-scale", MPV_FORMAT_DOUBLE, &scale);
+    } else if (command.name == "sub-pos") {
+        double position = std::clamp(command.getDouble("value", 100), 10.0, 100.0);
+        mpv_set_property(g_state.mpv, "sub-pos", MPV_FORMAT_DOUBLE, &position);
     } else if (command.name == "sub-color") {
         /* Affects text subtitles rendered by mpv's OSD path; ASS files keep
          * their own embedded styling. */

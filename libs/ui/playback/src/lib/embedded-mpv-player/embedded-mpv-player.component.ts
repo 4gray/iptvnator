@@ -53,6 +53,7 @@ import {
     EmbeddedMpvOverflowAction,
 } from './embedded-mpv-dock-layout';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
+import { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-actions';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
@@ -339,8 +340,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly subtitleTracks = computed(
         () => this.session()?.subtitleTracks ?? []
     );
-    readonly hasSubtitleTracks = computed(
-        () => this.subtitleTracks().length > 0
+    /** A track to pick, or an engine that can load a subtitle file. */
+    readonly canChooseSubtitles = computed(
+        () =>
+            this.capabilities().subtitles &&
+            (this.subtitleTracks().length > 0 ||
+                this.capabilities().externalSubtitles === true)
     );
     readonly selectedSubtitleTrackId = computed(
         () => this.session()?.selectedSubtitleTrackId ?? null
@@ -402,8 +407,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         const caps = this.capabilities();
         const available: EmbeddedMpvOverflowAction[] = [];
         if (this.hasAudioTracks()) available.push('audio');
-        if (caps.subtitles && this.hasSubtitleTracks())
-            available.push('subtitle');
+        if (this.canChooseSubtitles()) available.push('subtitle');
         if (caps.playbackSpeed) available.push('speed');
         if (this.videoFitCommand()) available.push('fit');
         if (caps.pictureAdjust) available.push('picture');
@@ -709,17 +713,22 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     }
 
     private createDockPanels(): EmbeddedMpvDockPanelState {
+        const translateLabel = (key: string): string => {
+            this.translationsTick();
+            return this.translate.instant(key);
+        };
         return new EmbeddedMpvDockPanelState({
             menus: this.menus,
             audioTracks: this.audioTracks,
             subtitleTracks: this.subtitleTracks,
             selectedSubtitleTrackId: this.selectedSubtitleTrackId,
+            subtitleActions: new EmbeddedMpvDockSubtitleActions({
+                controls: this.sharedControls,
+                translateLabel,
+            }),
             playbackSpeed: this.playbackSpeed,
             aspectOverride: this.aspectOverride,
-            translateLabel: (key) => {
-                this.translationsTick();
-                return this.translate.instant(key);
-            },
+            translateLabel,
             audioTrackLabel: (track, index) => this.trackLabel(track, index),
             subtitleTrackLabel: (track, index) =>
                 this.subtitleLabel(track, index),

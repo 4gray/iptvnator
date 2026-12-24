@@ -401,16 +401,19 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         adapter.setSubtitleStyle(sessionId, {
             sizePercent: 150,
             color: '#ffe94f',
+            raisePercent: 20,
         });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1.5\n',
+            'sub-pos\tvalue=80\n',
             'sub-color\tvalue=#ffe94f\n',
         ]);
 
-        // A null color resets mpv's default so a previous pick cannot linger.
+        // Defaults are sent too, so a previous pick cannot linger.
         adapter.setSubtitleStyle(sessionId, { sizePercent: 100, color: null });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1\n',
+            'sub-pos\tvalue=100\n',
             'sub-color\tvalue=#FFFFFF\n',
         ]);
     });

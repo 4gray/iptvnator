@@ -14,6 +14,7 @@ export const DEFAULT_PLAYER_CAPABILITIES: PlayerControlsCapabilities = {
     externalSubtitles: false,
     subtitleDelay: false,
     subtitleStyle: false,
+    subtitlePosition: false,
     qualityLevels: false,
     playbackSpeed: false,
     aspectRatio: false,
