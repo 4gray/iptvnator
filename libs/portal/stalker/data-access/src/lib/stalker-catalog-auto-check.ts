@@ -14,6 +14,8 @@ export async function runDueStalkerCatalogChecks(
     sync: Pick<StalkerCatalogSyncService, 'open' | 'snapshot' | 'start'>,
     checks: Pick<StalkerCatalogChecksService, 'record' | 'expectScheduled'>,
     playlists: readonly PlaylistMeta[],
+    /** Asked after every read: the lab may be switched off meanwhile. */
+    isEnabled: () => boolean = () => true,
     now: number = Date.now()
 ): Promise<void> {
     for (const playlist of playlists) {
@@ -28,7 +30,10 @@ export async function runDueStalkerCatalogChecks(
             (sync.snapshot(playlist._id)?.types ?? []).every(
                 (state) => !!state.completedAt
             );
-        await sync.open(playlist, finishedOnce);
+        await sync.open(playlist, () => isEnabled() && finishedOnce());
+        if (!isEnabled()) {
+            return;
+        }
         const types = sync.snapshot(playlist._id)?.types ?? [];
         if (isStalkerCatalogCheckDue(record, types, now)) {
             checks.expectScheduled(playlist._id);

@@ -374,7 +374,8 @@ export class WorkspaceShellStalkerCatalogSyncService {
                 checks,
                 this.routeState
                     .playlists()
-                    .filter((playlist) => !!playlist.macAddress)
+                    .filter((playlist) => !!playlist.macAddress),
+                () => this.isEnabled()
             );
         }
     }

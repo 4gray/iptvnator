@@ -27,6 +27,11 @@ export interface StalkerCatalogCheckResult {
 export interface StalkerCatalogCheckRecord {
     intervalDays: StalkerCatalogCheckInterval;
     last?: StalkerCatalogCheckResult;
+    /**
+     * What a check that has not ended has found so far. Stored, so that a
+     * check the app's exit interrupted still reports all of it.
+     */
+    pending?: Pick<StalkerCatalogCheckResult, 'added' | 'scheduled'>;
 }
 
 export const STALKER_CATALOG_CHECKS_STORAGE_KEY =
@@ -123,12 +128,17 @@ export class StalkerCatalogChecksService {
         this.scheduledNext.add(playlistId);
     }
 
-    /** A refresh of a finished copy starts. */
-    begin(playlistId: string): void {
-        this.pending.set(playlistId, {
+    /**
+     * A pass over a finished copy starts, or, with `isResumed`, goes on
+     * after the app was closed in the middle of it.
+     */
+    begin(playlistId: string, isResumed = false): void {
+        const pending = (isResumed && this.record(playlistId).pending) || {
             added: {},
             scheduled: this.scheduledNext.delete(playlistId),
-        });
+        };
+        this.pending.set(playlistId, pending);
+        this.write(playlistId, { ...this.record(playlistId), pending });
         this.checking.update((ids) => [...new Set([...ids, playlistId])]);
     }
 
@@ -136,7 +146,15 @@ export class StalkerCatalogChecksService {
     found(playlistId: string, type: StalkerCatalogType, count: number): void {
         const pending = this.pending.get(playlistId);
         if (pending && count > 0) {
-            pending.added[type] = (pending.added[type] ?? 0) + count;
+            const added = {
+                ...pending.added,
+                [type]: (pending.added[type] ?? 0) + count,
+            };
+            this.pending.set(playlistId, { ...pending, added });
+            this.write(playlistId, {
+                ...this.record(playlistId),
+                pending: { ...pending, added },
+            });
         }
     }
 
@@ -194,6 +212,10 @@ export class StalkerCatalogChecksService {
     private close(playlistId: string): void {
         this.pending.delete(playlistId);
         this.scheduledNext.delete(playlistId);
+        const { pending, ...record } = this.record(playlistId);
+        if (pending) {
+            this.write(playlistId, record);
+        }
         if (this.checking().includes(playlistId)) {
             this.checking.update((ids) =>
                 ids.filter((id) => id !== playlistId)

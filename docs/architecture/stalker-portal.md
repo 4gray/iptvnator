@@ -1761,7 +1761,9 @@ library features over a whole catalog instead of one server page.
   (manually, 1, 3 or 7 days; manually by default) and that last outcome live
   in `localStorage` under `iptvnator.stalkerCatalogChecks`, keyed by playlist
   id, and go away with the copy; no table changed. A check stopped by hand
-  reports nothing. The schedule only runs while the app is open:
+  reports nothing. What a running check has found is stored with the
+  record (`pending`), so a check the app's exit interrupted reports all of
+  it when a later look or a visit to the source continues it. The schedule only runs while the app is open:
   `WorkspaceShellStalkerCatalogSyncService` looks one minute after the shell
   starts and every half hour after that, with the lab on, and
   `runDueStalkerCatalogChecks` starts the copies whose last look

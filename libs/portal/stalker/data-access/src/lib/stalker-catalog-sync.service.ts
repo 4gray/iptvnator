@@ -119,6 +119,9 @@ export class StalkerCatalogSyncService {
             mayResume() &&
             types.some((state) => RESUMABLE.includes(state.status))
         ) {
+            if (types.every((state) => state.completedAt)) {
+                this.checks.begin(playlist._id, true);
+            }
             this.enqueue(playlist);
         }
     }

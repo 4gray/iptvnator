@@ -97,6 +97,28 @@ describe('StalkerCatalogChecksService', () => {
         expect(service.record('portal').last).toBeUndefined();
     });
 
+    it('keeps what an interrupted check had found for the pass that resumes it', () => {
+        service.expectScheduled('portal');
+        service.begin('portal');
+        service.found('portal', 'vod', 4);
+
+        // The app is closed and opened again.
+        TestBed.resetTestingModule();
+        const reopened = TestBed.inject(StalkerCatalogChecksService);
+        reopened.begin('portal', true);
+        reopened.found('portal', 'vod', 3);
+        reopened.ended('portal', 'complete', true);
+
+        expect(reopened.record('portal')).toEqual({
+            intervalDays: 0,
+            last: expect.objectContaining({
+                outcome: 'complete',
+                added: { vod: 7 },
+                scheduled: true,
+            }),
+        });
+    });
+
     it('forgets the schedule and the result with the copy', () => {
         service.setInterval('portal', 1);
         service.setInterval('other', 7);
@@ -197,6 +219,7 @@ describe('runDueStalkerCatalogChecks', () => {
             sync,
             checks,
             [playlist('due'), playlist('fresh'), playlist('manual')],
+            () => true,
             NOW
         );
 
@@ -211,5 +234,37 @@ describe('runDueStalkerCatalogChecks', () => {
         expect(checks.expectScheduled).toHaveBeenCalledWith('due');
         expect(sync.start).toHaveBeenCalledTimes(1);
         expect(sync.start).toHaveBeenCalledWith(playlist('due'));
+    });
+
+    it('starts nothing once the experiment is switched off during a read', async () => {
+        let isEnabled = true;
+        const sync = {
+            open: jest.fn<Promise<void>, [PlaylistMeta, () => boolean]>(
+                async () => {
+                    isEnabled = false;
+                }
+            ),
+            snapshot: jest.fn(() => ({
+                types: [state('vod'), state('series')],
+                activeType: null,
+            })),
+            start: jest.fn(async () => undefined),
+        };
+        const checks = {
+            record: () => ({ intervalDays: 1 as const }),
+            expectScheduled: jest.fn(),
+        };
+
+        await runDueStalkerCatalogChecks(
+            sync,
+            checks,
+            [playlist('first'), playlist('second')],
+            () => isEnabled,
+            NOW
+        );
+
+        expect(sync.open).toHaveBeenCalledTimes(1);
+        expect(sync.open.mock.calls[0][1]()).toBe(false);
+        expect(sync.start).not.toHaveBeenCalled();
     });
 });
