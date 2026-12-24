@@ -3,9 +3,19 @@
         <span
             class="app-dialog__icon"
             [class.app-dialog__icon--warn]="iconTone() === 'warn'"
+            [class.app-dialog__icon--image]="tileImage() !== null"
             aria-hidden="true"
         >
-            <mat-icon>{{ icon }}</mat-icon>
+            @if (tileImage(); as image) {
+                <img
+                    class="app-dialog__icon-image"
+                    [src]="image"
+                    alt=""
+                    (error)="onIconImageError(image)"
+                />
+            } @else {
+                <mat-icon>{{ icon }}</mat-icon>
+            }
         </span>
     }
     <div class="app-dialog__heading">

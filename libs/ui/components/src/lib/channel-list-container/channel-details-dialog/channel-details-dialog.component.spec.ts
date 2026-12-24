@@ -1,6 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import {
+    MAT_DIALOG_DATA,
+    MatDialog,
+    MatDialogRef,
+} from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
 import { ChannelDetailsDialogComponent } from './channel-details-dialog.component';
@@ -38,6 +42,8 @@ describe('ChannelDetailsDialogComponent', () => {
         timeshift: '5',
     };
 
+    const dialogRef = { close: vi.fn() };
+
     async function setup(data: Channel): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [
@@ -45,7 +51,10 @@ describe('ChannelDetailsDialogComponent', () => {
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
             ],
-            providers: [{ provide: MAT_DIALOG_DATA, useValue: data }],
+            providers: [
+                { provide: MAT_DIALOG_DATA, useValue: data },
+                { provide: MatDialogRef, useValue: dialogRef },
+            ],
         }).compileComponents();
 
         fixture = TestBed.createComponent(ChannelDetailsDialogComponent);
@@ -143,5 +152,29 @@ describe('ChannelDetailsDialogComponent', () => {
         expect(text()).toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
         expect(text()).toContain('CHANNELS.DETAILS_DIALOG.NOT_SET');
         expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    });
+
+    it('closes itself before the EPG mapping dialog opens, so the two never stack', async () => {
+        await setup({
+            ...channel,
+            name: 'Motion Arena',
+            tvg: { id: 'motion-arena', logo: '', name: '', rec: '', url: '' },
+        } as Channel);
+        const order: string[] = [];
+        dialogRef.close.mockImplementation(() => order.push('close'));
+        const open = vi
+            .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+            .mockImplementation(() => {
+                order.push('open');
+                return {} as MatDialogRef<unknown>;
+            });
+
+        component.openEpgMapping();
+
+        expect(order).toEqual(['close', 'open']);
+        expect(open.mock.calls[0]?.[1]?.data).toEqual({
+            channelKey: 'motion-arena',
+            channelName: 'Motion Arena',
+        });
     });
 });
