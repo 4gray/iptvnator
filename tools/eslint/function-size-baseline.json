@@ -506,11 +506,6 @@
             "Async method 'matchTitle'": [24]
         }
     },
-    "libs/portal/stalker/data-access/src/lib/stalker-source-health.service.ts": {
-        "complexity": {
-            "Async method 'check'": [21]
-        }
-    },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
         "complexity": {
             "Async method 'applyMappedItvEpg'": [23]
