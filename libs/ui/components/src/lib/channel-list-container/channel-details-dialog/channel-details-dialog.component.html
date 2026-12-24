@@ -41,14 +41,17 @@
                         {{
                             archiveWindowKey | translate: { count: archiveDays }
                         }}
-                        @if (catchupPlaybackSupported) {
-                            ·
-                            {{
-                                'CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED'
-                                    | translate
-                            }}
-                        }
-                    } @else {
+                    }
+                    @if (catchupAvailable && catchupPlaybackSupported) {
+                        ·
+                    }
+                    @if (catchupPlaybackSupported) {
+                        {{
+                            'CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED'
+                                | translate
+                        }}
+                    }
+                    @if (!catchupAvailable && !catchupPlaybackSupported) {
                         {{ 'CHANNELS.DETAILS_DIALOG.CATCHUP_NONE' | translate }}
                     }
                 </span>

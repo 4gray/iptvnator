@@ -70,6 +70,24 @@ describe('ChannelDetailsDialogComponent', () => {
         expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
     });
 
+    it('reports playback support when the playlist gives no archive window', async () => {
+        await setup({
+            ...channel,
+            tvg: { ...channel.tvg, rec: '' },
+            catchup: {
+                source: 'https://provider.example.com/catchup.m3u8',
+                type: 'append',
+            },
+            timeshift: '',
+        });
+
+        expect(component.archiveDays).toBe(0);
+        expect(component.catchupPlaybackSupported).toBe(true);
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.DAYS_');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
+    });
+
     it('lists every field the playlist sets, each once, with a copy button on addresses and ids', async () => {
         await setup(channel);
 
