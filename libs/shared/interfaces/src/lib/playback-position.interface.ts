@@ -39,7 +39,10 @@ export interface PlaybackPositionResetScope {
 export interface PlaybackPositionUpdate {
     readonly currentTime: number;
     readonly duration: number;
-    /** A verified final position from a playback handoff, saved immediately. */
+    /**
+     * A verified position that is saved immediately and ends the wait for the
+     * resume point: a playback handoff, or the first tick after Start over.
+     */
     readonly checkpoint?: true;
     readonly nativeCheckpointAt?: string;
     /**

@@ -321,6 +321,13 @@
                 "e2eTags": ["@epg"]
             },
             {
+                "name": "shared-portals",
+                "root": "libs/ui/shared-portals",
+                "sourceRoot": "libs/ui/shared-portals/src",
+                "validationCommand": "pnpm nx test shared-portals",
+                "e2eTags": ["@stalker", "@xtream"]
+            },
+            {
                 "name": "@iptvnator/pipes",
                 "root": "libs/ui/pipes",
                 "sourceRoot": "libs/ui/pipes/src",
@@ -510,11 +517,6 @@
                 "name": "remote-control",
                 "root": "libs/ui/remote-control",
                 "reason": "Small phone UI: focused specs cover its labels and language choice; validate the rest through remote-control flows."
-            },
-            {
-                "name": "shared-portals",
-                "root": "libs/ui/shared-portals",
-                "reason": "Type-only library after the dead epg-view/live-epg-panel components were removed; only the LiveEpgPanelSummary interface remains, so there is no runtime code to unit test."
             }
         ]
     },

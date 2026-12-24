@@ -156,8 +156,11 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.mpegTsSession.supports(this.desiredSource),
             this.sharedControls
         );
+        const target = this.target().nativeElement;
+        // Video.js reads the element before it loads the source.
+        target.crossOrigin = this.options().crossOrigin ?? null;
         this.player = this.createVideoJsPlayer(
-            this.target().nativeElement,
+            target,
             vjsOptions,
             this.handlePlayerReady
         ) as unknown as VideoJsPlayer;
@@ -281,6 +284,8 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             getVideoJsTechVideo(this.player) ??
             this.target().nativeElement;
         this.mpegTsSession.syncDuration();
+        // A failed seek never ticks; recovery resumes from its target.
+        if (video.seeking) this.handleTimeUpdate();
         this.playbackIssue.emit(
             createVideoJsPlaybackDiagnostic(this.player, source, video)
         );
@@ -309,9 +314,8 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.restoreDesiredSourceAfterReset(true);
     };
 
-    private readonly handlePauseForReset = () => {
+    private readonly handlePauseForReset = () =>
         this.resetCoordinator.handlePause();
-    };
 
     private changeSource(source: VideoPlayerSource | null): void {
         this.hlsWait.clear();

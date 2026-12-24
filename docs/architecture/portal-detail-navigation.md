@@ -150,6 +150,11 @@ handler as the header Back.
   and mapping keys remain separate from result identity.
 - Favorites and recently viewed collections now use collection-owned inline detail
   for non-live Xtream and Stalker items.
+- That inline detail shares the list's URL, so the router skips a click on the
+  section's own rail link. The collection treats that skipped navigation as
+  "back to the list" and closes the detail in place, handing a playing title
+  to the mini player as the header Back does; skipped Back/Forward
+  navigations stay with the history entry.
 - Provider-scoped collection routes fall back to the matching global collection
   route when `All playlists` shows a non-live item from the other portal type,
   so the correct detail host still opens without switching playlist context.

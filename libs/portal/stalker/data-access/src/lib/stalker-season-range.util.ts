@@ -1,17 +1,9 @@
-import { SEASON_WORD_ALTERNATIVES } from '@iptvnator/shared/interfaces';
-
 // Keep provider-only matching off the shared startup import graph.
-const SEASON_WORD = `(?:${SEASON_WORD_ALTERNATIVES})`;
 
+// Keep the literal vocabulary aligned with season-marker.util.ts for compile-time Unicode lowering.
 const SEASON_RANGE_PATTERNS = [
-    new RegExp(
-        `(?:^|[^\\d])(\\d{1,2})\\s*[-–—]\\s*(\\d{1,2})\\s*${SEASON_WORD}(?:s|ы|ов)?(?!\\p{L})`,
-        'iu'
-    ),
-    new RegExp(
-        `(?:^|[^\\p{L}])${SEASON_WORD}(?:s|ы|ов)?[\\s_.:]*(\\d{1,2})\\s*[-–—]\\s*(\\d{1,2})(?!\\d)`,
-        'iu'
-    ),
+    /(?:^|[^\d])(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*(?:season|сезон|staffel|temporada|saison)(?:s|ы|ов)?(?!\p{L})/iu,
+    /(?:^|[^\p{L}])(?:season|сезон|staffel|temporada|saison)(?:s|ы|ов)?[\s_.:]*(\d{1,2})\s*[-–—]\s*(\d{1,2})(?!\d)/iu,
     /(?:^|[\s([{_.-])s(\d{1,2})\s*[-–—]\s*s?(\d{1,2})(?=$|[\s)\]}_.-])/i,
 ];
 

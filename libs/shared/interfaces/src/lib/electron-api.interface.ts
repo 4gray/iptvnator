@@ -12,7 +12,11 @@ import type {
     HostedDeviceCommand,
     HostedDeviceResults,
 } from './hosted-server.interface';
-export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
+export type ElectronBridgeAppMenuAction =
+    | 'settings'
+    | 'check-for-updates'
+    // Not a menu item: sent after a load while `proxy.json` cannot be read.
+    | 'proxy-unreadable';
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
@@ -77,7 +81,10 @@ import {
     ResolvedPortalPlayback,
 } from './portal-playback.interface';
 import { PortalDebugEvent } from './portal-debug.interface';
-import { CatalogTitleMatch } from './catalog-title-match.interface';
+import {
+    CatalogTitleMatch,
+    CatalogTitleMatchOptions,
+} from './catalog-title-match.interface';
 import {
     StreamProbeHeaders,
     VodSourceCandidateRow,
@@ -85,12 +92,18 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
     StalkerCatalogSearchQuery,
     StalkerCatalogType,
     StalkerCatalogTypeState,
 } from './stalker-catalog.interface';
+import {
+    ProxyConfig,
+    ProxyConfigState,
+    ProxyTestResult,
+} from './proxy-config.interface';
 import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
@@ -1085,6 +1098,12 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeEpgSearchResult[]>;
 
     updateSettings: (settings: Partial<Settings>) => Promise<void>;
+    /** Read the device-local proxy configuration for the settings form (#153). */
+    getProxyConfig: () => Promise<ProxyConfigState>;
+    /** Persist the proxy configuration and apply it to the renderer session. */
+    setProxyConfig: (config: ProxyConfig) => Promise<ProxyConfigState>;
+    /** Probe reachability through a proxy configuration without saving it. */
+    testProxyConfig: (config: ProxyConfig) => Promise<ProxyTestResult>;
     getAiSettings: () => Promise<ElectronBridgeAiSettings>;
     setMpvPlayerPath: (mpvPlayerPath: string) => Promise<void>;
     getExternalPlayerAvailability?: (paths?: {
@@ -1401,7 +1420,10 @@ export interface ElectronBridgeApi {
     storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
     storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
-    dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
+    dbMatchTitles: (
+        titles: string[],
+        options?: CatalogTitleMatchOptions
+    ) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
@@ -1442,7 +1464,7 @@ export interface ElectronBridgeApi {
     dbSaveStalkerCatalogPage: (
         playlistId: string,
         page: StalkerCatalogPageWrite
-    ) => Promise<ElectronBridgeResult>;
+    ) => Promise<StalkerCatalogPageResult>;
     dbClearStalkerCatalog: (
         playlistId: string
     ) => Promise<ElectronBridgeResult>;

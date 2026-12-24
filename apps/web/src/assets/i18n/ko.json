@@ -887,9 +887,6 @@
         "PROFILES": {
             "TITLE": "프로필",
             "SUBTITLE": "이 서버에서 가구 구성원마다 개별 프로필을 만들 수 있습니다. 프로필 PIN은 자녀나 동거인을 위한 가벼운 잠금일 뿐 보안 기능이 아닙니다. 서버에 접근할 수 있는 사람은 누구나 모든 데이터에 접근할 수 있습니다.",
-            "SHARED_NOTE_FAVORITES": "즐겨찾기는 동기화를 켤 때까지 모든 프로필이 함께 사용합니다.",
-            "SHARED_NOTE_HISTORY": "최근 본 항목은 동기화를 켤 때까지 모든 프로필이 함께 사용합니다.",
-            "SHARED_NOTE_ACTIVITY": "재생 위치는 동기화를 켤 때까지 모든 프로필이 함께 사용합니다.",
             "UNSUPPORTED": "프로필을 지원하는 연결된 서버가 없어 설정에 프로필 섹션이 없습니다. 사용하려면 서버를 연결하거나 업데이트하세요.",
             "LOADING": "프로필 불러오는 중…",
             "LOAD_ERROR_TITLE": "프로필을 불러오지 못했습니다",
@@ -905,6 +902,8 @@
             "LIST_TITLE": "가구 구성원",
             "ADD": "프로필 추가",
             "LIMIT_REACHED": "서버에는 프로필을 최대 {{max}}개까지 만들 수 있습니다.",
+            "MAIN_PROFILE": "기본 프로필",
+            "MORE_ACTIONS": "{{name}} 추가 작업",
             "MOVE_UP": "{{name}} 위로 이동",
             "MOVE_DOWN": "{{name}} 아래로 이동",
             "EDIT": "{{name}} 편집",
@@ -922,6 +921,8 @@
             "COLOUR": "색상",
             "EMOJI": "이모지(선택 사항)",
             "EMOJI_HINT": "첫 글자 대신 표시할 이모지 하나입니다.",
+            "EMOJI_LETTER": "첫 글자 사용",
+            "EMOJI_CUSTOM": "또는 원하는 이모지 붙여넣기",
             "KIDS": "어린이 프로필",
             "KIDS_HINT": "어린이 프로필에서 나가려면 보호자 PIN이 필요합니다. 어린이 프로필에는 프로필 PIN을 설정할 수 없습니다.",
             "KIDS_DEFAULT_HINT": "기본 프로필은 어린이 프로필로 설정할 수 없습니다.",
@@ -1055,7 +1056,33 @@
             "LINKS_COUNT": "연결 {{count}}개",
             "AVAILABLE_ONLY": "내가 가진 작품만",
             "AVAILABLE_ONLY_DESCRIPTION": "어느 소스에도 없는 영화와 시리즈를 숨깁니다. 인물은 항상 지도에 남습니다."
-        }
+        },
+        "NAV_PROXY": "프록시",
+        "PROXY_SUBTITLE": "재생목록, EPG, 포털 및 내장 플레이어의 트래픽을 프록시로 보냅니다. mpv, VLC 및 Embedded MPV는 현재 직접 연결됩니다.",
+        "PROXY_CONFIG_ERROR": "저장된 프록시 설정을 읽을 수 없어 네트워크 요청이 차단되었습니다. 아래 설정을 확인한 후 다시 저장하여 파일을 복구하세요.",
+        "PROXY_BLOCKED": "저장된 프록시 설정을 읽을 수 없어 네트워크 요청이 차단되었습니다.",
+        "PROXY_OPEN": "프록시 설정 열기",
+        "PROXY_MODE": "프록시",
+        "PROXY_MODE_DESCRIPTION": "‘끔’은 직접 연결합니다. ‘시스템’은 운영체제 설정을 따릅니다. ‘수동’은 아래 프록시를 사용합니다.",
+        "PROXY_MODE_OFF": "끔",
+        "PROXY_MODE_SYSTEM": "시스템",
+        "PROXY_MODE_MANUAL": "수동",
+        "PROXY_URL": "프록시 URL",
+        "PROXY_URL_HINT": "호스트와 포트가 포함된 http://, https:// 또는 socks5://.",
+        "PROXY_URL_INVALID": "socks5://127.0.0.1:1080 같은 URL을 입력하세요.",
+        "PROXY_URL_REQUIRED": "프록시 URL을 입력하세요.",
+        "PROXY_USERNAME": "사용자 이름(선택 사항)",
+        "PROXY_PASSWORD": "비밀번호(선택 사항)",
+        "PROXY_PASSWORD_STORED": "비밀번호가 저장되어 있습니다",
+        "PROXY_PASSWORD_HINT": "이 기기에 암호화되어 저장됩니다. 저장된 비밀번호를 유지하려면 비워 두세요.",
+        "PROXY_BYPASS": "제외 목록(선택 사항)",
+        "PROXY_BYPASS_HINT": "직접 연결할 호스트를 한 줄에 하나씩 또는 쉼표로 구분해 입력하세요.",
+        "PROXY_TEST": "테스트",
+        "PROXY_TEST_OK": "연결에 성공했습니다.",
+        "PROXY_TEST_FAILED": "연결할 수 없습니다:",
+        "PROXY_SAVE": "저장",
+        "PROXY_SAVE_FAILED": "프록시 설정을 저장할 수 없습니다:",
+        "PROXY_SOCKS_AUTH_NOTE": "내장 플레이어는 아직 사용자 이름이 있는 SOCKS5를 지원하지 않습니다. 재생목록 및 EPG 요청에는 이 자격 증명이 사용됩니다."
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "서버에 저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
@@ -1215,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "자막을 더 빨리 표시",
             "SUBTITLE_DELAY_INCREASE": "자막을 더 늦게 표시",
             "SUBTITLE_DELAY_RESET": "자막 지연 초기화",
+            "SUBTITLE_APPEARANCE": "자막 모양",
+            "SUBTITLE_POSITION": "자막 위치",
             "SUBTITLE_SIZE": "자막 크기",
             "SUBTITLE_COLOR": "자막 색상",
             "SUBTITLE_COLOR_DEFAULT": "기본값",
@@ -1403,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "다른 검색어를 시도해 보세요",
         "DETAILS_DIALOG": {
             "TITLE": "채널 세부정보",
-            "DESCRIPTION": "재생목록 파일에서 파싱한 읽기 전용 메타데이터입니다.",
-            "SUMMARY": "요약",
-            "TVG": "TVG 메타데이터",
             "CATCHUP": "다시보기",
-            "HTTP": "HTTP 헤더",
-            "NAME": "이름",
             "CHANNEL_ID": "채널 ID",
             "STREAM_URL": "스트림 URL",
-            "COPY_STREAM_URL": "스트림 URL 복사",
-            "GROUP": "그룹",
             "RADIO": "라디오",
-            "CATCHUP_AVAILABLE": "다시보기 지원",
-            "WINDOW": "아카이브 기간",
             "PLAYBACK_SUPPORTED": "재생 지원됨",
             "EPG_PARAMS": "EPG 파라미터",
             "TIMESHIFT": "타임시프트",
@@ -1426,14 +1446,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "다시보기 유형",
             "CATCHUP_SOURCE": "다시보기 소스",
-            "CATCHUP_DAYS": "다시보기 기간",
             "HTTP_ORIGIN": "Origin 헤더",
             "HTTP_REFERRER": "Referrer 헤더",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "제공되지 않음",
-            "NOT_AVAILABLE": "사용 불가",
             "DAYS_ONE": "1일",
-            "DAYS_OTHER": "{{count}}일"
+            "DAYS_OTHER": "{{count}}일",
+            "CATCHUP_NONE": "이 재생목록에서 제공하지 않음",
+            "NOT_SET": "재생목록에 설정되지 않음:",
+            "COPY_VALUE": "{{field}} 복사"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "그룹 관리"
@@ -2634,7 +2654,10 @@
             "GROUP_GLOBAL": "전역 작업",
             "GROUP_VIEW": "현재 화면",
             "GROUP_RECENT": "최근 사용",
-            "GROUP_SETTINGS": "설정"
+            "GROUP_SETTINGS": "설정",
+            "GROUP_SEARCH": "콘텐츠 검색",
+            "SEARCH_THIS_SOURCE": "이 소스에서 “{{query}}” 검색",
+            "SEARCH_ALL_SOURCES": "모든 소스에서 “{{query}}” 검색"
         },
         "SHORTCUTS": {
             "TITLE": "키보드 단축키",
@@ -3164,7 +3187,6 @@
         "DOWNLOAD_RECOVERY": "다운로드 폴더의 파일을 확인해야 합니다"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "기본",
         "BADGE_KIDS": "어린이",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {
@@ -3201,6 +3223,7 @@
         },
         "PICKER": {
             "TITLE": "누가 시청하나요?",
+            "LAST_USED": "최근 사용",
             "MANAGE": "프로필 관리",
             "OPEN_PARENTAL_LOCK": "자녀 보호 설정 열기",
             "LOADING": "프로필 여는 중…",

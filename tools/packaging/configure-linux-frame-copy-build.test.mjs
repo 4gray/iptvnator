@@ -561,6 +561,22 @@ test('Linux CI verifies every package family and exercises intended environments
     assert.doesNotMatch(buildWorkflow, /\bldd\b/);
 });
 
+test('Flatpak CI installs the runtime and SDK the package is built against', () => {
+    const { baseVersion, runtimeVersion } = electronBuilderConfig.flatpak;
+    const runtimeStep = workflowStep('Configure Flatpak build runtime');
+
+    assert.equal(baseVersion, runtimeVersion);
+    assert.deepEqual(
+        [...runtimeStep.matchAll(/org\.freedesktop\.(\w+)\/\/(\S+)/g)].map(
+            ([, name, version]) => ({ name, version })
+        ),
+        [
+            { name: 'Platform', version: runtimeVersion },
+            { name: 'Sdk', version: runtimeVersion },
+        ]
+    );
+});
+
 test('Flatpak application runtime probe runs under an isolated D-Bus session', () => {
     const installStep = workflowStep('Install Linux system dependencies');
     const flatpakVerificationStep = workflowStep(

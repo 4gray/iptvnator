@@ -1,6 +1,7 @@
 import {
     PROVIDER_GATEWAY_TOKEN_REJECTED,
     PROVIDER_REPLY_HEADER,
+    XTREAM_CLIENT_USER_AGENT,
 } from '@iptvnator/shared/interfaces/provider-gateway';
 import { httpUrl, Source } from '@iptvnator/tv/util';
 import {
@@ -170,7 +171,13 @@ export class ProviderTransport implements ProviderGateway {
     ): Promise<unknown> {
         const targetId = await this.target(endpoint, signal);
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        const query = new URLSearchParams({ targetId });
+        const query = new URLSearchParams();
+        query.set('targetId', targetId);
+        if (route === 'xtream')
+            query.set(
+                'userAgent',
+                source.userAgent?.trim() || XTREAM_CLIENT_USER_AGENT
+            );
         if (route === 'parse') {
             query.set('keepAlive', '1');
             if (source.userAgent) query.set('userAgent', source.userAgent);

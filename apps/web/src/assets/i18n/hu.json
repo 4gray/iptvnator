@@ -887,9 +887,6 @@
         "PROFILES": {
             "TITLE": "Profilok",
             "SUBTITLE": "Hozzon létre ezen a kiszolgálón külön profilt a háztartás minden tagjának. A profil PIN-kódja egyszerű hozzáférési korlát a gyermekek és a lakótársak számára, nem biztonsági megoldás. Bárki, aki hozzáfér a kiszolgálóhoz, továbbra is elérheti annak összes adatát.",
-            "SHARED_NOTE_FAVORITES": "A kedvencek minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
-            "SHARED_NOTE_HISTORY": "A legutóbb megtekintett tartalmak minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
-            "SHARED_NOTE_ACTIVITY": "A lejátszási pozíciók minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
             "UNSUPPORTED": "A csatlakoztatott kiszolgálók egyike sem támogatja a profilokat, ezért a beállítások között nem jelenik meg a Profilok szakasz. A profilok használatához csatlakozzon egy megfelelő kiszolgálóhoz, vagy frissítse a meglévőt.",
             "LOADING": "Profilok betöltése…",
             "LOAD_ERROR_TITLE": "A profilokat nem sikerült betölteni",
@@ -905,6 +902,8 @@
             "LIST_TITLE": "A háztartás tagjai",
             "ADD": "Profil hozzáadása",
             "LIMIT_REACHED": "Egy kiszolgálón legfeljebb {{max}} profil lehet.",
+            "MAIN_PROFILE": "Fő profil",
+            "MORE_ACTIONS": "További műveletek: {{name}}",
             "MOVE_UP": "Profil feljebb helyezése: {{name}}",
             "MOVE_DOWN": "Profil lejjebb helyezése: {{name}}",
             "EDIT": "Profil szerkesztése: {{name}}",
@@ -922,6 +921,8 @@
             "COLOUR": "Szín",
             "EMOJI": "Emoji (nem kötelező)",
             "EMOJI_HINT": "Egyetlen emoji, amely a név kezdőbetűje helyett jelenik meg.",
+            "EMOJI_LETTER": "Az első betű használata",
+            "EMOJI_CUSTOM": "Vagy illessz be saját emojit",
             "KIDS": "Gyermekprofil",
             "KIDS_HINT": "A gyermekprofilból való kilépéshez meg kell adni a szülői PIN-kódot. Ehhez a profilhoz külön PIN-kód nem állítható be.",
             "KIDS_DEFAULT_HINT": "Az alapértelmezett profil nem lehet gyermekprofil.",
@@ -1055,7 +1056,33 @@
             "LINKS_COUNT": "{{count}} kapcsolat",
             "AVAILABLE_ONLY": "Csak a meglévő címek",
             "AVAILABLE_ONLY_DESCRIPTION": "Elrejti azokat a filmeket és sorozatokat, amelyek egyik forrásodban sincsenek meg. Az emberek mindig a térképen maradnak."
-        }
+        },
+        "NAV_PROXY": "Proxy",
+        "PROXY_SUBTITLE": "A lejátszási listák, az EPG, a portálok és a beépített lejátszó forgalmát proxyn keresztül küldi. Az mpv, a VLC és az Embedded MPV egyelőre közvetlenül csatlakozik.",
+        "PROXY_CONFIG_ERROR": "A mentett proxybeállításokat nem sikerült beolvasni, ezért a hálózati kérések le vannak tiltva. A fájl javításához ellenőrizze az alábbi beállításokat, majd mentse őket újra.",
+        "PROXY_BLOCKED": "A mentett proxybeállításokat nem sikerült beolvasni, ezért a hálózati kérések le vannak tiltva.",
+        "PROXY_OPEN": "Proxybeállítások megnyitása",
+        "PROXY_MODE": "Proxy",
+        "PROXY_MODE_DESCRIPTION": "A „Ki” közvetlenül csatlakozik. A „Rendszer” az operációs rendszert követi. A „Kézi” az alábbi proxyt használja.",
+        "PROXY_MODE_OFF": "Ki",
+        "PROXY_MODE_SYSTEM": "Rendszer",
+        "PROXY_MODE_MANUAL": "Kézi",
+        "PROXY_URL": "Proxy URL-címe",
+        "PROXY_URL_HINT": "http://, https:// vagy socks5:// gazdagéppel és porttal.",
+        "PROXY_URL_INVALID": "Adjon meg egy URL-címet, például socks5://127.0.0.1:1080.",
+        "PROXY_URL_REQUIRED": "Adja meg a proxy URL-címét.",
+        "PROXY_USERNAME": "Felhasználónév (nem kötelező)",
+        "PROXY_PASSWORD": "Jelszó (nem kötelező)",
+        "PROXY_PASSWORD_STORED": "Van mentett jelszó",
+        "PROXY_PASSWORD_HINT": "Titkosítva tárolva ezen az eszközön. Hagyja üresen a mentett jelszó megtartásához.",
+        "PROXY_BYPASS": "Kivételek listája (nem kötelező)",
+        "PROXY_BYPASS_HINT": "Közvetlenül elért gazdagépek, soronként egy vagy vesszővel elválasztva.",
+        "PROXY_TEST": "Tesztelés",
+        "PROXY_TEST_OK": "A kapcsolat működik.",
+        "PROXY_TEST_FAILED": "Nem sikerült csatlakozni:",
+        "PROXY_SAVE": "Mentés",
+        "PROXY_SAVE_FAILED": "Nem sikerült menteni a proxybeállításokat:",
+        "PROXY_SOCKS_AUTH_NOTE": "A beépített lejátszó még nem támogatja a felhasználóneves SOCKS5-öt. A lejátszási listák és az EPG kérései ezeket az adatokat használják."
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Nem sikerült menteni a kiszolgálóra. Ellenőrizze a kapcsolatot, majd próbálja újra.",
@@ -1215,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "Feliratok megjelenítése korábban",
             "SUBTITLE_DELAY_INCREASE": "Feliratok megjelenítése később",
             "SUBTITLE_DELAY_RESET": "Feliratkésleltetés visszaállítása",
+            "SUBTITLE_APPEARANCE": "Felirat megjelenése",
+            "SUBTITLE_POSITION": "Felirat helyzete",
             "SUBTITLE_SIZE": "Felirat mérete",
             "SUBTITLE_COLOR": "Felirat színe",
             "SUBTITLE_COLOR_DEFAULT": "Alapértelmezett",
@@ -1403,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Próbálkozzon másik keresési kifejezéssel",
         "DETAILS_DIALOG": {
             "TITLE": "Csatorna részletei",
-            "DESCRIPTION": "A lejátszási lista fájljából beolvasott, nem szerkeszthető metaadatok.",
-            "SUMMARY": "Összefoglalás",
-            "TVG": "TVG-metaadatok",
             "CATCHUP": "Visszanézés",
-            "HTTP": "HTTP-fejlécek",
-            "NAME": "Név",
             "CHANNEL_ID": "Csatornaazonosító",
             "STREAM_URL": "Adatfolyam URL-címe",
-            "COPY_STREAM_URL": "Adatfolyam URL-címének másolása",
-            "GROUP": "Csoport",
             "RADIO": "Rádió",
-            "CATCHUP_AVAILABLE": "Visszanézés elérhető",
-            "WINDOW": "Visszanézhető időszak",
             "PLAYBACK_SUPPORTED": "A lejátszás támogatott",
             "EPG_PARAMS": "EPG-paraméterek",
             "TIMESHIFT": "Időeltolás",
@@ -1426,14 +1446,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Visszanézés típusa",
             "CATCHUP_SOURCE": "Visszanézés forrása",
-            "CATCHUP_DAYS": "Visszanézhető napok száma",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Nincs megadva",
-            "NOT_AVAILABLE": "Nem érhető el",
             "DAYS_ONE": "1 nap",
-            "DAYS_OTHER": "{{count}} nap"
+            "DAYS_OTHER": "{{count}} nap",
+            "CATCHUP_NONE": "Ez a lejátszási lista nem kínálja",
+            "NOT_SET": "Nincs megadva a lejátszási listában:",
+            "COPY_VALUE": "Másolás: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Csoportok kezelése"
@@ -2634,7 +2654,10 @@
             "GROUP_GLOBAL": "Globális műveletek",
             "GROUP_VIEW": "Aktuális nézet",
             "GROUP_RECENT": "Legutóbb használt",
-            "GROUP_SETTINGS": "Beállítások"
+            "GROUP_SETTINGS": "Beállítások",
+            "GROUP_SEARCH": "Tartalom keresése",
+            "SEARCH_THIS_SOURCE": "„{{query}}” keresése ebben a forrásban",
+            "SEARCH_ALL_SOURCES": "„{{query}}” keresése az összes forrásban"
         },
         "SHORTCUTS": {
             "TITLE": "Billentyűparancsok",
@@ -3164,7 +3187,6 @@
         "DOWNLOAD_RECOVERY": "A letöltési mappában egy fájl figyelmet igényel"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Alapértelmezett",
         "BADGE_KIDS": "Gyermekprofil",
         "BADGE_PIN": "PIN-kóddal védett",
         "PIN_DIALOG": {
@@ -3201,6 +3223,7 @@
         },
         "PICKER": {
             "TITLE": "Ki használja az alkalmazást?",
+            "LAST_USED": "Legutóbb használt",
             "MANAGE": "Profilok kezelése",
             "OPEN_PARENTAL_LOCK": "Szülői felügyelet beállításainak megnyitása",
             "LOADING": "Profilok betöltése…",

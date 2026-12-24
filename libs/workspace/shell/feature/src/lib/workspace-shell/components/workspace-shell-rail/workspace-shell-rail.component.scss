@@ -346,8 +346,10 @@
     flex: none;
     width: 28px;
     height: 28px;
-    border-radius: 9px;
-    font-size: 14px;
+    // Same shape as app-profile-avatar; the rail keeps its own element so the
+    // profiles libraries stay out of the start-up bundle.
+    border-radius: var(--app-radius-md);
+    font-size: var(--app-text-md);
     font-weight: 700;
     line-height: 1;
     user-select: none;
@@ -357,7 +359,8 @@
     width: 24px;
     height: 24px;
     margin-right: var(--app-space-3);
-    font-size: 12px;
+    border-radius: var(--app-radius-sm);
+    font-size: var(--app-text-xs);
 }
 
 // Server storage indicator (self-hosted PWA only): the dot carries the

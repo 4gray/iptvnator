@@ -1,5 +1,5 @@
 import type { TvModel } from './use-tv';
-import { logTime, useDiagnostics } from './use-diagnostics';
+import { useDiagnostics } from './use-diagnostics';
 
 const MODE_NAMES = {
     server: 'Home server',
@@ -51,7 +51,9 @@ export function Diagnostics({ tv }: { tv: TvModel }) {
                 <ol class="log-entries" aria-label="Log entries">
                     {diagnostics.entries.map((entry) => (
                         <li class={`log-entry log-${entry.level}`}>
-                            <span class="log-time">{logTime(entry.at)}</span>
+                            <span class="log-time">
+                                {diagnostics.logTime(entry.at)}
+                            </span>
                             <span class="log-area">
                                 {entry.level === 'info'
                                     ? entry.area

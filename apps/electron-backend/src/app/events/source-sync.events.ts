@@ -99,19 +99,17 @@ export async function sourceServerRequest(
         }
     }
     try {
+        const ca = [
+            ...getCACertificates('default'),
+            ...getCACertificates('system'),
+        ];
         const response = await requestWithValidatedRedirects(
             `${apiUrl}${target.path}`,
             {
                 method: target.method,
                 agentFactory: {
-                    createHttpsAgent: (lookup) =>
-                        new Agent({
-                            lookup,
-                            ca: [
-                                ...getCACertificates('default'),
-                                ...getCACertificates('system'),
-                            ],
-                        }),
+                    targetCa: ca,
+                    createHttpsAgent: (lookup) => new Agent({ lookup, ca }),
                 },
                 timeout: ['get', 'create', 'update'].includes(request.operation)
                     ? 120000

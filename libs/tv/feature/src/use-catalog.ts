@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     describeError,
     exceedsSizeLimit,
+    ProviderUnavailableError,
     tvLog,
 } from '@iptvnator/tv/data-access';
 import {
@@ -124,28 +125,13 @@ export function useCatalog(
                 void load(false);
                 return;
             }
-            const items = page ? [...previous.catalog.items] : [];
-            const seen = new Set(items.map((x) => x.id));
-            result.items.forEach((item) => {
-                if (!seen.has(item.id)) {
-                    seen.add(item.id);
-                    items.push(item);
-                }
-            });
-            const progressed =
-                page === 0 || items.length > previous.catalog.items.length;
-            const next = {
-                key: current.key,
-                catalog: { ...result, items },
-                busy: false,
-                error: '',
-                more:
-                    progressed &&
-                    result.items.length > 0 &&
-                    (page + 1) * (result.pageSize || 60) < result.total,
-                // The list these rows came from; appends never change it.
-                revision: used || shown,
-            };
+            const next = mergePage(
+                current.key,
+                previous.catalog,
+                result,
+                page,
+                used || shown
+            );
             snapshot.current = next;
             setState(next);
             if (!page) refused.current = false;
@@ -157,12 +143,11 @@ export function useCatalog(
                     'catalog',
                     `${current.route.kind} page ${page + 1} did not load: ${describeError(error)}`
                 );
-                // Reconnecting cannot make a list fit under a size limit.
-                const tooLarge = exceedsSizeLimit(error);
-                const message = tooLarge ? SIZE_LIMIT_ADVICE : LOAD_FAILED;
+                const { tooLarge, message, retryable } =
+                    classifyLoadError(error);
                 if (!append) {
                     refused.current = tooLarge;
-                    current.reportConnection(message, !tooLarge);
+                    current.reportConnection(message, retryable);
                 }
                 setState((s) => ({ ...s, busy: false, error: message }));
             }
@@ -237,5 +222,53 @@ export function useCatalog(
             void load(false);
         },
         catalogKey: key,
+    };
+}
+
+function mergePage(
+    key: string,
+    previous: Catalog,
+    result: Catalog,
+    page: number,
+    revision: number
+) {
+    const items = page ? [...previous.items] : [];
+    const seen = new Set(items.map((x) => x.id));
+    result.items.forEach((item) => {
+        if (!seen.has(item.id)) {
+            seen.add(item.id);
+            items.push(item);
+        }
+    });
+    const progressed = page === 0 || items.length > previous.items.length;
+    const next = {
+        key,
+        catalog: { ...result, items },
+        busy: false,
+        error: '',
+        more:
+            progressed &&
+            result.items.length > 0 &&
+            (page + 1) * (result.pageSize || 60) < result.total,
+        // The list these rows came from; appends never change it.
+        revision,
+    };
+    return next;
+}
+
+function classifyLoadError(error: unknown) {
+    // Reconnecting cannot make a list fit under a size limit.
+    const tooLarge = exceedsSizeLimit(error);
+    const message = tooLarge
+        ? SIZE_LIMIT_ADVICE
+        : error instanceof ProviderUnavailableError
+          ? error.message
+          : LOAD_FAILED;
+    return {
+        tooLarge,
+        message,
+        retryable:
+            !tooLarge &&
+            (!(error instanceof ProviderUnavailableError) || error.retryable),
     };
 }

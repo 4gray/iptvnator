@@ -887,9 +887,6 @@
         "PROFILES": {
             "TITLE": "Profielen",
             "SUBTITLE": "Geef iedereen in het huishouden een eigen profiel op deze server. Een profielpincode is een lichte vergrendeling voor kinderen en huisgenoten, geen beveiliging: wie toegang heeft tot de server, kan nog steeds bij alle gegevens.",
-            "SHARED_NOTE_FAVORITES": "Favorieten worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
-            "SHARED_NOTE_HISTORY": "Onlangs bekeken items worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
-            "SHARED_NOTE_ACTIVITY": "Afspeelposities worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
             "UNSUPPORTED": "Geen verbonden server ondersteunt profielen, daarom heeft Instellingen geen onderdeel Profielen. Verbind of werk een server bij om ze te gebruiken.",
             "LOADING": "Profielen laden…",
             "LOAD_ERROR_TITLE": "Profielen konden niet worden geladen",
@@ -905,6 +902,8 @@
             "LIST_TITLE": "Huishoudleden",
             "ADD": "Profiel toevoegen",
             "LIMIT_REACHED": "Een server kan maximaal {{max}} profielen bevatten.",
+            "MAIN_PROFILE": "Hoofdprofiel",
+            "MORE_ACTIONS": "Meer acties voor {{name}}",
             "MOVE_UP": "{{name}} omhoog verplaatsen",
             "MOVE_DOWN": "{{name}} omlaag verplaatsen",
             "EDIT": "{{name}} bewerken",
@@ -922,6 +921,8 @@
             "COLOUR": "Kleur",
             "EMOJI": "Emoji (optioneel)",
             "EMOJI_HINT": "Eén emoji, getoond in plaats van de eerste letter.",
+            "EMOJI_LETTER": "Eerste letter gebruiken",
+            "EMOJI_CUSTOM": "Of plak je eigen emoji",
             "KIDS": "Kinderprofiel",
             "KIDS_HINT": "Bij het verlaten van een kinderprofiel is de ouderpincode nodig. Een kinderprofiel kan geen profielpincode hebben.",
             "KIDS_DEFAULT_HINT": "Het standaardprofiel kan geen kinderprofiel zijn.",
@@ -1055,7 +1056,33 @@
             "LINKS_COUNT": "{{count}} verbanden",
             "AVAILABLE_ONLY": "Alleen titels die ik heb",
             "AVAILABLE_ONLY_DESCRIPTION": "Verberg films en series die geen van je bronnen heeft. Mensen blijven altijd op de kaart."
-        }
+        },
+        "NAV_PROXY": "Proxy",
+        "PROXY_SUBTITLE": "Stuurt afspeellijsten, EPG, portals en de ingebouwde speler via een proxy. mpv, VLC en Embedded MPV maken voorlopig rechtstreeks verbinding.",
+        "PROXY_CONFIG_ERROR": "De opgeslagen proxy-instellingen konden niet worden gelezen, daarom zijn netwerkverzoeken geblokkeerd. Controleer de onderstaande instellingen en sla ze opnieuw op om het bestand te herstellen.",
+        "PROXY_BLOCKED": "De opgeslagen proxy-instellingen konden niet worden gelezen, daarom zijn netwerkverzoeken geblokkeerd.",
+        "PROXY_OPEN": "Proxy-instellingen openen",
+        "PROXY_MODE": "Proxy",
+        "PROXY_MODE_DESCRIPTION": "‘Uit’ maakt rechtstreeks verbinding. ‘Systeem’ volgt het besturingssysteem. ‘Handmatig’ gebruikt de proxy hieronder.",
+        "PROXY_MODE_OFF": "Uit",
+        "PROXY_MODE_SYSTEM": "Systeem",
+        "PROXY_MODE_MANUAL": "Handmatig",
+        "PROXY_URL": "Proxy-URL",
+        "PROXY_URL_HINT": "http://, https:// of socks5:// met host en poort.",
+        "PROXY_URL_INVALID": "Voer een URL in zoals socks5://127.0.0.1:1080.",
+        "PROXY_URL_REQUIRED": "Voer een proxy-URL in.",
+        "PROXY_USERNAME": "Gebruikersnaam (optioneel)",
+        "PROXY_PASSWORD": "Wachtwoord (optioneel)",
+        "PROXY_PASSWORD_STORED": "Er is een wachtwoord opgeslagen",
+        "PROXY_PASSWORD_HINT": "Versleuteld opgeslagen op dit apparaat. Laat leeg om het opgeslagen wachtwoord te behouden.",
+        "PROXY_BYPASS": "Uitzonderingen (optioneel)",
+        "PROXY_BYPASS_HINT": "Hosts die rechtstreeks verbinden, één per regel of gescheiden door komma’s.",
+        "PROXY_TEST": "Testen",
+        "PROXY_TEST_OK": "De verbinding werkt.",
+        "PROXY_TEST_FAILED": "Kan geen verbinding maken:",
+        "PROXY_SAVE": "Opslaan",
+        "PROXY_SAVE_FAILED": "Kan de proxy-instellingen niet opslaan:",
+        "PROXY_SOCKS_AUTH_NOTE": "De ingebouwde speler ondersteunt SOCKS5 met een gebruikersnaam nog niet. Verzoeken voor afspeellijsten en EPG gebruiken deze gegevens."
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Opslaan op de server is mislukt. Controleer de verbinding en probeer het opnieuw.",
@@ -1215,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "Ondertitels eerder tonen",
             "SUBTITLE_DELAY_INCREASE": "Ondertitels later tonen",
             "SUBTITLE_DELAY_RESET": "Ondertitelvertraging resetten",
+            "SUBTITLE_APPEARANCE": "Weergave van ondertitels",
+            "SUBTITLE_POSITION": "Ondertitelpositie",
             "SUBTITLE_SIZE": "Ondertitelgrootte",
             "SUBTITLE_COLOR": "Ondertitelkleur",
             "SUBTITLE_COLOR_DEFAULT": "Standaard",
@@ -1403,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Probeer een andere zoekterm",
         "DETAILS_DIALOG": {
             "TITLE": "Kanaaldetails",
-            "DESCRIPTION": "Alleen-lezen metadata uit het afspeellijstbestand.",
-            "SUMMARY": "Samenvatting",
-            "TVG": "TVG-metadata",
             "CATCHUP": "Terugkijken",
-            "HTTP": "HTTP-headers",
-            "NAME": "Naam",
             "CHANNEL_ID": "Kanaal-ID",
             "STREAM_URL": "Stream-URL",
-            "COPY_STREAM_URL": "Stream-URL kopiëren",
-            "GROUP": "Groep",
             "RADIO": "Radiozender",
-            "CATCHUP_AVAILABLE": "Terugkijken beschikbaar",
-            "WINDOW": "Archiefvenster",
             "PLAYBACK_SUPPORTED": "Afspelen ondersteund",
             "EPG_PARAMS": "EPG-parameters",
             "TIMESHIFT": "Tijdverschuiving",
@@ -1426,14 +1446,14 @@
             "TVG_REC": "TVG-rec",
             "CATCHUP_TYPE": "Type terugkijken",
             "CATCHUP_SOURCE": "Bron voor terugkijken",
-            "CATCHUP_DAYS": "Dagen om terug te kijken",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Niet opgegeven",
-            "NOT_AVAILABLE": "Niet beschikbaar",
             "DAYS_ONE": "1 dag",
-            "DAYS_OTHER": "{{count}} dagen"
+            "DAYS_OTHER": "{{count}} dagen",
+            "CATCHUP_NONE": "Niet aangeboden door deze afspeellijst",
+            "NOT_SET": "Niet ingesteld in de afspeellijst:",
+            "COPY_VALUE": "{{field}} kopiëren"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Groepen beheren"
@@ -2634,7 +2654,10 @@
             "GROUP_GLOBAL": "Algemene acties",
             "GROUP_VIEW": "Huidige weergave",
             "GROUP_RECENT": "Recent gebruikt",
-            "GROUP_SETTINGS": "Instellingen"
+            "GROUP_SETTINGS": "Instellingen",
+            "GROUP_SEARCH": "Inhoud zoeken",
+            "SEARCH_THIS_SOURCE": "Zoek “{{query}}” in deze bron",
+            "SEARCH_ALL_SOURCES": "Zoek “{{query}}” in alle bronnen"
         },
         "SHORTCUTS": {
             "TITLE": "Sneltoetsen",
@@ -3164,7 +3187,6 @@
         "DOWNLOAD_RECOVERY": "Een bestand in de downloadmap vraagt je aandacht"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Standaard",
         "BADGE_KIDS": "Kinderen",
         "BADGE_PIN": "Pincode",
         "PIN_DIALOG": {
@@ -3201,6 +3223,7 @@
         },
         "PICKER": {
             "TITLE": "Wie kijkt er?",
+            "LAST_USED": "Laatst gebruikt",
             "MANAGE": "Profielen beheren",
             "OPEN_PARENTAL_LOCK": "Instellingen voor ouderlijk toezicht openen",
             "LOADING": "Profielen openen…",

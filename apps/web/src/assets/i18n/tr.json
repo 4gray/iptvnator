@@ -887,9 +887,6 @@
         "PROFILES": {
             "TITLE": "Profiller",
             "SUBTITLE": "Bu sunucuda hanedeki her kişiye kendi profilini verin. Profil PIN'i çocuklar ve ev arkadaşları için hafif bir kilittir, güvenlik değildir: sunucuya erişimi olan herkes yine de tüm verilerine ulaşabilir.",
-            "SHARED_NOTE_FAVORITES": "Favoriler, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
-            "SHARED_NOTE_HISTORY": "Son izlenenler, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
-            "SHARED_NOTE_ACTIVITY": "Oynatma konumları, eşitlemeleri açılana kadar tüm profiller tarafından ortak kullanılır.",
             "UNSUPPORTED": "Bağlı hiçbir sunucu profilleri desteklemiyor, bu yüzden Ayarlar'da Profiller bölümü yok. Kullanmak için bir sunucu bağlayın veya güncelleyin.",
             "LOADING": "Profiller yükleniyor…",
             "LOAD_ERROR_TITLE": "Profiller yüklenemedi",
@@ -905,6 +902,8 @@
             "LIST_TITLE": "Hane üyeleri",
             "ADD": "Profil ekle",
             "LIMIT_REACHED": "Bir sunucu en fazla {{max}} profil tutar.",
+            "MAIN_PROFILE": "Ana profil",
+            "MORE_ACTIONS": "{{name}} için diğer işlemler",
             "MOVE_UP": "{{name}} profilini yukarı taşı",
             "MOVE_DOWN": "{{name}} profilini aşağı taşı",
             "EDIT": "{{name}} profilini düzenle",
@@ -922,6 +921,8 @@
             "COLOUR": "Renk",
             "EMOJI": "Emoji (isteğe bağlı)",
             "EMOJI_HINT": "Tek bir emoji; ilk harf yerine gösterilir.",
+            "EMOJI_LETTER": "İlk harfi kullan",
+            "EMOJI_CUSTOM": "Veya kendi emojini yapıştır",
             "KIDS": "Çocuk profili",
             "KIDS_HINT": "Çocuk profilinden çıkmak için ebeveyn PIN'i istenir. Çocuk profilinde profil PIN'i olamaz.",
             "KIDS_DEFAULT_HINT": "Varsayılan profil çocuk profili olamaz.",
@@ -1055,7 +1056,33 @@
             "LINKS_COUNT": "{{count}} bağlantı",
             "AVAILABLE_ONLY": "Yalnızca bende olanlar",
             "AVAILABLE_ONLY_DESCRIPTION": "Hiçbir kaynağınızda olmayan film ve dizileri gizler. Kişiler her zaman haritada kalır."
-        }
+        },
+        "NAV_PROXY": "Proxy",
+        "PROXY_SUBTITLE": "Oynatma listası, EPG, portal ve yerleşik oynatıcı trafiğini proxy üzerinden gönderir. mpv, VLC ve Embedded MPV şimdilik doğrudan bağlanır.",
+        "PROXY_CONFIG_ERROR": "Kayıtlı proxy ayarları okunamadığı için ağ istekleri engellendi. Dosyayı onarmak için aşağıdaki ayarları gözden geçirip yeniden kaydedin.",
+        "PROXY_BLOCKED": "Kayıtlı proxy ayarları okunamadığı için ağ istekleri engellendi.",
+        "PROXY_OPEN": "Proxy ayarlarını aç",
+        "PROXY_MODE": "Proxy",
+        "PROXY_MODE_DESCRIPTION": "“Kapalı” doğrudan bağlanır. “Sistem” işletim sistemini izler. “Elle” aşağıdaki proxy’yi kullanır.",
+        "PROXY_MODE_OFF": "Kapalı",
+        "PROXY_MODE_SYSTEM": "Sistem",
+        "PROXY_MODE_MANUAL": "Elle",
+        "PROXY_URL": "Proxy URL’si",
+        "PROXY_URL_HINT": "Ana makine ve bağlantı noktasıyla http://, https:// veya socks5://.",
+        "PROXY_URL_INVALID": "socks5://127.0.0.1:1080 gibi bir URL girin.",
+        "PROXY_URL_REQUIRED": "Bir proxy URL’si girin.",
+        "PROXY_USERNAME": "Kullanıcı adı (isteğe bağlı)",
+        "PROXY_PASSWORD": "Parola (isteğe bağlı)",
+        "PROXY_PASSWORD_STORED": "Kayıtlı bir parola var",
+        "PROXY_PASSWORD_HINT": "Bu cihazda şifrelenmiş olarak saklanır. Kayıtlı parolayı korumak için boş bırakın.",
+        "PROXY_BYPASS": "İstisna listesi (isteğe bağlı)",
+        "PROXY_BYPASS_HINT": "Doğrudan bağlanılan ana makineler, her satıra bir tane veya virgülle ayrılmış.",
+        "PROXY_TEST": "Test et",
+        "PROXY_TEST_OK": "Bağlantı çalışıyor.",
+        "PROXY_TEST_FAILED": "Bağlanılamadı:",
+        "PROXY_SAVE": "Kaydet",
+        "PROXY_SAVE_FAILED": "Proxy ayarları kaydedilemedi:",
+        "PROXY_SOCKS_AUTH_NOTE": "Yerleşik oynatıcı, kullanıcı adlı SOCKS5’i henüz desteklemiyor. Oynatma listesi ve EPG istekleri bu bilgileri kullanır."
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Sunucuya kaydedilemedi. Bağlantıyı kontrol edip tekrar deneyin.",
@@ -1215,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "Altyazıları daha erken göster",
             "SUBTITLE_DELAY_INCREASE": "Altyazıları daha geç göster",
             "SUBTITLE_DELAY_RESET": "Altyazı gecikmesini sıfırla",
+            "SUBTITLE_APPEARANCE": "Altyazı görünümü",
+            "SUBTITLE_POSITION": "Altyazı konumu",
             "SUBTITLE_SIZE": "Altyazı boyutu",
             "SUBTITLE_COLOR": "Altyazı rengi",
             "SUBTITLE_COLOR_DEFAULT": "Varsayılan",
@@ -1403,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Farklı bir arama terimi deneyin",
         "DETAILS_DIALOG": {
             "TITLE": "Kanal ayrıntıları",
-            "DESCRIPTION": "Oynatma listesi dosyasından ayrıştırılan salt okunur üst veri.",
-            "SUMMARY": "Özet",
-            "TVG": "TVG üst verisi",
             "CATCHUP": "Geri izleme",
-            "HTTP": "HTTP başlıkları",
-            "NAME": "Ad",
             "CHANNEL_ID": "Kanal ID",
             "STREAM_URL": "Yayın URL'si",
-            "COPY_STREAM_URL": "Akış URL’sini kopyala",
-            "GROUP": "Grup",
             "RADIO": "Canlı radyo",
-            "CATCHUP_AVAILABLE": "Geri izleme mevcut",
-            "WINDOW": "Arşiv penceresi",
             "PLAYBACK_SUPPORTED": "Oynatma destekleniyor",
             "EPG_PARAMS": "EPG parametreleri",
             "TIMESHIFT": "Zaman kaydırma",
@@ -1426,14 +1446,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Geri izleme türü",
             "CATCHUP_SOURCE": "Geri izleme kaynağı",
-            "CATCHUP_DAYS": "Geri izleme günleri",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Sağlanmadı",
-            "NOT_AVAILABLE": "Mevcut değil",
             "DAYS_ONE": "1 gün",
-            "DAYS_OTHER": "{{count}} gün"
+            "DAYS_OTHER": "{{count}} gün",
+            "CATCHUP_NONE": "Bu çalma listesi sunmuyor",
+            "NOT_SET": "Çalma listesinde ayarlanmamış:",
+            "COPY_VALUE": "Kopyala: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Grupları yönet"
@@ -2634,7 +2654,10 @@
             "GROUP_GLOBAL": "Genel işlemler",
             "GROUP_VIEW": "Geçerli görünüm",
             "GROUP_RECENT": "Son kullanılanlar",
-            "GROUP_SETTINGS": "Ayarlar"
+            "GROUP_SETTINGS": "Ayarlar",
+            "GROUP_SEARCH": "İçerik ara",
+            "SEARCH_THIS_SOURCE": "Bu kaynakta “{{query}}” ara",
+            "SEARCH_ALL_SOURCES": "Tüm kaynaklarda “{{query}}” ara"
         },
         "SHORTCUTS": {
             "TITLE": "Klavye kısayolları",
@@ -3164,7 +3187,6 @@
         "DOWNLOAD_RECOVERY": "İndirme klasöründeki bir dosya ilgi bekliyor"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Varsayılan",
         "BADGE_KIDS": "Çocuk",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {
@@ -3201,6 +3223,7 @@
         },
         "PICKER": {
             "TITLE": "Kim izliyor?",
+            "LAST_USED": "Son kullanılan",
             "MANAGE": "Profilleri yönet",
             "OPEN_PARENTAL_LOCK": "Ebeveyn kilidi ayarlarını aç",
             "LOADING": "Profiller açılıyor…",

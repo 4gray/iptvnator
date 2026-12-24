@@ -11,10 +11,22 @@ export async function fillTvField(field: Locator, value: string) {
     await field.fill(value);
 }
 
-export async function backFromPlayback(page: Page) {
+export async function backFromPlayback(
+    page: Page,
+    pressBack = () => page.keyboard.press('Escape')
+) {
     const player = page.locator('.native-player.fullscreen');
-    await page.keyboard.press('Escape');
-    if (await player.isVisible()) await page.keyboard.press('Escape');
+    await expect(player).toBeVisible();
+    // Up next, visible controls, and then the player each own a separate Back.
+    for (let step = 0; step < 3 && (await player.isVisible()); step++) {
+        await pressBack();
+        await page.evaluate(
+            () =>
+                new Promise<void>((resolve) =>
+                    requestAnimationFrame(() => resolve())
+                )
+        );
+    }
     await expect(player).toHaveCount(0);
 }
 

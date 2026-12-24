@@ -887,9 +887,6 @@
         "PROFILES": {
             "TITLE": "Profili",
             "SUBTITLE": "Dai a ogni persona della famiglia il suo profilo su questo server. Il PIN di un profilo è un blocco leggero per bambini e coinquilini, non una misura di sicurezza: chiunque abbia accesso al server può comunque raggiungere tutti i suoi dati.",
-            "SHARED_NOTE_FAVORITES": "I preferiti sono condivisi da tutti i profili finché la loro sincronizzazione non viene attivata.",
-            "SHARED_NOTE_HISTORY": "Gli elementi guardati di recente sono condivisi da tutti i profili finché la loro sincronizzazione non viene attivata.",
-            "SHARED_NOTE_ACTIVITY": "Le posizioni di riproduzione sono condivise da tutti i profili finché la loro sincronizzazione non viene attivata.",
             "UNSUPPORTED": "Nessun server connesso supporta i profili, quindi le impostazioni non hanno una sezione Profili. Collega o aggiorna un server per usarli.",
             "LOADING": "Caricamento dei profili…",
             "LOAD_ERROR_TITLE": "Impossibile caricare i profili",
@@ -905,6 +902,8 @@
             "LIST_TITLE": "Membri della famiglia",
             "ADD": "Aggiungi profilo",
             "LIMIT_REACHED": "Un server può contenere fino a {{max}} profili.",
+            "MAIN_PROFILE": "Profilo principale",
+            "MORE_ACTIONS": "Altre azioni per {{name}}",
             "MOVE_UP": "Sposta {{name}} su",
             "MOVE_DOWN": "Sposta {{name}} giù",
             "EDIT": "Modifica {{name}}",
@@ -922,6 +921,8 @@
             "COLOUR": "Colore",
             "EMOJI": "Emoji (facoltativa)",
             "EMOJI_HINT": "Una sola emoji, mostrata al posto della prima lettera.",
+            "EMOJI_LETTER": "Usa la prima lettera",
+            "EMOJI_CUSTOM": "Oppure incolla un'emoji a scelta",
             "KIDS": "Profilo bambini",
             "KIDS_HINT": "Per uscire da un profilo bambini serve il PIN parentale. Un profilo bambini non può avere un PIN del profilo.",
             "KIDS_DEFAULT_HINT": "Il profilo predefinito non può essere un profilo bambini.",
@@ -1055,7 +1056,33 @@
             "LINKS_COUNT": "{{count}} collegamenti",
             "AVAILABLE_ONLY": "Solo i titoli che ho",
             "AVAILABLE_ONLY_DESCRIPTION": "Nascondi film e serie che nessuna delle tue fonti ha. Le persone restano sempre sulla mappa."
-        }
+        },
+        "NAV_PROXY": "Proxy",
+        "PROXY_SUBTITLE": "Instrada playlist, EPG, portali e lettore integrato attraverso un proxy. Per ora mpv, VLC ed Embedded MPV si connettono direttamente.",
+        "PROXY_CONFIG_ERROR": "Impossibile leggere le impostazioni proxy salvate, quindi le richieste di rete sono bloccate. Controlla le impostazioni qui sotto e salvale di nuovo per riparare il file.",
+        "PROXY_BLOCKED": "Impossibile leggere le impostazioni proxy salvate, quindi le richieste di rete sono bloccate.",
+        "PROXY_OPEN": "Apri impostazioni proxy",
+        "PROXY_MODE": "Proxy",
+        "PROXY_MODE_DESCRIPTION": "“Disattivato” si connette direttamente. “Sistema” segue il sistema operativo. “Manuale” usa il proxy qui sotto.",
+        "PROXY_MODE_OFF": "Disattivato",
+        "PROXY_MODE_SYSTEM": "Sistema",
+        "PROXY_MODE_MANUAL": "Manuale",
+        "PROXY_URL": "URL del proxy",
+        "PROXY_URL_HINT": "http://, https:// o socks5:// con host e porta.",
+        "PROXY_URL_INVALID": "Inserisci un URL come socks5://127.0.0.1:1080.",
+        "PROXY_URL_REQUIRED": "Inserisci l’URL del proxy.",
+        "PROXY_USERNAME": "Nome utente (facoltativo)",
+        "PROXY_PASSWORD": "Password (facoltativa)",
+        "PROXY_PASSWORD_STORED": "È salvata una password",
+        "PROXY_PASSWORD_HINT": "Salvata in forma cifrata su questo dispositivo. Lascia vuoto per mantenere la password salvata.",
+        "PROXY_BYPASS": "Elenco esclusioni (facoltativo)",
+        "PROXY_BYPASS_HINT": "Host da raggiungere direttamente, uno per riga o separati da virgole.",
+        "PROXY_TEST": "Prova",
+        "PROXY_TEST_OK": "La connessione funziona.",
+        "PROXY_TEST_FAILED": "Impossibile connettersi:",
+        "PROXY_SAVE": "Salva",
+        "PROXY_SAVE_FAILED": "Impossibile salvare le impostazioni del proxy:",
+        "PROXY_SOCKS_AUTH_NOTE": "Il lettore integrato non supporta ancora SOCKS5 con nome utente. Le richieste di playlist ed EPG usano queste credenziali."
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Impossibile salvare sul server. Controlla la connessione e riprova.",
@@ -1215,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "Mostra i sottotitoli prima",
             "SUBTITLE_DELAY_INCREASE": "Mostra i sottotitoli dopo",
             "SUBTITLE_DELAY_RESET": "Reimposta il ritardo dei sottotitoli",
+            "SUBTITLE_APPEARANCE": "Aspetto sottotitoli",
+            "SUBTITLE_POSITION": "Posizione sottotitoli",
             "SUBTITLE_SIZE": "Dimensione sottotitoli",
             "SUBTITLE_COLOR": "Colore sottotitoli",
             "SUBTITLE_COLOR_DEFAULT": "Predefinito",
@@ -1403,19 +1432,10 @@
         "TRY_DIFFERENT_SEARCH": "Prova con un altro termine di ricerca",
         "DETAILS_DIALOG": {
             "TITLE": "Dettagli canale",
-            "DESCRIPTION": "Metadati di sola lettura analizzati dal file della playlist.",
-            "SUMMARY": "Riepilogo",
-            "TVG": "Metadati TVG",
             "CATCHUP": "Catch-up TV",
-            "HTTP": "Header HTTP",
-            "NAME": "Nome",
             "CHANNEL_ID": "ID canale",
             "STREAM_URL": "URL stream",
-            "COPY_STREAM_URL": "Copia URL dello stream",
-            "GROUP": "Gruppo",
             "RADIO": "Radio live",
-            "CATCHUP_AVAILABLE": "Catch-up disponibile",
-            "WINDOW": "Finestra archivio",
             "PLAYBACK_SUPPORTED": "Riproduzione supportata",
             "EPG_PARAMS": "Parametri EPG",
             "TIMESHIFT": "Differita",
@@ -1426,14 +1446,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Tipo di catch-up",
             "CATCHUP_SOURCE": "Sorgente catch-up",
-            "CATCHUP_DAYS": "Giorni di catch-up",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "Non specificato",
-            "NOT_AVAILABLE": "Non disponibile",
             "DAYS_ONE": "1 giorno",
-            "DAYS_OTHER": "{{count}} giorni"
+            "DAYS_OTHER": "{{count}} giorni",
+            "CATCHUP_NONE": "Non offerto da questa playlist",
+            "NOT_SET": "Non impostato nella playlist:",
+            "COPY_VALUE": "Copia: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Gestisci gruppi"
@@ -2634,7 +2654,10 @@
             "GROUP_GLOBAL": "Azioni globali",
             "GROUP_VIEW": "Vista corrente",
             "GROUP_RECENT": "Usati di recente",
-            "GROUP_SETTINGS": "Impostazioni"
+            "GROUP_SETTINGS": "Impostazioni",
+            "GROUP_SEARCH": "Cerca contenuti",
+            "SEARCH_THIS_SOURCE": "Cerca «{{query}}» in questa sorgente",
+            "SEARCH_ALL_SOURCES": "Cerca «{{query}}» in tutte le sorgenti"
         },
         "SHORTCUTS": {
             "TITLE": "Scorciatoie da tastiera",
@@ -3164,7 +3187,6 @@
         "DOWNLOAD_RECOVERY": "Un file nella cartella dei download richiede attenzione"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Predefinito",
         "BADGE_KIDS": "Bambini",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {
@@ -3201,6 +3223,7 @@
         },
         "PICKER": {
             "TITLE": "Chi sta guardando?",
+            "LAST_USED": "Ultimo usato",
             "MANAGE": "Gestisci profili",
             "OPEN_PARENTAL_LOCK": "Apri le impostazioni del controllo parentale",
             "LOADING": "Apertura dei profili…",

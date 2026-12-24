@@ -9,7 +9,7 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     getM3uArchiveDays,
@@ -20,29 +20,19 @@ import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
-import {
-    DialogFooterDirective,
-    DialogHeaderEndDirective,
-} from '@iptvnator/ui/dialog';
+import { DialogFooterDirective } from '@iptvnator/ui/dialog';
 
-interface ChannelDetailField {
-    readonly empty?: boolean;
+interface ChannelDetailRow {
     readonly labelKey: string;
-    readonly monospace?: boolean;
-    readonly translateParams?: Record<string, number>;
-    readonly value?: string;
-    readonly valueKey?: string;
+    readonly monospace: boolean;
+    readonly value: string;
 }
 
-interface HeroStat {
-    readonly empty?: boolean;
-    readonly icon: string;
-    readonly labelKey: string;
-    readonly mono?: boolean;
-    readonly translateParams?: Record<string, number>;
-    readonly value?: string;
-    readonly valueKey?: string;
-}
+type DetailField = readonly [
+    labelKey: string,
+    value: string | null | undefined,
+    monospace?: boolean,
+];
 
 @Component({
     selector: 'app-channel-details-dialog',
@@ -51,7 +41,6 @@ interface HeroStat {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         DialogFooterDirective,
-        DialogHeaderEndDirective,
         DialogShellComponent,
         ClipboardModule,
         MatButtonModule,
@@ -62,6 +51,7 @@ interface HeroStat {
 })
 export class ChannelDetailsDialogComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
+    private readonly translate = inject(TranslateService);
     readonly channel = inject<Channel>(MAT_DIALOG_DATA);
 
     /** Opens the dialog with the size every entry point shares. */
@@ -70,11 +60,12 @@ export class ChannelDetailsDialogComponent {
         channel: Channel
     ): MatDialogRef<ChannelDetailsDialogComponent> {
         return dialog.open(ChannelDetailsDialogComponent, {
-            ...dialogSize('lg'),
+            ...dialogSize('md'),
             data: channel,
         });
     }
     private readonly dialog = inject(MatDialog);
+    private readonly dialogRef = inject(MatDialogRef, { optional: true });
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     get supportsEpgMapping(): boolean {
         return (
@@ -88,149 +79,85 @@ export class ChannelDetailsDialogComponent {
         this.channel
     );
 
-    logoError = false;
+    readonly archiveWindowKey =
+        this.archiveDays === 1
+            ? 'CHANNELS.DETAILS_DIALOG.DAYS_ONE'
+            : 'CHANNELS.DETAILS_DIALOG.DAYS_OTHER';
 
-    readonly hasTvgData = !!(
-        this.channel.tvg?.id ||
-        this.channel.tvg?.name ||
-        this.channel.tvg?.url ||
-        this.channel.tvg?.rec
-    );
+    /** Group, and "Radio" for a radio channel, under the channel name. */
+    readonly subtitle =
+        [
+            this.channel.group?.title?.trim(),
+            this.channel.radio === 'true'
+                ? this.translate.instant('CHANNELS.DETAILS_DIALOG.RADIO')
+                : '',
+        ]
+            .filter(Boolean)
+            .join(' \u00b7 ') ||
+        this.translate.instant('CHANNELS.DETAILS_DIALOG.TITLE');
 
-    readonly hasHttpData = !!(
-        this.channel.http?.origin ||
-        this.channel.http?.referrer ||
-        this.channel.http?.['user-agent']
-    );
-
-    readonly heroStats: HeroStat[] = [
-        {
-            icon: 'tag',
-            labelKey: 'CHANNELS.DETAILS_DIALOG.CHANNEL_ID',
-            value: this.channel.id?.trim() || undefined,
-            valueKey: this.channel.id?.trim()
-                ? undefined
-                : 'CHANNELS.DETAILS_DIALOG.EMPTY',
-            mono: true,
-            empty: !this.channel.id?.trim(),
-        },
-        {
-            icon: 'folder',
-            labelKey: 'CHANNELS.DETAILS_DIALOG.GROUP',
-            value: this.channel.group?.title?.trim() || undefined,
-            valueKey: this.channel.group?.title?.trim()
-                ? undefined
-                : 'CHANNELS.DETAILS_DIALOG.EMPTY',
-            empty: !this.channel.group?.title?.trim(),
-        },
-        this.createArchiveHeroStat(),
-        {
-            icon: 'schedule',
-            labelKey: 'CHANNELS.DETAILS_DIALOG.TIMESHIFT',
-            value: this.channel.timeshift?.trim() || undefined,
-            valueKey: this.channel.timeshift?.trim()
-                ? undefined
-                : 'CHANNELS.DETAILS_DIALOG.NOT_AVAILABLE',
-            empty: !this.channel.timeshift?.trim(),
-        },
-    ];
-
-    readonly streamFields: ChannelDetailField[] = [
-        this.field(
-            'CHANNELS.DETAILS_DIALOG.EPG_PARAMS',
-            this.channel.epgParams,
-            true
-        ),
-        this.field(
-            'CHANNELS.DETAILS_DIALOG.TVG_LOGO',
-            this.channel.tvg?.logo,
-            true
-        ),
-    ];
-
-    readonly tvgFields: ChannelDetailField[] = [
-        this.field(
-            'CHANNELS.DETAILS_DIALOG.TVG_ID',
-            this.channel.tvg?.id,
-            true
-        ),
-        this.field('CHANNELS.DETAILS_DIALOG.TVG_NAME', this.channel.tvg?.name),
-        this.field(
-            'CHANNELS.DETAILS_DIALOG.TVG_URL',
-            this.channel.tvg?.url,
-            true
-        ),
-        this.field('CHANNELS.DETAILS_DIALOG.TVG_REC', this.channel.tvg?.rec),
-    ];
-
-    readonly catchupFields: ChannelDetailField[] = [
-        this.field(
+    /** Every field the playlist sets for the channel, in reading order. */
+    readonly rows: ChannelDetailRow[] = this.present([
+        ['CHANNELS.DETAILS_DIALOG.STREAM_URL', this.channel.url, true],
+        ['CHANNELS.DETAILS_DIALOG.CHANNEL_ID', this.channel.id, true],
+        ...this.guideFields(),
+        ['CHANNELS.DETAILS_DIALOG.TVG_REC', this.channel.tvg?.rec],
+        ['CHANNELS.DETAILS_DIALOG.TIMESHIFT', this.channel.timeshift],
+        ['CHANNELS.DETAILS_DIALOG.CATCHUP_TYPE', this.channel.catchup?.type],
+        [
             'CHANNELS.DETAILS_DIALOG.CATCHUP_SOURCE',
             this.channel.catchup?.source,
-            true
-        ),
-        this.field(
-            'CHANNELS.DETAILS_DIALOG.CATCHUP_DAYS',
-            this.channel.catchup?.days
-        ),
-    ];
-
-    readonly httpFields: ChannelDetailField[] = [
-        this.field(
+            true,
+        ],
+        [
             'CHANNELS.DETAILS_DIALOG.HTTP_ORIGIN',
             this.channel.http?.origin,
-            true
-        ),
-        this.field(
+            true,
+        ],
+        [
             'CHANNELS.DETAILS_DIALOG.HTTP_REFERRER',
             this.channel.http?.referrer,
-            true
-        ),
-        this.field(
+            true,
+        ],
+        [
             'CHANNELS.DETAILS_DIALOG.HTTP_USER_AGENT',
             this.channel.http?.['user-agent'],
-            true
-        ),
-    ];
+            true,
+        ],
+    ]);
 
-    private createArchiveHeroStat(): HeroStat {
-        if (!this.catchupAvailable) {
-            return {
-                empty: true,
-                icon: 'history',
-                labelKey: 'CHANNELS.DETAILS_DIALOG.WINDOW',
-                valueKey: 'CHANNELS.DETAILS_DIALOG.NOT_AVAILABLE',
-            };
-        }
+    /**
+     * Guide fields the playlist leaves out, named in one line. Archive and
+     * HTTP fields are not listed: the catch-up row covers the first, and a
+     * playlist without request headers is the usual case.
+     */
+    readonly missingLabelKeys: string[] = this.guideFields()
+        .filter(([, value]) => !value?.trim())
+        .map(([labelKey]) => labelKey);
 
-        return {
-            icon: 'history',
-            labelKey: 'CHANNELS.DETAILS_DIALOG.WINDOW',
-            translateParams: { count: this.archiveDays },
-            valueKey:
-                this.archiveDays === 1
-                    ? 'CHANNELS.DETAILS_DIALOG.DAYS_ONE'
-                    : 'CHANNELS.DETAILS_DIALOG.DAYS_OTHER',
-        };
+    private guideFields(): DetailField[] {
+        const tvg = this.channel.tvg;
+        return [
+            ['CHANNELS.DETAILS_DIALOG.TVG_ID', tvg?.id, true],
+            ['CHANNELS.DETAILS_DIALOG.TVG_NAME', tvg?.name],
+            ['CHANNELS.DETAILS_DIALOG.TVG_LOGO', tvg?.logo, true],
+            ['CHANNELS.DETAILS_DIALOG.TVG_URL', tvg?.url, true],
+            [
+                'CHANNELS.DETAILS_DIALOG.EPG_PARAMS',
+                this.channel.epgParams,
+                true,
+            ],
+        ];
     }
 
-    private field(
-        labelKey: string,
-        value: string | null | undefined,
-        monospace = false
-    ): ChannelDetailField {
-        const normalized = value?.trim() ?? '';
-
-        if (!normalized) {
-            return {
-                empty: true,
+    private present(fields: readonly DetailField[]): ChannelDetailRow[] {
+        return fields
+            .map(([labelKey, value, monospace = false]) => ({
                 labelKey,
                 monospace,
-                valueKey: 'CHANNELS.DETAILS_DIALOG.EMPTY',
-            };
-        }
-
-        return { labelKey, monospace, value: normalized };
+                value: value?.trim() ?? '',
+            }))
+            .filter((row) => row.value !== '');
     }
 
     openEpgMapping(): void {
@@ -239,6 +166,9 @@ export class ChannelDetailsDialogComponent {
             return;
         }
 
+        // The mapping dialog takes this one's place: two stacked dialogs
+        // would need two dismissals to get back to the list.
+        this.dialogRef?.close();
         EpgMappingDialogComponent.open(this.dialog, {
             channelKey,
             channelName: this.channel.name ?? channelKey,

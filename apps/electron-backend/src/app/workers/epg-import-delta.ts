@@ -9,7 +9,7 @@ const canonical = (value: string) =>
 
 // Listed keys survive the archive cutoff, including dated rows. Expiring
 // and reinserting them would churn every index and change their row IDs.
-const classify = `
+const classify = (same: string) => `
     INSERT INTO temp.epg_import_decisions (cached_id, sequence, action)
     SELECT p.id, COALESCE(i.sequence, 0),
         CASE
@@ -27,7 +27,7 @@ const classify = `
             WHEN i.sequence IS NOT NULL
                 AND i.description IS p.description AND i.category IS p.category
                 AND i.icon_url IS p.icon_url AND i.rating IS p.rating
-                AND i.episode_num IS p.episode_num THEN 'same'
+                AND i.episode_num IS p.episode_num THEN ${same}
         END
     FROM epg_programs p LEFT JOIN temp.epg_import_programmes i
         ON i.channel_id = p.channel_id AND i.start_at = unixepoch(p.start, 'subsec') AND i.title = p.title
@@ -43,7 +43,7 @@ export const REMOVE_OVERLAPS_BY_ID = `
         (SELECT cached_id FROM temp.epg_import_decisions WHERE action = 'overlap')
 `;
 
-export const EXCLUDE_UNCHANGED = `AND NOT EXISTS (
+const EXCLUDE_UNCHANGED = `AND NOT EXISTS (
     SELECT 1 FROM temp.epg_import_decisions AS decision
     WHERE decision.action = 'same' AND decision.sequence = epg_import_programmes.sequence
 )`;
@@ -71,14 +71,43 @@ export function applySparseReschedules(
     return true;
 }
 
+// A dense, 1-based staging sequence needs one bit per listing. Keep the
+// existing disk-backed key for small imports and above the 1 MiB budget.
+function trackMatches(db: BetterSqlite3.Database, total: number) {
+    if (total <= 1000 || total > 8 * 1024 * 1024) return undefined;
+    const bits = new Uint8Array(Math.ceil(total / 8));
+    let count = 0;
+    db.function(
+        'epg_import_mark_same',
+        { directOnly: true },
+        (sequence: number) => {
+            const index = sequence - 1;
+            bits[index >> 3] |= 1 << (index & 7);
+            count++;
+            // The decision table ignores NULL actions.
+            return null;
+        }
+    );
+    db.function(
+        'epg_import_changed',
+        { directOnly: true },
+        (sequence: number) => {
+            const index = sequence - 1;
+            return bits[index >> 3] & (1 << (index & 7)) ? 0 : 1;
+        }
+    );
+    return () => count;
+}
+
 export function prepareEpgDelta(
     db: BetterSqlite3.Database,
     sourceUrl: string,
-    cutoff: string
-): { version: number; unchanged: number; retimed: number } | undefined {
+    cutoff: string,
+    total: number
+) {
     const version = db.pragma('main.data_version', { simple: true }) as number;
-    // One file-backed key serves both deletion by action and matching by
-    // staging sequence. Ignore only the CASE's NULL (no action) rows.
+    // Rebuild both sets on retry, including after a cancelled publication.
+    const matches = trackMatches(db, total);
     db.exec(`
         CREATE TEMP TABLE IF NOT EXISTS epg_import_decisions (
             cached_id INTEGER NOT NULL,
@@ -88,7 +117,8 @@ export function prepareEpgDelta(
         ) WITHOUT ROWID;
         DELETE FROM temp.epg_import_decisions;
     `);
-    db.prepare(classify).run({ sourceUrl, cutoff });
+    const same = matches ? 'epg_import_mark_same(i.sequence)' : "'same'";
+    db.prepare(classify(same)).run({ sourceUrl, cutoff });
     const count = db
         .prepare<[string], number>(
             'SELECT COUNT(*) FROM temp.epg_import_decisions WHERE action = ?'
@@ -97,7 +127,10 @@ export function prepareEpgDelta(
     if (count.get('legacy')) return undefined;
     return {
         version,
-        unchanged: count.get('same') ?? 0,
+        unchanged: matches?.() ?? count.get('same') ?? 0,
+        excludeUnchanged: matches
+            ? 'AND epg_import_changed(sequence)'
+            : EXCLUDE_UNCHANGED,
         retimed: count.get('retime') ?? 0,
     };
 }

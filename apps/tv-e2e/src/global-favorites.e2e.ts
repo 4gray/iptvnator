@@ -1,6 +1,13 @@
 import { expect, Page, test } from '@playwright/test';
 import { tvBackCodes } from '@iptvnator/tv/util';
-import { addSource, chooseTv, forgetStoredLists, nav, start } from './helpers';
+import {
+    backFromPlayback,
+    addSource,
+    chooseTv,
+    forgetStoredLists,
+    nav,
+    start,
+} from './helpers';
 import { prepareLiveMedia } from './live-media';
 
 const sourceA = 'Synthetic playlist A';
@@ -164,7 +171,7 @@ for (const back of ['Escape', 'Samsung Return'] as const)
         await expect(page.locator('.channel.is-playing')).toBeFocused();
         await pressBack();
         await expect(page.locator('.native-player.fullscreen')).toBeVisible();
-        await pressBack();
+        await backFromPlayback(page, pressBack);
         await expect(card).toBeFocused();
         await expect(page.locator('video[src],video source')).toHaveCount(0);
         await expect(page.locator('.channel-card')).toHaveCount(2);
@@ -299,7 +306,7 @@ for (const action of ['Back', 'Settings', 'newer channel'] as const)
                 await expect(page.locator('.player-source-name')).toHaveText(
                     sourceB
                 );
-                await page.keyboard.press('Escape');
+                await backFromPlayback(page);
                 await expect(savedChannel(page, sourceB)).toBeFocused();
             } else {
                 await expect(page.locator('.loading')).toBeHidden();
@@ -431,7 +438,7 @@ for (const provider of ['stalker', 'm3u'] as const)
                     .evaluate((video: HTMLVideoElement) => video.currentTime)
             )
             .toBeGreaterThan(0.1);
-        await page.keyboard.press('Escape');
+        await backFromPlayback(page);
         await expect(card).toBeFocused();
         await expect(page.locator('video[src],video source')).toHaveCount(0);
     });
@@ -456,7 +463,7 @@ test('fullscreen Back restores a favorite beyond the first virtual window and it
     expect(scroll).toBeGreaterThan(1000);
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(
         page.locator('[data-focus=' + JSON.stringify(key) + ']')
     ).toBeFocused();
@@ -500,7 +507,7 @@ test('removing a playing favorite preserves the same provider ID in another sour
             .locator('.player-bottom')
             .getByRole('button', { name: 'Save', exact: false })
     ).toHaveAttribute('aria-pressed', 'false');
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="favorites:live"]')).toBeFocused();
     await expect(page.locator('.channel-card')).toHaveCount(1);
     await expect(savedChannel(page, sourceB)).toBeVisible();

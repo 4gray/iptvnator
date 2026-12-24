@@ -225,6 +225,53 @@ describe('PlayerControlsComponent subtitle settings', () => {
         });
     });
 
+    it('raises, lowers and resets the subtitle position where supported', () => {
+        setCapabilities({ subtitles: true, subtitleStyle: true });
+        const style = (raisePercent?: number) => ({
+            sizePercent: 125,
+            color: null,
+            ...(raisePercent === undefined ? {} : { raisePercent }),
+        });
+        const track = { id: 0, label: 'English', selected: true };
+        setState({ subtitleTracks: [track], subtitleStyle: style() });
+        fixture.detectChanges();
+        openSubtitleMenu();
+        const row = () =>
+            query('[data-test-id="player-controls-subtitle-position"]');
+        const buttons = () =>
+            Array.from(row()?.querySelectorAll('button') ?? []);
+        expect(row()).toBeNull();
+
+        setCapabilities({
+            subtitles: true,
+            subtitleStyle: true,
+            subtitlePosition: true,
+        });
+        fixture.detectChanges();
+        expect(buttons().map((button) => button.disabled)).toEqual([
+            true,
+            false,
+            true,
+        ]);
+        buttons()[1].click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(
+            style(5)
+        );
+
+        setState({ subtitleTracks: [track], subtitleStyle: style(90) });
+        fixture.detectChanges();
+        expect(row()?.textContent).toContain('+90%');
+        expect(buttons()[1].disabled).toBe(true);
+        buttons()[0].click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(
+            style(85)
+        );
+        buttons()[2].click();
+        expect(fake.commands.setSubtitleStyle).toHaveBeenLastCalledWith(
+            style(0)
+        );
+    });
+
     it('guards the new commands behind their capabilities', () => {
         const component = fixture.componentInstance;
         // Without a subtitle group the panel cannot open, and without the
@@ -238,6 +285,8 @@ describe('PlayerControlsComponent subtitle settings', () => {
         component.subtitleSettings.resetDelay();
         component.subtitleSettings.setSize(150);
         component.subtitleSettings.setColor('#ffffff');
+        component.subtitleSettings.adjustRaise(1);
+        component.subtitleSettings.resetRaise();
 
         expect(fake.commands.addExternalSubtitleFile).not.toHaveBeenCalled();
         expect(fake.commands.setSubtitleDelay).not.toHaveBeenCalled();

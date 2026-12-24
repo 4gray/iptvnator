@@ -34,6 +34,7 @@ import PlaylistEvents from '../events/playlist.events';
 import ParentalLockEvents from '../events/parental-lock.events';
 import RemoteControlEvents from '../events/remote-control.events';
 import SettingsEvents from '../events/settings.events';
+import ProxyEvents from '../events/proxy.events';
 import SharedEvents from '../events/shared.events';
 import StalkerEvents from '../events/stalker.events';
 import XtreamEvents from '../events/xtream.events';
@@ -93,6 +94,7 @@ export function bootstrapDeferredEvents(
     SharedEvents.bootstrapSharedEvents();
     PlayerEvents.bootstrapPlayerEvents();
     SettingsEvents.bootstrapSettingsEvents();
+    ProxyEvents.bootstrapProxyEvents();
     ParentalLockEvents.bootstrapParentalLockEvents();
     StalkerEvents.bootstrapStalkerEvents();
     XtreamEvents.bootstrapXtreamEvents();

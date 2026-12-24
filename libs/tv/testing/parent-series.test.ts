@@ -119,3 +119,62 @@ test('unavailable or incomplete parent lookups never synthesize an episode-only 
         /incomplete/
     );
 });
+
+for (const [pageSize, row, expectedPages] of [
+    [40, 801, 21],
+    [40, 1200, 30],
+    [60, 1200, 20],
+    [50, 1000, 20],
+    [15, 300, 20],
+] as const) {
+    test(`parent lookup reaches row ${row} with ${pageSize}-item pages`, async () => {
+        const items = Array.from({ length: row }, (_, i) =>
+            i === row - 1 ? parent : { ...parent, id: 'other-' + i }
+        );
+        let requests = 0;
+        const provider = client(async (_kind, _category, page) => {
+            requests++;
+            return {
+                items: items.slice(page * pageSize, (page + 1) * pageSize),
+                total: items.length,
+                page,
+                pageSize,
+                categories: [],
+            };
+        });
+        assert.equal(
+            await findParentSeries(provider, source, episode, signal()),
+            parent
+        );
+        assert.equal(requests, expectedPages);
+    });
+}
+
+for (const [pageSize, limit] of [
+    [40, 30],
+    [60, 20],
+    [50, 20],
+    [15, 20],
+] as const) {
+    test(`parent lookup with ${pageSize}-item pages stops at ${limit} requests`, async () => {
+        const items = Array.from({ length: pageSize * limit + 1 }, (_, i) =>
+            i === pageSize * limit ? parent : { ...parent, id: 'other-' + i }
+        );
+        let requests = 0;
+        const provider = client(async (_kind, _category, page) => {
+            requests++;
+            return {
+                items: items.slice(page * pageSize, (page + 1) * pageSize),
+                total: items.length,
+                page,
+                pageSize,
+                categories: [],
+            };
+        });
+        await assert.rejects(
+            findParentSeries(provider, source, episode, signal()),
+            /incomplete/
+        );
+        assert.equal(requests, limit);
+    });
+}

@@ -5,6 +5,7 @@ import {
 } from '@iptvnator/portal/xtream/client';
 import {
     Catalog,
+    tvCatalogPageSize,
     CatalogSort,
     Kind,
     Media,
@@ -24,6 +25,7 @@ import { defaultCatalogCache } from './catalog-store';
 import { tvLog } from './tv-log';
 import { XtreamCatalogOrder } from './xtream-order';
 import { slimXtreamRows } from './xtream-rows';
+import { resolveXtreamEpisode } from './xtream-episode';
 
 /** The whole list behind a kind; episodes come from their series. */
 const listOf = (kind: Kind) =>
@@ -39,6 +41,7 @@ export class XtreamProvider implements ProviderClient {
     private client: XtreamClient;
     private lists: CatalogLists;
     private order = new XtreamCatalogOrder();
+    private readonly pageSize = tvCatalogPageSize();
     constructor(
         private source: Source,
         transport: ProviderGateway,
@@ -99,9 +102,11 @@ export class XtreamProvider implements ProviderClient {
         const key = `${type}:categories`;
         try {
             // A page or an error object is no answer: only a list replaces the last one.
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             const value = validList(
                 await this.client.request(`get_${type}_categories`, {}, signal)
             );
+            if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
             this.lists.remember(key, value);
             return value;
         } catch (error) {
@@ -114,7 +119,7 @@ export class XtreamProvider implements ProviderClient {
             return kept ?? [];
         }
     }
-    private media(
+    media(
         raw: Record<string, unknown>,
         kind: Kind,
         categoryName?: string
@@ -160,16 +165,17 @@ export class XtreamProvider implements ProviderClient {
             id: text(r.category_id),
             name: text(r.category_name),
         }));
-        const sorted = this.order.rows(
+        const sorted = await this.order.rows(
             type,
             data,
             { kind, category, query, sort },
+            signal,
             () => !signal.aborted && this.lists.peek(type) === data
         );
         const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
         return {
             items: sorted
-                .slice(page * 60, (page + 1) * 60)
+                .slice(page * this.pageSize, (page + 1) * this.pageSize)
                 .map((raw) =>
                     this.media(
                         raw,
@@ -178,6 +184,7 @@ export class XtreamProvider implements ProviderClient {
                     )
                 ),
             total: sorted.length,
+            pageSize: this.pageSize,
             page,
             categories,
         };
@@ -267,14 +274,22 @@ export class XtreamProvider implements ProviderClient {
                         : this.client.formats[0]
                 ),
             };
-        if (item.kind === 'episode')
+        if (item.kind === 'episode') {
+            const media = await resolveXtreamEpisode(
+                this.source,
+                item,
+                signal,
+                (parent) => this.episodes(parent, signal)
+            );
             return {
                 url: this.client.stream(
                     'series',
-                    item.providerId,
-                    text(item.raw.container_extension)
+                    media.providerId,
+                    text(media.raw.container_extension)
                 ),
+                ...(media === item ? {} : { media }),
             };
+        }
         let source =
             resolveXtreamVodPlaybackSource(
                 item.raw.details as XtreamVodDetails

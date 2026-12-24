@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
@@ -18,14 +19,14 @@ const INCONCLUSIVE: EmbeddedMpvSupport = {
 
 describe('SettingsEmbeddedMpvFacade', () => {
     const originalElectron = window.electron;
-    let getEmbeddedMpvSupport: jest.Mock;
+    let getEmbeddedMpvSupport: Mock;
     let facade: SettingsEmbeddedMpvFacade;
     let savedPlayer: VideoPlayer;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         savedPlayer = VideoPlayer.EmbeddedMpv;
-        getEmbeddedMpvSupport = jest.fn();
+        getEmbeddedMpvSupport = vi.fn();
         window.electron = {
             platform: 'linux',
             getEmbeddedMpvSupport,
@@ -49,7 +50,7 @@ describe('SettingsEmbeddedMpvFacade', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         window.electron = originalElectron;
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('offers Embedded MPV once an inconclusive answer turns into supported', async () => {
@@ -61,10 +62,10 @@ describe('SettingsEmbeddedMpvFacade', () => {
         expect(facade.supported()).toBe(false);
 
         // The page stays open; nobody calls load() again.
-        await jest.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS);
+        await vi.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS);
         expect(facade.supported()).toBe(true);
 
-        await jest.advanceTimersByTimeAsync(
+        await vi.advanceTimersByTimeAsync(
             EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3
         );
         expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
@@ -75,7 +76,7 @@ describe('SettingsEmbeddedMpvFacade', () => {
         await facade.load();
 
         TestBed.resetTestingModule();
-        await jest.advanceTimersByTimeAsync(
+        await vi.advanceTimersByTimeAsync(
             EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3
         );
 

@@ -2,81 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import {
-    createProvider,
-    ProviderTransport,
-    ResidentLists,
-} from '@iptvnator/tv/data-access';
+import { createProvider, ProviderTransport } from '@iptvnator/tv/data-access';
 import type { Source } from '@iptvnator/tv/util';
-import { MemoryStore, NOW } from './catalog-fixtures';
-
-const source: Source = {
-    id: 'xtream',
-    provider: 'xtream',
-    name: 'Test',
-    url: 'https://provider.invalid',
-    username: 'user',
-    password: 'password',
-};
-// 150 synthetic movies in two categories, added one day apart, titles out of order.
-const rows = Array.from({ length: 150 }, (_, i) => ({
-    stream_id: i + 1,
-    name: `Movie ${String((i * 37) % 150).padStart(3, '0')}`,
-    category_id: i % 2 ? '2' : '1',
-    added: String(1700000000 + i * 86400),
-}));
-const categories = [
-    { category_id: '1', category_name: 'One' },
-    { category_id: '2', category_name: 'Two' },
-];
-
-function provider(initialCategories = categories) {
-    const actions: string[] = [];
-    const reads = { title: 0, artwork: 0 };
-    let currentCategories = initialCategories;
-    const movies = rows.map((row) => ({
-        ...row,
-        get name() {
-            reads.title++;
-            return row.name;
-        },
-        get stream_icon() {
-            reads.artwork++;
-            return undefined;
-        },
-    }));
-    // A list read from the TV is used as stored, so the counters see every
-    // read a page makes; a downloaded list is copied once to fit on the TV.
-    const store = new MemoryStore();
-    store.save('vod', { rows: movies, savedAt: NOW }, source);
-    class Transport extends ProviderTransport {
-        async request(
-            _source: Source,
-            _route: 'xtream' | 'stalker' | 'parse',
-            params: Record<string, string | number>
-        ) {
-            actions.push(String(params.action));
-            if (params.action === 'get_vod_streams') return movies;
-            if (params.action === 'get_vod_categories')
-                return currentCategories;
-            return [];
-        }
-    }
-    return {
-        client: createProvider(
-            source,
-            new Transport('https://backend.invalid'),
-            async () => undefined,
-            { store, resident: new ResidentLists(), now: () => NOW }
-        ),
-        actions,
-        reads,
-        store,
-        setCategories(next: typeof categories) {
-            currentCategories = next;
-        },
-    };
-}
+import { categories, provider, rows, source } from './xtream-catalog-fixtures';
 
 async function allPages(
     client: ReturnType<typeof provider>['client'],
@@ -96,7 +24,8 @@ async function allPages(
             sort
         );
         titles.push(...result.items.map((m) => m.title));
-        if ((page + 1) * 60 >= result.total)
+        assert.equal(result.pageSize, 40);
+        if ((page + 1) * 40 >= result.total)
             return { titles, total: result.total };
     }
 }
@@ -131,15 +60,49 @@ test('Xtream catalog pages reuse the row order and expand only the requested pag
     const { client, store, reads } = provider();
     const signal = new AbortController().signal;
     const first = await client.catalog('movie', '', 0, '', signal, 'title');
-    assert.equal(reads.artwork, 60, 'only page one reads artwork');
+    assert.equal(reads.artwork, 40, 'only page one reads artwork');
     reads.title = 0;
     const second = await client.catalog('movie', '', 1, '', signal, 'title');
-    assert.equal(reads.artwork, 120);
-    assert.equal(reads.title, 60, 'page two reads titles only for its items');
+    assert.equal(reads.artwork, 80);
+    assert.equal(reads.title, 40, 'page two reads titles only for its items');
     assert.notEqual(second.items[0].id, first.items[0].id);
     assert.equal(store.reads, 1, 'the list is loaded once');
     const resorted = await client.catalog('movie', '', 0, '', signal, 'recent');
     assert.equal(resorted.items[0].title, rows[rows.length - 1].name);
+});
+
+test('a rapid query change interrupts the large Xtream filter and the new query works', async () => {
+    const controller = new AbortController();
+    let started = false;
+    const large = Array.from({ length: 10000 }, (_, i) => ({
+        ...rows[i % rows.length],
+        stream_id: i + 1,
+        name: i === 9999 ? 'Unique final title' : 'Movie ' + i,
+    }));
+    const { client, reads } = provider(categories, large, () => {
+        if (!started) {
+            started = true;
+            setTimeout(() => controller.abort(), 0);
+        }
+    });
+    await assert.rejects(
+        client.catalog('movie', '', 0, 'Movie', controller.signal, 'title'),
+        { name: 'AbortError' }
+    );
+    assert.ok(
+        reads.title >= 128 && reads.title <= 1024 && reads.title % 128 === 0,
+        'the abandoned scan stops at the first adaptive chunk boundary'
+    );
+    const latest = await client.catalog(
+        'movie',
+        '',
+        0,
+        'Unique final',
+        new AbortController().signal,
+        'title'
+    );
+    assert.equal(latest.total, 1);
+    assert.equal(latest.items[0].title, 'Unique final title');
 });
 
 test('Xtream keeps each list order while Home loads the other lists', async () => {
@@ -252,8 +215,54 @@ test('an updated Xtream list lets the replaced one go', async () => {
                 .raw as object
         );
     const first = await shown();
+    await client.catalog('movie', '', 0, 'zz-memoize', signal, 'title');
     assert.equal(await client.update?.('movie'), true);
     await new Promise((resolve) => setImmediate(resolve));
     gc();
     assert.equal(first.deref(), undefined, 'the replaced list is not kept');
+});
+
+test('60-title rollback remains consistent across the provider lifetime', async () => {
+    const previousWindow = globalThis.window;
+    let rollback = '1';
+    Object.assign(globalThis, {
+        window: {
+            localStorage: {
+                getItem: (key: string) =>
+                    key === 'iptvnator.tv.useSixtyTitlePages' ? rollback : null,
+            },
+        },
+    });
+    try {
+        const { client } = provider();
+        const signal = new AbortController().signal;
+        const first = await client.catalog('movie', '', 0, '', signal, 'title');
+        rollback = '0';
+        const second = await client.catalog(
+            'movie',
+            '',
+            1,
+            '',
+            signal,
+            'title'
+        );
+        assert.equal(first.pageSize, 60);
+        assert.equal(second.pageSize, 60);
+        assert.equal(
+            new Set([...first.items, ...second.items].map((item) => item.id))
+                .size,
+            120
+        );
+        const fresh = await provider().client.catalog(
+            'movie',
+            '',
+            0,
+            '',
+            signal,
+            'title'
+        );
+        assert.equal(fresh.pageSize, 40);
+    } finally {
+        Object.assign(globalThis, { window: previousWindow });
+    }
 });

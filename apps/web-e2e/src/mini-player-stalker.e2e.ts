@@ -130,11 +130,16 @@ test.describe('@stalker mini player', () => {
         await expect(categories.first()).toBeVisible({ timeout: 10_000 });
         await categories.nth(1).click();
         await page.locator('app-grid-list mat-card').first().click();
-        const title = await page
-            .getByRole('heading', { level: 1 })
-            .first()
-            .innerText();
-        await page.getByRole('button', { name: 'Add to favorites' }).click();
+        // The category heading may still be present while the detail loads.
+        const detail = page.locator('app-stalker-series-view');
+        const detailTitle = detail.getByRole('heading', { level: 1 });
+        const addFavorite = detail.getByRole('button', {
+            name: 'Add to favorites',
+        });
+        await expect(addFavorite).toBeEnabled();
+        await expect(detailTitle).toBeVisible();
+        const title = await detailTitle.innerText();
+        await addFavorite.click();
         await expect(
             page.getByRole('button', { name: 'Remove from favorites' })
         ).toBeVisible({ timeout: 10_000 });
@@ -144,6 +149,7 @@ test.describe('@stalker mini player', () => {
             .getByRole('main')
             .getByRole('button', { name: title, exact: true })
             .click();
+        await expect(detailTitle).toHaveText(title);
         const episodes = page.locator('.episode-item');
         await episodes.nth(1).locator('.episode-item__target').click();
         await playFrom12(page);

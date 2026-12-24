@@ -1,4 +1,7 @@
-import type { StalkerCatalogItemWrite } from '@iptvnator/shared/interfaces';
+import type {
+    StalkerCatalogItemWrite,
+    StalkerCatalogType,
+} from '@iptvnator/shared/interfaces';
 import { normalizeStalkerEntityId } from './stalker-favorite-identity';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 
@@ -78,4 +81,22 @@ export function isStalkerCatalogRefusal(error: unknown): boolean {
         isStalkerAuthorizationFailure(error) ||
         (typeof message === 'string' && /HTTP Error 429\b/.test(message))
     );
+}
+
+/**
+ * One page of the whole catalog, newest first: the order a refresh relies on
+ * to meet new titles before the ones the copy already holds.
+ */
+export function stalkerCatalogPageRequest(
+    type: StalkerCatalogType,
+    page: number
+): Record<string, string | number> {
+    return {
+        action: 'get_ordered_list',
+        type,
+        ...(type === 'vod' ? { genre: '0' } : {}),
+        category: '*',
+        sortby: 'added',
+        p: page,
+    };
 }

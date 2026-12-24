@@ -16,15 +16,17 @@ describe('app menu preload listener', () => {
         const unsubscribe = subscribe(listener);
         expect(listener).toHaveBeenCalledWith('settings');
         receive({}, 'check-for-updates');
+        receive({}, 'proxy-unreadable');
         receive({}, { action: 'settings' });
         receive({}, '/arbitrary/route');
         expect(listener.mock.calls).toEqual([
             ['settings'],
             ['check-for-updates'],
+            ['proxy-unreadable'],
         ]);
         unsubscribe();
         receive({}, 'settings');
-        expect(listener).toHaveBeenCalledTimes(2);
+        expect(listener).toHaveBeenCalledTimes(3);
         const replacement = jest.fn();
         subscribe(replacement);
         expect(replacement).toHaveBeenCalledWith('settings');

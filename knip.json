@@ -21,6 +21,7 @@
         "apps/electron-backend/src/app/workers/*.worker.ts!",
         "apps/electron-backend/src/app/**/*preload*.ts!",
         "apps/web-backend/src/main*.ts!",
+        "apps/web-backend/src/app/storage/catalogue-index.worker.ts!",
         "apps/remote-control-web/src/main.ts!",
         "apps/tv/src/main.tsx!",
         "apps/tv-setup/src/main.ts!",

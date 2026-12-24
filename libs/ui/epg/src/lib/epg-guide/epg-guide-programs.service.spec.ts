@@ -33,14 +33,8 @@ async function flush(): Promise<void> {
 
 describe('EpgGuideProgramsService', () => {
     const channels = signal<EpgGuideChannel[]>([]);
-    const loadPrograms = jest.fn<
-        Promise<Map<string, EpgProgram[]>>,
-        [unknown]
-    >();
-    const loadCoverage = jest.fn<
-        Promise<Set<string>>,
-        Parameters<EpgGuideSource['loadCoverage']>
-    >();
+    const loadPrograms = vi.fn<EpgGuideSource['loadPrograms']>();
+    const loadCoverage = vi.fn<EpgGuideSource['loadCoverage']>();
     let service: EpgGuideProgramsService;
     let source: EpgGuideSource;
     const revision = signal(0);
@@ -59,12 +53,12 @@ describe('EpgGuideProgramsService', () => {
             channels,
             scopes: signal([]),
             scopeId: signal('all'),
-            setScope: jest.fn(),
+            setScope: vi.fn(),
             loadPrograms,
             loadCoverage,
             activeChannelId,
             recoveredPrograms,
-            activate: jest.fn(),
+            activate: vi.fn(),
             revision,
         };
         TestBed.configureTestingModule({
@@ -143,9 +137,9 @@ describe('EpgGuideProgramsService', () => {
     it.each(['dock', 'coverage'])(
         'applies a successful %s read to a visible stale row without waiting for its retry',
         async (recovery) => {
-            jest.useFakeTimers({ now: 1_000 });
+            vi.useFakeTimers({ now: 1_000 });
             try {
-                const expiry = jest.fn(() => 2_000);
+                const expiry = vi.fn(() => 2_000);
                 Object.assign(source, {
                     deferredCoverage: true,
                     programsExpireAt: expiry,
@@ -162,7 +156,7 @@ describe('EpgGuideProgramsService', () => {
                 service.setWindow(1_000, 2_000);
                 service.ensureLoaded([channels()[0]]);
                 await flush();
-                jest.setSystemTime(2_000);
+                vi.setSystemTime(2_000);
                 service.ensureLoaded([channels()[0]]);
                 await flush();
                 expect(service.programsFor('a')).toEqual([initial]);
@@ -182,7 +176,7 @@ describe('EpgGuideProgramsService', () => {
                 expect(service.programsFor('a')).toEqual([refreshed]);
                 expect(loadPrograms).toHaveBeenCalledTimes(2);
             } finally {
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -216,7 +210,7 @@ describe('EpgGuideProgramsService', () => {
     });
 
     it('hides confirmed empty rows during a pending scan while unverified rows stay visible', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             Object.assign(source, { deferredCoverage: true });
             channels.set([channel('a'), channel('b'), channel('c')]);
@@ -232,7 +226,7 @@ describe('EpgGuideProgramsService', () => {
             );
             service.setWindow(1000, 2000);
             service.setCoverageRequested(true);
-            await jest.advanceTimersByTimeAsync(250);
+            await vi.advanceTimersByTimeAsync(250);
             expect(service.coverageStatus()).toBe('loading');
             expect(service.isCovered('a')).toBe(false);
             expect(service.isCovered('b')).toBe(true);
@@ -241,15 +235,15 @@ describe('EpgGuideProgramsService', () => {
             await flush();
             expect(service.coverageStatus()).toBe('error');
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('keeps expired empty rows hidden until a failed recheck leaves them unverified', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            jest.setSystemTime(1000);
-            const programsExpireAt = jest.fn().mockReturnValue(2000);
+            vi.setSystemTime(1000);
+            const programsExpireAt = vi.fn().mockReturnValue(2000);
             Object.assign(source, { deferredCoverage: true, programsExpireAt });
             loadCoverage.mockImplementation(async (_window, report) => {
                 report?.('a', []);
@@ -260,7 +254,7 @@ describe('EpgGuideProgramsService', () => {
             await flush();
             expect(service.isCovered('a')).toBe(false);
 
-            jest.setSystemTime(2000);
+            vi.setSystemTime(2000);
             let failRecheck!: () => void;
             loadCoverage.mockImplementationOnce(
                 (_window, report) =>
@@ -278,7 +272,7 @@ describe('EpgGuideProgramsService', () => {
             await flush();
             expect(service.isCovered('a')).toBe(true);
             expect(service.coverageStatus()).toBe('error');
-            jest.setSystemTime(62_000);
+            vi.setSystemTime(62_000);
             service.refreshExpiredCoverage(62_000);
             await flush();
             expect(
@@ -287,16 +281,16 @@ describe('EpgGuideProgramsService', () => {
             expect(service.isCovered('a')).toBe(false);
             expect(service.coverageStatus()).toBe('idle');
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it.each([true, false])(
         'rechecks expired coverage outside the viewport (now has programmes: %s)',
         async (hasProgrammes) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             try {
-                jest.setSystemTime(1000);
+                vi.setSystemTime(1000);
                 Object.assign(source, {
                     deferredCoverage: true,
                     programsExpireAt: (id: string) =>
@@ -313,7 +307,7 @@ describe('EpgGuideProgramsService', () => {
                 expect(service.isCovered('a')).toBe(!hasProgrammes);
                 expect(service.isCovered('b')).toBe(false);
 
-                jest.setSystemTime(2000);
+                vi.setSystemTime(2000);
                 loadCoverage.mockImplementationOnce(async (_window, report) => {
                     report?.('a', hasProgrammes ? [programFor('a')] : []);
                     return new Set(hasProgrammes ? ['a'] : []);
@@ -329,7 +323,7 @@ describe('EpgGuideProgramsService', () => {
                 expect(service.isCovered('a')).toBe(hasProgrammes);
                 expect(service.isCovered('b')).toBe(false);
             } finally {
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -478,9 +472,7 @@ describe('EpgGuideProgramsService', () => {
         service.ensureLoaded(channels());
         await flush();
         expect(service.statusFor('c')).toBe('none');
-        const requested = loadPrograms.mock.calls[0][0] as {
-            channels: EpgGuideChannel[];
-        };
+        const requested = loadPrograms.mock.calls[0][0];
         expect(requested.channels.map((item) => item.id)).toEqual(['a', 'b']);
     });
 
@@ -490,9 +482,7 @@ describe('EpgGuideProgramsService', () => {
         );
         channels.set(many);
         loadPrograms.mockImplementation(async (window) => {
-            const { channels: requested } = window as {
-                channels: EpgGuideChannel[];
-            };
+            const { channels: requested } = window;
             return new Map(
                 requested.map((item) => [item.id, [programFor(item.id)]])
             );
@@ -541,9 +531,9 @@ describe('EpgGuideProgramsService', () => {
     });
 
     it('keeps rendered programmes on a failed refresh and retries after a delay', async () => {
-        jest.useFakeTimers({ now: 1000 });
+        vi.useFakeTimers({ now: 1000 });
         try {
-            const programsExpireAt = jest.fn().mockReturnValue(2000);
+            const programsExpireAt = vi.fn().mockReturnValue(2000);
             Object.assign(source, { programsExpireAt });
             const row = channels()[0];
             const original = programFor('a');
@@ -560,23 +550,23 @@ describe('EpgGuideProgramsService', () => {
             await flush();
             service.ensureLoaded([row]);
             expect(loadPrograms).toHaveBeenCalledTimes(1);
-            jest.setSystemTime(2000);
+            vi.setSystemTime(2000);
             service.ensureLoaded([row]);
             await flush();
             expect(loadPrograms).toHaveBeenCalledTimes(2);
             expect(service.programsFor('a')).toEqual([original]);
             expect(service.statusFor('a')).toBe('loaded');
-            jest.setSystemTime(31_999);
+            vi.setSystemTime(31_999);
             service.ensureLoaded([row]);
             expect(loadPrograms).toHaveBeenCalledTimes(2);
-            jest.setSystemTime(32_000);
+            vi.setSystemTime(32_000);
             programsExpireAt.mockReturnValue(60_000);
             service.ensureLoaded([row]);
             await flush();
             expect(loadPrograms).toHaveBeenCalledTimes(3);
             expect(service.programsFor('a')).toEqual([refreshed]);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -672,9 +662,7 @@ describe('EpgGuideProgramsService', () => {
         service.ensureLoaded(channels());
         await flush();
         expect(service.statusFor('empty')).toBe('none');
-        const requestedPrograms = loadPrograms.mock.calls[0][0] as {
-            channels: EpgGuideChannel[];
-        };
+        const requestedPrograms = loadPrograms.mock.calls[0][0];
         expect(requestedPrograms.channels.map((item) => item.id)).not.toContain(
             'empty'
         );

@@ -1,8 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import {
+    MAT_DIALOG_DATA,
+    MatDialog,
+    MatDialogRef,
+} from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from './channel-details-dialog.component';
 
 describe('ChannelDetailsDialogComponent', () => {
@@ -38,7 +43,9 @@ describe('ChannelDetailsDialogComponent', () => {
         timeshift: '5',
     };
 
-    beforeEach(async () => {
+    const dialogRef = { close: vi.fn() };
+
+    async function setup(data: Channel): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [
                 ChannelDetailsDialogComponent,
@@ -46,30 +53,149 @@ describe('ChannelDetailsDialogComponent', () => {
                 TranslateModule.forRoot(),
             ],
             providers: [
-                {
-                    provide: MAT_DIALOG_DATA,
-                    useValue: channel,
-                },
+                { provide: MAT_DIALOG_DATA, useValue: data },
+                { provide: MatDialogRef, useValue: dialogRef },
             ],
         }).compileComponents();
 
         fixture = TestBed.createComponent(ChannelDetailsDialogComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
-    });
+    }
 
-    it('derives archive window and playback support from parsed catchup metadata', () => {
+    function text(): string {
+        return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    }
+
+    it('derives archive window and playback support from parsed catchup metadata', async () => {
+        await setup(channel);
+
         expect(component.archiveDays).toBe(5);
         expect(component.catchupAvailable).toBe(true);
         expect(component.catchupPlaybackSupported).toBe(true);
-        expect(component.heroStats).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    labelKey: 'CHANNELS.DETAILS_DIALOG.WINDOW',
-                    translateParams: { count: 5 },
-                    valueKey: 'CHANNELS.DETAILS_DIALOG.DAYS_OTHER',
-                }),
-            ])
+        expect(component.archiveWindowKey).toBe(
+            'CHANNELS.DETAILS_DIALOG.DAYS_OTHER'
         );
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
+    });
+
+    it('reports playback support when the playlist gives no archive window', async () => {
+        await setup({
+            ...channel,
+            tvg: { ...channel.tvg, rec: '' },
+            catchup: {
+                source: 'https://provider.example.com/catchup.m3u8',
+                type: 'append',
+            },
+            timeshift: '',
+        });
+
+        expect(component.archiveDays).toBe(0);
+        expect(component.catchupPlaybackSupported).toBe(true);
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.DAYS_');
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
+    });
+
+    it('lists every field the playlist sets, each once, with a copy button on addresses and ids', async () => {
+        await setup(channel);
+
+        expect(component.rows.map((row) => row.labelKey)).toEqual([
+            'CHANNELS.DETAILS_DIALOG.STREAM_URL',
+            'CHANNELS.DETAILS_DIALOG.CHANNEL_ID',
+            'CHANNELS.DETAILS_DIALOG.TVG_ID',
+            'CHANNELS.DETAILS_DIALOG.TVG_NAME',
+            'CHANNELS.DETAILS_DIALOG.TVG_LOGO',
+            'CHANNELS.DETAILS_DIALOG.TVG_URL',
+            'CHANNELS.DETAILS_DIALOG.EPG_PARAMS',
+            'CHANNELS.DETAILS_DIALOG.TVG_REC',
+            'CHANNELS.DETAILS_DIALOG.TIMESHIFT',
+            'CHANNELS.DETAILS_DIALOG.CATCHUP_TYPE',
+            'CHANNELS.DETAILS_DIALOG.CATCHUP_SOURCE',
+            'CHANNELS.DETAILS_DIALOG.HTTP_ORIGIN',
+            'CHANNELS.DETAILS_DIALOG.HTTP_REFERRER',
+            'CHANNELS.DETAILS_DIALOG.HTTP_USER_AGENT',
+        ]);
+        expect(component.missingLabelKeys).toEqual([]);
+        expect(component.subtitle).toBe('News');
+        expect(
+            fixture.nativeElement.querySelectorAll('.channel-details__copy')
+        ).toHaveLength(component.rows.filter((row) => row.monospace).length);
+        expect(
+            fixture.nativeElement.querySelector('.channel-details__missing')
+        ).toBeNull();
+    });
+
+    it('names the missing guide fields in one line and says that catch-up is not offered', async () => {
+        await setup({
+            id: 'channel-2',
+            name: 'Bare Channel',
+            url: 'https://provider.example.com/bare.m3u8',
+            radio: 'true',
+            group: { title: '' },
+            tvg: { id: '', logo: '', name: '', rec: '', url: '' },
+            http: { origin: '', referrer: '', 'user-agent': '' },
+        } as Channel);
+
+        expect(component.rows.map((row) => row.value)).toEqual([
+            'https://provider.example.com/bare.m3u8',
+            'channel-2',
+        ]);
+        expect(component.missingLabelKeys).toEqual([
+            'CHANNELS.DETAILS_DIALOG.TVG_ID',
+            'CHANNELS.DETAILS_DIALOG.TVG_NAME',
+            'CHANNELS.DETAILS_DIALOG.TVG_LOGO',
+            'CHANNELS.DETAILS_DIALOG.TVG_URL',
+            'CHANNELS.DETAILS_DIALOG.EPG_PARAMS',
+        ]);
+        expect(component.subtitle).toBe('CHANNELS.DETAILS_DIALOG.RADIO');
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.CATCHUP_NONE');
+        expect(text()).toContain('CHANNELS.DETAILS_DIALOG.NOT_SET');
+        expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    });
+
+    it('closes itself before the EPG mapping dialog opens, so the two never stack', async () => {
+        await setup({
+            ...channel,
+            name: 'Motion Arena',
+            tvg: { id: 'motion-arena', logo: '', name: '', rec: '', url: '' },
+        } as Channel);
+        const order: string[] = [];
+        dialogRef.close.mockImplementation(() => order.push('close'));
+        const open = vi
+            .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+            .mockImplementation(() => {
+                order.push('open');
+                return {} as MatDialogRef<unknown>;
+            });
+
+        component.openEpgMapping();
+
+        expect(order).toEqual(['close', 'open']);
+        expect(open.mock.calls[0]?.[1]?.data).toEqual({
+            channelKey: 'motion-arena',
+            channelName: 'Motion Arena',
+        });
+    });
+
+    it('leaves one dialog open after Map EPG: the mapping dialog, not the details under it', async () => {
+        TestBed.configureTestingModule({
+            imports: [NoopAnimationsModule, TranslateModule.forRoot()],
+        });
+        const dialog = TestBed.inject(MatDialog);
+        const details = ChannelDetailsDialogComponent.open(dialog, {
+            ...channel,
+            name: 'Motion Arena',
+            tvg: { id: 'motion-arena', logo: '', name: '', rec: '', url: '' },
+        } as Channel);
+
+        details.componentInstance.openEpgMapping();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(
+            dialog.openDialogs.map((ref) => ref.componentInstance.constructor)
+        ).toEqual([EpgMappingDialogComponent]);
+        dialog.closeAll();
     });
 });

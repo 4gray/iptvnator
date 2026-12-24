@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { addSource, nav, start } from './helpers';
+import { backFromPlayback, addSource, nav, start } from './helpers';
 
 const sourceA = 'Synthetic cancellation source A';
 const sourceB = 'Synthetic cancellation source B';
@@ -33,7 +33,7 @@ async function watch(page: Page, name: string, index: number) {
         )
         .toBeGreaterThanOrEqual(8);
     await page.getByRole('button', { name: 'Pause', exact: false }).click();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await nav(page, 'Home');
 }
 async function setup(page: Page, ready = false) {

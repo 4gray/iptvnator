@@ -15,9 +15,7 @@ import { buildSettingsSectionNavItems } from './settings-options';
  * below catches future rename/copy-paste regressions before they ship.
  */
 describe('buildSettingsSectionNavItems', () => {
-    // Anchor on the Nx workspace root (Jest runs from there); avoids
-    // depending on __dirname which isn't defined under the project's
-    // ESM Jest preset.
+    // Resolve the template from the workspace root used by the Nx test target.
     const settingsDir = resolve(
         process.cwd(),
         'libs/workspace/settings/feature/src/lib'
@@ -123,6 +121,7 @@ describe('buildSettingsSectionNavItems', () => {
             'general',
             'appearance',
             'playback',
+            'proxy',
             'epg',
             'dashboard',
             'tmdb',
@@ -160,6 +159,19 @@ describe('buildSettingsSectionNavItems', () => {
                 supportsServerStorage: true,
                 supportsStorageUsage,
             }).find((item) => item.id === 'storage')?.visible;
+
+        expect(visible(true)).toBe(true);
+        expect(visible(false)).toBe(false);
+    });
+
+    it('shows Proxy only in the desktop shell', () => {
+        const visible = (supportsDesktop: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
+                supportsDesktop,
+            }).find((item) => item.id === 'proxy')?.visible;
 
         expect(visible(true)).toBe(true);
         expect(visible(false)).toBe(false);

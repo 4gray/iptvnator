@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addSource, nav, start } from './helpers';
+import { backFromPlayback, addSource, nav, start } from './helpers';
 import { playLive } from './live-media';
 
 test('Space pauses fullscreen while remote OK and preview buttons keep their actions', async ({
@@ -18,7 +18,7 @@ test('Space pauses fullscreen while remote OK and preview buttons keep their act
     await toggle.focus();
     await page.keyboard.press('Enter');
     await expect(video).toHaveJSProperty('paused', false);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('.native-player.preview')).toBeVisible();
     await expect(page.locator('[data-focus="live-fullscreen"]')).toBeFocused();
     await page.keyboard.press('Space');
@@ -34,6 +34,7 @@ test('a channel dialog button owns Space without pausing the stream', async ({
     const video = await playLive(page);
     await page.locator('[data-focus="player-channels"]').click();
     const drawer = page.getByRole('dialog', { name: 'Channel browser' });
+    await expect(drawer.locator('.channel.is-playing')).toBeFocused();
     const close = drawer.locator('[data-focus="channels-close"]');
     await close.focus();
     await expect(close).toBeFocused();
@@ -72,5 +73,51 @@ test('picture clicks and Space after seeking toggle playback without activating 
     await page.keyboard.press('ArrowRight');
     await expect(slider).toHaveValue('1');
     await page.keyboard.press('Space');
+    await expect(video).toHaveJSProperty('paused', false);
+});
+
+test('Back then OK restores the dismissed player control without activating it', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    const video = await playLive(page);
+    const player = page.locator('.native-player.fullscreen');
+    const controls = player.locator('.player-controls');
+    const toggle = player.locator('[data-focus="player-toggle"]');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(controls).toHaveClass(/dormant/);
+    await expect(toggle).not.toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(controls).not.toHaveClass(/dormant/);
+    await expect(toggle).toBeFocused();
+    await expect(video).toHaveJSProperty('paused', false);
+    await page.keyboard.press('Enter');
+    await expect(video).toHaveJSProperty('paused', true);
+
+    const channels = player.locator('[data-focus="player-channels"]');
+    await channels.focus();
+    await page.keyboard.press('Escape');
+    await expect(controls).toHaveClass(/dormant/);
+    await page.keyboard.press('Enter');
+    await expect(channels).toBeFocused();
+    const drawer = page.getByRole('dialog', { name: 'Channel browser' });
+    await expect(drawer).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // If the dismissed control becomes unavailable, OK restores play/pause.
+    await channels.focus();
+    await page.keyboard.press('Escape');
+    await expect(controls).toHaveClass(/dormant/);
+    await channels.evaluate((button: HTMLButtonElement) => {
+        button.disabled = true;
+    });
+    await page.keyboard.press('Enter');
+    await expect(toggle).toBeFocused();
+    await expect(video).toHaveJSProperty('paused', true);
+    await page.keyboard.press('Enter');
     await expect(video).toHaveJSProperty('paused', false);
 });

@@ -105,6 +105,17 @@ export class WebPlayerRecoveryActions {
         recovery.retryPlayback();
     };
 
+    readonly startOver = (): void => {
+        if (this.options.android().suspended()) return;
+        this.options
+            .recovery()
+            .startOver(() =>
+                this.retryPlayback(
+                    this.options.session.activeBinding() ?? undefined
+                )
+            );
+    };
+
     refreshWebLink(
         beforeReload?: () => void,
         target?: InlinePlaybackPlayer

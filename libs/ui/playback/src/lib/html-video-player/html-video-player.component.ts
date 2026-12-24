@@ -295,6 +295,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 this.handlePlayOperation();
             } else {
                 debugHtmlPlayer('Using native video player');
+                this.videoPlayer.nativeElement.crossOrigin =
+                    channel.crossOrigin ?? null;
                 setNativeVideoSource(
                     this.videoPlayer.nativeElement,
                     url,

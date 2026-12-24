@@ -30,11 +30,11 @@ function fixture() {
     };
     const runtime = {
         enabled: signal(false),
-        setEnabled: jest.fn(async (_enabled: boolean) => undefined),
-        previewImport: jest.fn(async () => preview),
-        importFavorites: jest.fn(async (_preview: FavoritesImportPreview) => 1),
-        parked: jest.fn(async (_send: boolean) => undefined),
-        refresh: jest.fn(async () => undefined),
+        setEnabled: vi.fn(async (_enabled: boolean) => undefined),
+        previewImport: vi.fn(async () => preview),
+        importFavorites: vi.fn(async (_preview: FavoritesImportPreview) => 1),
+        parked: vi.fn(async (_send: boolean) => undefined),
+        refresh: vi.fn(async () => undefined),
     };
     component.runtime.set(runtime as unknown as FavoritesSyncRuntime);
     return { component, runtime, preview };

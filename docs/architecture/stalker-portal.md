@@ -1719,7 +1719,11 @@ library features over a whole catalog instead of one server page.
   at a time with a pause and jitter between requests, retries a page once, and
   stops at once on an authorization failure or HTTP 429. Parallel paging is a
   known way to get a MAC rate-limited or banned, so do not raise the
-  concurrency. `StalkerCatalogSyncService` runs it for one source at a time
+  concurrency. The pause follows the portal: it lasts as long as the last
+  page took to arrive, between 200 ms and 900 ms, so a quick portal is read
+  two to three times faster than at a fixed pause and a portal that slows
+  down is given the time it asks for. After a page that needed its retry the
+  next ten pages are read at the longest pause. `StalkerCatalogSyncService` runs it for one source at a time
   (movies, then series) through `executeStalkerRequest`, and resumes a crawl
   the app's exit interrupted when the source is opened again. A refused,
   failed or stopped crawl parks every content type and waits for the user to
@@ -1730,6 +1734,23 @@ library features over a whole catalog instead of one server page.
 - **Passes.** `run` numbers a full pass. Refreshing a finished copy starts the
   next pass from page 1; titles that pass does not meet are deleted only when
   it completes, so an interrupted refresh never shrinks the copy.
+  A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
+  read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
+  a page an earlier pass had stored, and after two pages in a row of known
+  titles the pass ends when the copy plus the new titles is exactly as large
+  as the portal's `total_items`. It is then saved with `keepUnseen`, which
+  moves the unseen titles into the pass instead of deleting them and leaves
+  `completed_at` at the last FULL pass (the state's `checkedAt`, its
+  `updated_at`, is what the sync panel shows for a finished copy). Any other
+  count (a removed title, a portal that does not order by date or reports no
+  total), a refresh continued after an interruption and a refresh more than
+  seven days after the last full pass run to the end as a full pass; the
+  weekly one also picks up titles the portal renamed or moved without
+  changing their date. Kill switch: `localStorage`
+  `iptvnator.stalkerCatalogFastSync` = `off` restores the fixed 0.9 s pause
+  and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
+  removed exactly as many titles as it added outside the first pages keeps
+  the removed ones until a later full pass.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.
@@ -1788,8 +1809,23 @@ library features over a whole catalog instead of one server page.
   answers from a copy that is still being filled. See
   [Portal Detail Navigation](./portal-detail-navigation.md) for the rules.
   A title the copy does not hold opens no detail and the list stays.
-- **Not yet.** The dashboard and the
-  second-stream picker's untyped listing still ask the portal; playback does not pause the crawl, and there is no
+- **Title matching.** `DB_MATCH_TITLES` takes an optional
+  `{ stalker: true }` and then also answers from finished copies
+  (`stalker-title-match.operations.ts`): one pass per request reads the two
+  names of the rows that contain the longest words of a requested title,
+  they are confirmed by the Xtream matcher's rules against the row's title
+  and original title (`o_name`), and only the confirmed rows are read in
+  full. A Stalker row comes back with `match.stalker` (section,
+  provider id, category id, the list row) and is opened by handing the row
+  over, as a collection does. Hidden categories are left out in the worker,
+  the parental lock is applied by `CatalogTitleMatchService`. A caller opts
+  in with `matchTitles(titles, { includeStalker: true })`, which the
+  service honours only while the lab is on. The actor page's "All portals"
+  scope and the dashboard's recommendation and trending rails do (their
+  cards open through `getTitleMatchNavigation`); Explore and the
+  cross-portal "Similar" list still match Xtream alone.
+- **Not yet.** The
+  second-stream picker's untyped listing still asks the portal; playback does not pause the crawl, and there is no
   scheduled refresh.
 
 ## VOD/Series Modes
@@ -2331,6 +2367,13 @@ reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
 checks never launch endpoint discovery or force renewal of a warm session, but
 they check the mode a completed repair proved (`applyOverride`): a stale
 inventory row must not keep a repaired source "Not responding".
+Some simple panels do not implement `get_main_info`. When that action returns
+an HTTP error or no usable account facts, the health check makes one read-only
+`itv/get_genres` request through the same session-aware router; a valid genre
+response proves reachability, including an empty category list. Explicit
+authentication failures and known disabled/expired account states still take
+precedence, while malformed or auth-required fallback responses remain
+inconclusive.
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.
