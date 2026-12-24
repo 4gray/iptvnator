@@ -806,11 +806,6 @@
             "Method 'mergePlaylistMeta'": [46]
         }
     },
-    "libs/services/src/lib/profiles/profiles-parse.ts": {
-        "complexity": {
-            "Function 'parseServerProfile'": [21]
-        }
-    },
     "libs/services/src/lib/settings-store.service.ts": {
         "complexity": {
             "Async method 'updateSettings'": [22]

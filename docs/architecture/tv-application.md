@@ -684,6 +684,27 @@ and a narrowly configured gateway to an existing PWA library without touching it
 service or database. The existing server remains authoritative; the gateway does not
 create a second shared database. Electron still does not activate server storage.
 
+## Shared profile discovery (transport foundation)
+
+The TV's server-library client understands the existing `profiles-v1` capability
+and validates the same household list and unlock responses as the web app.
+Discovery checks the saved library identity without credentials before requesting
+profiles with its bearer token and instance header; older servers are unsupported.
+A choice requires enabled profiles, a current adult profile, and a successful PIN
+unlock when protected, including the Default profile. Default cannot be a kids
+profile. The client rechecks the identity and household revision
+before returning a protected choice. Cancelled or invalid responses fail closed.
+
+This is a transport foundation, not a profile picker or an active personal scope.
+The PIN is the existing household client-side light lock, not an independent
+authorization boundary. No PIN, selection, or profile data is persisted by the
+adapter. Callers must reject asynchronous results after changing the local library
+or selection. Before wiring a picker, TV needs per-profile local favorites,
+history, playback/resume, shared-state outbox and consent isolation, and scoped
+requests for the selected profile. Kids remain unavailable until the parental
+lock and safe exit policy are supported. Existing TV behavior continues to use
+the Default profile; no automatic scope migration or switch occurs.
+
 ## Optional shared favorites
 
 Library settings can opt into the existing `favorites-v1` API for the server’s

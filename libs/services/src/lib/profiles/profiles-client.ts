@@ -5,6 +5,9 @@ import type {
 import {
     DEFAULT_PROFILE_ID,
     isProfileId,
+    parseServerProfile,
+    parseServerProfileList,
+    parseUnlockResponse,
     type CreateServerProfileRequest,
     type DeleteServerProfileRequest,
     type ReorderServerProfilesRequest,
@@ -18,11 +21,6 @@ import {
     profilesOfflineError,
     type ProfilesResult,
 } from './profiles-errors';
-import {
-    parseServerProfile,
-    parseServerProfileList,
-    parseUnlockResponse,
-} from './profiles-parse';
 
 export interface ProfilesClientOptions {
     request(value: SourceServerRequest): Promise<SourceServerResponse>;
