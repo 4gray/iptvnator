@@ -99,6 +99,23 @@ describe('XtreamCatalogFetchService.all', () => {
         await outcome;
     });
 
+    it('waits for the content request before failing on the categories', async () => {
+        failing.add('get_live_categories');
+        let settled = false;
+        const result = service
+            .all(playlist, ['live'], jest.fn())
+            .catch((error: Error) => {
+                settled = true;
+                return error.message;
+            });
+        await settle();
+
+        expect(settled).toBe(false);
+        expect(open()).toEqual(['get_live_streams']);
+        await answer('get_live_streams');
+        expect(await result).toBe('The source did not return a valid catalog.');
+    });
+
     it('stops before the replacement when the saved catalog is unchanged', async () => {
         const isUnchanged = jest.fn().mockResolvedValue(true);
         const result = service.all(playlist, ['live'], jest.fn(), {

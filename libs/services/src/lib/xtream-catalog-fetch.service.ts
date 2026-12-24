@@ -98,8 +98,12 @@ export class XtreamCatalogFetchService {
             // because panels limit the connections of an account.
             const listing = this.categories(playlist, type);
             const pending = parallel ? this.content(playlist, type) : null;
-            pending?.catch(() => undefined);
-            const categories = await listing;
+            // A failed listing waits for its sibling: the caller frees the
+            // source afterwards, and a retry must not add to open requests.
+            const categories = await listing.catch(async (error) => {
+                await pending?.catch(() => undefined);
+                throw error;
+            });
             publish(type, 'loading-content');
             const content = await (pending ?? this.content(playlist, type));
             if (!content.length && (await saved?.isSaved(type)))
