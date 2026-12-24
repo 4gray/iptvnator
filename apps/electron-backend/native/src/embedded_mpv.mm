@@ -695,14 +695,17 @@ void renderSoftwareFrame(const std::shared_ptr<Session>& session)
     }
 
     id frameImage = CFBridgingRelease(image);
+    // A block captures a C++ reference as a reference: copy the shared_ptr
+    // so the session outlives the caller's own pointer.
+    const auto sessionCopy = session;
     dispatch_async(dispatch_get_main_queue(), ^{
-      if (!session->containerView || !session->containerView.layer) {
+      if (!sessionCopy->containerView || !sessionCopy->containerView.layer) {
           return;
       }
 
-      session->containerView.layer.contents = frameImage;
-      session->containerView.layer.contentsScale = contentsScale;
-      session->containerView.layer.contentsGravity = kCAGravityResize;
+      sessionCopy->containerView.layer.contents = frameImage;
+      sessionCopy->containerView.layer.contentsScale = contentsScale;
+      sessionCopy->containerView.layer.contentsGravity = kCAGravityResize;
     });
 
     recordRenderedFrame(session, std::chrono::steady_clock::now() - startedAt);
