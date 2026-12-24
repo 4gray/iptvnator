@@ -57,15 +57,34 @@ describe('ControlsShortcuts', () => {
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
     });
 
-    it('claims S only when there was a segment to skip or a skip to undo', () => {
-        const skipSegment = vi.fn(() => true);
-        shortcuts.attach({ ...handlers, skipSegment });
+    it('claims S and Escape only when the skip offer took them', () => {
+        const offer = {
+            activate: vi.fn(() => true),
+            dismiss: vi.fn(() => true),
+        };
+        shortcuts.attach({ ...handlers, skipOffer: () => offer });
 
         expect(dispatchKey('s')).toBe(true);
-        expect(skipSegment).toHaveBeenCalledTimes(1);
+        expect(dispatchKey('Escape')).toBe(true);
+        expect(offer.activate).toHaveBeenCalledTimes(1);
+        expect(offer.dismiss).toHaveBeenCalledTimes(1);
 
-        skipSegment.mockReturnValue(false);
+        offer.activate.mockReturnValue(false);
+        offer.dismiss.mockReturnValue(false);
         expect(dispatchKey('S')).toBe(false);
+        expect(dispatchKey('Escape')).toBe(false);
+    });
+
+    it('leaves the skip offer alone when Escape closed something else', () => {
+        const offer = {
+            activate: vi.fn(() => true),
+            dismiss: vi.fn(() => true),
+        };
+        handlers.onEscape.mockReturnValue(true);
+        shortcuts.attach({ ...handlers, skipOffer: () => offer });
+
+        expect(dispatchKey('Escape')).toBe(true);
+        expect(offer.dismiss).not.toHaveBeenCalled();
     });
 
     it('claims Escape only when the handler closed something', () => {

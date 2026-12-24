@@ -78,6 +78,11 @@ export class PlayerSkipSegmentButtonComponent {
         this.skipSegment.undo();
     }
 
+    /** Escape; false when nothing was on offer. */
+    dismiss(): boolean {
+        return this.skipSegment.dismissIfVisible();
+    }
+
     /** The `S` shortcut; false when there is nothing to skip or undo. */
     activate(): boolean {
         return this.skipSegment.activate();

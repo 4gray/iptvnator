@@ -31,10 +31,17 @@ export interface ControlsShortcutHandlers {
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
     /**
-     * `S`: skip the intro / recap on offer, or undo the last skip. Returns
-     * false when there was nothing to do, so the key stays free.
+     * The "Skip intro" offer, when the controls mount one. `S` activates it
+     * (skips, or undoes the last skip) and Escape dismisses it once
+     * `onEscape` had nothing to close. Both report false when there was
+     * nothing to do, so the key stays free.
      */
-    skipSegment?: () => boolean;
+    skipOffer?: () => ControlsSkipOffer | undefined;
+}
+
+interface ControlsSkipOffer {
+    activate(): boolean;
+    dismiss(): boolean;
 }
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR = `[inert], [${PLAYER_SUSPENDED_ATTRIBUTE}]`;
@@ -218,7 +225,7 @@ export class ControlsShortcuts {
         }
 
         if (event.key === 'Escape') {
-            if (handlers.onEscape() === true) {
+            if (this.handleEscape(handlers)) {
                 event.preventDefault();
             }
             return;
@@ -285,9 +292,17 @@ export class ControlsShortcuts {
         event: KeyboardEvent,
         handlers: ControlsShortcutHandlers
     ): void {
-        if (!event.shiftKey && handlers.skipSegment?.()) {
+        if (!event.shiftKey && handlers.skipOffer?.()?.activate()) {
             event.preventDefault();
         }
+    }
+
+    /** Popovers and the Up next card first, then the skip offer. */
+    private handleEscape(handlers: ControlsShortcutHandlers): boolean {
+        return (
+            handlers.onEscape() === true ||
+            handlers.skipOffer?.()?.dismiss() === true
+        );
     }
 
     /**

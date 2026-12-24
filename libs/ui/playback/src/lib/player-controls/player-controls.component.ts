@@ -110,7 +110,7 @@ export class PlayerControlsComponent implements OnDestroy {
     readonly upNext = input<PlayerUpNextItem | null>(null);
     /** Intro / recap of this episode, for the "Skip intro" button. */
     readonly skipSegments = input<readonly PlayerSkipSegment[] | null>(null);
-    private readonly skipButton = viewChild(PlayerSkipSegmentButtonComponent);
+    private readonly skip = viewChild(PlayerSkipSegmentButtonComponent);
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
     readonly menus = new ControlsMenuState();
@@ -277,7 +277,7 @@ export class PlayerControlsComponent implements OnDestroy {
             seekBy: (delta) => this.transport.seekBy(delta),
             adjustVolume: (delta) => this.volumeInteractions.adjust(delta),
             toggleMute: () => this.volumeInteractions.toggleMute(),
-            skipSegment: () => this.skipButton()?.activate() ?? false,
+            skipOffer: this.skip,
         });
         effect(() => {
             if (this.canOpenMultiview()) untracked(() => this.settings.close());

@@ -706,6 +706,12 @@ a recap runs straight into the intro, "Undo" shows beside the next "Skip"
 button, `S` skips again, and "Undo" still returns to the first position.
 The offer is dropped when the segment list changes (another episode).
 
+Escape closes the offer for the segment on screen (and a pending "Undo"),
+after open popovers and the Up next card (`skipOffer` on
+`ControlsShortcutHandlers`); the offer returns with the next segment. The button wears the Up next card's glass (border, radius, shadow)
+and has no close control of its own: it is one line tall and leaves by
+itself.
+
 The only producer today is the Embedded MPV frame-copy host:
 `injectEmbeddedMpvSkipSegments()` (`embedded-mpv-chapter-segments.ts`) maps
 mpv's `chapter-list` through `chapterSkipSegments()`

@@ -170,6 +170,9 @@ test('@playback @electron @embedded-mpv frame-copy draws file chapters and offer
         await page.keyboard.press('s');
         await expect.poll(position).toBeGreaterThanOrEqual(4.5);
         await expect(undo).toBeVisible();
+        // Escape closes the offer, as it closes the Up next card.
+        await page.keyboard.press('Escape');
+        await expect(undo).toBeHidden();
     } finally {
         try {
             if (app) {

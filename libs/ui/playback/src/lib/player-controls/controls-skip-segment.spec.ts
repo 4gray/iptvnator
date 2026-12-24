@@ -173,6 +173,17 @@ describe('ControlsSkipSegment', () => {
         expect(skip.buttonSegment()).toBe(intro);
     });
 
+    it('closes the offer for this segment on Escape, and only then claims the key', () => {
+        expect(skip.dismissIfVisible()).toBe(true);
+        expect(skip.buttonSegment()).toBeNull();
+        expect(skip.activate()).toBe(false);
+        expect(skip.dismissIfVisible()).toBe(false);
+
+        // The recap is another segment: its offer is untouched.
+        at(5);
+        expect(skip.buttonSegment()).toBe(recap);
+    });
+
     describe('undo', () => {
         beforeEach(() => vi.useFakeTimers());
         afterEach(() => vi.useRealTimers());

@@ -86,7 +86,7 @@ export class ControlsSkipSegment {
      */
     readonly buttonSegment = computed(() => {
         const segment = this.segment();
-        if (!segment || segment.autoSkip) {
+        if (!segment || segment.autoSkip || segment === this.dismissed()) {
             return null;
         }
         const elapsed =
@@ -97,6 +97,24 @@ export class ControlsSkipSegment {
             ? segment
             : null;
     });
+
+    /** The segment whose offer the viewer closed with Escape. */
+    private readonly dismissed = signal<PlayerSkipSegment | null>(null);
+
+    /**
+     * Escape: closes the "Skip" offer for this segment, or a pending "Undo".
+     * True when there was one, so the key goes no further.
+     */
+    dismissIfVisible(): boolean {
+        const segment = this.buttonSegment();
+        const undo = this.canUndo();
+        if (!segment && !undo) {
+            return false;
+        }
+        this.dismissed.set(segment);
+        this.clearUndo();
+        return true;
+    }
 
     /** Where "Undo" returns to, and the segment that was skipped. */
     private readonly undoState = signal<{
