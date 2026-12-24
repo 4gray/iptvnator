@@ -437,6 +437,12 @@ not acquire an invented series hierarchy. XMLTV and DRM are excluded.
 
 Settings › Diagnostics shows what the TV did recently, newest first, so a tester
 can read or photograph it on the screen; there is no other log collection.
+Each rendered log lazily reuses a localized clock and short-date formatter,
+capturing the day boundary once per render. A refresh uses the device's current
+locale and timezone; unavailable formatters fall back to native Date formatting.
+The temporary local-storage rollback
+`iptvnator.tv.disableDiagnosticsFormatterCache` (set to `1`) uses the former
+per-entry formatting path.
 `tvLog()` (`libs/tv/data-access/src/tv-log.ts`) keeps the newest 400 entries
 and saves them in local storage (`iptvnator.tv.log`) two seconds after a change
 and when the app is hidden, so they survive a restart. Clear log empties it and
@@ -719,6 +725,14 @@ record fails closed rather than replacing it. Foreign favorite addresses or
 outbox generations cannot be committed. Writes recover from quota aborts using
 the existing list-eviction policy, never clearing profile data to make space.
 
+When a playback checkpoint still encounters a quota refusal, the TV may commit
+a compact per-profile IndexedDB journal rather than rewriting the full record.
+It coalesces the latest revisions by item, verifies the current source account,
+and is bounded to 512 KiB per profile. A normal successful save folds and removes
+the journal in the same transaction; a failed journal write is never considered
+saved or queued for server delivery. Full user data and credentials are never
+copied into alternate localStorage recovery snapshots.
+
 This storage layer does not select or activate profiles. Existing clients still
 read only the historical Default record, and cannot confuse named records with
 it. Callers must use a verified adult server choice and enforce selection
@@ -885,10 +899,16 @@ modes, including Home and refresh; movie/series sort preferences are unchanged.
 Update now explicitly rebuilds the current kind on the
 server, at most one refresh per kind and two catalogue requests per provider.
 A successful refresh reloads page one of the visible query without requesting
-another rebuild; a failed rebuild retains the displayed page. Details,
-episodes, EPG and playback stay on the
-existing provider gateway. The original local list cache remains usable
-after an explicit switch back.
+another rebuild; a failed rebuild retains the displayed page. When the server's
+index expired and the provider is down, browsing keeps showing the server's last
+list. In this mode,
+details, episodes and EPG reuse the existing authenticated library provider
+gateway when no separate backend is configured. Each request verifies the
+stored provider account and library revision before and after use; a replaced
+source is not accepted and there is no silent fallback. An explicitly configured
+backend still wins. Playback media URLs remain handled by the selected TV player,
+not proxied by the new mode. The original local list cache and direct/device
+provider paths remain usable after an explicit switch back.
 
 Saved Favorites and History covers without artwork can request exact provider
 IDs from the verified stored Xtream catalogue in sequential bounded batches.
@@ -918,6 +938,13 @@ server decisions, including concurrent removals, and never replace a newer local
 removal or an existing shared decision. Conflicting ordinary edits wait
 for “Use server choice” or “Keep TV choice”; a fresh operation ID accompanies the
 latter. Later queued actions survive acknowledgements of earlier actions.
+The rendered favorites view (including status counts and conflicts) is reused only
+for the identical committed repository snapshot and view signal. Its membership
+and linked-source lookups are indexed for linear projection work; the first active
+record still overrides a local row, and retired sources and foreign scopes stay inert.
+New profile selections and committed edits always produce a fresh projection.
+Set localStorage `iptvnator.tv.disableFavoritesProjection` to `1` for the
+original uncached scans as a temporary rollback; remove this switch by 0.28.0.
 
 Startup, foreground return, manual refresh and a 60-second foreground timer refresh
 favorites outside playback. Contexts are revalidated before delivery, are scoped by
@@ -1233,16 +1260,21 @@ list of row references per list type in each provider instance, so Home's
 three rails do not discard each other's order. Adopting a refreshed list drops
 the order built from the list it replaced, so that list can be freed even
 before its grid is opened again. Each page uses the latest category
-labels and maps only its own rows to media items. Large Xtream matching scans
-yield every 1024 rows so remote input and cancellation can run; an aborted
-scan never publishes or caches its order. TV providers expose pages of at most
+labels and maps only its own rows to media items. Direct Xtream matching scans
+check elapsed work every 128 rows, yielding near 12 ms or at most 1024 rows
+so remote input and cancellation can run. Normalized titles are memoized for
+one successfully searched list (30,000 entries, 1.5 million UTF-16 code units
+and 512 units per string). A cancelled or superseded scan does not publish
+its staged memo, and a refreshed/cleared list drops its previous memo. Literal
+matching, normalization fallback and provider sorting remain unchanged. TV providers expose pages of at most
 40 titles (or fewer if a Stalker portal page is smaller), without skipping
 rows. This bounds client materialization, not the size of an Xtream whole-list
 download or a Stalker server response. The temporary browser storage key
 `iptvnator.tv.useSixtyTitlePages` set to `1` restores 60-title client pages on
 reload; remove the key and reload to restore the default. The temporary browser storage
-key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables reuse on
-reload. Remove the key and reload to enable reuse. Retire the switch within two
+key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables order
+and title memo reuse and restores the original 1024-row yield cadence on
+reload. Remove the key and reload to enable reuse and adaptive yielding. Retire the switch within two
 TV releases. The framework-free `xtreamCatalogTimestamp` uses the shared epoch
 validity policy, accepts provider ISO dates and falls back from missing series
 `added` to `last_modified`, with an on-screen explanation. Release year is never

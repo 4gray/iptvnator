@@ -28,7 +28,9 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { queryParamSignal } from '@iptvnator/portal/shared/util';
 import {
     ChannelActions,
+    ChannelVisibilityService,
     FavoritesActions,
+    injectChannelVisibility,
     PlaylistActions,
     resolveChannelEpgLookupKey,
     selectActive,
@@ -59,9 +61,11 @@ import {
     EpgProgram,
     epgProviderClockMs,
     isM3uRecentlyViewedItem,
+    m3uChannelIdentity,
     normalizeStalkerDate,
     PlaylistMeta,
     PlaylistRecentlyViewedItem,
+    withoutHiddenChannels,
 } from '@iptvnator/shared/interfaces';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
@@ -378,7 +382,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     });
 
     /** The M3U playlist the parental lock keys its group locks by. */
-    private readonly lockPlaylistId = computed(() => {
+    protected readonly lockPlaylistId = computed(() => {
         const playlist = this.activePlaylist();
         if (!playlist || playlist.serverUrl || playlist.macAddress) {
             return null;
@@ -462,9 +466,24 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         return this.visibleChannelList();
     });
 
+    private readonly channelVisibilityService = inject(
+        ChannelVisibilityService
+    );
+    private readonly channelVisibility = injectChannelVisibility(() =>
+        this.lockPlaylistId()
+    );
+    /** Without the channels the user hid; Favorites and Recent keep them. */
+    private readonly listedChannels = computed(() =>
+        withoutHiddenChannels(
+            this.displayedChannels(),
+            this.channelVisibility(),
+            m3uChannelIdentity
+        )
+    );
+
     /** Channels shown in All Channels: excludes both parental-locked and hidden groups. */
     readonly allViewChannels = computed(() => {
-        const channels = this.visibleChannelList();
+        const channels = this.listedChannels();
         const hidden = this.hiddenGroupTitles();
         if (hidden.length === 0) {
             return channels;
@@ -477,7 +496,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
     /** Object with channels sorted by groups */
     readonly groupedChannels = computed(() =>
-        groupChannelsByTitle(this.displayedChannels())
+        groupChannelsByTitle(this.listedChannels())
     );
 
     readonly recentChannelItems = computed<RecentViewItem[]>(() => {
@@ -940,6 +959,15 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     onFavoritesReordered(channelIds: string[]): void {
         if (!this.canFavorite()) return;
         this.store.dispatch(FavoritesActions.setFavorites({ channelIds }));
+    }
+
+    hideChannel(channel: Channel): void {
+        const playlistId = this.lockPlaylistId();
+        if (!playlistId) return;
+        void this.channelVisibilityService.hideChannel(
+            playlistId,
+            m3uChannelIdentity(channel)
+        );
     }
 
     async removeRecentChannel(channelUrl: string): Promise<void> {

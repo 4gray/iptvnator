@@ -27,6 +27,7 @@ import { MatIconModule } from '@angular/material/icon';
 import {
     ChannelDetailsDialogComponent,
     ChannelListItemComponent,
+    ChannelStreamUrlCopier,
 } from '@iptvnator/ui/components';
 import {
     EpgPreferencesService,
@@ -82,6 +83,7 @@ export type GlobalFavoritesListMode = 'favorites' | 'recent';
 export class GlobalFavoritesListComponent {
     protected readonly appIcons = APP_ICONS;
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     get supportsEpgMapping(): boolean {
         return (
@@ -382,6 +384,12 @@ export class GlobalFavoritesListComponent {
         }
         const id = String(channel.stalkerId ?? '').trim();
         return id || null;
+    }
+
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(
+            this.contextMenuChannel()?.m3uChannel?.url
+        );
     }
 
     openChannelDetails(): void {

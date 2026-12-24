@@ -10,6 +10,10 @@ import type {
     ElectronBridgeEpgAiringsRequest,
 } from '@iptvnator/shared/interfaces';
 import {
+    readXtreamHiddenTests,
+    xtreamChannelIdentity,
+} from '../channel-visibility-state';
+import {
     indexAiringRows,
     indexAiringStreams,
     matchAiringRows,
@@ -85,7 +89,8 @@ function streamsFor(
     const rows = sqlite
         .prepare(
             `SELECT ct.epg_channel_id, ct.xtream_id, ct.title,
-                ct.poster_url AS logo, cat.playlist_id
+                ct.poster_url AS logo, cat.playlist_id,
+                cat.xtream_id AS category_xtream_id
             FROM content ct
             JOIN categories cat ON cat.id = ct.category_id
             WHERE ct.type = 'live'
@@ -96,8 +101,20 @@ function streamsFor(
         )
         .all(
             ...channelIds.map((id) => id.toLowerCase())
-        ) as EpgAiringStreamRow[];
-    return indexAiringStreams(rows);
+        ) as (EpgAiringStreamRow & { category_xtream_id: number })[];
+    const hidden = readXtreamHiddenTests(sqlite);
+    return indexAiringStreams(
+        rows.filter(
+            (row) =>
+                !hidden.get(row.playlist_id)?.(
+                    xtreamChannelIdentity(
+                        row.xtream_id,
+                        row.title,
+                        row.category_xtream_id
+                    )
+                )
+        )
+    );
 }
 
 /** The request plus the lock state the main process holds for this moment. */

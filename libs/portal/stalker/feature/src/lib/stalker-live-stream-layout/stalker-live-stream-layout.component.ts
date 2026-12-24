@@ -44,6 +44,9 @@ import {
     ChannelListSkeletonComponent,
     EpgMappingDialogComponent,
     ResizableDirective,
+    ChannelDetailsDialogComponent,
+    ChannelStreamUrlCopier,
+    toPortalChannelDetails,
 } from '@iptvnator/ui/components';
 import {
     EpgPreferencesService,
@@ -87,6 +90,7 @@ import {
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     buildCollectionUid,
@@ -111,6 +115,7 @@ import {
     StalkerItvChannel,
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
+    stalkerChannelIdentity,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
@@ -211,6 +216,7 @@ export class StalkerLiveStreamLayoutComponent
     private readonly playlistService = inject(PlaylistsService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
@@ -243,8 +249,14 @@ export class StalkerLiveStreamLayoutComponent
     readonly isRadioMode = computed(
         () => this.stalkerStore.selectedContentType() === 'radio'
     );
-    readonly itvChannels = this.stalkerStore.itvChannels;
+    readonly itvChannels = this.stalkerStore.visibleItvChannels;
     readonly radioChannels = this.stalkerStore.radioChannels;
+    /** With hidden channels: a page of nothing else still has pages after it. */
+    private readonly loadedChannels = computed(() =>
+        this.isRadioMode()
+            ? this.radioChannels()
+            : this.stalkerStore.itvChannels()
+    );
     /**
      * The category in the chosen order. Sorting here, not on one view, keeps
      * the sidebar, the fullscreen panel and remote navigation in one order.
@@ -433,6 +445,7 @@ export class StalkerLiveStreamLayoutComponent
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    private readonly channelVisibility = inject(ChannelVisibilityService);
     readonly contextMenuChannel = signal<StalkerItvChannel | null>(null);
     private contextMenuPlaylistId: string | undefined;
     private readonly folderStore = inject(FavoriteChannelFoldersService);
@@ -895,7 +908,7 @@ export class StalkerLiveStreamLayoutComponent
             // search may be what asked for that page — and every stamped
             // list gets its fill check; the sidebar copy's gate on its search
             // term lives in checkIfNeedsMoreContent.
-            if (this.channels().length > 0) {
+            if (this.loadedChannels().length > 0) {
                 this.isLoadingMore.set(false);
                 setTimeout(() => this.checkIfNeedsMoreContent(), 100);
             }
@@ -1492,6 +1505,50 @@ export class StalkerLiveStreamLayoutComponent
         );
     }
 
+    /** The portal issues a short-lived link per request: one is asked for here. */
+    copyStreamUrl(): void {
+        const channel = this.contextMenuChannel();
+        if (!channel) return;
+
+        const playable = this.toPlayableChannel(channel);
+        const playback = this.isRadioMode()
+            ? this.stalkerStore.resolveRadioPlayback(playable)
+            : this.stalkerStore.resolveItvPlayback(playable);
+        void this.streamUrlCopier.copy(
+            playback.then((resolved) => resolved.streamUrl)
+        );
+    }
+
+    openChannelDetails(): void {
+        const channel = this.contextMenuChannel();
+        if (!channel) return;
+
+        ChannelDetailsDialogComponent.openForPortal(
+            this.dialog,
+            toPortalChannelDetails({
+                id: firstNonBlankStalkerIdText(channel.stream_id, channel.id),
+                name: channel.o_name || channel.name || '',
+                logo: channel.logo,
+                category: this.categoryTitleOf(channel),
+            })
+        );
+    }
+
+    /**
+     * The channel's own category: the list may be every channel of the
+     * portal, whose title names the list. Radio has no categories.
+     */
+    private categoryTitleOf(channel: StalkerItvChannel): string | null {
+        if (this.isRadioMode()) return null;
+        const genreId = String(channel.tv_genre_id ?? '').trim();
+        const category = genreId
+            ? this.stalkerStore
+                  .itvCategories()
+                  .find((item) => String(item.category_id) === genreId)
+            : undefined;
+        return category?.category_name?.trim() || null;
+    }
+
     favoriteFolderMenuAction(): FavoriteFolderMenuAction | null {
         const channel = this.contextMenuChannel();
         if (
@@ -1553,6 +1610,16 @@ export class StalkerLiveStreamLayoutComponent
         );
         if (changed && action === 'add')
             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+    }
+
+    hideChannel(): void {
+        const channel = this.contextMenuChannel();
+        const playlistId = this.contextMenuPlaylistId;
+        if (!channel || !playlistId) return;
+        void this.channelVisibility.hideChannel(
+            playlistId,
+            stalkerChannelIdentity(channel)
+        );
     }
 
     async openEpgMapping(): Promise<void> {

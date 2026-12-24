@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
     MAT_DIALOG_DATA,
@@ -29,6 +30,10 @@ import {
 } from '@iptvnator/shared/interfaces/profiles';
 import { ImeInputDirective } from '@iptvnator/ui/components';
 import {
+    RadioGroupDirective,
+    RadioOptionDirective,
+} from '@iptvnator/ui/components/radio-group';
+import {
     DialogFooterDirective,
     DialogShellComponent,
 } from '@iptvnator/ui/dialog';
@@ -36,7 +41,9 @@ import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import type { ProfilesError } from '@iptvnator/services/profiles';
 import {
     isSingleEmoji,
+    PROFILE_EMOJI_CHOICES,
     PROFILE_SWATCHES,
+    profileInitial,
 } from '@iptvnator/workspace/profiles/util';
 import {
     profileErrorMessage,
@@ -75,6 +82,9 @@ export interface SettingsProfileFormResult {
 type FieldError = 'name' | 'emoji' | 'pin';
 
 /** The add and edit form of one profile. Talks to no server: the caller saves. */
+/** With the letter cell: one row of twelve on desktop, two of six on a phone. */
+const EMOJI_FIRST_ROW = 11;
+
 @Component({
     selector: 'app-settings-profile-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,9 +98,12 @@ type FieldError = 'name' | 'emoji' | 'pin';
         FormsModule,
         ImeInputDirective,
         MatButtonModule,
+        MatIconModule,
         MatCheckboxModule,
         MatDialogModule,
         ProfileAvatarComponent,
+        RadioGroupDirective,
+        RadioOptionDirective,
         TranslatePipe,
     ],
 })
@@ -117,6 +130,21 @@ export class SettingsProfileDialogComponent {
         this.existing?.colour ?? this.data.suggestedColour
     );
     readonly emoji = signal(this.existing?.emoji ?? '');
+    /**
+     * One row of emoji until "More" is pressed; open from the start when the
+     * profile's emoji is not on that row, so the selection is never hidden.
+     */
+    readonly emojiExpanded = signal(
+        !!this.emoji() &&
+            !PROFILE_EMOJI_CHOICES.slice(0, EMOJI_FIRST_ROW).includes(
+                this.emoji()
+            )
+    );
+    readonly shownEmoji = computed(() =>
+        this.emojiExpanded()
+            ? PROFILE_EMOJI_CHOICES
+            : PROFILE_EMOJI_CHOICES.slice(0, EMOJI_FIRST_ROW)
+    );
     readonly kids = signal(this.existing?.kids ?? false);
     readonly pin = signal('');
     readonly removePin = signal(false);
@@ -126,17 +154,33 @@ export class SettingsProfileDialogComponent {
     /** Shows a field's error once the form refused it; the fields carry no validators. */
     readonly matcher: Record<FieldError, ErrorStateMatcher> = {
         name: { isErrorState: () => this.refused() === 'name' },
-        emoji: { isErrorState: () => this.refused() === 'emoji' },
+        emoji: { isErrorState: () => this.emojiRefused() },
         pin: { isErrorState: () => this.refused() === 'pin' },
     };
 
     readonly hasPin = this.existing?.hasPin ?? false;
     readonly trimmedName = computed(() => this.name().trim());
+    /** The letter the avatar shows without an emoji, also the grid's first cell. */
+    readonly initial = computed(() => profileInitial(this.name()));
+    /** Typed text that is not one emoji is refused at once, not only on Save. */
+    readonly emojiRefused = computed(() => {
+        const emoji = this.emoji().trim();
+        return this.refused() === 'emoji' || (!!emoji && !isSingleEmoji(emoji));
+    });
+    /** The preview never draws refused text: it falls back to the letter. */
+    readonly previewEmoji = computed(() =>
+        this.emojiRefused() ? null : this.emoji().trim() || null
+    );
     readonly pinDisabled = computed(() => this.kids());
     readonly showRemovePin = this.hasPin;
 
     onNameEnter(event: Event): void {
         if (this.imeInput()?.isCompositionKey(event)) event.preventDefault();
+    }
+
+    pickEmoji(emoji: string): void {
+        this.emoji.set(emoji);
+        this.clearRefusal('emoji');
     }
 
     onPinInput(value: string): void {

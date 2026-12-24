@@ -81,8 +81,28 @@ describe('PwaXtreamDataSource category visibility', () => {
                 )
             ).toEqual([{ category_id: '8', category_name: 'Visible genre' }]);
             expect(
+                await dataSource.getContent(
+                    'source',
+                    credentials,
+                    streamType,
+                    undefined,
+                    undefined,
+                    { includeHidden: true }
+                )
+            ).toHaveLength(1);
+            expect(
                 await dataSource.getContent('source', credentials, streamType)
             ).toEqual([]);
+            expect(
+                await dataSource.getContent(
+                    'source',
+                    credentials,
+                    streamType,
+                    undefined,
+                    undefined,
+                    { includeHidden: true }
+                )
+            ).toHaveLength(1);
             expect(
                 await dataSource.searchContent(
                     'source',

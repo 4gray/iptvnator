@@ -778,7 +778,7 @@
     },
     "libs/services/src/lib/playlist-backup-validation.ts": {
         "complexity": {
-            "Function 'hasValidBackupEntryData'": [39]
+            "Function 'hasValidBackupEntryData'": [33]
         }
     },
     "libs/services/src/lib/playlist-backup.service.test-helpers.ts": {
@@ -1117,7 +1117,7 @@
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
-            "Function 'useFavoritesSync'": [346]
+            "Function 'useFavoritesSync'": [345]
         }
     },
     "libs/tv/feature/src/use-grid-navigation.ts": {
@@ -1161,7 +1161,7 @@
     },
     "libs/tv/ui/src/focus.ts": {
         "complexity": {
-            "Arrow function": [40]
+            "Arrow function": [34]
         }
     },
     "libs/tv/ui/src/hero.tsx": {
@@ -1396,7 +1396,6 @@
     },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
         "complexity": {
-            "Function 'parseWorkspaceShellRoute'": [25],
             "Function 'resolvePortalSearchMode'": [22]
         }
     }

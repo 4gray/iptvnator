@@ -5,6 +5,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { AllChannelsViewComponent } from './all-channels-view.component';
 
@@ -335,6 +336,15 @@ describe('AllChannelsViewComponent', () => {
             expect.objectContaining({ clientX: 144, clientY: 188 })
         );
 
+        const copyStreamUrl = vi
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        component.copyStreamUrl();
+        expect(component.contextMenuChannel()?.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(
+            component.contextMenuChannel()?.url
+        );
+
         component.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -342,7 +352,7 @@ describe('AllChannelsViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });

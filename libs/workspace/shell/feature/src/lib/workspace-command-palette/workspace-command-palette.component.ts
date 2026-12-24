@@ -33,9 +33,23 @@ export interface WorkspaceCommandPaletteData {
      * commands are listed only through this, never for an empty query.
      */
     searchSettings?: (query: string) => readonly string[];
+    /**
+     * Label of a content-search command for the typed phrase, for example
+     * `Search for "news" in all sources`.
+     */
+    searchLabel?: (commandId: string, query: string) => string;
 }
 
-type PaletteSectionGroup = WorkspaceCommandGroup | 'recent';
+type PaletteSectionGroup = WorkspaceCommandGroup | 'recent' | 'search';
+
+/**
+ * Commands that take the typed phrase to a search page. They are offered for
+ * every query, so a phrase that names no command still leads somewhere.
+ */
+const CONTENT_SEARCH_COMMAND_IDS: readonly string[] = [
+    'playlist-search',
+    'global-search',
+];
 
 interface WorkspaceCommandGroupSection {
     group: PaletteSectionGroup;
@@ -62,6 +76,12 @@ export class WorkspaceCommandPaletteComponent implements AfterViewInit {
 
     private readonly queryInputRef =
         viewChild<ElementRef<HTMLInputElement>>('queryInput');
+
+    readonly shortcutLabel =
+        typeof navigator !== 'undefined' &&
+        /Mac|iPhone|iPad|iPod/i.test(navigator.platform)
+            ? '\u2318K'
+            : 'Ctrl+K';
 
     readonly query = signal(this.data?.query ?? '');
     readonly selectedIndex = signal(0);
@@ -138,6 +158,36 @@ export class WorkspaceCommandPaletteComponent implements AfterViewInit {
         }
     );
 
+    readonly searchSection = computed<WorkspaceCommandGroupSection | null>(
+        () => {
+            const query = this.query().trim();
+            if (!query) {
+                return null;
+            }
+
+            const listed = new Set(
+                this.filteredCommands().map((command) => command.id)
+            );
+            const byId = new Map(
+                this.visibleCommands().map((command) => [command.id, command])
+            );
+            const items = CONTENT_SEARCH_COMMAND_IDS.map((id) => byId.get(id))
+                .filter(
+                    (command): command is WorkspaceResolvedCommandItem =>
+                        !!command && command.enabled && !listed.has(command.id)
+                )
+                .map((command) => ({
+                    ...command,
+                    label:
+                        this.data.searchLabel?.(command.id, query) ??
+                        command.label,
+                    description: '',
+                }));
+
+            return items.length === 0 ? null : { group: 'search', items };
+        }
+    );
+
     readonly commandGroups = computed<WorkspaceCommandGroupSection[]>(() => {
         const commands = this.filteredCommands();
         const recent = this.recentSection();
@@ -179,6 +229,11 @@ export class WorkspaceCommandPaletteComponent implements AfterViewInit {
         const settings = this.settingsSection();
         if (settings) {
             sections.push(settings);
+        }
+
+        const search = this.searchSection();
+        if (search) {
+            sections.push(search);
         }
 
         return sections;
@@ -305,6 +360,9 @@ export class WorkspaceCommandPaletteComponent implements AfterViewInit {
         }
         if (group === 'settings') {
             return 'WORKSPACE.COMMAND_PALETTE.GROUP_SETTINGS';
+        }
+        if (group === 'search') {
+            return 'WORKSPACE.COMMAND_PALETTE.GROUP_SEARCH';
         }
         return 'WORKSPACE.COMMAND_PALETTE.GROUP_GLOBAL';
     }

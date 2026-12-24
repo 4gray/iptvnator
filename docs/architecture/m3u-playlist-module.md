@@ -1008,6 +1008,7 @@ channel-list-container/
 - `ChannelListContainerComponent` no longer clears `channels` on destroy; route/session code is the single owner of shared list lifecycle during navigation.
 - The dedicated `/workspace/playlists/:id/favorites` and `/workspace/playlists/:id/recent` collection routes do not drive the shared sidebar channel list; they default to the `playlist` scope so rail links always open the current playlist view, not the last persisted global scope.
 - M3U favorites and recent collection rows preserve their full `Channel` payload on unified live items so the shared live list can open the read-only channel details context menu without reconstructing partial channel data.
+- The channel menu offers the same two read-only actions for every source type. "Copy stream URL" goes through `ChannelStreamUrlCopier` (`libs/ui/components/src/lib/channel-list-container/channel-stream-url-copier.ts`): an M3U row gives its address, the Xtream list builds it without selecting the channel, the Stalker list asks the portal for a link at that moment (it is short-lived). "Show channel details" opens the same dialog; Xtream and Stalker lists map their row with `toPortalChannelDetails` and open it with `ChannelDetailsDialogComponent.openForPortal`, which leaves out the "not set" line and the dialog's own EPG mapping button, shows an Xtream address with the password masked while the copy button copies it whole, and shows no catch-up row for a portal that does not report its archive. Xtream and Stalker rows in the all-sources Favorites and Recently viewed lists do not have these two actions yet.
 - Recent live rows support context-menu removal in the unified all-playlists view; the row-level delete shortcut remains available on playlist-scoped M3U recent rows.
 - Empty playlists and empty search results are no longer conflated:
     - loading: skeletons
@@ -1027,6 +1028,9 @@ channel-list-container/
 - `ChannelListContainerComponent` reads `hiddenGroupTitles` from the active M3U
   playlist metadata and passes it into the groups view. Saving dialog changes
   dispatches `PlaylistActions.updatePlaylistMeta`.
+- Single channels are hidden by `channelVisibility`, see
+  [channel visibility](channel-visibility.md). The dialog's "Edit channels"
+  opens that editor.
 - `PlaylistsService.updatePlaylistMeta()` persists `hiddenGroupTitles` into the
   stored playlist payload, and M3U refresh/update flows preserve the existing
   value when refreshed playlist data omits the field.
@@ -1744,6 +1748,10 @@ After HTTP decoding, a streaming stage checks up to six leading bytes for gzip
 (`1F 8B`) or XZ (`FD 37 7A 58 5A 00`). A matching signature triggers exactly
 one file decompression; otherwise the body passes through unchanged. This also
 supports providers describing a single gzip layer with both metadata forms.
+For a gzip file, zlib uses 128 KiB output buffers so fewer listings straddle
+chunks. This applies to local and remote files. HTTP content decoding keeps
+its existing buffer sizes. `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores
+the default gzip file buffer size.
 XZ uses `xz-decompress`, a streaming WebAssembly decoder embedded in its
 JavaScript package; no native addon or separate WASM asset is required.
 
@@ -2404,8 +2412,10 @@ On desktop the first XMLTV import moves the guide into a
 [profile-local SQLite file](../../libs/shared/database/README.md#desktop-xmltv-cache).
 The parser worker keeps channels and programmes in file-backed temporary
 tables until the complete stream passes validation and supplies at least one
-channel. A full parser batch of 1,000 listings takes four bound inserts
-into the temporary table. The final partial group uses the same upsert
+channel. The temporary database uses 16 KiB pages and a 2 MiB page cache.
+A full parser batch of 1,000 listings takes four bound inserts. Each batch
+computes the two timestamps once per row before filtering invalid ranges.
+The final partial group uses the same upsert
 one row at a time. Invalid times are filtered and repeated keys keep
 the last payload and the last nonempty end. The worker memoizes at most
 4,096 short timestamps per import and uses the shared date parser for every
@@ -2417,21 +2427,36 @@ XML objects. This is independent of SQLite's file-backed staging tables.
 After SAX confirms a complete `</programme>` directly inside `<tv>`, the
 worker can read consecutive simple XML 1.0 listings from the same chunk.
 The match must start at the current cursor and cover the entire listing.
+The attributes may be ordered `start, stop, channel` or `channel, start, stop`.
+Both orders allow an omitted `stop`, represented by an empty string. Invalid
+nonempty stops still go through SAX. The unqualified empty tags `<desc/>`
+and `<category/>` produce one empty value each. Omitted fields produce none.
+After the title and optional description and category, the worker accepts
+one optional self-closing icon with a simple `src`, one optional
+`episode-num` with a `system` attribute, then an optional rating.
 Entities, other field layouts, split records and XML 1.1 stay with SAX.
+Within a run of matched records the worker reuses the previous normalized
+end only when the next raw start matches the full stop including its offset.
 Both paths use the same validation, batch and progress rules. Compact dates
 with numeric offsets can use native ISO parsing through day 28. The strict
 parser checks month ends to prevent rollover of invalid dates.
 
-For an empty dedicated guide and at least 10,000 staged programmes the
-worker builds the existing secondary programme indexes after insertion,
-inside the same transaction. The unique programme key stays in force.
+With at least 10,000 staged programmes the worker drops the dedicated
+guide's single-column channel and source indexes inside the publication
+transaction. Each requires an exact match for both the original definition
+and the range index starting with the same column. The next large import
+with `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` recreates the short indexes.
+Freed pages stay available for reuse. For an empty guide the worker builds
+the remaining standard secondary indexes after insertion. The unique
+programme key stays in force. Cancellation rolls back all index changes.
 
-Before publication the worker orders the deduplicated intervals by channel
-and start using the staging key. A file-backed snapshot contains only these
-two fields and the end time. The worker merges touching and overlapping
-intervals in pages of 1,000, preserving gaps and checking cancellation
-between pages. Start-only listings do not extend coverage. The snapshot
-is dropped before acquiring the guide write lock.
+Before publication the worker reads deduplicated intervals directly from
+the staging index in pages of 1,000. The last sequence in each page points
+to the full key (channel, start instant, title) for the next seek. This
+keeps tied starts across pages without copying the intervals into another
+table. The worker merges touching and overlapping intervals, preserves gaps
+and checks cancellation between pages. Start-only listings do not extend
+coverage.
 
 During publication SQLite streams each source in staging sequence order
 through one `INSERT … SELECT`. A connection-local, direct-only SQL function
@@ -2446,11 +2471,20 @@ catalogue attachment. It detaches the catalogue before publication. Both
 archive retention and metadata restoration seek each successive channel
 using the source and channel prefix of `idx_epg_programs_source_time_range`.
 Older databases without this index fall back to `SELECT DISTINCT`.
+When refreshing or clearing a source the worker ranks surviving metadata
+once per affected channel. All five fields come from that snapshot. Without
+a snapshot the channel keeps its ID as the display name and uses the first
+remaining programme source, falling back to the current source.
 
-On a source-aware cache the worker records expired, overlapping, unchanged
-and rescheduled listings in one file-backed temporary table keyed by action,
+On a source-aware cache the worker records expired, overlapping and
+rescheduled listings in a file-backed temporary table keyed by action,
 staging sequence and cached ID. A zero sequence denotes a missing incoming
-row. When no matching programme changes its end, the upsert omits `stop`
+row. For 1,001 to 8,388,608 staged listings, two connection-local, direct-only
+SQL functions record and check unchanged rows using one bit per sequence
+(up to 1 MiB). Outside this range unchanged rows use the same file-backed
+table as the other actions. Each publication attempt rebuilds both sets.
+
+When no matching programme changes its end, the upsert omits `stop`
 from the update clause so payload edits leave the three end-time indexes
 alone. If up to 10,000 rows change their end and other rows also need
 writing, the worker updates those rows and their metadata first by cached

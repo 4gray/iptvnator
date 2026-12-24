@@ -10,6 +10,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     ChannelDetailsDialogComponent,
     ChannelListItemComponent,
+    ChannelStreamUrlCopier,
 } from '@iptvnator/ui/components';
 import { UnifiedFavoriteChannel } from '@iptvnator/portal/shared/util';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
@@ -601,6 +602,13 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({ clientX: 24, clientY: 32 })
         );
 
+        const copyStreamUrl = jest
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        fixture.componentInstance.copyStreamUrl();
+        expect(channel.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(channel.url);
+
         fixture.componentInstance.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -608,7 +616,7 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({
                 data: channel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });

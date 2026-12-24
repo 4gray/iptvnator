@@ -4,11 +4,7 @@
 }
 
 .settings-group {
-    gap: 12px;
-}
-
-.settings-group__header h1 {
-    font-size: var(--app-text-xl);
+    gap: var(--app-space-3);
 }
 
 .profiles-status {
@@ -17,9 +13,9 @@
 
 .profiles-list {
     display: grid;
-    gap: 4px;
+    gap: var(--app-space-1);
     margin: 0;
-    padding: 8px;
+    padding: var(--app-space-2);
     list-style: none;
 }
 
@@ -27,8 +23,13 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px;
-    padding: 6px 8px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-1-5) var(--app-space-2);
+    min-width: 0;
+}
+
+.profiles-row__text {
+    display: grid;
     min-width: 0;
 }
 
@@ -38,16 +39,22 @@
     font-weight: 600;
 }
 
+// Says what Default is without repeating its name as a badge.
+.profiles-row__caption {
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+}
+
 .profiles-row__actions {
     display: inline-flex;
     margin-inline-start: auto;
 }
 
 .profiles-badge {
-    padding: 2px 8px;
-    border-radius: 999px;
+    padding: var(--app-space-0-5) var(--app-space-2);
+    border-radius: var(--app-radius-full);
     background: var(--app-hover-overlay);
-    font-size: var(--app-text-sm);
+    font-size: var(--app-text-xs);
 }
 
 .profiles-parts {
@@ -56,9 +63,41 @@
     list-style: none;
 }
 
-.profiles-part[data-separate='false'] .profiles-badge {
-    background: transparent;
-    outline: 1px solid var(--mat-sys-outline-variant);
+// A status line, not a setting: one compact row with the state as plain
+// text, so it does not read as something to press.
+.profiles-part {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-4);
+    min-height: 44px;
+    padding: var(--app-space-2) var(--app-space-4);
+    box-sizing: border-box;
+
+    & + & {
+        border-top: 1px solid var(--settings-item-border);
+    }
+}
+
+// The offer row above the list keeps its divider.
+.setting-item + .profiles-parts {
+    border-top: 1px solid var(--settings-item-border);
+}
+
+.profiles-part__name {
+    color: var(--app-heading-color);
+    font-size: var(--app-text-md);
+    font-weight: 500;
+}
+
+.profiles-part__state {
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    text-align: end;
+}
+
+.profiles-part[data-separate='true'] .profiles-part__state {
+    color: var(--app-selection-text-color);
 }
 
 .profiles-offer {
@@ -68,7 +107,7 @@
 }
 
 .profiles-error {
-    margin: 0 16px 8px;
+    margin: 0 var(--app-space-4) var(--app-space-2);
     color: var(--app-danger-text);
     overflow-wrap: anywhere;
 }
@@ -77,32 +116,28 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    padding: 8px 16px 16px;
-}
-
-.profiles-choice--on {
-    background: var(--app-selection-surface);
+    gap: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-4) var(--app-space-4);
 }
 
 button {
     app-region: no-drag;
 }
 
-// Phone breakpoint: the name takes its own line and the row actions sit under
-// it, with 44px touch targets.
+// Phone breakpoint: with two actions the row stays on one line; the name
+// truncates and the touch targets are 44px.
 @include bp.width-below(phone) {
+    .profiles-row__text {
+        flex: 1 1 0;
+    }
+
     .profiles-row__name {
-        flex: 1 1 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
     .profiles-row__actions {
-        flex-wrap: wrap;
-        margin-inline-start: 0;
-
         button {
             min-width: 44px;
             min-height: 44px;

@@ -35,6 +35,7 @@ export type FavoriteFolderMenuAction = 'add' | 'move';
 export class ChannelContextMenuComponent {
     readonly showMapEpg = input(false);
     readonly showDetails = input(false);
+    readonly showCopyStreamUrl = input(false);
     /**
      * The playlist to offer "View in …" for; no row while null. An empty
      * name (a playlist saved without one) still shows the row.
@@ -43,12 +44,16 @@ export class ChannelContextMenuComponent {
     readonly favoriteFolderAction = input<FavoriteFolderMenuAction | null>(
         null
     );
+    /** Lists that show what a source offers; collections keep their rows. */
+    readonly showHide = input(false);
     readonly showRemoveFromHistory = input(false);
 
     readonly mapEpg = output<void>();
     readonly details = output<void>();
+    readonly copyStreamUrl = output<void>();
     readonly openInPlaylist = output<void>();
     readonly favoriteFolderRequested = output<FavoriteFolderMenuAction>();
+    readonly hide = output<void>();
     readonly removeFromHistory = output<void>();
 
     protected readonly position = signal({ x: '0px', y: '0px' });
@@ -56,8 +61,10 @@ export class ChannelContextMenuComponent {
         () =>
             this.showMapEpg() ||
             this.showDetails() ||
+            this.showCopyStreamUrl() ||
             this.openInPlaylistName() !== null ||
-            this.favoriteFolderAction() !== null
+            this.favoriteFolderAction() !== null ||
+            this.showHide()
     );
 
     private readonly trigger = viewChild.required(MatMenuTrigger);

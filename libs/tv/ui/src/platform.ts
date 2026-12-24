@@ -39,10 +39,14 @@ export function tvApplicationId(fallback: string) {
     );
 }
 
+let registeredDevice: object | undefined;
+
 /** Unsupported keys must not prevent basic arrows/OK/Back or later media keys. */
 export function registerTvKeys() {
     const device = tvWindow().tizen?.tvinputdevice;
-    if (!device) return;
+    // The remote is installed again when the profile landing hands over.
+    if (!device || device === registeredDevice) return;
+    registeredDevice = device;
     for (const key of tvMediaKeys) {
         try {
             device.registerKey(key.name);

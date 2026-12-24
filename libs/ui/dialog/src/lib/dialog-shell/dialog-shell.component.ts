@@ -4,6 +4,7 @@ import {
     computed,
     contentChild,
     input,
+    signal,
     ViewEncapsulation,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -91,6 +92,16 @@ export class DialogShellComponent {
     readonly icon = input<string>();
     readonly iconTone = input<DialogIconTone>('default');
     /**
+     * A picture for the icon tile (a channel logo). The tile keeps its size
+     * and place; `icon` shows while there is no picture or it fails to load.
+     */
+    readonly iconImage = input<string | null>();
+    private readonly failedIconImage = signal<string | null>(null);
+    protected readonly tileImage = computed(() => {
+        const image = this.iconImage();
+        return image && image !== this.failedIconImage() ? image : null;
+    });
+    /**
      * The header close button. It closes with no result, as Escape and the
      * backdrop do, so a caller that reads the result sees a cancel. A dialog
      * that must not be dismissed while it works (a save or a deletion in
@@ -104,6 +115,10 @@ export class DialogShellComponent {
 
     private readonly footer = contentChild(DialogFooterDirective);
     private readonly footerStart = contentChild(DialogFooterStartDirective);
+
+    protected onIconImageError(image: string): void {
+        this.failedIconImage.set(image);
+    }
 
     protected readonly hasFooter = computed(
         () =>

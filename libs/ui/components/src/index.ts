@@ -5,6 +5,8 @@ export * from './lib/channel-list-container/channel-list-container.component';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-context-menu/m3u-favorite-folder-menu';
 export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
+export * from './lib/channel-list-container/channel-details-dialog/portal-channel-details';
+export * from './lib/channel-list-container/channel-stream-url-copier';
 export * from './lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component';
 export * from './lib/channel-list-container/channel-list-item/channel-list-item.component';
 export * from './lib/channel-list-container/channel-list-item-skeleton/channel-list-item-skeleton.component';
@@ -47,6 +49,7 @@ export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
 export * from './lib/scroll-position/create-scroll-position-preserver';
 export * from './lib/category-lock-menu/category-lock-menu.component';
 export * from './lib/category-editor/category-editor.component';
+export * from './lib/category-editor/checkbox-range';
 export * from './lib/category-rail-header/category-rail-header.component';
 export * from './lib/menu-item-radio/menu-item-radio.directive';
 

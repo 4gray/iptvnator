@@ -26,6 +26,7 @@ import {
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
 import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import {
@@ -60,6 +61,7 @@ export interface RecentViewItem {
 export class RecentViewComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
     get supportsEpgMapping(): boolean {
@@ -178,6 +180,10 @@ export class RecentViewComponent {
             channelKey,
             channelName: channel.name ?? channelKey,
         });
+    }
+
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(this.contextMenuChannel()?.url);
     }
 
     openChannelDetails(): void {

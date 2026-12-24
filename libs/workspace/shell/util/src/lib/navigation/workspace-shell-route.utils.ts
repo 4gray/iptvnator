@@ -256,6 +256,23 @@ function resolveContextPanel(
     return 'none';
 }
 
+/**
+ * Focused pages hide the context panel and route search:
+ * /workspace/downloads/:downloadId (3 segments), the recording detail
+ * /workspace/downloads/recording/:recordingId (4 segments) and the channel
+ * editor /workspace/sources/:sourceId/channels.
+ */
+function isFocusedWorkspacePage(
+    kind: WorkspaceShellPageKind,
+    segments: readonly string[]
+): boolean {
+    if (kind === 'sources') return segments[3] === 'channels';
+    if (kind !== 'downloads') return false;
+    return segments[2] === 'recording'
+        ? segments.length === 4
+        : segments.length === 3;
+}
+
 export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
     const { segments, queryParams } = normalizePath(url);
 
@@ -310,18 +327,8 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
     const kind: WorkspaceShellPageKind = page
         ? (PAGE_KINDS.get(page) ?? 'unknown')
         : 'dashboard';
-    // Focused detail pages hide the context panel and route search:
-    // /workspace/downloads/:downloadId (3 segments) and the recording detail
-    // /workspace/downloads/recording/:recordingId (4 segments).
-    const isFocusedDownloadDetail =
-        kind === 'downloads' &&
-        ((segments.length === 3 &&
-            segments[2] !== 'recording' &&
-            Boolean(segments[2])) ||
-            (segments.length === 4 &&
-                segments[2] === 'recording' &&
-                Boolean(segments[3])));
-    const searchMode = isFocusedDownloadDetail
+    const isFocusedPage = isFocusedWorkspacePage(kind, segments);
+    const searchMode = isFocusedPage
         ? 'none'
         : resolveRouteSearchMode(kind, null, null);
 
@@ -333,7 +340,7 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
         searchMode,
         usesQuerySearch:
             searchMode === 'local-filter' || searchMode === 'remote-search',
-        contextPanel: isFocusedDownloadDetail
+        contextPanel: isFocusedPage
             ? 'none'
             : resolveContextPanel(kind, null, null),
     };

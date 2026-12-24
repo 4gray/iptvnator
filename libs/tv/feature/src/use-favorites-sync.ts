@@ -1,9 +1,8 @@
 import type { useUserData } from './user-data';
+import { useFavoriteProjection } from './use-favorite-projection';
 import { sharedFavoriteSetting } from './shared-favorite-setting';
 import {
     importLocalFavorites,
-    favoriteItems,
-    activeFavorite,
     resolveFavoriteConflict,
     FavoritesError,
     ServerFavorites,
@@ -28,16 +27,6 @@ import {
     type UserData,
 } from '@iptvnator/tv/util';
 import { useEffect, useRef, useState } from 'preact/hooks';
-
-function shareableFavorites(data: UserData): Media[] {
-    return data.favorites.filter(
-        (item) =>
-            item.kind !== 'episode' &&
-            data.sources.some(
-                (source) => source.id === item.sourceId && source.libraryId
-            )
-    );
-}
 
 function client(start: UserData) {
     return new ServerFavorites(
@@ -154,7 +143,7 @@ export function useFavoritesSync(
                     const media = await resolveFavoriteEntries(
                         source,
                         entries,
-                        loggedProviderGateway(start),
+                        loggedProviderGateway(start, source),
                         job.signal,
                         current().favorites
                     );
@@ -379,24 +368,23 @@ export function useFavoritesSync(
         playing,
     ]);
 
+    const projection = useFavoriteProjection(data, user.viewSignal);
     return {
         bindings: {
             favorite: async (item: Media) => {
                 if (!(await toggle(item))) await user.favorite(item);
             },
             isFavorite: (item: Media) => isFavoriteItem(data, item),
-            favoriteItems: () => favoriteItems(data),
+            favoriteItems: projection.items,
         },
-        conflicts: Object.entries(data.sharedFavorites).filter(
-            ([, entry]) => activeFavorite(data, entry) && entry.record.conflict
-        ),
+        conflicts: projection.conflicts,
         resolve,
         busy,
         status,
         error,
         mode: data.favoritesMode,
-        shareableCount: shareableFavorites(data).length,
-        counts: sharedFavoriteCounts(data),
+        shareableCount: projection.shareableCount,
+        counts: projection.counts,
         toggle,
         setShared,
         uploadLocal,

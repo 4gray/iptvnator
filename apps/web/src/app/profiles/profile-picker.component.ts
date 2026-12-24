@@ -9,11 +9,14 @@ import {
     signal,
     viewChildren,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     DEFAULT_PROFILE_ID,
+    PROFILE_LIMIT,
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
 import { StateViewComponent } from '@iptvnator/ui/state';
@@ -21,6 +24,7 @@ import {
     ProfilesKidsLock,
     ProfilesRuntime,
     loadProfileSwitch,
+    readActiveProfileId,
 } from '@iptvnator/workspace/runtime/data-access';
 import { ProfileChoiceService } from './profile-choice.service';
 import { ProfileAvatarComponent } from '@iptvnator/workspace/profiles/ui';
@@ -50,6 +54,7 @@ const KEY_DIRECTION: Readonly<Record<string, Direction>> = {
     templateUrl: './profile-picker.component.html',
     styleUrl: './profile-picker.component.scss',
     imports: [
+        MatButtonModule,
         MatIconModule,
         ProfileAvatarComponent,
         RouterLink,
@@ -66,7 +71,7 @@ export class ProfilePickerComponent {
         inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl')
     );
     private readonly tiles =
-        viewChildren<ElementRef<HTMLButtonElement>>('tile');
+        viewChildren<ElementRef<HTMLElement>>('tile');
     private focused = false;
 
     /** Only Default can be picked while profiles are off. */
@@ -78,7 +83,27 @@ export class ProfilePickerComponent {
                   (profile) => profile.id === DEFAULT_PROFILE_ID
               ) ?? []);
     });
+    /** The tile opens the form in Settings > Profiles; off while profiles are off. */
+    readonly canAdd = computed(() => {
+        const list = this.runtime.list();
+        return !!list?.enabled && list.profiles.length < PROFILE_LIMIT;
+    });
     readonly activeId = this.runtime.activeId;
+    /** Read before any choice here: a PIN profile is saved but never restored without its PIN. */
+    private readonly savedId = readActiveProfileId(
+        sourceConnection()?.instanceId
+    );
+    /**
+     * The profile this device used last. The runtime shows Default instead
+     * of a saved PIN or kids profile until it is unlocked, so the saved id
+     * wins while that profile still exists.
+     */
+    readonly lastUsedId = computed(() =>
+        this.savedId &&
+        this.profiles().some((profile) => profile.id === this.savedId)
+            ? this.savedId
+            : this.activeId()
+    );
     /** The first refresh has answered; a server without profiles never gives a list. */
     private readonly answered = signal(false);
     readonly loading = computed(() => !this.runtime.list() && !this.answered());
@@ -103,7 +128,7 @@ export class ProfilePickerComponent {
             if (this.focused || tiles.length === 0) return;
             this.focused = true;
             const index = this.profiles().findIndex(
-                (profile) => profile.id === this.activeId()
+                (profile) => profile.id === this.lastUsedId()
             );
             tiles[Math.max(0, index)].nativeElement.focus();
         });
@@ -158,22 +183,41 @@ export class ProfilePickerComponent {
         }
     }
 
-    /** The tile in `direction` from `index`, or null at the edge of the grid. */
+    /**
+     * The tile in `direction` from `index`, or null at the edge of the grid.
+     * Rows are centred, so up and down go to the tile nearest in the next
+     * row rather than to the same position in it.
+     */
     private neighbour(index: number, direction: Direction): number | null {
         const tiles = this.tiles().map((tile) => tile.nativeElement);
         const last = tiles.length - 1;
-        const columns = Math.max(
-            1,
-            tiles.filter((tile) => tile.offsetTop === tiles[0].offsetTop).length
+        if (direction === 'first' || direction === 'last') {
+            const edge = direction === 'first' ? 0 : last;
+            return edge === index ? null : edge;
+        }
+        const top = tiles[index].offsetTop;
+        if (direction === 'left' || direction === 'right') {
+            const next = index + (direction === 'left' ? -1 : 1);
+            return tiles[next]?.offsetTop === top ? next : null;
+        }
+        const tops = [...new Set(tiles.map((tile) => tile.offsetTop))].sort(
+            (a, b) => a - b
         );
-        const next = {
-            left: index % columns === 0 ? -1 : index - 1,
-            right: index % columns === columns - 1 ? -1 : index + 1,
-            up: index - columns,
-            down: index + columns,
-            first: 0,
-            last,
-        }[direction];
-        return next < 0 || next > last || next === index ? null : next;
+        const rowTop = tops[tops.indexOf(top) + (direction === 'up' ? -1 : 1)];
+        if (rowTop === undefined) return null;
+        const centre = (tile: HTMLElement) =>
+            tile.offsetLeft + tile.offsetWidth / 2;
+        const from = centre(tiles[index]);
+        let nearest: number | null = null;
+        tiles.forEach((tile, candidate) => {
+            if (tile.offsetTop !== rowTop) return;
+            if (
+                nearest === null ||
+                Math.abs(centre(tile) - from) <
+                    Math.abs(centre(tiles[nearest]) - from)
+            )
+                nearest = candidate;
+        });
+        return nearest;
     }
 }

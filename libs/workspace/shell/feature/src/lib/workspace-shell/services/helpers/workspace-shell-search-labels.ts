@@ -163,7 +163,10 @@ export function resolveSearchScopeLabel(ctx: SearchScopeContext): string {
         const categoryLabel = resolveActiveCategoryLabel(ctx);
         const sectionLabel = translateRailSection(section, translate);
 
-        return categoryLabel
+        // A category named like its section ("Radio / Radio") adds nothing.
+        return categoryLabel &&
+            categoryLabel.trim().toLowerCase() !==
+                sectionLabel.trim().toLowerCase()
             ? `${sectionLabel} / ${categoryLabel}`
             : sectionLabel;
     }

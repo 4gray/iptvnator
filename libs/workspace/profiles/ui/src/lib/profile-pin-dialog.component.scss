@@ -1,16 +1,3 @@
 :host {
     display: block;
 }
-
-.profile-pin-dialog__content {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.profile-pin-dialog__error {
-    margin: 0;
-    color: var(--app-danger-text);
-    font-size: var(--app-text-sm);
-    overflow-wrap: anywhere;
-}

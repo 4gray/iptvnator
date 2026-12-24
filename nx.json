@@ -203,6 +203,7 @@
                 "libs/playback/data-access/**/*",
                 "libs/playlist/import/feature/**/*",
                 "libs/playlist/shared/ui/**/*",
+                "libs/portal/channel-editor/feature/**/*",
                 "libs/portal/shared/data-access/**/*",
                 "libs/portal/shared/ui/**/*",
                 "libs/portal/stalker/data-access/**/*",

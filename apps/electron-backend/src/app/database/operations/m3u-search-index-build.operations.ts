@@ -28,7 +28,7 @@ export type M3uSearchIndexStep = 'pending' | 'idle';
 interface CurrentBuild {
     readonly playlistId: string;
     readonly channels: readonly Channel[];
-    readonly hiddenGroups: string;
+    readonly hidden: string;
     offset: number;
     nextRowid: number;
 }
@@ -131,9 +131,10 @@ export class M3uSearchIndexBuilder {
         this.current = {
             playlistId: claimed.id,
             channels: document ? getM3uPayloadChannels(document) : [],
-            hiddenGroups: JSON.stringify(
-                asStringArray(document?.hiddenGroupTitles)
-            ),
+            hidden: JSON.stringify({
+                hiddenGroupTitles: asStringArray(document?.hiddenGroupTitles),
+                channelVisibility: document?.channelVisibility,
+            }),
             offset: 0,
             nextRowid: claimed.first,
         };
@@ -159,7 +160,7 @@ export class M3uSearchIndexBuilder {
                 )
                 .run(
                     lastRowid,
-                    build.hiddenGroups,
+                    build.hidden,
                     last ? Ready : Building,
                     build.playlistId
                 );

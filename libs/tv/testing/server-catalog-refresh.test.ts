@@ -95,7 +95,7 @@ function fixture(t: TestContext) {
             revision: captured,
             sourceEtag: etag,
             categories: [],
-            ...(refresh && stale ? { stale: true } : {}),
+            ...(stale ? { stale: true } : {}),
         });
     };
     t.after(() => {
@@ -178,6 +178,9 @@ test('server Update now is explicit, coalesces one kind and adopts only successf
         assert.equal(await p.update('movie'), false);
         assert.equal(p.sync?.('movie')?.state, 'failed');
         assert.equal(p.revision?.('movie'), 2);
+        // An expired index with an unreachable provider still browses.
+        const kept = await p.catalog('movie', '', 0, 'kept', signal());
+        assert.equal(kept.items[0].title, 'Title 2');
     } finally {
         p.dispose();
     }

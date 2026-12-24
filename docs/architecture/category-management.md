@@ -11,11 +11,13 @@ Xtream API playlists often contain many categories, some of which may be empty, 
 3. Clicking it opens the **Category Management Dialog**
 4. User sees all categories with checkboxes (checked = visible, unchecked = hidden)
 5. User can:
-    - Individually toggle categories
+    - Individually toggle categories, or Shift-click a second box to give every category between the two its state (`checkboxRange`)
     - Use "Select All" / "Deselect All" for the whole list, or "Select Filtered" / "Deselect Filtered" for search results
     - Search/filter categories by name
 6. On save, visibility preferences are persisted to the database
 7. Hidden categories disappear from the sidebar, and their content disappears from section lists, section searches, and Recently Added
+
+"Edit channels" in the live dialog opens the [channel editor](channel-visibility.md), which hides single channels.
 
 ## Technical Implementation
 

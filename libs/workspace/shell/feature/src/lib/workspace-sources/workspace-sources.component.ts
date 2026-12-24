@@ -13,7 +13,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { ActivatedRoute } from '@angular/router';
+import { MatTooltip } from '@angular/material/tooltip';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
@@ -35,6 +36,7 @@ import {
 } from '@iptvnator/playlist/shared/ui';
 import {
     filterSources,
+    PlaylistContextFacade,
     SourceBucketOf,
     SourcesViewStateService,
 } from '@iptvnator/playlist/shared/util';
@@ -81,6 +83,7 @@ const TYPE_TITLE_KEYS = {
         MatDividerModule,
         MatIconModule,
         MatMenuModule,
+        MatTooltip,
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
         RecentPlaylistsComponent,
@@ -93,6 +96,8 @@ const TYPE_TITLE_KEYS = {
 export class WorkspaceSourcesComponent {
     private readonly injector = inject(Injector);
     private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
+    private readonly playlistContext = inject(PlaylistContextFacade);
     private readonly store = inject(Store);
     private readonly translate = inject(TranslateService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -162,15 +167,17 @@ export class WorkspaceSourcesComponent {
         () => this.playlists().filter((p) => this.bucketOf(p) === 'bad').length
     );
 
+    readonly activeSort = computed(() => {
+        const current = this.currentSort();
+        return (
+            this.sortOptions.find((option) =>
+                isSortOptionActive(option, current)
+            ) ?? this.sortOptions[0]
+        );
+    });
     readonly activeSortLabel = computed(() => {
         this.languageTick();
-        const current = this.currentSort();
-        const match = this.sortOptions.find((option) =>
-            isSortOptionActive(option, current)
-        );
-        return this.translate.instant(
-            match?.translationKey ?? 'HOME.SORT_OPTIONS.NEWEST'
-        );
+        return this.translate.instant(this.activeSort().translationKey);
     });
     readonly failingFirst = computed(() => !!this.currentSort().failingFirst);
 
@@ -199,6 +206,22 @@ export class WorkspaceSourcesComponent {
 
     onPaste(text: string): void {
         this.workspaceActions.openAddPlaylistDialog('auto', text);
+    }
+
+    /** The active source, else the first; the header switches between them. */
+    editChannels(): void {
+        const playlists = this.playlists();
+        const activeId = this.playlistContext.resolvedPlaylistId();
+        const source =
+            playlists.find((playlist) => playlist._id === activeId) ??
+            playlists[0];
+        if (source)
+            void this.router.navigate([
+                '/workspace',
+                'sources',
+                source._id,
+                'channels',
+            ]);
     }
 
     openCleanup(): void {

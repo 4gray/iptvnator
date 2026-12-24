@@ -288,6 +288,34 @@ describe.each(['browser', 'electron'])(
             expect(service.folderOf(channel)).toBe(service.folders()[0].id);
         });
 
+        it('adds a whole selection and keeps what was filed before a failure', async () => {
+            const service = open();
+            const folder = await service.create('Synthetic folder');
+            saved = [otherSource];
+            addFavorite
+                .mockImplementationOnce(async (item: UnifiedCollectionItem) => {
+                    saved.push(item);
+                })
+                .mockRejectedValueOnce(new Error('Synthetic add failure'));
+            const selection = [channel, xtream, otherSource];
+            await expect(
+                service.move(selection, folder, { add: true })
+            ).rejects.toThrow('Synthetic add failure');
+            expect(selection.map((item) => service.folderOf(item))).toEqual([
+                folder,
+                null,
+                null,
+            ]);
+
+            await service.move(selection, folder, { add: true });
+            expect(addFavorite).toHaveBeenCalledTimes(3);
+            expect(selection.map((item) => service.folderOf(item))).toEqual([
+                folder,
+                folder,
+                folder,
+            ]);
+        });
+
         it('rejects moving a selection containing a removed favorite', async () => {
             const service = open();
             const folder = await service.create('Synthetic folder');
@@ -410,7 +438,7 @@ describe.each(['browser', 'electron'])(
                 service.move([channel, ...unidentified], folder)
             ).rejects.toThrow('Missing favorite channel identity');
             await expect(
-                service.move([channel, stalker], folder, { add: true })
+                service.move([channel, ...unidentified], folder, { add: true })
             ).rejects.toThrow('Missing favorite channel identity');
             expect(getFavorites).not.toHaveBeenCalled();
 
