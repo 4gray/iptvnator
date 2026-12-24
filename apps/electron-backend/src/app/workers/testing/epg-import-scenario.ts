@@ -24,6 +24,21 @@ export type EpgImportScenario =
     | 'empty'
     | 'aliases';
 
+function gzipFixture(
+    xml: string,
+    scenario: EpgImportScenario,
+    programmeCount: number
+) {
+    // zlib can reject the final chunk before emitting any of its bytes.
+    // Keep a full programme batch ahead of the damaged trailer in the
+    // multi-batch case, without changing the records or the DB snapshot.
+    return gzipSync(
+        scenario === 'gzip-corrupt' && programmeCount >= 1000
+            ? xml + ' '.repeat(128 * 1024)
+            : xml
+    );
+}
+
 export async function runEpgImportScenario(
     scenario: EpgImportScenario,
     programmeCount = 1001
@@ -246,14 +261,7 @@ export async function runEpgImportScenario(
               <programme channel="shared" start="2099-01-04T15:00:00.002Z" stop="2099-01-04T15:01:00Z"><title>After Fractional Point</title></programme>
               </tv>`
               : `<tv>${channels}${programmes}${ending}`;
-    // zlib can reject the final chunk before emitting any of its bytes.
-    // Keep a full programme batch ahead of the damaged trailer in the
-    // multi-batch case, without changing the records or the DB snapshot.
-    const gzip = gzipSync(
-        scenario === 'gzip-corrupt' && programmeCount >= 1000
-            ? xml + ' '.repeat(128 * 1024)
-            : xml
-    );
+    const gzip = gzipFixture(xml, scenario, programmeCount);
     if (scenario === 'gzip-corrupt') gzip[gzip.length - 8] ^= 0xff;
     pausedFeed = xml;
     writeFileSync(
