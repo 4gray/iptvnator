@@ -4,6 +4,7 @@ import {
     LibraryError,
     mergeLibrary,
     ServerLibrary,
+    type TvPairedDevice,
 } from '@iptvnator/tv/data-access';
 import { LatestRequest, type UserData } from '@iptvnator/tv/util';
 
@@ -21,7 +22,12 @@ export function useLibrary(
     const lane = useRef(new LatestRequest());
     const running = useRef(false);
 
-    async function sync(url?: string, token?: string, sourceId?: string) {
+    async function sync(
+        url?: string,
+        token?: string,
+        sourceId?: string,
+        expectedInstance?: string
+    ) {
         const snapshot = latest.current;
         if (snapshot.playing) {
             setError('Stop playback before refreshing the server library.');
@@ -35,10 +41,11 @@ export function useLibrary(
         setError('');
         setStatus('Connecting…');
         try {
-            const client = new ServerLibrary(
-                url ?? saved!.url,
-                token ?? saved!.token,
-                url === undefined ? saved!.instanceId : ''
+            const client = createLibraryClient(
+                saved,
+                url,
+                token,
+                expectedInstance
             );
             const source = sourceId
                 ? snapshot.data.sources.find(
@@ -63,7 +70,9 @@ export function useLibrary(
                     same ? current : disconnectLibrary(current),
                     {
                         ...result.settings,
-                        originals: same ? current.library!.originals : {},
+                        originals: same
+                            ? (current.library?.originals ?? {})
+                            : {},
                     },
                     result.sources
                 );
@@ -127,8 +136,127 @@ export function useLibrary(
         status,
         error,
         connect: (url: string, token: string) => sync(url, token),
+        connectPaired: (device: TvPairedDevice, signal: AbortSignal) =>
+            connectPairedLibrary(
+                { latest, lane, running, setBusy, setError, setStatus, sync },
+                device,
+                signal
+            ),
         refresh: () => sync(),
         upload: (sourceId: string) => sync(undefined, undefined, sourceId),
         disconnect,
     };
+}
+
+function createLibraryClient(
+    saved: UserData['library'],
+    url?: string,
+    token?: string,
+    expectedInstance?: string
+) {
+    return new ServerLibrary(
+        url ?? saved?.url ?? '',
+        token ?? saved?.token ?? '',
+        expectedInstance ?? (url === undefined ? (saved?.instanceId ?? '') : '')
+    );
+}
+
+interface PairedLibraryContext {
+    latest: {
+        current: {
+            data: UserData;
+            playing: boolean;
+            update: (change: (data: UserData) => UserData) => Promise<void>;
+        };
+    };
+    lane: { current: LatestRequest };
+    running: { current: boolean };
+    setBusy: (value: boolean) => void;
+    setError: (value: string) => void;
+    setStatus: (value: string) => void;
+    sync: (
+        url: string,
+        token: string,
+        sourceId: undefined,
+        expectedInstance: string
+    ) => Promise<void>;
+}
+
+/** A one-time approved device must be saved before attempting the catalogue. */
+async function connectPairedLibrary(
+    {
+        latest,
+        lane,
+        running,
+        setBusy,
+        setError,
+        setStatus,
+        sync,
+    }: PairedLibraryContext,
+    device: TvPairedDevice,
+    signal: AbortSignal
+) {
+    if (signal.aborted || latest.current.playing)
+        throw new Error('Pairing cancelled.');
+    const job = lane.current.start();
+    const cancel = () => {
+        if (lane.current.owns(job)) job.abort();
+    };
+    signal.addEventListener('abort', cancel);
+    running.current = true;
+    setBusy(true);
+    setError('');
+    setStatus('Saving approved pairing.');
+    const check = () => {
+        if (signal.aborted || !lane.current.owns(job) || latest.current.playing)
+            throw new Error('Pairing cancelled.');
+    };
+    try {
+        const client = new ServerLibrary(
+            device.backend,
+            device.token,
+            device.instanceId
+        );
+        // Verify public identity without the approved token, even when
+        // the viewer selected the same address a previous time.
+        const instanceId = await client.identify(job.signal);
+        check();
+        await latest.current.update((current) => {
+            check();
+            const same =
+                current.library?.instanceId === instanceId &&
+                current.library.url === client.url;
+            const retained = same ? current : disconnectLibrary(current);
+            return {
+                ...retained,
+                library: {
+                    url: client.url,
+                    token: device.token,
+                    instanceId,
+                    lastSync: retained.library?.lastSync ?? 0,
+                    originals: retained.library?.originals ?? {},
+                },
+            };
+        });
+        // The IndexedDB write has committed. An interrupted refresh must
+        // not discard this credential or require another one-time claim.
+        if (lane.current.owns(job) && !signal.aborted)
+            void sync(client.url, device.token, undefined, instanceId);
+    } catch (failure) {
+        if (lane.current.owns(job)) {
+            setStatus('Pairing not saved');
+            setError(
+                failure instanceof LibraryError
+                    ? failure.message
+                    : 'Library pairing was not saved. Check TV storage and retry.'
+            );
+        }
+        throw failure;
+    } finally {
+        signal.removeEventListener('abort', cancel);
+        if (lane.current.signal === job.signal) {
+            running.current = false;
+            setBusy(false);
+        }
+    }
 }
