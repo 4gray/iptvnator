@@ -42,6 +42,13 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             group: 'app',
         },
         {
+            id: 'proxy',
+            navLabelKey: 'SETTINGS.NAV_PROXY',
+            icon: 'vpn_lock',
+            requires: ['desktop'],
+            group: 'app',
+        },
+        {
             id: 'epg',
             navLabelKey: 'SETTINGS.NAV_EPG',
             icon: 'calendar_month',

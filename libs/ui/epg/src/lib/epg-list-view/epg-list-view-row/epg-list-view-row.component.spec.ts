@@ -110,7 +110,7 @@ describe('EpgListViewRowComponent', () => {
         fixture.componentRef.setInput('row', row());
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
-        const onParent = jest.fn();
+        const onParent = vi.fn();
         host.parentElement?.addEventListener('keydown', onParent);
         for (const [key, shiftKey] of [
             ['Enter', false],
@@ -142,7 +142,7 @@ describe('EpgListViewRowComponent', () => {
         component.info.subscribe(() => events.push('info'));
 
         component.onRowClick();
-        const stop = jest.fn();
+        const stop = vi.fn();
         component.onWatch({ stopPropagation: stop } as unknown as Event);
         component.onInfo({ stopPropagation: stop } as unknown as Event);
 

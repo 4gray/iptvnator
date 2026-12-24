@@ -102,6 +102,7 @@
             {
                 "filter": {
                     "projects": [
+                        "@iptvnator/pipes",
                         "components",
                         "m3u-utils",
                         "playlist-shared-util",
@@ -112,7 +113,16 @@
                         "shared-server-storage",
                         "shared-tmdb",
                         "shared-tmdb-runtime",
-                        "ui-playback"
+                        "ui-breakpoints",
+                        "ui-dialog",
+                        "ui-epg",
+                        "ui-motion",
+                        "ui-playback",
+                        "ui-state",
+                        "workspace-profiles-ui",
+                        "workspace-profiles-util",
+                        "workspace-release-notes-ui",
+                        "workspace-settings-feature"
                     ]
                 },
                 "cache": true,

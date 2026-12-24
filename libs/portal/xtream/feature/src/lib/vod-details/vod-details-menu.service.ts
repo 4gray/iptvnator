@@ -15,7 +15,10 @@ import {
     type XtreamCategory,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
-import type { VodMoreMenuSection } from '@iptvnator/ui/components';
+import {
+    findVodMenuItem,
+    type VodMoreMenuSection,
+} from '@iptvnator/ui/components';
 import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { withoutVodResetTarget } from './vod-details-reset-target';
@@ -143,6 +146,13 @@ export class VodDetailsMenuService {
         }
         return [{ items: sourceRows }, { items: stateRows }];
     });
+
+    /** Also its own button beside Continue, unless MPV/VLC owns that row. */
+    readonly startOver = computed(() =>
+        this.playback.externalPrimaryButtonState() === 'idle'
+            ? findVodMenuItem(this.sections(), VOD_MENU_ACTION.StartOver)
+            : null
+    );
 
     async run(actionId: string): Promise<void> {
         const item = this.bindings()?.item() ?? null;

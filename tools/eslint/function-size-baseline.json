@@ -157,7 +157,6 @@
     },
     "apps/electron-backend/src/app/events/url-safety.ts": {
         "complexity": {
-            "Async function 'validateRemoteUrl'": [21],
             "Function 'isPrivateOrReservedIpv4'": [27]
         }
     },
@@ -240,7 +239,7 @@
     },
     "apps/electron-backend/src/app/util/validated-axios.ts": {
         "complexity": {
-            "Async function 'requestWithValidatedRedirects'": [41]
+            "Async function 'requestWithValidatedRedirects'": [32]
         }
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
@@ -505,11 +504,6 @@
     "libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts": {
         "complexity": {
             "Async method 'matchTitle'": [24]
-        }
-    },
-    "libs/portal/stalker/data-access/src/lib/stalker-source-health.service.ts": {
-        "complexity": {
-            "Async method 'check'": [21]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
@@ -1210,7 +1204,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-controls.adapter.ts": {
         "complexity": {
-            "Arrow function": [32, 21]
+            "Arrow function": [32]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {

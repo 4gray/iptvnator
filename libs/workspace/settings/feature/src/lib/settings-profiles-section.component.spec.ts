@@ -44,13 +44,13 @@ async function setup(
     );
     await prepareSourceConnection();
     const fake = fakeRuntime(options.profiles);
-    const dialogOpen = jest.fn();
-    const confirmPin = jest.fn(async () => options.parental ?? true);
-    const setupPin = jest.fn(async () => options.setupPin ?? true);
+    const dialogOpen = vi.fn();
+    const confirmPin = vi.fn(async () => options.parental ?? true);
+    const setupPin = vi.fn(async () => options.setupPin ?? true);
     const syncs = signal(
         options.syncs ?? { activity: true, favorites: true, history: true }
     );
-    const enableAll = jest.fn(async () => {
+    const enableAll = vi.fn(async () => {
         syncs.set({ activity: true, favorites: true, history: true });
         return true;
     });
@@ -58,10 +58,10 @@ async function setup(
         parts: syncs,
         allOn: () => Object.values(syncs()).every(Boolean),
         busy: signal(false),
-        load: jest.fn(async () => null),
+        load: vi.fn(async () => null),
         enableAll,
     };
-    const openConfirmDialog = jest.fn(async (data: { onConfirm: () => void }) =>
+    const openConfirmDialog = vi.fn(async (data: { onConfirm: () => void }) =>
         data.onConfirm()
     );
     TestBed.configureTestingModule({
@@ -83,7 +83,7 @@ async function setup(
                               : 'none',
                     forced: () => options.forced ?? false,
                     setupPin,
-                    setForced: jest.fn(),
+                    setForced: vi.fn(),
                 },
             },
             { provide: ProfileSeparationService, useValue: separation },
@@ -622,7 +622,7 @@ describe('SettingsProfilesSectionComponent', () => {
         [{ code: 'offline' as const }],
         [{ code: 'default_profile' as const }],
     ])(
-        'keeps the form open and returns %p when the save fails',
+        'keeps the form open and returns %j when the save fails',
         async (error) => {
             const { fake, click, dialogOpen } = await setup();
             fake.client.create.mockResolvedValue(fail(error));

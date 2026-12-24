@@ -187,6 +187,13 @@ export class AppUpdateService {
             options.platform ?? process.platform,
             options.processEnv ?? process.env
         );
+        // Issue #153: the update check uses Node `fetch` (undici) in the main
+        // process, which does not honour the manual proxy. It is left direct in
+        // PR 1 on purpose: it only reaches the GitHub releases host (rarely the
+        // blocked target a proxy is set for), undici's dispatcher does not do
+        // SOCKS, and a failed check degrades to "no update found" rather than
+        // breaking playback. Routing it through the proxy is tracked as a
+        // follow-up alongside the other `fetch()` sites.
         const releaseFetcher: ReleaseFetcher =
             options.releaseFetcher ??
             ((url, init) => fetch(url, init) as Promise<ReleaseFetchResponse>);

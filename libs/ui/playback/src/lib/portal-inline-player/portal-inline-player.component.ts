@@ -176,9 +176,7 @@ export class PortalInlinePlayerComponent {
             : WEB_PLAYER_SHARED_CONTROLS_ENABLED;
     });
     private readonly webPlayerView =
-        viewChild<Partial<Pick<WebPlayerViewComponent, 'selectedPlayer'>>>(
-            'webPlayerView'
-        );
+        viewChild<Partial<WebPlayerViewComponent>>('webPlayerView');
     /** The engine the web player view settled on; `null` until it rendered. */
     private readonly sessionPlayer = signal<VideoPlayer | null>(null);
     // Read after render: the view's engine depends on its required inputs,
@@ -431,6 +429,11 @@ export class PortalInlinePlayerComponent {
         }
         this.lastReportedPosition = event.currentTime;
         this.timeUpdate.emit(event);
+    }
+
+    onStartOver(): void {
+        this.cancelSeasonAdvance();
+        this.webPlayerView()?.startOver?.();
     }
 
     onCopied(): void {

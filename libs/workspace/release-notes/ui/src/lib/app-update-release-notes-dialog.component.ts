@@ -34,7 +34,7 @@ import {
     DialogFooterStartDirective,
     DialogShellComponent,
     dialogSize,
-} from '@iptvnator/ui/components';
+} from '@iptvnator/ui/dialog';
 
 const RELEASE_NOTES_IMAGE_CLASS = 'release-notes-dialog__image';
 

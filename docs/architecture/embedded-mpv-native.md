@@ -380,7 +380,7 @@ put the validated packaged `native/lib` first. AppImage and Flatpak resolve the
 declared external graphics/audio interfaces through their normal host or
 sandbox loader.
 For the exact `com.fourgray.iptvnator` Flatpak payload under `/app`, the helper
-reconstructs Freedesktop Platform 24.08's immutable
+reconstructs Freedesktop Platform 26.08's immutable
 `__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS` value:
 `/etc/egl/egl_external_platform.d:/usr/lib/x86_64-linux-gnu/GL/egl/egl_external_platform.d:/usr/share/egl/egl_external_platform.d`.
 All ambient EGL/GBM/GL/VA/Vulkan path overrides remain removed. Freedesktop's
@@ -742,6 +742,18 @@ Picking a track clears the remembered Off. The track number only applies to
 the current stream. Loading an external subtitle file selects it for the
 current session and leaves the choice for the next channel intact. Closing
 the view discards the choice.
+
+The macOS native-view addon also exports `addSubtitle` (`sub-add <path>
+select`), `setSubtitleDelay` (`sub-delay`, clamped to ±60 s) and
+`setSubtitleStyle` (`sub-scale`, `sub-pos`, `sub-color`), so it reports the
+`externalSubtitles`, `subtitleDelay`, `subtitleStyle` and `subtitlePosition`
+capabilities. All are asynchronous; with `IPTVNATOR_TRACE_EMBEDDED_MPV=1` the
+addon also traces the values mpv reports back (`property sub-pos=…`). The snapshot learns about a loaded file from the observed
+`track-list` and `sid`; a file mpv cannot read adds no track and does not
+interrupt playback. The Windows and Linux native-view addons do not export
+them. The dock offers its Subtitles button when there is a track **or** the
+engine has `externalSubtitles`, because loading a file is what creates the
+first track.
 
 File chapters come from MPV's `chapter-list` property, observed as a node next to `track-list` by the macOS and Windows addons and the frame-copy helper, and cleared on every `START_FILE` so a replacement file never shows the previous one's chapters. Each snapshot carries `chapters: [{ timeSeconds, title? }]` (the helper always emits the key, because the adapter merges snapshot events field by field); `EmbeddedMpvNativeService` validates it with `normalizeEmbeddedMpvChapters` into `EmbeddedMpvSession.chapters`, and an older binary without the field yields `[]`. The Linux `mpv --wid` poller does not read chapters. The renderer maps them to timeline segments — see "Timeline segments" in the [player controls contract](player-controls-contract.md).
 
@@ -1192,6 +1204,11 @@ controls host. The renderer files live under
   builds the active horizontal chip-panel view model (audio, subtitle, speed,
   aspect, More) from the menu state, routes chip selection back to the session
   controller, and restores toggle-button focus after a panel closes.
+  The subtitle panel ends with `menuitem` chips for loading a file and
+  shifting the timing. They reuse the shared controls commands, and leave the
+  panel open so the new track or delay is visible. The chip beside Off opens
+  the appearance panel (size, position, color) in place of the tracks; Back
+  returns to them. `embedded-mpv-dock-subtitle-actions.ts` owns these chips.
 - `embedded-mpv-dock-panel.component.ts` — standalone
   `app-embedded-mpv-dock-panel` that morphs the dock row inside the
   fixed-height controls strip: back button + title + horizontally scrollable
@@ -1458,7 +1475,7 @@ Linux release profiles:
   the pinned source-built closure and a `bundled-lgpl-frame-copy` manifest.
 - `IPTVNATOR_LINUX_FRAME_COPY_PROFILE=flatpak` builds Flatpak with the same
   source-built closure and manifest origin. Its app-level probe reconstructs
-  only the exact Freedesktop 24.08 EGL external-platform search path inside the
+  only the exact Freedesktop 26.08 EGL external-platform search path inside the
   trusted `/app` payload.
 - Flatpak is an isolated packaging pass and keeps `iptvnator` as the real
   Electron ELF so Electron Builder's `electron-wrapper` passes it directly to

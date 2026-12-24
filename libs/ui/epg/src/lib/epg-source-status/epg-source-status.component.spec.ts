@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -30,7 +31,7 @@ describe('EpgSourceStatusComponent', () => {
         clearRevision.set(0);
         epgBridge = {
             clearRevision,
-            checkFreshness: jest.fn().mockResolvedValue({
+            checkFreshness: vi.fn().mockResolvedValue({
                 freshUrls: ['https://example.com/epg.xml'],
                 staleUrls: [],
                 oldestProgrammeStartByUrl: {
@@ -123,7 +124,7 @@ describe('EpgSourceStatusComponent', () => {
     it('hides the archive badge when no programme is retained', async () => {
         const url = 'https://example.com/epg.xml';
         epgBridge.supportsSourceFreshness = true;
-        (epgBridge.checkFreshness as jest.Mock).mockResolvedValue({
+        (epgBridge.checkFreshness as Mock).mockResolvedValue({
             freshUrls: [url],
             staleUrls: [],
             oldestProgrammeStartByUrl: {},
@@ -146,7 +147,7 @@ describe('EpgSourceStatusComponent', () => {
         createComponent(url);
         fixture.detectChanges();
         await fixture.whenStable();
-        (epgBridge.checkFreshness as jest.Mock).mockClear();
+        (epgBridge.checkFreshness as Mock).mockClear();
         imports.set([{ url, status: 'complete', generation: 2, importId: 7 }]);
 
         fixture.detectChanges();
@@ -174,7 +175,7 @@ describe('EpgSourceStatusComponent', () => {
         createComponent(url);
         fixture.detectChanges();
         await fixture.whenStable();
-        (epgBridge.checkFreshness as jest.Mock).mockClear();
+        (epgBridge.checkFreshness as Mock).mockClear();
         const complete = {
             url,
             status: 'complete',
@@ -204,8 +205,8 @@ describe('EpgSourceStatusComponent', () => {
         expect(component.oldestProgrammeStart()).toBe(
             '2026-11-25T10:00:00.000Z'
         );
-        (epgBridge.checkFreshness as jest.Mock).mockClear();
-        (epgBridge.checkFreshness as jest.Mock).mockResolvedValue({
+        (epgBridge.checkFreshness as Mock).mockClear();
+        (epgBridge.checkFreshness as Mock).mockResolvedValue({
             freshUrls: [url],
             staleUrls: [],
             oldestProgrammeStartByUrl: {},
@@ -226,7 +227,7 @@ describe('EpgSourceStatusComponent', () => {
         const firstUrl = 'https://example.com/first.xml';
         const secondUrl = 'https://example.com/second.xml';
         epgBridge.supportsSourceFreshness = true;
-        (epgBridge.checkFreshness as jest.Mock).mockImplementation(
+        (epgBridge.checkFreshness as Mock).mockImplementation(
             async ([url]: string[]) => ({
                 freshUrls: [url],
                 staleUrls: [],
@@ -266,7 +267,7 @@ describe('EpgSourceStatusComponent', () => {
         const secondUrl = 'https://example.com/second.xml';
         const resolvers: Array<(value: unknown) => void> = [];
         epgBridge.supportsSourceFreshness = true;
-        (epgBridge.checkFreshness as jest.Mock).mockImplementation(
+        (epgBridge.checkFreshness as Mock).mockImplementation(
             () =>
                 new Promise((resolve) => {
                     resolvers.push(resolve);

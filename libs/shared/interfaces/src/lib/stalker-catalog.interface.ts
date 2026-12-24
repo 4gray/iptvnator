@@ -34,6 +34,8 @@ export interface StalkerCatalogTypeState {
     stored: number;
     /** ISO time the last full pass ended. */
     completedAt: string | null;
+    /** ISO time of the last state change: for `complete`, the last refresh. */
+    checkedAt?: string | null;
 }
 
 export interface StalkerCatalogItemWrite {
@@ -53,6 +55,19 @@ export interface StalkerCatalogPageWrite {
     nextPage: number;
     total: number | null;
     items: StalkerCatalogItemWrite[];
+    /**
+     * With status `complete`: the pass ended early because it reached titles
+     * the copy already holds, so the titles it did not meet are kept (and
+     * count as met) instead of being removed, and the time of the last full
+     * pass stays.
+     */
+    keepUnseen?: boolean;
+}
+
+export interface StalkerCatalogPageResult {
+    success: boolean;
+    /** How many of the page's titles an earlier pass had already stored. */
+    known?: number;
 }
 
 /** How a listing of the local copy is ordered. */

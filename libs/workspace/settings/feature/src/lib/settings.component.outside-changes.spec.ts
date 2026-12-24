@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { EpgSourceReconciliationError } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
@@ -29,9 +29,9 @@ describe('SettingsComponent with settings changed outside the form', () => {
     let settingsStore: MockSettingsStore;
     const originalElectron = window.electron;
 
-    beforeEach(waitForAsync(() => {
-        configureSettingsComponentTestBed(createEpgBridgeStub());
-    }));
+    beforeEach(async () => {
+        await configureSettingsComponentTestBed(createEpgBridgeStub());
+    });
 
     beforeEach(async () => {
         window.electron = createElectronStub();
@@ -52,7 +52,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
 
     /** Stands in for a backup restore that merged EPG sources into the store. */
     function importBackupAddingGuide(url: string): void {
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (onImported) => {
                 settingsStore._setSettings({
                     epgUrl: [...settingsStore.getSettings().epgUrl, url],
@@ -72,7 +72,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         });
         component.form.setEpgUrls(STAGED_GUIDE);
         const saving = component.form.save(() => undefined);
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (done) => {
                 settingsStore._setSettings({
                     epgUrl: [SAVED_GUIDE, STAGED_GUIDE],
@@ -91,7 +91,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
 
     it('keeps an uncommitted import out of an unrelated Save acknowledgement', async () => {
         let acknowledge!: () => void;
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             new Promise<void>((resolve) => (acknowledge = resolve))
         );
         component.settingsForm.controls.showCaptions.setValue(true);
@@ -100,7 +100,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         );
         await Promise.resolve();
         settingsStore._setSettings({ epgUrl: [SAVED_GUIDE, RESTORED_GUIDE] });
-        jest.spyOn(settingsStore, 'getCommittedEpgUrls').mockReturnValueOnce([
+        vi.spyOn(settingsStore, 'getCommittedEpgUrls').mockReturnValueOnce([
             SAVED_GUIDE,
         ]);
         acknowledge();
@@ -118,7 +118,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     });
 
     it('keeps a restored source removal after a rebased retry fails', async () => {
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         component.form.setEpgUrls(STAGED_GUIDE);
@@ -146,7 +146,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
 
     it('keeps a persisted removal when a playlist-only import finishes during the next write', async () => {
         let acknowledgeFirst!: () => void;
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             new Promise<void>((resolve) => (acknowledgeFirst = resolve))
         );
         component.form.removeEpgSource(0);
@@ -166,7 +166,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         const second = component.form.save(() =>
             component.form.applySavedSettings()
         );
-        jest.spyOn(component.backup, 'importData').mockImplementation((done) =>
+        vi.spyOn(component.backup, 'importData').mockImplementation((done) =>
             done()
         );
         component.importData();
@@ -186,7 +186,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         component.settingsForm.controls.showCaptions.setValue(true);
         const saving = component.form.save(() => undefined);
         const applied = settingsStore.getSettings();
-        jest.spyOn(settingsStore, 'getSettings').mockImplementation(() => ({
+        vi.spyOn(settingsStore, 'getSettings').mockImplementation(() => ({
             ...applied,
             parentalLockEnabled: false,
         }));
@@ -352,7 +352,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     });
 
     it('keeps an outside EPG source across a retry after the desktop update fails', async () => {
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         component.form.setEpgUrls(STAGED_GUIDE);
@@ -378,7 +378,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         const pending = new Promise<void>((resolve) => {
             finishUpdate = resolve;
         });
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             pending
         );
         component.form.setEpgUrls(STAGED_GUIDE);
@@ -422,7 +422,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     });
 
     it('lets a source added by a half-failed save be removed on retry', async () => {
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         component.form.setEpgUrls(STAGED_GUIDE);
@@ -444,7 +444,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     it('writes a TMDB key typed back after a half-failed save', async () => {
         const tmdb = component.settingsForm.controls.tmdb.controls;
         const savedKey = tmdb.apiKey.value;
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         tmdb.apiKey.setValue('synthetic-key-b');
@@ -504,7 +504,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
             const submittedKey = 'synthetic-submitted-key';
             const newKey = 'synthetic-key-from-other-tab';
             apiKey.setValue(submittedKey);
-            jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+            vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
                 new Error('runtime unavailable')
             );
             await expect(
@@ -549,7 +549,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
                 'storage unavailable'
             );
 
-            jest.spyOn(component.backup, 'importData').mockImplementation(
+            vi.spyOn(component.backup, 'importData').mockImplementation(
                 (imported) => imported()
             );
             component.importData();
@@ -572,7 +572,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         const { apiKey } = component.settingsForm.controls.tmdb.controls;
         apiKey.setValue('synthetic-draft-key');
         component.settingsForm.markAsDirty();
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (imported) => imported()
         );
         component.importData();
@@ -613,7 +613,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         component.form.hydrateFromStore();
         apiKey.setValue(` ${originalKey} `);
         component.settingsForm.markAsDirty();
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         await expect(component.form.save(() => undefined)).rejects.toThrow();
@@ -672,7 +672,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         const pending = new Promise<void>((resolve) => {
             finishUpdate = resolve;
         });
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             pending
         );
         apiKey.setValue('synthetic-key-b');
@@ -695,7 +695,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     });
 
     it('keeps an unacknowledged setting staged through a backup import', async () => {
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         const form = component.settingsForm;
@@ -713,7 +713,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
 
     it('does not rewrite a half-failed save after Discard', async () => {
         const form = component.settingsForm;
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         form.controls.player.setValue(VideoPlayer.ArtPlayer);
@@ -740,7 +740,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         (savedGuide) => {
             component.form.setEpgUrls(STAGED_GUIDE);
             component.settingsForm.markAsDirty();
-            jest.spyOn(component.backup, 'importData').mockImplementation(
+            vi.spyOn(component.backup, 'importData').mockImplementation(
                 (onImported) => {
                     settingsStore._setSettings({
                         epgUrl: [STAGED_GUIDE, savedGuide],
@@ -778,7 +778,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         const pending = new Promise<void>((resolve) => {
             finishUpdate = resolve;
         });
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             pending
         );
         component.form.setEpgUrls(STAGED_GUIDE);
@@ -788,7 +788,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         );
         await Promise.resolve();
 
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (onImported) => {
                 settingsStore._setSettings({
                     epgUrl: [RESTORED_GUIDE, SAVED_GUIDE, STAGED_GUIDE],
@@ -816,7 +816,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
             const pending = new Promise<void>((resolve) => {
                 finishUpdate = resolve;
             });
-            jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+            vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
                 pending
             );
             component.settingsForm.controls.showCaptions.setValue(true);
@@ -861,10 +861,10 @@ describe('SettingsComponent with settings changed outside the form', () => {
     it('keeps the restored EPG order when the picker is canceled', async () => {
         let acknowledge!: () => void;
         let cancel!: () => void;
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             new Promise<void>((resolve) => (acknowledge = resolve))
         );
-        jest.spyOn(
+        vi.spyOn(
             TestBed.inject(EpgRuntimeBridgeService),
             'pickEpgFile'
         ).mockReturnValueOnce(
@@ -877,7 +877,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         await Promise.resolve();
 
         const browsing = component.epg.browse(0);
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (imported) => {
                 settingsStore._setSettings({
                     epgUrl: [RESTORED_GUIDE, SAVED_GUIDE],
@@ -901,10 +901,10 @@ describe('SettingsComponent with settings changed outside the form', () => {
         async (rowTiming) => {
             let acknowledge!: () => void;
             let chooseFile!: (path: string) => void;
-            jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+            vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
                 new Promise<void>((resolve) => (acknowledge = resolve))
             );
-            jest.spyOn(
+            vi.spyOn(
                 TestBed.inject(EpgRuntimeBridgeService),
                 'pickEpgFile'
             ).mockReturnValueOnce(
@@ -950,7 +950,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
             component.form.removeEpgSource(0);
             component.form.setEpgUrls(SAVED_GUIDE);
             let acknowledge!: () => void;
-            jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+            vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
                 new Promise<void>((resolve) => (acknowledge = resolve))
             );
             const saving = component.form.save(() =>
@@ -966,7 +966,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
                 component.form.setEpgUrls(STAGED_GUIDE);
             }
             const restored = [RESTORED_GUIDE, STAGED_GUIDE, SAVED_GUIDE];
-            jest.spyOn(component.backup, 'importData').mockImplementation(
+            vi.spyOn(component.backup, 'importData').mockImplementation(
                 (imported) => {
                     settingsStore._setSettings({ epgUrl: restored });
                     imported();
@@ -991,7 +991,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         const extraGuide = 'https://example.test/second-draft.xml';
         component.form.setEpgUrls([STAGED_GUIDE, extraGuide]);
         let finishUpdate!: () => void;
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             new Promise<void>((resolve) => (finishUpdate = resolve))
         );
         const saving = component.form.save(() =>
@@ -1026,7 +1026,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
             if (pendingStage === 'EPG cleanup') {
                 settingsStore.applyNextUpdateThen(() => pending);
             } else {
-                jest.spyOn(
+                vi.spyOn(
                     window.electron,
                     'updateSettings'
                 ).mockReturnValueOnce(pending);
@@ -1055,7 +1055,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     );
 
     it('keeps an EPG addition staged after a playlist-only import and a rolled-back write', async () => {
-        jest.spyOn(settingsStore, 'getCommittedEpgUrls').mockReturnValueOnce([
+        vi.spyOn(settingsStore, 'getCommittedEpgUrls').mockReturnValueOnce([
             SAVED_GUIDE,
         ]);
         let failWrite!: () => void;
@@ -1067,7 +1067,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         });
         component.form.setEpgUrls(STAGED_GUIDE);
         const saving = component.form.save(() => undefined);
-        jest.spyOn(component.backup, 'importData').mockImplementation((done) =>
+        vi.spyOn(component.backup, 'importData').mockImplementation((done) =>
             done()
         );
         component.importData();
@@ -1084,7 +1084,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     });
 
     it('keeps an EPG removal staged after a playlist-only import and a rolled-back write', async () => {
-        jest.spyOn(settingsStore, 'getCommittedEpgUrls').mockReturnValueOnce([
+        vi.spyOn(settingsStore, 'getCommittedEpgUrls').mockReturnValueOnce([
             SAVED_GUIDE,
         ]);
         let failWrite!: () => void;
@@ -1096,7 +1096,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         });
         component.form.removeEpgSource(0);
         const saving = component.form.save(() => undefined);
-        jest.spyOn(component.backup, 'importData').mockImplementation((done) =>
+        vi.spyOn(component.backup, 'importData').mockImplementation((done) =>
             done()
         );
         component.importData();
@@ -1109,7 +1109,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     });
 
     it('keeps removal of a saved source after a playlist-only import and a failed retry', async () => {
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         component.form.setEpgUrls(STAGED_GUIDE);
@@ -1128,7 +1128,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
             throw new Error('storage unavailable');
         });
         const saving = component.form.save(() => undefined);
-        jest.spyOn(component.backup, 'importData').mockImplementation((done) =>
+        vi.spyOn(component.backup, 'importData').mockImplementation((done) =>
             done()
         );
         component.importData();
@@ -1141,7 +1141,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
 
     it('keeps a restored source removal when the earlier EPG write commits', async () => {
         let completeImport!: () => void;
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (imported) => {
                 settingsStore._setSettings({
                     epgUrl: [RESTORED_GUIDE, SAVED_GUIDE],
@@ -1180,7 +1180,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
     });
 
     it('keeps a second EPG removal when a restore finishes during Save retry', async () => {
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValueOnce(
             new Error('runtime unavailable')
         );
         component.form.removeEpgSource(0);
@@ -1188,7 +1188,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         expect(settingsStore.getSettings().epgUrl).toEqual([]);
 
         let completeImport!: () => void;
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (imported) => {
                 settingsStore._setSettings({ epgUrl: [SAVED_GUIDE] });
                 completeImport = imported;
@@ -1224,7 +1224,7 @@ describe('SettingsComponent with settings changed outside the form', () => {
         const pending = new Promise<void>((resolve) => {
             finishUpdate = resolve;
         });
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
             pending
         );
         component.form.setEpgUrls(STAGED_GUIDE);

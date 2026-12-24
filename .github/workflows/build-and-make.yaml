@@ -579,7 +579,7 @@ jobs:
                   set -euo pipefail
 
                   flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
-                  flatpak install --user -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+                  flatpak install --user -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
 
             - name: Select Linux packaging targets for CI profile
               if: matrix.os == 'linux'

@@ -22,6 +22,7 @@ function createFakeController() {
         externalSubtitles: true,
         subtitleDelay: true,
         subtitleStyle: true,
+        subtitlePosition: true,
         qualityLevels: true,
         playbackSpeed: true,
         aspectRatio: true,

@@ -486,9 +486,10 @@ checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
 by spec file because the suite is sequential). Ubuntu always runs the whole
-suite in three shards.
+suite in four shards (Playwright balances them by test count, not by time, so
+a fourth keeps the slowest one short).
 On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
-the three Ubuntu shards
+the four Ubuntu shards
 and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual
 dispatches add macOS and Windows and summarize all three operating systems.
 There, macOS and Windows run the **platform subset** in one shard each:

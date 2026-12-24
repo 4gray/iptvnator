@@ -78,6 +78,7 @@ import {
 } from './settings-section-nav';
 import { SettingsParentalLockSectionComponent } from './settings-parental-section.component';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
+import { SettingsProxySectionComponent } from './settings-proxy-section.component';
 import { SettingsRemoteControlFacade } from './settings-remote-control.facade';
 import { SettingsRemoteControlSectionComponent } from './settings-remote-control-section.component';
 import { SettingsSearchFacade } from './settings-search.facade';
@@ -127,6 +128,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsAppearanceSectionComponent,
         SettingsParentalLockSectionComponent,
         SettingsPlaybackSectionComponent,
+        SettingsProxySectionComponent,
         SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsProfilesSectionComponent,
@@ -270,6 +272,7 @@ export class SettingsComponent
         supportsRemoteControl: this.supportsRemoteControl,
         supportsServerStorage: this.supportsServerStorage,
         supportsAndroidSettings: !!this.androidSettingsControls,
+        supportsDesktop: this.isDesktop,
     }));
     get sectionNav(): SettingsSection[] {
         return this.sectionNavItems().filter((section) => section.visible);
@@ -451,18 +454,14 @@ export class SettingsComponent
                 .afterClosed()
         );
 
-        if (choice === 'save') {
-            return this.persistSettings();
-        }
+        if (choice === 'save') return this.persistSettings();
 
-        if (choice === 'discard') {
-            // Also reverts the live theme preview — leaving must not keep a
-            // theme the store never saved.
-            this.discardChanges();
-            return true;
-        }
+        if (choice !== 'discard') return false;
 
-        return false;
+        // Also reverts the live theme preview — leaving must not keep a
+        // theme the store never saved.
+        this.discardChanges();
+        return true;
     }
 
     /** @returns whether saved/applied settings include every current edit */

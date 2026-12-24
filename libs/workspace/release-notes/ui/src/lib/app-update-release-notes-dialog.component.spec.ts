@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -20,7 +21,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
 
     beforeEach(async () => {
         window.electron = {
-            getAppUpdateReleaseNotes: jest.fn().mockResolvedValue(releaseNotes),
+            getAppUpdateReleaseNotes: vi.fn().mockResolvedValue(releaseNotes),
         } as unknown as typeof window.electron;
 
         await TestBed.configureTestingModule({
@@ -38,7 +39,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
                 },
                 {
                     provide: MatDialogRef,
-                    useValue: { close: jest.fn() },
+                    useValue: { close: vi.fn() },
                 },
             ],
         }).compileComponents();
@@ -73,7 +74,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
 
     it('constrains rendered markdown images to the dialog width', async () => {
         (
-            window.electron.getAppUpdateReleaseNotes as jest.Mock
+            window.electron.getAppUpdateReleaseNotes as Mock
         ).mockResolvedValueOnce({
             ...releaseNotes,
             bodyMarkdown:
@@ -94,13 +95,13 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
 
     it('explains a version without a GitHub release and links to the channel release list', async () => {
         (
-            window.electron.getAppUpdateReleaseNotes as jest.Mock
+            window.electron.getAppUpdateReleaseNotes as Mock
         ).mockRejectedValueOnce(
             new Error(
                 "Error invoking remote method 'APP_UPDATE:GET_RELEASE_NOTES': Error: Release notes were not found for 0.23.0"
             )
         );
-        const openSpy = jest
+        const openSpy = vi
             .spyOn(window, 'open')
             .mockImplementation(() => null);
 
@@ -139,7 +140,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
 
     it('shows a generic failure with the underlying reason for other errors', async () => {
         (
-            window.electron.getAppUpdateReleaseNotes as jest.Mock
+            window.electron.getAppUpdateReleaseNotes as Mock
         ).mockRejectedValueOnce(
             new Error(
                 "Error invoking remote method 'APP_UPDATE:GET_RELEASE_NOTES': Error: GitHub releases request failed: 403 rate limit exceeded"
@@ -201,7 +202,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
         ).not.toBeNull();
 
         (
-            window.electron.getAppUpdateReleaseNotes as jest.Mock
+            window.electron.getAppUpdateReleaseNotes as Mock
         ).mockRejectedValueOnce(
             new Error('No release notes are available in that direction')
         );
@@ -239,7 +240,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
         fixture.detectChanges();
 
         (
-            window.electron.getAppUpdateReleaseNotes as jest.Mock
+            window.electron.getAppUpdateReleaseNotes as Mock
         ).mockResolvedValueOnce({
             ...releaseNotes,
             bodyMarkdown: '## v0.22.0\n\nOlder release',

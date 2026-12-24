@@ -23,6 +23,10 @@ export default {
     // that is merely slow, with no defect behind it. Raised as headroom only —
     // a spec that genuinely hangs still fails, just later.
     testTimeout: 15_000,
+    // jsdom lacks structuredClone; see the file for why Node's is not reused.
+    setupFiles: [
+        '<rootDir>/libs/shared/testing/src/lib/structured-clone-polyfill.ts',
+    ],
     setupFilesAfterEnv: ['<rootDir>/apps/web/src/test-setup.ts'],
     resolver: nxPreset.resolver,
     moduleFileExtensions: Array.from(
