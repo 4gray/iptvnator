@@ -2545,6 +2545,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Працягнуць",
             "CATALOG_SYNC_LOCAL_REMOVE": "Выдаліць лакальную копію",
             "CATALOG_SYNC_LOCAL_WAITING": "Чаканне завяршэння іншай крыніцы.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Фонавая сінхранізацыя",
+            "CATALOG_SYNC_OTHER_SOURCES": "Іншыя крыніцы",
+            "CATALOG_SYNC_STOP_ALL": "Спыніць усе",
+            "CATALOG_SYNC_STOP_SOURCE": "Спыніць сінхранізацыю: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "У чарзе. Пачнецца пасля {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Лакальная копія захавана",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Шукаць ва ўсіх крыніцах",
                 "GLOBAL_SEARCH_DESCRIPTION": "Адкрыць глабальны пошук",

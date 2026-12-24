@@ -25,6 +25,7 @@ import {
     CommandBuilderContext,
 } from './helpers/workspace-shell-command-builders';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import type { CatalogSyncAction } from '@iptvnator/ui/components';
 import { isWorkspaceGlobalSearchablePlaylist } from './helpers/workspace-shell-searchable-playlists';
 import { WorkspaceShellCommandPaletteService } from './workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
@@ -261,7 +262,7 @@ export class WorkspaceShellFacade {
         this.header.navigateToGlobalFavorites();
     }
 
-    runCatalogSyncAction(action?: 'primary' | 'secondary'): void {
+    runCatalogSyncAction(action?: CatalogSyncAction): void {
         this.catalogSync.runAction(action);
     }
 

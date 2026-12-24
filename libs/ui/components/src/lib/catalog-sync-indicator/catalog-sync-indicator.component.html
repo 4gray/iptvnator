@@ -14,11 +14,11 @@
     [matTooltipDisabled]="isOpen()"
     (click)="toggle()"
 >
-    @if (state() !== 'syncing') {
+    @if (glyph() !== 'syncing') {
         <mat-icon
             aria-hidden="true"
-            [class.catalog-sync__done-icon]="state() === 'done'"
-            >{{ state() === 'done' ? 'check_circle' : 'sync' }}</mat-icon
+            [class.catalog-sync__done-icon]="glyph() === 'done'"
+            >{{ glyph() === 'done' ? 'check_circle' : 'sync' }}</mat-icon
         >
     } @else {
         <svg class="catalog-sync__ring" viewBox="0 0 24 24" aria-hidden="true">
@@ -38,6 +38,14 @@
             />
         </svg>
     }
+    @if (badge(); as count) {
+        <span
+            class="catalog-sync__badge"
+            data-test-id="catalog-sync-badge"
+            aria-hidden="true"
+            >{{ count }}</span
+        >
+    }
 </button>
 
 <!-- CDK Overlay rather than MatMenu: the panel reports status, it holds no
@@ -47,7 +55,7 @@
     [cdkConnectedOverlayOrigin]="trigger"
     [cdkConnectedOverlayOpen]="isOpen()"
     [cdkConnectedOverlayHasBackdrop]="true"
-    cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+    [cdkConnectedOverlayBackdropClass]="backdropClasses"
     [cdkConnectedOverlayPositions]="overlayPositions"
     [cdkConnectedOverlayViewportMargin]="12"
     (attach)="focusPanel()"
@@ -68,45 +76,51 @@
         @if (view().status; as status) {
             <p class="catalog-sync__status">{{ status }}</p>
         }
-        <ul
-            class="catalog-sync__rows"
-            role="status"
-            aria-live="polite"
-            [class.catalog-sync__rows--plain]="state() !== 'syncing'"
-        >
-            @for (row of view().rows; track row.id) {
-                <li
-                    class="catalog-sync__row"
-                    [class.is-done]="row.state === 'done'"
-                    [class.is-queued]="row.state === 'queued'"
-                    [attr.data-test-id]="'catalog-sync-row-' + row.id"
-                    [attr.data-state]="row.state"
-                >
-                    <span class="catalog-sync__row-label">{{ row.label }}</span>
-                    @if (state() === 'syncing') {
-                        <span
-                            class="catalog-sync__row-track"
-                            aria-hidden="true"
-                        >
+        @if (view().rows.length > 0) {
+            <ul
+                class="catalog-sync__rows"
+                role="status"
+                aria-live="polite"
+                [class.catalog-sync__rows--plain]="state() !== 'syncing'"
+            >
+                @for (row of view().rows; track row.id) {
+                    <li
+                        class="catalog-sync__row"
+                        [class.is-done]="row.state === 'done'"
+                        [class.is-queued]="row.state === 'queued'"
+                        [attr.data-test-id]="'catalog-sync-row-' + row.id"
+                        [attr.data-state]="row.state"
+                    >
+                        <span class="catalog-sync__row-label">{{
+                            row.label
+                        }}</span>
+                        @if (state() === 'syncing') {
                             <span
-                                class="catalog-sync__row-fill"
-                                [style.width.%]="
-                                    row.state === 'done'
-                                        ? 100
-                                        : (row.percent ?? 0)
-                                "
-                            ></span>
-                        </span>
-                    }
-                    <span class="catalog-sync__row-detail">
-                        @if (state() === 'syncing' && row.state === 'done') {
-                            <mat-icon aria-hidden="true">check</mat-icon>
+                                class="catalog-sync__row-track"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="catalog-sync__row-fill"
+                                    [style.width.%]="
+                                        row.state === 'done'
+                                            ? 100
+                                            : (row.percent ?? 0)
+                                    "
+                                ></span>
+                            </span>
                         }
-                        {{ row.detail }}
-                    </span>
-                </li>
-            }
-        </ul>
+                        <span class="catalog-sync__row-detail">
+                            @if (
+                                state() === 'syncing' && row.state === 'done'
+                            ) {
+                                <mat-icon aria-hidden="true">check</mat-icon>
+                            }
+                            {{ row.detail }}
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
         @if (view().actionLabel || view().secondaryActionLabel) {
             <div class="catalog-sync__footer">
                 @if (view().secondaryActionLabel; as secondaryLabel) {
@@ -131,6 +145,87 @@
                     </button>
                 }
             </div>
+        }
+        @if (view().jobs; as jobs) {
+            @if (view().jobsTitle; as jobsTitle) {
+                <h4 class="catalog-sync__section">{{ jobsTitle }}</h4>
+            }
+            <ul class="catalog-sync__jobs" data-test-id="catalog-sync-jobs">
+                @for (job of jobs; track job.id) {
+                    <li
+                        class="catalog-sync__job"
+                        [attr.data-test-id]="'catalog-sync-job-' + job.id"
+                        [attr.data-state]="job.state"
+                    >
+                        <div class="catalog-sync__job-head">
+                            <button
+                                type="button"
+                                class="catalog-sync__job-title"
+                                (click)="openJob(job.id)"
+                            >
+                                {{ job.title }}
+                            </button>
+                            <span class="catalog-sync__job-tag">{{
+                                job.tag
+                            }}</span>
+                            @if (job.stopLabel; as stopLabel) {
+                                <button
+                                    type="button"
+                                    class="catalog-sync__job-stop"
+                                    [attr.aria-label]="stopLabel"
+                                    [matTooltip]="stopLabel"
+                                    (click)="
+                                        actionRequested.emit({
+                                            job: job.id,
+                                            do: 'stop',
+                                        })
+                                    "
+                                >
+                                    <mat-icon aria-hidden="true">stop</mat-icon>
+                                </button>
+                            }
+                        </div>
+                        <div class="catalog-sync__job-detail">
+                            <span class="catalog-sync__job-text">
+                                @if (job.state === 'done') {
+                                    <mat-icon aria-hidden="true"
+                                        >check</mat-icon
+                                    >
+                                }
+                                {{ job.detail }}
+                            </span>
+                            @if (
+                                job.state === 'running' && job.percent !== null
+                            ) {
+                                <span>{{ job.percent }}%</span>
+                            }
+                        </div>
+                        @if (job.state === 'running') {
+                            <span
+                                class="catalog-sync__row-track catalog-sync__job-track"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="catalog-sync__row-fill"
+                                    [style.width.%]="job.percent ?? 0"
+                                ></span>
+                            </span>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (view().stopAllLabel; as stopAllLabel) {
+                <div class="catalog-sync__footer catalog-sync__footer--jobs">
+                    <button
+                        type="button"
+                        class="catalog-sync__action catalog-sync__action--quiet"
+                        data-test-id="catalog-sync-stop-all"
+                        (click)="actionRequested.emit('stop-all')"
+                    >
+                        {{ stopAllLabel }}
+                    </button>
+                </div>
+            }
         }
     </div>
 </ng-template>

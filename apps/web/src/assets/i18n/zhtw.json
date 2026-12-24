@@ -2545,6 +2545,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "繼續",
             "CATALOG_SYNC_LOCAL_REMOVE": "移除本機副本",
             "CATALOG_SYNC_LOCAL_WAITING": "正在等待另一個來源完成。",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "背景同步",
+            "CATALOG_SYNC_OTHER_SOURCES": "其他來源",
+            "CATALOG_SYNC_STOP_ALL": "全部停止",
+            "CATALOG_SYNC_STOP_SOURCE": "停止同步：{{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "排隊中。將在 {{name}} 之後開始。",
+            "CATALOG_SYNC_LOCAL_SAVED": "本機副本已儲存",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜尋所有來源",
                 "GLOBAL_SEARCH_DESCRIPTION": "開啟全域搜尋",

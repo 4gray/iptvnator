@@ -2545,6 +2545,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Doorgaan",
             "CATALOG_SYNC_LOCAL_REMOVE": "Lokale kopie verwijderen",
             "CATALOG_SYNC_LOCAL_WAITING": "Wacht tot een andere bron klaar is.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Synchronisatie op de achtergrond",
+            "CATALOG_SYNC_OTHER_SOURCES": "Andere bronnen",
+            "CATALOG_SYNC_STOP_ALL": "Alles stoppen",
+            "CATALOG_SYNC_STOP_SOURCE": "Synchronisatie stoppen: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "In de wachtrij. Start na {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Lokale kopie opgeslagen",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle bronnen doorzoeken",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globaal zoeken openen",

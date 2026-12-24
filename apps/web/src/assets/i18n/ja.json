@@ -2545,6 +2545,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "続行",
             "CATALOG_SYNC_LOCAL_REMOVE": "ローカルコピーを削除",
             "CATALOG_SYNC_LOCAL_WAITING": "別のソースの完了を待っています。",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "バックグラウンド同期",
+            "CATALOG_SYNC_OTHER_SOURCES": "他のソース",
+            "CATALOG_SYNC_STOP_ALL": "すべて停止",
+            "CATALOG_SYNC_STOP_SOURCE": "同期を停止: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "待機中。{{name}} の後に開始します。",
+            "CATALOG_SYNC_LOCAL_SAVED": "ローカルコピーを保存しました",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "すべてのソースを検索",
                 "GLOBAL_SEARCH_DESCRIPTION": "グローバル検索を開く",

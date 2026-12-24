@@ -261,10 +261,20 @@ describe('crawlStalkerCatalog', () => {
             });
         }
 
-        it('pauses as long as the last page took, within floor and ceiling', async () => {
-            await crawlStalkerCatalog(paced([50, 450, 5000, 300]));
+        it('pauses as long as the last page took, within floor and pace limit', async () => {
+            await crawlStalkerCatalog(paced([50, 250, 5000, 280]));
 
-            // 50 ms answer: the floor; 5 s answer: the ceiling
+            // 50 ms answer: the floor; 5 s answer: the 300 ms limit, since
+            // a slow answer is a pause already
+            expect(waits).toEqual([200, 250, 300, 280]);
+        });
+
+        it('takes a longer pace limit, never above the pause after a retry', async () => {
+            await crawlStalkerCatalog({
+                ...paced([50, 450, 5000, 300]),
+                paceMaxMs: 5000,
+            });
+
             expect(waits).toEqual([200, 450, 1000, 300]);
         });
 

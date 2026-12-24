@@ -2545,6 +2545,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Продолжить",
             "CATALOG_SYNC_LOCAL_REMOVE": "Удалить локальную копию",
             "CATALOG_SYNC_LOCAL_WAITING": "Ожидание завершения другого источника.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Фоновая синхронизация",
+            "CATALOG_SYNC_OTHER_SOURCES": "Другие источники",
+            "CATALOG_SYNC_STOP_ALL": "Остановить все",
+            "CATALOG_SYNC_STOP_SOURCE": "Остановить синхронизацию: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "В очереди. Начнётся после {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Локальная копия сохранена",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Искать во всех источниках",
                 "GLOBAL_SEARCH_DESCRIPTION": "Открыть глобальный поиск",

@@ -2545,6 +2545,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Fortsetzen",
             "CATALOG_SYNC_LOCAL_REMOVE": "Lokale Kopie entfernen",
             "CATALOG_SYNC_LOCAL_WAITING": "Wartet, bis eine andere Quelle fertig ist.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Synchronisierung im Hintergrund",
+            "CATALOG_SYNC_OTHER_SOURCES": "Andere Quellen",
+            "CATALOG_SYNC_STOP_ALL": "Alle stoppen",
+            "CATALOG_SYNC_STOP_SOURCE": "Synchronisierung stoppen: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "In der Warteschlange. Startet nach {{name}}.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Lokale Kopie gespeichert",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle Quellen durchsuchen",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globale Suche öffnen",

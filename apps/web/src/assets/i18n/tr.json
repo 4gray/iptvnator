@@ -2545,6 +2545,12 @@
             "CATALOG_SYNC_LOCAL_CONTINUE": "Devam et",
             "CATALOG_SYNC_LOCAL_REMOVE": "Yerel kopyayı kaldır",
             "CATALOG_SYNC_LOCAL_WAITING": "Başka bir kaynağın bitmesi bekleniyor.",
+            "CATALOG_SYNC_BACKGROUND_TITLE": "Arka planda eşitleme",
+            "CATALOG_SYNC_OTHER_SOURCES": "Diğer kaynaklar",
+            "CATALOG_SYNC_STOP_ALL": "Tümünü durdur",
+            "CATALOG_SYNC_STOP_SOURCE": "Eşitlemeyi durdur: {{name}}",
+            "CATALOG_SYNC_WAITING_FOR": "Sırada. {{name}} bittikten sonra başlar.",
+            "CATALOG_SYNC_LOCAL_SAVED": "Yerel kopya kaydedildi",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Tüm kaynaklarda ara",
                 "GLOBAL_SEARCH_DESCRIPTION": "Genel aramayı aç",
