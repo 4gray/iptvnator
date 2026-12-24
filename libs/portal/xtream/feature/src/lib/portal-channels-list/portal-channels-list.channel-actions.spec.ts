@@ -77,4 +77,20 @@ describe('Xtream live channel menu: stream address and details', () => {
             },
         });
     });
+
+    it('reports no archive when the provider sends the flag as the text "0"', () => {
+        const { component } = setup();
+        component.contextMenuChannel.set({
+            ...channel,
+            tv_archive: '0' as unknown as number,
+        });
+        const openForPortal = jest.spyOn(
+            ChannelDetailsDialogComponent,
+            'openForPortal'
+        );
+
+        component.openChannelDetails();
+
+        expect(openForPortal.mock.calls[0]?.[1].archiveDays).toBe(0);
+    });
 });

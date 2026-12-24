@@ -951,7 +951,6 @@ export class PortalChannelsListComponent implements OnDestroy {
         if (!channel) return;
 
         const streamUrl = this.liveStreamUrlOf(channel);
-        const archiveDays = Number(channel.tv_archive_duration) || 0;
         ChannelDetailsDialogComponent.openForPortal(
             this.dialog,
             toPortalChannelDetails({
@@ -962,7 +961,9 @@ export class PortalChannelsListComponent implements OnDestroy {
                 epgId: channel.epg_channel_id,
                 streamUrl,
                 shownStreamUrl: maskXtreamLivePassword(streamUrl),
-                archiveDays: channel.tv_archive ? archiveDays : 0,
+                archiveDays: isXtreamCatchupAvailable(channel)
+                    ? getXtreamCatchupDays(channel)
+                    : 0,
             })
         );
     }
