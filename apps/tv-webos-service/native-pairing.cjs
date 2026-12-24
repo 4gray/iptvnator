@@ -85,28 +85,31 @@ function requestPairing(target, action, body, done, transport) {
         clearTimeout(timer);
         done(error, reply);
     }
+    function stop(error) {
+        if (finished) return;
+        finish(error);
+        if (request) request.abort();
+    }
     try {
         request = (transport || client).request(options, function (response) {
             var status = response.statusCode || 502;
             // Explicitly reject redirects; never send pairing secrets onward.
             if (status >= 300 && status < 400) {
-                finish(new Error('Redirect refused.'));
-                request.abort();
+                stop(new Error('Redirect refused.'));
                 return;
             }
             var chunks = [], size = 0;
             response.on('data', function (chunk) {
                 size += chunk.length;
                 if (size > MAX_RESPONSE) {
-                    finish(new Error('Pairing response too large.'));
-                    request.abort();
+                    stop(new Error('Pairing response too large.'));
                 } else if (!finished) chunks.push(chunk);
             });
-            response.on('error', function () { finish(new Error('Pairing response failed.')); });
-            response.on('aborted', function () { finish(new Error('Pairing response interrupted.')); });
+            response.on('error', function () { stop(new Error('Pairing response failed.')); });
+            response.on('aborted', function () { stop(new Error('Pairing response interrupted.')); });
             response.on('end', function () {
                 if (finished) return;
-                if (response.complete === false) return finish(new Error('Pairing response interrupted.'));
+                if (response.complete === false) return stop(new Error('Pairing response interrupted.'));
                 if (status < 200 || status >= 300) return finish(null, {status: status, body: {}});
                 try {
                     var value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -118,16 +121,14 @@ function requestPairing(target, action, body, done, transport) {
         });
         request.on('error', function () { finish(new Error('Native pairing connection failed.')); });
         timer = setTimeout(function () {
-            finish(new Error('Native pairing request timed out.'));
-            request.abort();
+            stop(new Error('Native pairing request timed out.'));
         }, REQUEST_MS);
         request.end(data);
     } catch (_) {
         finish(new Error('Native pairing connection failed.'));
     }
     return function () {
-        finish(new Error('Pairing cancelled.'));
-        if (request) request.abort();
+        stop(new Error('Pairing cancelled.'));
     };
 }
 

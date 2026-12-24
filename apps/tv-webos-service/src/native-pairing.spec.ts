@@ -21,11 +21,14 @@ type Reply = {
     body?: unknown;
     errorText?: string;
 };
-type Handler = (message: {
+type Message = {
     sender: string;
     payload: unknown;
     respond: (reply: Reply) => void;
-}) => void;
+};
+type Handler = (message: Message) => void;
+type Failure =
+    'redirect' | 'oversized' | 'timeout' | 'interrupted' | 'error' | 'cancel';
 
 test('Node 0.12 bootstrap registers narrow service without loading modern provider bundle', () => {
     const methods = new Map<string, Handler>();
@@ -63,9 +66,12 @@ test('Node 0.12 bootstrap registers narrow service without loading modern provid
     assert.equal(run('8.12.0'), true);
 });
 
-function fixture(replaced = false) {
+function fixture(replaced = false, failure?: Failure) {
     let handler: Handler | undefined;
+    let cancel: Handler | undefined;
+    let aborts = 0;
     const requests: Array<{ path: string; method: string; body: string }> = [];
+    const replies: Reply[] = [];
     const transport = {
         request(
             options: { path: string; method: string },
@@ -75,16 +81,18 @@ function fixture(replaced = false) {
                 end: (body?: string) => void;
                 abort: () => void;
             };
-            request.abort = () => undefined;
+            request.abort = () => {
+                aborts++;
+                request.emit('error', new Error('aborted'));
+            };
             request.end = (body = '') => {
                 requests.push({ ...options, body });
                 const response = new EventEmitter() as EventEmitter & {
                     statusCode: number;
                     complete: boolean;
                 };
-                response.statusCode = 200;
+                response.statusCode = failure === 'redirect' ? 302 : 200;
                 response.complete = true;
-                callback(response);
                 const value = options.path.endsWith('/instance')
                     ? {
                           service: 'iptvnator',
@@ -95,7 +103,15 @@ function fixture(replaced = false) {
                       }
                     : { approved: true };
                 queueMicrotask(() => {
+                    if (failure === 'timeout' || failure === 'cancel') return;
+                    callback(response);
+                    if (failure === 'redirect') return;
+                    if (failure === 'oversized')
+                        response.emit('data', Buffer.alloc(65537));
+                    if (failure === 'interrupted') response.complete = false;
+                    if (failure === 'error') response.emit('error');
                     response.emit('data', Buffer.from(JSON.stringify(value)));
+                    response.emit('end');
                     response.emit('end');
                 });
             };
@@ -104,9 +120,10 @@ function fixture(replaced = false) {
     };
     registerNativePairing(
         {
-            register(name: string, value: Handler) {
+            register(name: string, value: Handler, onCancel: Handler) {
                 assert.equal(name, 'libraryPairing');
                 handler = value;
+                cancel = onCancel;
             },
         },
         owner,
@@ -115,10 +132,22 @@ function fixture(replaced = false) {
     assert.ok(handler);
     return {
         requests,
+        replies,
+        aborts: () => aborts,
         call(payload: unknown, sender = owner) {
-            return new Promise<Reply>((resolve) =>
-                handler?.({ sender, payload, respond: resolve })
-            );
+            let message: Message;
+            const result = new Promise<Reply>((resolve) => {
+                message = {
+                    sender,
+                    payload,
+                    respond: (reply) => {
+                        replies.push(reply);
+                        resolve(reply);
+                    },
+                };
+                handler?.(message);
+            });
+            return Object.assign(result, { cancel: () => cancel?.(message) });
         },
     };
 }
@@ -184,4 +213,61 @@ test('approved direct native pairing uses exact instance check and typed action 
         claimId: 'a'.repeat(43),
         claimSecret: 'b'.repeat(43),
     });
+});
+
+const claim = {
+    backend,
+    action: 'complete',
+    instanceId,
+    claimId: 'a'.repeat(43),
+    claimSecret: 'b'.repeat(43),
+};
+
+for (const [failure, error] of [
+    ['redirect', 'Redirect refused.'],
+    ['oversized', 'Pairing response too large.'],
+    ['interrupted', 'Pairing response interrupted.'],
+    ['error', 'Pairing response failed.'],
+] as const) {
+    test(`native pairing ${failure} stops the request once without claiming`, async () => {
+        const f = fixture(false, failure);
+        assert.deepEqual(await f.call(claim), {
+            returnValue: false,
+            errorText: error,
+        });
+        assert.equal(f.aborts(), 1);
+        assert.equal(f.replies.length, 1);
+        assert.deepEqual(
+            f.requests.map((r) => r.path),
+            ['/api/v1/instance']
+        );
+    });
+}
+
+test('native pairing timeout aborts the stalled request and never claims', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const f = fixture(false, 'timeout');
+    const pending = f.call(claim);
+    t.mock.timers.tick(12000);
+    assert.deepEqual(await pending, {
+        returnValue: false,
+        errorText: 'Native pairing request timed out.',
+    });
+    assert.equal(f.aborts(), 1);
+    assert.equal(f.replies.length, 1);
+    assert.equal(f.requests.length, 1);
+});
+
+test('native service cancellation aborts once and never sends the claim', async () => {
+    const f = fixture(false, 'cancel');
+    const pending = f.call(claim);
+    pending.cancel();
+    pending.cancel();
+    assert.deepEqual(await pending, {
+        returnValue: false,
+        errorText: 'Pairing cancelled.',
+    });
+    assert.equal(f.aborts(), 1);
+    assert.equal(f.replies.length, 1);
+    assert.equal(f.requests.length, 1);
 });
