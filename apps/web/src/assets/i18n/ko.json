@@ -2661,7 +2661,10 @@
             "GROUP_GLOBAL": "전역 작업",
             "GROUP_VIEW": "현재 화면",
             "GROUP_RECENT": "최근 사용",
-            "GROUP_SETTINGS": "설정"
+            "GROUP_SETTINGS": "설정",
+            "GROUP_SEARCH": "콘텐츠 검색",
+            "SEARCH_THIS_SOURCE": "이 소스에서 “{{query}}” 검색",
+            "SEARCH_ALL_SOURCES": "모든 소스에서 “{{query}}” 검색"
         },
         "SHORTCUTS": {
             "TITLE": "키보드 단축키",

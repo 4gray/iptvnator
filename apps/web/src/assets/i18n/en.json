@@ -2661,7 +2661,10 @@
             "GROUP_GLOBAL": "Global actions",
             "GROUP_VIEW": "Current view",
             "GROUP_RECENT": "Recently used",
-            "GROUP_SETTINGS": "Settings"
+            "GROUP_SETTINGS": "Settings",
+            "GROUP_SEARCH": "Search content",
+            "SEARCH_THIS_SOURCE": "Search for “{{query}}” in this source",
+            "SEARCH_ALL_SOURCES": "Search for “{{query}}” in all sources"
         },
         "SHORTCUTS": {
             "TITLE": "Keyboard shortcuts",

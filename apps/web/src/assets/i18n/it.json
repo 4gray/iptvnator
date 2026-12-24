@@ -2661,7 +2661,10 @@
             "GROUP_GLOBAL": "Azioni globali",
             "GROUP_VIEW": "Vista corrente",
             "GROUP_RECENT": "Usati di recente",
-            "GROUP_SETTINGS": "Impostazioni"
+            "GROUP_SETTINGS": "Impostazioni",
+            "GROUP_SEARCH": "Cerca contenuti",
+            "SEARCH_THIS_SOURCE": "Cerca «{{query}}» in questa sorgente",
+            "SEARCH_ALL_SOURCES": "Cerca «{{query}}» in tutte le sorgenti"
         },
         "SHORTCUTS": {
             "TITLE": "Scorciatoie da tastiera",

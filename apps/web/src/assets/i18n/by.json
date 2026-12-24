@@ -2661,7 +2661,10 @@
             "GROUP_GLOBAL": "Глабальныя дзеянні",
             "GROUP_VIEW": "Бягучы выгляд",
             "GROUP_RECENT": "Нядаўна выкарыстаныя",
-            "GROUP_SETTINGS": "Налады"
+            "GROUP_SETTINGS": "Налады",
+            "GROUP_SEARCH": "Пошук па змесце",
+            "SEARCH_THIS_SOURCE": "Шукаць «{{query}}» у гэтай крыніцы",
+            "SEARCH_ALL_SOURCES": "Шукаць «{{query}}» ва ўсіх крыніцах"
         },
         "SHORTCUTS": {
             "TITLE": "Спалучэнні клавіш",

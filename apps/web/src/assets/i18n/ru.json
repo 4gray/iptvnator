@@ -2661,7 +2661,10 @@
             "GROUP_GLOBAL": "Глобальные действия",
             "GROUP_VIEW": "Текущее представление",
             "GROUP_RECENT": "Недавно использованные",
-            "GROUP_SETTINGS": "Настройки"
+            "GROUP_SETTINGS": "Настройки",
+            "GROUP_SEARCH": "Поиск по контенту",
+            "SEARCH_THIS_SOURCE": "Искать «{{query}}» в этом источнике",
+            "SEARCH_ALL_SOURCES": "Искать «{{query}}» во всех источниках"
         },
         "SHORTCUTS": {
             "TITLE": "Сочетания клавиш",

@@ -2661,7 +2661,10 @@
             "GROUP_GLOBAL": "Akcje globalne",
             "GROUP_VIEW": "Bieżący widok",
             "GROUP_RECENT": "Ostatnio używane",
-            "GROUP_SETTINGS": "Ustawienia"
+            "GROUP_SETTINGS": "Ustawienia",
+            "GROUP_SEARCH": "Szukaj treści",
+            "SEARCH_THIS_SOURCE": "Szukaj „{{query}}” w tym źródle",
+            "SEARCH_ALL_SOURCES": "Szukaj „{{query}}” we wszystkich źródłach"
         },
         "SHORTCUTS": {
             "TITLE": "Skróty klawiaturowe",
