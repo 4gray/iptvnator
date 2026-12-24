@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -13,8 +14,8 @@ import {
 import { SettingsServerSectionComponent } from './settings-server-section.component';
 import type { AndroidLibraryControls } from '@iptvnator/services';
 
-const readLocalSourcesForImport = jest.fn();
-const requestSourceServer = jest.fn();
+const readLocalSourcesForImport = vi.fn();
+const requestSourceServer = vi.fn();
 
 describe('source server settings', () => {
     let fixture: ComponentFixture<
@@ -37,7 +38,7 @@ describe('source server settings', () => {
         stateKey: signal('SOURCE_SYNC.STATE_connected'),
         errorKey: signal<string | null>(null),
         lastSync: signal<number | null>(null),
-        refresh: jest.fn(),
+        refresh: vi.fn(),
     };
     const local = {
         _id: 'local',
@@ -50,14 +51,14 @@ describe('source server settings', () => {
     } as unknown as Playlist;
 
     beforeEach(async () => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         sync.connection = { ...activeConnection };
         sync.connectionReadFailed = false;
         sync.state.set('connected');
         sync.errorKey.set(null);
         sync.refresh.mockResolvedValue(undefined);
-        (readLocalSourcesForImport as jest.Mock).mockResolvedValue([local]);
-        (requestSourceServer as jest.Mock).mockResolvedValue({ status: 201 });
+        (readLocalSourcesForImport as Mock).mockResolvedValue([local]);
+        (requestSourceServer as Mock).mockResolvedValue({ status: 201 });
         window.electron = {
             sourceSyncLocalSources: readLocalSourcesForImport,
             sourceSyncRequest: requestSourceServer,
@@ -86,7 +87,7 @@ describe('source server settings', () => {
     function useAndroidShell(
         shell: {
             handheld: boolean;
-            openSettingsSection?: jest.Mock;
+            openSettingsSection?: Mock;
         } & Partial<AndroidLibraryControls>,
         connection: SourceServerConnection | null
     ): void {
@@ -95,8 +96,8 @@ describe('source server settings', () => {
         Object.defineProperty(window, '__tvShell', {
             configurable: true,
             value: {
-                openDeviceSettings: jest.fn(),
-                openExternal: jest.fn(),
+                openDeviceSettings: vi.fn(),
+                openExternal: vi.fn(),
                 ...shell,
             },
         });
@@ -166,13 +167,13 @@ describe('source server settings', () => {
             apiUrl: `${location.origin}/api`,
             instanceId: 'nas',
         };
-        const openSettingsSection = jest.fn();
+        const openSettingsSection = vi.fn();
 
         it.each(['', 'https://library.example'])(
             'places native library actions inline for origin %s',
             (origin) => {
-                const scanLibraryQr = jest.fn();
-                const disconnectLibrary = jest.fn();
+                const scanLibraryQr = vi.fn();
+                const disconnectLibrary = vi.fn();
                 useAndroidShell(
                     {
                         handheld: true,
@@ -184,8 +185,8 @@ describe('source server settings', () => {
                         }),
                         scanLibraryQr,
                         disconnectLibrary,
-                        pairLibrary: jest.fn(),
-                        connectLibrary: jest.fn(),
+                        pairLibrary: vi.fn(),
+                        connectLibrary: vi.fn(),
                     },
                     origin
                         ? { apiUrl: origin + '/api', instanceId: 'host' }
@@ -220,8 +221,8 @@ describe('source server settings', () => {
 
         it('reconnects to a saved server with the address shown separately', async () => {
             const origin = 'https://iptvnator-library.example';
-            const connectLibrary = jest.fn();
-            const removeLibraryPairing = jest.fn();
+            const connectLibrary = vi.fn();
+            const removeLibraryPairing = vi.fn();
             useAndroidShell(
                 {
                     handheld: true,
@@ -232,11 +233,11 @@ describe('source server settings', () => {
                         canScanQr: true,
                         paired: true,
                     }),
-                    scanLibraryQr: jest.fn(),
-                    disconnectLibrary: jest.fn(),
-                    pairLibrary: jest.fn(),
+                    scanLibraryQr: vi.fn(),
+                    disconnectLibrary: vi.fn(),
+                    pairLibrary: vi.fn(),
                     connectLibrary,
-                    inspectServer: jest.fn().mockResolvedValue('reconnect'),
+                    inspectServer: vi.fn().mockResolvedValue('reconnect'),
                     removeLibraryPairing,
                 },
                 null
@@ -286,12 +287,12 @@ describe('source server settings', () => {
                     savedOrigin: '',
                     canScanQr: true,
                 }),
-                inspectServer: jest.fn(),
+                inspectServer: vi.fn(),
                 connectNasLibrary,
-                scanLibraryQr: jest.fn(),
-                disconnectLibrary: jest.fn(),
-                pairLibrary: jest.fn(),
-                connectLibrary: jest.fn(),
+                scanLibraryQr: vi.fn(),
+                disconnectLibrary: vi.fn(),
+                pairLibrary: vi.fn(),
+                connectLibrary: vi.fn(),
             };
             useAndroidShell(shell, connection);
             return shell;
@@ -302,7 +303,7 @@ describe('source server settings', () => {
             const component = fixture.componentInstance;
             component.urlControl.setValue('https://nas.test/share/');
             shell.inspectServer.mockResolvedValue('token');
-            globalThis.fetch = jest.fn();
+            globalThis.fetch = vi.fn();
             await component.connect();
             fixture.detectChanges();
             expect(shell.inspectServer).toHaveBeenCalledWith(
@@ -407,7 +408,7 @@ describe('source server settings', () => {
             try {
                 const shell = useInlineLibrary();
                 shell.inspectServer.mockResolvedValue('token');
-                globalThis.fetch = jest
+                globalThis.fetch = vi
                     .fn()
                     .mockResolvedValueOnce({
                         ok: true,
@@ -451,7 +452,7 @@ describe('source server settings', () => {
             sync.state.set('locked');
             shell.inspectServer.mockResolvedValue('token');
             component.token = 'synthetic-access';
-            globalThis.fetch = jest
+            globalThis.fetch = vi
                 .fn()
                 .mockResolvedValueOnce({
                     ok: true,
@@ -485,7 +486,7 @@ describe('source server settings', () => {
         it.each(['offline', 'locked'])(
             'moves a previously selected %s NAS into the native connection flow',
             async (state) => {
-                const connectNasLibrary = jest.fn();
+                const connectNasLibrary = vi.fn();
                 const shell = useInlineLibrary(
                     activeConnection,
                     connectNasLibrary
@@ -566,7 +567,7 @@ describe('source server settings', () => {
         });
 
         it('disconnects a paired hosted library through Android in TV layout', async () => {
-            const disconnectLibrary = jest.fn().mockReturnValue(true);
+            const disconnectLibrary = vi.fn().mockReturnValue(true);
             useAndroidShell(
                 { handheld: false, disconnectLibrary },
                 sameOriginConnection
@@ -683,7 +684,7 @@ describe('source server settings', () => {
             },
         });
         expect(
-            JSON.stringify((requestSourceServer as jest.Mock).mock.calls)
+            JSON.stringify((requestSourceServer as Mock).mock.calls)
         ).not.toContain('private');
         expect(local._id).toBe('local');
         expect(component.preview()).toBeNull();
@@ -717,7 +718,7 @@ describe('source server settings', () => {
         }
     });
     it('keeps a failed import available for an idempotent retry', async () => {
-        (requestSourceServer as jest.Mock).mockResolvedValueOnce({
+        (requestSourceServer as Mock).mockResolvedValueOnce({
             status: 503,
         });
         const component = fixture.componentInstance;
@@ -739,7 +740,7 @@ describe('source server settings', () => {
     });
 
     it('normalizes the NAS app URL and delegates native connection before clearing the token', async () => {
-        const configure = jest.fn().mockResolvedValue({});
+        const configure = vi.fn().mockResolvedValue({});
         window.electron = {
             sourceSyncConfigure: configure,
         } as unknown as typeof window.electron;
@@ -758,8 +759,8 @@ describe('source server settings', () => {
     });
 
     it('connects to the built-in server with its code and clears the field afterwards', async () => {
-        const configure = jest.fn().mockResolvedValue({});
-        const code = jest
+        const configure = vi.fn().mockResolvedValue({});
+        const code = vi
             .fn()
             .mockResolvedValueOnce('synthetic-code')
             .mockRejectedValueOnce(new Error('synthetic bridge error'));
@@ -785,7 +786,7 @@ describe('source server settings', () => {
     });
 
     it('shows rejected credentials without leaking raw errors or confirming connection', async () => {
-        const configure = jest
+        const configure = vi
             .fn()
             .mockRejectedValue(new Error('SOURCE_SYNC.LOCKED'));
         window.electron = {
@@ -807,11 +808,11 @@ describe('source server settings', () => {
     ])(
         'rejects invalid address %s before contacting either runtime',
         async (url) => {
-            const configure = jest.fn();
+            const configure = vi.fn();
             window.electron = {
                 sourceSyncConfigure: configure,
             } as unknown as typeof window.electron;
-            globalThis.fetch = jest.fn();
+            globalThis.fetch = vi.fn();
             const component = fixture.componentInstance;
             component.urlControl.setValue(url);
             component.token = 'keep-token';
@@ -830,7 +831,7 @@ describe('source server settings', () => {
 
     it('announces a pending connection, prevents duplicate attempts and keeps input after network failure', async () => {
         let reject!: (error: Error) => void;
-        const configure = jest.fn().mockImplementation(
+        const configure = vi.fn().mockImplementation(
             () =>
                 new Promise((_resolve, fail) => {
                     reject = fail;
@@ -887,7 +888,7 @@ describe('source server settings', () => {
         'identifies an access challenge during discovery (%s)',
         async (status) => {
             window.electron = {} as typeof window.electron;
-            globalThis.fetch = jest
+            globalThis.fetch = vi
                 .fn()
                 .mockResolvedValue({ ok: false, status });
             fixture.componentInstance.token = 'keep-token';
@@ -902,7 +903,7 @@ describe('source server settings', () => {
     it('identifies an incompatible response without exposing its body', async () => {
         window.electron = {} as typeof window.electron;
         fixture.componentInstance.urlControl.setValue('https://other-nas.test');
-        globalThis.fetch = jest.fn().mockResolvedValue({
+        globalThis.fetch = vi.fn().mockResolvedValue({
             ok: true,
             json: () =>
                 Promise.reject(new SyntaxError('private server response')),
@@ -916,7 +917,7 @@ describe('source server settings', () => {
     it.each(['https://nas.test/backend', 'http://127.0.0.1:3347'])(
         'preserves the selected API base %s when updating credentials',
         async (apiUrl) => {
-            const configure = jest.fn().mockResolvedValue({});
+            const configure = vi.fn().mockResolvedValue({});
             window.electron = {
                 sourceSyncConfigure: configure,
             } as unknown as typeof window.electron;
@@ -942,11 +943,11 @@ describe('source server settings', () => {
     it.each(['native', 'browser'])(
         'refreshes an unchanged %s connection without replacing its token or reloading',
         async (runtime) => {
-            const configure = jest.fn();
+            const configure = vi.fn();
             window.electron = (
                 runtime === 'native' ? { sourceSyncConfigure: configure } : {}
             ) as typeof window.electron;
-            globalThis.fetch = jest.fn();
+            globalThis.fetch = vi.fn();
             fixture.componentInstance.urlControl.setValue('https://nas.test');
             await fixture.componentInstance.connect();
             expect(sync.refresh).toHaveBeenCalledTimes(1);
@@ -962,7 +963,7 @@ describe('source server settings', () => {
     );
 
     it('returns to the retained native profile when disconnected', async () => {
-        const disconnect = jest.fn().mockResolvedValue(undefined);
+        const disconnect = vi.fn().mockResolvedValue(undefined);
         window.electron = {
             sourceSyncDisconnect: disconnect,
         } as unknown as typeof window.electron;
@@ -972,7 +973,7 @@ describe('source server settings', () => {
     });
 
     it('shows a saved native connection without a token field value and reconnects to its instance', async () => {
-        const configure = jest.fn().mockResolvedValue(undefined);
+        const configure = vi.fn().mockResolvedValue(undefined);
         window.electron = {
             sourceSyncConfigure: configure,
             sourceSyncSavedConnection: () => ({
@@ -1019,12 +1020,12 @@ describe('source server settings', () => {
     });
 
     it('keeps edited settings while forgetting the previous native server', async () => {
-        const forget = jest
+        const forget = vi
             .fn()
             .mockRejectedValueOnce(new Error('Storage unavailable'))
             .mockResolvedValueOnce(undefined);
         window.electron = {
-            sourceSyncConfigure: jest.fn(),
+            sourceSyncConfigure: vi.fn(),
             sourceSyncSavedConnection: () => ({
                 ...activeConnection,
                 hasToken: true,

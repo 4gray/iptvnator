@@ -7,15 +7,23 @@ import {
 } from '@ngx-translate/core';
 import { Observable, of, Subject } from 'rxjs';
 import { injectTranslationTick } from '@iptvnator/services';
-import type { NormalizedVodMeta } from '@iptvnator/shared/interfaces';
+import {
+    VideoPlayer,
+    type NormalizedVodMeta,
+} from '@iptvnator/shared/interfaces';
 import { createVodDetailsHeroState } from './vod-details-hero.state';
+import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
 
 const EN = {
     WORKSPACE: { DASHBOARD: { TYPE_MOVIE: 'Movie' } },
     XTREAM: { PLAY: 'Play' },
 };
 
-function createHero(loader: TranslateLoader, defaultLanguage?: string) {
+function createHero(
+    loader: TranslateLoader,
+    defaultLanguage?: string,
+    configuredPlayer: VideoPlayer | null = null
+) {
     TestBed.configureTestingModule({
         imports: [
             TranslateModule.forRoot({
@@ -35,14 +43,14 @@ function createHero(loader: TranslateLoader, defaultLanguage?: string) {
         playbackDurationSeconds: signal(null),
         hasPlaybackPosition: signal(false),
         isWatched: signal(false),
-        supportsExternalPlayers: () => false,
+        supportsExternalPlayers: () => configuredPlayer !== null,
         playbackStartPending: signal(false),
         isOfflinePrimary: signal(false),
         externalLabel: signal(null),
         externalIcon: signal('play_arrow'),
         externalState: signal('idle'),
         similarInPortals: signal([]),
-        configuredPlayer: signal(null),
+        configuredPlayer: signal(configuredPlayer),
         translate,
         language,
     });
@@ -50,6 +58,28 @@ function createHero(loader: TranslateLoader, defaultLanguage?: string) {
 }
 
 describe('createVodDetailsHeroState', () => {
+    it.each([
+        [VideoPlayer.VLC, 'VLC'],
+        [VideoPlayer.MPV, 'MPV'],
+    ])(
+        'names the configured external player %s in the menu',
+        (player, hint) => {
+            const { hero } = createHero(
+                { getTranslation: () => of({}) },
+                undefined,
+                player
+            );
+            const items = hero
+                .menuSections()
+                .flatMap((section) => section.items);
+            expect(
+                items.find(
+                    ({ id }) => id === VOD_DETAILS_MENU_ACTION.ExternalPlayer
+                )?.hint
+            ).toBe(hint);
+        }
+    );
+
     it('re-words its labels after a runtime language switch', () => {
         const { translate, hero } = createHero({
             getTranslation: () => of({}),

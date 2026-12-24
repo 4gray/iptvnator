@@ -770,6 +770,9 @@ rules are in
   `replacePlaying`), also while that copy already plays: it is relaunched,
   never swapped for the route copy. Only an `unavailable` pin falls through
   to the route copy's Resume or Play.
+- "Start over" is also an icon button beside Continue. It is that menu row
+  (`VodDetailsMenuService.startOver`), so both share one action and one
+  disabled state; it is hidden while MPV/VLC owns the primary button.
 - "Reset progress" clears the row of `primaryTarget`: the pinned copy's own
   row, otherwise the route copy's.
 - Resets in flight are a list of targets

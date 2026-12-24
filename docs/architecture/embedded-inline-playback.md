@@ -285,7 +285,7 @@ centered, so the leftover is always the stage's own black background — never
 a stray strip of app surface. This is the YouTube-style letterbox and is the
 default behavior for every inline engine.
 
-The title and the actions (sources, copy stream URL, close) are one
+The title and the actions (sources, start over, copy stream URL, close) are one
 `.player-shell__header` with two placements, chosen by `overlayChrome()`:
 
 - Web players with shared controls (HTML5, Video.js, ArtPlayer): the header
@@ -1109,6 +1109,34 @@ payload is non-transferable and suppresses both external targets; the policy
 does not infer transferability from a message or URL. Eligible Electron portal
 fallback requests keep using the original `ResolvedPortalPlayback`, so the
 existing host path can forward its required headers and playback metadata.
+
+## Cross-Origin Retry For Redirected Movies
+
+Some providers answer every request for a movie with a redirect to a different
+delivery host. A renderer loaded from `file://` sends each new byte range to
+the provider again, and Chromium does not join ranges from two origins in a
+media element without CORS: a seek, a resume or the next range ends in
+`MediaError` code 2, or code 4 before the first frame. With
+`crossorigin="anonymous"` Chromium stays on the first delivery host.
+
+`WebPlayerCrossOriginRetry` therefore restarts a failed movie or episode once
+with that attribute, in the same engine and from the failed position, before
+any diagnostic is shown. The first attempt never uses it, because a host
+without CORS headers would stop playing. The retry runs after engine sniffing
+and applies per playback session, stream URL and engine. It covers native
+containers only and skips live streams, DRM, single-use links, decode errors
+and HTTP errors. It needs the Electron request scope, which adds a missing CORS
+header to the selected URL and its redirects (see
+[Electron security](electron-security.md#playback-cors-compatibility)); the PWA
+keeps its previous behavior. A delivery host that sends no CORS header of its
+own can still fail on later ranges, and then the diagnostic appears.
+
+**Start over** in the player header restarts a movie or episode from zero, also
+from the error screen. Web engines are remounted with a zero resume point.
+Embedded MPV seeks while it plays or is paused and reloads the file from zero
+otherwise, because a failed session cannot seek. The first played position
+after a restart is sent as a `checkpoint`, so progress writers still waiting for
+the old resume point save it.
 
 ## Recovery Session Lifecycle And Privacy
 

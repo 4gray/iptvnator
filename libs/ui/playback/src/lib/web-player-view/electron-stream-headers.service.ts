@@ -4,6 +4,15 @@ import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('ElectronStreamHeaders');
 
+/**
+ * Whether the main process scopes requests to the selected stream. The same
+ * scope adds the CORS header a provider leaves out. Feature-detects the bridge
+ * method: partial bridges (tests, older preloads) must behave like the PWA.
+ */
+export function supportsScopedStreamRequests(): boolean {
+    return typeof window.electron?.setUserAgent === 'function';
+}
+
 function getHeaderValue(
     headers: ResolvedPortalPlayback['headers'] | undefined,
     name: string

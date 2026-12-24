@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { AppUpdateInstallService } from '@iptvnator/workspace/runtime/data-access';
@@ -16,17 +17,17 @@ import {
 describe('SettingsUnloadGuardService', () => {
     let service: SettingsUnloadGuardService;
     let form: SettingsForm;
-    let host: SettingsUnloadGuardHost & { confirmClose: jest.Mock };
+    let host: SettingsUnloadGuardHost & { confirmClose: Mock };
     const originalElectron = window.electron;
 
     let closeRequestCallback: ((requestId: number) => void) | null;
-    let unsubscribeCloseRequests: jest.Mock;
+    let unsubscribeCloseRequests: Mock;
     let electronStub: {
-        setWindowCloseGuard: jest.Mock;
-        confirmWindowClose: jest.Mock;
-        cancelWindowClose: jest.Mock;
-        installAppUpdate: jest.Mock;
-        onWindowCloseRequested: jest.Mock;
+        setWindowCloseGuard: Mock;
+        confirmWindowClose: Mock;
+        cancelWindowClose: Mock;
+        installAppUpdate: Mock;
+        onWindowCloseRequested: Mock;
     };
 
     beforeEach(() => {
@@ -41,22 +42,22 @@ describe('SettingsUnloadGuardService', () => {
             theme: [''],
         }) as unknown as SettingsForm;
         host = {
-            confirmClose: jest.fn().mockResolvedValue(true),
+            confirmClose: vi.fn().mockResolvedValue(true),
             form,
         };
 
         closeRequestCallback = null;
-        unsubscribeCloseRequests = jest.fn();
+        unsubscribeCloseRequests = vi.fn();
         electronStub = {
-            setWindowCloseGuard: jest.fn().mockResolvedValue(undefined),
-            confirmWindowClose: jest.fn().mockResolvedValue(undefined),
-            cancelWindowClose: jest.fn().mockResolvedValue(undefined),
-            installAppUpdate: jest.fn().mockResolvedValue({
+            setWindowCloseGuard: vi.fn().mockResolvedValue(undefined),
+            confirmWindowClose: vi.fn().mockResolvedValue(undefined),
+            cancelWindowClose: vi.fn().mockResolvedValue(undefined),
+            installAppUpdate: vi.fn().mockResolvedValue({
                 currentVersion: '0.23.0',
                 status: 'idle',
                 supportedSelfUpdate: true,
             }),
-            onWindowCloseRequested: jest.fn(
+            onWindowCloseRequested: vi.fn(
                 (callback: (requestId: number) => void) => {
                     closeRequestCallback = callback;
                     return unsubscribeCloseRequests;
@@ -249,7 +250,7 @@ describe('SettingsUnloadGuardService', () => {
                 );
                 activateInElectron();
                 form.markAsDirty();
-                service.reloadPage = jest.fn();
+                service.reloadPage = vi.fn();
                 const install = TestBed.inject(
                     AppUpdateInstallService
                 ).installAppUpdate();
@@ -400,7 +401,7 @@ describe('SettingsUnloadGuardService', () => {
                         resolveConfirm = resolve;
                     })
             );
-            const reloadPage = jest.fn();
+            const reloadPage = vi.fn();
             activateInElectron();
             service.reloadPage = reloadPage;
             form.markAsDirty();
@@ -505,7 +506,7 @@ describe('SettingsUnloadGuardService', () => {
 
     describe('intercepted reload (Electron)', () => {
         it('re-triggers the reload after the user saves or discards', async () => {
-            const reloadPage = jest.fn();
+            const reloadPage = vi.fn();
             activateInElectron();
             service.reloadPage = reloadPage;
             form.markAsDirty();
@@ -521,7 +522,7 @@ describe('SettingsUnloadGuardService', () => {
         });
 
         it('cancels the reload when the user stays', async () => {
-            const reloadPage = jest.fn();
+            const reloadPage = vi.fn();
             host.confirmClose.mockResolvedValue(false);
             activateInElectron();
             service.reloadPage = reloadPage;
