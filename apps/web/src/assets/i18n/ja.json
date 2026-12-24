@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "イントロをスキップ",
             "SKIP_RECAP": "あらすじをスキップ",
             "SKIP_UNDO": "元に戻す",
+            "SKIP_DONE": "スキップしました。S キーで元に戻せます。",
             "CLOSE_SETTINGS": "設定を閉じる",
             "SUBTITLE_DELAY": "字幕の遅延",
             "SUBTITLE_DELAY_DECREASE": "字幕を早く表示",

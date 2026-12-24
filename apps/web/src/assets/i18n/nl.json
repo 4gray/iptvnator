@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "Intro overslaan",
             "SKIP_RECAP": "Samenvatting overslaan",
             "SKIP_UNDO": "Ongedaan maken",
+            "SKIP_DONE": "Overgeslagen. Druk op S om ongedaan te maken.",
             "CLOSE_SETTINGS": "Instellingen sluiten",
             "SUBTITLE_DELAY": "Ondertitelvertraging",
             "SUBTITLE_DELAY_DECREASE": "Ondertitels eerder tonen",

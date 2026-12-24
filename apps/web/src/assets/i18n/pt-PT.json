@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "Saltar introdução",
             "SKIP_RECAP": "Saltar resumo",
             "SKIP_UNDO": "Desfazer",
+            "SKIP_DONE": "Ignorado. Prima S para desfazer.",
             "CLOSE_SETTINGS": "Fechar definições",
             "SUBTITLE_DELAY": "Atraso das legendas",
             "SUBTITLE_DELAY_DECREASE": "Mostrar legendas mais cedo",

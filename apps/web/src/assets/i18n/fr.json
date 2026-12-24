@@ -1246,6 +1246,7 @@
             "SKIP_INTRO": "Passer l'intro",
             "SKIP_RECAP": "Passer le récap",
             "SKIP_UNDO": "Annuler",
+            "SKIP_DONE": "Passé. Appuyez sur S pour annuler.",
             "CLOSE_SETTINGS": "Fermer les réglages",
             "SUBTITLE_DELAY": "Décalage des sous-titres",
             "SUBTITLE_DELAY_DECREASE": "Afficher les sous-titres plus tôt",
