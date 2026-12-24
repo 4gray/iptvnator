@@ -1245,16 +1245,21 @@ list of row references per list type in each provider instance, so Home's
 three rails do not discard each other's order. Adopting a refreshed list drops
 the order built from the list it replaced, so that list can be freed even
 before its grid is opened again. Each page uses the latest category
-labels and maps only its own rows to media items. Large Xtream matching scans
-yield every 1024 rows so remote input and cancellation can run; an aborted
-scan never publishes or caches its order. TV providers expose pages of at most
+labels and maps only its own rows to media items. Direct Xtream matching scans
+check elapsed work every 128 rows, yielding near 12 ms or at most 1024 rows
+so remote input and cancellation can run. Normalized titles are memoized for
+one successfully searched list (30,000 entries, 1.5 million UTF-16 code units
+and 512 units per string). A cancelled or superseded scan does not publish
+its staged memo, and a refreshed/cleared list drops its previous memo. Literal
+matching, normalization fallback and provider sorting remain unchanged. TV providers expose pages of at most
 40 titles (or fewer if a Stalker portal page is smaller), without skipping
 rows. This bounds client materialization, not the size of an Xtream whole-list
 download or a Stalker server response. The temporary browser storage key
 `iptvnator.tv.useSixtyTitlePages` set to `1` restores 60-title client pages on
 reload; remove the key and reload to restore the default. The temporary browser storage
-key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables reuse on
-reload. Remove the key and reload to enable reuse. Retire the switch within two
+key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables order
+and title memo reuse and restores the original 1024-row yield cadence on
+reload. Remove the key and reload to enable reuse and adaptive yielding. Retire the switch within two
 TV releases. The framework-free `xtreamCatalogTimestamp` uses the shared epoch
 validity policy, accepts provider ISO dates and falls back from missing series
 `added` to `last_modified`, with an on-screen explanation. Release year is never
