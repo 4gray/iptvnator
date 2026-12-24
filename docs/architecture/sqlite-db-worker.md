@@ -987,7 +987,10 @@ Applied now in both the shared connection path and worker-owned connections:
    switch after 0.27.
 
 The XMLTV writer uses an 8 MiB SQLite page cache and disables memory mapping
-on its own connection. Other connections keep their independent read budgets.
+on its own connection. During publication of at least 100,000 staged programmes
+in the dedicated guide, the default writer budget rises to 32 MiB. Commit
+and rollback both restore 8 MiB. Temporary tables keep their separate 2 MiB
+budget. Other connections keep their independent read budgets.
 `IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
 
 For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
