@@ -87,6 +87,24 @@ describe('ChannelVisibilityService', () => {
         expect(stored.entries['17']).toMatchObject({ hidden: true });
     });
 
+    it('leaves a channel to its rule again when showing it is undone', async () => {
+        stored = {
+            ...stored,
+            rules: [{ id: 'rule-1', pattern: 'News*' }],
+        };
+        await TestBed.inject(ChannelVisibilityService).setChannelHidden(
+            'source-1',
+            channel,
+            false
+        );
+        expect(stored.entries['17']).toMatchObject({ hidden: false });
+
+        notifications.info.mock.calls[0][2].action.run();
+        await Promise.resolve();
+
+        expect(stored.entries['17']).toBeUndefined();
+    });
+
     it('says so when the choice was not saved', async () => {
         playlists.updateChannelVisibility.mockReturnValueOnce(
             throwError(() => new Error('Synthetic storage failure'))
