@@ -80,15 +80,20 @@ function deferEmptyGuideIndexes(
 // Only the placeholder count varies. Every provider value stays bound.
 function prepareProgrammeBatch(db: BetterSqlite3.Database, size: number) {
     const values = Array(size).fill('(?,?,?,?,?,?,?,?,?)').join(',');
+    // OFFSET prevents SQLite from flattening the batch and evaluating the
+    // two timestamps again for the filter. Stream the payload, without a spool.
+    const barrier = size > 1 ? 'LIMIT -1 OFFSET 0' : '';
     return db.prepare(`
         WITH incoming(channel_id, start, stop, title, description, category, icon_url, rating, episode_num)
-            AS (VALUES ${values})
+            AS (VALUES ${values}),
+        timed AS (
+            SELECT *, unixepoch(start, 'subsec') AS start_at, unixepoch(stop, 'subsec') AS stop_at
+            FROM incoming ${barrier}
+        )
         INSERT INTO epg_import_programmes
             (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, start_at, stop_at)
-        SELECT *, unixepoch(start, 'subsec'), unixepoch(stop, 'subsec')
-        FROM incoming
-        WHERE unixepoch(start, 'subsec') IS NOT NULL
-          AND (stop = '' OR unixepoch(start, 'subsec') < unixepoch(stop, 'subsec'))
+        SELECT * FROM timed
+        WHERE start_at IS NOT NULL AND (stop = '' OR start_at < stop_at)
         ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
             start = excluded.start,
             stop = COALESCE(NULLIF(excluded.stop, ''), epg_import_programmes.stop),
@@ -118,11 +123,15 @@ export class EpgImportStaging {
             total: number,
             checkpointSql: string
         ) => void,
-        private readonly preparePublication?: () => void
+        private readonly preparePublication?: (total: number) => void
     ) {
         // Connection-private, file-backed tables keep JS memory bounded and
         // hold no live-database write lock while the source is downloading.
         db.pragma('temp_store = FILE');
+        // Larger temporary pages fit more descriptions inline. Set the cache
+        // budget in KiB after selecting the page size, before any temp DDL.
+        const fast = process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1';
+        if (fast) db.pragma('temp.page_size = 16384');
         db.pragma('temp.cache_size = -2048');
         db.exec(`
             CREATE TEMP TABLE epg_import_channels (
@@ -173,8 +182,7 @@ export class EpgImportStaging {
                 });
         });
 
-        const batchSize =
-            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1' ? 1 : 250;
+        const batchSize = fast ? 250 : 1;
         const batch = prepareProgrammeBatch(db, batchSize);
         const single = batchSize === 1 ? batch : prepareProgrammeBatch(db, 1);
         this.stageProgrammes = db.transaction((rows: ParsedProgram[]) => {
@@ -232,7 +240,7 @@ export class EpgImportStaging {
         this.assertNotCancelled(cancelHooks);
         const total = this.countProgrammes();
         prepareEpgCoverage(this.db, () => this.assertNotCancelled(cancelHooks));
-        this.preparePublication?.();
+        this.preparePublication?.(total);
         this.assertNotCancelled(cancelHooks);
         let reported = 0;
         const checkpoint = (done: number) => {

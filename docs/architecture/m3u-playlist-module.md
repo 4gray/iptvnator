@@ -2404,8 +2404,10 @@ On desktop the first XMLTV import moves the guide into a
 [profile-local SQLite file](../../libs/shared/database/README.md#desktop-xmltv-cache).
 The parser worker keeps channels and programmes in file-backed temporary
 tables until the complete stream passes validation and supplies at least one
-channel. A full parser batch of 1,000 listings takes four bound inserts
-into the temporary table. The final partial group uses the same upsert
+channel. The temporary database uses 16 KiB pages and a 2 MiB page cache.
+A full parser batch of 1,000 listings takes four bound inserts. Each batch
+computes the two timestamps once per row before filtering invalid ranges.
+The final partial group uses the same upsert
 one row at a time. Invalid times are filtered and repeated keys keep
 the last payload and the last nonempty end. The worker memoizes at most
 4,096 short timestamps per import and uses the shared date parser for every
@@ -2426,12 +2428,13 @@ For an empty dedicated guide and at least 10,000 staged programmes the
 worker builds the existing secondary programme indexes after insertion,
 inside the same transaction. The unique programme key stays in force.
 
-Before publication the worker orders the deduplicated intervals by channel
-and start using the staging key. A file-backed snapshot contains only these
-two fields and the end time. The worker merges touching and overlapping
-intervals in pages of 1,000, preserving gaps and checking cancellation
-between pages. Start-only listings do not extend coverage. The snapshot
-is dropped before acquiring the guide write lock.
+Before publication the worker reads deduplicated intervals directly from
+the staging index in pages of 1,000. The last sequence in each page points
+to the full key (channel, start instant, title) for the next seek. This
+keeps tied starts across pages without copying the intervals into another
+table. The worker merges touching and overlapping intervals, preserves gaps
+and checks cancellation between pages. Start-only listings do not extend
+coverage.
 
 During publication SQLite streams each source in staging sequence order
 through one `INSERT … SELECT`. A connection-local, direct-only SQL function
@@ -2447,10 +2450,15 @@ archive retention and metadata restoration seek each successive channel
 using the source and channel prefix of `idx_epg_programs_source_time_range`.
 Older databases without this index fall back to `SELECT DISTINCT`.
 
-On a source-aware cache the worker records expired, overlapping, unchanged
-and rescheduled listings in one file-backed temporary table keyed by action,
+On a source-aware cache the worker records expired, overlapping and
+rescheduled listings in a file-backed temporary table keyed by action,
 staging sequence and cached ID. A zero sequence denotes a missing incoming
-row. When no matching programme changes its end, the upsert omits `stop`
+row. For 1,001 to 8,388,608 staged listings, two connection-local, direct-only
+SQL functions record and check unchanged rows using one bit per sequence
+(up to 1 MiB). Outside this range unchanged rows use the same file-backed
+table as the other actions. Each publication attempt rebuilds both sets.
+
+When no matching programme changes its end, the upsert omits `stop`
 from the update clause so payload edits leave the three end-time indexes
 alone. If up to 10,000 rows change their end and other rows also need
 writing, the worker updates those rows and their metadata first by cached
