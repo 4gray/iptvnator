@@ -842,16 +842,15 @@ void scheduleRender(const std::shared_ptr<Session>& session)
 
     auto sessionCopy = session;
     dispatch_async(session->renderQueue, ^{
+      sessionCopy->softwareRenderRequested.store(false);
+      renderSessionFrame(sessionCopy);
+      sessionCopy->renderScheduled.store(false);
       // mpv announces the next frame while this one is still being drawn.
       // Dropping that request leaves the frame unrendered until mpv gives up
       // on it, which held the software renderer at a few frames per second.
-      do {
-          sessionCopy->softwareRenderRequested.store(false);
-          renderSessionFrame(sessionCopy);
-      } while (sessionCopy->softwareRenderRequested.load());
-      sessionCopy->renderScheduled.store(false);
+      // Queue it as a new block instead of looping here: teardown waits on
+      // this serial queue and must get its turn between two frames.
       if (sessionCopy->softwareRenderRequested.load()) {
-          // Announced between the loop's last check and the line above.
           scheduleRender(sessionCopy);
       }
       // A show that arrived while this render ran had its request dropped
