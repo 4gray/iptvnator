@@ -296,8 +296,12 @@
 
 <app-channel-context-menu
     [showMapEpg]="supportsEpgMapping && !isRadioMode()"
+    [showDetails]="true"
+    [showCopyStreamUrl]="true"
     [favoriteFolderAction]="favoriteFolderMenuAction()"
     (mapEpg)="openEpgMapping()"
+    (details)="openChannelDetails()"
+    (copyStreamUrl)="copyStreamUrl()"
     (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
 />
 
@@ -400,9 +404,7 @@
                     [showFavoriteButton]="true"
                     [canFavorite]="favoritesReady"
                     [showProgramInfoButton]="true"
-                    [showDetailsContextMenu]="
-                        supportsEpgMapping && !isRadioMode()
-                    "
+                    [showDetailsContextMenu]="true"
                     [showContextMenuButton]="showFavoriteFolderMenu()"
                     [isFavorite]="isLiveFavorite(item)"
                     (clicked)="playChannel(item, undefined, panelSearchTerm)"

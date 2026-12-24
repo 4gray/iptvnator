@@ -44,6 +44,9 @@ import {
     ChannelListSkeletonComponent,
     EpgMappingDialogComponent,
     ResizableDirective,
+    ChannelDetailsDialogComponent,
+    ChannelStreamUrlCopier,
+    toPortalChannelDetails,
 } from '@iptvnator/ui/components';
 import {
     EpgPreferencesService,
@@ -211,6 +214,7 @@ export class StalkerLiveStreamLayoutComponent
     private readonly playlistService = inject(PlaylistsService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
@@ -1489,6 +1493,35 @@ export class StalkerLiveStreamLayoutComponent
             this.favorites.has(
                 firstNonBlankStalkerIdText(channel.stream_id, channel.id)
             ) || this.favorites.has(normalizeStalkerEntityId(channel.id))
+        );
+    }
+
+    /** The portal issues a short-lived link per request: one is asked for here. */
+    copyStreamUrl(): void {
+        const channel = this.contextMenuChannel();
+        if (!channel) return;
+
+        const playable = this.toPlayableChannel(channel);
+        const playback = this.isRadioMode()
+            ? this.stalkerStore.resolveRadioPlayback(playable)
+            : this.stalkerStore.resolveItvPlayback(playable);
+        void this.streamUrlCopier.copy(
+            playback.then((resolved) => resolved.streamUrl)
+        );
+    }
+
+    openChannelDetails(): void {
+        const channel = this.contextMenuChannel();
+        if (!channel) return;
+
+        ChannelDetailsDialogComponent.openForPortal(
+            this.dialog,
+            toPortalChannelDetails({
+                id: firstNonBlankStalkerIdText(channel.stream_id, channel.id),
+                name: channel.o_name || channel.name || '',
+                logo: channel.logo,
+                category: this.selectedCategoryTitle(),
+            })
         );
     }
 

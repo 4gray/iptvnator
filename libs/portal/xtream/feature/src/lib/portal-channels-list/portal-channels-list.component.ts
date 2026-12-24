@@ -55,6 +55,10 @@ import {
     ChannelListItemComponent,
     ChannelListSkeletonComponent,
     EpgMappingDialogComponent,
+    ChannelDetailsDialogComponent,
+    ChannelStreamUrlCopier,
+    maskXtreamLivePassword,
+    toPortalChannelDetails,
 } from '@iptvnator/ui/components';
 import {
     buildXtreamCollectionUid,
@@ -165,6 +169,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly folderStore = inject(FavoriteChannelFoldersService);
     private readonly folderDialogs = inject(FavoriteFolderDialogs);
     readonly showFavoriteFolderMenu = computed(
@@ -926,6 +931,44 @@ export class PortalChannelsListComponent implements OnDestroy {
         );
         if (changed && action === 'add')
             window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+    }
+
+    /** Details and the stream address are for live rows; the list also shows titles. */
+    protected contextMenuIsLive(): boolean {
+        const channel = this.contextMenuChannel();
+        return !!channel && this.getContentTypeForItem(channel) === 'live';
+    }
+
+    copyStreamUrl(): void {
+        const channel = this.contextMenuChannel();
+        void this.streamUrlCopier.copy(
+            channel && this.liveStreamUrlOf(channel)
+        );
+    }
+
+    openChannelDetails(): void {
+        const channel = this.contextMenuChannel();
+        if (!channel) return;
+
+        const streamUrl = this.liveStreamUrlOf(channel);
+        const archiveDays = Number(channel.tv_archive_duration) || 0;
+        ChannelDetailsDialogComponent.openForPortal(
+            this.dialog,
+            toPortalChannelDetails({
+                id: channel.xtream_id,
+                name: channel.title || channel.name || '',
+                logo: channel.stream_icon ?? channel.poster_url,
+                category: this.xtreamStore.getSelectedCategory()?.name,
+                epgId: channel.epg_channel_id,
+                streamUrl,
+                shownStreamUrl: maskXtreamLivePassword(streamUrl),
+                archiveDays: channel.tv_archive ? archiveDays : 0,
+            })
+        );
+    }
+
+    private liveStreamUrlOf(channel: XtreamChannelListItem): string {
+        return this.xtreamStore.constructStreamUrl(channel, undefined, false);
     }
 
     openEpgMapping(): void {

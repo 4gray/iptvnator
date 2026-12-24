@@ -441,12 +441,12 @@ describe('StalkerLiveStreamLayoutComponent', () => {
                     ).showEpg()
             )
         ).toBe(true);
+        // Details and the stream address are in the menu without a guide.
         expect(
-            channelRows.every(
-                (row) =>
-                    !(
-                        row.componentInstance as StubChannelListItemComponent
-                    ).showDetailsContextMenu()
+            channelRows.every((row) =>
+                (
+                    row.componentInstance as StubChannelListItemComponent
+                ).showDetailsContextMenu()
             )
         ).toBe(true);
     });
@@ -509,12 +509,12 @@ describe('StalkerLiveStreamLayoutComponent', () => {
                     ).showEpg()
             )
         ).toBe(true);
+        // Details and the stream address are in the menu without a guide.
         expect(
-            channelRows.every(
-                (row) =>
-                    !(
-                        row.componentInstance as StubChannelListItemComponent
-                    ).showDetailsContextMenu()
+            channelRows.every((row) =>
+                (
+                    row.componentInstance as StubChannelListItemComponent
+                ).showDetailsContextMenu()
             )
         ).toBe(true);
     });

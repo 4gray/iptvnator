@@ -26,12 +26,29 @@ interface ChannelDetailRow {
     readonly labelKey: string;
     readonly monospace: boolean;
     readonly value: string;
+    /** What the copy button copies when the shown value is shortened or masked. */
+    readonly copyValue?: string;
+}
+
+/**
+ * A channel of an Xtream or Stalker source, mapped to the M3U channel shape
+ * by its list. The dialog shows what is set and leaves out what only a
+ * playlist has: the "not set" line and its own EPG mapping button (the
+ * channel menu maps the guide for a portal channel).
+ */
+export interface PortalChannelDetails {
+    readonly portalChannel: Channel;
+    /** Days of archive the portal keeps; omit when the portal does not say. */
+    readonly archiveDays?: number;
+    /** The stream address as shown, with the password masked. */
+    readonly shownStreamUrl?: string;
 }
 
 type DetailField = readonly [
     labelKey: string,
     value: string | null | undefined,
     monospace?: boolean,
+    copyValue?: string,
 ];
 
 @Component({
@@ -52,7 +69,11 @@ type DetailField = readonly [
 export class ChannelDetailsDialogComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly translate = inject(TranslateService);
-    readonly channel = inject<Channel>(MAT_DIALOG_DATA);
+    private readonly data = inject<Channel | PortalChannelDetails>(
+        MAT_DIALOG_DATA
+    );
+    readonly portal = 'portalChannel' in this.data ? this.data : null;
+    readonly channel = this.portal?.portalChannel ?? (this.data as Channel);
 
     /** Opens the dialog with the size every entry point shares. */
     static open(
@@ -64,20 +85,38 @@ export class ChannelDetailsDialogComponent {
             data: channel,
         });
     }
+
+    /** The same dialog for a channel of an Xtream or Stalker source. */
+    static openForPortal(
+        dialog: MatDialog,
+        details: PortalChannelDetails
+    ): MatDialogRef<ChannelDetailsDialogComponent> {
+        return dialog.open(ChannelDetailsDialogComponent, {
+            ...dialogSize('md'),
+            data: details,
+        });
+    }
     private readonly dialog = inject(MatDialog);
     private readonly dialogRef = inject(MatDialogRef, { optional: true });
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     get supportsEpgMapping(): boolean {
         return (
-            this.epgPreferences.enabled() && this.epgBridge.supportsEpgMapping
+            !this.portal &&
+            this.epgPreferences.enabled() &&
+            this.epgBridge.supportsEpgMapping
         );
     }
 
-    readonly archiveDays = getM3uArchiveDays(this.channel);
+    readonly archiveDays = this.portal
+        ? (this.portal.archiveDays ?? 0)
+        : getM3uArchiveDays(this.channel);
     readonly catchupAvailable = this.archiveDays > 0;
-    readonly catchupPlaybackSupported = isM3uCatchupPlaybackSupported(
-        this.channel
-    );
+    readonly catchupPlaybackSupported = this.portal
+        ? this.catchupAvailable
+        : isM3uCatchupPlaybackSupported(this.channel);
+    /** A portal that does not report its archive gets no catch-up row. */
+    readonly showCatchup =
+        !this.portal || this.portal.archiveDays !== undefined;
 
     readonly archiveWindowKey =
         this.archiveDays === 1
@@ -98,7 +137,12 @@ export class ChannelDetailsDialogComponent {
 
     /** Every field the playlist sets for the channel, in reading order. */
     readonly rows: ChannelDetailRow[] = this.present([
-        ['CHANNELS.DETAILS_DIALOG.STREAM_URL', this.channel.url, true],
+        [
+            'CHANNELS.DETAILS_DIALOG.STREAM_URL',
+            this.portal?.shownStreamUrl ?? this.channel.url,
+            true,
+            this.channel.url,
+        ],
         ['CHANNELS.DETAILS_DIALOG.CHANNEL_ID', this.channel.id, true],
         ...this.guideFields(),
         ['CHANNELS.DETAILS_DIALOG.TVG_REC', this.channel.tvg?.rec],
@@ -131,9 +175,11 @@ export class ChannelDetailsDialogComponent {
      * HTTP fields are not listed: the catch-up row covers the first, and a
      * playlist without request headers is the usual case.
      */
-    readonly missingLabelKeys: string[] = this.guideFields()
-        .filter(([, value]) => !value?.trim())
-        .map(([labelKey]) => labelKey);
+    readonly missingLabelKeys: string[] = this.portal
+        ? []
+        : this.guideFields()
+              .filter(([, value]) => !value?.trim())
+              .map(([labelKey]) => labelKey);
 
     private guideFields(): DetailField[] {
         const tvg = this.channel.tvg;
@@ -152,7 +198,8 @@ export class ChannelDetailsDialogComponent {
 
     private present(fields: readonly DetailField[]): ChannelDetailRow[] {
         return fields
-            .map(([labelKey, value, monospace = false]) => ({
+            .map(([labelKey, value, monospace = false, copyValue]) => ({
+                copyValue,
                 labelKey,
                 monospace,
                 value: value?.trim() ?? '',

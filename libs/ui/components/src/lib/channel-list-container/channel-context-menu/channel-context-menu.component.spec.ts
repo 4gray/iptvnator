@@ -179,4 +179,16 @@ describe('ChannelContextMenuComponent', () => {
             'remove',
         ]);
     });
+
+    it('offers Copy stream URL only where a list can give an address', async () => {
+        const component = render({ showCopyStreamUrl: true });
+        const copied = vi.fn();
+        component.copyStreamUrl.subscribe(copied);
+        await openAt(10, 10);
+
+        expect(rowTexts()).toEqual(['content_copy PORTALS.COPY_STREAM_URL']);
+        rows()[0].click();
+
+        expect(copied).toHaveBeenCalledTimes(1);
+    });
 });

@@ -15,7 +15,7 @@
                             mat-icon-button
                             type="button"
                             class="channel-details__copy"
-                            [cdkCopyToClipboard]="row.value"
+                            [cdkCopyToClipboard]="row.copyValue || row.value"
                             [attr.aria-label]="
                                 'CHANNELS.DETAILS_DIALOG.COPY_VALUE'
                                     | translate
@@ -28,30 +28,36 @@
                 </dd>
             </div>
         }
-        <div class="channel-details__row">
-            <dt>{{ 'CHANNELS.DETAILS_DIALOG.CATCHUP' | translate }}</dt>
-            <dd>
-                <span class="channel-details__value">
-                    @if (catchupAvailable) {
-                        {{
-                            archiveWindowKey | translate: { count: archiveDays }
-                        }}
-                    }
-                    @if (catchupAvailable && catchupPlaybackSupported) {
-                        ·
-                    }
-                    @if (catchupPlaybackSupported) {
-                        {{
-                            'CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED'
-                                | translate
-                        }}
-                    }
-                    @if (!catchupAvailable && !catchupPlaybackSupported) {
-                        {{ 'CHANNELS.DETAILS_DIALOG.CATCHUP_NONE' | translate }}
-                    }
-                </span>
-            </dd>
-        </div>
+        @if (showCatchup) {
+            <div class="channel-details__row">
+                <dt>{{ 'CHANNELS.DETAILS_DIALOG.CATCHUP' | translate }}</dt>
+                <dd>
+                    <span class="channel-details__value">
+                        @if (catchupAvailable) {
+                            {{
+                                archiveWindowKey
+                                    | translate: { count: archiveDays }
+                            }}
+                        }
+                        @if (catchupAvailable && catchupPlaybackSupported) {
+                            ·
+                        }
+                        @if (catchupPlaybackSupported) {
+                            {{
+                                'CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED'
+                                    | translate
+                            }}
+                        }
+                        @if (!catchupAvailable && !catchupPlaybackSupported) {
+                            {{
+                                'CHANNELS.DETAILS_DIALOG.CATCHUP_NONE'
+                                    | translate
+                            }}
+                        }
+                    </span>
+                </dd>
+            </div>
+        }
     </dl>
 
     @if (missingLabelKeys.length > 0) {

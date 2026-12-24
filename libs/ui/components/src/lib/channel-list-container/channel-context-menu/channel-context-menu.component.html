@@ -21,6 +21,17 @@
             <span>{{ 'CHANNELS.SHOW_DETAILS' | translate }}</span>
         </button>
     }
+    @if (showCopyStreamUrl()) {
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="channel-copy-stream-url"
+            (click)="copyStreamUrl.emit()"
+        >
+            <mat-icon>content_copy</mat-icon>
+            <span>{{ 'PORTALS.COPY_STREAM_URL' | translate }}</span>
+        </button>
+    }
     @if (openInPlaylistName() !== null) {
         <button
             mat-menu-item
