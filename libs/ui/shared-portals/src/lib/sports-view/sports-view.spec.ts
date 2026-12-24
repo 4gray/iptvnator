@@ -448,6 +448,15 @@ describe('SportsViewComponent', () => {
         expect(view.air()).toBe('');
         expect(all('sports-match')).toHaveLength(3);
 
+        // A side that became empty keeps the switch next to "no results".
+        view.air.set('replay');
+        fixture.componentRef.setInput('guide', guide(games()));
+        fixture.detectChanges();
+        expect(find('sports-no-results')).not.toBeNull();
+        find('sports-air-all')?.click();
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(2);
+
         // A part of the day is counted by the worker.
         fixture.componentRef.setInput(
             'guide',

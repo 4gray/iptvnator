@@ -401,7 +401,7 @@ describe('SportsRouteComponent', () => {
         expect(last?.sport).toBeUndefined();
     });
 
-    it('asks a cut day again each minute while Live is chosen', async () => {
+    it('asks a cut day again each minute for live, replays and their counts', async () => {
         const facets = {
             scopedCount: 420,
             sports: [],
@@ -428,12 +428,13 @@ describe('SportsRouteComponent', () => {
         await settle();
         expect(load).toHaveBeenCalledTimes(asked + 1);
 
-        // Without a chosen side the clock asks nothing.
+        // Under All the counts on the switch still follow the clock.
         view.air.set('');
         await settle();
         const after = load.mock.calls.length;
         route.nowMs.set((minute + 3) * 60_000);
         await settle();
-        expect(load).toHaveBeenCalledTimes(after);
+        expect(load).toHaveBeenCalledTimes(after + 1);
+        expect(load.mock.calls.at(-1)?.[0].air).toBeUndefined();
     });
 });

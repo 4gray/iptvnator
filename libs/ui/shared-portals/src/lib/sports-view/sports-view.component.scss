@@ -245,6 +245,12 @@
     background: var(--app-widget-bg);
 }
 
+.sports__air-alone {
+    width: min(100%, 400px);
+    margin: var(--app-space-2) auto 0;
+    padding: 0 var(--app-space-2);
+}
+
 .sports__air-tab {
     display: inline-flex;
     align-items: center;

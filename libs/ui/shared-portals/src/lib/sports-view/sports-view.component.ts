@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -112,6 +113,7 @@ const GHOSTS = [
 @Component({
     selector: 'app-sports-view',
     imports: [
+        NgTemplateOutlet,
         MatButtonModule,
         MatDividerModule,
         MatIconModule,

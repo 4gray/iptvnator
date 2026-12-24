@@ -309,6 +309,12 @@
                     [description]="'SPORTS.NO_MATCHES_DESCRIPTION' | translate"
                 />
             } @else if (!sections().length) {
+                @if (air()) {
+                    <!-- A side with nothing in it must not trap the user. -->
+                    <div class="sports__air-alone">
+                        <ng-container [ngTemplateOutlet]="airSwitch" />
+                    </div>
+                }
                 <app-state-view
                     variant="no-results"
                     data-test-id="sports-no-results"
@@ -322,35 +328,7 @@
             } @else {
                 <div class="sports__body">
                     <div class="sports__list" data-test-id="sports-list">
-                        <div
-                            class="sports__air"
-                            role="group"
-                            [attr.aria-label]="'SPORTS.AIR.LABEL' | translate"
-                        >
-                            @for (tab of airTabs(); track tab.id) {
-                                <button
-                                    type="button"
-                                    class="sports__air-tab"
-                                    [attr.data-test-id]="
-                                        'sports-air-' + (tab.id || 'all')
-                                    "
-                                    [attr.aria-pressed]="air() === tab.id"
-                                    [disabled]="!tab.count && air() !== tab.id"
-                                    (click)="air.set(tab.id)"
-                                >
-                                    @if (tab.id === 'live') {
-                                        <span
-                                            class="sports__air-dot"
-                                            aria-hidden="true"
-                                        ></span>
-                                    }
-                                    {{ 'SPORTS.AIR.' + tab.key | translate }}
-                                    <span class="sports__air-count">{{
-                                        tab.count
-                                    }}</span>
-                                </button>
-                            }
-                        </div>
+                        <ng-container [ngTemplateOutlet]="airSwitch" />
                         @for (section of sections(); track section.timing) {
                             @if (section.folded) {
                                 <button
@@ -621,3 +599,27 @@
         }
     }
 </div>
+<ng-template #airSwitch>
+    <div
+        class="sports__air"
+        role="group"
+        [attr.aria-label]="'SPORTS.AIR.LABEL' | translate"
+    >
+        @for (tab of airTabs(); track tab.id) {
+            <button
+                type="button"
+                class="sports__air-tab"
+                [attr.data-test-id]="'sports-air-' + (tab.id || 'all')"
+                [attr.aria-pressed]="air() === tab.id"
+                [disabled]="!tab.count && air() !== tab.id"
+                (click)="air.set(tab.id)"
+            >
+                @if (tab.id === 'live') {
+                    <span class="sports__air-dot" aria-hidden="true"></span>
+                }
+                {{ 'SPORTS.AIR.' + tab.key | translate }}
+                <span class="sports__air-count">{{ tab.count }}</span>
+            </button>
+        }
+    </div>
+</ng-template>

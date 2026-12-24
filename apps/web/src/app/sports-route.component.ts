@@ -123,14 +123,22 @@ export class SportsRouteComponent {
     /** A capped or worker-filtered day: filters keep going to the worker. */
     private readonly overCap = computed(() => !!this.guide()?.facets);
     /**
-     * Live and replay follow the clock: with a side chosen, the worker's
-     * answer is asked again each minute, from the scan it still holds.
+     * Live and replay follow the clock, and so do their counts: a partial
+     * answer is asked again each minute, from the scan the worker still holds.
      */
-    private readonly liveMinute = computed(() =>
-        this.overCap() && this.viewFilters().air
-            ? Math.floor(this.nowMs() / MINUTE_MS)
-            : 0
-    );
+    private readonly liveMinute = computed(() => {
+        const minute = Math.floor(this.nowMs() / MINUTE_MS);
+        const capped = this.overCap();
+        // Counts minutes that pass on a partial answer only, so that
+        // getting such an answer, or leaving it, asks nothing by itself.
+        if (capped && this.cappedMinute && minute !== this.cappedMinute) {
+            this.cappedTicks += 1;
+        }
+        this.cappedMinute = capped ? minute : 0;
+        return this.cappedTicks;
+    });
+    private cappedMinute = 0;
+    private cappedTicks = 0;
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
