@@ -336,6 +336,47 @@ describe('streamed XMLTV programme batches', () => {
         }
     });
 
+    it('reads channel names and programme texts from CDATA sections', () => {
+        const xml =
+            '<tv><channel id="test"><display-name><![CDATA[Arts & Culture]]></display-name></channel>' +
+            plain +
+            programme(
+                '<title lang="en"><![CDATA[Tom & Jerry <HD>]]></title>' +
+                    '<desc>Part 1 &amp; <![CDATA[2 & 3]]><![CDATA[ & 4]]></desc>' +
+                    '<category>\n<![CDATA[Kids]]>\n</category>' +
+                    '<episode-num system="onscreen"><![CDATA[S1 E2]]></episode-num>' +
+                    '<rating system="age"><value><![CDATA[6+]]></value></rating>'
+            ) +
+            detailed +
+            '</tv>';
+        const reference = parse([xml], false);
+        expect(reference.events).toEqual(
+            expect.arrayContaining([
+                [
+                    expect.objectContaining({
+                        displayName: [{ lang: '', value: 'Arts & Culture' }],
+                    }),
+                ],
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        title: [{ lang: 'en', value: 'Tom & Jerry <HD>' }],
+                        desc: [{ lang: '', value: 'Part 1 & 2 & 3 & 4' }],
+                        category: [{ lang: '', value: 'Kids' }],
+                        episodeNum: [{ system: 'onscreen', value: 'S1 E2' }],
+                        rating: [{ system: 'age', value: '6+' }],
+                    }),
+                ]),
+            ])
+        );
+        for (const size of [1, 7, 131, xml.length]) {
+            const parts = [];
+            for (let i = 0; i < xml.length; i += size) {
+                parts.push(xml.slice(i, i + size));
+            }
+            expect(parse(parts, true)).toEqual(reference);
+        }
+    });
+
     it('requires an actual SAX close directly inside tv before consuming a record', () => {
         const decoy = '</programme>' + detailed;
         const xml =
