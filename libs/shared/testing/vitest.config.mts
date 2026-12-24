@@ -11,22 +11,22 @@ if (!project) {
 const src = `${project}/src`;
 const projectSetup = ['libs/ui/epg', 'libs/ui/playback'].includes(project);
 // These suites use the single-pass JIT transform. The web build checks templates.
-const portalComponents = [
+const fastCompile = [
     'libs/portal/catalog/feature',
     'libs/portal/downloads/feature',
+    'libs/ui/playback',
     'libs/ui/shared-portals',
+    'libs/workspace/settings/feature',
 ].includes(project);
 const compileComponents =
-    portalComponents ||
+    fastCompile ||
     [
         'libs/ui/components',
         'libs/ui/dialog',
         'libs/ui/epg',
-        'libs/ui/playback',
         'libs/ui/state',
         'libs/workspace/profiles/ui',
         'libs/workspace/release-notes/ui',
-        'libs/workspace/settings/feature',
     ].includes(project);
 const useTestBed =
     compileComponents ||
@@ -49,7 +49,7 @@ export default defineConfig({
               (await import('@analogjs/vite-plugin-angular')).default({
                   tsconfig: `${project}/tsconfig.spec.json`,
                   jit: true,
-                  fastCompile: portalComponents,
+                  fastCompile,
                   inlineStylesExtension: 'scss',
                   // Unimported components also need Angular compilation for coverage.
                   include: [`${src}/**/*.ts`],
