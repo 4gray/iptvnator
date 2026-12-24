@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "Prueba con otro término de búsqueda",
         "DETAILS_DIALOG": {
             "TITLE": "Detalles del canal",
-            "DESCRIPTION": "Metadatos de solo lectura analizados desde el archivo de la lista de reproducción.",
-            "SUMMARY": "Resumen",
-            "TVG": "Metadatos TVG",
             "CATCHUP": "Catch-up TV",
-            "HTTP": "Cabeceras HTTP",
-            "NAME": "Nombre",
             "CHANNEL_ID": "ID del canal",
             "STREAM_URL": "URL de transmisión",
-            "COPY_STREAM_URL": "Copiar URL del stream",
-            "GROUP": "Grupo",
             "RADIO": "Radio en directo",
-            "CATCHUP_AVAILABLE": "Catch-up disponible",
-            "WINDOW": "Ventana de archivo",
             "PLAYBACK_SUPPORTED": "Reproducción compatible",
             "EPG_PARAMS": "Parámetros EPG",
             "TIMESHIFT": "Diferido",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "Tipo de catch-up",
             "CATCHUP_SOURCE": "Origen de catch-up",
-            "CATCHUP_DAYS": "Días de catch-up",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "No proporcionado",
-            "NOT_AVAILABLE": "No disponible",
             "DAYS_ONE": "1 día",
-            "DAYS_OTHER": "{{count}} días"
+            "DAYS_OTHER": "{{count}} días",
+            "CATCHUP_NONE": "Esta lista no lo ofrece",
+            "NOT_SET": "No definido en la lista:",
+            "COPY_VALUE": "Copiar: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "Gestionar grupos"

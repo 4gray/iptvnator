@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "請嘗試其他搜尋詞",
         "DETAILS_DIALOG": {
             "TITLE": "頻道詳細資訊",
-            "DESCRIPTION": "從播放清單檔案解析的唯讀中繼資料。",
-            "SUMMARY": "摘要",
-            "TVG": "TVG 中繼資料",
             "CATCHUP": "回看",
-            "HTTP": "HTTP 標頭",
-            "NAME": "名稱",
             "CHANNEL_ID": "頻道 ID",
             "STREAM_URL": "串流網址",
-            "COPY_STREAM_URL": "複製串流網址",
-            "GROUP": "群組",
             "RADIO": "廣播",
-            "CATCHUP_AVAILABLE": "支援回看",
-            "WINDOW": "存檔時段",
             "PLAYBACK_SUPPORTED": "支援播放",
             "EPG_PARAMS": "EPG 參數",
             "TIMESHIFT": "時移",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "回看類型",
             "CATCHUP_SOURCE": "回看來源",
-            "CATCHUP_DAYS": "回看天數",
             "HTTP_ORIGIN": "來源",
             "HTTP_REFERRER": "引用來源",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "未提供",
-            "NOT_AVAILABLE": "無法使用",
             "DAYS_ONE": "1 天",
-            "DAYS_OTHER": "{{count}} 天"
+            "DAYS_OTHER": "{{count}} 天",
+            "CATCHUP_NONE": "此播放清單未提供",
+            "NOT_SET": "播放清單中未設定：",
+            "COPY_VALUE": "複製 {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "管理群組"
