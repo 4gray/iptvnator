@@ -1161,7 +1161,7 @@
     },
     "libs/tv/ui/src/focus.ts": {
         "complexity": {
-            "Arrow function": [40]
+            "Arrow function": [34]
         }
     },
     "libs/tv/ui/src/hero.tsx": {

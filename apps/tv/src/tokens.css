@@ -58,8 +58,11 @@
     --tv-card-gap: 32px;
 
     /* Icon rail: at rest, and open over the page */
-    --tv-rail: 120px;
-    --tv-rail-open: 380px;
+    --tv-rail: 88px;
+    --tv-rail-open: 200px;
+    --tv-rail-inset: 8px;
+    --tv-nav-inset: 20px;
+    --tv-nav-icon: 32px;
 
     /* Controls */
     --tv-control-height: 72px;
@@ -87,11 +90,21 @@
         --tv-safe-x: 35px;
         --tv-safe-y: 28px;
         --tv-rail: 88px;
-        --tv-rail-open: 280px;
+        --tv-nav-inset: 22px;
+        --tv-nav-icon: 28px;
         --tv-control-height: 52px;
         --tv-control-radius: 10px;
         --tv-list-row: 72px;
         --tv-row-gap: 40px;
         --tv-card-gap: 24px;
+    }
+}
+
+@media (max-width: 900px) {
+    :root {
+        --tv-rail: 64px;
+        --tv-rail-open: 176px;
+        --tv-rail-inset: 6px;
+        --tv-nav-inset: 12px;
     }
 }
