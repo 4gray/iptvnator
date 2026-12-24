@@ -37,7 +37,7 @@ function game(
                             name: 'Sample Sport 1',
                             playlistId: 'p1',
                             itemId: '101',
-                            via: 'tvg-id',
+                            via: 'id',
                         },
                     ],
                 },
