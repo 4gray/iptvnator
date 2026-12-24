@@ -73,8 +73,8 @@ from it) and opens the source only when the user is still where the refresh
 started and not already inside that source. A failure before the replacement
 changes nothing; a failure during it leaves the type incomplete and the next
 import of the opened source finishes it. The flow that clears first remains
-for Clear catalog, for a source whose restore is still pending (its catalog is
-already gone or incomplete) and behind the kill switch
+for Clear catalog, for a source with no section selected, for a source whose
+restore is still pending (its catalog is already gone or incomplete) and behind the kill switch
 `localStorage['iptvnator.xtreamRefreshInPlace'] = 'off'`. Browser backup tests
 use `PwaXtreamBackupStorage` export/restore to preserve typed collection identity,
 saved snapshots and artwork. Manage Categories writes explicit SQLite choices

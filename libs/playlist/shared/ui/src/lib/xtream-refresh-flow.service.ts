@@ -351,9 +351,11 @@ export class XtreamRefreshFlowService {
             }
             // A parked restore means the saved catalog is already gone or
             // incomplete: only the import of the opened source finishes it.
+            // A source with no section selected has nothing to download.
             if (
                 reimport &&
                 !isInPlaceRefreshDisabled() &&
+                normalizeXtreamContentTypes(item.xtreamContentTypes).length &&
                 !this.pendingRestoreService.getOrThrow(item._id)
             ) {
                 await reporter.waitForVisibleProgress?.();

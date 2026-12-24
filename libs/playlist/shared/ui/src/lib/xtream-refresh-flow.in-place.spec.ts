@@ -274,6 +274,19 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
         expect(refreshSaved).not.toHaveBeenCalled();
     });
 
+    it('clears first when no section is selected', async () => {
+        database['deleteXtreamPlaylistContent'].mockRejectedValue(
+            new Error('stop here')
+        );
+        service.confirmAndRefresh(
+            { ...playlist, xtreamContentTypes: [] },
+            reporter
+        );
+        await confirmPromise;
+
+        expect(refreshSaved).not.toHaveBeenCalled();
+    });
+
     it('forwards download and save progress to the reporter', async () => {
         refreshSaved.mockImplementation(async () => {
             progress.set({

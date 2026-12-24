@@ -238,6 +238,12 @@ test('ordinary selective refresh retry preserves history and progress changed af
             .getByRole('checkbox')
             .uncheck();
         await saveSourceDialog(page, dialog);
+        // This case is about recovery after the catalog was cleared and its
+        // import failed. Refresh source no longer clears first, so the flow
+        // that does is selected through its kill switch.
+        await page.evaluate(() =>
+            localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off')
+        );
         const recover = recorder.fail('get_vod_streams');
         await refreshSource(page, title, { confirm: true });
         await expect
