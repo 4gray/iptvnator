@@ -8,7 +8,14 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
-import { ChannelDetailsDialogComponent } from './channel-details-dialog.component';
+import {
+    ChannelDetailsDialogComponent,
+    PortalChannelDetails,
+} from './channel-details-dialog.component';
+import {
+    maskXtreamLivePassword,
+    toPortalChannelDetails,
+} from './portal-channel-details';
 
 describe('ChannelDetailsDialogComponent', () => {
     let fixture: ComponentFixture<ChannelDetailsDialogComponent>;
@@ -45,7 +52,7 @@ describe('ChannelDetailsDialogComponent', () => {
 
     const dialogRef = { close: vi.fn() };
 
-    async function setup(data: Channel): Promise<void> {
+    async function setup(data: Channel | PortalChannelDetails): Promise<void> {
         await TestBed.configureTestingModule({
             imports: [
                 ChannelDetailsDialogComponent,
@@ -197,5 +204,44 @@ describe('ChannelDetailsDialogComponent', () => {
             dialog.openDialogs.map((ref) => ref.componentInstance.constructor)
         ).toEqual([EpgMappingDialogComponent]);
         dialog.closeAll();
+    });
+
+    it('shows a portal channel with a masked address that still copies whole, and leaves out playlist-only parts', async () => {
+        const streamUrl =
+            'http://portal.example.test/live/viewer/secret-pass/17.m3u8';
+        await setup(
+            toPortalChannelDetails({
+                id: 17,
+                name: 'Motion Arena',
+                category: 'Sports',
+                epgId: 'motion-arena',
+                streamUrl,
+                shownStreamUrl: maskXtreamLivePassword(streamUrl),
+                archiveDays: 3,
+            })
+        );
+
+        expect(component.subtitle).toBe('Sports');
+        expect(text()).not.toContain('secret-pass');
+        expect(component.rows[0]).toMatchObject({
+            copyValue: streamUrl,
+            value: 'http://portal.example.test/live/viewer/\u2022\u2022\u2022\u2022\u2022\u2022/17.m3u8',
+        });
+        expect(component.archiveDays).toBe(3);
+        expect(component.missingLabelKeys).toEqual([]);
+        expect(component.supportsEpgMapping).toBe(false);
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.NOT_SET');
+    });
+
+    it('gives a portal that does not report its archive no catch-up row', async () => {
+        await setup(
+            toPortalChannelDetails({ id: 'provider-17', name: 'Motion Arena' })
+        );
+
+        expect(component.showCatchup).toBe(false);
+        expect(text()).not.toContain('CHANNELS.DETAILS_DIALOG.CATCHUP');
+        expect(component.rows.map((row) => row.labelKey)).toEqual([
+            'CHANNELS.DETAILS_DIALOG.CHANNEL_ID',
+        ]);
     });
 });

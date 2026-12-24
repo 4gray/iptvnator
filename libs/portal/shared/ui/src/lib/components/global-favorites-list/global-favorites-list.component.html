@@ -145,6 +145,9 @@
     [showDetails]="
         !!contextMenuChannel()?.m3uChannel && !contextMenuUnavailable()
     "
+    [showCopyStreamUrl]="
+        !!contextMenuChannel()?.m3uChannel && !contextMenuUnavailable()
+    "
     [openInPlaylistName]="
         contextMenuCanOpenInPlaylist() ? contextMenuPlaylistName() : null
     "
@@ -157,6 +160,7 @@
     (favoriteFolderRequested)="moveContextMenuChannel()"
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
+    (copyStreamUrl)="copyStreamUrl()"
     (openInPlaylist)="openContextMenuChannelInPlaylist()"
     (removeFromHistory)="removeContextMenuChannel()"
 />

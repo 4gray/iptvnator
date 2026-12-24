@@ -35,6 +35,7 @@ export type FavoriteFolderMenuAction = 'add' | 'move';
 export class ChannelContextMenuComponent {
     readonly showMapEpg = input(false);
     readonly showDetails = input(false);
+    readonly showCopyStreamUrl = input(false);
     /**
      * The playlist to offer "View in …" for; no row while null. An empty
      * name (a playlist saved without one) still shows the row.
@@ -49,6 +50,7 @@ export class ChannelContextMenuComponent {
 
     readonly mapEpg = output<void>();
     readonly details = output<void>();
+    readonly copyStreamUrl = output<void>();
     readonly openInPlaylist = output<void>();
     readonly favoriteFolderRequested = output<FavoriteFolderMenuAction>();
     readonly hide = output<void>();
@@ -59,6 +61,7 @@ export class ChannelContextMenuComponent {
         () =>
             this.showMapEpg() ||
             this.showDetails() ||
+            this.showCopyStreamUrl() ||
             this.openInPlaylistName() !== null ||
             this.favoriteFolderAction() !== null ||
             this.showHide()

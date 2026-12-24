@@ -37,6 +37,7 @@ import {
     isM3uChannelListFastPathEnabled,
 } from '../epg-enrichment.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
@@ -70,6 +71,7 @@ export class FavoritesViewComponent {
     readonly appIcons = APP_ICONS;
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
     get supportsEpgMapping(): boolean {
@@ -221,6 +223,10 @@ export class FavoritesViewComponent {
             channelKey,
             channelName: channel.name ?? channelKey,
         });
+    }
+
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(this.contextMenuChannel()?.url);
     }
 
     openChannelDetails(): void {

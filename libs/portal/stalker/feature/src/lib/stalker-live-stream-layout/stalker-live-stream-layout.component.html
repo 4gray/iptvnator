@@ -206,6 +206,9 @@
                 (restorePanels)="livePanels.toggleSidebar()"
                 (showCategories)="livePanels.showCategories()"
                 (visibleChannelsChanged)="overviewVisibleChannels.set($event)"
+                (channelContextMenu)="
+                    onChannelContextMenu($event.channel, $event.event)
+                "
                 (previewRefreshRequested)="scheduleEpgPreviewRefresh()"
                 (channelActivated)="playChannel($event, true)"
             />
@@ -296,9 +299,13 @@
 
 <app-channel-context-menu
     [showMapEpg]="supportsEpgMapping && !isRadioMode()"
+    [showDetails]="true"
+    [showCopyStreamUrl]="true"
     [favoriteFolderAction]="favoriteFolderMenuAction()"
     [showHide]="!isRadioMode()"
     (mapEpg)="openEpgMapping()"
+    (details)="openChannelDetails()"
+    (copyStreamUrl)="copyStreamUrl()"
     (hide)="hideChannel()"
     (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
 />
@@ -402,9 +409,7 @@
                     [showFavoriteButton]="true"
                     [canFavorite]="favoritesReady"
                     [showProgramInfoButton]="true"
-                    [showDetailsContextMenu]="
-                        supportsEpgMapping && !isRadioMode()
-                    "
+                    [showDetailsContextMenu]="true"
                     [showContextMenuButton]="showFavoriteFolderMenu()"
                     [isFavorite]="isLiveFavorite(item)"
                     (clicked)="playChannel(item, undefined, panelSearchTerm)"
