@@ -125,6 +125,36 @@ describe('Stalker catalog copy against SQLite', () => {
         expect(state.completedAt).not.toBeNull();
     });
 
+    it('counts titles per category once a full pass has ended', async () => {
+        const inCategory = (id: string, categoryId: string | null) => ({
+            ...item(id),
+            categoryId,
+        });
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ items: [inCategory('1', '7'), inCategory('2', '7')] })
+        );
+        // An unfinished copy has no counts: they would be too low.
+        expect(
+            (await getStalkerCatalogState(db, 'portal'))[0].categoryCounts
+        ).toBeUndefined();
+
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({
+                status: 'complete',
+                nextPage: 1,
+                items: [inCategory('3', '9'), inCategory('4', null)],
+            })
+        );
+
+        expect(
+            (await getStalkerCatalogState(db, 'portal'))[0].categoryCounts
+        ).toEqual({ '7': 2, '9': 1 });
+    });
+
     it('tells how many titles of a page an earlier pass had stored', async () => {
         expect(await saveStalkerCatalogPage(db, 'portal', page())).toEqual({
             success: true,

@@ -1,0 +1,63 @@
+import type { StalkerCatalogTypeState } from '@iptvnator/shared/interfaces';
+import { stalkerCatalogCategoryCounts } from './stalker-catalog-category-counts';
+
+const state = (
+    categoryCounts?: Record<string, number>
+): StalkerCatalogTypeState => ({
+    type: 'vod',
+    status: 'complete',
+    run: 1,
+    nextPage: 1,
+    total: 5,
+    loaded: 5,
+    stored: 5,
+    completedAt: '2026-12-24T20:00:00.000Z',
+    categoryCounts,
+});
+
+const categories = [
+    { category_id: '*' },
+    { category_id: '7' },
+    { category_id: '9' },
+];
+
+describe('stalkerCatalogCategoryCounts', () => {
+    it('counts the shown categories and totals them under the All row', () => {
+        const counts = stalkerCatalogCategoryCounts(
+            [state({ '7': 3, '9': 1, '12': 40 })],
+            'vod',
+            categories
+        );
+        // Category 12 is not on screen (hidden or locked): not in the total.
+        expect([...(counts ?? [])]).toEqual([
+            [7, 3],
+            [9, 1],
+            [Number.NaN, 4],
+        ]);
+    });
+
+    it('leaves a category the copy does not know without a count', () => {
+        const counts = stalkerCatalogCategoryCounts(
+            [state({ '7': 3 })],
+            'vod',
+            categories
+        );
+        expect(counts?.has(9)).toBe(false);
+    });
+
+    it('has no counts without a finished copy of that type', () => {
+        expect(
+            stalkerCatalogCategoryCounts([state()], 'vod', categories)
+        ).toBeNull();
+        expect(
+            stalkerCatalogCategoryCounts(
+                [state({ '7': 3 })],
+                'series',
+                categories
+            )
+        ).toBeNull();
+        expect(
+            stalkerCatalogCategoryCounts(null, 'vod', categories)
+        ).toBeNull();
+    });
+});

@@ -66,6 +66,7 @@ export async function getStalkerCatalogState(
         FROM stalker_catalog_state s
         WHERE s.playlist_id = ${playlistId}
     `)) as StateRow[];
+    const counts = await categoryCounts(db, playlistId, rows);
     return STALKER_CATALOG_TYPES.flatMap((type) => {
         const row = rows.find((candidate) => candidate.type === type);
         return row
@@ -80,10 +81,39 @@ export async function getStalkerCatalogState(
                       stored: row.stored,
                       completedAt: row.completed_at,
                       checkedAt: row.updated_at,
+                      ...(counts.has(type)
+                          ? { categoryCounts: counts.get(type) }
+                          : {}),
                   },
               ]
             : [];
     });
+}
+
+/**
+ * Titles per category, only for a type with a finished full pass: an
+ * unfinished copy would show counts that are too low.
+ */
+async function categoryCounts(
+    db: AppDatabase,
+    playlistId: string,
+    rows: readonly StateRow[]
+): Promise<Map<StalkerCatalogType, Record<string, number>>> {
+    const counts = new Map<StalkerCatalogType, Record<string, number>>();
+    for (const row of rows) {
+        if (row.completed_at === null) continue;
+        const groups = (await db.all(sql`
+            SELECT category_id, COUNT(*) AS n FROM stalker_catalog_items
+            WHERE playlist_id = ${playlistId} AND type = ${row.type}
+                AND category_id IS NOT NULL
+            GROUP BY category_id
+        `)) as { category_id: string; n: number }[];
+        counts.set(
+            row.type,
+            Object.fromEntries(groups.map((g) => [g.category_id, g.n]))
+        );
+    }
+    return counts;
 }
 
 /**

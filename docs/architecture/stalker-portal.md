@@ -1754,6 +1754,12 @@ library features over a whole catalog instead of one server page.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.
+  Once a type has a finished full pass (`completed_at`), its state also
+  carries `categoryCounts` (stored titles per portal category id), and the
+  movie and series category rails show them as count badges
+  (`stalkerCategoryBadges`). The "All" row sums only the categories on
+  screen, so hidden or locked ones are not revealed; a category the copy
+  does not know has no badge. An unfinished copy shows none.
 - **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
   one entry point of the source search page, of the Stalker part of the
   global search, of the "similar titles" matching (`StalkerSimilarService`)

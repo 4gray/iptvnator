@@ -54,6 +54,14 @@ export class WorkspaceShellStalkerCatalogSyncService {
             : null;
     });
 
+    /** The stored copy of the routed source, per content type. */
+    readonly catalogTypes = computed(() => {
+        const playlist = this.playlist();
+        return playlist
+            ? (this.sync()?.snapshot(playlist._id)?.types ?? null)
+            : null;
+    });
+
     readonly view = computed<CatalogSyncView | null>(() => {
         this.languageTick();
         const playlist = this.playlist();
