@@ -311,9 +311,9 @@ test('startup picker verifies PIN, isolates favorite/history titles, and returns
     await nav(page, 'Settings');
     await page.getByRole('tab', { name: 'Library & sync' }).click();
     await expect(
-        page.getByText(
-            /Shared favorites are not available for named TV profiles/
-        )
+        page
+            .getByRole('region', { name: 'Shared favorites' })
+            .getByText('This TV only', { exact: true })
     ).toBeVisible();
     expect(stats.favoriteCalls()).toBe(0);
     await page.reload();

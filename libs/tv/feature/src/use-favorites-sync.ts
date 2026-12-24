@@ -9,6 +9,7 @@ import {
     ServerFavorites,
     commitFavoriteResult,
     favoriteContextKey,
+    favoritePersonalScope,
     isFavoriteItem,
     isSharedFavorite,
     loggedProviderGateway,
@@ -38,6 +39,15 @@ function shareableFavorites(data: UserData): Media[] {
     );
 }
 
+function client(start: UserData) {
+    return new ServerFavorites(
+        start.library!.url,
+        start.library!.token,
+        start.library!.instanceId,
+        favoritePersonalScope(start)
+    );
+}
+
 export function useFavoritesSync(
     user: ReturnType<typeof useUserData>,
     playing: boolean
@@ -52,12 +62,6 @@ export function useFavoritesSync(
     const lane = useRef(new LatestRequest());
     const running = useRef(false);
     const current = () => latest.current.getData();
-    const client = (start: UserData) =>
-        new ServerFavorites(
-            start.library!.url,
-            start.library!.token,
-            start.library!.instanceId
-        );
     const owns = (start: UserData, signal: AbortSignal, source?: Source) =>
         user.ownsView() &&
         !signal.aborted &&
@@ -72,7 +76,8 @@ export function useFavoritesSync(
         if (!owns(start, signal, source)) throw new Error('Cancelled');
         const key = favoriteContextKey(
             start.library!.instanceId,
-            source.libraryId!
+            source.libraryId!,
+            favoritePersonalScope(start)
         );
         const cached = current().sharedFavoriteContexts[key];
         try {
@@ -140,6 +145,7 @@ export function useFavoritesSync(
                         source,
                         job.signal
                     );
+                    if (!owns(start, job.signal, source)) continue;
                     const entries = await server.listAll(
                         source.libraryId!,
                         job.signal
