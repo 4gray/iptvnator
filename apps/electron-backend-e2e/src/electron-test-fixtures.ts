@@ -455,7 +455,7 @@ export function resolvePackagedElectronLaunchArgs(
 }
 
 /**
- * Launch a real packaged Linux executable. Unlike the regular source E2E
+ * Launch a real packaged Linux or macOS executable. Unlike the regular source E2E
  * launcher, this deliberately keeps Chromium's GPU path enabled and ignores
  * its GPU blocklist: the frame-copy smoke sets LIBGL_ALWAYS_SOFTWARE=1, and
  * CI's llvmpipe WebGL2 context must prove that the shared-memory frame reaches
@@ -466,9 +466,9 @@ export async function launchPackagedElectronApp(
     dataDir: string,
     options: LaunchElectronAppOptions = {}
 ): Promise<LaunchedElectronApp> {
-    if (process.platform !== 'linux') {
+    if (process.platform !== 'linux' && process.platform !== 'darwin') {
         throw new Error(
-            'The packaged embedded-MPV launcher is available on Linux only.'
+            'The packaged embedded-MPV launcher is available on Linux and macOS only.'
         );
     }
 
@@ -480,7 +480,7 @@ export async function launchPackagedElectronApp(
         }
     } catch (error) {
         throw new Error(
-            `Packaged Linux executable is not a regular executable file at ${resolvedExecutablePath}: ${
+            `Packaged executable is not a regular executable file at ${resolvedExecutablePath}: ${
                 error instanceof Error ? error.message : String(error)
             }`,
             { cause: error }

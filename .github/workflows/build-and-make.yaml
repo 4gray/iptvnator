@@ -1113,6 +1113,34 @@ jobs:
                   IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ (matrix.os == 'linux' || matrix.os == 'windows' || (matrix.os == 'macos' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request' || github.ref == 'refs/heads/master'))) && '1' || '0' }}
               run: pnpm run verify:package-layout -- "$PACKAGE_OS" "$PACKAGE_ARCH"
 
+            - name: Run packaged macOS native-view smoke
+              if: matrix.os == 'macos'
+              # Blocking on pull requests only until the smoke has passed on
+              # signed master and tag packages; it must not hold back a nightly.
+              continue-on-error: ${{ github.event_name != 'pull_request' }}
+              timeout-minutes: 20
+              env:
+                  APP_BUNDLE: ${{ github.workspace }}/dist/executables/${{ matrix.arch == 'x64' && 'mac' || 'mac-arm64' }}/IPTVnator.app
+              run: |
+                  # PR packages are unsigned, and Apple silicon refuses to start
+                  # them. The uploaded dmg and zip were built before this.
+                  if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
+                      codesign --force --deep --sign - "${APP_BUNDLE}"
+                  fi
+                  IPTVNATOR_E2E_PACKAGED_EXECUTABLE="${APP_BUNDLE}/Contents/MacOS/IPTVnator" \
+                      pnpm nx run electron-backend-e2e:packaged-native-view-smoke \
+                      --skip-nx-cache --output-style=static
+
+            - name: Upload packaged macOS native-view smoke diagnostics
+              if: always() && matrix.os == 'macos'
+              uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+              with:
+                  name: packaged-native-view-smoke-${{ matrix.arch }}
+                  path: |
+                      dist/playwright-report/electron-backend-e2e/packaged-native-view-smoke/
+                      dist/test-results/electron-backend-e2e/packaged-native-view-smoke/
+                  retention-days: 7
+
             - name: Make marker-only foreign-architecture DEB packages
               if: matrix.os == 'linux' && matrix.linux_profile == 'system'
               shell: bash
