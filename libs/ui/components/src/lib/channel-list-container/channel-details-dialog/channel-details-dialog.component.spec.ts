@@ -7,6 +7,7 @@ import {
 } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelDetailsDialogComponent } from './channel-details-dialog.component';
 
 describe('ChannelDetailsDialogComponent', () => {
@@ -176,5 +177,25 @@ describe('ChannelDetailsDialogComponent', () => {
             channelKey: 'motion-arena',
             channelName: 'Motion Arena',
         });
+    });
+
+    it('leaves one dialog open after Map EPG: the mapping dialog, not the details under it', async () => {
+        TestBed.configureTestingModule({
+            imports: [NoopAnimationsModule, TranslateModule.forRoot()],
+        });
+        const dialog = TestBed.inject(MatDialog);
+        const details = ChannelDetailsDialogComponent.open(dialog, {
+            ...channel,
+            name: 'Motion Arena',
+            tvg: { id: 'motion-arena', logo: '', name: '', rec: '', url: '' },
+        } as Channel);
+
+        details.componentInstance.openEpgMapping();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(
+            dialog.openDialogs.map((ref) => ref.componentInstance.constructor)
+        ).toEqual([EpgMappingDialogComponent]);
+        dialog.closeAll();
     });
 });
