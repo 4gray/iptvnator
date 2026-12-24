@@ -18,6 +18,7 @@ export function ViewingCard({
     progress,
     actions,
     date,
+    historyOnly = false,
     focusKey = progress.item.id,
 }: {
     tv: TvModel;
@@ -28,6 +29,7 @@ export function ViewingCard({
         leave: () => void;
     };
     date?: number;
+    historyOnly?: boolean;
     focusKey?: string;
 }) {
     const [menu, setMenu] = useState(false);
@@ -40,17 +42,22 @@ export function ViewingCard({
         item.kind === 'episode' &&
         watchState(progress) === 'unwatched';
     const playLabel =
-        item.kind === 'live'
-            ? 'Watch live'
-            : next
-              ? 'Next episode'
-              : watchLabel(progress);
+        item.kind === 'series'
+            ? 'Details'
+            : item.kind === 'live'
+              ? 'Watch live'
+              : next
+                ? 'Next episode'
+                : watchLabel(progress);
     return (
         <>
             <ResumeCard
                 progress={progress}
                 date={date}
                 next={next}
+                statusLabel={
+                    historyOnly ? 'Recently viewed on server' : undefined
+                }
                 focusKey={focusKey}
                 sourceName={source?.name ?? 'Source unavailable'}
                 poster={storedMediaPoster(item, source, [
@@ -79,12 +86,14 @@ export function ViewingCard({
                             data-dialog-initial
                             onClick={() => {
                                 close();
-                                actions.play(item, origin.current);
+                                if (item.kind === 'series')
+                                    actions.open(item, origin.current);
+                                else actions.play(item, origin.current);
                             }}
                         >
                             {playLabel}
                         </button>
-                        {item.kind !== 'live' ? (
+                        {item.kind !== 'live' && item.kind !== 'series' ? (
                             <button
                                 onClick={() => {
                                     close();
@@ -94,7 +103,8 @@ export function ViewingCard({
                                 Details
                             </button>
                         ) : null}
-                        {item.kind === 'movie' || item.kind === 'episode' ? (
+                        {!historyOnly &&
+                        (item.kind === 'movie' || item.kind === 'episode') ? (
                             <WatchedButton
                                 tv={tv}
                                 progress={progress}

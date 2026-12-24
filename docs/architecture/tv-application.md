@@ -785,8 +785,8 @@ catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the
 selected scope. Named shared favorites and server viewing progress are optional
-per profile. Recently viewed history sync and kids' parental enforcement remain
-separate work.
+per profile. Recently viewed read-only history is also separately optional;
+outgoing history sync and kids' parental enforcement remain separate work.
 
 ## Optional server viewing progress
 
@@ -839,7 +839,21 @@ Mark watched and explicit Reset progress use the upstream operations; Mark
 unwatched remains local because the upstream protocol cannot unset watched
 while preserving resume. Conflict choices concern the server copy and do not
 erase the locally saved positions/history. Receiving or writing activity for
-Stalker/M3U and remote recently viewed history remain separate work.
+Stalker/M3U and outgoing recently viewed history remain separate work.
+
+## Optional server recently viewed
+
+Library & sync offers “Read from server” independently of favorites or viewing
+progress. Only the exact selected adult profile and verified library identity,
+linked Xtream provider account and current history/favorites source incarnation
+are eligible. Every named request carries the personal scope; a Default response
+or foreign source is rejected. A read snapshot augments the History screen only,
+without inventing episode resume or becoming local history. Server removals and
+clear revisions hide remote entries; the TV's existing local history is retained
+and newer local viewing takes precedence. A failed/disabled read or profile,
+library or consent change drops the associated remote projection. Read mode never
+uploads recently viewed entries or affects viewing progress; outgoing history and
+explicit removal/clear controls are separate follow-up work.
 
 ## Optional shared favorites
 

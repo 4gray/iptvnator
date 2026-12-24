@@ -65,7 +65,11 @@ const emptyState = (): ProfilePersonalState => ({
     history: [],
     positions: {},
 });
-const stateKeys = [...Object.keys(emptyState()), 'activityReadConsent'];
+const stateKeys = [
+    ...Object.keys(emptyState()),
+    'activityReadConsent',
+    'historyReadConsent',
+];
 const recordVersion = 1;
 const invalid = () =>
     new ProfileStateError(
@@ -165,6 +169,30 @@ function validFavoriteSettings(value: Record<string, unknown>): boolean {
     );
 }
 
+function checkHistoryConsent(
+    state: ProfilePersonalState,
+    binding: ProfileStateBinding
+) {
+    const history = state.historyReadConsent;
+    if (history !== undefined) {
+        if (
+            !objectRecord(history) ||
+            Object.keys(history).some(
+                (key) =>
+                    !['url', 'instanceId', 'scope', 'generation'].includes(key)
+            ) ||
+            JSON.stringify([
+                'profile-personal-state',
+                history.url,
+                history.instanceId,
+                history.scope,
+            ]) !== binding.key
+        )
+            throw invalid();
+        assertActivityToken(history.generation);
+    }
+}
+
 function validateState(
     value: unknown,
     binding: ProfileStateBinding
@@ -233,6 +261,7 @@ function validateState(
                 }
             }
         }
+        checkHistoryConsent(state, binding);
         checkShared(state, binding);
     } catch {
         throw invalid();

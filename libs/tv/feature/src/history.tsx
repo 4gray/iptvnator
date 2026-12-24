@@ -16,7 +16,9 @@ export function History({
         leave: () => void;
     };
 }) {
-    const entries = [...tv.data.history].sort((a, b) => b.updated - a.updated);
+    const entries = [...tv.historySync.entries].sort(
+        (a, b) => b.updated - a.updated
+    );
     const pages = Math.ceil(entries.length / PAGE_SIZE);
     const played = useRef<string>();
     if (tv.fullscreen && tv.playing) played.current = tv.playing.id;
@@ -53,6 +55,12 @@ export function History({
     if (!entries.length)
         return (
             <Empty>
+                {tv.historySync.enabled && tv.historySync.error ? (
+                    <p role="status">
+                        Server history unavailable. History on this TV is
+                        preserved.
+                    </p>
+                ) : null}
                 <p>Your viewing history is empty.</p>
                 <button class="primary" onClick={() => tv.navigate('movies')}>
                     Browse movies
@@ -63,20 +71,39 @@ export function History({
         <>
             <p class="muted">
                 Recently played across all sources, including watched titles.
+                {tv.historySync.enabled
+                    ? ' Includes recently viewed on the server and retained TV history.'
+                    : ''}
             </p>
+            {tv.historySync.enabled && tv.historySync.error ? (
+                <p role="status">
+                    Server history unavailable. History on this TV is preserved.
+                </p>
+            ) : null}
             <div class="poster-grid history-list">
                 {entries
                     .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-                    .map((p) => (
-                        <ViewingCard
-                            key={p.item.id}
-                            tv={tv}
-                            progress={p}
-                            date={p.updated}
-                            focusKey={`history:${p.item.id}`}
-                            actions={actions}
-                        />
-                    ))}
+                    .map((p) => {
+                        const remoteOnly = !tv.data.history.some(
+                            (local) => local.item.id === p.item.id
+                        );
+                        const position = remoteOnly
+                            ? tv.data.positions[p.item.id]
+                            : undefined;
+                        return (
+                            <ViewingCard
+                                key={p.item.id}
+                                tv={tv}
+                                historyOnly={remoteOnly && !position}
+                                progress={
+                                    position ? { ...position, item: p.item } : p
+                                }
+                                date={p.updated}
+                                focusKey={`history:${p.item.id}`}
+                                actions={actions}
+                            />
+                        );
+                    })}
             </div>
             {pages > 1 ? (
                 <div class="pager" aria-label="History pages">

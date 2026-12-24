@@ -196,6 +196,11 @@ export interface ActivityReadConsent {
         sourceIncarnation: string;
     }[];
 }
+/** Independent consent for reading server recently viewed history. */
+export type HistoryReadConsent = Pick<
+    ActivityReadConsent,
+    'url' | 'instanceId' | 'scope' | 'generation'
+>;
 /** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
 export interface SharedFavoriteEntry {
     address: FavoriteAddress;
@@ -223,6 +228,7 @@ export interface UserData {
     /** Verified source contexts keyed by server playlist id. */
     sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
     activityReadConsent?: ActivityReadConsent;
+    historyReadConsent?: HistoryReadConsent;
     activityDeviceId?: string;
     history: Progress[];
     positions: Record<string, Progress>;
@@ -247,6 +253,7 @@ export type ProfilePersonalState = Pick<
     | 'sharedFavorites'
     | 'sharedFavoriteContexts'
     | 'activityReadConsent'
+    | 'historyReadConsent'
     | 'history'
     | 'positions'
 >;
