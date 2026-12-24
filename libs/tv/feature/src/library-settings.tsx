@@ -5,6 +5,20 @@ import type { TvModel } from './use-tv';
 import { DevicePairingDialog } from './device-pairing-dialog';
 
 export function LibrarySettings({ tv }: { tv: TvModel }) {
+    if (tv.namedProfile)
+        return (
+            <section class="source-form" aria-label="Server library">
+                <h2>Server library</h2>
+                <p class="muted">
+                    Return to the Default profile before changing the server
+                    library connection or copying sources.
+                </p>
+                <SharedFavorites tv={tv} />
+            </section>
+        );
+    return <DefaultLibrarySettings tv={tv} />;
+}
+function DefaultLibrarySettings({ tv }: { tv: TvModel }) {
     const saved = tv.data.library;
     const [url, setUrl] = useState(saved?.url ?? '');
     const [token, setToken] = useState(saved?.token ?? '');
@@ -154,6 +168,16 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
 function SharedFavorites({ tv }: { tv: TvModel }) {
     const [askUpload, setAskUpload] = useState(false);
     const sync = tv.favoritesSync;
+    if (tv.namedProfile)
+        return (
+            <section aria-label="Shared favorites">
+                <h2>Shared favorites</h2>
+                <p class="muted">
+                    Shared favorites are not available for named TV profiles
+                    yet. Your favorites stay on this TV, in this profile only.
+                </p>
+            </section>
+        );
     return (
         <section aria-label="Shared favorites">
             <h2>Shared favorites</h2>
