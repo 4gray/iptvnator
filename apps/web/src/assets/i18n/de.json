@@ -230,9 +230,11 @@
             "REFRESH_XTREAM": "Xtream-Konto vom Server aktualisieren",
             "REFRESH_XTREAM_DIALOG": {
                 "TITLE": "Xtream-Konto aktualisieren",
-                "MESSAGE": "Dadurch wird der lokale Xtream-Cache gelöscht und Kategorien sowie Streams werden vom Remote-Server erneut importiert. Favoriten, kürzlich angesehene Elemente, ausgeblendete Kategorien und Wiedergabefortschritt werden nach einem erfolgreichen Re-Import wiederhergestellt, sofern die passenden Inhalte noch vorhanden sind. Wenn der Server nicht erreichbar ist, bleibt die Wiederherstellung bis zu einer späteren erfolgreichen Aktualisierung ausstehend. Fortfahren?",
+                "MESSAGE": "Kategorien und Streams werden erneut vom Remote-Server geladen, danach wird der lokale Xtream-Cache ersetzt. Wenn der Server nicht erreichbar ist oder einen leeren Katalog liefert, bleibt der gespeicherte Katalog unverändert. Favoriten, kürzlich angesehene Elemente, ausgeblendete Kategorien und Wiedergabefortschritt bleiben erhalten, sofern die passenden Inhalte noch vorhanden sind. Fortfahren?",
                 "STARTED": "Aktualisierung gestartet. Konto wird geöffnet...",
                 "ERROR": "Konto-Aktualisierung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+                "ERROR_KEPT": "Konto-Aktualisierung fehlgeschlagen. Der gespeicherte Katalog wurde beibehalten.",
+                "EMPTY_CATALOG": "Der Server hat einen leeren Katalog geliefert. Der gespeicherte Katalog wurde beibehalten.",
                 "IN_PROGRESS": "Konto wird aktualisiert...",
                 "COLLECTING_DATA": "Favoriten und zuletzt angesehene Inhalte werden gesammelt...",
                 "DELETING_CONTENT": "Zwischengespeicherte Inhalte werden entfernt...",

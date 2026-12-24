@@ -31,6 +31,26 @@ import {
 
 const logger = createLogger('Playlist refresh');
 
+/**
+ * Kill switch: `off` restores the refresh that removes the saved catalog
+ * before the source is asked for a new one. Registered, remove by 0.29.
+ */
+const IN_PLACE_KILL_SWITCH = 'iptvnator.xtreamRefreshInPlace';
+
+const IN_PLACE_ERROR_KEYS = {
+    emptied: 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.EMPTY_CATALOG',
+    failed: 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR_KEPT',
+    incomplete: 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR',
+} as const;
+
+function isInPlaceRefreshDisabled(): boolean {
+    try {
+        return localStorage.getItem(IN_PLACE_KILL_SWITCH) === 'off';
+    } catch {
+        return false;
+    }
+}
+
 /** Identifies one confirmed run, so a reporter can scope its own state to it. */
 export interface XtreamRefreshRun {
     readonly playlistId: string;
@@ -254,6 +274,47 @@ export class XtreamRefreshFlowService {
         }
     }
 
+    /** Reports its own outcome; resolves true when the catalog was replaced. */
+    private async refreshInPlace(
+        item: PlaylistMeta,
+        run: XtreamRefreshRun,
+        reporter: XtreamRefreshProgressReporter,
+        handOver: () => void
+    ): Promise<boolean> {
+        const { refreshXtreamCatalogInPlace } =
+            await import('./xtream-refresh-in-place');
+        const outcome = await refreshXtreamCatalogInPlace(
+            {
+                injector: this.injector,
+                database: this.databaseService,
+                router: this.router,
+                store: this.store,
+                hasPendingRestore: () => this.hasPendingRestore(item._id),
+                report: (event) => reporter.report(run, event),
+                handOver,
+                onError: (error) =>
+                    logger.error('Error refreshing Xtream playlist:', error),
+            },
+            item
+        );
+        if (outcome === 'refreshed') {
+            this.notifications.success(
+                'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
+            );
+        } else {
+            this.notifications.error(IN_PLACE_ERROR_KEYS[outcome]);
+        }
+        return outcome === 'refreshed';
+    }
+
+    private hasPendingRestore(playlistId: string): boolean {
+        try {
+            return Boolean(this.pendingRestoreService.getOrThrow(playlistId));
+        } catch {
+            return true;
+        }
+    }
+
     private async runRefresh(
         item: PlaylistMeta,
         reporter: XtreamRefreshProgressReporter,
@@ -274,7 +335,7 @@ export class XtreamRefreshFlowService {
         const run: XtreamRefreshRun = { playlistId: item._id, operationId };
         reporter.begin(run);
         this.setRunning(item._id, true);
-        const release = this.activity.begin([item._id]);
+        let release = this.activity.begin([item._id]);
 
         try {
             // Before anything destructive: this deletes the cached catalog and
@@ -288,7 +349,21 @@ export class XtreamRefreshFlowService {
                     this.dataService,
                     item.serverUrl
                 );
-
+            }
+            // A parked restore means the saved catalog is already gone or
+            // incomplete: only the import of the opened source finishes it.
+            if (
+                reimport &&
+                !isInPlaceRefreshDisabled() &&
+                !this.pendingRestoreService.getOrThrow(item._id)
+            ) {
+                await reporter.waitForVisibleProgress?.();
+                return await this.refreshInPlace(item, run, reporter, () => {
+                    release();
+                    release = () => undefined;
+                });
+            }
+            if (reimport) {
                 // Show immediate feedback — deletion can take several seconds
                 // for large playlists.
                 this.notifications.info(

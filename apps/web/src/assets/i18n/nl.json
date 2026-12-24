@@ -230,9 +230,11 @@
             "REFRESH_XTREAM": "Xtream-account vernieuwen vanaf de server",
             "REFRESH_XTREAM_DIALOG": {
                 "TITLE": "Xtream-account vernieuwen",
-                "MESSAGE": "Hiermee wordt de lokale Xtream-cache verwijderd en worden categorieën en streams opnieuw geïmporteerd vanaf de externe server. Favorieten, recent bekeken items, zichtbaarheid van verborgen categorieën en afspeelvoortgang worden hersteld na een succesvolle herimport, zolang overeenkomende inhoud nog bestaat. Als de server niet bereikbaar is, blijft het herstel hangend tot een latere geslaagde vernieuwing. Doorgaan?",
+                "MESSAGE": "Categorieën en streams worden opnieuw gedownload van de externe server, daarna wordt de lokale Xtream-cache vervangen. Als de server niet bereikbaar is of een lege catalogus teruggeeft, blijft de opgeslagen catalogus ongewijzigd. Favorieten, recent bekeken items, zichtbaarheid van verborgen categorieën en afspeelvoortgang blijven behouden als de bijbehorende inhoud nog bestaat. Doorgaan?",
                 "STARTED": "Vernieuwen gestart. Account wordt geopend...",
                 "ERROR": "Vernieuwen van account mislukt. Probeer het opnieuw.",
+                "ERROR_KEPT": "Account vernieuwen mislukt. De opgeslagen catalogus is behouden.",
+                "EMPTY_CATALOG": "De server gaf een lege catalogus terug. De opgeslagen catalogus is behouden.",
                 "IN_PROGRESS": "Account vernieuwen...",
                 "COLLECTING_DATA": "Favorieten en recent bekeken items verzamelen...",
                 "DELETING_CONTENT": "Gecachte inhoud verwijderen...",

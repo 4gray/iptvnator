@@ -33,6 +33,8 @@ import {
     type FetchedXtreamCatalog,
 } from './xtream-catalog-fetch.service';
 
+export { XtreamCatalogEmptiedError } from './xtream-catalog-fetch.service';
+
 const CACHE_CLEANUP_FAILED = 'Could not clear incomplete catalog cache.';
 const INVALIDATION_STARTED = 'Catalog invalidation may have started.';
 const STATUS_RESTORE_FAILED = 'Could not restore catalog status.';
@@ -79,6 +81,22 @@ export class XtreamSelectedCatalogRefreshService {
         if (types.length) await this.replace(playlist, types, beforeReplace);
     }
 
+    /**
+     * Replaces saved catalogs with a new download. Nothing saved is touched
+     * unless every type was fetched, and a type the source now returns empty
+     * although a saved copy exists fails the whole refresh: panels answer an
+     * expired or blocked account with an empty list.
+     */
+    async refreshSaved(
+        playlist: PlaylistMeta,
+        types: XtreamContentType[]
+    ): Promise<void> {
+        const isSaved = (type: XtreamContentType) =>
+            this.db.hasXtreamContent(playlist._id, type);
+        if (types.length)
+            await this.replace(playlist, types, undefined, undefined, isSaved);
+    }
+
     refreshLiveOnStartup(
         playlist: PlaylistMeta,
         catalog: FetchedXtreamCatalog,
@@ -97,7 +115,8 @@ export class XtreamSelectedCatalogRefreshService {
         startup?: {
             catalog: FetchedXtreamCatalog;
             readRetainedCategoryIds?: () => Promise<[number, number][]>;
-        }
+        },
+        isSaved?: (type: XtreamContentType) => Promise<boolean>
     ): Promise<XtreamStartupRefreshResult> {
         const pendingRestore = this.pending.getOrThrow(playlist._id);
         if (startup && pendingRestore) return false;
@@ -146,17 +165,9 @@ export class XtreamSelectedCatalogRefreshService {
                 retainedCategoryIds = await startup.readRetainedCategoryIds?.();
             }
             // Fetch before deleting any cache. A provider failure leaves the saved catalog intact.
-            const catalogs = startup ? [startup.catalog] : [];
-            for (const type of startup ? [] : types) {
-                publish(type, 'loading-categories');
-                const categories = await this.fetcher.categories(
-                    playlist,
-                    type
-                );
-                publish(type, 'loading-content');
-                const content = await this.fetcher.content(playlist, type);
-                catalogs.push({ type, categories, content });
-            }
+            const catalogs = startup
+                ? [startup.catalog]
+                : await this.fetcher.all(playlist, types, publish, isSaved);
             publish(null, 'preparing');
             // Park user state BEFORE deletion so storage failure cannot erase history.
             const prepared = await captureCatalogCacheRecoveryState(

@@ -850,10 +850,10 @@
     },
     "libs/services/src/lib/xtream-selected-catalog-refresh.service.ts": {
         "complexity": {
-            "Async method 'replace'": [79]
+            "Async method 'replace'": [77]
         },
         "max-lines-per-function": {
-            "Async method 'replace'": [311]
+            "Async method 'replace'": [304]
         }
     },
     "libs/services/src/lib/xtream-user-data-keys.ts": {

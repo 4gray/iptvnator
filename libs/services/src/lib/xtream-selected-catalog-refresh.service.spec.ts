@@ -9,7 +9,10 @@ import {
     XtreamPendingRestoreService,
     XtreamPendingRestoreSnapshot,
 } from './xtream-pending-restore.service';
-import { XtreamSelectedCatalogRefreshService } from './xtream-selected-catalog-refresh.service';
+import {
+    XtreamCatalogEmptiedError,
+    XtreamSelectedCatalogRefreshService,
+} from './xtream-selected-catalog-refresh.service';
 import {
     XtreamCatalogCommitService,
     XtreamCatalogConnectionChangedError,
@@ -51,7 +54,8 @@ describe('edit-time Xtream catalog refresh', () => {
         | 'getAllXtreamCategories'
         | 'clearXtreamImportCache'
         | 'setAppState'
-        | 'readAppState',
+        | 'readAppState'
+        | 'hasXtreamContent',
         jest.Mock
     >;
     let pending: Record<string, jest.Mock>;
@@ -80,6 +84,7 @@ describe('edit-time Xtream catalog refresh', () => {
                 'clearXtreamImportCache',
                 'setAppState',
                 'readAppState',
+                'hasXtreamContent',
             ].map((name) => [name, jest.fn().mockResolvedValue(undefined)])
         ) as typeof db;
         db.deleteXtreamPlaylistContent.mockResolvedValue(saved);
@@ -1040,6 +1045,42 @@ describe('edit-time Xtream catalog refresh', () => {
         expect(db.deleteXtreamPlaylistContent).not.toHaveBeenCalled();
         expect(release).toHaveBeenCalled();
         expect(service.progress()).toBeNull();
+    });
+
+    it('keeps a saved catalog the source now answers empty for', async () => {
+        db.hasXtreamContent.mockImplementation(
+            async (_id, type) => type === 'live'
+        );
+        await expect(
+            service.refreshSaved(playlist, ['movie', 'live'])
+        ).rejects.toThrow(XtreamCatalogEmptiedError);
+        expect(db.deleteXtreamPlaylistContent).not.toHaveBeenCalled();
+        expect(pending['set']).not.toHaveBeenCalled();
+        expect(release).toHaveBeenCalled();
+        expect(service.progress()).toBeNull();
+    });
+
+    it('replaces saved catalogs once every type was downloaded', async () => {
+        db.hasXtreamContent.mockResolvedValue(true);
+        data.sendIpcEvent.mockImplementation(async (_event, request) => ({
+            payload: request.params.action.endsWith('_categories')
+                ? []
+                : [{ stream_id: 1, series_id: 1, name: 'Sample' }],
+        }));
+        await service.refreshSaved(playlist, ['movie', 'live']);
+        expect(data.sendIpcEvent).toHaveBeenCalledTimes(4);
+        expect(data.sendIpcEvent.mock.invocationCallOrder.at(-1)).toBeLessThan(
+            db.deleteXtreamPlaylistContent.mock.invocationCallOrder[0]
+        );
+        expect(db.deleteXtreamPlaylistContent).toHaveBeenCalledWith('p', {
+            contentTypes: ['movie', 'live'],
+        });
+    });
+
+    it('accepts an empty answer for a type that has no saved catalog', async () => {
+        db.hasXtreamContent.mockResolvedValue(false);
+        await service.refreshSaved(playlist, ['movie']);
+        expect(db.deleteXtreamPlaylistContent).toHaveBeenCalled();
     });
 
     it('preserves the source User-Agent for edit-time catalog requests', async () => {
