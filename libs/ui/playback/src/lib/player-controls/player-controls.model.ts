@@ -3,6 +3,7 @@ import type { Signal } from '@angular/core';
 import type {
     PlayerPictureAdjustments,
     PlayerSubtitleStyle,
+    SkipSegmentKind,
 } from '@iptvnator/shared/interfaces';
 import type { PlayerStreamStatsSource } from './player-stream-stats.model';
 
@@ -100,6 +101,26 @@ export interface PlayerUpNextItem {
     showCountdown?: boolean;
     /** Watch progress in percent (0–100); null when never started. */
     progressPercent: number | null;
+}
+
+/** What a skip button jumps over: the opening titles or a "previously on". */
+export type PlayerSkipSegmentKind = SkipSegmentKind;
+
+/**
+ * A stretch of an episode the viewer can jump past, for the "Skip intro"
+ * button. The player host supplies it (today from the file's chapters);
+ * the controls decide when the button shows and seek to `endSeconds` when it is pressed.
+ */
+export interface PlayerSkipSegment {
+    kind: PlayerSkipSegmentKind;
+    startSeconds: number;
+    endSeconds: number;
+    /**
+     * Seek past it on its own the first time playback enters it, offering
+     * "Undo" instead of the button (the viewer's auto-skip preference,
+     * resolved by the host).
+     */
+    autoSkip?: boolean;
 }
 
 export interface PlayerPreset<T> {

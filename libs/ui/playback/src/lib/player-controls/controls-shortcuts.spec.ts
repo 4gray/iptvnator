@@ -57,6 +57,17 @@ describe('ControlsShortcuts', () => {
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
     });
 
+    it('claims S only when there was a segment to skip or a skip to undo', () => {
+        const skipSegment = vi.fn(() => true);
+        shortcuts.attach({ ...handlers, skipSegment });
+
+        expect(dispatchKey('s')).toBe(true);
+        expect(skipSegment).toHaveBeenCalledTimes(1);
+
+        skipSegment.mockReturnValue(false);
+        expect(dispatchKey('S')).toBe(false);
+    });
+
     it('claims Escape only when the handler closed something', () => {
         expect(dispatchKey('Escape')).toBe(false);
         expect(handlers.onEscape).toHaveBeenCalledTimes(1);

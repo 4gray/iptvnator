@@ -30,6 +30,11 @@ export interface ControlsShortcutHandlers {
     seekBy: (deltaSeconds: number) => void;
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
+    /**
+     * `S`: skip the intro / recap on offer, or undo the last skip. Returns
+     * false when there was nothing to do, so the key stays free.
+     */
+    skipSegment?: () => boolean;
 }
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR = `[inert], [${PLAYER_SUSPENDED_ATTRIBUTE}]`;
@@ -262,6 +267,13 @@ export class ControlsShortcuts {
                 }
                 event.preventDefault();
                 handlers.adjustVolume(-0.05);
+                return;
+            case 's':
+            case 'S':
+                if (event.shiftKey || !handlers.skipSegment?.()) {
+                    return;
+                }
+                event.preventDefault();
                 return;
             case 'm':
             case 'M':

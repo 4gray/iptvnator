@@ -768,6 +768,22 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(queryByTestId('player-up-next-card-setting')).not.toBeNull();
     });
 
+    it('offers "Skip intro" only for Embedded MPV frame-copy, with auto-skip under it', () => {
+        const form = createForm(VideoPlayer.EmbeddedMpv);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        expect(queryByTestId('player-skip-intro-setting')).toBeNull();
+
+        fixture.componentRef.setInput('frameCopyActive', true);
+        fixture.detectChanges();
+        expect(queryByTestId('player-skip-intro-setting')).not.toBeNull();
+        expect(queryByTestId('player-auto-skip-intro-setting')).not.toBeNull();
+
+        form.get('playerSkipIntro')?.setValue(false);
+        fixture.detectChanges();
+        expect(queryByTestId('player-auto-skip-intro-setting')).toBeNull();
+    });
+
     it('offers the screen-resolution rendering toggle only under the frame-copy engine', () => {
         const form = createForm(VideoPlayer.EmbeddedMpv);
         form.addControl('embeddedMpvExtraOptions', new FormControl(''));
@@ -819,6 +835,8 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
         playerAmbientMode: new FormControl(false),
+        playerSkipIntro: new FormControl(true),
+        playerAutoSkipIntro: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),

@@ -22,10 +22,11 @@ import {
 /**
  * mpv's `chapter-list` must reach the shared controls: the chaptered fixture
  * (Intro 0 s, Episode 5 s, Credits 24 s of 30 s) is drawn as three titled
- * timeline segments. Frame-copy is the Embedded MPV engine that mounts
- * `app-player-controls`; the test skips where that runtime is unavailable.
+ * timeline segments, and the Intro chapter feeds the "Skip intro" button.
+ * Frame-copy is the Embedded MPV engine that mounts `app-player-controls`;
+ * the test skips where that runtime is unavailable.
  */
-test('@playback @electron @embedded-mpv frame-copy draws file chapters on the timeline', async ({
+test('@playback @electron @embedded-mpv frame-copy draws file chapters and offers to skip the intro', async ({
     dataDir,
 }) => {
     const media = await createLocalMediaServer({
@@ -127,6 +128,48 @@ test('@playback @electron @embedded-mpv frame-copy draws file chapters on the ti
             'aria-valuetext',
             /^(Intro|Episode|Credits) · \d+:\d{2}$/
         );
+
+        // The Intro chapter (0 to 5 s) is offered as "Skip intro". Paused at
+        // the start, the offer holds still: skip lands on the next chapter,
+        // "Undo" returns, and S does what the button does.
+        const page = launched.mainWindow;
+        const lastSession = () =>
+            page.evaluate(() => window.__packagedEmbeddedMpvSessions?.at(-1));
+        const position = async () => (await lastSession())?.positionSeconds;
+        const session = await lastSession();
+        await page.evaluate(
+            (id) => window.electron.setEmbeddedMpvPaused(id, true),
+            session?.id ?? ''
+        );
+        await expect
+            .poll(async () => (await lastSession())?.status)
+            .toBe('paused');
+        await page.evaluate(
+            (id) => window.electron.seekEmbeddedMpv(id, 0),
+            session?.id ?? ''
+        );
+        await expect.poll(position).toBeLessThan(1);
+        // The channel row holds the focus, and playback keys leave focused
+        // controls alone: release it so S reaches the player.
+        await page.evaluate(() =>
+            (document.activeElement as HTMLElement | null)?.blur()
+        );
+        await page.locator('.embedded-mpv-player__viewport').hover();
+
+        const skip = page.getByTestId('player-controls-skip-segment');
+        const undo = page.getByTestId('player-controls-skip-undo');
+        await expect(skip).toHaveText(/Skip intro/);
+        await skip.click();
+        await expect.poll(position).toBeGreaterThanOrEqual(4.5);
+        await expect(skip).toBeHidden();
+        await undo.click();
+        await expect.poll(position).toBeLessThan(1);
+        await expect(undo).toBeHidden();
+
+        await expect(skip).toBeVisible();
+        await page.keyboard.press('s');
+        await expect.poll(position).toBeGreaterThanOrEqual(4.5);
+        await expect(undo).toBeVisible();
     } finally {
         try {
             if (app) {

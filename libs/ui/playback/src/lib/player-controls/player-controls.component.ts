@@ -10,6 +10,7 @@ import {
     output,
     signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -46,11 +47,13 @@ import { formatRemainingTime } from './controls-format.utils';
 import type {
     PlayerController,
     PlayerMediaTitle,
+    PlayerSkipSegment,
     PlayerTimelineSegment,
     PlayerUpNextItem,
 } from './player-controls.model';
 import type { MultiviewLayout } from '../second-stream/second-stream-open-stream';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
+import { PlayerSkipSegmentButtonComponent } from './player-skip-segment-button.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
 
@@ -65,6 +68,7 @@ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
         MatTooltipModule,
         TranslatePipe,
         PlayerSettingsPanelComponent,
+        PlayerSkipSegmentButtonComponent,
         PlayerTimelineComponent,
         PlayerUpNextCardComponent,
     ],
@@ -104,6 +108,9 @@ export class PlayerControlsComponent implements OnDestroy {
     );
     /** The next episode, for the "Up next" card near the end of this one. */
     readonly upNext = input<PlayerUpNextItem | null>(null);
+    /** Intro / recap of this episode, for the "Skip intro" button. */
+    readonly skipSegments = input<readonly PlayerSkipSegment[] | null>(null);
+    private readonly skipButton = viewChild(PlayerSkipSegmentButtonComponent);
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
     readonly menus = new ControlsMenuState();
@@ -270,6 +277,7 @@ export class PlayerControlsComponent implements OnDestroy {
             seekBy: (delta) => this.transport.seekBy(delta),
             adjustVolume: (delta) => this.volumeInteractions.adjust(delta),
             toggleMute: () => this.volumeInteractions.toggleMute(),
+            skipSegment: () => this.skipButton()?.activate() ?? false,
         });
         effect(() => {
             if (this.canOpenMultiview()) untracked(() => this.settings.close());

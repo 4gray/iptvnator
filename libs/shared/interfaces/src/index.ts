@@ -15,6 +15,7 @@ export type {
     PlayerPictureAdjustments,
 } from './lib/picture-adjustments.util';
 export * from './lib/zoom-level.util';
+export * from './lib/skip-segment-chapters.util';
 export * from './lib/up-next-timing.util';
 export * from './lib/autoplay-streak.util';
 export * from './lib/macos-traffic-lights';
