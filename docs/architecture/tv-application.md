@@ -872,6 +872,24 @@ confirmation restores card focus and scroll; if removal drops that card, lost
 focus falls back to the current History navigation button. Old view/consent requests are
 fenced, and delivery remains retryable after restart.
 
+## Optional server search and browsing
+
+In Default's Library & sync settings, a verified linked Xtream source on a
+compatible library can opt into Use my server. Use this TV is the default.
+The server catalogue route verifies its instance and linked account before
+and after bounded 40-title page requests; only the stored source ID, filters
+and paging parameters cross the route. A cancelled or failed request never
+falls back to downloading the local list. Revision changes restart the
+grid's page sequence. Live channels always retain provider order in both browsing
+modes, including Home and refresh; movie/series sort preferences are unchanged.
+Update now explicitly rebuilds the current kind on the
+server, at most one refresh per kind and two catalogue requests per provider.
+A successful refresh reloads page one of the visible query without requesting
+another rebuild; a failed rebuild retains the displayed page. Details,
+episodes, EPG and playback stay on the
+existing provider gateway. The original local list cache remains usable
+after an explicit switch back.
+
 ## Optional shared favorites
 
 Library settings can opt into the existing `favorites-v1` API for the selected

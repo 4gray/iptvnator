@@ -4,7 +4,10 @@ import type {
 } from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import type {
+    Playlist,
+    ServerInstanceInfo,
+} from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PROFILE_ID,
     DEFAULT_PERSONAL_SCOPE,
@@ -26,13 +29,16 @@ import {
     sourceDocument,
 } from './library-sources';
 
+type LibraryInit = RequestInit & {
+    readEtag?: (v: string | null) => void;
+};
 export class LibraryError extends Error {}
 export class ServerLibrary {
     readonly url: string;
     constructor(
         url: string,
         private token: string,
-        private expectedInstance = ''
+        protected expectedInstance = ''
     ) {
         try {
             this.url = backendUrl(url);
@@ -45,15 +51,16 @@ export class ServerLibrary {
     private async request(
         path: string,
         signal: AbortSignal,
-        init: RequestInit = {},
+        init: LibraryInit = {},
         publicRequest = false,
-        namedHistory = false
+        namedHistory = false,
+        timeout = 15000
     ) {
         const controller = new AbortController();
         const cancel = () => controller.abort();
         signal.addEventListener('abort', cancel);
         if (signal.aborted) cancel();
-        const timer = setTimeout(cancel, 15000);
+        const timer = setTimeout(cancel, timeout);
         try {
             const response = await fetch(`${this.url}/v1${path}`, {
                 ...init,
@@ -77,6 +84,7 @@ export class ServerLibrary {
                           : 'The server library request failed. Your saved library is unchanged.'
                 );
             }
+            init.readEtag?.(response.headers.get('etag'));
             return await response.json();
         } catch (error) {
             if (
@@ -96,7 +104,7 @@ export class ServerLibrary {
         return (await this.inspect(signal)).instanceId;
     }
 
-    private async inspect(signal: AbortSignal) {
+    protected async inspect(signal: AbortSignal) {
         // Never send a saved token or write before verifying the public instance identity.
         const info = await this.request(
             '/instance',
@@ -120,14 +128,10 @@ export class ServerLibrary {
                 'The server library has changed. Connect again to confirm the new library.'
             );
         this.expectedInstance = info.instanceId;
-        return info as {
-            instanceId: string;
-            auth: 'none' | 'token';
-            capabilities?: unknown;
-        };
+        return info as ServerInstanceInfo & { instanceId: string };
     }
 
-    private requireProfileRequest(signal: AbortSignal) {
+    protected requireProfileRequest(signal: AbortSignal) {
         if (signal.aborted)
             throw new LibraryError('Profile request cancelled.');
         if (!this.expectedInstance)
@@ -152,11 +156,12 @@ export class ServerLibrary {
         return true;
     }
 
-    private async profileRequest(
+    protected async profileRequest(
         path: string,
         signal: AbortSignal,
-        init: RequestInit = {},
-        namedHistory = false
+        init: LibraryInit = {},
+        namedHistory = false,
+        timeout = 15000
     ) {
         this.requireProfileRequest(signal);
         const result: unknown = await this.request(
@@ -171,7 +176,8 @@ export class ServerLibrary {
                 },
             },
             false,
-            namedHistory
+            namedHistory,
+            timeout
         );
         this.requireProfileRequest(signal);
         return result;
@@ -244,24 +250,18 @@ export class ServerLibrary {
             throw new LibraryError('Server profiles changed. Choose again.');
         return selected;
     }
-    async supportsActivity(signal: AbortSignal) {
+    protected async supports(capability: string, signal: AbortSignal) {
         this.requireProfileRequest(signal);
         const info = await this.inspect(signal);
         this.requireProfileRequest(signal);
-        return (
-            Array.isArray(info.capabilities) &&
-            info.capabilities.includes(ACTIVITY_SYNC_CAPABILITY)
-        );
+        const capabilities = info.capabilities;
+        return Array.isArray(capabilities) && capabilities.includes(capability);
     }
-
-    async supportsHistory(signal: AbortSignal) {
-        this.requireProfileRequest(signal);
-        const info = await this.inspect(signal);
-        this.requireProfileRequest(signal);
-        return (
-            Array.isArray(info.capabilities) &&
-            info.capabilities.includes(HISTORY_SYNC_CAPABILITY)
-        );
+    supportsActivity(signal: AbortSignal) {
+        return this.supports(ACTIVITY_SYNC_CAPABILITY, signal);
+    }
+    supportsHistory(signal: AbortSignal) {
+        return this.supports(HISTORY_SYNC_CAPABILITY, signal);
     }
     historyContext(sourceId: string, signal: AbortSignal) {
         return this.profileRequest(

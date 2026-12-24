@@ -33,6 +33,7 @@ export interface Source {
     origin?: string;
     m3uItems?: Record<string, unknown>[];
     libraryId?: string;
+    searchBrowsing?: 'server' | 'tv';
 }
 export interface Media {
     id: string;
@@ -125,6 +126,7 @@ export interface Playback {
     requiresHeaders?: boolean;
 }
 export interface ProviderClient {
+    readonly serverBrowsing?: true;
     readonly capabilities: {
         live: boolean;
         movies: boolean;
@@ -421,3 +423,4 @@ export * from './recent-channels';
 export * from './confirmed-live-channels';
 export * from './platform';
 export * from './backend-unavailable';
+export { loadHomeCatalogues } from './home-catalogue-requests';

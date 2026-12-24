@@ -1,4 +1,6 @@
-import { Source, ProviderClient } from '@iptvnator/tv/util';
+import { ServerCatalogueLibrary } from './server-catalogue-library';
+import { ServerCatalogProvider } from './server-catalog-provider';
+import { Source, ProviderClient, UserData } from '@iptvnator/tv/util';
 import { ProviderTransport } from './transport';
 import type { ProviderGateway } from './gateway';
 import { catalogFingerprint } from './catalog-cache';
@@ -67,6 +69,33 @@ export function createProvider(
     return new M3uProvider(source, transport, cache);
 }
 
+export function createBrowsingProvider(
+    source: Source,
+    transport: ProviderGateway,
+    data: Pick<UserData, 'library'>,
+    save: (s: Source) => Promise<void>
+): ProviderClient {
+    if (
+        source.searchBrowsing !== 'server' ||
+        source.provider !== 'xtream' ||
+        !source.libraryId
+    )
+        return createProvider(source, transport, save);
+    const cache = defaultCatalogCache();
+    cache?.resident.retain(new Map());
+    const settings = data.library;
+    return new ServerCatalogProvider(
+        source,
+        new XtreamProvider(source, transport, cache),
+        settings &&
+            new ServerCatalogueLibrary(
+                settings.url,
+                settings.token,
+                settings.instanceId
+            )
+    );
+}
+export { verifyCatalogueSource } from './server-catalog-provider';
 export { StalkerSession } from './stalker-session';
 export { stalkerEpisodes } from './stalker-series';
 export { probeDirect } from './direct-probe';
@@ -107,3 +136,5 @@ export * from './history-projection';
 
 export * from './tv-history-store';
 export * from './tv-history-writer';
+
+export { ServerCatalogueLibrary } from './server-catalogue-library';
