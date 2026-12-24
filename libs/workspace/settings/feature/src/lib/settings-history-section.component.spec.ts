@@ -36,13 +36,13 @@ async function fixture() {
     const enabled = signal(false);
     const runtime = {
         enabled,
-        setEnabled: jest.fn(async (value: boolean) => {
+        setEnabled: vi.fn(async (value: boolean) => {
             enabled.set(value);
         }),
-        previewImport: jest.fn(async () => preview),
-        importHistory: jest.fn(async (_preview: HistoryPreview) => undefined),
-        parked: jest.fn(async (_send: boolean) => undefined),
-        refresh: jest.fn(async (): Promise<void> => undefined),
+        previewImport: vi.fn(async () => preview),
+        importHistory: vi.fn(async (_preview: HistoryPreview) => undefined),
+        parked: vi.fn(async (_send: boolean) => undefined),
+        refresh: vi.fn(async (): Promise<void> => undefined),
     };
     TestBed.configureTestingModule({
         providers: [{ provide: HistorySyncRuntime, useValue: runtime }],

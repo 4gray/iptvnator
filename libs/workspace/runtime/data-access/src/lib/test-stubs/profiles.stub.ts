@@ -9,6 +9,7 @@ import {
     type ServerProfile,
     type ServerProfileList,
 } from '@iptvnator/shared/interfaces/profiles';
+import { mockFn } from './mock-fn';
 
 export const ADULT_ID = '11111111-1111-4111-8111-111111111111';
 export const KIDS_ID = '22222222-2222-4222-8222-222222222222';
@@ -56,13 +57,13 @@ export function fakeRuntime(
     >('ready');
     const activeId = signal(DEFAULT_PROFILE_ID);
     const client = {
-        list: jest.fn(),
-        setEnabled: jest.fn(),
-        reorder: jest.fn(),
-        create: jest.fn(),
-        update: jest.fn(),
-        remove: jest.fn(),
-        unlock: jest.fn(),
+        list: mockFn(),
+        setEnabled: mockFn(),
+        reorder: mockFn(),
+        create: mockFn(),
+        update: mockFn(),
+        remove: mockFn(),
+        unlock: mockFn(),
     };
     const runtime = {
         list,
@@ -71,7 +72,7 @@ export function fakeRuntime(
         capable: signal(true),
         held: signal(false),
         localPin: signal<'unknown' | 'set' | 'none' | 'unreadable'>('set'),
-        readLocalPin: jest.fn(async () => undefined),
+        readLocalPin: mockFn(async () => undefined),
         scope: signal<PersonalScope>('shared'),
         enabled: computed(() => list()?.enabled ?? false),
         active: computed(
@@ -79,17 +80,17 @@ export function fakeRuntime(
                 list()?.profiles.find((profile) => profile.id === activeId()) ??
                 null
         ),
-        refresh: jest.fn(async () => undefined),
-        idle: jest.fn(async () => undefined),
-        holdDefault: jest.fn(() => undefined),
-        useMover: jest.fn(),
-        recheck: jest.fn(async () => undefined),
-        select: jest.fn((id: string) => {
+        refresh: mockFn(async () => undefined),
+        idle: mockFn(async () => undefined),
+        holdDefault: mockFn(() => undefined),
+        useMover: mockFn(),
+        recheck: mockFn(async () => undefined),
+        select: mockFn((id: string) => {
             activeId.set(id);
             return true;
         }),
         /** Publishes at `moved`, or once `move` resolves when it never calls it. */
-        switchTo: jest.fn(
+        switchTo: mockFn(
             async (
                 id: string,
                 move: (scope: PersonalScope, moved: () => void) => Promise<void>
@@ -107,7 +108,7 @@ export function fakeRuntime(
                 return true;
             }
         ),
-        handleProfileError: jest.fn((_code: string, _id?: string) => undefined),
+        handleProfileError: mockFn((_code: string, _id?: string) => undefined),
         client: () => client,
     };
     return { runtime, client, list, state, activeId };

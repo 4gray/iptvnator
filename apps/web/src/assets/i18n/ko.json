@@ -1242,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "자막을 더 빨리 표시",
             "SUBTITLE_DELAY_INCREASE": "자막을 더 늦게 표시",
             "SUBTITLE_DELAY_RESET": "자막 지연 초기화",
+            "SUBTITLE_APPEARANCE": "자막 모양",
+            "SUBTITLE_POSITION": "자막 위치",
             "SUBTITLE_SIZE": "자막 크기",
             "SUBTITLE_COLOR": "자막 색상",
             "SUBTITLE_COLOR_DEFAULT": "기본값",

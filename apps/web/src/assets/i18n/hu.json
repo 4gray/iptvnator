@@ -1242,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "Feliratok megjelenítése korábban",
             "SUBTITLE_DELAY_INCREASE": "Feliratok megjelenítése később",
             "SUBTITLE_DELAY_RESET": "Feliratkésleltetés visszaállítása",
+            "SUBTITLE_APPEARANCE": "Felirat megjelenése",
+            "SUBTITLE_POSITION": "Felirat helyzete",
             "SUBTITLE_SIZE": "Felirat mérete",
             "SUBTITLE_COLOR": "Felirat színe",
             "SUBTITLE_COLOR_DEFAULT": "Alapértelmezett",

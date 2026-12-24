@@ -17,3 +17,17 @@ export interface VodMoreMenuSection {
     readonly labelKey?: string | null;
     readonly items: readonly VodMoreMenuItem[];
 }
+
+/** The row with this id, for pages that also show it outside the menu. */
+export function findVodMenuItem(
+    sections: readonly VodMoreMenuSection[],
+    id: string
+): VodMoreMenuItem | null {
+    for (const section of sections) {
+        const match = section.items.find((item) => item.id === id);
+        if (match) {
+            return match;
+        }
+    }
+    return null;
+}

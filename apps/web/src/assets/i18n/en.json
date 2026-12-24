@@ -1242,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "Show subtitles earlier",
             "SUBTITLE_DELAY_INCREASE": "Show subtitles later",
             "SUBTITLE_DELAY_RESET": "Reset subtitle delay",
+            "SUBTITLE_APPEARANCE": "Subtitle appearance",
+            "SUBTITLE_POSITION": "Subtitle position",
             "SUBTITLE_SIZE": "Subtitle size",
             "SUBTITLE_COLOR": "Subtitle color",
             "SUBTITLE_COLOR_DEFAULT": "Default",

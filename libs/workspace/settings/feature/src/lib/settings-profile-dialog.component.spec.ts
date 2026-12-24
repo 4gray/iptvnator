@@ -7,7 +7,7 @@ import {
 } from './settings-profile-dialog.component';
 
 function setup(submit: SettingsProfileDialogData['submit']) {
-    const close = jest.fn();
+    const close = vi.fn();
     const ref = { close, disableClose: false };
     TestBed.configureTestingModule({
         imports: [TranslateModule.forRoot(), SettingsProfileDialogComponent],
@@ -70,7 +70,7 @@ describe('SettingsProfileDialogComponent', () => {
     });
 
     it('refuses typed text at once and keeps it out of the preview', async () => {
-        const submit = jest.fn(async () => null);
+        const submit = vi.fn(async () => null);
         const { el, fixture } = setup(submit);
         fixture.componentInstance.emoji.set(':smile:');
         fixture.detectChanges();
@@ -112,7 +112,7 @@ describe('SettingsProfileDialogComponent', () => {
     });
 
     it('stays open with the draft and shows the error when the save fails', async () => {
-        const submit = jest.fn(async () => ({
+        const submit = vi.fn(async () => ({
             code: 'profile_name_taken' as const,
         }));
         const { fixture, close, el, ref } = setup(submit);
@@ -140,7 +140,7 @@ describe('SettingsProfileDialogComponent', () => {
     });
 
     it('does not send an invalid form', async () => {
-        const submit = jest.fn(async () => null);
+        const submit = vi.fn(async () => null);
         const { fixture } = setup(submit);
         fixture.componentInstance.name.set('  ');
         await fixture.componentInstance.save();
@@ -148,7 +148,7 @@ describe('SettingsProfileDialogComponent', () => {
     });
 
     it('marks the refused field and shows its message under it', async () => {
-        const { fixture, el } = setup(jest.fn(async () => null));
+        const { fixture, el } = setup(vi.fn(async () => null));
         fixture.componentInstance.name.set('  ');
         await fixture.componentInstance.save();
         fixture.detectChanges();

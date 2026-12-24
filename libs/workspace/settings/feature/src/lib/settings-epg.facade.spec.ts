@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { UntypedFormBuilder } from '@angular/forms';
@@ -49,7 +50,7 @@ describe('SettingsEpgFacade', () => {
 
     /** The confirm dialog is a mock, so tests trigger its callback directly */
     const confirmImmediately = () => {
-        (dialogService.openConfirmDialog as jest.Mock).mockImplementation(
+        (dialogService.openConfirmDialog as Mock).mockImplementation(
             ({ onConfirm }: { onConfirm: () => Promise<void> }) => {
                 void onConfirm();
             }
@@ -67,8 +68,8 @@ describe('SettingsEpgFacade', () => {
                 SettingsFormFacade,
                 SettingsSnackbarService,
                 { provide: EpgRuntimeBridgeService, useValue: epgBridge },
-                MockProvider(EpgService, { fetchEpg: jest.fn() }),
-                MockProvider(DialogService, { openConfirmDialog: jest.fn() }),
+                MockProvider(EpgService, { fetchEpg: vi.fn() }),
+                MockProvider(DialogService, { openConfirmDialog: vi.fn() }),
                 { provide: LazySnackBar, useClass: LazySnackBarStub },
                 { provide: SettingsService, useClass: MockSettingsService },
                 { provide: SettingsStore, useClass: MockSettingsStore },
@@ -82,7 +83,7 @@ describe('SettingsEpgFacade', () => {
         dialogService = TestBed.inject(DialogService);
         snackBar = TestBed.inject(LazySnackBar) as unknown as LazySnackBarStub;
         translate = TestBed.inject(TranslateService);
-        jest.spyOn(translate, 'instant').mockImplementation((key) => key);
+        vi.spyOn(translate, 'instant').mockImplementation((key) => key);
     });
 
     afterEach(() => {
@@ -133,9 +134,9 @@ describe('SettingsEpgFacade', () => {
         const clearPromise = new Promise<{ success: boolean }>((resolve) => {
             resolveClear = () => resolve({ success: true });
         });
-        (epgBridge.clearEpgData as jest.Mock).mockReturnValue(clearPromise);
+        (epgBridge.clearEpgData as Mock).mockReturnValue(clearPromise);
         confirmImmediately();
-        const refreshSpy = jest.spyOn(facade, 'refreshAll');
+        const refreshSpy = vi.spyOn(facade, 'refreshAll');
 
         facade.clear();
 
@@ -156,12 +157,12 @@ describe('SettingsEpgFacade', () => {
     });
 
     it('shows a failure snackbar and skips refresh when clearing EPG data rejects', async () => {
-        (epgBridge.clearEpgData as jest.Mock).mockRejectedValueOnce(
+        (epgBridge.clearEpgData as Mock).mockRejectedValueOnce(
             new Error('boom')
         );
         confirmImmediately();
-        const refreshSpy = jest.spyOn(facade, 'refreshAll');
-        jest.spyOn(console, 'error').mockImplementation();
+        const refreshSpy = vi.spyOn(facade, 'refreshAll');
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
         facade.clear();
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -197,7 +198,7 @@ describe('SettingsEpgFacade', () => {
                 'https://epg.example.org/guide.xml',
                 'https://epg.example.org/old.xml',
             ]);
-            (epgBridge.pickEpgFile as jest.Mock).mockResolvedValue(
+            (epgBridge.pickEpgFile as Mock).mockResolvedValue(
                 '/home/user/epg/guide.xml.gz'
             );
 
@@ -215,7 +216,7 @@ describe('SettingsEpgFacade', () => {
 
         it('leaves the row untouched when the picker is cancelled', async () => {
             formFacade.setEpgUrls(['https://epg.example.org/guide.xml']);
-            (epgBridge.pickEpgFile as jest.Mock).mockResolvedValue(null);
+            (epgBridge.pickEpgFile as Mock).mockResolvedValue(null);
 
             await facade.browse(0);
 

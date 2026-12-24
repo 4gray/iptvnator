@@ -40,6 +40,18 @@
                         "
                     />
                 }
+                @if (contentInfo() && playback()?.isLive !== true) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        data-test-id="player-start-over"
+                        [attr.aria-label]="'XTREAM.RESTART' | translate"
+                        [matTooltip]="'XTREAM.RESTART' | translate"
+                        (click)="onStartOver()"
+                    >
+                        <mat-icon>replay</mat-icon>
+                    </button>
+                }
                 <button
                     mat-icon-button
                     type="button"

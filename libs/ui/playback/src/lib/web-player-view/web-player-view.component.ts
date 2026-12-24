@@ -300,15 +300,13 @@ export class WebPlayerViewComponent implements OnDestroy {
     );
     readonly playbackSourceRevisionToken = this.applicationState.sourceRevision;
     readonly playbackApplicationToken = this.applicationState.token;
-    private readonly historyTarget = () => ({
-        sessionKey: this.playbackSessionKey(),
-        streamUrls: [this.streamUrl(), this.playback()?.streamUrl],
-    });
-
     /** Commits deferred "recently viewed" writes once this stream plays. */
     private readonly historyConfirmation = new PlaybackHistoryConfirmation({
         gate: this.historyGate,
-        target: this.historyTarget,
+        target: () => ({
+            sessionKey: this.playbackSessionKey(),
+            streamUrls: [this.streamUrl(), this.playback()?.streamUrl],
+        }),
         sourceRevision: () => this.playbackSourceRevisionToken(),
     });
     readonly playbackExternallyTransferable = computed(() =>
@@ -325,7 +323,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         selectedPlayer: this.selectedPlayer,
         reloadToken: this.reloadToken,
         playbackApplicationToken: this.playbackApplicationToken,
-        embeddedSession: () => this.embeddedMpvPlayer()?.session(),
+        embeddedPlayer: this.embeddedMpvPlayer,
         resolvedPlayback: this.resolvedPlayback,
         resolvedIsLive: this.resolvedIsLive,
         playbackExternallyTransferable: this.playbackExternallyTransferable,
@@ -434,6 +432,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly requestRecommendedPlayer =
         this.recoveryActions.requestRecommendedPlayer;
     readonly retryPlayback = this.recoveryActions.retryPlayback;
+
+    readonly startOver = this.recoveryActions.startOver;
 
     readonly retryFailedPlayback = () =>
         this.recovery.retryFailedPlayback(this.embeddedMpvPlayer(), () =>

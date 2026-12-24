@@ -23,7 +23,7 @@ describe('SettingsParentalLockSectionComponent', () => {
         fixture.componentRef.setInput('relockMinutes', 15);
         fixture.componentRef.setInput('relockOptions', [0, 15]);
         fixture.detectChanges();
-        const requested = jest.fn();
+        const requested = vi.fn();
         fixture.componentInstance.toggleEnabled.subscribe(requested);
         const toggle = fixture.debugElement.query(By.directive(MatSlideToggle))
             .componentInstance as MatSlideToggle;

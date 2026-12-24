@@ -2,6 +2,7 @@ import { Signal, computed } from '@angular/core';
 import { EmbeddedMpvAudioTrack } from '@iptvnator/shared/interfaces';
 import type { VideoFitMode } from '../player-controls/video-fit';
 import type { EmbeddedMpvOverflowAction } from './embedded-mpv-dock-layout';
+import type { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-actions';
 import { ASPECT_PRESETS, SPEED_PRESETS } from './embedded-mpv-format.utils';
 import type { EmbeddedMpvMenuState } from './embedded-mpv-ui-state';
 
@@ -14,16 +15,21 @@ const VIDEO_FIT_MODES: readonly VideoFitMode[] = [
     'stretch',
 ];
 
-interface EmbeddedMpvDockChip {
+export interface EmbeddedMpvDockChip {
     readonly id: string;
     readonly label: string;
     readonly selected: boolean;
-    /** Leading icon; set on action chips (the More ribbon). */
+    /** Leading icon; set on action chips. */
     readonly icon?: string;
+    /** Runs an action (menuitem) inside a panel of radio chips. */
+    readonly action?: boolean;
+    /** Tooltip and accessible name when the label is empty or partial. */
+    readonly description?: string;
 }
 
 export interface EmbeddedMpvDockPanelView {
-    readonly kind: EmbeddedMpvDockPanelKind;
+    /** `subtitle-style` replaces the subtitle panel while it is open. */
+    readonly kind: EmbeddedMpvDockPanelKind | 'subtitle-style';
     readonly title: string;
     readonly chips: readonly EmbeddedMpvDockChip[];
     /** Chips run actions (menuitem) instead of picking a value (radio). */
@@ -57,6 +63,7 @@ export interface EmbeddedMpvDockPanelDeps {
     readonly audioTracks: Signal<EmbeddedMpvAudioTrack[]>;
     readonly subtitleTracks: Signal<EmbeddedMpvAudioTrack[]>;
     readonly selectedSubtitleTrackId: Signal<number | null>;
+    readonly subtitleActions: EmbeddedMpvDockSubtitleActions;
     readonly playbackSpeed: Signal<number>;
     readonly aspectOverride: Signal<string>;
     readonly videoFitMode: Signal<VideoFitMode>;
@@ -105,6 +112,7 @@ export class EmbeddedMpvDockPanelState {
         // has fallen to document.body, so re-toggling a panel with focus still
         // on its button never steals focus.
         this.openerKind = kind;
+        this.deps.subtitleActions.styleOpen.set(false);
         this.deps.menus.toggle(kind);
         this.deps.revealControls();
     }
@@ -119,6 +127,7 @@ export class EmbeddedMpvDockPanelState {
         if (panelOpen) {
             return;
         }
+        this.deps.subtitleActions.styleOpen.set(false);
         const kind = this.openerKind;
         this.openerKind = null;
         if (!kind) {
@@ -137,9 +146,12 @@ export class EmbeddedMpvDockPanelState {
                 this.deps.selectAudioTrack(Number(chipId));
                 return;
             case 'subtitle':
-                this.deps.selectSubtitleTrack(
-                    chipId === SUBTITLES_OFF_CHIP_ID ? -1 : Number(chipId)
-                );
+            case 'subtitle-style':
+                if (!this.deps.subtitleActions.run(chipId)) {
+                    this.deps.selectSubtitleTrack(
+                        chipId === SUBTITLES_OFF_CHIP_ID ? -1 : Number(chipId)
+                    );
+                }
                 return;
             case 'speed':
                 this.deps.selectSpeed(Number(chipId));
@@ -172,6 +184,16 @@ export class EmbeddedMpvDockPanelState {
         this.openerKind = 'more';
         this.deps.menus.open(action);
         this.deps.revealControls();
+    }
+
+    /** Back leads from the appearance panel to the tracks, then to the dock. */
+    back(): void {
+        const { styleOpen } = this.deps.subtitleActions;
+        if (styleOpen()) {
+            styleOpen.set(false);
+            return;
+        }
+        this.close();
     }
 
     close(): void {
@@ -215,6 +237,9 @@ export class EmbeddedMpvDockPanelState {
                 })),
             };
         }
+        if (menus.subtitleOpen() && this.deps.subtitleActions.styleOpen()) {
+            return this.deps.subtitleActions.stylePanel();
+        }
         if (menus.subtitleOpen()) {
             return {
                 kind: 'subtitle',
@@ -229,11 +254,14 @@ export class EmbeddedMpvDockPanelState {
                         ),
                         selected: this.deps.selectedSubtitleTrackId() === null,
                     },
+                    // Ahead of the tracks: a movie can carry dozens of them.
+                    ...this.deps.subtitleActions.styleChips(),
                     ...this.deps.subtitleTracks().map((track, index) => ({
                         id: String(track.id),
                         label: this.deps.subtitleTrackLabel(track, index),
                         selected: track.selected === true,
                     })),
+                    ...this.deps.subtitleActions.trailingChips(),
                 ],
             };
         }

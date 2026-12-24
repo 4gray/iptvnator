@@ -20,12 +20,12 @@ describe('SettingsLabsFacade', () => {
         const store = {
             resolvedLabs: computed(() => normalizeLabsSettings(labs())),
             storageFailure: failure,
-            loadSettings: jest.fn(async () => {
+            loadSettings: vi.fn(async () => {
                 labs.set(saved);
                 failure.set(null);
             }),
-            updateSettings: jest
-                .fn<Promise<void>, [{ labs: LabsSettings }]>()
+            updateSettings: vi
+                .fn<(patch: { labs: LabsSettings }) => Promise<void>>()
                 .mockResolvedValue(undefined),
         };
         TestBed.configureTestingModule({
@@ -34,7 +34,7 @@ describe('SettingsLabsFacade', () => {
                 { provide: SettingsStore, useValue: store },
                 {
                     provide: NotificationService,
-                    useValue: { error: jest.fn() },
+                    useValue: { error: vi.fn() },
                 },
             ],
         });

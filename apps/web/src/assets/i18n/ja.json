@@ -1242,6 +1242,8 @@
             "SUBTITLE_DELAY_DECREASE": "字幕を早く表示",
             "SUBTITLE_DELAY_INCREASE": "字幕を遅く表示",
             "SUBTITLE_DELAY_RESET": "字幕の遅延をリセット",
+            "SUBTITLE_APPEARANCE": "字幕の外観",
+            "SUBTITLE_POSITION": "字幕の位置",
             "SUBTITLE_SIZE": "字幕サイズ",
             "SUBTITLE_COLOR": "字幕の色",
             "SUBTITLE_COLOR_DEFAULT": "デフォルト",

@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import type { Mock } from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
@@ -44,10 +45,10 @@ describe('SettingsComponent storage failures', () => {
     let epgBridge: Partial<EpgRuntimeBridgeService>;
     const originalElectron = window.electron;
 
-    beforeEach(waitForAsync(() => {
+    beforeEach(async () => {
         epgBridge = createEpgBridgeStub();
-        configureSettingsComponentTestBed(epgBridge);
-    }));
+        await configureSettingsComponentTestBed(epgBridge);
+    });
 
     beforeEach(() => {
         window.electron = createElectronStub();
@@ -103,8 +104,8 @@ describe('SettingsComponent storage failures', () => {
     });
 
     it('marks the form pristine only after the settings write succeeded', async () => {
-        const save = jest.spyOn(component.form, 'save');
-        jest.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation();
+        const save = vi.spyOn(component.form, 'save');
+        vi.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation(() => undefined);
         component.settingsForm.markAsDirty();
 
         component.onSubmit();
@@ -117,7 +118,7 @@ describe('SettingsComponent storage failures', () => {
     it('warns and keeps edits available when the desktop runtime rejects settings', async () => {
         const update = Promise.reject(new Error('Port 8765 is already in use'));
         void update.catch(() => undefined);
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValue(update);
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValue(update);
         component.settingsForm.markAsDirty();
 
         component.onSubmit();
@@ -143,11 +144,11 @@ describe('SettingsComponent storage failures', () => {
     });
 
     it('keeps the user in settings when saved preferences cannot be applied to the desktop runtime', async () => {
-        jest.spyOn(window.electron, 'updateSettings').mockRejectedValue(
+        vi.spyOn(window.electron, 'updateSettings').mockRejectedValue(
             new Error('Port 8765 is already in use')
         );
         component.settingsForm.markAsDirty();
-        (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({
+        (TestBed.inject(MatDialog).open as Mock).mockReturnValue({
             afterClosed: () => of('save'),
         });
 
@@ -167,8 +168,8 @@ describe('SettingsComponent storage failures', () => {
         const update = new Promise<void>((resolve) => {
             acceptUpdate = resolve;
         });
-        jest.spyOn(window.electron, 'updateSettings').mockReturnValue(update);
-        const onSaved = jest.fn();
+        vi.spyOn(window.electron, 'updateSettings').mockReturnValue(update);
+        const onSaved = vi.fn();
 
         const saving = component.form.save(onSaved);
         await Promise.resolve();
@@ -186,12 +187,12 @@ describe('SettingsComponent storage failures', () => {
         const pending = new Promise<void>((resolve) => {
             finishUpdate = resolve;
         });
-        const updateSettings = jest
+        const updateSettings = vi
             .spyOn(window.electron, 'updateSettings')
             .mockReturnValueOnce(pending);
         component.settingsForm.patchValue({ remoteControlPort: 9988 });
         component.settingsForm.markAsDirty();
-        (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({
+        (TestBed.inject(MatDialog).open as Mock).mockReturnValue({
             afterClosed: () => of('save'),
         });
 
@@ -210,8 +211,8 @@ describe('SettingsComponent storage failures', () => {
 
     it('retries failed source cleanup on an explicit EPG save and clears dirty state only on success', async () => {
         await fixture.whenStable();
-        const save = jest.spyOn(component.form, 'save');
-        jest.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation();
+        const save = vi.spyOn(component.form, 'save');
+        vi.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation(() => undefined);
         component.form.setEpgUrls(['removed-source']);
         component.form.removeEpgSource(0);
         component.settingsForm.patchValue({
@@ -262,7 +263,7 @@ describe('SettingsComponent storage failures', () => {
             new Error('storage unavailable')
         );
         component.settingsForm.markAsDirty();
-        (TestBed.inject(MatDialog).open as jest.Mock).mockReturnValue({
+        (TestBed.inject(MatDialog).open as Mock).mockReturnValue({
             afterClosed: () => of('save'),
         });
 
