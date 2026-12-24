@@ -201,6 +201,12 @@ describe('runDueStalkerCatalogChecks', () => {
         );
 
         expect(sync.open).toHaveBeenCalledTimes(2);
+        // An interrupted check may resume, an interrupted first copy not.
+        expect(sync.open.mock.calls[0][1]()).toBe(true);
+        snapshots['due'] = [
+            state('vod'),
+            state('series', { completedAt: null }),
+        ];
         expect(sync.open.mock.calls[0][1]()).toBe(false);
         expect(checks.expectScheduled).toHaveBeenCalledWith('due');
         expect(sync.start).toHaveBeenCalledTimes(1);

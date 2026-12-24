@@ -5,3 +5,4 @@ export {
     StalkerCatalogChecksService,
     StalkerCatalogSyncService,
 } from '@iptvnator/portal/stalker/data-access';
+export { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';

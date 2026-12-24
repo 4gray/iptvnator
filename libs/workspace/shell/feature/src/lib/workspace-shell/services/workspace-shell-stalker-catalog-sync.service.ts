@@ -39,6 +39,8 @@ import {
 } from './helpers/workspace-shell-stalker-catalog-sync';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
+/** The key `StalkerCatalogFacadeService` keeps the catalog order under. */
+const STALKER_SORT_STORAGE_KEY = 'stalker-category-sort-mode';
 const FIRST_CHECK_DELAY_MS = 60_000;
 const CHECK_EVERY_MS = 30 * 60_000;
 
@@ -57,6 +59,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
     private readonly router = inject(Router);
     private readonly sync = signal<StalkerCatalogSyncService | null>(null);
     private readonly checks = signal<StalkerCatalogChecksService | null>(null);
+    private newestFirst: (() => void) | null = null;
     /** Copies that ended while their source was not on screen, unseen yet. */
     private readonly ended = signal<
         Readonly<Record<string, BackgroundSyncEnding>>
@@ -305,6 +308,10 @@ export class WorkspaceShellStalkerCatalogSyncService {
         } else if (action === 'show-new') {
             const record = routedId && this.checks()?.record(routedId);
             if (record) {
+                // New titles lead only a list that is sorted by date: the
+                // catalog page restores this saved order when it opens.
+                localStorage.setItem(STALKER_SORT_STORAGE_KEY, 'date-desc');
+                this.newestFirst?.();
                 void this.router.navigate([
                     '/workspace',
                     'stalker',
@@ -342,6 +349,8 @@ export class WorkspaceShellStalkerCatalogSyncService {
             this.checks.set(
                 this.injector.get(loaded.StalkerCatalogChecksService)
             );
+            const store = this.injector.get(loaded.StalkerStore);
+            this.newestFirst = () => store.setContentSortMode('date-desc');
             this.sync.set(sync);
         }
         return sync;

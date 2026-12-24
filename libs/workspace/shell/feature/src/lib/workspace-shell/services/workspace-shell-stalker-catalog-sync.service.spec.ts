@@ -8,6 +8,7 @@ import {
     type StalkerCatalogCheckRecord,
     type StalkerCatalogSyncSnapshot,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { SettingsStore } from '@iptvnator/services';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
@@ -15,11 +16,15 @@ import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalk
 const runDue = jest.fn<Promise<void>, unknown[]>(async () => undefined);
 jest.mock('./portal-stores/stalker-catalog-sync-loader', () => ({
     ...jest.requireMock('@iptvnator/portal/stalker/data-access'),
+    ...jest.requireMock('@iptvnator/portal/stalker/data-access/store'),
     runDueStalkerCatalogChecks: (...args: unknown[]) => runDue(...args),
 }));
 jest.mock('@iptvnator/portal/stalker/data-access', () => ({
     StalkerCatalogSyncService: class {},
     StalkerCatalogChecksService: class {},
+}));
+jest.mock('@iptvnator/portal/stalker/data-access/store', () => ({
+    StalkerStore: class {},
 }));
 
 const settle = async () => {
@@ -62,6 +67,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         setInterval: jest.fn(),
         markSeen: jest.fn(),
     };
+    const setContentSortMode = jest.fn();
     let service: WorkspaceShellStalkerCatalogSyncService;
 
     function create(): void {
@@ -72,6 +78,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 { provide: SettingsStore, useValue: { stalkerCatalogLab } },
                 { provide: StalkerCatalogSyncService, useValue: sync },
                 { provide: StalkerCatalogChecksService, useValue: checks },
+                { provide: StalkerStore, useValue: { setContentSortMode } },
                 {
                     provide: WorkspaceShellRouteStateService,
                     useValue: {
@@ -506,7 +513,13 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
             service.runAction('seen');
             expect(checks.markSeen).toHaveBeenCalledWith('portal-1');
 
+            localStorage.setItem('stalker-category-sort-mode', 'name-asc');
             service.runAction('show-new');
+            // The new titles lead only a list sorted by date.
+            expect(setContentSortMode).toHaveBeenCalledWith('date-desc');
+            expect(localStorage.getItem('stalker-category-sort-mode')).toBe(
+                'date-desc'
+            );
             expect(router.navigate).toHaveBeenCalledWith([
                 '/workspace',
                 'stalker',

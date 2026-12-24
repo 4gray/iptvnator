@@ -21,9 +21,14 @@ export async function runDueStalkerCatalogChecks(
         if (!(record.intervalDays > 0)) {
             continue;
         }
-        // Reads the stored state only: an interrupted copy is not resumed
-        // behind the user's back, its own source page does that.
-        await sync.open(playlist, () => false);
+        // Reads the stored state. A check that the app's exit interrupted
+        // is continued; a first copy that was interrupted is not, its own
+        // source page does that when the user returns to it.
+        const finishedOnce = () =>
+            (sync.snapshot(playlist._id)?.types ?? []).every(
+                (state) => !!state.completedAt
+            );
+        await sync.open(playlist, finishedOnce);
         const types = sync.snapshot(playlist._id)?.types ?? [];
         if (isStalkerCatalogCheckDue(record, types, now)) {
             checks.expectScheduled(playlist._id);
