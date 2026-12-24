@@ -55,9 +55,8 @@
 
 .profile-dialog__emoji-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--app-space-0-5);
-    margin-bottom: var(--app-space-3);
 }
 
 .profile-dialog__emoji {
@@ -95,6 +94,16 @@
     font-weight: 700;
 }
 
+[hidden] {
+    display: none;
+}
+
+// A smaller state layer keeps the box near the form's text edge instead of
+// 11px inside it; the label stays part of the click target.
+.profile-dialog__kids mat-checkbox {
+    --mat-checkbox-state-layer-size: var(--app-space-6);
+}
+
 .profile-dialog__kids p,
 .profile-dialog__note {
     margin: var(--app-space-1) 0 0;
@@ -116,6 +125,10 @@
 
 // Phone breakpoint: the colour swatches get a 44px target.
 @include bp.width-below(phone) {
+    .profile-dialog__emoji-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
     .profile-dialog__swatch {
         position: relative;
 

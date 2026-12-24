@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
     MAT_DIALOG_DATA,
@@ -81,6 +82,9 @@ export interface SettingsProfileFormResult {
 type FieldError = 'name' | 'emoji' | 'pin';
 
 /** The add and edit form of one profile. Talks to no server: the caller saves. */
+/** With the letter cell: one row of twelve on desktop, two of six on a phone. */
+const EMOJI_FIRST_ROW = 11;
+
 @Component({
     selector: 'app-settings-profile-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,6 +98,7 @@ type FieldError = 'name' | 'emoji' | 'pin';
         FormsModule,
         ImeInputDirective,
         MatButtonModule,
+        MatIconModule,
         MatCheckboxModule,
         MatDialogModule,
         ProfileAvatarComponent,
@@ -124,8 +129,22 @@ export class SettingsProfileDialogComponent {
     readonly colour = signal(
         this.existing?.colour ?? this.data.suggestedColour
     );
-    readonly emojiChoices = PROFILE_EMOJI_CHOICES;
     readonly emoji = signal(this.existing?.emoji ?? '');
+    /**
+     * One row of emoji until "More" is pressed; open from the start when the
+     * profile's emoji is not on that row, so the selection is never hidden.
+     */
+    readonly emojiExpanded = signal(
+        !!this.emoji() &&
+            !PROFILE_EMOJI_CHOICES.slice(0, EMOJI_FIRST_ROW).includes(
+                this.emoji()
+            )
+    );
+    readonly shownEmoji = computed(() =>
+        this.emojiExpanded()
+            ? PROFILE_EMOJI_CHOICES
+            : PROFILE_EMOJI_CHOICES.slice(0, EMOJI_FIRST_ROW)
+    );
     readonly kids = signal(this.existing?.kids ?? false);
     readonly pin = signal('');
     readonly removePin = signal(false);
