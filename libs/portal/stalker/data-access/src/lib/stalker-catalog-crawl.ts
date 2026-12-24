@@ -73,8 +73,10 @@ export interface StalkerCatalogCrawlOptions<Row> {
     /** While true the crawl idles, e.g. during playback. */
     isPaused?: () => boolean;
     maxItems?: number;
-    /** Longest pause between pages, and the one used after a retry. */
+    /** The pause after a retry, and of the fixed pace (kill switch). */
     delayMs?: number;
+    /** Longest pause while pages arrive without trouble. */
+    paceMaxMs?: number;
     /** Shortest pause, however quickly the portal answers. */
     minDelayMs?: number;
     jitterMs?: number;
@@ -88,6 +90,11 @@ export interface StalkerCatalogCrawlOptions<Row> {
 
 const STALKER_CATALOG_CRAWL_DELAY_MS = 900;
 const STALKER_CATALOG_CRAWL_MIN_DELAY_MS = 200;
+/**
+ * A slow answer is already a pause the portal took for itself; one request
+ * at a time is what keeps the load low, not a long wait on top of it.
+ */
+const STALKER_CATALOG_CRAWL_PACE_MAX_MS = 300;
 const STALKER_CATALOG_CRAWL_JITTER_MS = 400;
 /** Pages read at the longest pause after one needed its retry. */
 const CAUTIOUS_PAGES_AFTER_RETRY = 10;
@@ -269,9 +276,16 @@ class StalkerCatalogCrawl<Row> {
         );
         const isCautious = this.cautiousPages > 0;
         this.cautiousPages = Math.max(0, this.cautiousPages - 1);
+        const paceMax = Math.max(
+            floor,
+            Math.min(
+                this.options.paceMaxMs ?? STALKER_CATALOG_CRAWL_PACE_MAX_MS,
+                ceiling
+            )
+        );
         const delay = isCautious
             ? ceiling
-            : Math.min(ceiling, Math.max(floor, this.latencyMs));
+            : Math.min(paceMax, Math.max(floor, this.latencyMs));
         // The jitter shrinks with the pause, or it would undo a short one.
         const jitter = Math.min(
             this.options.jitterMs ?? STALKER_CATALOG_CRAWL_JITTER_MS,

@@ -1720,10 +1720,11 @@ library features over a whole catalog instead of one server page.
   stops at once on an authorization failure or HTTP 429. Parallel paging is a
   known way to get a MAC rate-limited or banned, so do not raise the
   concurrency. The pause follows the portal: it lasts as long as the last
-  page took to arrive, between 200 ms and 900 ms, so a quick portal is read
-  two to three times faster than at a fixed pause and a portal that slows
-  down is given the time it asks for. After a page that needed its retry the
-  next ten pages are read at the longest pause. `StalkerCatalogSyncService` runs it for one source at a time
+  page took to arrive, between 200 ms and 300 ms. A portal that answers in a
+  second has paused itself already, and one request at a time is what keeps
+  the load low; measured on such a portal, a 900 ms limit made a page take
+  2.1 s. After a page that needed its retry the next ten pages are read at
+  the 900 ms pause. `StalkerCatalogSyncService` runs it for one source at a time
   (movies, then series) through `executeStalkerRequest`, and resumes a crawl
   the app's exit interrupted when the source is opened again. A refused,
   failed or stopped crawl parks every content type and waits for the user to
