@@ -113,6 +113,24 @@ describe('ControlsTrackLanguage', () => {
         expect(remembered).toEqual([]);
     });
 
+    it('keeps a loaded subtitle file selected when it joins the list', () => {
+        preference = { audio: '', subtitle: 'ru', remember: true };
+        load(episode());
+        setSubtitleTrack.mockClear();
+
+        tracker.subtitleFileOpened();
+        load({
+            subtitleTracks: [
+                track(1, 'eng'),
+                track(2, 'rus'),
+                track(3, undefined, true),
+            ],
+        });
+
+        expect(setSubtitleTrack).not.toHaveBeenCalled();
+        expect(remembered).toEqual([]);
+    });
+
     it('keeps subtitles of a live stream out of it', () => {
         preference = { audio: 'de', subtitle: 'ru', remember: true };
 

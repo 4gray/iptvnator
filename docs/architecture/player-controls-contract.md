@@ -826,7 +826,9 @@ them to one code).
   default) the picked track's language is saved, and turning subtitles off
   clears the subtitle language. A track without a language changes nothing.
   After a pick the list is the viewer's and is not overridden again until
-  another list arrives.
+  another list arrives. Opening the subtitle file picker counts as a pick
+  too (nothing is remembered), so the loaded file stays selected when it
+  joins the list.
 - **Live streams.** Audio follows the preference; subtitles are neither
   applied nor remembered, because hosts keep their own per-session choice
   for live subtitles.

@@ -37,6 +37,7 @@ export class ControlsMenuSelection {
 
     /** Opens the engine's subtitle file picker. */
     externalSubtitle(): void {
+        this.deps.trackLanguage?.subtitleFileOpened();
         this.apply((c) => c.addExternalSubtitleFile());
     }
 

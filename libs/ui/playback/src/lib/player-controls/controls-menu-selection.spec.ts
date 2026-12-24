@@ -58,6 +58,7 @@ describe('ControlsMenuSelection', () => {
         const trackLanguage = {
             audioPicked: vi.fn(),
             subtitlePicked: vi.fn(),
+            subtitleFileOpened: vi.fn(),
         };
         selection = new ControlsMenuSelection({
             commands: () => commands,
@@ -67,7 +68,9 @@ describe('ControlsMenuSelection', () => {
 
         selection.audioTrack(2);
         selection.subtitleTrack(-1);
+        selection.externalSubtitle();
 
+        expect(trackLanguage.subtitleFileOpened).toHaveBeenCalledTimes(1);
         expect(trackLanguage.audioPicked).toHaveBeenCalledWith(2);
         expect(trackLanguage.subtitlePicked).toHaveBeenCalledWith(-1);
     });

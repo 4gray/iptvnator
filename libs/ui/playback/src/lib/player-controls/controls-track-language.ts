@@ -99,6 +99,15 @@ export class ControlsTrackLanguage {
         }
     }
 
+    /**
+     * The viewer is loading a subtitle file. It joins the list as a new
+     * track, and that change must not switch back to an embedded track in
+     * the preferred language.
+     */
+    subtitleFileOpened(): void {
+        this.picked.subtitle = true;
+    }
+
     private apply(
         kind: TrackKind,
         tracks: readonly PlayerTrack[],
