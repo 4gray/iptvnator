@@ -367,6 +367,22 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(widEofBranch).toContain('SessionStatus::Ended');
     });
 
+    it('reads mpv string properties through the char** the API hands out', () => {
+        expect(nativeSource).not.toMatch(
+            /static_cast<char\*>\(property->data\)/
+        );
+    });
+
+    it('sets the P3 target primaries before the user session options', () => {
+        const targetPrim = nativeSource.indexOf(
+            'mpv_set_option_string(session->handle, "target-prim", "display-p3")'
+        );
+        expect(targetPrim).toBeGreaterThan(-1);
+        expect(targetPrim).toBeLessThan(
+            nativeSource.indexOf('readEmbeddedMpvExtraOptions(info, 4)')
+        );
+    });
+
     it('keeps Windows/Linux non-load async MPV command failures non-fatal', () => {
         expect(widCommonSource).toContain('pendingPlaybackLoadRequestId');
         expect(widCommonSource).toContain('reconcilePlaybackLoadReply');
@@ -1254,22 +1270,6 @@ describe('Embedded MPV native build configuration', () => {
         ]);
         expect(JSON.stringify(runtimeLinkerFlags)).not.toContain(
             'LINUX_NATIVE_LIBRARY_DIR'
-        );
-    });
-
-    it('reads mpv string properties through the char** the API hands out', () => {
-        expect(nativeSource).not.toMatch(
-            /static_cast<char\*>\(property->data\)/
-        );
-    });
-
-    it('sets the P3 target primaries before the user session options', () => {
-        const targetPrim = nativeSource.indexOf(
-            'mpv_set_option_string(session->handle, "target-prim", "display-p3")'
-        );
-        expect(targetPrim).toBeGreaterThan(-1);
-        expect(targetPrim).toBeLessThan(
-            nativeSource.indexOf('readEmbeddedMpvExtraOptions(info, 4)')
         );
     });
 });
