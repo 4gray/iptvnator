@@ -4,6 +4,16 @@ import {
     XtreamContentType,
 } from './xtream-content-selection';
 
+/**
+ * `app_state` key of the fingerprint of the provider answer a saved catalog
+ * was written from. The database worker clears it whenever it writes content
+ * of that type, so a present value always describes the saved rows.
+ */
+export const xtreamCatalogFingerprintKey = (
+    playlistId: string,
+    type: XtreamContentType
+) => `xtream-catalog-fingerprint:${playlistId}:${type}`;
+
 export const XTREAM_HISTORY_RECOVERY_PREFIX = 'xtream-history-recovery:';
 export const xtreamHistoryRecoveryKey = (playlistId: string) =>
     XTREAM_HISTORY_RECOVERY_PREFIX + playlistId;
