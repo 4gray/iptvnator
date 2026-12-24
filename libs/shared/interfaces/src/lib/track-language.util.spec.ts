@@ -13,8 +13,14 @@ describe('normalizeTrackLanguage', () => {
         expect(normalizeTrackLanguage('zh_Hant')).toBe('zh');
     });
 
-    it('keeps an unmapped code and rejects non-languages', () => {
-        expect(normalizeTrackLanguage('kat')).toBe('kat');
+    it('folds codes outside the table through the runtime', () => {
+        expect(normalizeTrackLanguage('kat')).toBe('ka');
+        expect(normalizeTrackLanguage('geo')).toBe('ka');
+        expect(normalizeTrackLanguage('ka')).toBe('ka');
+    });
+
+    it('keeps a code with no two-letter form and rejects non-languages', () => {
+        expect(normalizeTrackLanguage('fil')).toBe('fil');
         expect(normalizeTrackLanguage('und')).toBeNull();
         expect(normalizeTrackLanguage('Commentary')).toBeNull();
         expect(normalizeTrackLanguage('')).toBeNull();

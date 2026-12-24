@@ -165,7 +165,16 @@ export function injectControlsTrackLanguage(
             subtitle: settings.playerSubtitleLanguage?.() ?? '',
             remember: settings.playerRememberTrackLanguage?.() !== false,
         }),
-        remember: (memory) => void settings.updateSettings(memory),
+        remember: (memory) => {
+            // A save writes the whole settings object. Until the saved one
+            // has been read (or after a failed read) that object holds
+            // defaults, and writing it would replace the viewer's settings.
+            if (!settings.initialReadComplete() || settings.storageFailure()) {
+                return;
+            }
+            // The store logs a failed save and flags it for Settings.
+            void settings.updateSettings(memory).catch(() => undefined);
+        },
     });
     const lists = computed(() => {
         const current = state();

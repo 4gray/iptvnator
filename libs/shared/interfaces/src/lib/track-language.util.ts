@@ -67,8 +67,9 @@ const NO_LANGUAGE = new Set(['und', 'mul', 'zxx', 'mis', 'unknown']);
 
 /**
  * The comparable code of a track language, or null when the track names
- * none. An unmapped three-letter code is kept as it is, so two tracks in a
- * language outside the table still match each other.
+ * none. A code outside the table is canonicalised by the runtime; one with
+ * no two-letter form is kept as it is, so two tracks in that language still
+ * match each other.
  */
 export function normalizeTrackLanguage(
     raw: string | null | undefined
@@ -77,7 +78,29 @@ export function normalizeTrackLanguage(
     if (!/^[a-z]{2,3}$/.test(primary) || NO_LANGUAGE.has(primary)) {
         return null;
     }
-    return ISO_639_2_TO_1[primary] ?? primary;
+    return ISO_639_2_TO_1[primary] ?? canonicalLanguage(primary);
+}
+
+/**
+ * `Intl.Locale` is newer than the lib this workspace compiles against, so
+ * it is reached through a narrow shim.
+ */
+const LocaleCtor = (
+    Intl as unknown as {
+        Locale?: new (tag: string) => { language?: string };
+    }
+).Locale;
+
+/**
+ * The canonical form of a code outside the table: `Intl.Locale` folds every
+ * ISO 639-2 code that has a two-letter form (`kat` and `geo` to `ka`).
+ */
+function canonicalLanguage(code: string): string {
+    try {
+        return (LocaleCtor && new LocaleCtor(code).language) || code;
+    } catch {
+        return code;
+    }
 }
 
 export interface LanguageTrack {

@@ -33,7 +33,11 @@ import {
 } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { SettingsPlayerOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
-import { trackLanguageOptions } from './settings-track-languages';
+import {
+    type TrackLanguageOption,
+    trackLanguageOptions,
+    unlistedTrackLanguageOption,
+} from './settings-track-languages';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { map, merge } from 'rxjs';
 import {
@@ -92,14 +96,23 @@ export class SettingsPlaybackSectionComponent {
         { initialValue: this.translate.currentLang || 'en' }
     );
     /** Options of the audio and subtitle language selects. */
-    readonly trackLanguages = computed(() => {
-        const { playerAudioLanguage, playerSubtitleLanguage } =
-            this.form().value;
-        return trackLanguageOptions(this.uiLanguage(), [
-            playerAudioLanguage,
-            playerSubtitleLanguage,
-        ]);
-    });
+    readonly trackLanguages = computed(() =>
+        trackLanguageOptions(this.uiLanguage())
+    );
+
+    /**
+     * A saved language outside the offered list (one the player remembered
+     * from a stream), so its select can still show it. Read on every render:
+     * the form can receive its saved values after the section first draws.
+     */
+    unlistedTrackLanguage(
+        control: 'playerAudioLanguage' | 'playerSubtitleLanguage'
+    ): TrackLanguageOption | null {
+        const code: unknown = this.form().get(control)?.value;
+        return typeof code === 'string'
+            ? unlistedTrackLanguageOption(this.uiLanguage(), code)
+            : null;
+    }
 
     readonly players = input.required<SettingsPlayerOption[]>();
     readonly streamFormatEnum = input.required<typeof StreamFormat>();

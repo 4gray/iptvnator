@@ -747,6 +747,16 @@
                                     'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
                                         | translate
                                 }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerAudioLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
                                 @for (
                                     language of trackLanguages();
                                     track language.code
@@ -797,6 +807,16 @@
                                     'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
                                         | translate
                                 }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerSubtitleLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
                                 @for (
                                     language of trackLanguages();
                                     track language.code

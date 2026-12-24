@@ -1,10 +1,15 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { SettingsStore } from '@iptvnator/services';
 import {
     ControlsTrackLanguage,
+    injectControlsTrackLanguage,
     type TrackLanguageMemory,
     type TrackLanguagePreference,
 } from './controls-track-language';
 import { createEmptyControlsState } from './player-controls-defaults';
 import type {
+    PlayerController,
     PlayerControlsCommands,
     PlayerControlsState,
     PlayerTrack,
@@ -140,5 +145,70 @@ describe('ControlsTrackLanguage', () => {
         expect(setAudioTrack).toHaveBeenCalledWith(2);
         expect(setSubtitleTrack).not.toHaveBeenCalled();
         expect(remembered).toEqual([]);
+    });
+});
+
+describe('injectControlsTrackLanguage', () => {
+    const initialReadComplete = signal(true);
+    const storageFailure = signal<'load' | 'save' | null>(null);
+    const updateSettings = vi.fn(() => Promise.resolve());
+    const pick = () => {
+        const state = signal<PlayerControlsState>({
+            ...createEmptyControlsState(),
+            audioTracks: [
+                { id: 1, label: 'English', selected: true, language: 'eng' },
+                { id: 2, label: 'German', selected: false, language: 'ger' },
+            ],
+        });
+        const controller = {
+            state,
+            commands: { setAudioTrack: vi.fn(), setSubtitleTrack: vi.fn() },
+        } as unknown as PlayerController;
+        TestBed.runInInjectionContext(() =>
+            injectControlsTrackLanguage(() => controller)
+        ).audioPicked(2);
+    };
+
+    beforeEach(() => {
+        initialReadComplete.set(true);
+        storageFailure.set(null);
+        updateSettings.mockClear();
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: SettingsStore,
+                    useValue: {
+                        initialReadComplete,
+                        storageFailure,
+                        updateSettings,
+                    },
+                },
+            ],
+        });
+    });
+
+    it('saves a picked language once the settings are loaded', () => {
+        pick();
+
+        expect(updateSettings).toHaveBeenCalledWith({
+            playerAudioLanguage: 'de',
+        });
+    });
+
+    it('saves nothing before the settings are read or after a failed read', () => {
+        initialReadComplete.set(false);
+        pick();
+        initialReadComplete.set(true);
+        storageFailure.set('load');
+        pick();
+
+        expect(updateSettings).not.toHaveBeenCalled();
+    });
+
+    it('swallows a failed save, which the store already reports', async () => {
+        updateSettings.mockReturnValueOnce(Promise.reject(new Error('full')));
+
+        expect(pick).not.toThrow();
+        await Promise.resolve();
     });
 });

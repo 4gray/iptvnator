@@ -583,8 +583,9 @@ test.describe('Settings', () => {
         );
         await expect(search).toBeEnabled();
 
-        // "subtitles" is a keyword of the "Show subtitles" row, which lives
-        // on the Playback page: the result leads there from General.
+        // "subtitles" is a keyword of the "Show subtitles" row and of the two
+        // track language rows, all on the Playback page: the result leads
+        // there from General.
         await search.fill('subtitles');
         await expect(page).toHaveURL(/\/workspace\/settings\/general\?q=subtitles$/);
         await expect(
@@ -593,7 +594,7 @@ test.describe('Settings', () => {
         await expect(page.locator('app-settings-general-section')).toHaveCount(0);
         await expect(
             page.locator('[data-test-id="settings-section-matches-playback"]')
-        ).toHaveText('1');
+        ).toHaveText('3');
         await expect(
             page.locator('[data-test-id="settings-section-matches-general"]')
         ).toHaveText('0');
