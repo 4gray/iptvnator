@@ -79,4 +79,48 @@ describe('Stalker live channel menu: stream address and details', () => {
         });
         expect(resolveItvPlayback).not.toHaveBeenCalled();
     });
+
+    it('shows no category for a radio station or a channel whose genre the portal does not list', () => {
+        const openForPortal = jest.spyOn(
+            ChannelDetailsDialogComponent,
+            'openForPortal'
+        );
+
+        setup(true).component.openChannelDetails();
+        const unlisted = setup().component;
+        unlisted.contextMenuChannel.set({
+            id: 'legacy-18',
+            cmd: 'ffrt4://example.test/itv/18',
+            o_name: 'Civic One',
+            tv_genre_id: 99,
+        });
+        unlisted.openChannelDetails();
+        unlisted.contextMenuChannel.set({
+            id: 'legacy-19',
+            cmd: 'ffrt4://example.test/itv/19',
+        });
+        unlisted.openChannelDetails();
+
+        expect(
+            openForPortal.mock.calls.map(([, details]) => [
+                details.portalChannel.name,
+                details.portalChannel.group.title,
+            ])
+        ).toEqual([
+            ['Motion Arena', ''],
+            ['Civic One', ''],
+            ['', ''],
+        ]);
+    });
+
+    it('does nothing once the row is gone', () => {
+        const { component, copy, dialog } = setup();
+        component.contextMenuChannel.set(null);
+
+        component.copyStreamUrl();
+        component.openChannelDetails();
+
+        expect(copy).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+    });
 });

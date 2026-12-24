@@ -93,4 +93,53 @@ describe('Xtream live channel menu: stream address and details', () => {
 
         expect(openForPortal.mock.calls[0]?.[1].archiveDays).toBe(0);
     });
+
+    it('offers both actions for a live row only and does nothing once the row is gone', () => {
+        const { component, copy, dialog } = setup();
+        const menu = component as unknown as { contextMenuIsLive(): boolean };
+        const openForPortal = jest.spyOn(
+            ChannelDetailsDialogComponent,
+            'openForPortal'
+        );
+
+        expect(menu.contextMenuIsLive()).toBe(true);
+        component.contextMenuChannel.set({ ...channel, type: 'movie' });
+        expect(menu.contextMenuIsLive()).toBe(false);
+
+        component.contextMenuChannel.set(null);
+        expect(menu.contextMenuIsLive()).toBe(false);
+        component.copyStreamUrl();
+        component.openChannelDetails();
+
+        expect(copy).toHaveBeenCalledWith(null);
+        expect(openForPortal).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the name and the poster when a row has no title or icon', () => {
+        const { component } = setup();
+        component.contextMenuChannel.set({
+            xtream_id: 18,
+            type: 'live',
+            name: 'Civic One',
+            poster_url: 'https://logos.example.test/civic-one.png',
+        });
+        const openForPortal = jest.spyOn(
+            ChannelDetailsDialogComponent,
+            'openForPortal'
+        );
+
+        component.openChannelDetails();
+
+        expect(openForPortal.mock.calls[0]?.[1]).toMatchObject({
+            archiveDays: 0,
+            portalChannel: {
+                name: 'Civic One',
+                tvg: {
+                    id: '',
+                    logo: 'https://logos.example.test/civic-one.png',
+                },
+            },
+        });
+    });
 });
