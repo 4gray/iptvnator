@@ -2346,6 +2346,13 @@ reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
 checks never launch endpoint discovery or force renewal of a warm session, but
 they check the mode a completed repair proved (`applyOverride`): a stale
 inventory row must not keep a repaired source "Not responding".
+Some simple panels do not implement `get_main_info`. When that action returns
+an HTTP error or no usable account facts, the health check makes one read-only
+`itv/get_genres` request through the same session-aware router; a valid genre
+response proves reachability, including an empty category list. Explicit
+authentication failures and known disabled/expired account states still take
+precedence, while malformed or auth-required fallback responses remain
+inconclusive.
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.

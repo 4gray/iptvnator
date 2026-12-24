@@ -2,12 +2,10 @@ import {
     DEFAULT_PERSONAL_SCOPE,
     DEFAULT_PROFILE_ID,
     profileScope,
-} from '@iptvnator/shared/interfaces/profiles';
-import {
     parseServerProfile,
     parseServerProfileList,
     parseUnlockResponse,
-} from './profiles-parse';
+} from '../../profiles';
 
 const profileId = '11111111-2222-4333-8444-555555555555';
 const defaultProfile = {

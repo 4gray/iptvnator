@@ -9,8 +9,14 @@ if (!project) {
     throw new Error('Run this configuration through pnpm nx test <project>.');
 }
 const src = `${project}/src`;
-const playback = project === 'libs/ui/playback';
-const compileComponents = playback || project === 'libs/ui/components';
+const projectSetup = ['libs/ui/epg', 'libs/ui/playback'].includes(project);
+const compileComponents = [
+    'libs/ui/components',
+    'libs/ui/dialog',
+    'libs/ui/epg',
+    'libs/ui/playback',
+    'libs/ui/state',
+].includes(project);
 const useTestBed =
     compileComponents ||
     [
@@ -56,7 +62,7 @@ export default defineConfig({
         setupFiles: useTestBed
             ? [
                   'libs/shared/testing/angular-test-setup.ts',
-                  ...(playback ? [`${src}/test-setup.ts`] : []),
+                  ...(projectSetup ? [`${src}/test-setup.ts`] : []),
               ]
             : [],
         // Preserve the workspace ESM timeout for slower CI workers.

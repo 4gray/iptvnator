@@ -9,18 +9,12 @@
     "targets": {
         "test": {
             "executor": "nx:run-commands",
-            "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+            "metadata": { "technologies": ["vitest"] },
             "options": {
-                "command": [
-                    "node",
-                    "./tools/testing/run-web-esm-lib-tests.mjs",
-                    "libs/ui/epg/src"
-                ],
                 "env": {
-                    "NODE_OPTIONS": "--experimental-vm-modules",
+                    "IPTVNATOR_TEST_ROOT": "{projectRoot}",
                     "TZ": "Europe/Berlin"
-                },
-                "forwardAllArgs": true
+                }
             }
         },
         "lint": {

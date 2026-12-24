@@ -120,6 +120,8 @@ export interface Program {
 }
 export interface Playback {
     url: string;
+    /** Same media identity, with exact provider metadata recovered during resolution. */
+    media?: Media;
     requiresHeaders?: boolean;
 }
 export interface ProviderClient {
@@ -215,6 +217,18 @@ export interface UserData {
     /** Show the "Up next" card near an episode's end; same as desktop. */
     playerUpNextCard: boolean;
 }
+/** Personal viewing state only; connection, credentials, source and device settings are shared. */
+export type ProfilePersonalState = Pick<
+    UserData,
+    | 'favorites'
+    | 'favoriteScope'
+    | 'favoritesMode'
+    | 'favoritesConsent'
+    | 'sharedFavorites'
+    | 'sharedFavoriteContexts'
+    | 'history'
+    | 'positions'
+>;
 export const initialData = (): UserData => ({
     sources: [],
     activeId: '',

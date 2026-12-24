@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { buildGuideDayAxis, EpgGuideDayAxis } from './epg-guide-layout.util';
 import { EpgGuideRowStatus } from './epg-guide-programs.service';
 import { EpgGuideRowComponent } from './epg-guide-row.component';
@@ -67,7 +67,7 @@ describe('EpgGuideRowComponent', () => {
         fixture.componentRef.setInput(
             'catchUp',
             overrides.catchUpAvailable
-                ? { canWatch: () => true, watch: jest.fn() }
+                ? { canWatch: () => true, watch: vi.fn() }
                 : undefined
         );
         fixture.componentRef.setInput(
@@ -101,9 +101,9 @@ describe('EpgGuideRowComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
@@ -117,8 +117,8 @@ describe('EpgGuideRowComponent', () => {
 
     it('allows a double-click retry only when the row was active on its first click', () => {
         render([]);
-        const committed = jest.fn();
-        const activated = jest.fn();
+        const committed = vi.fn();
+        const activated = vi.fn();
         component.channelCommitted.subscribe(committed);
         component.channelActivated.subscribe(activated);
         const channel = fixture.nativeElement.querySelector(
@@ -198,8 +198,8 @@ describe('EpgGuideRowComponent', () => {
 
     it('activates the channel when the on-now card is clicked', () => {
         render([program('on now', -20, 40)]);
-        const activated = jest.fn();
-        const details = jest.fn();
+        const activated = vi.fn();
+        const details = vi.fn();
         component.channelActivated.subscribe(activated);
         component.detailsRequested.subscribe(details);
 
@@ -215,8 +215,8 @@ describe('EpgGuideRowComponent', () => {
 
     it('opens details for a past card instead of switching channel', () => {
         render([program('earlier', -180, -120)]);
-        const activated = jest.fn();
-        const details = jest.fn();
+        const activated = vi.fn();
+        const details = vi.fn();
         component.channelActivated.subscribe(activated);
         component.detailsRequested.subscribe(details);
 
@@ -232,8 +232,8 @@ describe('EpgGuideRowComponent', () => {
 
     it('reports a catch-up click as watch only, not as details', () => {
         render([program('earlier', -180, -120)], { catchUpAvailable: true });
-        const details = jest.fn();
-        const watch = jest.fn();
+        const details = vi.fn();
+        const watch = vi.fn();
         component.detailsRequested.subscribe(details);
         component.watchRequested.subscribe(watch);
 
@@ -331,8 +331,8 @@ describe('EpgGuideRowComponent', () => {
         render([program('Earlier', -60, -30), program('Current', -10, 20)], {
             catchUpAvailable: true,
         });
-        const details = jest.fn();
-        const activated = jest.fn();
+        const details = vi.fn();
+        const activated = vi.fn();
         component.detailsRequested.subscribe(details);
         component.channelActivated.subscribe(activated);
         const [past, now] = fixture.debugElement

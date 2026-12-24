@@ -14,8 +14,8 @@ const SUCCESS_TOAST = expect.objectContaining({
 });
 
 describe('EpgArchiveCopyService', () => {
-    const copy = jest.fn();
-    const open = jest.fn().mockResolvedValue(null);
+    const copy = vi.fn();
+    const open = vi.fn().mockResolvedValue(null);
     let service: EpgArchiveCopyService;
     beforeEach(() => {
         copy.mockReset().mockReturnValue(true);
@@ -78,7 +78,7 @@ describe('EpgArchiveCopyService', () => {
                         reject = fail;
                     })
             );
-            const latest = jest.fn(async () => 'https://provider.test/new.ts');
+            const latest = vi.fn(async () => 'https://provider.test/new.ts');
             await service.copy(latest);
             expect(latest).toHaveBeenCalledTimes(1);
             if (failOld) reject(new Error('secret old request'));

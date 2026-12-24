@@ -34,7 +34,7 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { BehaviorSubject } from 'rxjs';
+import { EMPTY, BehaviorSubject } from 'rxjs';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { COLLECTION_RELOAD_INDICATOR_DELAY_MS } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionPageComponent } from './unified-collection-page.component';
@@ -169,6 +169,7 @@ describe('UnifiedCollectionPageComponent', () => {
     const router = {
         navigate: jest.fn().mockResolvedValue(true),
         url: '/workspace/global-favorites',
+        events: EMPTY,
     };
 
     function toParamMapRecord(

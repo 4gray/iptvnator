@@ -506,11 +506,6 @@
             "Async method 'matchTitle'": [24]
         }
     },
-    "libs/portal/stalker/data-access/src/lib/stalker-source-health.service.ts": {
-        "complexity": {
-            "Async method 'check'": [21]
-        }
-    },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
         "complexity": {
             "Async method 'applyMappedItvEpg'": [23]
@@ -811,11 +806,6 @@
             "Method 'mergePlaylistMeta'": [46]
         }
     },
-    "libs/services/src/lib/profiles/profiles-parse.ts": {
-        "complexity": {
-            "Function 'parseServerProfile'": [21]
-        }
-    },
     "libs/services/src/lib/settings-store.service.ts": {
         "complexity": {
             "Async method 'updateSettings'": [22]
@@ -1034,10 +1024,10 @@
     },
     "libs/tv/feature/src/app.tsx": {
         "complexity": {
-            "Function 'TvApp'": [33]
+            "Function 'TvApp'": [31]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [242]
+            "Function 'TvApp'": [228]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1130,7 +1120,7 @@
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
-            "Function 'useFavoritesSync'": [355]
+            "Function 'useFavoritesSync'": [350]
         }
     },
     "libs/tv/feature/src/use-grid-navigation.ts": {
@@ -1161,10 +1151,10 @@
     },
     "libs/tv/feature/src/use-tv.ts": {
         "complexity": {
-            "Async function 'play'": [32]
+            "Async function 'play'": [25]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [371]
+            "Function 'useTv'": [364]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {

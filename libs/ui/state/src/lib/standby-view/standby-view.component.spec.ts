@@ -131,7 +131,7 @@ describe('StandbyViewComponent', () => {
                     return;
                 }
             } as unknown as typeof ResizeObserver;
-            jest.spyOn(
+            vi.spyOn(
                 HTMLElement.prototype,
                 'getBoundingClientRect'
             ).mockImplementation(function (this: HTMLElement) {
@@ -152,7 +152,7 @@ describe('StandbyViewComponent', () => {
 
         afterEach(() => {
             globalThis.ResizeObserver = original;
-            jest.restoreAllMocks();
+            vi.restoreAllMocks();
         });
 
         const wire = () =>
