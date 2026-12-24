@@ -104,17 +104,12 @@ export interface CatalogCache {
 
 /** Identifies the account a list came from without keeping its password in the key. */
 export function catalogFingerprint(source: Source): string {
-    return textFingerprint(
-        JSON.stringify([
-            source.provider,
-            source.url,
-            source.username ?? '',
-            source.password ?? '',
-        ])
-    );
-}
-
-export function textFingerprint(text: string): string {
+    const text = JSON.stringify([
+        source.provider,
+        source.url,
+        source.username ?? '',
+        source.password ?? '',
+    ]);
     let a = 0xdeadbeef;
     let b = 0x41c6ce57;
     for (let i = 0; i < text.length; i++) {

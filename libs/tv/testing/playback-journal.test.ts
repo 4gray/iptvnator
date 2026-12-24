@@ -282,6 +282,10 @@ test('a linked playlist is hashed once per loaded list and a changed list change
     assert.equal(checkpointFingerprint({ ...source }), first);
     assert.equal(reads, after);
     assert.notEqual(
+        checkpointFingerprint({ ...source, password: 'other' }),
+        first
+    );
+    assert.notEqual(
         checkpointFingerprint({ ...source, m3uItems: [{ name: 'Other' }] }),
         first
     );

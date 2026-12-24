@@ -4,7 +4,7 @@ import {
     type Source,
     type Progress,
 } from '@iptvnator/tv/util';
-import { catalogFingerprint, textFingerprint } from './catalog-cache';
+import { catalogFingerprint } from './catalog-cache';
 
 type Viewing = Pick<UserData, 'history' | 'positions'>;
 type Entry = { fingerprint: string; progress: Progress };
@@ -31,17 +31,20 @@ function utf8Length(value: string): number {
 }
 export const journalKey = (key: string) =>
     JSON.stringify(['playback-checkpoints', key]);
-const itemFingerprints = new WeakMap<object, string>();
+type CachedFingerprint = { account: string; fingerprint: string };
+const linkedFingerprints = new WeakMap<object, CachedFingerprint>();
 /** Checkpoints run every few seconds; a linked playlist is hashed once per loaded list. */
-function itemsFingerprint(items: NonNullable<Source['m3uItems']>): string {
-    let fingerprint = itemFingerprints.get(items);
-    if (fingerprint === undefined) {
-        fingerprint = textFingerprint(JSON.stringify(items));
-        itemFingerprints.set(items, fingerprint);
-    }
+export function checkpointFingerprint(source: Source) {
+    const items = source.m3uItems;
+    if (!items) return accountFingerprint(source);
+    const account = JSON.stringify({ ...source, m3uItems: undefined });
+    const cached = linkedFingerprints.get(items);
+    if (cached?.account === account) return cached.fingerprint;
+    const fingerprint = accountFingerprint(source);
+    linkedFingerprints.set(items, { account, fingerprint });
     return fingerprint;
 }
-export function checkpointFingerprint(source: Source) {
+function accountFingerprint(source: Source) {
     return catalogFingerprint({
         ...source,
         username: JSON.stringify([
@@ -58,7 +61,7 @@ export function checkpointFingerprint(source: Source) {
             source.referrer,
             source.origin,
             source.libraryId,
-            source.m3uItems && itemsFingerprint(source.m3uItems),
+            source.m3uItems,
         ]),
     });
 }
