@@ -667,9 +667,15 @@ describe('SettingsProfilesSectionComponent', () => {
         const last = q('profiles-start-last')!;
         expect(ask.tabIndex).toBe(0);
         expect(last.tabIndex).toBe(-1);
+        // The chosen option is drawn as the kit's selected segment.
+        expect(ask.classList).toContain('theme-switcher__option--selected');
+        expect(last.classList).not.toContain(
+            'theme-switcher__option--selected'
+        );
         ask.dispatchEvent(
             new KeyboardEvent('keydown', {
                 key: 'ArrowRight',
+                bubbles: true,
                 cancelable: true,
             })
         );
@@ -677,8 +683,13 @@ describe('SettingsProfilesSectionComponent', () => {
         expect(last.getAttribute('aria-checked')).toBe('true');
         expect(last.tabIndex).toBe(0);
         expect(document.activeElement).toBe(last);
+        expect(last.classList).toContain('theme-switcher__option--selected');
         last.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true })
+            new KeyboardEvent('keydown', {
+                key: 'ArrowUp',
+                bubbles: true,
+                cancelable: true,
+            })
         );
         fixture.detectChanges();
         expect(ask.getAttribute('aria-checked')).toBe('true');

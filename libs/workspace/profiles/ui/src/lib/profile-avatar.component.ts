@@ -20,6 +20,7 @@ import {
             align-items: center;
             justify-content: center;
             flex: none;
+            overflow: hidden;
             width: var(--profile-avatar-size, 40px);
             height: var(--profile-avatar-size, 40px);
             border-radius: var(--app-radius-md, 12px);

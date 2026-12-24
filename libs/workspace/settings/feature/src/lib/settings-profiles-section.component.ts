@@ -17,6 +17,10 @@ import {
     PROFILE_LIMIT,
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
+import {
+    RadioGroupDirective,
+    RadioOptionDirective,
+} from '@iptvnator/ui/components/radio-group';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { ProfileAvatarComponent } from '@iptvnator/workspace/profiles/ui';
 import {
@@ -37,6 +41,8 @@ import { SettingsProfilesFacade } from './settings-profiles.facade';
         MatButtonModule,
         MatIconModule,
         MatSlideToggleModule,
+        RadioGroupDirective,
+        RadioOptionDirective,
         ProfileAvatarComponent,
         StateViewComponent,
         TranslatePipe,
@@ -129,29 +135,6 @@ export class SettingsProfilesSectionComponent {
     setStart(value: ProfilesStartPreference): void {
         this.facade.setStart(this.instanceId, value);
         this.startPref.set(value);
-    }
-
-    /**
-     * The start-up choices are one radio group: one Tab stop, and the arrow
-     * keys (the TV D-pad sends the same ones) move and select.
-     */
-    onStartKey(event: KeyboardEvent): void {
-        const steps: Readonly<Record<string, number>> = {
-            ArrowLeft: -1,
-            ArrowUp: -1,
-            ArrowRight: 1,
-            ArrowDown: 1,
-        };
-        const step = steps[event.key];
-        if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
-        event.preventDefault();
-        const next = this.startPref() === 'ask' ? 'last' : 'ask';
-        this.setStart(next);
-        this.host.nativeElement
-            .querySelector<HTMLElement>(
-                `[data-test-id="profiles-start-${next}"]`
-            )
-            ?.focus();
     }
 
     async move(profile: ServerProfile, delta: -1 | 1): Promise<void> {

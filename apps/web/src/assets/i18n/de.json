@@ -921,6 +921,8 @@
             "COLOUR": "Farbe",
             "EMOJI": "Emoji (optional)",
             "EMOJI_HINT": "Ein Emoji, das statt des ersten Buchstabens angezeigt wird.",
+            "EMOJI_LETTER": "Ersten Buchstaben verwenden",
+            "EMOJI_CUSTOM": "Oder eigenes Emoji einfügen",
             "KIDS": "Kinderprofil",
             "KIDS_HINT": "Zum Verlassen eines Kinderprofils wird die Kindersicherungs-PIN abgefragt. Ein Kinderprofil kann keine Profil-PIN haben.",
             "KIDS_DEFAULT_HINT": "Das Standardprofil kann kein Kinderprofil sein.",

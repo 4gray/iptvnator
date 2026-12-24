@@ -921,6 +921,8 @@
             "COLOUR": "Kolor",
             "EMOJI": "Emoji (opcjonalnie)",
             "EMOJI_HINT": "Jedno emoji, wyświetlane zamiast pierwszej litery.",
+            "EMOJI_LETTER": "Użyj pierwszej litery",
+            "EMOJI_CUSTOM": "Albo wklej własne emoji",
             "KIDS": "Profil dziecka",
             "KIDS_HINT": "Wyjście z profilu dziecka wymaga rodzicielskiego kodu PIN. Profil dziecka nie może mieć kodu PIN profilu.",
             "KIDS_DEFAULT_HINT": "Profil domyślny nie może być profilem dziecka.",

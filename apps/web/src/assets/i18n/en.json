@@ -947,6 +947,8 @@
             "COLOUR": "Colour",
             "EMOJI": "Emoji (optional)",
             "EMOJI_HINT": "One emoji, shown instead of the first letter.",
+            "EMOJI_LETTER": "Use the first letter",
+            "EMOJI_CUSTOM": "Or paste your own emoji",
             "KIDS": "Kids profile",
             "KIDS_HINT": "Leaving a kids profile asks for the parental PIN. A kids profile cannot have a profile PIN.",
             "KIDS_DEFAULT_HINT": "The Default profile cannot be a kids profile.",

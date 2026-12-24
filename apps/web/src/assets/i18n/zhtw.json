@@ -921,6 +921,8 @@
             "COLOUR": "顏色",
             "EMOJI": "表情符號（選填）",
             "EMOJI_HINT": "僅限一個表情符號，將取代首字顯示。",
+            "EMOJI_LETTER": "使用首字母",
+            "EMOJI_CUSTOM": "或貼上自己的表情符號",
             "KIDS": "兒童個人檔案",
             "KIDS_HINT": "退出兒童個人檔案需要輸入家長 PIN 碼。兒童個人檔案不能設定個人檔案 PIN 碼。",
             "KIDS_DEFAULT_HINT": "預設個人檔案不能設為兒童個人檔案。",

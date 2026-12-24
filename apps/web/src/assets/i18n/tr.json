@@ -921,6 +921,8 @@
             "COLOUR": "Renk",
             "EMOJI": "Emoji (isteğe bağlı)",
             "EMOJI_HINT": "Tek bir emoji; ilk harf yerine gösterilir.",
+            "EMOJI_LETTER": "İlk harfi kullan",
+            "EMOJI_CUSTOM": "Veya kendi emojini yapıştır",
             "KIDS": "Çocuk profili",
             "KIDS_HINT": "Çocuk profilinden çıkmak için ebeveyn PIN'i istenir. Çocuk profilinde profil PIN'i olamaz.",
             "KIDS_DEFAULT_HINT": "Varsayılan profil çocuk profili olamaz.",

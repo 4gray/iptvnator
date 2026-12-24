@@ -921,6 +921,8 @@
             "COLOUR": "Szín",
             "EMOJI": "Emoji (nem kötelező)",
             "EMOJI_HINT": "Egyetlen emoji, amely a név kezdőbetűje helyett jelenik meg.",
+            "EMOJI_LETTER": "Az első betű használata",
+            "EMOJI_CUSTOM": "Vagy illessz be saját emojit",
             "KIDS": "Gyermekprofil",
             "KIDS_HINT": "A gyermekprofilból való kilépéshez meg kell adni a szülői PIN-kódot. Ehhez a profilhoz külön PIN-kód nem állítható be.",
             "KIDS_DEFAULT_HINT": "Az alapértelmezett profil nem lehet gyermekprofil.",

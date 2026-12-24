@@ -921,6 +921,8 @@
             "COLOUR": "Kleur",
             "EMOJI": "Emoji (optioneel)",
             "EMOJI_HINT": "Eén emoji, getoond in plaats van de eerste letter.",
+            "EMOJI_LETTER": "Eerste letter gebruiken",
+            "EMOJI_CUSTOM": "Of plak je eigen emoji",
             "KIDS": "Kinderprofiel",
             "KIDS_HINT": "Bij het verlaten van een kinderprofiel is de ouderpincode nodig. Een kinderprofiel kan geen profielpincode hebben.",
             "KIDS_DEFAULT_HINT": "Het standaardprofiel kan geen kinderprofiel zijn.",

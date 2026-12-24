@@ -1891,7 +1891,7 @@ EPG mapping, TMDB match, both PIN dialogs and the server sign-in page. A
   As with `matInput`, `[errorStateMatcher]` on the control overrides it for
   that control, where the error comes from a save or a refused PIN rather
   than a validator (the favorites name dialogs, the parental-lock PIN, the
-  Settings profile dialog).
+  Settings profile dialog, the profile PIN dialog).
   A disabled control dims the label and box only; its hint or error keeps
   full contrast (the PIN cooldown message is read while the input is off).
 - No fill; the boundary is `--app-muted-color` at 78%, which

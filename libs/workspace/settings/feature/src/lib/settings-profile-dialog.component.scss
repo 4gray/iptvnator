@@ -16,7 +16,7 @@
     justify-content: center;
 }
 
-.profile-dialog__swatches {
+.profile-dialog__group {
     margin: 0;
     padding: 0;
     border: 0;
@@ -51,6 +51,48 @@
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: 4px);
     }
+}
+
+.profile-dialog__emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    gap: var(--app-space-0-5);
+    margin-bottom: var(--app-space-3);
+}
+
+.profile-dialog__emoji {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    min-width: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--app-radius-md);
+    background: transparent;
+    color: var(--mat-sys-on-surface);
+    font: inherit;
+    font-size: var(--app-text-2xl);
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &[aria-checked='true'] {
+        border-color: var(--app-selection-border);
+        background: var(--app-selection-surface);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+}
+
+.profile-dialog__emoji--letter {
+    font-size: var(--app-text-xl);
+    font-weight: 700;
 }
 
 .profile-dialog__kids p,

@@ -15,7 +15,7 @@
                 <app-profile-avatar
                     [name]="trimmedName() || '?'"
                     [colour]="colour()"
-                    [emoji]="emoji().trim() || null"
+                    [emoji]="previewEmoji()"
                     style="--profile-avatar-size: 56px"
                 />
             </div>
@@ -46,7 +46,7 @@
                 />
             </app-field>
 
-            <fieldset class="profile-dialog__swatches">
+            <fieldset class="profile-dialog__group">
                 <legend>{{ 'SETTINGS.PROFILES.COLOUR' | translate }}</legend>
                 <div class="profile-dialog__swatch-row">
                     @for (swatch of swatches; track swatch.id) {
@@ -63,27 +63,63 @@
                 </div>
             </fieldset>
 
-            <app-field
-                [label]="'SETTINGS.PROFILES.EMOJI' | translate"
-                [hint]="'SETTINGS.PROFILES.EMOJI_HINT' | translate"
-                [error]="
-                    refused() === 'emoji'
-                        ? ('PROFILES.ERRORS.INVALID_EMOJI' | translate)
-                        : null
-                "
-            >
-                <input
-                    appFieldControl
-                    name="emoji"
-                    [errorStateMatcher]="matcher.emoji"
-                    autocomplete="off"
-                    data-test-id="profile-emoji"
-                    placeholder="🙂"
-                    maxlength="32"
-                    [ngModel]="emoji()"
-                    (ngModelChange)="emoji.set($event); clearRefusal('emoji')"
-                />
-            </app-field>
+            <fieldset class="profile-dialog__group">
+                <legend id="profile-emoji-legend">
+                    {{ 'SETTINGS.PROFILES.EMOJI' | translate }}
+                </legend>
+                <div
+                    class="profile-dialog__emoji-grid"
+                    appRadioGroup
+                    aria-labelledby="profile-emoji-legend"
+                    data-test-id="profile-emoji-grid"
+                >
+                    <button
+                        type="button"
+                        class="profile-dialog__emoji profile-dialog__emoji--letter"
+                        [appRadioOption]="!emoji().trim()"
+                        [attr.aria-label]="
+                            'SETTINGS.PROFILES.EMOJI_LETTER' | translate
+                        "
+                        data-test-id="profile-emoji-letter"
+                        (click)="pickEmoji('')"
+                    >
+                        {{ initial() }}
+                    </button>
+                    @for (choice of emojiChoices; track choice) {
+                        <button
+                            type="button"
+                            class="profile-dialog__emoji"
+                            [appRadioOption]="emoji().trim() === choice"
+                            [attr.data-test-id]="'profile-emoji-' + choice"
+                            (click)="pickEmoji(choice)"
+                        >
+                            {{ choice }}
+                        </button>
+                    }
+                </div>
+                <app-field
+                    [label]="'SETTINGS.PROFILES.EMOJI_CUSTOM' | translate"
+                    [hint]="'SETTINGS.PROFILES.EMOJI_HINT' | translate"
+                    [error]="
+                        emojiRefused()
+                            ? ('PROFILES.ERRORS.INVALID_EMOJI' | translate)
+                            : null
+                    "
+                >
+                    <input
+                        appFieldControl
+                        name="emoji"
+                        [errorStateMatcher]="matcher.emoji"
+                        autocomplete="off"
+                        data-test-id="profile-emoji"
+                        maxlength="32"
+                        [ngModel]="emoji()"
+                        (ngModelChange)="
+                            emoji.set($event); clearRefusal('emoji')
+                        "
+                    />
+                </app-field>
+            </fieldset>
 
             <div class="profile-dialog__kids">
                 <mat-checkbox
@@ -101,7 +137,7 @@
                         ) | translate
                     }}
                 </p>
-                @if (!isDefault) {
+                @if (kids() && !isDefault) {
                     <p data-test-id="profile-kids-parental-note">
                         {{ 'SETTINGS.PROFILES.KIDS_PARENTAL_NOTE' | translate }}
                     </p>
