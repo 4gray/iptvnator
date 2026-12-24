@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "Editar canales",
         "EDIT_CHANNELS_DESCRIPTION": "Elegir qué canales en directo muestra esta fuente",
         "HIDE_CHANNEL": "Ocultar canal",
+        "SHOW_CHANNEL": "Mostrar canal",
+        "HIDDEN_IN_SOURCE": "Oculto en la lista de canales",
         "HIDE": "Ocultar",
         "SHOW": "Mostrar",
         "VISIBLE_OF": "{{visible}} de {{total}} visibles",

@@ -229,4 +229,21 @@ describe('FavoritesViewComponent', () => {
                 .injector.get(CdkVirtualScrollViewport);
         }
     });
+
+    it('marks hidden channels and offers to show them again', () => {
+        const toggle = vi.fn();
+        Object.assign(component.hiding, { isHidden: () => true, toggle });
+        fixture.componentRef.setInput('playlistId', 'source-1');
+        component.contextMenuChannel.set(primaryChannel);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-test-id="hidden-badge"]')
+        ).not.toBeNull();
+        const menu = component.channelContextMenu();
+        expect([menu.showHide(), menu.showUnhide()]).toEqual([false, true]);
+
+        menu.unhide.emit();
+        expect(toggle).toHaveBeenCalledWith('source-1', primaryChannel);
+    });
 });

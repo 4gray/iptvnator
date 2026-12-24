@@ -60,28 +60,36 @@ export class ChannelVisibilityService {
     }
 
     /** The "Hide channel" action of a channel row, with Undo. */
-    async hideChannel(
+    hideChannel(playlistId: string, channel: ChannelIdentity): Promise<void> {
+        return this.setChannelHidden(playlistId, channel, true);
+    }
+
+    /** Hides a channel or shows it again, with Undo in the toast. */
+    async setChannelHidden(
         playlistId: string,
-        channel: ChannelIdentity
+        channel: ChannelIdentity,
+        hidden: boolean
     ): Promise<void> {
-        const setHidden = (hidden: boolean) =>
+        const save = (value: boolean) =>
             this.update(playlistId, (state) =>
-                setChannelsHidden(state, [channel], hidden, Date.now())
+                setChannelsHidden(state, [channel], value, Date.now())
             );
         try {
-            await setHidden(true);
+            await save(hidden);
         } catch {
             this.notifications.error('CHANNEL_VISIBILITY.SAVE_FAILED');
             return;
         }
         this.notifications.info(
-            'CHANNEL_VISIBILITY.CHANNEL_HIDDEN',
+            hidden
+                ? 'CHANNEL_VISIBILITY.CHANNEL_HIDDEN'
+                : 'CHANNEL_VISIBILITY.CHANNEL_SHOWN',
             { name: channel.name },
             {
                 action: {
                     labelKey: 'PORTALS.MULTI_SOURCE.UNDO',
                     run: () =>
-                        void setHidden(false).catch(() =>
+                        void save(!hidden).catch(() =>
                             this.notifications.error(
                                 'CHANNEL_VISIBILITY.SAVE_FAILED'
                             )

@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "编辑频道",
         "EDIT_CHANNELS_DESCRIPTION": "选择此来源显示哪些直播频道",
         "HIDE_CHANNEL": "隐藏频道",
+        "SHOW_CHANNEL": "显示频道",
+        "HIDDEN_IN_SOURCE": "已在频道列表中隐藏",
         "HIDE": "隐藏",
         "SHOW": "显示",
         "VISIBLE_OF": "显示 {{visible}} / {{total}}",

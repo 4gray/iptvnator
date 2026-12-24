@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "تعديل القنوات",
         "EDIT_CHANNELS_DESCRIPTION": "اختر القنوات المباشرة التي يعرضها هذا المصدر",
         "HIDE_CHANNEL": "إخفاء القناة",
+        "SHOW_CHANNEL": "إظهار القناة",
+        "HIDDEN_IN_SOURCE": "مخفية في قائمة القنوات",
         "HIDE": "إخفاء",
         "SHOW": "إظهار",
         "VISIBLE_OF": "{{visible}} من {{total}} ظاهرة",

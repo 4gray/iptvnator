@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "Kanalen bewerken",
         "EDIT_CHANNELS_DESCRIPTION": "Kiezen welke livekanalen deze bron toont",
         "HIDE_CHANNEL": "Kanaal verbergen",
+        "SHOW_CHANNEL": "Kanaal tonen",
+        "HIDDEN_IN_SOURCE": "Verborgen in de kanalenlijst",
         "HIDE": "Verbergen",
         "SHOW": "Tonen",
         "VISIBLE_OF": "{{visible}} van {{total}} zichtbaar",

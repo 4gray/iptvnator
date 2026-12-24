@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "Рэдагаваць каналы",
         "EDIT_CHANNELS_DESCRIPTION": "Выбраць, якія каналы гэтай крыніцы паказваць",
         "HIDE_CHANNEL": "Схаваць канал",
+        "SHOW_CHANNEL": "Паказаць канал",
+        "HIDDEN_IN_SOURCE": "Схаваны ў спісе каналаў",
         "HIDE": "Схаваць",
         "SHOW": "Паказаць",
         "VISIBLE_OF": "Бачна {{visible}} з {{total}}",

@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "بدّل القنوات",
         "EDIT_CHANNELS_DESCRIPTION": "ختار القنوات المباشرة لي يبانو من هاد المصدر",
         "HIDE_CHANNEL": "خبّي القناة",
+        "SHOW_CHANNEL": "بيّن القناة",
+        "HIDDEN_IN_SOURCE": "مخبّية فلائحة القنوات",
         "HIDE": "خبّي",
         "SHOW": "بيّن",
         "VISIBLE_OF": "{{visible}} من {{total}} باينين",

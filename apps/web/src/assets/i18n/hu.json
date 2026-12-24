@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "Csatornák szerkesztése",
         "EDIT_CHANNELS_DESCRIPTION": "Annak kiválasztása, hogy a forrás mely élő csatornái jelenjenek meg",
         "HIDE_CHANNEL": "Csatorna elrejtése",
+        "SHOW_CHANNEL": "Csatorna megjelenítése",
+        "HIDDEN_IN_SOURCE": "Rejtve a csatornalistában",
         "HIDE": "Elrejtés",
         "SHOW": "Megjelenítés",
         "VISIBLE_OF": "{{visible}} / {{total}} látható",

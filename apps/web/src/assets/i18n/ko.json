@@ -3429,6 +3429,8 @@
         "EDIT_CHANNELS": "채널 편집",
         "EDIT_CHANNELS_DESCRIPTION": "이 소스에서 표시할 라이브 채널을 선택합니다",
         "HIDE_CHANNEL": "채널 숨기기",
+        "SHOW_CHANNEL": "채널 표시",
+        "HIDDEN_IN_SOURCE": "채널 목록에서 숨김",
         "HIDE": "숨기기",
         "SHOW": "표시",
         "VISIBLE_OF": "{{total}}개 중 {{visible}}개 표시",

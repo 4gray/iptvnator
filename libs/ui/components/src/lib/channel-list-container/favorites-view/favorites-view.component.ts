@@ -37,6 +37,7 @@ import {
     isM3uChannelListFastPathEnabled,
 } from '../epg-enrichment.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
+import { injectM3uChannelHiding } from '../m3u-channel-hiding';
 import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
@@ -117,6 +118,10 @@ export class FavoritesViewComponent {
 
     /** Emits when favorites order changes via drag-drop */
     readonly favoritesReordered = output<string[]>();
+
+    /** The saved source these channels belong to; null for an opened file. */
+    readonly playlistId = input<string | null>(null);
+    readonly hiding = injectM3uChannelHiding();
 
     readonly contextMenuChannel = signal<Channel | null>(null);
 

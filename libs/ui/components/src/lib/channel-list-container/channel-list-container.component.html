@@ -99,6 +99,7 @@
                 <app-favorites-view
                     [canFavorite]="canFavorite()"
                     [favorites]="favorites"
+                    [playlistId]="lockPlaylistId()"
                     [searchTerm]="workspaceSearchTerm()"
                     [channelEpgMap]="channelEpgMap()"
                     [channelIconMap]="channelIconMap()"
@@ -119,6 +120,7 @@
         @case ('recent') {
             <app-recent-view
                 [recentItems]="recentChannelItems()"
+                [playlistId]="lockPlaylistId()"
                 [searchTerm]="workspaceSearchTerm()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"

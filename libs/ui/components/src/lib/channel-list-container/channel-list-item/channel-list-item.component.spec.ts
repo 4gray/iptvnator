@@ -279,6 +279,26 @@ describe('ChannelListItemComponent', () => {
         ]);
     });
 
+    it('marks a channel its source hides, also as text', () => {
+        const badge = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="hidden-badge"]'
+            );
+        fixture.componentRef.setInput('name', 'Hidden Channel');
+        fixture.detectChanges();
+        expect(badge()).toBeNull();
+
+        fixture.componentRef.setInput('hidden', true);
+        fixture.detectChanges();
+
+        expect(badge().textContent).toContain('visibility_off');
+        expect(
+            fixture.nativeElement.querySelector(
+                '.channel-name-row .visually-hidden'
+            ).textContent
+        ).toContain('HIDDEN_IN_SOURCE');
+    });
+
     it('renders the catch-up badge only when catch-up is available', () => {
         fixture.componentRef.setInput('name', 'Archive Channel');
         fixture.detectChanges();
