@@ -62,6 +62,15 @@ const INTERACTIVE_SELECTOR = [
     '[role="textbox"]',
 ].join(',');
 
+const SEEK_KEY_SECONDS: Readonly<Record<string, number>> = {
+    ArrowLeft: -5,
+    ArrowRight: 5,
+};
+const VOLUME_KEY_STEP: Readonly<Record<string, number>> = {
+    ArrowUp: 0.05,
+    ArrowDown: -0.05,
+};
+
 export function targetsInteractivePlayerControl(event: KeyboardEvent): boolean {
     const path =
         typeof event.composedPath === 'function' ? event.composedPath() : [];
@@ -241,39 +250,24 @@ export class ControlsShortcuts {
                 handlers.toggleFullscreen();
                 return;
             case 'ArrowLeft':
-                if (!handlers.canSeek()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.seekBy(-5);
-                return;
             case 'ArrowRight':
                 if (!handlers.canSeek()) {
                     return;
                 }
                 event.preventDefault();
-                handlers.seekBy(5);
+                handlers.seekBy(SEEK_KEY_SECONDS[event.key]);
                 return;
             case 'ArrowUp':
-                if (!handlers.canAdjustVolume()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.adjustVolume(0.05);
-                return;
             case 'ArrowDown':
                 if (!handlers.canAdjustVolume()) {
                     return;
                 }
                 event.preventDefault();
-                handlers.adjustVolume(-0.05);
+                handlers.adjustVolume(VOLUME_KEY_STEP[event.key]);
                 return;
             case 's':
             case 'S':
-                if (event.shiftKey || !handlers.skipSegment?.()) {
-                    return;
-                }
-                event.preventDefault();
+                this.handleSkipKey(event, handlers);
                 return;
             case 'm':
             case 'M':
@@ -283,6 +277,16 @@ export class ControlsShortcuts {
                 event.preventDefault();
                 handlers.toggleMute();
                 return;
+        }
+    }
+
+    /** `S` is claimed only when a segment was skipped or a skip undone. */
+    private handleSkipKey(
+        event: KeyboardEvent,
+        handlers: ControlsShortcutHandlers
+    ): void {
+        if (!event.shiftKey && handlers.skipSegment?.()) {
+            event.preventDefault();
         }
     }
 
