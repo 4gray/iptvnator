@@ -70,19 +70,16 @@
     },
     "apps/electron-backend/src/app/events/epg-fetch-operation.ts": {
         "complexity": {
-            "Async arrow function": [29]
+            "Async arrow function": [25]
         },
         "max-lines-per-function": {
-            "Arrow function": [235],
-            "Function 'runEpgFetch'": [339]
+            "Arrow function": [197],
+            "Function 'runEpgFetch'": [301]
         }
     },
     "apps/electron-backend/src/app/events/epg-fetch.service.ts": {
         "complexity": {
-            "Async function 'handleFetchEpg'": [31]
-        },
-        "max-lines-per-function": {
-            "Async function 'handleFetchEpg'": [153]
+            "Async function 'handleFetchEpg'": [23]
         }
     },
     "apps/electron-backend/src/app/events/epg-query.service.ts": {

@@ -142,7 +142,7 @@ export async function checkEpgFreshness(
 /**
  * Handle EPG fetch from URLs
  * Automatically skips URLs with fresh data (less than 12 hours old)
- * Processes URLs sequentially to avoid SQLite database locking issues
+ * The worker queue serializes publication across batches.
  */
 export async function handleFetchEpg(
     urls: string[],
@@ -209,6 +209,49 @@ export async function handleFetchEpg(
         return { success: true, skipped: freshUrls };
     }
 
+    const { errors, cancelledCount } = await fetchQueuedSources(
+        urlsToFetch,
+        generations,
+        options,
+        force
+    );
+
+    const hasRetainedSessionCache = sessionCachedUrls.some(
+        (url) => generations.get(url) === epgSourceGeneration(url)
+    );
+    if (errors.length > 0) {
+        return {
+            success:
+                freshUrls.length > 0 ||
+                hasRetainedSessionCache ||
+                errors.length + cancelledCount < urlsToFetch.length,
+            message: errors.join('; '),
+            skipped: freshUrls,
+        };
+    }
+
+    if (
+        cancelledCount > 0 &&
+        cancelledCount === urlsToFetch.length &&
+        freshUrls.length === 0 &&
+        !hasRetainedSessionCache
+    ) {
+        return {
+            success: false,
+            cancelled: true,
+            skipped: freshUrls,
+        };
+    }
+
+    return { success: true, skipped: freshUrls };
+}
+
+async function fetchQueuedSources(
+    urlsToFetch: string[],
+    generations: Map<string, number>,
+    options: ElectronBridgeTrustOptions,
+    force: boolean
+) {
     const sharedInFlight = new Map<
         string,
         ReturnType<typeof epgWorkerService.getSharedInFlight>
@@ -243,9 +286,7 @@ export async function handleFetchEpg(
         );
     });
 
-    const errors: string[] = [];
-    let cancelledCount = 0;
-    for (const url of urlsToFetch) {
+    const fetchOne = async (url: string) => {
         const importId = queuedImportIds.get(url);
         try {
             if (generations.get(url) !== epgSourceGeneration(url)) {
@@ -262,55 +303,47 @@ export async function handleFetchEpg(
                         { importId }
                     );
                 }
-                cancelledCount += 1;
-                continue;
+                return 'cancelled';
             }
             const shared = sharedInFlight.get(url);
-            if (shared) {
-                const outcome = await shared;
-                if (outcome === 'cancelled') {
-                    cancelledCount += 1;
-                }
-                continue;
-            }
+            if (shared) return await shared;
             await epgWorkerService.fetchEpgFromUrl(url, options, force);
-            if (epgWorkerService.getLastFetchOutcome(url) === 'cancelled') {
-                cancelledCount += 1;
-            }
+            return epgWorkerService.getLastFetchOutcome(url);
         } catch (error) {
             epgLogger.error(loggerLabel, 'Error fetching EPG source:', error);
-            errors.push(error instanceof Error ? error.message : String(error));
+            return {
+                error: error instanceof Error ? error.message : String(error),
+            };
         } finally {
             epgWorkerService.clearQueuedImport(url, importId);
         }
+    };
+
+    const attempts: ReturnType<typeof fetchOne>[] = [];
+    for (const [index, url] of urlsToFetch.entries()) {
+        const current = fetchOne(url);
+        attempts.push(current);
+        // Keep local permission prompts and shared attempts in batch order.
+        // No worker (e.g. waiting for a clear) means no early admission.
+        const following = urlsToFetch[index + 1];
+        const ready =
+            following &&
+            following !== url &&
+            /^https?:/i.test(following) &&
+            !sharedInFlight.has(url) &&
+            !sharedInFlight.has(following)
+                ? epgWorkerService.preparationWindow(url)
+                : undefined;
+        if (ready) await Promise.race([current, ready]);
+        else await current;
     }
 
-    const hasRetainedSessionCache = sessionCachedUrls.some(
-        (url) => generations.get(url) === epgSourceGeneration(url)
-    );
-    if (errors.length > 0) {
-        return {
-            success:
-                freshUrls.length > 0 ||
-                hasRetainedSessionCache ||
-                errors.length + cancelledCount < urlsToFetch.length,
-            message: errors.join('; '),
-            skipped: freshUrls,
-        };
+    const errors: string[] = [];
+    let cancelledCount = 0;
+    for (const outcome of await Promise.all(attempts)) {
+        if (outcome === 'cancelled') cancelledCount += 1;
+        if (typeof outcome === 'object') errors.push(outcome.error);
     }
 
-    if (
-        cancelledCount > 0 &&
-        cancelledCount === urlsToFetch.length &&
-        freshUrls.length === 0 &&
-        !hasRetainedSessionCache
-    ) {
-        return {
-            success: false,
-            cancelled: true,
-            skipped: freshUrls,
-        };
-    }
-
-    return { success: true, skipped: freshUrls };
+    return { errors, cancelledCount };
 }

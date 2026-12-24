@@ -61,6 +61,40 @@ describe('handleFetchEpg cancellation outcomes', () => {
         });
     });
 
+    it('offers the next remote guide during a large save and preserves partial batch success', async () => {
+        const { handleFetchEpg } = await import('./epg-fetch.service');
+        const result = handleFetchEpg(
+            ['https://a.example/guide', 'https://b.example/guide'],
+            {},
+            true
+        );
+        await flushPromises();
+        expect(mockWorkerInstances).toHaveLength(1);
+        const writer = mockWorkerInstances[0];
+        writer.emit('message', { type: 'READY' });
+        writer.emit('message', { type: 'EPG_DATABASE_READY' });
+        writer.emit('message', {
+            type: 'EPG_COMMIT_START',
+            canPrepareNext: true,
+        });
+        await flushPromises();
+        expect(mockWorkerInstances).toHaveLength(2);
+        const next = mockWorkerInstances[1];
+        next.emit('message', { type: 'READY' });
+        next.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        writer.emit('message', { type: 'EPG_ERROR', error: 'failed write' });
+        await flushPromises();
+        expect(next.postMessage).toHaveBeenLastCalledWith({
+            type: 'EPG_WRITER_READY',
+        });
+        next.emit('message', { type: 'EPG_COMPLETE' });
+        await expect(result).resolves.toEqual({
+            success: true,
+            message: 'failed write',
+            skipped: [],
+        });
+    });
+
     it('reports cancelled instead of success when an active forced fetch is cancelled', async () => {
         const { handleFetchEpg } = await import('./epg-fetch.service');
         const { epgWorkerService: service } =
