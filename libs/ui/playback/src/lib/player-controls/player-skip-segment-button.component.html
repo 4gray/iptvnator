@@ -26,15 +26,20 @@
     </button>
 }
 <!-- Read out by screen readers: the offer when it appears, and that a skip
-     (pressed or automatic) happened and can be taken back. Always in the DOM,
-     because a live region only announces changes made after it exists. -->
+     (pressed or automatic) happened and can be taken back. When segments
+     touch, both buttons are named, since S then skips again and only the
+     "Undo" button goes back. Always in the DOM, because a live region only
+     announces changes made after it exists. -->
 <span
     class="cdk-visually-hidden"
     role="status"
     aria-live="polite"
     data-test-id="player-controls-skip-status"
 >
-    @if (segment()) {
+    @if (segment() && canUndo()) {
+        {{ 'EMBEDDED_MPV.PLAYER.SKIP_UNDO' | translate }}.
+        {{ labelKey() | translate }}
+    } @else if (segment()) {
         {{ labelKey() | translate }}
     } @else if (canUndo()) {
         {{ 'EMBEDDED_MPV.PLAYER.SKIP_DONE' | translate }}

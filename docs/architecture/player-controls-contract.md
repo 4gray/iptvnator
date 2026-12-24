@@ -709,7 +709,8 @@ The offer is dropped when the segment list changes (another episode).
 A visually hidden `role="status"` region
 (`data-test-id="player-controls-skip-status"`) reads the offer to screen
 readers when it appears and, after a pressed or automatic skip, says that
-it happened and that `S` takes it back. In the compact layout the button
+it happened and that `S` takes it back. While "Undo" shows beside the next
+"Skip" button it names both. In the compact layout the button
 stays 36 px tall and widens its hit area to 44 px with a pseudo-element.
 
 Escape closes the offer for the segment on screen (and a pending "Undo"),
