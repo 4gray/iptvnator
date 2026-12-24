@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "Sport",
-        "LAB": "Lab",
         "ALL_PLAYLISTS": "Alle afspeellijsten",
         "ALL_SPORTS": "Alle sporten",
         "ALSO_ON": "Ook op zenders die je niet hebt:",
@@ -3365,7 +3364,14 @@
             "PAST": "Was op"
         },
         "INFERRED_STOP": "De gids geeft geen eindtijd. Die is geschat.",
-        "LIVE_ONLY": "Alleen live",
+        "AIR": {
+            "ALL": "Alle",
+            "LIVE": "Live",
+            "REPLAYS": "Herhalingen",
+            "LABEL": "Uitzending",
+            "UNCLEAR": "Live of herhaling onduidelijk: {{count}}",
+            "SHOW_ALL": "Alles tonen"
+        },
         "MORE": "Meer",
         "NAME_ONLY": "Alleen de naam komt overeen",
         "NOT_IN_PLAYLISTS": "Geen van je afspeellijsten heeft deze zender",

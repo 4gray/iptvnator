@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "Spor",
-        "LAB": "Laboratuvar",
         "ALL_PLAYLISTS": "Tüm oynatma listeleri",
         "ALL_SPORTS": "Tüm spor dalları",
         "ALSO_ON": "Sizde olmayan kanallarda da var:",
@@ -3365,7 +3364,14 @@
             "PAST": "Şurada yayınlandı"
         },
         "INFERRED_STOP": "Rehber bitiş saati vermiyor. Tahmin edildi.",
-        "LIVE_ONLY": "Yalnızca canlı",
+        "AIR": {
+            "ALL": "Tümü",
+            "LIVE": "Canlı",
+            "REPLAYS": "Tekrarlar",
+            "LABEL": "Yayın",
+            "UNCLEAR": "Canlı mı tekrar mı belirsiz: {{count}}",
+            "SHOW_ALL": "Tümünü göster"
+        },
         "MORE": "Diğer",
         "NAME_ONLY": "Yalnızca ad eşleşiyor",
         "NOT_IN_PLAYLISTS": "Oynatma listelerinizin hiçbirinde bu kanal yok",

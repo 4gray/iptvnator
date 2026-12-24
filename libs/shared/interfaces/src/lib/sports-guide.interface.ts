@@ -52,7 +52,8 @@ export interface ElectronBridgeSportsGuideRequest {
     sport?: string;
     league?: string;
     query?: string;
-    liveOnly?: boolean;
+    /** Keep only live showings or only replays. */
+    air?: 'live' | 'replay';
     mineOnly?: boolean;
     follows?: SportsFollows;
     /** Display EPG offset in ms so pin date keys align with display day. */
@@ -210,6 +211,8 @@ export interface SportsGuideResponse {
         scopedCount: number;
         sports: { sport: string; count: number }[];
         leagues: { key: string; name: string; count: number }[];
+        /** Behind each side of "All, Live, Replays", whichever is chosen. */
+        air: { all: number; live: number; replay: number };
     };
     /** Team dictionary in use: its build date and number of teams. */
     dictionary?: { built: string; teams: number };

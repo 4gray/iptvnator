@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "Desporto",
-        "LAB": "Laboratório",
         "ALL_PLAYLISTS": "Todas as playlists",
         "ALL_SPORTS": "Todos os desportos",
         "ALSO_ON": "Também em canais que não tem:",
@@ -3365,7 +3364,14 @@
             "PAST": "Deu em"
         },
         "INFERRED_STOP": "O guia não indica a hora de fim. É uma estimativa.",
-        "LIVE_ONLY": "Só diretos",
+        "AIR": {
+            "ALL": "Todos",
+            "LIVE": "Diretos",
+            "REPLAYS": "Repetições",
+            "LABEL": "Transmissão",
+            "UNCLEAR": "Direto ou repetição por esclarecer: {{count}}",
+            "SHOW_ALL": "Mostrar todos"
+        },
         "MORE": "Mais",
         "NAME_ONLY": "Só o nome coincide",
         "NOT_IN_PLAYLISTS": "Nenhuma das suas playlists tem este canal",

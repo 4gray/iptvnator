@@ -40,16 +40,6 @@
     white-space: nowrap;
 }
 
-.sports__lab {
-    padding: var(--app-space-0-5) var(--app-space-2);
-    border-radius: var(--app-radius-full, 999px);
-    background: var(--app-selection-surface);
-    color: var(--app-selection-color);
-    font-size: var(--app-text-2xs);
-    font-weight: 500;
-    line-height: 1.6;
-}
-
 .sports__days {
     display: inline-flex;
     padding: var(--app-space-0-5);
@@ -243,6 +233,68 @@
     overflow-y: auto;
     padding: var(--app-space-2) var(--app-space-3) var(--app-space-6);
     border-inline-end: 1px solid var(--app-separator);
+}
+
+// All, live or replays: the switch scopes the list it sits on.
+.sports__air {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--app-space-0-5);
+    padding: var(--app-space-0-5);
+    border-radius: var(--app-radius-md, 10px);
+    background: var(--app-widget-bg);
+}
+
+.sports__air-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--app-space-1-5);
+    min-height: 32px;
+    padding: 0 var(--app-space-2);
+    border: 0;
+    border-radius: var(--app-radius-sm, 8px);
+    background: none;
+    color: var(--app-body-color);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid
+            var(--app-focus-ring, var(--app-selection-color));
+        outline-offset: 1px;
+    }
+
+    &[aria-pressed='true'] {
+        background: var(--app-selection-surface);
+        color: var(--app-selection-color);
+        font-weight: 600;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}
+
+.sports__air-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--app-status-live);
+}
+
+.sports__air-count {
+    font-size: var(--app-text-xs);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
 }
 
 .sports__section {

@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "Sport",
-        "LAB": "Labo",
         "ALL_PLAYLISTS": "Toutes les playlists",
         "ALL_SPORTS": "Tous les sports",
         "ALSO_ON": "Aussi sur des chaînes que vous n’avez pas :",
@@ -3365,7 +3364,14 @@
             "PAST": "Était sur"
         },
         "INFERRED_STOP": "Le guide ne donne pas d’heure de fin. Elle est estimée.",
-        "LIVE_ONLY": "Directs seulement",
+        "AIR": {
+            "ALL": "Tous",
+            "LIVE": "Directs",
+            "REPLAYS": "Rediffusions",
+            "LABEL": "Diffusion",
+            "UNCLEAR": "Direct ou rediffusion incertain : {{count}}",
+            "SHOW_ALL": "Tout afficher"
+        },
         "MORE": "Plus",
         "NAME_ONLY": "Seul le nom correspond",
         "NOT_IN_PLAYLISTS": "Aucune de vos playlists ne contient cette chaîne",

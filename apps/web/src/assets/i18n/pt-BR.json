@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "Esportes",
-        "LAB": "Laboratório",
         "ALL_PLAYLISTS": "Todas as playlists",
         "ALL_SPORTS": "Todos os esportes",
         "ALSO_ON": "Também em canais que você não tem:",
@@ -3365,7 +3364,14 @@
             "PAST": "Passou em"
         },
         "INFERRED_STOP": "O guia não informa o horário de término. Ele é estimado.",
-        "LIVE_ONLY": "Só ao vivo",
+        "AIR": {
+            "ALL": "Todos",
+            "LIVE": "Ao vivo",
+            "REPLAYS": "Reprises",
+            "LABEL": "Transmissão",
+            "UNCLEAR": "Ao vivo ou reprise indefinido: {{count}}",
+            "SHOW_ALL": "Mostrar todos"
+        },
         "MORE": "Mais",
         "NAME_ONLY": "Só o nome coincide",
         "NOT_IN_PLAYLISTS": "Nenhuma das suas playlists tem este canal",

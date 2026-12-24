@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "体育",
-        "LAB": "实验室",
         "ALL_PLAYLISTS": "所有播放列表",
         "ALL_SPORTS": "所有项目",
         "ALSO_ON": "您没有的频道也在播出：",
@@ -3365,7 +3364,14 @@
             "PAST": "曾在以下频道播出"
         },
         "INFERRED_STOP": "节目单没有结束时间，此为估算。",
-        "LIVE_ONLY": "仅看直播",
+        "AIR": {
+            "ALL": "全部",
+            "LIVE": "直播",
+            "REPLAYS": "重播",
+            "LABEL": "播出",
+            "UNCLEAR": "无法确定是直播还是重播：{{count}}",
+            "SHOW_ALL": "显示全部"
+        },
         "MORE": "更多",
         "NAME_ONLY": "仅名称匹配",
         "NOT_IN_PLAYLISTS": "您的播放列表中都没有这个频道",

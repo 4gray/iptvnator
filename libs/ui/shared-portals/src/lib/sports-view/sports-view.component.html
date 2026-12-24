@@ -6,7 +6,6 @@
     <header class="sports__bar">
         <h1 class="sports__title">
             {{ 'SPORTS.TITLE' | translate }}
-            <span class="sports__lab">{{ 'SPORTS.LAB' | translate }}</span>
         </h1>
         @if (state() === 'ready' || state() === 'loading') {
             <div
@@ -161,15 +160,6 @@
                     {{ 'SPORTS.MINE' | translate }}
                 </button>
             }
-            <button
-                type="button"
-                class="sports__chip"
-                data-test-id="sports-live-only"
-                [attr.aria-pressed]="liveOnly()"
-                (click)="liveOnly.set(!liveOnly())"
-            >
-                {{ 'SPORTS.LIVE_ONLY' | translate }}
-            </button>
             <button
                 mat-icon-button
                 type="button"
@@ -332,6 +322,35 @@
             } @else {
                 <div class="sports__body">
                     <div class="sports__list" data-test-id="sports-list">
+                        <div
+                            class="sports__air"
+                            role="group"
+                            [attr.aria-label]="'SPORTS.AIR.LABEL' | translate"
+                        >
+                            @for (tab of airTabs(); track tab.id) {
+                                <button
+                                    type="button"
+                                    class="sports__air-tab"
+                                    [attr.data-test-id]="
+                                        'sports-air-' + (tab.id || 'all')
+                                    "
+                                    [attr.aria-pressed]="air() === tab.id"
+                                    [disabled]="!tab.count && air() !== tab.id"
+                                    (click)="air.set(tab.id)"
+                                >
+                                    @if (tab.id === 'live') {
+                                        <span
+                                            class="sports__air-dot"
+                                            aria-hidden="true"
+                                        ></span>
+                                    }
+                                    {{ 'SPORTS.AIR.' + tab.key | translate }}
+                                    <span class="sports__air-count">{{
+                                        tab.count
+                                    }}</span>
+                                </button>
+                            }
+                        </div>
                         @for (section of sections(); track section.timing) {
                             @if (section.folded) {
                                 <button
@@ -520,6 +539,23 @@
                                     </ul>
                                 </section>
                             }
+                        }
+                        @if (unclear() > 0) {
+                            <button
+                                type="button"
+                                class="sports__fold"
+                                data-test-id="sports-air-unclear"
+                                [matTooltip]="'SPORTS.AIR.SHOW_ALL' | translate"
+                                (click)="air.set('')"
+                            >
+                                {{
+                                    'SPORTS.AIR.UNCLEAR'
+                                        | translate: { count: unclear() }
+                                }}
+                                <mat-icon aria-hidden="true"
+                                    >chevron_right</mat-icon
+                                >
+                            </button>
                         }
                         @if (unchecked() > 0) {
                             <button

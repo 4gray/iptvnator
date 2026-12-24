@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "Deportes",
-        "LAB": "Laboratorio",
         "ALL_PLAYLISTS": "Todas las listas",
         "ALL_SPORTS": "Todos los deportes",
         "ALSO_ON": "También en canales que no tienes:",
@@ -3365,7 +3364,14 @@
             "PAST": "Se emitió en"
         },
         "INFERRED_STOP": "La guía no indica la hora de fin. Es una estimación.",
-        "LIVE_ONLY": "Solo directos",
+        "AIR": {
+            "ALL": "Todos",
+            "LIVE": "Directos",
+            "REPLAYS": "Repeticiones",
+            "LABEL": "Emisión",
+            "UNCLEAR": "Sin aclarar si es directo o repetición: {{count}}",
+            "SHOW_ALL": "Mostrar todos"
+        },
         "MORE": "Más",
         "NAME_ONLY": "Solo coincide el nombre",
         "NOT_IN_PLAYLISTS": "Ninguna de tus listas tiene este canal",

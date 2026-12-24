@@ -27,7 +27,7 @@ export interface SportsGuideQuery {
     sport?: string;
     league?: string;
     query?: string;
-    liveOnly?: boolean;
+    air?: 'live' | 'replay';
     mineOnly?: boolean;
     follows?: SportsFollows;
 }
@@ -158,7 +158,7 @@ export class SportsGuideService {
                 ...(query.sport ? { sport: query.sport } : {}),
                 ...(query.league ? { league: query.league } : {}),
                 ...(query.query?.trim() ? { query: query.query.trim() } : {}),
-                ...(query.liveOnly ? { liveOnly: true } : {}),
+                ...(query.air ? { air: query.air } : {}),
                 ...(query.mineOnly
                     ? {
                           mineOnly: true,

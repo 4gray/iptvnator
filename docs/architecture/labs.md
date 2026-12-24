@@ -219,8 +219,16 @@ by spelling rules.
 
 - **Screen.** One toolbar row: yesterday, today or tomorrow; a sport menu
   and a league menu built from what the day contains; "Mine" once the
-  user follows something; "Live only"; a menu with the playlist (when
-  there is more than one) and "Read the guide again". The search by
+  user follows something; a menu with the playlist (when
+  there is more than one) and "Read the guide again". Above the list sits
+  a switch "All, Live, Replays" with a count on each side. Live is `live`
+  and `likelyLive`, Replays is `replay` and `likelyReplay`, judged by the
+  showing the row speaks about; a game the guide cannot tell apart is only
+  under All, and a line under the list says how many those are. The counts
+  follow the day and every other filter but not the switch itself, and a
+  side with nothing in it cannot be chosen. On a day the worker answers in
+  part, the side travels as `air` and the counts come back in
+  `facets.air`. The title carries no "Labs" badge. The search by
   team, league or channel is the workspace header's search box: the
   route kind `sports` is a `local-filter` page, the term travels in `q`
   and the route passes it to the view. While another day, playlist or

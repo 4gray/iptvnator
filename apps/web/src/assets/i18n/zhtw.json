@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "體育",
-        "LAB": "實驗室",
         "ALL_PLAYLISTS": "所有播放清單",
         "ALL_SPORTS": "所有項目",
         "ALSO_ON": "您沒有的頻道也有播出：",
@@ -3365,7 +3364,14 @@
             "PAST": "曾在以下頻道播出"
         },
         "INFERRED_STOP": "節目表沒有結束時間，此為估算。",
-        "LIVE_ONLY": "只看直播",
+        "AIR": {
+            "ALL": "全部",
+            "LIVE": "直播",
+            "REPLAYS": "重播",
+            "LABEL": "播出",
+            "UNCLEAR": "無法確定是直播還是重播：{{count}}",
+            "SHOW_ALL": "顯示全部"
+        },
         "MORE": "更多",
         "NAME_ONLY": "只有名稱相符",
         "NOT_IN_PLAYLISTS": "您的播放清單中都沒有這個頻道",

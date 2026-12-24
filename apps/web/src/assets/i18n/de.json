@@ -3335,7 +3335,6 @@
     },
     "SPORTS": {
         "TITLE": "Sport",
-        "LAB": "Labor",
         "ALL_PLAYLISTS": "Alle Playlists",
         "ALL_SPORTS": "Alle Sportarten",
         "ALSO_ON": "Auch auf Sendern, die du nicht hast:",
@@ -3365,7 +3364,14 @@
             "PAST": "Lief auf"
         },
         "INFERRED_STOP": "Das TV-Programm nennt kein Ende. Es ist geschätzt.",
-        "LIVE_ONLY": "Nur live",
+        "AIR": {
+            "ALL": "Alle",
+            "LIVE": "Live",
+            "REPLAYS": "Wiederholungen",
+            "LABEL": "Übertragung",
+            "UNCLEAR": "Live oder Wiederholung unklar: {{count}}",
+            "SHOW_ALL": "Alle anzeigen"
+        },
         "MORE": "Mehr",
         "NAME_ONLY": "Nur der Name passt",
         "NOT_IN_PLAYLISTS": "Keine deiner Playlists hat diesen Sender",
