@@ -14,15 +14,15 @@ describe('Settings library switcher', () => {
         name: 'Studio',
         hasToken: true,
     };
-    const change = jest.fn();
-    const count = jest.fn();
-    const list = jest.fn();
-    const confirm = jest.fn();
+    const change = vi.fn();
+    const count = vi.fn();
+    const list = vi.fn();
+    const confirm = vi.fn();
     const sync = {
         connection: null as SavedSourceServerConnection | null,
         state: signal('local'),
         sourceIds: signal(new Set(['first', 'second'])),
-        refresh: jest.fn(),
+        refresh: vi.fn(),
     };
     let fixture: ComponentFixture<SettingsLibrarySwitcherComponent>;
     const find = (id: string): HTMLElement =>
@@ -47,7 +47,7 @@ describe('Settings library switcher', () => {
     }
 
     beforeEach(async () => {
-        jest.resetAllMocks();
+        vi.resetAllMocks();
         sync.connection = null;
         sync.state.set('local');
         list.mockReturnValue([server]);
@@ -200,7 +200,7 @@ describe('Settings library switcher', () => {
         sync.state.set('connected');
         await settle();
         expect(find('library-server').textContent).toContain('· 2');
-        const local = jest.fn();
+        const local = vi.fn();
         fixture.componentInstance.localSelected.subscribe(local);
         find('source-server-disconnect').click();
         expect(local).toHaveBeenCalledTimes(1);
