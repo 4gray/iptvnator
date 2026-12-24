@@ -43,6 +43,39 @@ function canStreamPublication(
         .get();
 }
 
+// SQLite omits IF NOT EXISTS in sqlite_schema. Check both definitions
+// exactly so a custom, unique or partial index never qualifies by name.
+function hasGuideIndex(db: BetterSqlite3.Database, ddl: string): boolean {
+    return !!db
+        .prepare(
+            "SELECT 1 FROM main.sqlite_schema WHERE type='index' AND tbl_name='epg_programs' AND sql=?"
+        )
+        .get(ddl.replace(' IF NOT EXISTS', ''));
+}
+
+function maintainGuideIndexes(db: BetterSqlite3.Database, total: number): void {
+    if (total < 10_000 || !epgCacheReady(db)) return;
+    // Each short key is already the leftmost column of a range index.
+    for (const [prefix, column, range, columns] of [
+        ['channel', 'channel_id', 'time_range', 'channel_id, start, stop'],
+        [
+            'source',
+            'source_url',
+            'source_time_range',
+            'source_url, channel_id, start, stop',
+        ],
+    ]) {
+        const name = `idx_epg_programs_${prefix}`;
+        const short = `CREATE INDEX IF NOT EXISTS ${name} ON epg_programs(${column})`;
+        const covering = `CREATE INDEX idx_epg_programs_${range} ON epg_programs(${columns})`;
+        if (process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1') {
+            db.exec(short);
+        } else if (hasGuideIndex(db, short) && hasGuideIndex(db, covering)) {
+            db.exec(`DROP INDEX main.${name}`);
+        }
+    }
+}
+
 // Build secondary indexes once for a large first load. Use only our
 // definitions, keeping the unique key, optional indexes and rollback intact.
 function deferEmptyGuideIndexes(
@@ -57,9 +90,6 @@ function deferEmptyGuideIndexes(
     )
         return [];
 
-    const exists = db.prepare(
-        "SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?"
-    );
     const restore: string[] = [];
     for (const ddl of [
         ...EPG_CACHE_SCHEMA,
@@ -70,8 +100,8 @@ function deferEmptyGuideIndexes(
             /^CREATE INDEX IF NOT EXISTS (idx_epg_programs_\w+) ON epg_programs\(/.exec(
                 ddl
             )?.[1];
-        if (!name || !exists.get(name)) continue;
-        db.exec(`DROP INDEX ${name}`);
+        if (!name || !hasGuideIndex(db, ddl)) continue;
+        db.exec(`DROP INDEX main.${name}`);
         restore.push(ddl);
     }
     return restore;
@@ -253,6 +283,7 @@ export class EpgImportStaging {
             return 1;
         };
         const publish = this.db.transaction(() => {
+            maintainGuideIndexes(this.db, total);
             let clear = true;
             this.readChannels((rows) => {
                 this.assertNotCancelled(cancelHooks);

@@ -2437,9 +2437,14 @@ Both paths use the same validation, batch and progress rules. Compact dates
 with numeric offsets can use native ISO parsing through day 28. The strict
 parser checks month ends to prevent rollover of invalid dates.
 
-For an empty dedicated guide and at least 10,000 staged programmes the
-worker builds the existing secondary programme indexes after insertion,
-inside the same transaction. The unique programme key stays in force.
+With at least 10,000 staged programmes the worker drops the dedicated
+guide's single-column channel and source indexes inside the publication
+transaction. Each requires an exact match for both the original definition
+and the range index starting with the same column. The next large import
+with `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` recreates the short indexes.
+Freed pages stay available for reuse. For an empty guide the worker builds
+the remaining standard secondary indexes after insertion. The unique
+programme key stays in force. Cancellation rolls back all index changes.
 
 Before publication the worker reads deduplicated intervals directly from
 the staging index in pages of 1,000. The last sequence in each page points
@@ -2462,6 +2467,10 @@ catalogue attachment. It detaches the catalogue before publication. Both
 archive retention and metadata restoration seek each successive channel
 using the source and channel prefix of `idx_epg_programs_source_time_range`.
 Older databases without this index fall back to `SELECT DISTINCT`.
+When refreshing or clearing a source the worker ranks surviving metadata
+once per affected channel. All five fields come from that snapshot. Without
+a snapshot the channel keeps its ID as the display name and uses the first
+remaining programme source, falling back to the current source.
 
 On a source-aware cache the worker records expired, overlapping and
 rescheduled listings in a file-backed temporary table keyed by action,
