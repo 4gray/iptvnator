@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "다른 검색어를 시도해 보세요",
         "DETAILS_DIALOG": {
             "TITLE": "채널 세부정보",
-            "DESCRIPTION": "재생목록 파일에서 파싱한 읽기 전용 메타데이터입니다.",
-            "SUMMARY": "요약",
-            "TVG": "TVG 메타데이터",
             "CATCHUP": "다시보기",
-            "HTTP": "HTTP 헤더",
-            "NAME": "이름",
             "CHANNEL_ID": "채널 ID",
             "STREAM_URL": "스트림 URL",
-            "COPY_STREAM_URL": "스트림 URL 복사",
-            "GROUP": "그룹",
             "RADIO": "라디오",
-            "CATCHUP_AVAILABLE": "다시보기 지원",
-            "WINDOW": "아카이브 기간",
             "PLAYBACK_SUPPORTED": "재생 지원됨",
             "EPG_PARAMS": "EPG 파라미터",
             "TIMESHIFT": "타임시프트",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "다시보기 유형",
             "CATCHUP_SOURCE": "다시보기 소스",
-            "CATCHUP_DAYS": "다시보기 기간",
             "HTTP_ORIGIN": "Origin 헤더",
             "HTTP_REFERRER": "Referrer 헤더",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "제공되지 않음",
-            "NOT_AVAILABLE": "사용 불가",
             "DAYS_ONE": "1일",
-            "DAYS_OTHER": "{{count}}일"
+            "DAYS_OTHER": "{{count}}일",
+            "CATCHUP_NONE": "이 재생목록에서 제공하지 않음",
+            "NOT_SET": "재생목록에 설정되지 않음:",
+            "COPY_VALUE": "{{field}} 복사"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "그룹 관리"

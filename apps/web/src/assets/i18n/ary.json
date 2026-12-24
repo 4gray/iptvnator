@@ -1430,19 +1430,10 @@
         "TRY_DIFFERENT_SEARCH": "جرب كلمة بحث أخرى",
         "DETAILS_DIALOG": {
             "TITLE": "تفاصيل القناة",
-            "DESCRIPTION": "بيانات وصفية للقراءة فقط مستخرجة من ملف قائمة التشغيل.",
-            "SUMMARY": "ملخص",
-            "TVG": "بيانات TVG",
             "CATCHUP": "إعادة المشاهدة",
-            "HTTP": "رؤوس HTTP",
-            "NAME": "الاسم",
             "CHANNEL_ID": "ID ديال القناة",
             "STREAM_URL": "رابط البث",
-            "COPY_STREAM_URL": "نسخ رابط البث",
-            "GROUP": "المجموعة",
             "RADIO": "راديو مباشر",
-            "CATCHUP_AVAILABLE": "إعادة المشاهدة متوفرة",
-            "WINDOW": "نافذة الأرشيف",
             "PLAYBACK_SUPPORTED": "التشغيل مدعوم",
             "EPG_PARAMS": "بارامترات EPG",
             "TIMESHIFT": "مشاهدة مؤجلة",
@@ -1453,14 +1444,14 @@
             "TVG_REC": "TVG rec",
             "CATCHUP_TYPE": "نوع إعادة المشاهدة",
             "CATCHUP_SOURCE": "مصدر إعادة المشاهدة",
-            "CATCHUP_DAYS": "أيام إعادة المشاهدة",
             "HTTP_ORIGIN": "Origin",
             "HTTP_REFERRER": "Referrer",
             "HTTP_USER_AGENT": "User-Agent",
-            "EMPTY": "ما متوفرش",
-            "NOT_AVAILABLE": "ما متوفرش",
             "DAYS_ONE": "نهار واحد",
-            "DAYS_OTHER": "{{count}} ديال الأيام"
+            "DAYS_OTHER": "{{count}} ديال الأيام",
+            "CATCHUP_NONE": "ماكاينش فهاد اللائحة",
+            "NOT_SET": "ماشي محدد فاللائحة:",
+            "COPY_VALUE": "نسخ: {{field}}"
         },
         "GROUP_MANAGEMENT": {
             "TITLE": "تدبير المجموعات"

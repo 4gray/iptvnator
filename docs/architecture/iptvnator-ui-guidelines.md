@@ -1620,11 +1620,14 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   `ConfirmDialogData.subtitle` is required for the same reason; the message
   stays in the body. A dialog title drops a menu label's ellipsis.
   A dialog with a hero band (the
-  account info and channel details dialogs) keeps the band as the body's
+  account info dialog) keeps the band as the body's
   first block, edge to edge through negative margins, with its title and
   subtitle in the shell's header and its status pills in
   `appDialogHeaderEnd`; a media dialog (trailer, episode info) does the
-  same with its frame or still. Widths come from `dialogSize()`; the two
+  same with its frame or still. A read-only details dialog (channel
+  details) is one definition list instead: only the values that are set,
+  a copy button on addresses and ids, and the missing fields named in one
+  line, never one "Not provided" per row. Widths come from `dialogSize()`; the two
   account dialogs keep their wider explicit width for their stats grid, and
   the trailer its 880px for a 16:9 frame. A picker whose list should scroll
   under fixed search and bulk actions sets `bodyLayout="column"`: the body

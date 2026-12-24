@@ -924,7 +924,7 @@ describe('GroupsViewComponent', () => {
             expect.objectContaining({
                 data: movieClassic,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });
