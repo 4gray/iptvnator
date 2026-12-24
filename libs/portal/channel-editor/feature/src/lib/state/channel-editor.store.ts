@@ -179,10 +179,10 @@ export class ChannelEditorStore {
             changed.reduce(acceptNewCategory, state);
         const previous = this.visibility();
         const accepts = !hidden && accept(previous) !== previous;
-        if (accepts) this.save(accept);
+        const undoAccept = accepts ? this.saveUndoable(accept) : null;
         this.remember(label, () => {
             this.saveCategories(toggled, !hidden);
-            if (accepts) this.save(restore(previous));
+            undoAccept?.();
         });
     }
 
@@ -199,9 +199,21 @@ export class ChannelEditorStore {
     }
 
     private apply(edit: Edit, label: Omit<AppliedChange, 'undo'>): void {
-        const previous = this.visibility();
-        this.save(edit);
-        this.remember(label, () => this.save(restore(previous)));
+        this.remember(label, this.saveUndoable(edit));
+    }
+
+    /**
+     * Saves an edit and returns its Undo. The edit notes the state it changes
+     * each time it runs: once an earlier save fails, that is a state without
+     * the rejected change, also for an Undo that is queued already.
+     */
+    private saveUndoable(edit: Edit): () => void {
+        let previous = this.visibility();
+        this.save((state) => {
+            previous = state;
+            return edit(state);
+        });
+        return () => this.save((state) => restore(previous, state));
     }
 
     private remember(
@@ -259,6 +271,9 @@ export class ChannelEditorStore {
 }
 
 /** A refresh in between may have recorded new channels: those stay. */
-function restore(previous: ChannelVisibilityState): Edit {
-    return ({ added }) => ({ ...previous, ...(added ? { added } : {}) });
+function restore(
+    previous: ChannelVisibilityState,
+    { added }: ChannelVisibilityState
+): ChannelVisibilityState {
+    return { ...previous, ...(added ? { added } : {}) };
 }

@@ -141,4 +141,17 @@ describe('ChannelEditorStore', () => {
         expect(store.isCategoryHidden('sports')).toBe(true);
         expect(store.lastChange()).toBeNull();
     });
+
+    it('leaves a rejected edit out of an Undo queued behind it', async () => {
+        store.setHidden(channel('n3'), true);
+        await store.settled();
+        update.mockRejectedValueOnce(new Error('Synthetic write failure'));
+        store.setHidden(channel('n1'), true);
+        store.setHidden(channel('n2'), true);
+        store.undo();
+        expect(hidden()).toEqual(['n1', 'n3']);
+        await store.settled();
+        expect(Object.keys(saved.entries)).toEqual(['n3']);
+        expect(hidden()).toEqual(['n3']);
+    });
 });
