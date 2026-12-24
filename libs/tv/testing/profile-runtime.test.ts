@@ -1,0 +1,257 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sameFavoriteScope, ProfileRuntime } from '@iptvnator/tv/data-access';
+import { liveItem } from './favorites-fixture';
+import { settle } from './catalog-fixtures';
+import {
+    a,
+    aId,
+    bId,
+    media,
+    server,
+    setup,
+    signal,
+} from './profile-runtime-fixture';
+
+test('verified named choice projects only local personal state; Default survives and global theme persists separately', async (t) => {
+    server(t);
+    const { storage, repo, library } = await setup(t);
+    const owner = repo.owner;
+    const defaultStart = repo.data;
+    await storage.updateProfileState(library, a, (state) => ({
+        ...state,
+        favorites: [media('A')],
+        favoritesMode: 'shared',
+        favoritesConsent: 'hidden-consent',
+    }));
+    let retired = 0;
+    await repo.activateProfile(aId, '1234', signal(), () => retired++);
+    assert.equal(retired, 1);
+    assert.equal(repo.isNamedProfile, true);
+    assert.equal(repo.data.favorites[0].title, 'A');
+    assert.equal(repo.data.favoritesMode, 'local');
+    assert.equal(repo.data.favoritesConsent, '');
+    await assert.rejects(
+        repo.update((data) => ({ ...data, favorites: [media('Stale')] }), owner)
+    );
+    await repo.update((data) => ({ ...data, favorites: [media('A updated')] }));
+    await repo.update((data) => ({ ...data, layout: 'shelf' }));
+    await assert.rejects(
+        repo.update((data) => ({
+            ...data,
+            favoritesMode: 'shared',
+            favoritesConsent: 'new',
+        }))
+    );
+    await assert.rejects(
+        repo.update((data) => ({ ...data, layout: 'cinema', favorites: [] }))
+    );
+    const stored = await storage.readProfileState(library, a);
+    assert.equal(stored.favorites[0].title, 'A updated');
+    assert.equal(stored.favoritesConsent, 'hidden-consent');
+    assert.equal(stored.favoritesMode, 'shared');
+    const defaults = await storage.read();
+    assert.equal(defaults.favorites[0].title, 'Default');
+    assert.equal(defaults.layout, 'shelf');
+    await repo.returnToDefault(() => retired++);
+    assert.equal(retired, 2);
+    assert.equal(repo.data.favorites[0].title, 'Default');
+    assert.equal(repo.data.favoritesMode, 'shared');
+    assert.equal(repo.data.layout, 'shelf');
+    assert.equal(
+        sameFavoriteScope(repo.data, defaultStart),
+        false,
+        'old Default outbox work cannot resume after return'
+    );
+});
+
+test('late timer/profile A write cannot update B or revived Default', async (t) => {
+    server(t);
+    const { repo, storage, library } = await setup(t);
+    await repo.activateProfile(aId, '1234', signal(), () => undefined);
+    const aOwner = repo.owner;
+    const captured = () =>
+        repo.update(
+            (data) => ({ ...data, favorites: [media('Old timer')] }),
+            aOwner
+        );
+    await repo.activateProfile(bId, '', signal(), () => undefined);
+    await assert.rejects(captured());
+    assert.equal(repo.data.favorites.length, 0);
+    assert.deepEqual(
+        (await storage.readProfileState(library, a)).favorites,
+        []
+    );
+    await repo.returnToDefault(() => undefined);
+    await assert.rejects(captured());
+    assert.equal(repo.data.favorites[0].title, 'Default');
+});
+
+test('concurrent unlock results publish only the latest choice', async (t) => {
+    let resolve!: (response: Response) => void;
+    let waiting = false;
+    server(t, () => {
+        waiting = true;
+        return new Promise((done) => {
+            resolve = done;
+        });
+    });
+    const { repo } = await setup(t);
+    let retired = 0;
+    const first = repo.activateProfile(aId, '1234', signal(), () => retired++);
+    const rejected = assert.rejects(first);
+    for (let i = 0; i < 200 && !waiting; i++) await settle();
+    assert.ok(waiting);
+    await repo.activateProfile(bId, '', signal(), () => retired++);
+    resolve(Response.json({ unlocked: true }));
+    await rejected;
+    assert.equal(retired, 1);
+    assert.equal(repo.activeProfile?.id, bId);
+});
+
+test('failed profile read keeps previous projection and never replaces its records', async (t) => {
+    server(t);
+    const { repo, db, storage, library } = await setup(t);
+    await storage.updateProfileState(library, a, (state) => ({
+        ...state,
+        favorites: [media('A')],
+    }));
+    await repo.activateProfile(aId, '1234', signal(), () => undefined);
+    db.failRequest = (operation) => operation === 'get';
+    await assert.rejects(
+        repo.activateProfile(bId, '', signal(), () => undefined)
+    );
+    db.failRequest = undefined;
+    assert.equal(repo.activeProfile?.id, aId);
+    assert.equal(repo.data.favorites[0].title, 'A');
+    assert.equal((await storage.read()).favorites[0].title, 'Default');
+});
+
+test('changing the exact library connection during verification prevents activation; named mode refuses replacement', async (t) => {
+    let resolve!: (response: Response) => void;
+    let waiting = false;
+    server(t, () => {
+        waiting = true;
+        return new Promise((done) => {
+            resolve = done;
+        });
+    });
+    const { repo } = await setup(t);
+    let retired = 0;
+    const pending = repo.activateProfile(
+        aId,
+        '1234',
+        signal(),
+        () => retired++
+    );
+    const rejected = assert.rejects(pending);
+    for (let i = 0; i < 200 && !waiting; i++) await settle();
+    assert.ok(waiting);
+    await repo.update((data) => {
+        assert.ok(data.library);
+        return {
+            ...data,
+            library: { ...data.library, token: 'replacement-token' },
+        };
+    });
+    resolve(Response.json({ unlocked: true }));
+    await rejected;
+    assert.equal(retired, 0);
+    assert.equal(repo.isNamedProfile, false);
+    await repo.activateProfile(bId, '', signal(), () => retired++);
+    await assert.rejects(
+        repo.update((data) => ({ ...data, library: undefined }))
+    );
+    assert.equal(repo.isNamedProfile, true);
+    assert.equal(repo.data.library?.token, 'replacement-token');
+});
+
+test('runtime activation stops/checkpoints old playback, retires routes and fences captured saves', async (t) => {
+    server(t);
+    const { repo, storage, library } = await setup(t);
+    const active: { current?: ReturnType<ProfileRuntime['capture']> } = {};
+    let stopping: Promise<void> | undefined;
+    const order: string[] = [];
+    const movie = { ...liveItem, kind: 'movie' as const };
+    const progress = { item: movie, seconds: 23, duration: 100, updated: 10 };
+    const runtime = new ProfileRuntime(
+        repo,
+        {
+            stop: () => {
+                order.push('stop');
+                if (active.current?.playback.owns())
+                    stopping = active.current.playback.save(progress);
+            },
+            clearDiagnostic: () => order.push('diagnostic'),
+        },
+        () => order.push('routes/browse/retries')
+    );
+    await runtime.activate(aId, '1234', signal());
+    const current = (active.current = runtime.capture());
+    order.length = 0;
+    const oldSave = current.playback.save;
+    const oldUpdate = current.update;
+    await runtime.activate(bId, '', signal());
+    await stopping;
+    assert.deepEqual(order, ['stop', 'diagnostic', 'routes/browse/retries']);
+    assert.equal(
+        (await storage.readProfileState(library, a)).positions[movie.id]
+            .seconds,
+        23
+    );
+    assert.deepEqual(repo.data.positions, {});
+    assert.equal(current.owns(), false);
+    await assert.rejects(oldSave({ ...progress, seconds: 99 }));
+    await assert.rejects(
+        oldUpdate((d) => ({ ...d, favorites: [media('A stale')] }))
+    );
+    assert.equal(repo.data.favorites.length, 0);
+    const bSession = runtime.capture();
+    await bSession.playback.save({ ...progress, seconds: 40 });
+    assert.equal(repo.data.positions[movie.id].seconds, 40);
+    assert.equal(
+        (await storage.readProfileState(library, a)).positions[movie.id]
+            .seconds,
+        23
+    );
+    await runtime.returnToDefault();
+    assert.equal(bSession.owns(), false);
+    assert.equal(repo.data.favorites[0]?.title, 'Default');
+});
+
+test('cancelled or denied unlock does not stop playback or retire the current view', async (t) => {
+    let resolve!: (response: Response) => void;
+    let attempts = 0;
+    server(t, () => {
+        attempts++;
+        return new Promise((done) => {
+            resolve = done;
+        });
+    });
+    const { repo } = await setup(t);
+    let retired = 0;
+    const runtime = new ProfileRuntime(
+        repo,
+        { stop: () => retired++, clearDiagnostic: () => retired++ },
+        () => retired++
+    );
+    const owner = repo.owner;
+    for (const denied of [false, true]) {
+        const expected = attempts + 1;
+        const abort = new AbortController();
+        const choosing = runtime.activate(aId, '1234', abort.signal);
+        const rejected = assert.rejects(choosing);
+        for (let i = 0; i < 200 && attempts < expected; i++) await settle();
+        assert.equal(attempts, expected);
+        if (!denied) abort.abort();
+        resolve(
+            denied
+                ? Response.json({ code: 'pin_locked' }, { status: 429 })
+                : Response.json({ unlocked: true })
+        );
+        await rejected;
+        assert.equal(retired, 0);
+        assert.equal(repo.owner, owner);
+        assert.equal(repo.data.favorites[0]?.title, 'Default');
+    }
+});

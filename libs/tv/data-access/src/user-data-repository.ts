@@ -1,0 +1,268 @@
+import {
+    initialData,
+    LatestRequest,
+    type UserData,
+    type LibrarySettings,
+    type ProfilePersonalState,
+} from '@iptvnator/tv/util';
+import {
+    DEFAULT_PROFILE_ID,
+    type ServerProfile,
+} from '@iptvnator/shared/interfaces/profiles';
+import { ServerLibrary } from './library';
+import type { UserDataStorage } from './storage';
+import { markUserDataOwner } from './profile-runtime-owner';
+
+type Storage = Pick<UserDataStorage, 'read' | 'write'> &
+    Partial<Pick<UserDataStorage, 'readProfileState' | 'updateProfileState'>>;
+type NamedSession = {
+    profile: ServerProfile;
+    state: ProfilePersonalState;
+};
+
+function personal(data: UserData): ProfilePersonalState {
+    return {
+        ...local(data),
+        favoritesMode: data.favoritesMode,
+        favoritesConsent: data.favoritesConsent,
+        sharedFavorites: data.sharedFavorites,
+        sharedFavoriteContexts: data.sharedFavoriteContexts,
+    };
+}
+function local(
+    data: Pick<
+        UserData,
+        'favorites' | 'favoriteScope' | 'history' | 'positions'
+    >
+) {
+    return {
+        favorites: data.favorites,
+        favoriteScope: data.favoriteScope,
+        history: data.history,
+        positions: data.positions,
+    };
+}
+const personalKeys = new Set(Object.keys(personal(initialData())));
+function sameConnection(
+    a: LibrarySettings | undefined,
+    b: LibrarySettings | undefined
+) {
+    return (
+        !!a &&
+        !!b &&
+        a.url === b.url &&
+        a.instanceId === b.instanceId &&
+        a.token === b.token
+    );
+}
+function projection(data: UserData, named?: NamedSession): UserData {
+    if (!named) return { ...data };
+    // Remote named-profile favorites are deliberately inactive until the scope-aware
+    // transport is wired. Do not display or discard their retained outbox.
+    return {
+        ...data,
+        ...local(named.state),
+        favoritesMode: 'local',
+        favoritesConsent: '',
+        sharedFavorites: {},
+        sharedFavoriteContexts: {},
+    };
+}
+function differs(a: object, b: object, keys: string[]) {
+    const left = a as Record<string, unknown>;
+    const right = b as Record<string, unknown>;
+    return keys.some((key) => left[key] !== right[key]);
+}
+const stale = () => new Error('This profile session is no longer active.');
+
+/** Serializes edits and verified scope changes; publishes only committed state. */
+export class UserDataRepository {
+    data = initialData();
+    private defaultData = this.data;
+    private named?: NamedSession;
+    private loaded = false;
+    private pending = Promise.resolve();
+    private selection = new LatestRequest();
+    private session = 0;
+    private marker = {};
+    constructor(
+        private storage: Storage,
+        private changed: (data: UserData) => void
+    ) {}
+    get owner() {
+        return this.session;
+    }
+    owns(owner: number) {
+        return this.loaded && owner === this.session;
+    }
+    get isNamedProfile() {
+        return !!this.named;
+    }
+    get activeProfile() {
+        return this.named?.profile;
+    }
+
+    async load() {
+        if (this.named)
+            throw new Error('Return to Default before reloading TV data.');
+        this.defaultData = await this.storage.read();
+        this.loaded = true;
+        this.publish();
+    }
+    private publish() {
+        this.data = markUserDataOwner(
+            projection(this.defaultData, this.named),
+            this.marker
+        );
+        this.changed(this.data);
+    }
+    private transition(named?: NamedSession) {
+        this.named = named;
+        this.session++;
+        this.marker = {};
+        this.publish();
+    }
+    private enqueue<T>(run: () => Promise<T>): Promise<T> {
+        const operation = this.pending.then(run);
+        this.pending = operation.then(
+            () => undefined,
+            () => undefined
+        );
+        return operation;
+    }
+    async activateProfile(
+        id: string,
+        pin: string,
+        signal: AbortSignal,
+        checkpoint: () => unknown,
+        retire: () => void = () => undefined
+    ) {
+        if (!this.loaded || signal.aborted) throw stale();
+        const library = this.defaultData.library;
+        const readProfile = this.storage.readProfileState?.bind(this.storage);
+        if (!library || !readProfile)
+            throw new Error(
+                'Connect the server library before choosing a profile.'
+            );
+        const owner = this.owner;
+        const job = this.selection.start();
+        const cancel = () => job.abort();
+        signal.addEventListener('abort', cancel);
+        const check = () => {
+            if (
+                !this.selection.owns(job) ||
+                signal.aborted ||
+                !this.owns(owner) ||
+                !sameConnection(library, this.defaultData.library)
+            )
+                throw stale();
+        };
+        try {
+            const client = new ServerLibrary(
+                library.url,
+                library.token,
+                library.instanceId
+            );
+            const profile = await client.selectProfile(id, pin, job.signal);
+            check();
+            // Commit the old player checkpoint before switching its owner.
+            await checkpoint();
+            check();
+            await this.enqueue(async () => {
+                check();
+                const state =
+                    profile.id === DEFAULT_PROFILE_ID
+                        ? undefined
+                        : await readProfile(library, profile);
+                check();
+                retire();
+                this.transition(state ? { profile, state } : undefined);
+            });
+        } finally {
+            signal.removeEventListener('abort', cancel);
+        }
+    }
+    async returnToDefault(
+        checkpoint: () => unknown,
+        retire: () => void = () => undefined
+    ) {
+        this.selection.cancel();
+        if (!this.named) return;
+        const owner = this.owner;
+        const job = this.selection.start();
+        await checkpoint();
+        await this.enqueue(async () => {
+            if (!this.owns(owner) || !this.selection.owns(job)) throw stale();
+            retire();
+            this.transition();
+        });
+    }
+    /** Callbacks capture owner before starting async work; old timers/retries fail closed. */
+    update(change: (data: UserData) => UserData, owner = this.owner) {
+        if (!this.loaded)
+            return Promise.reject(
+                new Error('Load saved TV data before making changes.')
+            );
+        return this.enqueue(async () => {
+            if (!this.owns(owner)) throw stale();
+            const next = change(this.data);
+            if (!this.named) {
+                await this.storage.write(next);
+                this.defaultData = next;
+            } else {
+                await this.updateNamed(next, this.named);
+            }
+            this.publish();
+        });
+    }
+    private async updateNamed(next: UserData, named: NamedSession) {
+        const before = this.data;
+        const library = this.defaultData.library;
+        if (!library || !sameConnection(library, next.library))
+            throw new Error(
+                'Return to Default before changing the library connection.'
+            );
+        if (
+            differs(next, before, [
+                'favoritesMode',
+                'favoritesConsent',
+                'sharedFavorites',
+                'sharedFavoriteContexts',
+            ])
+        )
+            throw new Error(
+                'Shared favorites are not available for named TV profiles yet.'
+            );
+        const viewing = local(next);
+        const localChanged = differs(
+            viewing,
+            local(before),
+            Object.keys(viewing)
+        );
+        const globalChanged = differs(
+            next,
+            before,
+            [...new Set([...Object.keys(next), ...Object.keys(before)])].filter(
+                (key) => !personalKeys.has(key)
+            )
+        );
+        // Until the two-part global/source mutation is implemented, refuse it
+        // atomically rather than committing one half or deleting Default data.
+        if (localChanged && globalChanged)
+            throw new Error(
+                'Return to Default to change sources and viewing data together.'
+            );
+        if (localChanged) {
+            if (!this.storage.updateProfileState) throw stale();
+            named.state = await this.storage.updateProfileState(
+                library,
+                named.profile,
+                (state) => ({ ...state, ...viewing })
+            );
+        } else if (globalChanged) {
+            const settings = { ...next, ...personal(this.defaultData) };
+            await this.storage.write(settings);
+            this.defaultData = settings;
+        }
+    }
+}

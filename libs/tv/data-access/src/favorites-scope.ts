@@ -1,4 +1,5 @@
 import type { SharedFavoriteEntry, Source, UserData } from '@iptvnator/tv/util';
+import { userDataOwner } from './profile-runtime-owner';
 
 export const favoriteContextKey = (instanceId: string, sourceId: string) =>
     JSON.stringify([instanceId, sourceId]);
@@ -29,6 +30,7 @@ export function sameFavoriteScope(
     source?: Source
 ) {
     return (
+        userDataOwner(current) === userDataOwner(start) &&
         current.favoritesMode === 'shared' &&
         current.favoritesConsent === start.favoritesConsent &&
         !!current.library &&

@@ -1,5 +1,9 @@
 import { Media, Playback, Progress } from '@iptvnator/tv/util';
 import { tvLog } from './tv-log';
+import {
+    savePlaybackCheckpoint,
+    type PlayerSaveScope,
+} from './player-save-scope';
 
 /** The stream's file type from its path, never the address itself. */
 function mediaType(url: string) {
@@ -41,6 +45,7 @@ export class NativePlayer {
     get restoringPosition() {
         return !!this.restore && !this.restore.failed;
     }
+    private saveScope?: PlayerSaveScope;
     private confirmed = false;
     private completed = false;
     /** When the current item was opened, until it plays. */
@@ -147,8 +152,15 @@ export class NativePlayer {
         this.persist();
         if (document.hidden) this.pause();
     };
-    async play(item: Media, playback: Playback, resume: number, revision = 0) {
+    async play(
+        item: Media,
+        playback: Playback,
+        resume: number,
+        revision = 0,
+        scope?: PlayerSaveScope
+    ) {
         this.stop();
+        this.saveScope = scope;
         const generation = ++this.generation;
         this.item = item;
         this.completed = false;
@@ -250,18 +262,18 @@ export class NativePlayer {
             revision: this.revision,
             ...(this.completed ? { watched: true } : {}),
         };
-        this.save(progress).catch(() =>
-            this.saveFailure(
-                'Viewing progress could not be saved. Free TV storage and retry.',
-                () => this.save(progress),
-                progress
-            )
+        savePlaybackCheckpoint(
+            progress,
+            this.saveScope,
+            (p) => this.save(p),
+            (message, retry, p) => this.saveFailure(message, retry, p)
         );
     }
     stop() {
         this.persist();
         this.cancelRestore();
         this.item = undefined;
+        this.saveScope = undefined;
         this.confirmed = false;
         this.generation++;
         this.pause();
