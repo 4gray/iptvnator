@@ -651,13 +651,13 @@ test(
                 expectedCount,
                 otherSuite,
             ] of [
-                ['push', '', '', 'true', 5, 'platform'],
-                ['pull_request', 'true', 'false', 'true', 5, 'platform'],
-                ['pull_request', 'false', 'false', 'false', 3, null],
-                ['workflow_dispatch', 'true', 'false', 'true', 5, 'platform'],
-                ['workflow_dispatch', 'false', 'false', 'false', 3, null],
-                ['workflow_dispatch', 'false', 'true', 'true', 10, 'full'],
-                ['schedule', '', '', 'true', 10, 'full'],
+                ['push', '', '', 'true', 6, 'platform'],
+                ['pull_request', 'true', 'false', 'true', 6, 'platform'],
+                ['pull_request', 'false', 'false', 'false', 4, null],
+                ['workflow_dispatch', 'true', 'false', 'true', 6, 'platform'],
+                ['workflow_dispatch', 'false', 'false', 'false', 4, null],
+                ['workflow_dispatch', 'false', 'true', 'true', 11, 'full'],
+                ['schedule', '', '', 'true', 11, 'full'],
             ]) {
                 fs.writeFileSync(planOut, '');
                 const res = spawnSync('bash', ['-c', planStep.run], {
@@ -688,11 +688,11 @@ test(
                 const ubuntu = include.filter(
                     ({ os }) => os === 'ubuntu-latest'
                 );
-                assert.equal(ubuntu.length, 3, label);
+                assert.equal(ubuntu.length, 4, label);
                 assert.ok(
                     ubuntu.every(
                         (entry) =>
-                            entry.suite === 'full' && entry['shard-total'] === 3
+                            entry.suite === 'full' && entry['shard-total'] === 4
                     ),
                     'Ubuntu always runs the whole suite'
                 );

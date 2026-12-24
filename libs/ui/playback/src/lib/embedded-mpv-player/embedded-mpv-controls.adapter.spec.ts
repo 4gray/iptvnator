@@ -47,6 +47,7 @@ function supported(
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
         },
         ...overrides,
     };
@@ -252,6 +253,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
             qualityLevels: false,
             playbackSpeed: true,
             aspectRatio: true,
@@ -285,6 +287,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: false,
             subtitleDelay: false,
             subtitleStyle: false,
+            subtitlePosition: false,
             qualityLevels: false,
             playbackSpeed: false,
             aspectRatio: false,

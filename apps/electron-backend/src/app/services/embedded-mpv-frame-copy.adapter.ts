@@ -5,6 +5,7 @@ import path from 'path';
 import {
     EmbeddedMpvBounds,
     EmbeddedMpvFrameSource,
+    type EmbeddedMpvSubtitleStyle,
     type PlayerPictureAdjustments,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
@@ -278,11 +279,13 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `sub-delay\tvalue=${seconds}`);
     }
 
-    setSubtitleStyle(
-        sessionId: string,
-        style: { sizePercent: number; color: string | null }
-    ): void {
+    setSubtitleStyle(sessionId: string, style: EmbeddedMpvSubtitleStyle): void {
         this.send(sessionId, `sub-scale\tvalue=${style.sizePercent / 100}`);
+        // 100 is mpv's default bottom position; smaller values move text up.
+        this.send(
+            sessionId,
+            `sub-pos\tvalue=${100 - (style.raisePercent ?? 0)}`
+        );
         // mpv's default sub-color; an explicit reset keeps a previous pick
         // from lingering after the user returns to "default".
         this.send(

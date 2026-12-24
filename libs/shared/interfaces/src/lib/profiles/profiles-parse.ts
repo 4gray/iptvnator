@@ -1,14 +1,16 @@
 import {
     DEFAULT_PERSONAL_SCOPE,
-    DEFAULT_PROFILE_ID,
-    PROFILE_NAME_MAX_LENGTH,
     isProfileId,
     parsePersonalScope,
     profileScope,
     type PersonalScope,
+} from './profile-scope';
+import {
+    DEFAULT_PROFILE_ID,
+    PROFILE_NAME_MAX_LENGTH,
     type ServerProfile,
     type ServerProfileList,
-} from '@iptvnator/shared/interfaces/profiles';
+} from './profiles.contract';
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
 const EMOJI_MAX_LENGTH = 32;
@@ -37,10 +39,7 @@ export function parseServerProfile(value: unknown): ServerProfile | null {
         name.length > PROFILE_NAME_MAX_LENGTH * 2 ||
         typeof colour !== 'string' ||
         !COLOUR.test(colour) ||
-        (emoji !== undefined &&
-            (typeof emoji !== 'string' ||
-                !emoji ||
-                emoji.length > EMOJI_MAX_LENGTH)) ||
+        !validEmoji(emoji) ||
         typeof record['hasPin'] !== 'boolean' ||
         typeof record['kids'] !== 'boolean' ||
         typeof record['sortOrder'] !== 'number' ||
@@ -95,6 +94,15 @@ export function parseServerProfileList(
 
 export function parseUnlockResponse(value: unknown): true | null {
     return objectRecord(value)?.['unlocked'] === true ? true : null;
+}
+
+function validEmoji(value: unknown): value is string | undefined {
+    return (
+        value === undefined ||
+        (typeof value === 'string' &&
+            !!value &&
+            value.length <= EMOJI_MAX_LENGTH)
+    );
 }
 
 function objectRecord(value: unknown): Record<string, unknown> | null {

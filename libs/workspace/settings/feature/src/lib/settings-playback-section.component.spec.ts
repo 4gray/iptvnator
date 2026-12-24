@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -133,7 +134,7 @@ describe('SettingsPlaybackSectionComponent', () => {
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: {
-                getExternalPlayerAvailability: jest.fn(
+                getExternalPlayerAvailability: vi.fn(
                     () =>
                         new Promise((resolve) => {
                             resolveProbe = resolve;
@@ -211,11 +212,11 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     describe('availability checks', () => {
         let previous: PropertyDescriptor | undefined;
-        let probe: jest.Mock;
+        let probe: Mock;
 
         beforeEach(() => {
             previous = Object.getOwnPropertyDescriptor(window, 'electron');
-            probe = jest.fn().mockResolvedValue({ mpv: true, vlc: null });
+            probe = vi.fn().mockResolvedValue({ mpv: true, vlc: null });
             Object.defineProperty(window, 'electron', {
                 configurable: true,
                 value: { getExternalPlayerAvailability: probe },

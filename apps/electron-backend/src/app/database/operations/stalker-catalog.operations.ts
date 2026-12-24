@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
     STALKER_CATALOG_TYPES,
+    type StalkerCatalogPageResult,
     type StalkerCatalogPageWrite,
     type StalkerCatalogStatus,
     type StalkerCatalogType,
@@ -33,6 +34,7 @@ interface StateRow {
     next_page: number;
     total: number | null;
     completed_at: string | null;
+    updated_at: string | null;
     loaded: number;
     stored: number;
 }
@@ -55,6 +57,7 @@ export async function getStalkerCatalogState(
     }
     const rows = (await db.all(sql`
         SELECT s.type, s.status, s.run, s.next_page, s.total, s.completed_at,
+            s.updated_at,
             (SELECT COUNT(*) FROM stalker_catalog_items i
               WHERE i.playlist_id = s.playlist_id AND i.type = s.type
                 AND i.run = s.run) AS loaded,
@@ -76,6 +79,7 @@ export async function getStalkerCatalogState(
                       loaded: row.loaded,
                       stored: row.stored,
                       completedAt: row.completed_at,
+                      checkedAt: row.updated_at,
                   },
               ]
             : [];
@@ -88,13 +92,18 @@ export async function getStalkerCatalogState(
  * their position are only read again.
  *
  * A page that completes the pass also drops the rows the pass did not see:
- * those are the titles the portal has removed since.
+ * those are the titles the portal has removed since. A pass that ended early
+ * (`keepUnseen`) has not looked for them: its unseen rows join the pass, and
+ * `completed_at` keeps the time of the last full pass.
+ *
+ * `known` counts the page's titles an earlier pass had stored, which is how
+ * a refresh notices that it has reached what the copy already holds.
  */
 export async function saveStalkerCatalogPage(
     db: AppDatabase,
     playlistId: string,
     page: StalkerCatalogPageWrite
-): Promise<{ success: boolean }> {
+): Promise<StalkerCatalogPageResult> {
     if (
         !isPlaylistId(playlistId) ||
         !STALKER_CATALOG_TYPES.includes(page?.type) ||
@@ -116,8 +125,22 @@ export async function saveStalkerCatalogPage(
         .slice(0, MAX_ITEMS_PER_PAGE);
     const now = new Date().toISOString();
     const isComplete = page.status === 'complete';
+    const keepUnseen = isComplete && page.keepUnseen === true;
+    let known = 0;
 
     db.transaction((tx) => {
+        if (items.length > 0) {
+            const ids = sql.join(
+                items.map((item) => sql`${item.providerId}`),
+                sql`, `
+            );
+            const row = tx.get(sql`
+                SELECT COUNT(*) AS known FROM stalker_catalog_items
+                WHERE playlist_id = ${playlistId} AND type = ${page.type}
+                    AND run < ${run} AND provider_id IN (${ids})
+            `) as { known: number } | undefined;
+            known = row?.known ?? 0;
+        }
         for (const item of items) {
             // `.run()`: a deferred `.execute()` would be a silent no-op
             // inside this synchronous better-sqlite3 transaction.
@@ -136,7 +159,13 @@ export async function saveStalkerCatalogPage(
                     payload = excluded.payload
             `);
         }
-        if (isComplete) {
+        if (keepUnseen) {
+            tx.run(sql`
+                UPDATE stalker_catalog_items SET run = ${run}
+                WHERE playlist_id = ${playlistId} AND type = ${page.type}
+                    AND run < ${run}
+            `);
+        } else if (isComplete) {
             tx.run(sql`
                 DELETE FROM stalker_catalog_items
                 WHERE playlist_id = ${playlistId} AND type = ${page.type}
@@ -147,7 +176,8 @@ export async function saveStalkerCatalogPage(
             INSERT INTO stalker_catalog_state
                 (playlist_id, type, status, run, next_page, total, completed_at, updated_at)
             VALUES (${playlistId}, ${page.type}, ${page.status}, ${run},
-                ${nextPage}, ${total}, ${isComplete ? now : null}, ${now})
+                ${nextPage}, ${total},
+                ${isComplete && !keepUnseen ? now : null}, ${now})
             ON CONFLICT (playlist_id, type) DO UPDATE SET
                 status = excluded.status,
                 run = excluded.run,
@@ -158,7 +188,7 @@ export async function saveStalkerCatalogPage(
         `);
     });
 
-    return { success: true };
+    return { success: true, known };
 }
 
 /** Removes the local copy; the source is read from the network again. */

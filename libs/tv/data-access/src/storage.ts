@@ -1,4 +1,18 @@
-import { initialData, hydrateUserData, UserData } from '@iptvnator/tv/util';
+import {
+    initialData,
+    hydrateUserData,
+    type UserData,
+    type ProfilePersonalState,
+} from '@iptvnator/tv/util';
+import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
+import {
+    decodeProfileState,
+    encodeProfileState,
+    profileStateBinding,
+    ProfileStateError,
+    type ProfileLibrary,
+    type ProfileStateBinding,
+} from './profile-personal-state';
 import { freeStoredCatalogs } from './catalog-store';
 const DATABASE = 'iptvnator-tv-user-data';
 const VERSION = 1;
@@ -54,10 +68,99 @@ export class UserDataStorage {
                 reject(new Error('Local TV data could not be read.'));
         });
     }
+    /**
+     * Read only the named adult profile's partition. Never copy the Default
+     * snapshot, and never persist a selection. The caller owns selection/lock
+     * verification; this storage is not an independent authentication boundary.
+     */
+    async readProfileState(
+        library: ProfileLibrary,
+        profile: ServerProfile
+    ): Promise<ProfilePersonalState> {
+        const binding = profileStateBinding(library, profile);
+        if (!this.db) await this.open();
+        const db = this.db;
+        if (!db) throw new Error('Local TV storage is unavailable.');
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction('state', 'readonly');
+            const request = transaction.objectStore('state').get(binding.key);
+            transaction.oncomplete = () => {
+                try {
+                    resolve(decodeProfileState(request.result, binding));
+                } catch (error) {
+                    reject(error);
+                }
+            };
+            transaction.onerror = transaction.onabort = () =>
+                reject(
+                    new ProfileStateError(
+                        'Saved profile data could not be read.'
+                    )
+                );
+        });
+    }
+
+    /**
+     * One read/write transaction serializes read-modify-write in IndexedDB,
+     * commits membership and outbox/consent together and returns only committed
+     * state. The change is pure: it may run again after catalog eviction.
+     */
+    async updateProfileState(
+        library: ProfileLibrary,
+        profile: ServerProfile,
+        change: (state: ProfilePersonalState) => ProfilePersonalState
+    ): Promise<ProfilePersonalState> {
+        const binding = profileStateBinding(library, profile);
+        return this.saveWithRoom(() => this.mutateProfile(binding, change));
+    }
+
+    private async mutateProfile(
+        binding: ProfileStateBinding,
+        change: (state: ProfilePersonalState) => ProfilePersonalState
+    ): Promise<ProfilePersonalState> {
+        if (!this.db) await this.open();
+        const db = this.db;
+        if (!db) throw new Error('Local TV storage is unavailable.');
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction('state', 'readwrite');
+            const store = transaction.objectStore('state');
+            const request = store.get(binding.key);
+            let next: ProfilePersonalState;
+            let refusal: unknown;
+            request.onsuccess = () => {
+                try {
+                    next = change(decodeProfileState(request.result, binding));
+                    const record = encodeProfileState(next, binding);
+                    // Synchronous put refusal is not a storage-quota commit failure.
+                    try {
+                        store.put(record, binding.key);
+                    } catch {
+                        throw new Error('The save was refused.');
+                    }
+                } catch (error) {
+                    refusal = error;
+                    transaction.abort();
+                }
+            };
+            transaction.oncomplete = () => resolve(next);
+            transaction.onabort = () =>
+                reject(
+                    refusal ??
+                        transaction.error ??
+                        new Error('The save was aborted.')
+                );
+        });
+    }
+
     async write(data: UserData): Promise<void> {
+        await this.saveWithRoom(() => this.put(data));
+    }
+
+    private async saveWithRoom<T>(save: () => Promise<T>): Promise<T> {
         try {
-            await this.put(data);
+            return await save();
         } catch (error) {
+            if (error instanceof ProfileStateError) throw error;
             // Sources, settings and progress come before lists, which the
             // TV can download again. Browsers report a full TV only when the
             // save aborts, never as an exception of put().
@@ -66,7 +169,8 @@ export class UserDataStorage {
                 !(await this.makeRoom().catch(() => false))
             )
                 throw saveFailed();
-            await this.put(data).catch(() => {
+            return save().catch((failure) => {
+                if (failure instanceof ProfileStateError) throw failure;
                 throw saveFailed();
             });
         }
@@ -96,32 +200,4 @@ export class UserDataStorage {
         this.db = undefined;
     }
 }
-/** Serializes edits so simultaneous progress/favorite/source writes cannot clobber each other. */
-export class UserDataRepository {
-    data = initialData();
-    private loaded = false;
-    private pending = Promise.resolve();
-    constructor(
-        private storage: Pick<UserDataStorage, 'read' | 'write'>,
-        private changed: (data: UserData) => void
-    ) {}
-    async load() {
-        this.data = await this.storage.read();
-        this.loaded = true;
-        this.changed(this.data);
-    }
-    update(change: (data: UserData) => UserData) {
-        if (!this.loaded)
-            return Promise.reject(
-                new Error('Load saved TV data before making changes.')
-            );
-        const operation = this.pending.then(async () => {
-            const next = change(this.data);
-            await this.storage.write(next);
-            this.data = next;
-            this.changed(next);
-        });
-        this.pending = operation.catch(() => undefined);
-        return operation;
-    }
-}
+export { UserDataRepository } from './user-data-repository';

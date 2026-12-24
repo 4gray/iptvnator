@@ -13,10 +13,10 @@ describe('public server discovery in older handheld shells', () => {
             savedOrigin: '',
             canScanQr: true,
         }),
-        scanLibraryQr: jest.fn(),
-        disconnectLibrary: jest.fn(),
-        pairLibrary: jest.fn(),
-        connectLibrary: jest.fn(),
+        scanLibraryQr: vi.fn(),
+        disconnectLibrary: vi.fn(),
+        pairLibrary: vi.fn(),
+        connectLibrary: vi.fn(),
     } satisfies AndroidLibraryControls;
     afterEach(() => {
         globalThis.fetch = originalFetch;
@@ -28,9 +28,9 @@ describe('public server discovery in older handheld shells', () => {
         ['token', ['browser-pairing-v1'], 'pair'],
         ['token', ['cloudflare-device-v1'], 'access'],
     ] as const)(
-        'classifies public metadata with %s and %s as %s',
+        'classifies public metadata with %s and %j as %s',
         async (auth, capabilities, expected) => {
-            globalThis.fetch = jest.fn().mockResolvedValue({
+            globalThis.fetch = vi.fn().mockResolvedValue({
                 ok: true,
                 json: async () => ({
                     service: 'iptvnator',
@@ -60,10 +60,10 @@ describe('public server discovery in older handheld shells', () => {
             const api = 'https://library.example.test/prefix/api';
             const native = {
                 ...controls,
-                inspectServer: jest.fn().mockResolvedValue(kind),
-                connectNasLibrary: jest.fn(),
+                inspectServer: vi.fn().mockResolvedValue(kind),
+                connectNasLibrary: vi.fn(),
             };
-            globalThis.fetch = jest.fn();
+            globalThis.fetch = vi.fn();
             const result = await selectAndroidServer(
                 native,
                 api,
@@ -95,7 +95,7 @@ describe('public server discovery in older handheld shells', () => {
     ])(
         'recognizes a secure Access challenge for %s (%s)',
         async (api, challenge, expected) => {
-            globalThis.fetch = jest.fn().mockResolvedValue({
+            globalThis.fetch = vi.fn().mockResolvedValue({
                 ok: false,
                 status: 401,
                 headers: new Headers({ 'WWW-Authenticate': challenge }),

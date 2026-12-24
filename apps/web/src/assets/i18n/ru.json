@@ -1240,6 +1240,8 @@
             "SUBTITLE_DELAY_DECREASE": "Показывать субтитры раньше",
             "SUBTITLE_DELAY_INCREASE": "Показывать субтитры позже",
             "SUBTITLE_DELAY_RESET": "Сбросить задержку субтитров",
+            "SUBTITLE_APPEARANCE": "Вид субтитров",
+            "SUBTITLE_POSITION": "Положение субтитров",
             "SUBTITLE_SIZE": "Размер субтитров",
             "SUBTITLE_COLOR": "Цвет субтитров",
             "SUBTITLE_COLOR_DEFAULT": "По умолчанию",

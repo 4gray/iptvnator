@@ -4,6 +4,7 @@ import {
     detectTvPlatform,
     isBackKey,
     mediaKeyAction,
+    phonePairingAvailable,
     tvPlatformLabels,
     type TvMediaAction,
 } from '@iptvnator/tv/util';
@@ -208,4 +209,10 @@ test('browser and LG bridges retain root Back behavior without requiring Tizen A
     Object.assign(dom.window, { webOS: undefined });
     platformBack();
     assert.deepEqual([lgBacks, palmBacks], [1, 1]);
+});
+
+test('phone pairing is offered in a browser and hidden in packaged TV apps', () => {
+    assert.equal(phonePairingAvailable('http:'), true);
+    assert.equal(phonePairingAvailable('https:'), true);
+    assert.equal(phonePairingAvailable('file:'), false);
 });

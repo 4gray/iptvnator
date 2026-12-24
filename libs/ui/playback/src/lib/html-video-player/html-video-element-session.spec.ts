@@ -72,7 +72,39 @@ describe('HtmlVideoElementSession', () => {
         video.dispatchEvent(new Event('ended'));
 
         expect(playbackEnded).toHaveBeenCalledTimes(1);
-        expect(removeEventListener).toHaveBeenCalledTimes(7);
+        expect(removeEventListener).toHaveBeenCalledTimes(8);
+    });
+
+    it('reports a source that cannot load, but not a failed caption track', () => {
+        const video = document.createElement('video');
+        const source = document.createElement('source');
+        const track = document.createElement('track');
+        video.append(source, track);
+        const emitPlaybackIssue = vi.fn();
+        const session = new HtmlVideoElementSession({
+            video,
+            getChannelUrl: () => 'https://example.test/video.mkv',
+            getStartTime: () => 0,
+            emitPlaybackIssue,
+            emitTimeUpdate: vi.fn(),
+            emitPlaybackEnded: vi.fn(),
+        });
+        session.attach();
+
+        track.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).not.toHaveBeenCalled();
+
+        source.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                code: 'unsupported-container',
+                source: 'native',
+            })
+        );
+
+        session.destroy();
+        source.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).toHaveBeenCalledTimes(1);
     });
 
     it('persists volume changes from the native video element', () => {

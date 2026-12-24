@@ -25,6 +25,7 @@ export default defineConfig({
                 PORT: String(tvPorts.library),
                 CLIENT_URL: `${tvOrigins.app},null`,
                 IPTVNATOR_STORAGE: 'server',
+                IPTVNATOR_PROXY_ALLOW_PRIVATE_NETWORKS: '1',
                 IPTVNATOR_ACCESS_TOKEN: 'tv-library-test',
                 IPTVNATOR_DATA_DIR: `${workspaceRoot}/tmp/tv-library-e2e-${process.pid}`,
                 TSX_TSCONFIG_PATH: 'tsconfig.base.json',

@@ -92,6 +92,7 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
     StalkerCatalogSearchQuery,
@@ -1463,7 +1464,7 @@ export interface ElectronBridgeApi {
     dbSaveStalkerCatalogPage: (
         playlistId: string,
         page: StalkerCatalogPageWrite
-    ) => Promise<ElectronBridgeResult>;
+    ) => Promise<StalkerCatalogPageResult>;
     dbClearStalkerCatalog: (
         playlistId: string
     ) => Promise<ElectronBridgeResult>;

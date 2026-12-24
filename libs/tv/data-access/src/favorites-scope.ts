@@ -1,13 +1,28 @@
 import type { SharedFavoriteEntry, Source, UserData } from '@iptvnator/tv/util';
+import { userDataOwner, userDataScope } from './profile-runtime-owner';
+import {
+    DEFAULT_PERSONAL_SCOPE,
+    type PersonalScope,
+} from '@iptvnator/shared/interfaces/profiles';
 
-export const favoriteContextKey = (instanceId: string, sourceId: string) =>
-    JSON.stringify([instanceId, sourceId]);
+/** The Default key stays compatible with every pre-profile TV snapshot. */
+export const favoriteContextKey = (
+    instanceId: string,
+    sourceId: string,
+    scope: PersonalScope = DEFAULT_PERSONAL_SCOPE
+) =>
+    JSON.stringify(
+        scope === DEFAULT_PERSONAL_SCOPE
+            ? [instanceId, sourceId]
+            : [instanceId, scope, sourceId]
+    );
+export const favoritePersonalScope = userDataScope;
 
 /** Retained rows from disconnected libraries or replaced sources stay inactive. */
 export function activeFavorite(data: UserData, entry: SharedFavoriteEntry) {
     const address = entry.address;
     return (
-        address.scope === 'shared' &&
+        address.scope === userDataScope(data) &&
         !!data.library &&
         address.instanceId === data.library.instanceId &&
         data.sources.some(
@@ -17,7 +32,11 @@ export function activeFavorite(data: UserData, entry: SharedFavoriteEntry) {
                 (!entry.media || source.id === entry.media.sourceId)
         ) &&
         data.sharedFavoriteContexts[
-            favoriteContextKey(address.instanceId, address.sourceId)
+            favoriteContextKey(
+                address.instanceId,
+                address.sourceId,
+                address.scope
+            )
         ]?.sourceIncarnation === address.sourceIncarnation
     );
 }
@@ -29,6 +48,8 @@ export function sameFavoriteScope(
     source?: Source
 ) {
     return (
+        userDataOwner(current) === userDataOwner(start) &&
+        userDataScope(current) === userDataScope(start) &&
         current.favoritesMode === 'shared' &&
         current.favoritesConsent === start.favoritesConsent &&
         !!current.library &&

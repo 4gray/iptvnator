@@ -47,8 +47,11 @@ export function bindWebPlayerApplication(options: {
             token,
             application.token,
             (next) => {
-                channel.set(next.channel);
-                vjsOptions.set(next.vjsOptions);
+                const cors = untracked(recovery.crossOriginRetry.active)
+                    ? ({ crossOrigin: 'anonymous' } as const)
+                    : {};
+                channel.set({ ...next.channel, ...cors });
+                vjsOptions.set({ ...next.vjsOptions, ...cors });
             }
         );
     });

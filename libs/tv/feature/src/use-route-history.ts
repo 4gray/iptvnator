@@ -10,7 +10,11 @@ export function navigationOrigin(focus = focusKey()): NavigationOrigin {
     return { focus, scroll: pageScroller()?.scrollTop ?? 0 };
 }
 /** Shared origin for detail/person navigation, including remote focus and scroll. */
-export function useRouteHistory(route: Route, setRoute: (next: Route) => void) {
+export function useRouteHistory(
+    route: Route,
+    setRoute: (next: Route) => void,
+    owns = () => true
+) {
     const stack = useRef<{ route: Route; focus: string; scroll: number }[]>([]);
     const current = useRef(route);
     current.current = route;
@@ -20,7 +24,7 @@ export function useRouteHistory(route: Route, setRoute: (next: Route) => void) {
             ...(origin ?? navigationOrigin()),
         });
         setRoute(next);
-        restoreFocus(focus, '', 0, () => current.current === next);
+        restoreFocus(focus, '', 0, () => owns() && current.current === next);
     }
     return { stack, visit };
 }

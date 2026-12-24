@@ -370,6 +370,95 @@
                                 </button>
                             }
                         </div>
+                        @if (capabilities().subtitlePosition) {
+                            <h4
+                                class="player-settings__subheading"
+                                [id]="headingId('subtitle-position')"
+                            >
+                                {{
+                                    'EMBEDDED_MPV.PLAYER.SUBTITLE_POSITION'
+                                        | translate
+                                }}
+                            </h4>
+                            <div
+                                class="player-settings__delay-row"
+                                data-test-id="player-controls-subtitle-position"
+                                role="group"
+                                [attr.aria-labelledby]="
+                                    headingId('subtitle-position')
+                                "
+                            >
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    [disabled]="subtitleRaise() === 0"
+                                    (click)="subtitleSettings().adjustRaise(-1)"
+                                    [attr.aria-label]="
+                                        ('EMBEDDED_MPV.PLAYER.SUBTITLE_POSITION'
+                                            | translate) +
+                                        ': ' +
+                                        subtitleRaiseLabel(steppedRaise(-1))
+                                    "
+                                    [matTooltip]="
+                                        ('EMBEDDED_MPV.PLAYER.SUBTITLE_POSITION'
+                                            | translate) +
+                                        ': ' +
+                                        subtitleRaiseLabel(steppedRaise(-1))
+                                    "
+                                >
+                                    <mat-icon>arrow_downward</mat-icon>
+                                </button>
+                                <span
+                                    class="player-settings__delay-value"
+                                    aria-live="polite"
+                                    >{{
+                                        subtitleRaiseLabel(subtitleRaise())
+                                    }}</span
+                                >
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    [disabled]="
+                                        steppedRaise(1) === subtitleRaise()
+                                    "
+                                    (click)="subtitleSettings().adjustRaise(1)"
+                                    [attr.aria-label]="
+                                        ('EMBEDDED_MPV.PLAYER.SUBTITLE_POSITION'
+                                            | translate) +
+                                        ': ' +
+                                        subtitleRaiseLabel(steppedRaise(1))
+                                    "
+                                    [matTooltip]="
+                                        ('EMBEDDED_MPV.PLAYER.SUBTITLE_POSITION'
+                                            | translate) +
+                                        ': ' +
+                                        subtitleRaiseLabel(steppedRaise(1))
+                                    "
+                                >
+                                    <mat-icon>arrow_upward</mat-icon>
+                                </button>
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    [disabled]="subtitleRaise() === 0"
+                                    (click)="subtitleSettings().resetRaise()"
+                                    [attr.aria-label]="
+                                        ('EMBEDDED_MPV.PLAYER.SUBTITLE_POSITION'
+                                            | translate) +
+                                        ': ' +
+                                        subtitleRaiseLabel(0)
+                                    "
+                                    [matTooltip]="
+                                        ('EMBEDDED_MPV.PLAYER.SUBTITLE_POSITION'
+                                            | translate) +
+                                        ': ' +
+                                        subtitleRaiseLabel(0)
+                                    "
+                                >
+                                    <mat-icon>restart_alt</mat-icon>
+                                </button>
+                            </div>
+                        }
                         <h4
                             class="player-settings__subheading"
                             [id]="headingId('subtitle-color')"

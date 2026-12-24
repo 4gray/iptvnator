@@ -2,7 +2,7 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogFingerprint,
-    createProvider,
+    createBrowsingProvider,
     describeError,
     exceedsSizeLimit,
     loggedProviderGateway,
@@ -41,7 +41,7 @@ function failureMessage(error: unknown, backend: string) {
 }
 
 /** A change to any of these needs a new connection. */
-const sourceFingerprint = (source: Source) =>
+const sourceFingerprint = (source: Source, library: UserData['library']) =>
     JSON.stringify([
         source.id,
         source.provider,
@@ -57,6 +57,15 @@ const sourceFingerprint = (source: Source) =>
         source.userAgent,
         source.referrer,
         source.origin,
+        source.searchBrowsing,
+        ...(source.searchBrowsing === 'server'
+            ? [
+                  source.libraryId,
+                  library?.url,
+                  library?.token,
+                  library?.instanceId,
+              ]
+            : []),
     ]);
 
 export function useProvider(
@@ -79,10 +88,11 @@ export function useProvider(
     const [busy, setBusy] = useState(false);
     const provider = useRef<ProviderClient>();
     const pending = useRef<AbortController>();
+    const generation = useRef(0);
     const callbacks = useRef(options);
     callbacks.current = options;
     const active = data.sources.find((s) => s.id === data.activeId);
-    const fingerprint = active ? sourceFingerprint(active) : '';
+    const fingerprint = active ? sourceFingerprint(active, data.library) : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
     const enabled = storageReady && !!active;
     // Stored lists of removed sources, or saved under old credentials, are deleted.
@@ -111,9 +121,10 @@ export function useProvider(
         const abort = new AbortController();
         pending.current = abort;
         const snapshot = { ...active };
-        const client = createProvider(
+        const client = createBrowsingProvider(
             snapshot,
             loggedProviderGateway(data),
+            data,
             (source) =>
                 callbacks.current.update((d) => ({
                     ...d,
@@ -145,6 +156,7 @@ export function useProvider(
                 if (!abort.signal.aborted) {
                     tvLog().info('source', `Connected in ${elapsed()}`);
                     callbacks.current.report('');
+                    generation.current++;
                     setResult({ ...attempt, status: 'ready' });
                 }
             })
@@ -200,7 +212,7 @@ export function useProvider(
             return true;
         },
         provider,
-        ready: status === 'ready' ? retry + 1 : 0,
+        ready: status === 'ready' ? generation.current : 0,
         providerFailed: status === 'failed',
         busy,
         connectionKey,

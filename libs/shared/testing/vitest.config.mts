@@ -16,6 +16,9 @@ const compileComponents = [
     'libs/ui/epg',
     'libs/ui/playback',
     'libs/ui/state',
+    'libs/workspace/profiles/ui',
+    'libs/workspace/release-notes/ui',
+    'libs/workspace/settings/feature',
 ].includes(project);
 const useTestBed =
     compileComponents ||

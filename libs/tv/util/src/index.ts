@@ -33,6 +33,7 @@ export interface Source {
     origin?: string;
     m3uItems?: Record<string, unknown>[];
     libraryId?: string;
+    searchBrowsing?: 'server' | 'tv';
 }
 export interface Media {
     id: string;
@@ -125,6 +126,7 @@ export interface Playback {
     requiresHeaders?: boolean;
 }
 export interface ProviderClient {
+    readonly serverBrowsing?: true;
     readonly capabilities: {
         live: boolean;
         movies: boolean;
@@ -169,6 +171,10 @@ export interface Progress {
     revision?: number;
     /** Legacy manual status fence from before playback revisions. */
     watchedUpdated?: number;
+    /** Local viewing decisions and confirmed checkpoints retain their intent clock. */
+    activityLocalModifiedAt?: number;
+    /** In-memory remote overlay only, never persisted as local playback. */
+    activityRemote?: boolean;
 }
 export interface LibrarySettings {
     url: string;
@@ -178,6 +184,25 @@ export interface LibrarySettings {
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
 }
+/** Read-only server activity consent is bound to the exact library and personal scope. */
+export interface ActivityReadConsent {
+    url: string;
+    instanceId: string;
+    scope: string;
+    generation: string;
+    /** Absent identifies the prior read-only consent; writes are independently explicit. */
+    mode?: 'write';
+    contexts?: {
+        localId: string;
+        sourceId: string;
+        sourceIncarnation: string;
+    }[];
+}
+/** Independent consent for reading server recently viewed history. */
+export type HistoryReadConsent = Pick<
+    ActivityReadConsent,
+    'url' | 'instanceId' | 'scope' | 'generation' | 'mode' | 'contexts'
+>;
 /** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
 export interface SharedFavoriteEntry {
     address: FavoriteAddress;
@@ -204,6 +229,10 @@ export interface UserData {
     sharedFavorites: Record<string, SharedFavoriteEntry>;
     /** Verified source contexts keyed by server playlist id. */
     sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
+    activityReadConsent?: ActivityReadConsent;
+    historyReadConsent?: HistoryReadConsent;
+    historyDeviceId?: string;
+    activityDeviceId?: string;
     history: Progress[];
     positions: Record<string, Progress>;
     catalogSort: CatalogSortPreferences;
@@ -217,6 +246,20 @@ export interface UserData {
     /** Show the "Up next" card near an episode's end; same as desktop. */
     playerUpNextCard: boolean;
 }
+/** Personal viewing state only; connection, credentials, source and device settings are shared. */
+export type ProfilePersonalState = Pick<
+    UserData,
+    | 'favorites'
+    | 'favoriteScope'
+    | 'favoritesMode'
+    | 'favoritesConsent'
+    | 'sharedFavorites'
+    | 'sharedFavoriteContexts'
+    | 'activityReadConsent'
+    | 'historyReadConsent'
+    | 'history'
+    | 'positions'
+>;
 export const initialData = (): UserData => ({
     sources: [],
     activeId: '',
@@ -380,3 +423,4 @@ export * from './recent-channels';
 export * from './confirmed-live-channels';
 export * from './platform';
 export * from './backend-unavailable';
+export { loadHomeCatalogues } from './home-catalogue-requests';

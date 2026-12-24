@@ -1240,6 +1240,8 @@
             "SUBTITLE_DELAY_DECREASE": "Ondertitels eerder tonen",
             "SUBTITLE_DELAY_INCREASE": "Ondertitels later tonen",
             "SUBTITLE_DELAY_RESET": "Ondertitelvertraging resetten",
+            "SUBTITLE_APPEARANCE": "Weergave van ondertitels",
+            "SUBTITLE_POSITION": "Ondertitelpositie",
             "SUBTITLE_SIZE": "Ondertitelgrootte",
             "SUBTITLE_COLOR": "Ondertitelkleur",
             "SUBTITLE_COLOR_DEFAULT": "Standaard",

@@ -14,10 +14,12 @@ export function MainRail({
     current,
     hidden,
     open,
+    profile,
 }: {
     current: View;
     hidden: boolean;
     open: (view: View) => void;
+    profile?: { name: string; open: () => void };
 }) {
     const [opened, setOpened] = useState(false);
     const aside = useRef<HTMLElement>(null);
@@ -63,6 +65,18 @@ export function MainRail({
                         <span class="nav-label">{label}</span>
                     </button>
                 ))}
+                {profile && (
+                    <button
+                        data-focus="nav:profile"
+                        aria-label={`Switch profile: ${profile.name}`}
+                        onClick={profile.open}
+                    >
+                        <span class="nav-icon" aria-hidden="true">
+                            <TvIcon name="profile" />
+                        </span>
+                        <span class="nav-label">{profile.name}</span>
+                    </button>
+                )}
             </nav>
         </aside>
     );

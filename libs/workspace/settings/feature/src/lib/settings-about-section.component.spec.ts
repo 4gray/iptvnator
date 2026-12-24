@@ -43,9 +43,9 @@ describe('SettingsAboutSectionComponent app updates', () => {
     });
 
     it('emits a download request when a supported update is available', () => {
-        const download = jest.fn();
+        const download = vi.fn();
         fixture.componentInstance.downloadAppUpdate.subscribe(download);
-        const openNotes = jest.fn();
+        const openNotes = vi.fn();
         fixture.componentInstance.openAppUpdateReleaseNotes.subscribe(
             openNotes
         );
@@ -72,7 +72,7 @@ describe('SettingsAboutSectionComponent app updates', () => {
     });
 
     it('emits an install request after the update has downloaded', () => {
-        const install = jest.fn();
+        const install = vi.fn();
         fixture.componentInstance.installAppUpdate.subscribe(install);
         configureComponent(fixture, {
             currentVersion: '0.22.0',
@@ -92,7 +92,7 @@ describe('SettingsAboutSectionComponent app updates', () => {
     });
 
     it('shows release notes for the current version when no update is available', () => {
-        const openNotes = jest.fn();
+        const openNotes = vi.fn();
         fixture.componentInstance.openAppUpdateReleaseNotes.subscribe(
             openNotes
         );
@@ -114,7 +114,7 @@ describe('SettingsAboutSectionComponent app updates', () => {
     });
 
     it('emits a manual release request for unsupported Linux packages', () => {
-        const openManual = jest.fn();
+        const openManual = vi.fn();
         fixture.componentInstance.openManualAppUpdate.subscribe(openManual);
         configureComponent(fixture, {
             currentVersion: '0.22.0',
@@ -361,8 +361,8 @@ describe('SettingsAboutSectionComponent update channel', () => {
     });
 
     it('offers Save and check instead of a plain check while the select shows another channel', () => {
-        const check = jest.fn();
-        const saveAndCheck = jest.fn();
+        const check = vi.fn();
+        const saveAndCheck = vi.fn();
         fixture.componentInstance.checkForAppUpdate.subscribe(check);
         fixture.componentInstance.saveAndCheckForAppUpdate.subscribe(
             saveAndCheck

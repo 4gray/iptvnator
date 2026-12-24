@@ -312,6 +312,7 @@ test.describe('Packaged Linux embedded MPV frame-copy runtime', () => {
                     window.electron.setEmbeddedMpvSubtitleStyle?.(sessionId, {
                         sizePercent: 150,
                         color: '#ffe94f',
+                        raisePercent: 20,
                     }),
                 created.id
             );
