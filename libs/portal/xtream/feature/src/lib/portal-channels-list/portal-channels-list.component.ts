@@ -66,7 +66,11 @@ import {
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
 } from '@iptvnator/portal/shared/util';
-import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
+import {
+    createXtreamChannelIdentifier,
+    EpgQueueService,
+} from '@iptvnator/portal/xtream/data-access';
 import { EpgChannelLogoService } from '@iptvnator/epg/data-access';
 import { FavoritesService } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
@@ -179,6 +183,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
+    private readonly channelVisibility = inject(ChannelVisibilityService);
     readonly contextMenuChannel = signal<XtreamChannelListItem | null>(null);
     private contextMenuPlaylistId: string | undefined;
     get supportsProviderEpg(): boolean {
@@ -939,6 +944,10 @@ export class PortalChannelsListComponent implements OnDestroy {
         return !!channel && this.getContentTypeForItem(channel) === 'live';
     }
 
+    canHideChannel(): boolean {
+        return this.contextMenuIsLive();
+    }
+
     copyStreamUrl(): void {
         const channel = this.contextMenuChannel();
         void this.streamUrlCopier.copy(
@@ -970,6 +979,18 @@ export class PortalChannelsListComponent implements OnDestroy {
 
     private liveStreamUrlOf(channel: XtreamChannelListItem): string {
         return this.xtreamStore.constructStreamUrl(channel, undefined, false);
+    }
+
+    hideChannel(): void {
+        const channel = this.contextMenuChannel();
+        const playlistId = this.contextMenuPlaylistId;
+        if (!channel || !playlistId) return;
+        void this.channelVisibility.hideChannel(
+            playlistId,
+            createXtreamChannelIdentifier(this.xtreamStore.liveCategories())(
+                channel
+            )
+        );
     }
 
     openEpgMapping(): void {

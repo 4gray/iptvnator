@@ -173,4 +173,28 @@ describe('Xtream live channel folder menu', () => {
             });
         }
     );
+
+    it('hides the live channel the menu was opened for, not a movie', () => {
+        const { component } = setup();
+        const hideChannel = jest.fn();
+        Object.assign(component, { channelVisibility: { hideChannel } });
+        Object.assign(component.xtreamStore, {
+            liveCategories: () => [{ id: 5, xtream_id: 40, name: 'News' }],
+        });
+
+        component.onChannelContextMenu(
+            { ...channel, category_id: 5 },
+            new MouseEvent('contextmenu')
+        );
+        expect(component.canHideChannel()).toBe(true);
+        component.hideChannel();
+        expect(hideChannel).toHaveBeenCalledWith('synthetic-xtream', {
+            key: '17',
+            name: 'Synthetic live channel',
+            category: '40',
+        });
+
+        component.contextMenuChannel.set({ ...channel, type: 'movie' });
+        expect(component.canHideChannel()).toBe(false);
+    });
 });

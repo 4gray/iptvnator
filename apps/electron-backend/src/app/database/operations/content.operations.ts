@@ -21,6 +21,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
 import type { AppDatabase } from '../database.types';
+import { visibleChannelSql } from '../channel-visibility-state';
 import {
     unlockedCategoryCondition,
     unlockedCategorySql,
@@ -264,6 +265,25 @@ function dedupeXtreamCandidatesById(
     });
 }
 
+/** Leaves out hidden categories and hidden live channels (aliases c, cat). */
+function visibleContentSql(db: AppDatabase): SQL {
+    const channels = visibleChannelSql(db);
+    return channels
+        ? sql`AND cat.hidden = 0 AND ${channels}`
+        : sql`AND cat.hidden = 0`;
+}
+
+function visibleContentConditions(db: AppDatabase): SQL[] {
+    const channels = visibleChannelSql(db, {
+        content: sql`${schema.content}`,
+        categories: sql`${schema.categories}`,
+    });
+    return [
+        eq(schema.categories.hidden, false),
+        ...(channels ? [channels] : []),
+    ];
+}
+
 async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
     db: AppDatabase,
     searchTerm: string,
@@ -301,7 +321,7 @@ async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
         )})
         AND ${enabledXtreamCatalogCondition(sql`cat.playlist_id`, sql`c.type`)}
         AND ${sql.join(titleConditions, sql` AND `)}
-        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
         ORDER BY c.title
         LIMIT ${candidateLimit}
@@ -351,7 +371,7 @@ async function selectXtreamGlobalSearchCandidatesWithFts(
                 ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
                 : sql``
         }
-        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
         ORDER BY rank, c.title
         LIMIT ${candidateLimit}
@@ -375,7 +395,7 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
     ];
 
     if (excludeHidden) {
-        conditions.push(eq(schema.categories.hidden, false));
+        conditions.push(...visibleContentConditions(db));
     }
     const unlockedCondition = unlockedCategoryCondition();
     if (unlockedCondition) {
@@ -913,7 +933,7 @@ async function selectPlaylistSearchCandidatesWithFts(
                 ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
                 : sql``
         }
-        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
         ORDER BY rank, c.title
         LIMIT ${candidateLimit}
@@ -957,7 +977,7 @@ export async function searchContent(
         ];
 
         if (excludeHidden) {
-            conditions.push(eq(schema.categories.hidden, false));
+            conditions.push(...visibleContentConditions(db));
         }
         const unlockedCondition = unlockedCategoryCondition();
         if (unlockedCondition) {

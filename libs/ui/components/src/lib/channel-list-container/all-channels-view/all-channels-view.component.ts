@@ -125,9 +125,13 @@ export class AllChannelsViewComponent {
     /** Set of favorite channel URLs */
     readonly favoriteIds = input<Set<string>>(new Set());
 
+    /** Whether the menu offers "Hide channel": the source keeps that choice. */
+    readonly canHide = input(false);
+
     /** Emits when a channel is selected */
     readonly channelSelected = output<Channel>();
     readonly channelPlaybackRequested = output<Channel>();
+    readonly hideRequested = output<Channel>();
 
     /** Emits when favorite is toggled */
     readonly favoriteToggled = output<{
@@ -299,6 +303,11 @@ export class AllChannelsViewComponent {
     setAllChannelsSortMode(mode: NameSortMode): void {
         this.allChannelsSortMode.set(mode);
         persistNameSortMode(ALL_CHANNELS_SORT_STORAGE_KEY, mode);
+    }
+
+    requestHideChannel(): void {
+        const channel = this.contextMenuChannel();
+        if (channel) this.hideRequested.emit(channel);
     }
 
     onChannelContextMenu(channel: Channel, event: MouseEvent): void {

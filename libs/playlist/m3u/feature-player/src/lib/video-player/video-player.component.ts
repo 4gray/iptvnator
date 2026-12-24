@@ -57,6 +57,7 @@ import {
     EpgActions,
     PlaylistActions,
     buildExternalPlayerPayload,
+    injectChannelVisibility,
     resolveExternalPlayerHttpHeaders,
     resolveChannelEpgLookupKey,
     selectActive,
@@ -131,6 +132,7 @@ import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     Channel,
+    channelHiddenTest,
     createDevLogger,
     EpgProgram,
     epgProviderClockMs,
@@ -138,6 +140,7 @@ import {
     OPEN_MPV_PLAYER,
     OPEN_VLC_PLAYER,
     PLAYLIST_PARSE_BY_URL,
+    m3uChannelIdentity,
     M3uRecentlyViewedItem,
     playlistDisplayLabel,
     PlaylistMeta,
@@ -353,6 +356,9 @@ export class VideoPlayerComponent
     private readonly hiddenGroupTitleSet = computed(
         () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
     );
+    private readonly channelVisibility = injectChannelVisibility(
+        () => this.activePlaylistMeta()?._id
+    );
     private readonly visibilityRevision$ = toObservable(
         computed(
             () =>
@@ -360,11 +366,12 @@ export class VideoPlayerComponent
                     this.parentalLock.version?.() ?? 0,
                     this.parentalLock.withholdsEverything?.() ?? false,
                     this.hiddenGroupTitleSet(),
+                    this.channelVisibility(),
                 ] as const
         )
     );
 
-    /** Rows the guide may show: live channels outside locked or hidden groups. */
+    /** Rows the guide may show: live channels that are neither locked nor hidden. */
     readonly guideChannels = computed(() => {
         this.parentalLock.version?.();
         return this.channels().filter(
@@ -372,7 +379,7 @@ export class VideoPlayerComponent
                 channel.radio !== 'true' &&
                 !this.opensMovieDetail(channel) &&
                 !this.isGroupLocked(channel) &&
-                !this.isGroupHidden(channel)
+                !this.isHidden(channel)
         );
     });
     /**
@@ -1516,8 +1523,7 @@ export class VideoPlayerComponent
 
     private filterVisibleChannels(channels: readonly Channel[]): Channel[] {
         return channels.filter(
-            (channel) =>
-                !this.isGroupLocked(channel) && !this.isGroupHidden(channel)
+            (channel) => !this.isGroupLocked(channel) && !this.isHidden(channel)
         );
     }
 
@@ -1537,8 +1543,14 @@ export class VideoPlayerComponent
         );
     }
 
-    private isGroupHidden(channel: Channel): boolean {
-        return this.hiddenGroupTitleSet().has(channel.group?.title ?? '');
+    private isHidden(channel: Channel): boolean {
+        return (
+            this.hiddenGroupTitleSet().has(channel.group?.title ?? '') ||
+            (channelHiddenTest(this.channelVisibility())?.(
+                m3uChannelIdentity(channel)
+            ) ??
+                false)
+        );
     }
 
     private keepsInlinePlayer(channel: Channel): boolean {

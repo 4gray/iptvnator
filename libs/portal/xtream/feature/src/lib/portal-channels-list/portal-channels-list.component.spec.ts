@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import {
     EpgPreferencesService,
     EpgSourceSettingsService,
@@ -103,6 +104,7 @@ describe('PortalChannelsListComponent', () => {
         await TestBed.configureTestingModule({
             imports: [PortalChannelsListComponent, NoopAnimationsModule],
             providers: [
+                { provide: ChannelVisibilityService, useValue: {} },
                 {
                     provide: TranslateService,
                     useValue: createTranslateStub(),

@@ -210,6 +210,7 @@ state, category visibility, and playback positions.
     - favorites snapshots
     - recently viewed snapshots
     - `hiddenCategories`, an object of hidden provider IDs grouped by `itv`, `radio`, `vod`, or `series`. A present object replaces the destination’s visibility, including an empty object to show every category. Older archives omit the field and retain the destination’s preferences.
+- `channelVisibility`, on the entry itself: which single live channels the source hides ([contract](channel-visibility.md)). It replaces the destination’s state; older archives omit it and retain that state. An invalid value rejects the archive before the first write.
     - optional `playbackPositions`, including shared activity and exact episode reset barriers
 
 The settings projector overlays shared activity on strictly read local positions.

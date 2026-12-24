@@ -158,7 +158,9 @@
     [showMapEpg]="supportsEpgMapping"
     [showDetails]="true"
     [showCopyStreamUrl]="true"
+    [showHide]="canHide()"
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
     (copyStreamUrl)="copyStreamUrl()"
+    (hide)="requestHideChannel()"
 />

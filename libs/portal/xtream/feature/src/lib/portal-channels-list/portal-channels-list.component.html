@@ -71,9 +71,11 @@
             [showDetails]="contextMenuIsLive()"
             [showCopyStreamUrl]="contextMenuIsLive()"
             [favoriteFolderAction]="favoriteFolderMenuAction()"
+            [showHide]="canHideChannel()"
             (mapEpg)="openEpgMapping()"
             (details)="openChannelDetails()"
             (copyStreamUrl)="copyStreamUrl()"
+            (hide)="hideChannel()"
             (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
         />
     } @else if (searchTermInput() && searchClearable()) {

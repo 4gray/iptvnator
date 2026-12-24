@@ -7,7 +7,10 @@ import {
 } from './profile-pin-dialog.component';
 import { fail, ok } from '@iptvnator/workspace/runtime/data-access/testing';
 
-function setup(submit: ProfilePinDialogData['submit']) {
+function setup(
+    submit: ProfilePinDialogData['submit'],
+    tone?: ProfilePinDialogData['tone']
+) {
     const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [TranslateModule.forRoot(), ProfilePinDialogComponent],
@@ -18,6 +21,7 @@ function setup(submit: ProfilePinDialogData['submit']) {
                     titleKey: 'T',
                     descriptionKey: 'D',
                     submitKey: 'S',
+                    tone,
                     submit,
                 } satisfies ProfilePinDialogData,
             },
@@ -150,6 +154,31 @@ describe('ProfilePinDialogComponent', () => {
             expect(JSON.stringify(spy.mock.calls)).not.toContain('987654');
             spy.mockRestore();
         });
+    });
+
+    it('marks the field invalid and reads the message as its error', async () => {
+        const { type, submit, el } = setup(async () =>
+            fail({ code: 'wrong_pin' })
+        );
+        await type('1234');
+        await submit();
+        const input = el.querySelector('[data-test-id="profile-pin-input"]')!;
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            el.querySelector(`#${input.getAttribute('aria-describedby')}`)
+        ).toBe(el.querySelector('[data-test-id="profile-pin-error"]'));
+    });
+
+    it('draws the action as destructive only when asked to', () => {
+        const submitButton = (el: HTMLElement) =>
+            el.querySelector('[data-test-id="profile-pin-submit"]')!;
+        expect(submitButton(setup(vi.fn()).el).classList).not.toContain(
+            'app-destructive-button'
+        );
+        TestBed.resetTestingModule();
+        expect(
+            submitButton(setup(vi.fn(), 'destructive').el).classList
+        ).toContain('app-destructive-button');
     });
 
     it('closes without a result on cancel', () => {

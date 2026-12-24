@@ -1,8 +1,11 @@
 import {
     Channel,
+    channelHiddenTest,
     GLOBAL_SEARCH_CONTENT_TYPES,
     GLOBAL_SEARCH_RESULT_SOURCES,
+    isChannelVisibilityState,
     M3uGlobalSearchResult,
+    m3uChannelIdentity,
 } from '@iptvnator/shared/interfaces';
 import { scoreSearchTextMatch } from './content-search.util';
 import type { M3uPlaylistSearchRow } from './m3u-global-search';
@@ -22,8 +25,13 @@ interface ParsedM3uPlaylistItems {
     items?: unknown;
 }
 
-interface ParsedM3uPlaylistPayload {
+/** The fields of an M3U document that hide channels. */
+export interface M3uHiddenFields {
     hiddenGroupTitles?: unknown;
+    channelVisibility?: unknown;
+}
+
+interface ParsedM3uPlaylistPayload extends M3uHiddenFields {
     playlist?: ParsedM3uPlaylistItems;
     items?: unknown;
 }
@@ -40,6 +48,19 @@ export function asStringArray(value: unknown): string[] {
     return value
         .map((item) => normalizeSearchText(item))
         .filter((item) => item.length > 0);
+}
+
+export function m3uChannelHiddenTest(
+    fields: M3uHiddenFields | null | undefined
+): (channel: Channel) => boolean {
+    const groups = new Set(asStringArray(fields?.hiddenGroupTitles));
+    const state = fields?.channelVisibility;
+    const isHidden = isChannelVisibilityState(state)
+        ? channelHiddenTest(state)
+        : null;
+    return (channel) =>
+        groups.has(channel.group.title) ||
+        (isHidden?.(m3uChannelIdentity(channel)) ?? false);
 }
 
 export function parseM3uPlaylistPayload(
@@ -111,10 +132,7 @@ export function getM3uPayloadChannels(
         .filter((item): item is Channel => item !== null);
 }
 
-function scoreM3uChannel(
-    channel: Channel,
-    searchTerm: string
-): number | null {
+function scoreM3uChannel(channel: Channel, searchTerm: string): number | null {
     const scores = [
         scoreSearchTextMatch(channel.name, searchTerm),
         scoreSearchTextMatch(channel.tvg.name, searchTerm),
@@ -164,11 +182,11 @@ export function buildScoredM3uGlobalSearchResults(
         }
 
         const fields = parseM3uPlaylistPayload(row.documentMeta ?? null);
-        const hiddenGroups = new Set(
-            asStringArray((fields ?? payload).hiddenGroupTitles)
-        );
+        const isHidden = excludeHidden
+            ? m3uChannelHiddenTest(fields ?? payload)
+            : null;
         for (const channel of getM3uPayloadChannels(payload)) {
-            if (excludeHidden && hiddenGroups.has(channel.group.title)) {
+            if (isHidden?.(channel)) {
                 continue;
             }
 

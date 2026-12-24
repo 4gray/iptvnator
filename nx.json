@@ -200,6 +200,7 @@
                 "libs/playlist/import/feature/**/*",
                 "libs/playlist/shared/ui/**/*",
                 "libs/portal/catalog/feature/**/*",
+                "libs/portal/channel-editor/feature/**/*",
                 "libs/portal/downloads/feature/**/*",
                 "libs/portal/shared/data-access/**/*",
                 "libs/portal/shared/ui/**/*",

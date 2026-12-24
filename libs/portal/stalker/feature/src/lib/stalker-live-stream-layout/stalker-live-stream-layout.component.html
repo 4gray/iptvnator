@@ -302,9 +302,11 @@
     [showDetails]="true"
     [showCopyStreamUrl]="true"
     [favoriteFolderAction]="favoriteFolderMenuAction()"
+    [showHide]="!isRadioMode()"
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
     (copyStreamUrl)="copyStreamUrl()"
+    (hide)="hideChannel()"
     (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
 />
 

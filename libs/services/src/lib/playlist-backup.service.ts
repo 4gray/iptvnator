@@ -323,6 +323,15 @@ export class PlaylistBackupService {
         playlist: Playlist,
         projectPositions?: BackupPositionProjector
     ): Promise<PlaylistBackupEntry> {
+        const entry = await this.buildPortalEntry(playlist, projectPositions);
+        const { channelVisibility } = playlist;
+        return channelVisibility ? { ...entry, channelVisibility } : entry;
+    }
+
+    private async buildPortalEntry(
+        playlist: Playlist,
+        projectPositions?: BackupPositionProjector
+    ): Promise<PlaylistBackupEntry> {
         const portalType = this.getPlaylistPortalType(playlist);
 
         switch (portalType) {
@@ -958,6 +967,23 @@ export class PlaylistBackupService {
     }
 
     private async buildImportedPlaylist(
+        entry: PlaylistBackupEntry,
+        playlistId: string,
+        existing: Playlist | null
+    ): Promise<Playlist> {
+        const playlist = await this.buildImportedPortal(
+            entry,
+            playlistId,
+            existing
+        );
+        // Absent in older archives, which keep what the source already hides.
+        const { channelVisibility } = entry;
+        return channelVisibility
+            ? { ...playlist, channelVisibility }
+            : playlist;
+    }
+
+    private async buildImportedPortal(
         entry: PlaylistBackupEntry,
         playlistId: string,
         existing: Playlist | null

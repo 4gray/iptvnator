@@ -24,6 +24,18 @@ function retainPersonalProjection(current?: PlaylistMeta) {
         favorites: current?.favorites ?? [],
         recentlyViewed: current?.recentlyViewed ?? [],
         hiddenStalkerCategories: current?.hiddenStalkerCategories,
+        channelVisibility: current?.channelVisibility,
+    };
+}
+
+function patchPlaylist(
+    state: PlaylistState,
+    id: string,
+    changes: Partial<PlaylistMeta>
+): PlaylistState {
+    return {
+        ...state,
+        playlists: playlistsAdapter.updateOne({ id, changes }, state.playlists),
     };
 }
 
@@ -218,30 +230,21 @@ export const playlistReducers = [
     ),
     on(
         PlaylistActions.xtreamStartupRefreshCommitted,
-        (state, action): PlaylistState => ({
-            ...state,
-            playlists: playlistsAdapter.updateOne(
-                {
-                    id: action.playlistId,
-                    changes: { updateDate: action.updateDate },
-                },
-                state.playlists
-            ),
-        })
+        (state: PlaylistState, action) =>
+            patchPlaylist(state, action.playlistId, {
+                updateDate: action.updateDate,
+            })
     ),
     on(
         PlaylistActions.stalkerCategoryVisibilitySaved,
-        (state, action): PlaylistState => ({
-            ...state,
-            playlists: playlistsAdapter.updateOne(
-                {
-                    id: action.playlistId,
-                    changes: {
-                        hiddenStalkerCategories: action.hiddenStalkerCategories,
-                    },
-                },
-                state.playlists
-            ),
+        (state: PlaylistState, action) =>
+            patchPlaylist(state, action.playlistId, {
+                hiddenStalkerCategories: action.hiddenStalkerCategories,
+            })
+    ),
+    on(PlaylistActions.channelVisibilitySaved, (state: PlaylistState, action) =>
+        patchPlaylist(state, action.playlistId, {
+            channelVisibility: action.channelVisibility,
         })
     ),
     on(PlaylistActions.updatePlaylistMeta, (state, action): PlaylistState => {
