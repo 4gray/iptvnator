@@ -175,8 +175,9 @@ describe('EPG publication on a populated guide', () => {
             restoreSurvivingChannelMetadata(db, 'one', 0);
             const update = prepare.mock.calls.find(([sql]) =>
                 sql.includes('UPDATE epg_channels')
-            )![0];
+            )?.[0];
             prepare.mockRestore();
+            expect(update).toBeDefined();
             const plan = db
                 .prepare('EXPLAIN QUERY PLAN ' + update)
                 .all({ sourceUrl: 'one', archiveCutoff: 0 }) as {
