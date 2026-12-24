@@ -29,12 +29,7 @@
 }
 
 .category-subtitle {
-    @include panel.standard-panel-subtitle(
-        $font-size: var(--app-text-xs),
-        $padding: 2px 8px,
-        $color: var(--app-muted-color),
-        $background: var(--app-content-bg)
-    );
+    @include panel.standard-panel-subtitle();
 }
 
 .all-items-progress {

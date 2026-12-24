@@ -1154,6 +1154,9 @@ and operates a timeline programme from the keyboard.
 - Keep the title readable above content
 - Use a solid or near-solid backing surface
 - Do not let it overlap or cover player controls
+- The count or note beside the title is plain text on the title's baseline
+  (`standard-panel-subtitle()` in `_panel-header.scss`), never a pill and
+  never a second line, in every panel header
 
 ## Workspace Xtream Sync Overlay
 
