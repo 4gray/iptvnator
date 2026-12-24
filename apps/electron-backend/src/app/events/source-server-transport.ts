@@ -118,6 +118,10 @@ export class SourceServerTransport {
             throw new Error('SOURCE_SYNC.OFFLINE');
     }
 
+    invalidate(): void {
+        this.revoke(this.generation);
+    }
+
     private revoke(generation: number): void {
         if (generation !== this.generation) return;
         this.verified = false;

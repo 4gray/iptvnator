@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "在“连接”(Connectivity)页面中,点击二维码图标进行扫描。您也可以使用手机摄像头扫描该二维码,并在 IPTVnator 应用中打开链接以申请访问权限。请确保两台设备处于同一网络下。"
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "使用中",
+        "USE_LOCAL": "使用本地媒体库",
+        "ADD": "添加服务器",
+        "EDIT": "编辑",
+        "NAME": "服务器名称（可选）",
+        "DUPLICATE": "此地址已保存。",
+        "REMOVE_HINT": "仅移除此设备上的连接。服务器上的数据将保留。",
+        "RETURN_LOCAL": "将切换到本地媒体库。",
+        "SIZE_HINT": "媒体库大小未知。设备和服务器的存储空间相互独立，多个媒体库可能共用缓存。",
         "ABOUT_TITLE": "关于服务器同步",
         "ABOUT_PURPOSE": "将设备连接到同一台 IPTVnator 服务器即可共享源。也可以启用收藏、观看进度和观看历史的同步。",
         "ABOUT_PRIVACY": "同步无需云服务。共享数据存储在你选择的服务器上。",
@@ -3053,6 +3062,7 @@
         "RECONNECT": "重新连接",
         "FORGET_SERVER": "忘记服务器",
         "SAVED_TOKEN": "已保存访问令牌。输入新令牌即可替换。",
+        "SELECTION_CHANGED": "已保存的媒体库已更改。请刷新页面后重试。",
         "SAVED_INSTANCE_CHANGED": "服务器已更改。请输入新令牌，或忘记已保存的服务器。",
         "IMPORT": "导入本地来源",
         "IMPORT_EMPTY": "原来的本地媒体库中没有可导入的来源。",

@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "Dans Connectivité, appuyez sur l’icône QR pour scanner ce code. Vous pouvez aussi le scanner avec l’appareil photo de votre téléphone et ouvrir le lien dans l’application IPTVnator pour demander l’accès. Gardez les deux appareils sur le même réseau."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Sélectionnée",
+        "USE_LOCAL": "Utiliser la bibliothèque locale",
+        "ADD": "Ajouter un serveur",
+        "EDIT": "Modifier",
+        "NAME": "Nom du serveur (facultatif)",
+        "DUPLICATE": "Cette adresse est déjà enregistrée.",
+        "REMOVE_HINT": "Seule la connexion sur cet appareil sera supprimée. Les données du serveur seront conservées.",
+        "RETURN_LOCAL": "La bibliothèque locale deviendra active.",
+        "SIZE_HINT": "Taille des bibliothèques inconnue. Le stockage de l’appareil et celui du serveur sont distincts et le cache peut être partagé.",
         "ABOUT_TITLE": "À propos de la synchronisation par serveur",
         "ABOUT_PURPOSE": "Connectez vos appareils au même serveur IPTVnator pour partager vos sources. Vous pouvez aussi synchroniser les favoris, la progression et l’historique de lecture.",
         "ABOUT_PRIVACY": "La synchronisation fonctionne sans service cloud. Les données partagées sont stockées sur le serveur de votre choix.",
@@ -3053,6 +3062,7 @@
         "RECONNECT": "Se reconnecter",
         "FORGET_SERVER": "Oublier le serveur",
         "SAVED_TOKEN": "Jeton d’accès enregistré. Saisissez-en un nouveau pour le remplacer.",
+        "SELECTION_CHANGED": "Les bibliothèques enregistrées ont changé. Rechargez la page et réessayez.",
         "SAVED_INSTANCE_CHANGED": "Le serveur a changé. Saisissez un nouveau jeton ou oubliez le serveur enregistré.",
         "IMPORT": "Importer les sources locales",
         "IMPORT_EMPTY": "Votre bibliothèque locale d’origine ne contient aucune source à importer.",

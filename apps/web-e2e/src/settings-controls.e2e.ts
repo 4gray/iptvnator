@@ -135,8 +135,21 @@ for (const theme of ['light', 'dark'] as const) {
             await page.emulateMedia({ colorScheme: theme });
             await openSection(page, 'server');
             const section = page.locator('#server');
+            const active = section.locator(
+                '[data-test-id="library-server"][aria-current="true"]'
+            );
+            await expect(
+                active.getByText('Active', { exact: true })
+            ).toBeVisible();
+            const remove = active.getByRole('button', {
+                name: 'Remove',
+                exact: true,
+            });
+            await section
+                .getByRole('button', { name: 'Add server', exact: true })
+                .click();
             const connect = section.getByRole('button', {
-                name: 'Connected',
+                name: 'Connect',
                 exact: true,
             });
             const check = section.getByRole('button', {
@@ -147,15 +160,11 @@ for (const theme of ['light', 'dark'] as const) {
                 name: 'Import local sources',
                 exact: true,
             });
-            const disconnect = section.getByRole('button', {
-                name: 'Disconnect',
-                exact: true,
-            });
             await expect(connect).toBeDisabled();
             await expect(connect).toHaveCSS('opacity', '0.4');
             await expect(connect).toHaveClass(/settings-primary-button/);
-            await expect(disconnect).toHaveClass(/app-destructive-button/);
-            for (const button of [connect, check, importSources, disconnect]) {
+            await expect(remove).toHaveClass(/app-destructive-button/);
+            for (const button of [connect, check, importSources, remove]) {
                 await expect(button).toHaveCSS('height', '40px');
                 await expect(button).toHaveCSS(
                     'border-top-left-radius',
@@ -171,7 +180,7 @@ for (const theme of ['light', 'dark'] as const) {
             const secondary = await background(check);
             expect(await background(importSources)).toBe(secondary);
             expect(await background(connect)).not.toBe(secondary);
-            expect(await background(disconnect)).not.toBe(secondary);
+            expect(await background(remove)).not.toBe(secondary);
 
             await check.press('Tab');
             await expect(importSources).toBeFocused();

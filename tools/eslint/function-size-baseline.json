@@ -144,7 +144,7 @@
             "Async function 'sourceServerRequest'": [32]
         },
         "max-lines-per-function": {
-            "Function 'registerSourceSyncEvents'": [195]
+            "Function 'registerSourceSyncEvents'": [188]
         }
     },
     "apps/electron-backend/src/app/events/stalker.events.ts": {

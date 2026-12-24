@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "Tippen Sie unter „Connectivity“ auf das QR-Symbol, um diesen Code zu scannen. Sie können ihn auch mit der Kamera Ihres Smartphones scannen und den Link in der IPTVnator-App öffnen, um den Zugriff anzufordern. Stellen Sie sicher, dass sich beide Geräte im selben Netzwerk befinden."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Ausgewählt",
+        "USE_LOCAL": "Lokale Bibliothek nutzen",
+        "ADD": "Server hinzufügen",
+        "EDIT": "Bearbeiten",
+        "NAME": "Servername (optional)",
+        "DUPLICATE": "Diese Adresse ist bereits gespeichert.",
+        "REMOVE_HINT": "Nur die Verbindung auf diesem Gerät wird entfernt. Die Daten auf dem Server bleiben erhalten.",
+        "RETURN_LOCAL": "Die lokale Bibliothek wird aktiv.",
+        "SIZE_HINT": "Die Bibliotheksgrößen sind unbekannt. Gerät und Server speichern Daten getrennt. Mehrere Bibliotheken können denselben Cache nutzen.",
         "ABOUT_TITLE": "Über die Server-Synchronisierung",
         "ABOUT_PURPOSE": "Verbinde deine Geräte mit demselben IPTVnator-Server, um Quellen zu teilen. Du kannst auch Favoriten, Wiedergabefortschritt und Verlauf synchronisieren.",
         "ABOUT_PRIVACY": "Die Synchronisierung funktioniert ohne Cloud-Dienste. Gemeinsame Daten werden auf dem von dir gewählten Server gespeichert.",
@@ -3053,6 +3062,7 @@
         "RECONNECT": "Erneut verbinden",
         "FORGET_SERVER": "Server vergessen",
         "SAVED_TOKEN": "Zugriffstoken gespeichert. Gib ein neues ein, um es zu ersetzen.",
+        "SELECTION_CHANGED": "Die gespeicherten Bibliotheken haben sich geändert. Lade die Seite neu und versuche es erneut.",
         "SAVED_INSTANCE_CHANGED": "Der Server hat sich geändert. Gib ein neues Zugriffstoken ein oder entferne den gespeicherten Server.",
         "IMPORT": "Lokale Quellen importieren",
         "IMPORT_EMPTY": "In Ihrer ursprünglichen lokalen Bibliothek gibt es keine Quellen zum Importieren.",

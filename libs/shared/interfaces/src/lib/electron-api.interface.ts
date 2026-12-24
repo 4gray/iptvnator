@@ -825,6 +825,12 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
+    sourceSyncLibraries?: () =>
+        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibrary?: (
+        change: import('./source-sync.interface').SourceLibraryChange
+    ) => Promise<number | null>;
+    sourceSyncLocalCount?: () => Promise<number>;
     sourceSyncConfigure?: (
         url: string,
         token: string,

@@ -149,3 +149,4 @@ export * from './lib/name-sort.util';
 export * from './lib/channel-visibility';
 export * from './lib/sports-guide-filter.util';
 export * from './lib/xtream-catalogue.contract';
+export * from './lib/source-library';

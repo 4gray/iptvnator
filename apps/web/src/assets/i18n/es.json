@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "En la sección de conectividad, toca el icono del código QR para escanearlo. También puedes escanearlo con la cámara de tu teléfono y abrir el enlace en la aplicación IPTVnator para solicitar acceso. Asegúrate de que ambos dispositivos estén conectados a la misma red."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Activa",
+        "USE_LOCAL": "Usar biblioteca local",
+        "ADD": "Añadir servidor",
+        "EDIT": "Editar",
+        "NAME": "Nombre del servidor (opcional)",
+        "DUPLICATE": "Esta dirección ya está guardada.",
+        "REMOVE_HINT": "Solo se eliminará la conexión de este dispositivo. Los datos del servidor se conservarán.",
+        "RETURN_LOCAL": "Se activará la biblioteca local.",
+        "SIZE_HINT": "Tamaño desconocido. El dispositivo y el servidor almacenan datos por separado y las bibliotecas pueden compartir caché.",
         "ABOUT_TITLE": "Acerca de la sincronización con servidor",
         "ABOUT_PURPOSE": "Conecta tus dispositivos al mismo servidor de IPTVnator para compartir fuentes. También puedes sincronizar favoritos, progreso e historial de reproducción.",
         "ABOUT_PRIVACY": "La sincronización funciona sin servicios en la nube. Los datos compartidos se guardan en el servidor que elijas.",
@@ -3053,6 +3062,7 @@
         "RECONNECT": "Volver a conectar",
         "FORGET_SERVER": "Olvidar servidor",
         "SAVED_TOKEN": "Token de acceso guardado. Introduce uno nuevo para sustituirlo.",
+        "SELECTION_CHANGED": "Las bibliotecas guardadas han cambiado. Recarga la página e inténtalo de nuevo.",
         "SAVED_INSTANCE_CHANGED": "El servidor ha cambiado. Introduce un token nuevo u olvida el servidor guardado.",
         "IMPORT": "Importar fuentes locales",
         "IMPORT_EMPTY": "No hay fuentes en tu biblioteca local original para importar.",

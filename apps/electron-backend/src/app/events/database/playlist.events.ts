@@ -51,7 +51,9 @@ handleWorkerRequest('DB_SAVE_M3U_DOCUMENT_META', (playlist: unknown) => ({
     playlist,
 }));
 handleBridgeWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
-handleWorkerRequest('DB_GET_STANDALONE_SOURCES', () => ({}));
+handleWorkerRequest('DB_GET_STANDALONE_SOURCES', (countOnly?: boolean) =>
+    countOnly === true ? { countOnly: true } : {}
+);
 handleBridgeWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
 handleWorkerRequest('DB_GET_APP_PLAYLIST', (playlistId: string) => ({
     playlistId,

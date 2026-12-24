@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "Tik in het gedeelte 'Connectivity' op het QR-pictogram om deze code te scannen. U kunt de code ook scannen met de camera van uw telefoon en de link openen in de IPTVnator-app om toegang aan te vragen. Zorg ervoor dat beide apparaten met hetzelfde netwerk zijn verbonden."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Actief",
+        "USE_LOCAL": "Lokale bibliotheek gebruiken",
+        "ADD": "Server toevoegen",
+        "EDIT": "Bewerken",
+        "NAME": "Servernaam (optioneel)",
+        "DUPLICATE": "Dit adres is al opgeslagen.",
+        "REMOVE_HINT": "Alleen de verbinding op dit apparaat wordt verwijderd. De gegevens op de server blijven behouden.",
+        "RETURN_LOCAL": "De lokale bibliotheek wordt actief.",
+        "SIZE_HINT": "Grootte onbekend. Apparaat en server hebben aparte opslag en bibliotheken kunnen een cache delen.",
         "ABOUT_TITLE": "Over synchronisatie via de server",
         "ABOUT_PURPOSE": "Verbind je apparaten met dezelfde IPTVnator-server om bronnen te delen. Je kunt ook favorieten, kijkvoortgang en kijkgeschiedenis synchroniseren.",
         "ABOUT_PRIVACY": "Synchronisatie werkt zonder clouddiensten. Gedeelde gegevens worden opgeslagen op de server die je kiest.",
@@ -3053,6 +3062,7 @@
         "RECONNECT": "Opnieuw verbinden",
         "FORGET_SERVER": "Server vergeten",
         "SAVED_TOKEN": "Toegangstoken opgeslagen. Voer een nieuw token in om het te vervangen.",
+        "SELECTION_CHANGED": "De opgeslagen bibliotheken zijn gewijzigd. Laad de pagina opnieuw en probeer het nog eens.",
         "SAVED_INSTANCE_CHANGED": "De server is gewijzigd. Voer een nieuw token in of vergeet de opgeslagen server.",
         "IMPORT": "Lokale bronnen importeren",
         "IMPORT_EMPTY": "Uw oorspronkelijke lokale bibliotheek bevat geen bronnen om te importeren.",
