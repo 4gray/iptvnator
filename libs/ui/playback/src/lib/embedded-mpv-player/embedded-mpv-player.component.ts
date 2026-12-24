@@ -45,7 +45,10 @@ import type {
     MultiviewLayout,
     MultiviewSlot,
 } from '../second-stream/second-stream-open-stream';
-import { embeddedMpvTimelineSegments } from './embedded-mpv-chapter-segments';
+import {
+    embeddedMpvTimelineSegments,
+    injectEmbeddedMpvSkipSegments,
+} from './embedded-mpv-chapter-segments';
 import { EmbeddedMpvControlsAdapter } from './embedded-mpv-controls.adapter';
 import { EmbeddedMpvDockPanelComponent } from './embedded-mpv-dock-panel.component';
 import {
@@ -217,6 +220,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             ),
         { equal: sameTimelineSegments }
     );
+    /** Intro / recap chapters of the file, for the "Skip intro" button. */
+    readonly skipSegments = injectEmbeddedMpvSkipSegments(this.session);
     readonly stalled = this.controller.stalled;
 
     readonly volume = signal(readStoredVolume());

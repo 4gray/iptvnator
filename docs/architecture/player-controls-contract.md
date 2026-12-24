@@ -428,7 +428,9 @@ It owns only transient presentation behavior:
 - `app-player-settings-panel` — the panel / bottom sheet presentation,
   whose radio groups use `settings-radio-group.directive.ts`;
 - `ControlsUpNext` and `app-player-up-next-card` — the "Up next" card's
-  gate and presentation; and
+  gate and presentation;
+- `ControlsSkipSegment` and `app-player-skip-segment-button`, the "Skip
+  intro" button's gate, undo and presentation; and
 - `controls-view-model.ts` — derived display state.
 
 ### The dock
@@ -676,6 +678,61 @@ Plumbing mirrors `mediaTitle`: `PortalInlinePlayerComponent.playerUpNext`
 derives the item after the playing one from its `upNextEpisodes` input
 (episodes only, and only while `playerUpNextCard` is not `false`) → `WebPlayerViewComponent.upNext` → the four engine hosts →
 `app-player-controls`. Movie and live hosts pass nothing.
+
+### Skip intro button
+
+While the playback position is inside an episode's opening titles or recap,
+the controls show a **"Skip intro" / "Skip recap" button**
+(`app-player-skip-segment-button`, `data-test-id="player-controls-skip-segment"`)
+in the bottom-right corner. The host supplies the segments through the
+optional `skipSegments` input (`PlayerSkipSegment { kind: 'intro' | 'recap',
+startSeconds, endSeconds, autoSkip? }`); `ControlsSkipSegment` decides when
+it shows: a segment contains the position (until 1.5 s before its end),
+`seek` capability and `canSeek`, not live, controls shown, settings panel
+closed. A press, or the `S` key, calls `seekTo(endSeconds)`, clamped to the
+duration. It binds no chrome hover/focus handlers, because it leaves the DOM
+the moment it seeks and a `pointerleave` that never fires would pin the dock
+open.
+
+Visibility follows the dock without depending on it. For the first 8 s of a
+segment the button shows even while the controls are hidden, sitting low
+over the video, since a viewer waiting through the titles has no reason to
+move the mouse. After that it shows only while the dock is shown, above it.
+
+After any skip the same corner offers **"Undo"**
+(`data-test-id="player-controls-skip-undo"`) for 5 s. It seeks back to the
+position before the skip, and `S` does the same while it is on offer. When
+a recap runs straight into the intro, "Undo" shows beside the next "Skip"
+button, `S` skips again, and "Undo" still returns to the first position.
+The offer is dropped when the segment list changes (another episode).
+
+Escape closes the offer for the segment on screen (and a pending "Undo"),
+after open popovers and the Up next card (`skipOffer` on
+`ControlsShortcutHandlers`); the offer returns with the next segment. The button wears the Up next card's glass (border, radius, shadow)
+and has no close control of its own: it is one line tall and leaves by
+itself.
+
+The only producer today is the Embedded MPV frame-copy host:
+`injectEmbeddedMpvSkipSegments()` (`embedded-mpv-chapter-segments.ts`) maps
+mpv's `chapter-list` through `chapterSkipSegments()`
+(`@iptvnator/shared/interfaces`, next to the credits lookup of the Up next
+card). A chapter counts when its title names an intro or a recap (English
+and localized words, anime `OP` markers), it starts in the first third of
+the file and it lasts between 5 s and 5 min; it ends where the next chapter
+starts. Web engines and the native-view engine report no chapters and pass
+nothing. No request leaves the device. A metadata source (#2239) plugs in
+at the same input.
+
+Two settings (Settings > Playback, shown for Embedded MPV under the
+frame-copy engine, `supportsSkipIntro`) shape it. `Settings.playerSkipIntro`
+(default on; absent means on, coerced with `!== false`) turns the feature
+off at the producer. `Settings.playerAutoSkipIntro` (default off, shown only
+while the button is on) makes the producer flag every segment `autoSkip`:
+the button component's effect calls `ControlsSkipSegment.autoSkip()`, which
+seeks past a flagged segment the first time playback enters it and never
+again for that segment object, and `buttonSegment` offers no button for it,
+only "Undo". A viewer who undoes or seeks back into the intro chose to watch
+it.
 
 ### Settings panel
 
@@ -1179,7 +1236,9 @@ be.
 
 ### Keyboard ownership
 
-Unmodified Space/K, F, arrow keys, and M are playback shortcuts. Playback keys
+Unmodified Space/K, F, arrow keys, and M are playback shortcuts. `S` skips
+the intro or recap on offer (or undoes the last skip) and is left alone when
+there is neither. Playback keys
 with Meta/Cmd, Control, or Alt are ignored and are not prevented, so app and OS
 accelerators retain ownership. Escape remains available to close controls
 popovers even when a modifier is held or playback shortcuts are unavailable.
@@ -2025,9 +2084,13 @@ libs/ui/playback/src/lib/player-controls/
 ├── controls-settings.ts
 ├── controls-settings-groups.ts
 ├── controls-up-next.ts
+├── controls-skip-segment.ts
 ├── player-timeline.component.ts
 ├── player-timeline.component.html
 ├── player-timeline.component.scss
+├── player-skip-segment-button.component.ts
+├── player-skip-segment-button.component.html
+├── player-skip-segment-button.component.scss
 ├── player-up-next-card.component.ts
 ├── player-up-next-card.component.html
 ├── player-up-next-card.component.scss

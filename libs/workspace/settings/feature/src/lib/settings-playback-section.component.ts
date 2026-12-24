@@ -220,6 +220,17 @@ export class SettingsPlaybackSectionComponent {
         );
     }
 
+    /**
+     * "Skip intro" reads the file's chapters, which only the Embedded MPV
+     * frame-copy engine reports; elsewhere the toggle would control nothing.
+     */
+    supportsSkipIntro(): boolean {
+        return (
+            this.form().value.player === VideoPlayer.EmbeddedMpv &&
+            this.frameCopyActive()
+        );
+    }
+
     isExternalPlayerSelected(): boolean {
         const player = this.form().value.player;
         return player === VideoPlayer.MPV || player === VideoPlayer.VLC;

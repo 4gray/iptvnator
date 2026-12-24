@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
     playerUpNextRail: true,
     seriesAutoplay: true,
     playerUpNextCard: true,
+    playerSkipIntro: true,
+    playerAutoSkipIntro: false,
     fullscreenChannelPanel: true,
     vodAutoFailover: false,
     m3uVodDetails: true,
