@@ -112,9 +112,7 @@ describe('SettingsStorageFacade', () => {
         };
         epg = {
             clearEpgData: vi.fn().mockResolvedValue({ success: true }),
-            clearEpgDataForSource: vi
-                .fn()
-                .mockResolvedValue({ success: true }),
+            clearEpgDataForSource: vi.fn().mockResolvedValue({ success: true }),
         };
         tmdb = { clear: vi.fn().mockResolvedValue(3) };
         refreshFlow = { clearCatalog: vi.fn().mockResolvedValue(true) };

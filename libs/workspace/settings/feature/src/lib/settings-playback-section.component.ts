@@ -17,7 +17,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslateModule } from '@ngx-translate/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { getAndroidSettingsControls } from '@iptvnator/services';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
@@ -32,8 +33,9 @@ import {
 } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { SettingsPlayerOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
+import { trackLanguageOptions } from './settings-track-languages';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
-import { merge } from 'rxjs';
+import { map, merge } from 'rxjs';
 import {
     FieldComponent,
     FieldControlDirective,
@@ -84,6 +86,20 @@ export class SettingsPlaybackSectionComponent {
     ].join('\n');
 
     readonly form = input.required<FormGroup>();
+    private readonly translate = inject(TranslateService);
+    private readonly uiLanguage = toSignal(
+        this.translate.onLangChange.pipe(map((event) => event.lang)),
+        { initialValue: this.translate.currentLang || 'en' }
+    );
+    /** Options of the audio and subtitle language selects. */
+    readonly trackLanguages = computed(() => {
+        const { playerAudioLanguage, playerSubtitleLanguage } =
+            this.form().value;
+        return trackLanguageOptions(this.uiLanguage(), [
+            playerAudioLanguage,
+            playerSubtitleLanguage,
+        ]);
+    });
 
     readonly players = input.required<SettingsPlayerOption[]>();
     readonly streamFormatEnum = input.required<typeof StreamFormat>();

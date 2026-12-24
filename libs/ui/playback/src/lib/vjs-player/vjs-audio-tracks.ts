@@ -189,6 +189,7 @@ export class VjsAudioTracks {
             result.push({
                 id,
                 label: track.label || track.language || `Audio ${id + 1}`,
+                language: track.language || undefined,
                 selected: track.enabled === true,
             });
         }

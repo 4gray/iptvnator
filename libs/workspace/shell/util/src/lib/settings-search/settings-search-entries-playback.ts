@@ -225,6 +225,28 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'video-player',
         },
         {
+            id: 'player-audio-language',
+            section: 'playback',
+            labelKey: 'SETTINGS.PLAYER_AUDIO_LANGUAGE',
+            descriptionKey: 'SETTINGS.PLAYER_AUDIO_LANGUAGE_DESCRIPTION',
+            keywords: ['audio track', 'dub', 'language', 'sound'],
+        },
+        {
+            id: 'player-subtitle-language',
+            section: 'playback',
+            labelKey: 'SETTINGS.PLAYER_SUBTITLE_LANGUAGE',
+            descriptionKey: 'SETTINGS.PLAYER_SUBTITLE_LANGUAGE_DESCRIPTION',
+            keywords: ['subtitles', 'captions', 'language'],
+        },
+        {
+            id: 'player-remember-track-language',
+            section: 'playback',
+            labelKey: 'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE',
+            descriptionKey:
+                'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE_DESCRIPTION',
+            keywords: ['audio track', 'subtitles', 'language', 'remember'],
+        },
+        {
             id: 'fullscreen-channel-panel',
             section: 'playback',
             labelKey: 'SETTINGS.FULLSCREEN_CHANNEL_PANEL',

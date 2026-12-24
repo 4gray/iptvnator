@@ -72,14 +72,12 @@ describe('SettingsComponent with settings changed outside the form', () => {
         });
         component.form.setEpgUrls(STAGED_GUIDE);
         const saving = component.form.save(() => undefined);
-        vi.spyOn(component.backup, 'importData').mockImplementation(
-            (done) => {
-                settingsStore._setSettings({
-                    epgUrl: [SAVED_GUIDE, STAGED_GUIDE],
-                });
-                done();
-            }
-        );
+        vi.spyOn(component.backup, 'importData').mockImplementation((done) => {
+            settingsStore._setSettings({
+                epgUrl: [SAVED_GUIDE, STAGED_GUIDE],
+            });
+            done();
+        });
         component.importData();
         failWrite();
         await expect(saving).rejects.toThrow('storage unavailable');
@@ -1026,10 +1024,9 @@ describe('SettingsComponent with settings changed outside the form', () => {
             if (pendingStage === 'EPG cleanup') {
                 settingsStore.applyNextUpdateThen(() => pending);
             } else {
-                vi.spyOn(
-                    window.electron,
-                    'updateSettings'
-                ).mockReturnValueOnce(pending);
+                vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+                    pending
+                );
             }
 
             component.form.removeEpgSource(0);

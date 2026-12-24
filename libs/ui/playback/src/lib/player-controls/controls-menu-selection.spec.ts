@@ -1,5 +1,6 @@
 import type { Mock, Mocked } from 'vitest';
 import { ControlsMenuSelection } from './controls-menu-selection';
+import type { ControlsTrackLanguage } from './controls-track-language';
 import type { PlayerControlsCommands } from './player-controls.model';
 
 describe('ControlsMenuSelection', () => {
@@ -51,6 +52,24 @@ describe('ControlsMenuSelection', () => {
 
         expect(revealSticky).toHaveBeenCalledTimes(1);
         expect(commands[command]).toHaveBeenCalledWith(value);
+    });
+
+    it('tells the track language memory about audio and subtitle picks', () => {
+        const trackLanguage = {
+            audioPicked: vi.fn(),
+            subtitlePicked: vi.fn(),
+        };
+        selection = new ControlsMenuSelection({
+            commands: () => commands,
+            revealSticky,
+            trackLanguage: trackLanguage as unknown as ControlsTrackLanguage,
+        });
+
+        selection.audioTrack(2);
+        selection.subtitleTrack(-1);
+
+        expect(trackLanguage.audioPicked).toHaveBeenCalledWith(2);
+        expect(trackLanguage.subtitlePicked).toHaveBeenCalledWith(-1);
     });
 
     it('opens the subtitle file picker', () => {
