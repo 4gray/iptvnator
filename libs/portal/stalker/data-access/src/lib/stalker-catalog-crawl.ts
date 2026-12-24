@@ -7,6 +7,11 @@
  * requests, stops at once on a refusal instead of retrying into a ban, and
  * reports the next page so a later run can continue where this one ended.
  *
+ * The pause follows the portal: it is as long as the last page took to
+ * arrive, within a floor and a ceiling. A portal that answers quickly is read
+ * quickly, one that slows down under load is given the time it asks for, and
+ * a page that needed its retry puts the crawl at the ceiling for a while.
+ *
  * Transport-agnostic on purpose: the caller supplies `fetchPage`, which keeps
  * the session, repair and request-routing rules in the Stalker request layer.
  */
@@ -50,11 +55,14 @@ export interface StalkerCatalogCrawlOptions<Row> {
     ) => Promise<StalkerCatalogCrawlPage<Row>>;
     /** Stable provider id; rows without one are dropped. */
     rowId: (row: Row) => string | null;
-    /** Persists the new rows of one page before the next is requested. */
+    /**
+     * Persists the new rows of one page before the next is requested.
+     * `'stop'` ends the crawl as complete: the caller has all it needs.
+     */
     onPage: (
         rows: Row[],
         progress: StalkerCatalogCrawlProgress
-    ) => void | Promise<void>;
+    ) => void | 'stop' | Promise<void | 'stop'>;
     signal: AbortSignal;
     /** 1-based page to start from; a resumed crawl passes `nextPage`. */
     startPage?: number;
@@ -65,17 +73,24 @@ export interface StalkerCatalogCrawlOptions<Row> {
     /** While true the crawl idles, e.g. during playback. */
     isPaused?: () => boolean;
     maxItems?: number;
+    /** Longest pause between pages, and the one used after a retry. */
     delayMs?: number;
+    /** Shortest pause, however quickly the portal answers. */
+    minDelayMs?: number;
     jitterMs?: number;
     retryDelayMs?: number;
     pausePollMs?: number;
     /** Test seams. */
     wait?: (ms: number, signal: AbortSignal) => Promise<void>;
     random?: () => number;
+    now?: () => number;
 }
 
 const STALKER_CATALOG_CRAWL_DELAY_MS = 900;
+const STALKER_CATALOG_CRAWL_MIN_DELAY_MS = 200;
 const STALKER_CATALOG_CRAWL_JITTER_MS = 400;
+/** Pages read at the longest pause after one needed its retry. */
+const CAUTIOUS_PAGES_AFTER_RETRY = 10;
 const STALKER_CATALOG_CRAWL_RETRY_DELAY_MS = 5_000;
 const STALKER_CATALOG_CRAWL_PAUSE_POLL_MS = 2_000;
 const STALKER_CATALOG_CRAWL_MAX_ITEMS = 250_000;
@@ -118,6 +133,10 @@ class StalkerCatalogCrawl<Row> {
     private readonly seen = new Set<string>();
     private readonly wait: (ms: number, signal: AbortSignal) => Promise<void>;
     private readonly random: () => number;
+    private readonly now: () => number;
+    /** How long the last page took to arrive. */
+    private latencyMs = Number.POSITIVE_INFINITY;
+    private cautiousPages = 0;
     private loaded: number;
     private total: number | null = null;
     private page: number;
@@ -125,6 +144,7 @@ class StalkerCatalogCrawl<Row> {
     constructor(private readonly options: StalkerCatalogCrawlOptions<Row>) {
         this.wait = options.wait ?? abortableWait;
         this.random = options.random ?? Math.random;
+        this.now = options.now ?? (() => performance.now());
         this.loaded = options.alreadyLoaded ?? 0;
         this.page = Math.max(1, Math.floor(options.startPage ?? 1));
     }
@@ -151,10 +171,12 @@ class StalkerCatalogCrawl<Row> {
             }
             isFirstRequest = false;
 
+            const startedAt = this.now();
             const outcome = await this.fetchWithRetry();
             if (outcome.kind !== 'page') {
                 return this.result(outcome.kind, outcome.error);
             }
+            this.latencyMs = this.now() - startedAt;
             if (!(await this.store(outcome.page))) {
                 return this.result('complete');
             }
@@ -183,11 +205,16 @@ class StalkerCatalogCrawl<Row> {
             return false;
         }
         this.loaded += fresh.length;
-        await this.options.onPage(fresh, {
+        const answer = await this.options.onPage(fresh, {
             page: this.page,
             loaded: this.loaded,
             total: this.total,
         });
+        if (answer === 'stop') {
+            // The page is stored: a later run starts after it.
+            this.page += 1;
+            return false;
+        }
         return true;
     }
 
@@ -208,6 +235,7 @@ class StalkerCatalogCrawl<Row> {
                     return { kind: 'refused', error };
                 }
                 lastError = error;
+                this.cautiousPages = CAUTIOUS_PAGES_AFTER_RETRY;
                 if (attempt < PAGE_ATTEMPTS) {
                     await this.wait(
                         this.options.retryDelayMs ??
@@ -234,9 +262,22 @@ class StalkerCatalogCrawl<Row> {
     }
 
     private pauseBetweenPages(): number {
-        const delay = this.options.delayMs ?? STALKER_CATALOG_CRAWL_DELAY_MS;
-        const jitter = this.options.jitterMs ?? STALKER_CATALOG_CRAWL_JITTER_MS;
-        return delay + Math.round(this.random() * jitter);
+        const ceiling = this.options.delayMs ?? STALKER_CATALOG_CRAWL_DELAY_MS;
+        const floor = Math.min(
+            this.options.minDelayMs ?? STALKER_CATALOG_CRAWL_MIN_DELAY_MS,
+            ceiling
+        );
+        const isCautious = this.cautiousPages > 0;
+        this.cautiousPages = Math.max(0, this.cautiousPages - 1);
+        const delay = isCautious
+            ? ceiling
+            : Math.min(ceiling, Math.max(floor, this.latencyMs));
+        // The jitter shrinks with the pause, or it would undo a short one.
+        const jitter = Math.min(
+            this.options.jitterMs ?? STALKER_CATALOG_CRAWL_JITTER_MS,
+            delay / 2
+        );
+        return Math.round(delay + this.random() * jitter);
     }
 
     private result(

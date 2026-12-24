@@ -1719,7 +1719,11 @@ library features over a whole catalog instead of one server page.
   at a time with a pause and jitter between requests, retries a page once, and
   stops at once on an authorization failure or HTTP 429. Parallel paging is a
   known way to get a MAC rate-limited or banned, so do not raise the
-  concurrency. `StalkerCatalogSyncService` runs it for one source at a time
+  concurrency. The pause follows the portal: it lasts as long as the last
+  page took to arrive, between 200 ms and 900 ms, so a quick portal is read
+  two to three times faster than at a fixed pause and a portal that slows
+  down is given the time it asks for. After a page that needed its retry the
+  next ten pages are read at the longest pause. `StalkerCatalogSyncService` runs it for one source at a time
   (movies, then series) through `executeStalkerRequest`, and resumes a crawl
   the app's exit interrupted when the source is opened again. A refused,
   failed or stopped crawl parks every content type and waits for the user to
@@ -1730,6 +1734,23 @@ library features over a whole catalog instead of one server page.
 - **Passes.** `run` numbers a full pass. Refreshing a finished copy starts the
   next pass from page 1; titles that pass does not meet are deleted only when
   it completes, so an interrupted refresh never shrinks the copy.
+  A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
+  read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
+  a page an earlier pass had stored, and after two pages in a row of known
+  titles the pass ends when the copy plus the new titles is exactly as large
+  as the portal's `total_items`. It is then saved with `keepUnseen`, which
+  moves the unseen titles into the pass instead of deleting them and leaves
+  `completed_at` at the last FULL pass (the state's `checkedAt`, its
+  `updated_at`, is what the sync panel shows for a finished copy). Any other
+  count (a removed title, a portal that does not order by date or reports no
+  total), a refresh continued after an interruption and a refresh more than
+  seven days after the last full pass run to the end as a full pass; the
+  weekly one also picks up titles the portal renamed or moved without
+  changing their date. Kill switch: `localStorage`
+  `iptvnator.stalkerCatalogFastSync` = `off` restores the fixed 0.9 s pause
+  and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
+  removed exactly as many titles as it added outside the first pages keeps
+  the removed ones until a later full pass.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.

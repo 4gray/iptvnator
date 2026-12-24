@@ -141,7 +141,12 @@ export function buildStalkerCatalogSyncView(
         types.some((state) => state.status === status)
     );
     const completedAt = types
-        .map((state) => state.completedAt)
+        // A refresh that ended early leaves the time of the last full pass
+        .map((state) =>
+            state.status === 'complete'
+                ? (state.checkedAt ?? state.completedAt)
+                : state.completedAt
+        )
         .filter((time): time is string => !!time)
         .sort()
         .pop();
