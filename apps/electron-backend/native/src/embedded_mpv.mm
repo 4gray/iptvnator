@@ -191,6 +191,8 @@ struct Session {
     std::atomic<bool> running{false};
     std::atomic<bool> renderScheduled{false};
     std::atomic<bool> renderNeeded{false};
+    // Software backend: mpv announced a frame since the last render started.
+    std::atomic<bool> softwareRenderRequested{false};
     // Whether anything displays the view. While false, frames are consumed
     // without drawing; the renderer reports it through setRenderVisible.
     std::atomic<bool> renderVisible{true};
@@ -837,8 +839,18 @@ void scheduleRender(const std::shared_ptr<Session>& session)
 
     auto sessionCopy = session;
     dispatch_async(session->renderQueue, ^{
-      renderSessionFrame(sessionCopy);
+      // mpv announces the next frame while this one is still being drawn.
+      // Dropping that request leaves the frame unrendered until mpv gives up
+      // on it, which held the software renderer at a few frames per second.
+      do {
+          sessionCopy->softwareRenderRequested.store(false);
+          renderSessionFrame(sessionCopy);
+      } while (sessionCopy->softwareRenderRequested.load());
       sessionCopy->renderScheduled.store(false);
+      if (sessionCopy->softwareRenderRequested.load()) {
+          // Announced between the loop's last check and the line above.
+          scheduleRender(sessionCopy);
+      }
       // A show that arrived while this render ran had its request dropped
       // above; a paused session sends no new frame to retry it.
       if (sessionCopy->redrawPending.load() &&
@@ -859,6 +871,7 @@ void requestRender(const std::shared_ptr<Session>& session)
         return;
     }
 
+    session->softwareRenderRequested.store(true);
     scheduleRender(session);
 }
 

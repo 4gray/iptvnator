@@ -1802,6 +1802,11 @@ has passed there on signed packages. Run it against any
 packaged app by setting `IPTVNATOR_E2E_PACKAGED_EXECUTABLE` to
 `IPTVnator.app/Contents/MacOS/IPTVnator`; add
 `IPTVNATOR_EMBEDDED_MPV_RENDERER=sw` to cover the software fallback.
+The smoke also times frames 121 to 240 of the 25 fps clip (4.8 s of video)
+and fails above 15 s. mpv announces the next frame while the software renderer
+still draws the current one; the render queue has to remember that request,
+otherwise the frame is drawn only after mpv gives up waiting for it and
+playback runs at a few frames per second.
 Bundled package layouts must include the generated notices and exact license
 tree. The separately uploaded
 `linux-frame-copy-runtime-sources.tar.xz` contains the exact archive set,
