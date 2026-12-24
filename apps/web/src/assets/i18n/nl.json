@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "Profielen",
             "SUBTITLE": "Geef iedereen in het huishouden een eigen profiel op deze server. Een profielpincode is een lichte vergrendeling voor kinderen en huisgenoten, geen beveiliging: wie toegang heeft tot de server, kan nog steeds bij alle gegevens.",
-            "SHARED_NOTE_FAVORITES": "Favorieten worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
-            "SHARED_NOTE_HISTORY": "Onlangs bekeken items worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
-            "SHARED_NOTE_ACTIVITY": "Afspeelposities worden door alle profielen gedeeld totdat de synchronisatie ervan aan staat.",
             "UNSUPPORTED": "Geen verbonden server ondersteunt profielen, daarom heeft Instellingen geen onderdeel Profielen. Verbind of werk een server bij om ze te gebruiken.",
             "LOADING": "Profielen laden…",
             "LOAD_ERROR_TITLE": "Profielen konden niet worden geladen",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "Huishoudleden",
             "ADD": "Profiel toevoegen",
             "LIMIT_REACHED": "Een server kan maximaal {{max}} profielen bevatten.",
+            "MAIN_PROFILE": "Hoofdprofiel",
+            "MORE_ACTIONS": "Meer acties voor {{name}}",
             "MOVE_UP": "{{name}} omhoog verplaatsen",
             "MOVE_DOWN": "{{name}} omlaag verplaatsen",
             "EDIT": "{{name}} bewerken",
@@ -3192,7 +3191,6 @@
         "DOWNLOAD_RECOVERY": "Een bestand in de downloadmap vraagt je aandacht"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Standaard",
         "BADGE_KIDS": "Kinderen",
         "BADGE_PIN": "Pincode",
         "PIN_DIALOG": {

@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -42,6 +43,7 @@ import { SettingsProfilesFacade } from './settings-profiles.facade';
     imports: [
         MatButtonModule,
         MatIconModule,
+        MatMenuModule,
         MatSlideToggleModule,
         RadioGroupDirective,
         RadioOptionDirective,
@@ -81,27 +83,20 @@ export class SettingsProfilesSectionComponent {
             {
                 id: 'favorites',
                 labelKey: 'SETTINGS.PROFILES.PART_FAVORITES',
-                noteKey: 'SETTINGS.PROFILES.SHARED_NOTE_FAVORITES',
                 separate: separate?.favorites ?? false,
             },
             {
                 id: 'history',
                 labelKey: 'SETTINGS.PROFILES.PART_HISTORY',
-                noteKey: 'SETTINGS.PROFILES.SHARED_NOTE_HISTORY',
                 separate: separate?.history ?? false,
             },
             {
                 id: 'activity',
                 labelKey: 'SETTINGS.PROFILES.PART_ACTIVITY',
-                noteKey: 'SETTINGS.PROFILES.SHARED_NOTE_ACTIVITY',
                 separate: separate?.activity ?? false,
             },
         ];
     });
-    /** The parts every profile still shares because their sync is off; empty when all are on. */
-    readonly sharedParts = computed(() =>
-        this.parts().filter((part) => !part.separate)
-    );
     readonly showOffer = computed(
         () =>
             this.enabled() &&
@@ -162,7 +157,7 @@ export class SettingsProfilesSectionComponent {
 
     async move(profile: ServerProfile, delta: -1 | 1): Promise<void> {
         await this.facade.move(profile, delta);
-        this.restoreMoveFocus(profile.id, delta);
+        this.restoreMoveFocus(profile.id);
     }
 
     isFirstMovable(index: number): boolean {
@@ -170,20 +165,16 @@ export class SettingsProfilesSectionComponent {
     }
 
     /**
-     * A moved row is re-inserted, which drops keyboard focus: put it back on
-     * the same button, or on its twin when the row reached an end.
+     * The menu closes on a move and the row is re-inserted, which drops
+     * keyboard focus: put it back on the moved profile's menu button.
      */
-    private restoreMoveFocus(id: string, delta: -1 | 1): void {
-        queueMicrotask(() => {
-            const root = this.host.nativeElement;
-            const pick = (direction: string) =>
-                root.querySelector<HTMLButtonElement>(
-                    `[data-test-id="profile-move-${direction}-${id}"]:not([disabled])`
-                );
-            (
-                pick(delta < 0 ? 'up' : 'down') ??
-                pick(delta < 0 ? 'down' : 'up')
-            )?.focus();
-        });
+    private restoreMoveFocus(id: string): void {
+        queueMicrotask(() =>
+            this.host.nativeElement
+                .querySelector<HTMLButtonElement>(
+                    `[data-test-id="profile-menu-${id}"]`
+                )
+                ?.focus()
+        );
     }
 }

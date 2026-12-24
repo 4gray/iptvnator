@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "Profile",
             "SUBTITLE": "Gib jeder Person im Haushalt ein eigenes Profil auf diesem Server. Eine Profil-PIN ist eine leichte Sperre für Kinder und Mitbewohner, kein Sicherheitsmerkmal: Wer Zugriff auf den Server hat, kann weiterhin alle Daten erreichen.",
-            "SHARED_NOTE_FAVORITES": "Favoriten werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
-            "SHARED_NOTE_HISTORY": "Zuletzt angesehene Titel werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
-            "SHARED_NOTE_ACTIVITY": "Wiedergabepositionen werden von allen Profilen gemeinsam genutzt, bis ihre Synchronisierung eingeschaltet ist.",
             "UNSUPPORTED": "Kein verbundener Server unterstützt Profile, deshalb gibt es in den Einstellungen keinen Bereich Profile. Verbinde oder aktualisiere einen Server, um sie zu nutzen.",
             "LOADING": "Profile werden geladen …",
             "LOAD_ERROR_TITLE": "Profile konnten nicht geladen werden",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "Haushaltsmitglieder",
             "ADD": "Profil hinzufügen",
             "LIMIT_REACHED": "Ein Server fasst bis zu {{max}} Profile.",
+            "MAIN_PROFILE": "Hauptprofil",
+            "MORE_ACTIONS": "Weitere Aktionen für {{name}}",
             "MOVE_UP": "{{name}} nach oben",
             "MOVE_DOWN": "{{name}} nach unten",
             "EDIT": "{{name}} bearbeiten",
@@ -3192,7 +3191,6 @@
         "DOWNLOAD_RECOVERY": "Eine Datei im Download-Ordner braucht deine Aufmerksamkeit"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Standard",
         "BADGE_KIDS": "Kinder",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {

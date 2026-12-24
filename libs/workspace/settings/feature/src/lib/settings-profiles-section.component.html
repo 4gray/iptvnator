@@ -2,17 +2,6 @@
     <header class="settings-group__header">
         <h1>{{ 'SETTINGS.PROFILES.TITLE' | translate }}</h1>
         <p>{{ 'SETTINGS.PROFILES.SUBTITLE' | translate }}</p>
-        @if (sharedParts().length) {
-            <p data-test-id="profiles-shared-note">
-                @for (part of sharedParts(); track part.id) {
-                    <span
-                        class="profiles-shared-note__part"
-                        [attr.data-test-id]="'profiles-shared-note-' + part.id"
-                        >{{ part.noteKey | translate }}
-                    </span>
-                }
-            </p>
-        }
     </header>
 
     @if (failed()) {
@@ -203,25 +192,19 @@
                     <ul class="profiles-parts" data-test-id="profiles-parts">
                         @for (part of parts(); track part.id) {
                             <li
-                                class="setting-item profiles-part"
+                                class="profiles-part"
                                 [attr.data-test-id]="'profiles-part-' + part.id"
                                 [attr.data-separate]="part.separate"
                             >
-                                <div class="setting-item__meta">
-                                    <div
-                                        class="setting-item__title profiles-part__name"
-                                    >
-                                        {{ part.labelKey | translate }}
-                                    </div>
-                                </div>
-                                <div class="setting-item__control">
-                                    <span class="profiles-badge">{{
-                                        (part.separate
-                                            ? 'SETTINGS.PROFILES.PART_SEPARATE'
-                                            : 'SETTINGS.PROFILES.PART_SHARED'
-                                        ) | translate
-                                    }}</span>
-                                </div>
+                                <span class="profiles-part__name">{{
+                                    part.labelKey | translate
+                                }}</span>
+                                <span class="profiles-part__state">{{
+                                    (part.separate
+                                        ? 'SETTINGS.PROFILES.PART_SEPARATE'
+                                        : 'SETTINGS.PROFILES.PART_SHARED'
+                                    ) | translate
+                                }}</span>
                             </li>
                         }
                     </ul>
@@ -250,14 +233,21 @@
                                 [colour]="profile.colour"
                                 [emoji]="profile.emoji"
                             />
-                            <span class="profiles-row__name">{{
-                                profile.name
-                            }}</span>
-                            @if (profile.id === defaultId) {
-                                <span class="profiles-badge">{{
-                                    'PROFILES.BADGE_DEFAULT' | translate
+                            <span class="profiles-row__text">
+                                <span class="profiles-row__name">{{
+                                    profile.name
                                 }}</span>
-                            }
+                                @if (profile.id === defaultId) {
+                                    <span
+                                        class="profiles-row__caption"
+                                        data-test-id="profile-main-caption"
+                                        >{{
+                                            'SETTINGS.PROFILES.MAIN_PROFILE'
+                                                | translate
+                                        }}</span
+                                    >
+                                }
+                            </span>
                             @if (profile.kids) {
                                 <span
                                     class="profiles-badge"
@@ -277,47 +267,6 @@
                                 >
                             }
                             <span class="profiles-row__actions">
-                                @if (profile.id !== defaultId) {
-                                    <button
-                                        mat-icon-button
-                                        type="button"
-                                        [attr.data-test-id]="
-                                            'profile-move-up-' + profile.id
-                                        "
-                                        [attr.aria-label]="
-                                            'SETTINGS.PROFILES.MOVE_UP'
-                                                | translate
-                                                    : { name: profile.name }
-                                        "
-                                        [disabled]="
-                                            facade.busy() ||
-                                            isFirstMovable(index)
-                                        "
-                                        (click)="move(profile, -1)"
-                                    >
-                                        <mat-icon aria-hidden="true"
-                                            >arrow_upward</mat-icon
-                                        >
-                                    </button>
-                                    <button
-                                        mat-icon-button
-                                        type="button"
-                                        [attr.data-test-id]="
-                                            'profile-move-down-' + profile.id
-                                        "
-                                        [attr.aria-label]="
-                                            'SETTINGS.PROFILES.MOVE_DOWN'
-                                                | translate
-                                                    : { name: profile.name }
-                                        "
-                                        [disabled]="facade.busy() || last"
-                                        (click)="move(profile, 1)"
-                                    >
-                                        <mat-icon aria-hidden="true"
-                                            >arrow_downward</mat-icon
-                                        >
-                                    </button>
-                                }
                                 <button
                                     mat-icon-button
                                     type="button"
@@ -337,21 +286,78 @@
                                     <button
                                         mat-icon-button
                                         type="button"
+                                        [matMenuTriggerFor]="rowMenu"
                                         [attr.data-test-id]="
-                                            'profile-delete-' + profile.id
+                                            'profile-menu-' + profile.id
                                         "
                                         [attr.aria-label]="
-                                            'SETTINGS.PROFILES.DELETE_NAME'
+                                            'SETTINGS.PROFILES.MORE_ACTIONS'
                                                 | translate
                                                     : { name: profile.name }
                                         "
                                         [disabled]="facade.busy()"
-                                        (click)="facade.remove(profile)"
                                     >
                                         <mat-icon aria-hidden="true"
-                                            >delete</mat-icon
+                                            >more_vert</mat-icon
                                         >
                                     </button>
+                                    <mat-menu #rowMenu="matMenu">
+                                        <button
+                                            mat-menu-item
+                                            type="button"
+                                            [attr.data-test-id]="
+                                                'profile-move-up-' + profile.id
+                                            "
+                                            [disabled]="isFirstMovable(index)"
+                                            (click)="move(profile, -1)"
+                                        >
+                                            <mat-icon aria-hidden="true"
+                                                >arrow_upward</mat-icon
+                                            >
+                                            <span>{{
+                                                'SETTINGS.PROFILES.MOVE_UP'
+                                                    | translate
+                                                        : { name: profile.name }
+                                            }}</span>
+                                        </button>
+                                        <button
+                                            mat-menu-item
+                                            type="button"
+                                            [attr.data-test-id]="
+                                                'profile-move-down-' +
+                                                profile.id
+                                            "
+                                            [disabled]="last"
+                                            (click)="move(profile, 1)"
+                                        >
+                                            <mat-icon aria-hidden="true"
+                                                >arrow_downward</mat-icon
+                                            >
+                                            <span>{{
+                                                'SETTINGS.PROFILES.MOVE_DOWN'
+                                                    | translate
+                                                        : { name: profile.name }
+                                            }}</span>
+                                        </button>
+                                        <button
+                                            mat-menu-item
+                                            type="button"
+                                            class="app-menu-item--danger"
+                                            [attr.data-test-id]="
+                                                'profile-delete-' + profile.id
+                                            "
+                                            (click)="facade.remove(profile)"
+                                        >
+                                            <mat-icon aria-hidden="true"
+                                                >delete</mat-icon
+                                            >
+                                            <span>{{
+                                                'SETTINGS.PROFILES.DELETE_NAME'
+                                                    | translate
+                                                        : { name: profile.name }
+                                            }}</span>
+                                        </button>
+                                    </mat-menu>
                                 }
                             </span>
                         </li>

@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "Profilok",
             "SUBTITLE": "Hozzon létre ezen a kiszolgálón külön profilt a háztartás minden tagjának. A profil PIN-kódja egyszerű hozzáférési korlát a gyermekek és a lakótársak számára, nem biztonsági megoldás. Bárki, aki hozzáfér a kiszolgálóhoz, továbbra is elérheti annak összes adatát.",
-            "SHARED_NOTE_FAVORITES": "A kedvencek minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
-            "SHARED_NOTE_HISTORY": "A legutóbb megtekintett tartalmak minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
-            "SHARED_NOTE_ACTIVITY": "A lejátszási pozíciók minden profilban közösek, amíg be nem kapcsolja a szinkronizálásukat.",
             "UNSUPPORTED": "A csatlakoztatott kiszolgálók egyike sem támogatja a profilokat, ezért a beállítások között nem jelenik meg a Profilok szakasz. A profilok használatához csatlakozzon egy megfelelő kiszolgálóhoz, vagy frissítse a meglévőt.",
             "LOADING": "Profilok betöltése…",
             "LOAD_ERROR_TITLE": "A profilokat nem sikerült betölteni",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "A háztartás tagjai",
             "ADD": "Profil hozzáadása",
             "LIMIT_REACHED": "Egy kiszolgálón legfeljebb {{max}} profil lehet.",
+            "MAIN_PROFILE": "Fő profil",
+            "MORE_ACTIONS": "További műveletek: {{name}}",
             "MOVE_UP": "Profil feljebb helyezése: {{name}}",
             "MOVE_DOWN": "Profil lejjebb helyezése: {{name}}",
             "EDIT": "Profil szerkesztése: {{name}}",
@@ -3192,7 +3191,6 @@
         "DOWNLOAD_RECOVERY": "A letöltési mappában egy fájl figyelmet igényel"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Alapértelmezett",
         "BADGE_KIDS": "Gyermekprofil",
         "BADGE_PIN": "PIN-kóddal védett",
         "PIN_DIALOG": {

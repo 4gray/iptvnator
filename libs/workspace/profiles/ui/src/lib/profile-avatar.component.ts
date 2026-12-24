@@ -23,7 +23,7 @@ import {
             overflow: hidden;
             width: var(--profile-avatar-size, 40px);
             height: var(--profile-avatar-size, 40px);
-            border-radius: var(--app-radius-md, 12px);
+            border-radius: var(--app-radius-md);
             font-size: calc(var(--profile-avatar-size, 40px) * 0.5);
             font-weight: 700;
             line-height: 1;

@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "Perfiles",
             "SUBTITLE": "Da a cada persona del hogar su propio perfil en este servidor. El PIN de un perfil es un bloqueo ligero para niños y compañeros de casa, no una medida de seguridad: quien tenga acceso al servidor puede seguir viendo todos sus datos.",
-            "SHARED_NOTE_FAVORITES": "Los favoritos se comparten entre todos los perfiles hasta que se active su sincronización.",
-            "SHARED_NOTE_HISTORY": "Los elementos vistos recientemente se comparten entre todos los perfiles hasta que se active su sincronización.",
-            "SHARED_NOTE_ACTIVITY": "Las posiciones de reproducción se comparten entre todos los perfiles hasta que se active su sincronización.",
             "UNSUPPORTED": "Ningún servidor conectado admite perfiles, por eso los ajustes no tienen una sección Perfiles. Conecta o actualiza un servidor para usarlos.",
             "LOADING": "Cargando perfiles…",
             "LOAD_ERROR_TITLE": "No se pudieron cargar los perfiles",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "Miembros del hogar",
             "ADD": "Añadir perfil",
             "LIMIT_REACHED": "Un servidor admite hasta {{max}} perfiles.",
+            "MAIN_PROFILE": "Perfil principal",
+            "MORE_ACTIONS": "Más acciones para {{name}}",
             "MOVE_UP": "Subir {{name}}",
             "MOVE_DOWN": "Bajar {{name}}",
             "EDIT": "Editar {{name}}",
@@ -3192,7 +3191,6 @@
         "DOWNLOAD_RECOVERY": "Un archivo de la carpeta de descargas requiere atención"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "Predeterminado",
         "BADGE_KIDS": "Infantil",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {

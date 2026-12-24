@@ -886,9 +886,6 @@
         "PROFILES": {
             "TITLE": "個人檔案",
             "SUBTITLE": "為家中的每個人在此伺服器上建立專屬的個人檔案。個人檔案 PIN 碼只是針對孩子和同住者的簡易鎖，並非真正的安全機制：任何能存取伺服器的人仍可查看其所有資料。",
-            "SHARED_NOTE_FAVORITES": "在開啟同步之前，我的最愛由所有設定檔共用。",
-            "SHARED_NOTE_HISTORY": "在開啟同步之前，最近觀看由所有設定檔共用。",
-            "SHARED_NOTE_ACTIVITY": "在開啟同步之前，播放位置由所有設定檔共用。",
             "UNSUPPORTED": "沒有已連線的伺服器支援設定檔，因此設定中沒有「設定檔」區段。請連線或更新伺服器以使用它們。",
             "LOADING": "正在載入個人檔案…",
             "LOAD_ERROR_TITLE": "無法載入個人檔案",
@@ -904,6 +901,8 @@
             "LIST_TITLE": "家庭成員",
             "ADD": "新增個人檔案",
             "LIMIT_REACHED": "一台伺服器最多可容納 {{max}} 個個人檔案。",
+            "MAIN_PROFILE": "主要個人檔案",
+            "MORE_ACTIONS": "{{name}} 的更多操作",
             "MOVE_UP": "上移 {{name}}",
             "MOVE_DOWN": "下移 {{name}}",
             "EDIT": "編輯 {{name}}",
@@ -3192,7 +3191,6 @@
         "DOWNLOAD_RECOVERY": "下載資料夾中的一個檔案需要處理"
     },
     "PROFILES": {
-        "BADGE_DEFAULT": "預設",
         "BADGE_KIDS": "兒童",
         "BADGE_PIN": "PIN",
         "PIN_DIALOG": {

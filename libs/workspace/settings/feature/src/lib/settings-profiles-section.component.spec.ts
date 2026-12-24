@@ -123,9 +123,20 @@ async function setup(
     fixture.detectChanges();
     await settle();
     const el = fixture.nativeElement as HTMLElement;
+    /** In the section, or in a row menu that is open in the overlay. */
     const q = (id: string) =>
-        el.querySelector<HTMLElement>(`[data-test-id="${id}"]`);
+        el.querySelector<HTMLElement>(`[data-test-id="${id}"]`) ??
+        document.querySelector<HTMLElement>(
+            `.cdk-overlay-container [data-test-id="${id}"]`
+        );
+    const openMenu = async (profileId: string) => {
+        q(`profile-menu-${profileId}`)!.click();
+        await settle();
+    };
+    /** Move and delete live in the row's menu: open it first. */
     const click = async (id: string) => {
+        const inMenu = /^profile-(?:move-up|move-down|delete)-(.+)$/.exec(id);
+        if (inMenu && !q(id)) await openMenu(inMenu[1]);
         q(id)!.click();
         await settle();
     };
@@ -159,6 +170,7 @@ async function setup(
         el,
         q,
         click,
+        openMenu,
         answerDialog,
         dialogOpen,
         navigate,
@@ -174,7 +186,7 @@ describe('SettingsProfilesSectionComponent', () => {
     beforeEach(() => localStorage.clear());
 
     it('lists profiles in order with kids and PIN badges, and no delete or reorder for Default', async () => {
-        const { q, el } = await setup();
+        const { q, el, openMenu } = await setup();
         const rows = Array.from(
             el.querySelectorAll('[data-test-id^="profile-row-"]')
         ).map((row) => row.getAttribute('data-test-id'));
@@ -194,11 +206,23 @@ describe('SettingsProfilesSectionComponent', () => {
                 '[data-test-id="profile-badge-pin"]'
             )
         ).toBeTruthy();
-        expect(q(`profile-delete-${DEFAULT_PROFILE_ID}`)).toBeNull();
-        expect(q(`profile-move-up-${DEFAULT_PROFILE_ID}`)).toBeNull();
+        // Default has no menu: it cannot be moved or deleted.
+        expect(q(`profile-menu-${DEFAULT_PROFILE_ID}`)).toBeNull();
+        expect(q(`profile-edit-${DEFAULT_PROFILE_ID}`)).toBeTruthy();
+        expect(q('profile-main-caption')?.textContent).toContain(
+            'SETTINGS.PROFILES.MAIN_PROFILE'
+        );
+        await openMenu(ADULT_ID);
         expect(
             (q(`profile-move-up-${ADULT_ID}`) as HTMLButtonElement).disabled
         ).toBe(true);
+        expect(
+            q(`profile-delete-${ADULT_ID}`)!.classList.contains(
+                'app-menu-item--danger'
+            )
+        ).toBe(true);
+        document.body.click();
+        await openMenu(PIN_ID);
         expect(
             (q(`profile-move-down-${PIN_ID}`) as HTMLButtonElement).disabled
         ).toBe(true);
@@ -213,34 +237,17 @@ describe('SettingsProfilesSectionComponent', () => {
         expect(fake.runtime.refresh).toHaveBeenCalled();
     });
 
-    describe('the note on what is still shared', () => {
-        const note = (q: (id: string) => HTMLElement | null) =>
-            ['favorites', 'history', 'activity'].filter((id) =>
-                q(`profiles-shared-note-${id}`)
-            );
-
-        it('lists every part when all syncs are off', async () => {
-            const { q } = await setup({
-                syncs: { activity: false, favorites: false, history: false },
-            });
-            expect(note(q)).toEqual(['favorites', 'history', 'activity']);
-            expect(q('profiles-shared-note-favorites')?.textContent).toContain(
-                'SETTINGS.PROFILES.SHARED_NOTE_FAVORITES'
-            );
+    it('says once, in the list of parts, what is still shared', async () => {
+        const { q } = await setup({
+            syncs: { activity: true, favorites: false, history: true },
         });
-
-        it('lists only the parts whose sync is off', async () => {
-            const { q } = await setup({
-                syncs: { activity: true, favorites: false, history: true },
-            });
-            expect(note(q)).toEqual(['favorites']);
-        });
-
-        it('is gone when all syncs are on', async () => {
-            const { q } = await setup();
-            expect(q('profiles-shared-note')).toBeNull();
-            expect(note(q)).toEqual([]);
-        });
+        expect(q('profiles-shared-note')).toBeNull();
+        expect(q('profiles-part-favorites')?.textContent).toContain(
+            'SETTINGS.PROFILES.PART_SHARED'
+        );
+        expect(q('profiles-part-history')?.textContent).toContain(
+            'SETTINGS.PROFILES.PART_SEPARATE'
+        );
     });
 
     it('hides the start choice and the consent offer while profiles are off, and keeps the list for setting up', async () => {
@@ -637,6 +644,15 @@ describe('SettingsProfilesSectionComponent', () => {
             ADULT_ID,
             PIN_ID,
         ]);
+    });
+
+    it('returns focus to the moved profile\'s menu button', async () => {
+        const { fake, click, q, fixture } = await setup();
+        document.body.appendChild(fixture.nativeElement);
+        fake.client.reorder.mockResolvedValue(ok({}));
+        await click(`profile-move-up-${KIDS_ID}`);
+        expect(document.activeElement).toBe(q(`profile-menu-${KIDS_ID}`));
+        fixture.nativeElement.remove();
     });
 
     it.each([

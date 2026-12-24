@@ -8,7 +8,7 @@
 .profile-dialog {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--app-space-4);
 }
 
 .profile-dialog__preview {
@@ -23,7 +23,7 @@
 
     legend {
         padding: 0;
-        margin-bottom: 8px;
+        margin-bottom: var(--app-space-2);
         font-size: var(--app-text-sm);
         color: var(--mat-sys-on-surface-variant);
     }
@@ -32,7 +32,7 @@
 .profile-dialog__swatch-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .profile-dialog__swatch {
@@ -97,7 +97,7 @@
 
 .profile-dialog__kids p,
 .profile-dialog__note {
-    margin: 4px 0 0;
+    margin: var(--app-space-1) 0 0;
     font-size: var(--app-text-sm);
     color: var(--mat-sys-on-surface-variant);
     line-height: 1.5;
@@ -109,7 +109,7 @@
 
 .profile-dialog__failure {
     margin: 0;
-    padding: 8px 24px 0;
+    padding: var(--app-space-2) var(--app-space-6) 0;
     font-size: var(--app-text-sm);
     color: var(--mat-sys-error);
 }
