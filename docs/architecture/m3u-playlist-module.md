@@ -2592,7 +2592,7 @@ startup drops it. WAL readers
 continue seeing the preceding committed guide. A terminated worker inside the
 transaction rolls it back; once SQLite commits, the new guide is valid. Source
 removal and Clear All still retire generations and await confirmed worker exit
-before deleting rows, including when termination races publication. Imports
+before deleting rows, including when termination races publication. Import publications
 remain serialized by `EpgWorkerService`; do not bypass its shutdown barriers.
 
 `epg-import-atomicity.spec.ts` exercises the real parser worker and native SQLite,
@@ -2660,9 +2660,17 @@ clear; later source clears and fetches wait behind it. Overlapping global clears
 share the same operation while retiring requests queued since the earlier call.
 A late local-file approval cannot restart a retired import or delay cache clearing.
 All imports share one admission queue across IPC requests and ordinary batches,
-including Refresh All's separate per-source requests. A worker keeps the slot until
-its import and termination settle; failures release the slot, while the strict
-shutdown barrier still prevents a new writer after an unconfirmed exit. Same-URL
+including Refresh All's separate per-source requests. A batch can offer the next
+remote URL to the queue without opening a local permission prompt early.
+When a remote guide on the isolated cache starts saving at least 100,000
+staged programmes, one other remote source can download, parse and fill its
+private temporary tables. The first worker still owns publication until
+shutdown. The successor waits for writer permission before checking shared
+channels on a 304, comparing the archive or writing any live rows. While it
+waits only the first worker's progress watchdog runs. If preparation fails
+or is cancelled early, later imports still wait for the original writer.
+A failed shutdown must be retried successfully before publication.
+`IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` keeps imports sequential. Same-URL
 requests share their queued or active import. Local-file authorization happens
 before admission, so an open prompt holds no import slot. Each queued request
 retains its original generation: source cleanup and Clear All retire it before
