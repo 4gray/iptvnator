@@ -58,6 +58,16 @@ On Linux, `embedded_mpv.node` must not link directly to `libmpv` or load libmpv 
 
 Linux native Wayland embedding is not implemented. When Electron is started on Xwayland, the Linux backend also starts the child MPV process with `WAYLAND_DISPLAY` removed, `XDG_SESSION_TYPE=x11`, `--vo=gpu,x11`, and `--gpu-context=x11egl`. This prevents MPV from choosing a Wayland VO in a Wayland desktop session, which would ignore the X11 `--wid` target and open a separate top-level MPV window.
 
+On macOS the native-view `NSOpenGLView` surface carries no colour space, so
+the window server shows its values in the display's own gamut. BT.709 video
+then looks oversaturated on a wide-gamut (P3) screen. When the host window's
+screen can represent P3, the addon sets mpv's `target-prim=display-p3` before
+the session options, so a user `target-prim` line still wins. The screen is
+read once per session; a window moved to a screen with another gamut gets the
+right colours with its next stream. `target-trc` stays automatic: forcing
+`srgb` darkens shadows. Frame-copy is not affected, its canvas is colour
+managed by Chromium.
+
 ## Linux Support Matrix
 
 Official Linux frame-copy packaging is x64-only. The native-view and frame-copy
@@ -506,6 +516,24 @@ rule is tested against the real `computeRenderSizeLocked` source in
 `embedded-mpv-video-fit-native.spec.ts`.
 `IPTVNATOR_EMBEDDED_MPV_AUDIO_DELAY=<seconds>` passes through to mpv's
 `audio-delay` for lip-sync tuning until a calibration flow exists.
+
+Publish timing: `mpv_render_context_render()` blocks until the frame's
+display time, and the PBO readback of a frame is mapped one step later. The
+render loop therefore publishes the previous readback before it enters the
+next render call, and after a 2 ms settle time when no further frame is
+announced. Publishing after the render call instead puts every frame into the
+ring one frame interval late (40 ms at 25 fps), which shows as video trailing
+the audio. `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH=1` spawns the
+helper with `--deferred-publish` and restores that earlier timing; it is the
+kill switch for this change and is registered in
+`tools/kill-switches/kill-switches.json`. Measured with the helper alone on Linux with a software GL
+renderer, time from the end of the render call to the frame in the ring:
+1080p at 25 fps 41.6 ms before and 17.5 ms after, 720p at 50 fps 20.8 ms
+before and 8.1 ms after; the remainder is the software readback itself.
+
+The helper also observes `hwdec-current`, writes each change to stderr and
+reports it as `streamStats.hardwareDecoder` (`no` means software decoding).
+No UI shows it yet.
 
 Lifecycle safety: `EmbeddedMpvNativeService` watches the main window for
 `render-process-gone`, `did-navigate` (full reloads) and `destroyed` (window
@@ -1561,6 +1589,25 @@ its renderer, for example when a screen recorder with audio starts (#2487).
 The patch builds the file for every Apple audio output and links Foundation
 for `ao_avfoundation`. The builder also passes `-Db_lundef=true` and fails if
 `nm -m -u` reports any `dynamically looked up` symbol in the runtime dylibs.
+
+Local entry `0004`: mpv's meson enables `videotoolbox-gl` only together with
+`gl-cocoa`, which needs the Cocoa window backend that this runtime disables.
+Without the interop `hwdec=auto` selects `videotoolbox-copy`, which downloads
+every decoded frame to system memory and uploads it again, and an explicit
+`hwdec=videotoolbox` falls back to software decoding. Measured on an M5 Pro
+with the frame-copy helper alone, 2160p60 HEVC costs about 1.2 W of CPU power
+with the copy and 0.1 to 0.25 W with the interop (about 0.1 W with this runtime after the patch). The patch
+enables `videotoolbox-gl` on macOS when `plain-gl` is built and links the
+OpenGL framework; `hwdec_mac_gl.c` only needs the embedder's CGL context. The
+builder passes `-Dvideotoolbox-gl=enabled`, so a build that loses the interop
+fails. Both engines link this libmpv. The helper reports the active decoder
+as `hwdec-current` on stderr.
+
+Kill switch: `IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING=1` makes both
+macOS engines request `hwdec=videotoolbox-copy`, the decoder `auto` selected
+before the interop (frame-copy through the helper's `--hwdec` argument,
+native-view in the addon). A user line `hwdec=...` in the extra options still
+wins. Registered in `tools/kill-switches/kill-switches.json`.
 
 After building an LGPL-compatible prefix for a platform/architecture:
 

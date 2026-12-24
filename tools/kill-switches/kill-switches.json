@@ -193,6 +193,18 @@
             "kind": "localStorage",
             "added": "0.27.0",
             "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
         }
     ]
 }

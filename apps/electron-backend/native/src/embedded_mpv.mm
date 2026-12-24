@@ -695,14 +695,17 @@ void renderSoftwareFrame(const std::shared_ptr<Session>& session)
     }
 
     id frameImage = CFBridgingRelease(image);
+    // A block captures a C++ reference as a reference: copy the shared_ptr
+    // so the session outlives the caller's own pointer.
+    const auto sessionCopy = session;
     dispatch_async(dispatch_get_main_queue(), ^{
-      if (!session->containerView || !session->containerView.layer) {
+      if (!sessionCopy->containerView || !sessionCopy->containerView.layer) {
           return;
       }
 
-      session->containerView.layer.contents = frameImage;
-      session->containerView.layer.contentsScale = contentsScale;
-      session->containerView.layer.contentsGravity = kCAGravityResize;
+      sessionCopy->containerView.layer.contents = frameImage;
+      sessionCopy->containerView.layer.contentsScale = contentsScale;
+      sessionCopy->containerView.layer.contentsGravity = kCAGravityResize;
     });
 
     recordRenderedFrame(session, std::chrono::steady_clock::now() - startedAt);
@@ -1478,7 +1481,7 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
                     const auto* pathValue =
-                        static_cast<char*>(property->data);
+                        *static_cast<char**>(property->data);
                     session->snapshot.streamUrl = pathValue ? pathValue : "";
                     break;
                 }
@@ -1555,7 +1558,7 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
                     const auto* aspectValue =
-                        static_cast<char*>(property->data);
+                        *static_cast<char**>(property->data);
                     session->snapshot.aspectOverride =
                         aspectValue ? aspectValue : "no";
                     break;
@@ -1947,7 +1950,27 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
     // surface instead of asking mpv to own a foreign Cocoa subwindow.
     mpv_set_option_string(session->handle, "vo", "libmpv");
     if (session->renderBackend == RenderBackend::OpenGL) {
-        mpv_set_option_string(session->handle, "hwdec", "auto-safe");
+        // Kill switch (tools/kill-switches/kill-switches.json): the copying
+        // decoder is what auto-safe selected before the runtime had the
+        // VideoToolbox OpenGL interop.
+        const std::string zeroCopyDisabled = normalizeEnvValue(std::getenv(
+            "IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING"));
+        mpv_set_option_string(
+            session->handle,
+            "hwdec",
+            zeroCopyDisabled == "1" ? "videotoolbox-copy" : "auto-safe");
+        // The OpenGL surface is untagged, so BT.709 values would show in the
+        // display's own gamut and look oversaturated on P3 screens. Read once
+        // per session: a window moved to a screen with another gamut gets the
+        // right colours with its next stream.
+        __block bool wideGamut = false;
+        runOnMainSync(^{
+          wideGamut = [session->hostView.window.screen
+              canRepresentDisplayGamut:NSDisplayGamutP3];
+        });
+        if (wideGamut) {
+            mpv_set_option_string(session->handle, "target-prim", "display-p3");
+        }
     }
 
     const auto initialVolume =
