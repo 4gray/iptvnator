@@ -3,20 +3,23 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    StalkerCatalogChecksService,
     StalkerCatalogSyncService,
+    type StalkerCatalogCheckRecord,
     type StalkerCatalogSyncSnapshot,
 } from '@iptvnator/portal/stalker/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
 
+const runDue = jest.fn<Promise<void>, unknown[]>(async () => undefined);
 jest.mock('./portal-stores/stalker-catalog-sync-loader', () => ({
-    StalkerCatalogSyncService: jest.requireMock(
-        '@iptvnator/portal/stalker/data-access'
-    ).StalkerCatalogSyncService,
+    ...jest.requireMock('@iptvnator/portal/stalker/data-access'),
+    runDueStalkerCatalogChecks: (...args: unknown[]) => runDue(...args),
 }));
 jest.mock('@iptvnator/portal/stalker/data-access', () => ({
     StalkerCatalogSyncService: class {},
+    StalkerCatalogChecksService: class {},
 }));
 
 const settle = async () => {
@@ -50,6 +53,15 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         remove: jest.fn(),
         stopAll: jest.fn(),
     };
+    const records = signal<Record<string, StalkerCatalogCheckRecord>>({});
+    const checking = signal<string[]>([]);
+    const checks = {
+        all: records,
+        checking,
+        record: (id: string) => records()[id] ?? { intervalDays: 0 },
+        setInterval: jest.fn(),
+        markSeen: jest.fn(),
+    };
     let service: WorkspaceShellStalkerCatalogSyncService;
 
     function create(): void {
@@ -59,6 +71,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 WorkspaceShellStalkerCatalogSyncService,
                 { provide: SettingsStore, useValue: { stalkerCatalogLab } },
                 { provide: StalkerCatalogSyncService, useValue: sync },
+                { provide: StalkerCatalogChecksService, useValue: checks },
                 {
                     provide: WorkspaceShellRouteStateService,
                     useValue: {
@@ -78,6 +91,8 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         context.set({ provider: 'stalker', playlistId: 'portal-1' });
         activePlaylist.set({ _id: 'portal-1', title: 'Demo Portal' });
         snapshots.set({});
+        records.set({});
+        checking.set([]);
         playlists.set([
             { _id: 'portal-1', title: 'Demo Portal' },
             { _id: 'portal-2', title: 'Second Portal' },
@@ -216,7 +231,9 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
 
         const view = service.view();
         expect(view?.rows[0].detail).toBe('1,200');
-        expect(view?.actionLabel).toBe('HOME.PLAYLISTS.REFRESH');
+        expect(view?.actionLabel).toBe(
+            'WORKSPACE.SHELL.CATALOG_SYNC_CHECK_NOW'
+        );
     });
 
     describe('copies of sources that are not on screen', () => {
@@ -366,6 +383,202 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 'stalker',
                 'portal-2',
             ]);
+        });
+    });
+
+    describe('checks of a finished copy', () => {
+        const finished = (
+            status: 'complete' | 'running' | 'failed' = 'complete'
+        ): StalkerCatalogSyncSnapshot => ({
+            activeType: status === 'running' ? 'vod' : null,
+            types: (['vod', 'series'] as const).map((type) => ({
+                type,
+                status: type === 'vod' ? status : 'complete',
+                run: 2,
+                nextPage: 1,
+                total: 100,
+                loaded: 100,
+                stored: 100,
+                completedAt: '2026-01-02T10:00:00.000Z',
+            })),
+        });
+        const result = (
+            change: Partial<NonNullable<StalkerCatalogCheckRecord['last']>>
+        ): StalkerCatalogCheckRecord => ({
+            intervalDays: 1,
+            last: {
+                at: '2026-01-03T10:00:00.000Z',
+                outcome: 'complete',
+                added: {},
+                scheduled: true,
+                seen: false,
+                ...change,
+            },
+        });
+
+        it('offers the schedule and reports what the last check added', async () => {
+            snapshots.set({ 'portal-1': finished() });
+            records.set({
+                'portal-1': result({ added: { vod: 14, series: 2 } }),
+            });
+            create();
+            await settle();
+
+            const view = service.view();
+            expect(view).toMatchObject({
+                state: 'done',
+                result: {
+                    tone: 'new',
+                    text: 'WORKSPACE.SHELL.CATALOG_SYNC_NEW_TITLES',
+                    actionLabel: 'WORKSPACE.SHELL.CATALOG_SYNC_SHOW_NEW',
+                },
+                schedule: { value: '1' },
+                actionLabel: 'WORKSPACE.SHELL.CATALOG_SYNC_CHECK_NOW',
+            });
+            expect(view?.rows.map((row) => row.delta)).toEqual(['+14', '+2']);
+            expect(view?.schedule?.options.map((o) => o.value)).toEqual([
+                '0',
+                '1',
+                '3',
+                '7',
+            ]);
+        });
+
+        it('says that nothing is new without asking for attention', async () => {
+            snapshots.set({ 'portal-1': finished() });
+            records.set({ 'portal-1': result({}) });
+            create();
+            await settle();
+
+            expect(service.view()).toMatchObject({
+                state: 'idle',
+                result: {
+                    tone: 'none',
+                    text: 'WORKSPACE.SHELL.CATALOG_SYNC_NOTHING_NEW',
+                },
+            });
+            expect(service.view()?.attention).toBeUndefined();
+        });
+
+        it('keeps the copy in view when a scheduled check failed', async () => {
+            snapshots.set({ 'portal-1': finished('failed') });
+            records.set({ 'portal-1': result({ outcome: 'failed' }) });
+            create();
+            await settle();
+
+            const view = service.view();
+            expect(view).toMatchObject({
+                state: 'idle',
+                attention: true,
+                result: {
+                    tone: 'trouble',
+                    text: 'WORKSPACE.SHELL.CATALOG_SYNC_LOCAL_FAILED',
+                    detail: 'WORKSPACE.SHELL.CATALOG_SYNC_COPY_KEPT',
+                },
+                actionLabel: 'WORKSPACE.SHELL.CATALOG_SYNC_CHECK_NOW',
+            });
+            expect(view?.rows.map((row) => row.detail)).toEqual(['100', '100']);
+        });
+
+        it('shows a running check without page counts', async () => {
+            snapshots.set({ 'portal-1': finished('running') });
+            checking.set(['portal-1']);
+            create();
+            await settle();
+
+            expect(service.view()).toMatchObject({
+                title: 'Demo Portal',
+                status: 'WORKSPACE.SHELL.CATALOG_SYNC_CHECKING',
+                percent: null,
+                rows: [],
+            });
+        });
+
+        it('saves the interval, marks a result seen and opens the new titles', async () => {
+            snapshots.set({ 'portal-1': finished() });
+            records.set({ 'portal-1': result({ added: { series: 3 } }) });
+            create();
+            await settle();
+
+            service.runAction({ schedule: '7' });
+            expect(checks.setInterval).toHaveBeenCalledWith('portal-1', 7);
+
+            service.runAction('seen');
+            expect(checks.markSeen).toHaveBeenCalledWith('portal-1');
+
+            service.runAction('show-new');
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/workspace',
+                'stalker',
+                'portal-1',
+                'series',
+            ]);
+        });
+
+        it('marks a background check only when it found something', async () => {
+            snapshots.set({
+                'portal-1': finished('running'),
+                'portal-2': finished('running'),
+            });
+            create();
+            await settle();
+            context.set({ provider: 'xtreams', playlistId: 'other' });
+            activePlaylist.set(null);
+            await settle();
+
+            records.set({
+                'portal-1': result({ added: { vod: 5 } }),
+                'portal-2': result({}),
+            });
+            snapshots.set({
+                'portal-1': finished(),
+                'portal-2': finished(),
+            });
+            await settle();
+
+            expect(service.backgroundJobs()).toEqual([
+                expect.objectContaining({
+                    id: 'portal-1',
+                    state: 'done',
+                    detail: 'WORKSPACE.SHELL.CATALOG_SYNC_NEW_TITLES',
+                }),
+            ]);
+        });
+
+        it('looks for due checks after the app has settled, Stalker sources only', async () => {
+            jest.useFakeTimers();
+            try {
+                playlists.set([
+                    { _id: 'portal-1', macAddress: '00:1A:79:00:00:01' },
+                    { _id: 'xtream-1' },
+                ]);
+                create();
+                jest.advanceTimersByTime(60_000);
+                for (let i = 0; i < 10; i++) {
+                    await Promise.resolve();
+                }
+
+                expect(runDue).toHaveBeenCalledTimes(1);
+                expect(runDue.mock.calls[0][2]).toEqual([
+                    expect.objectContaining({ _id: 'portal-1' }),
+                ]);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('looks for nothing while the experiment is off', async () => {
+            jest.useFakeTimers();
+            try {
+                stalkerCatalogLab.set(false);
+                create();
+                jest.advanceTimersByTime(60_000);
+                await Promise.resolve();
+
+                expect(runDue).not.toHaveBeenCalled();
+            } finally {
+                jest.useRealTimers();
+            }
         });
     });
 });

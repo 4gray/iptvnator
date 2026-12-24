@@ -38,6 +38,13 @@
             />
         </svg>
     }
+    @if (view().attention) {
+        <span
+            class="catalog-sync__attention"
+            data-test-id="catalog-sync-attention"
+            aria-hidden="true"
+        ></span>
+    }
     @if (badge(); as count) {
         <span
             class="catalog-sync__badge"
@@ -75,6 +82,40 @@
         <h3 class="catalog-sync__title">{{ view().title }}</h3>
         @if (view().status; as status) {
             <p class="catalog-sync__status">{{ status }}</p>
+        }
+        @if (view().result; as result) {
+            <div
+                class="catalog-sync__result"
+                role="status"
+                data-test-id="catalog-sync-result"
+                [attr.data-tone]="result.tone"
+            >
+                <mat-icon aria-hidden="true">{{
+                    result.tone === 'new'
+                        ? 'check_circle'
+                        : result.tone === 'trouble'
+                          ? 'warning'
+                          : 'info'
+                }}</mat-icon>
+                <div class="catalog-sync__result-body">
+                    <span>{{ result.text }}</span>
+                    @if (result.detail; as detail) {
+                        <span class="catalog-sync__result-detail">{{
+                            detail
+                        }}</span>
+                    }
+                    @if (result.actionLabel; as resultAction) {
+                        <button
+                            type="button"
+                            class="catalog-sync__result-action"
+                            data-test-id="catalog-sync-show-new"
+                            (click)="showNew()"
+                        >
+                            {{ resultAction }}
+                        </button>
+                    }
+                </div>
+            </div>
         }
         @if (view().rows.length > 0) {
             <ul
@@ -116,10 +157,40 @@
                                 <mat-icon aria-hidden="true">check</mat-icon>
                             }
                             {{ row.detail }}
+                            @if (row.delta; as delta) {
+                                <span class="catalog-sync__row-delta">{{
+                                    delta
+                                }}</span>
+                            }
                         </span>
                     </li>
                 }
             </ul>
+        }
+        @if (view().schedule; as schedule) {
+            <label class="catalog-sync__schedule">
+                <span class="catalog-sync__schedule-label">{{
+                    schedule.label
+                }}</span>
+                <select
+                    class="catalog-sync__schedule-select"
+                    data-test-id="catalog-sync-schedule"
+                    [value]="schedule.value"
+                    (change)="onScheduleChange($event)"
+                >
+                    @for (option of schedule.options; track option.value) {
+                        <option
+                            [value]="option.value"
+                            [selected]="option.value === schedule.value"
+                        >
+                            {{ option.label }}
+                        </option>
+                    }
+                </select>
+                <span class="catalog-sync__schedule-hint">{{
+                    schedule.hint
+                }}</span>
+            </label>
         }
         @if (view().actionLabel || view().secondaryActionLabel) {
             <div class="catalog-sync__footer">

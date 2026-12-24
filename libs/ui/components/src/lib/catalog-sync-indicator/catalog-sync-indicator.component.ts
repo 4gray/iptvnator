@@ -29,6 +29,25 @@ export interface CatalogSyncRow {
     percent: number | null;
     /** Already localized: a count, "Queued" or "Done". */
     detail: string;
+    /** What the last check added to this row, e.g. "+14". */
+    delta?: string;
+}
+
+/** How the last check of a resting source ended, in one sentence. */
+export interface CatalogSyncResult {
+    tone: 'new' | 'none' | 'trouble';
+    text: string;
+    detail?: string;
+    /** A link under the text, e.g. to what is new. */
+    actionLabel?: string;
+}
+
+/** How often the source is checked by itself; the choice is saved at once. */
+export interface CatalogSyncSchedule {
+    label: string;
+    hint: string;
+    value: string;
+    options: readonly { value: string; label: string }[];
 }
 
 /**
@@ -62,6 +81,10 @@ export interface CatalogSyncView {
      * resting source keeps its panel while another source is being read.
      */
     activity?: CatalogSyncActivity;
+    result?: CatalogSyncResult;
+    schedule?: CatalogSyncSchedule;
+    /** A dot on the button: a check failed and nobody has looked yet. */
+    attention?: boolean;
 }
 
 /** One background sync of another source, a single line in the panel. */
@@ -92,6 +115,8 @@ export type CatalogSyncAction =
     | 'stop-all'
     /** The panel closed: what it reported as ended has been seen. */
     | 'seen'
+    | 'show-new'
+    | { schedule: string }
     | { job: string; do: 'stop' | 'open' };
 
 const RING_RADIUS = 9;
@@ -198,6 +223,17 @@ export class CatalogSyncIndicatorComponent {
         if (hadFocus) {
             this.triggerButton().nativeElement.focus();
         }
+    }
+
+    protected showNew(): void {
+        this.close();
+        this.actionRequested.emit('show-new');
+    }
+
+    protected onScheduleChange(event: Event): void {
+        this.actionRequested.emit({
+            schedule: (event.target as HTMLSelectElement).value,
+        });
     }
 
     protected openJob(job: string): void {

@@ -44,6 +44,8 @@ export interface BackgroundSyncJobInput extends StalkerCatalogSyncInput {
     ending: BackgroundSyncEnding | null;
     /** The source being read now; a waiting one starts after it. */
     runningTitle: string | null;
+    /** What a check found; a first copy says that it was saved. */
+    doneDetail?: string;
 }
 
 /** One line of the panel for the local copy of a Stalker source. */
@@ -59,7 +61,9 @@ export function buildStalkerBackgroundJob(
             tag,
             state: 'done',
             percent: 100,
-            detail: translate('WORKSPACE.SHELL.CATALOG_SYNC_LOCAL_SAVED'),
+            detail:
+                input.doneDetail ??
+                translate('WORKSPACE.SHELL.CATALOG_SYNC_LOCAL_SAVED'),
         };
     }
     if (input.ending === 'trouble') {
@@ -150,6 +154,8 @@ export function withBackgroundSync(
     const shared = {
         jobs,
         activity,
+        attention:
+            view?.attention || jobs.some((job) => job.state === 'trouble'),
         stopAllLabel:
             activity.count > 1
                 ? translate('WORKSPACE.SHELL.CATALOG_SYNC_STOP_ALL')

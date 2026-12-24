@@ -13,6 +13,8 @@ export * from './lib/stalker-local-search';
 export * from './lib/stalker-session-store';
 export * from './lib/stalker-watchdog.controller';
 export * from './lib/stalker-itv-cache.service';
+export * from './lib/stalker-catalog-auto-check';
+export * from './lib/stalker-catalog-checks.service';
 export * from './lib/stalker-catalog-sync.service';
 export * from './lib/stalker-live-playback.utils';
 export * from './lib/stalker-portal-discovery.service';

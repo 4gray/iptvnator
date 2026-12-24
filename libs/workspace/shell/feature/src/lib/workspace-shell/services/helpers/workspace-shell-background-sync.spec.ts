@@ -156,8 +156,16 @@ describe('background sync of other sources', () => {
                 rows: [],
                 jobs: [running],
                 activity: { state: 'syncing', percent: 13, count: 1 },
+                attention: false,
                 stopAllLabel: undefined,
             });
+        });
+
+        it('marks the button when a copy of another source is in trouble', () => {
+            const trouble = { ...running, state: 'trouble' as const };
+            expect(
+                withBackgroundSync(null, [trouble], translate)?.attention
+            ).toBe(true);
         });
 
         it('keeps the panel of a resting source and adds a ring', () => {

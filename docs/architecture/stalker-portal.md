@@ -1752,6 +1752,29 @@ library features over a whole catalog instead of one server page.
   and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
   removed exactly as many titles as it added outside the first pages keeps
   the removed ones until a later full pass.
+- **Checks.** Every pass over a copy that was read in full once is a check
+  (`StalkerCatalogChecksService`, `stalker-catalog-checks.service.ts`): the
+  sync service tells it how many titles of each stored page the copy did not
+  hold, and when the last content type ends, or the first one fails, the
+  service keeps the outcome (`complete` or the failing status, new titles by
+  type, started by the schedule or by the user, seen or not). The interval
+  (manually, 1, 3 or 7 days; manually by default) and that last outcome live
+  in `localStorage` under `iptvnator.stalkerCatalogChecks`, keyed by playlist
+  id, and go away with the copy; no table changed. A check stopped by hand
+  reports nothing. The schedule only runs while the app is open:
+  `WorkspaceShellStalkerCatalogSyncService` looks one minute after the shell
+  starts and every half hour after that, with the lab on, and
+  `runDueStalkerCatalogChecks` starts the copies whose last look
+  (`checkedAt`, or the time a check failed) is older than their interval.
+  They go through the same one-at-a-time queue, a source without a schedule
+  is not read at all, and a failed check is tried again one interval later,
+  not at every look. The panel (`withStalkerCatalogCheck`) shows the interval
+  select, "Check now", and one result line: new titles with a per-row
+  "+N" and a "Show new" link to the section (newest first), "Nothing new",
+  or the failure together with the date of the copy that is still in use.
+  The button shows a check mark for unseen new titles and a dot for an
+  unseen failed scheduled check; a background check that found nothing
+  leaves no mark.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.

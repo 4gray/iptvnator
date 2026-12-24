@@ -344,3 +344,100 @@
 .catalog-sync__footer--jobs {
     margin-top: 0;
 }
+
+// A check that failed while nobody was looking.
+.catalog-sync__attention {
+    position: absolute;
+    top: var(--app-space-1);
+    right: var(--app-space-1);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--app-status-warning);
+}
+
+.catalog-sync__result {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-2);
+    padding: var(--app-space-2) var(--app-space-2-5);
+    border-radius: 8px;
+    background: var(--app-hover-overlay);
+    font-size: var(--app-text-sm, 0.8125rem);
+
+    mat-icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        color: var(--mat-sys-on-surface-variant);
+    }
+
+    &[data-tone='new'] mat-icon {
+        color: var(--app-status-success);
+    }
+
+    &[data-tone='trouble'] mat-icon {
+        color: var(--app-status-warning);
+    }
+}
+
+.catalog-sync__result-body {
+    display: grid;
+    gap: var(--app-space-0-5);
+    min-width: 0;
+    justify-items: start;
+}
+
+.catalog-sync__result-detail,
+.catalog-sync__schedule-label,
+.catalog-sync__schedule-hint {
+    font-size: var(--app-text-xs, 0.75rem);
+    color: color-mix(in srgb, var(--app-on-surface) 70%, transparent);
+}
+
+.catalog-sync__result-action {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--app-selection-color);
+    font: inherit;
+    font-size: var(--app-text-xs, 0.75rem);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
+    }
+}
+
+.catalog-sync__row-delta {
+    color: var(--app-status-success);
+}
+
+.catalog-sync__schedule {
+    display: grid;
+    gap: var(--app-space-1);
+    margin-top: var(--app-space-2-5);
+    padding-top: var(--app-space-2-5);
+    border-top: 1px solid var(--app-separator);
+}
+
+.catalog-sync__schedule-select {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 var(--app-space-2);
+    border: 0;
+    border-radius: 8px;
+    background: var(--app-hover-overlay);
+    color: inherit;
+    font: inherit;
+    font-size: var(--app-text-sm, 0.8125rem);
+    cursor: pointer;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
+    }
+}

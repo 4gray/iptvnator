@@ -5,6 +5,7 @@ import type {
     StalkerCatalogPageWrite,
     StalkerCatalogTypeState,
 } from '@iptvnator/shared/interfaces';
+import { StalkerCatalogChecksService } from './stalker-catalog-checks.service';
 import { STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY } from './stalker-catalog-quick-refresh';
 import { StalkerCatalogSyncService } from './stalker-catalog-sync.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
@@ -125,6 +126,7 @@ describe('StalkerCatalogSyncService', () => {
     });
 
     beforeEach(() => {
+        localStorage.clear();
         db = new FakeCatalogDb();
         repairPortal.mockClear();
         requests = [];
@@ -443,6 +445,35 @@ describe('StalkerCatalogSyncService', () => {
                 loaded: 8,
                 stored: 8,
             });
+            // The first copy is not a check; its refresh reports the new.
+            expect(
+                TestBed.inject(StalkerCatalogChecksService).record('portal-1')
+                    .last
+            ).toMatchObject({
+                outcome: 'complete',
+                added: { vod: 2 },
+                scheduled: false,
+                seen: false,
+            });
+        });
+
+        it('reports a refresh that the portal refused and keeps the copy', async () => {
+            const checks = TestBed.inject(StalkerCatalogChecksService);
+            pages['vod:1'] = () => {
+                throw new Error('HTTP Error 429');
+            };
+            checks.expectScheduled('portal-1');
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            expect(checks.record('portal-1').last).toMatchObject({
+                outcome: 'refused',
+                added: {},
+                scheduled: true,
+            });
+            expect(checks.checking()).toEqual([]);
+            expect(db.ids.get('portal-1:vod')?.size).toBe(6);
         });
 
         it('reads to the end when the portal count shows a removed title', async () => {

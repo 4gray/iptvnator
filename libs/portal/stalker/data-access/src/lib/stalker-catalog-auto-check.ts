@@ -1,0 +1,33 @@
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    isStalkerCatalogCheckDue,
+    type StalkerCatalogChecksService,
+} from './stalker-catalog-checks.service';
+import type { StalkerCatalogSyncService } from './stalker-catalog-sync.service';
+
+/**
+ * Starts the refresh of every local copy whose schedule is due. The copies
+ * are refreshed one after another by the sync service's own queue, and a
+ * source without a schedule is not even read.
+ */
+export async function runDueStalkerCatalogChecks(
+    sync: Pick<StalkerCatalogSyncService, 'open' | 'snapshot' | 'start'>,
+    checks: Pick<StalkerCatalogChecksService, 'record' | 'expectScheduled'>,
+    playlists: readonly PlaylistMeta[],
+    now: number = Date.now()
+): Promise<void> {
+    for (const playlist of playlists) {
+        const record = checks.record(playlist._id);
+        if (!(record.intervalDays > 0)) {
+            continue;
+        }
+        // Reads the stored state only: an interrupted copy is not resumed
+        // behind the user's back, its own source page does that.
+        await sync.open(playlist, () => false);
+        const types = sync.snapshot(playlist._id)?.types ?? [];
+        if (isStalkerCatalogCheckDue(record, types, now)) {
+            checks.expectScheduled(playlist._id);
+            await sync.start(playlist);
+        }
+    }
+}
