@@ -16,6 +16,8 @@ import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import { WorkspaceShellStalkerCatalogSyncService } from '../workspace-shell/services/workspace-shell-stalker-catalog-sync.service';
+import { stalkerCategoryBadges } from './stalker-catalog-category-counts';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
@@ -321,21 +323,19 @@ export class WorkspaceContextPanelComponent {
             'WORKSPACE.CONTEXT.LOAD_CATEGORIES_ERROR_HINT'
         );
     });
-    // Category count badges are only available for Stalker Live TV, where the
-    // full channel list is cached — VOD/series/radio still page lazily, so
-    // their per-category totals are unknown.
-    readonly stalkerCategoryItemCounts =
-        this.stalkerStore.itvCategoryItemCounts;
-    readonly stalkerShowCounts = computed(
-        () =>
-            this.isStalkerCategories() &&
-            this.section() === 'itv' &&
-            (this.stalkerStore.itvFullListActive() ||
-                this.stalkerStore.itvFullListLoading())
-    );
-    readonly stalkerCountDisplayMode = computed<'loading' | 'ready'>(() =>
-        this.stalkerStore.itvFullListActive() ? 'ready' : 'loading'
-    );
+    private readonly stalkerBadges = stalkerCategoryBadges({
+        store: this.stalkerStore,
+        catalogTypes: inject(WorkspaceShellStalkerCatalogSyncService, {
+            optional: true,
+        })?.catalogTypes,
+        isStalker: this.isStalkerCategories,
+        section: this.section,
+        categories: this.stalkerCategories,
+        allCategories: this.stalkerStore.getAllCategoriesForSelectedType,
+    });
+    readonly stalkerCategoryItemCounts = this.stalkerBadges.itemCounts;
+    readonly stalkerShowCounts = this.stalkerBadges.showCounts;
+    readonly stalkerCountDisplayMode = this.stalkerBadges.displayMode;
     readonly skeletonRows = Array.from({ length: 14 }, (_, index) => index);
     readonly skeletonLabelWidths = [
         78, 66, 74, 59, 83, 69, 76, 62, 81, 64, 72, 67, 79, 61,
