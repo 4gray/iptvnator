@@ -34,7 +34,7 @@
     },
     "apps/electron-backend/src/app/database/operations/title-sources.operations.ts": {
         "complexity": {
-            "Async function 'findTitleSources'": [27]
+            "Async function 'findTitleSources'": [24]
         }
     },
     "apps/electron-backend/src/app/database/operations/xtream-catalog-state.ts": {

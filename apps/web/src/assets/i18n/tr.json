@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "Kaynağa göre filtrele",
             "NO_MATCHES": "Bu filtreyle eşleşen kaynak yok",
             "COPIES": "Bu kaynakta {{count}} kopya",
+            "VERSIONS": "{{count}} sürüm",
             "MORE_SOURCES": "Kaynak listesinde +{{count}} daha",
             "FILTER_ALL": "Tümü",
             "FILTER_AVAILABLE": "Kullanılabilir",

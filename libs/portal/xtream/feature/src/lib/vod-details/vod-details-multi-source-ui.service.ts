@@ -146,6 +146,25 @@ export class VodDetailsMultiSourceUiService {
             : null;
     });
 
+    /**
+     * The version button beside Play: shown when the playlist that Play uses
+     * lists the film more than once, and naming the copy Play starts.
+     */
+    readonly versions = computed(() => {
+        const target = this.primaryTarget();
+        const copies = this.multiSource
+            .sources()
+            .filter((source) => source.playlistId === target?.playlistId);
+        return copies.length > 1
+            ? {
+                  count: copies.length,
+                  quality: copies.find(
+                      (source) => source.contentId === target?.contentId
+                  )?.quality,
+              }
+            : null;
+    });
+
     /** After the pinned copy's row was cleared: Play, until it plays again. */
     forgetPinnedPosition(): void {
         this.primaryAction.forgetPinnedPosition();

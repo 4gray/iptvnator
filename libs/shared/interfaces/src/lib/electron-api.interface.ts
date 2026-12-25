@@ -1441,13 +1441,10 @@ export interface ElectronBridgeApi {
         titles: string[],
         options?: CatalogTitleMatchOptions
     ) => Promise<CatalogTitleMatch[]>;
-    /** VOD multi-source: the same movie in the user's other Xtream playlists */
+    /** VOD multi-source: every copy of a movie in the user's Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
         year?: number | null;
-        excludePlaylistId?: string | null;
-        /** A stream id inside the excluded playlist to keep anyway (a pin). */
-        keepContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;

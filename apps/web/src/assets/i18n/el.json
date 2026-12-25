@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "Φιλτράρισμα κατά πηγή",
             "NO_MATCHES": "Δεν βρέθηκαν αντίστοιχες πηγές",
             "COPIES": "{{count}} αντίγραφα σε αυτή την πηγή",
+            "VERSIONS": "{{count}} εκδόσεις",
             "MORE_SOURCES": "+{{count}} ακόμη στη λίστα πηγών",
             "FILTER_ALL": "Όλα",
             "FILTER_AVAILABLE": "Διαθέσιμα",

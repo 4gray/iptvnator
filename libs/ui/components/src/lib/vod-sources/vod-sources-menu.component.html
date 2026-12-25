@@ -169,14 +169,12 @@
                     <button
                         type="button"
                         class="sources-menu__variants-toggle"
-                        [class.is-open]="isExpanded(group.key)"
-                        [attr.aria-expanded]="isExpanded(group.key)"
+                        [class.is-open]="isExpanded(group)"
+                        [attr.aria-expanded]="isExpanded(group)"
                         (click)="toggleGroup(group.key)"
                     >
                         <mat-icon>{{
-                            isExpanded(group.key)
-                                ? 'expand_less'
-                                : 'expand_more'
+                            isExpanded(group) ? 'expand_less' : 'expand_more'
                         }}</mat-icon>
                         <span>{{
                             'PORTALS.MULTI_SOURCE.COPIES'
@@ -184,14 +182,16 @@
                         }}</span>
                     </button>
 
-                    @if (isExpanded(group.key)) {
+                    @if (isExpanded(group)) {
                         <div class="sources-menu__copies">
                             @for (copy of group.sources; track copy.id) {
                                 <app-vod-source-copy-row
                                     [source]="copy"
                                     [primary]="group.primary"
+                                    [showPin]="showPin()"
                                     [playbackLive]="playbackLive()"
                                     (playRequested)="playRequested.emit($event)"
+                                    (pinRequested)="pinRequested.emit($event)"
                                     (checkRequested)="
                                         checkRequested.emit($event)
                                     "

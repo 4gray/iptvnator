@@ -43,7 +43,10 @@ export interface RawVodDetails {
               backdrop_path: string[];
               duration_secs: number;
               duration: string;
-              video: string[];
+              /** Codec names, or the ffprobe object some panels send. */
+              video:
+                  | string[]
+                  | { codec_name: string; width: number; height: number };
               audio: string[];
               bitrate: number;
               rating: number;

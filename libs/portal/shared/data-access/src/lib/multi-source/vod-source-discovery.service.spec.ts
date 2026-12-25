@@ -55,7 +55,6 @@ describe('VodSourceDiscoveryService — failure logging', () => {
         await expect(
             service.discover({
                 title: 'Dune',
-                currentPlaylistId: 'playlist-1',
             })
         ).resolves.toEqual({ sources: [], matchKind: 'title-year' });
 
@@ -107,7 +106,6 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
 
         const result = await service.discover({
             title: 'Dune',
-            currentPlaylistId: 'playlist-0',
         });
 
         expect(result.sources.map((source) => source.categoryLanguage)).toEqual(
@@ -143,7 +141,6 @@ describe('VodSourceDiscoveryService — parental lock', () => {
 
         const result = await createService().discover({
             title: 'Dune',
-            currentPlaylistId: 'playlist-0',
         });
 
         expect(result.sources).toEqual([]);

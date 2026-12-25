@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "ソースでフィルター",
             "NO_MATCHES": "このフィルターに一致するソースはありません",
             "COPIES": "このソース内に{{count}}件",
+            "VERSIONS": "{{count}} バージョン",
             "MORE_SOURCES": "他 {{count}} 件はソース一覧から",
             "FILTER_ALL": "すべて",
             "FILTER_AVAILABLE": "利用可能",

@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "소스로 필터",
             "NO_MATCHES": "이 필터에 해당하는 소스가 없습니다",
             "COPIES": "이 소스에 사본 {{count}}개",
+            "VERSIONS": "버전 {{count}}개",
             "MORE_SOURCES": "소스 목록에 {{count}}개 더 있음",
             "FILTER_ALL": "전체",
             "FILTER_AVAILABLE": "사용 가능",

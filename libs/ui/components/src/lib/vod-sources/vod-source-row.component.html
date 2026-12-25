@@ -8,6 +8,11 @@
             <span class="source-row__name" [title]="displayLabel()">{{
                 displayLabel()
             }}</span>
+            @if (showTitle() && source().rawTitle; as rawTitle) {
+                <span class="source-row__title" [title]="rawTitle">{{
+                    rawTitle
+                }}</span>
+            }
             @if (source().isActive) {
                 <span class="source-row__badge">{{
                     (playbackLive()

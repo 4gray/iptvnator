@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "التصفية حسب المصدر",
             "NO_MATCHES": "لا توجد مصادر تطابق هذا الفلتر",
             "COPIES": "{{count}} نسخ في هذا المصدر",
+            "VERSIONS": "الإصدارات: {{count}}",
             "MORE_SOURCES": "+{{count}} أخرى في قائمة المصادر",
             "FILTER_ALL": "الكل",
             "FILTER_AVAILABLE": "متاح",

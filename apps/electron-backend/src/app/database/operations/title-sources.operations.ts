@@ -12,8 +12,9 @@ import {
 } from './title-token-glob';
 
 /**
- * VOD multi-source discovery: find the SAME movie in the user's other
- * playlists.
+ * VOD multi-source discovery: find the SAME movie in the user's
+ * playlists, the one being viewed included: a portal often lists HD and 4K
+ * versions side by side.
  *
  * Deliberately not built on `pickTitleMatch()` — that helper resolves a
  * lookup to the ONE best row, because the Similar/trending/actor rails only
@@ -25,7 +26,8 @@ import {
  * as a JSON blob whose search path forces `content_type: 'live'`.
  */
 
-const CANDIDATE_LIMIT = 60;
+/** Room for the versions of the playlist being viewed and for the others. */
+const CANDIDATE_LIMIT = 120;
 
 /** A row as it comes back from SQLite, before match confirmation. */
 interface TitleSourceRow {
@@ -78,16 +80,6 @@ export interface FindTitleSourcesRequest {
     title: string;
     /** Known release year of the movie being viewed, when available. */
     year?: number | null;
-    /** The playlist the user is already on — never returned as an alternative. */
-    excludePlaylistId?: string | null;
-    /**
-     * One stream id inside that playlist to keep anyway.
-     *
-     * A pin can point at another copy of the film in the playlist the user is
-     * currently on. Excluding the playlist wholesale would drop the pinned row
-     * from the list, and the explicit preference would be silently ignored.
-     */
-    keepContentId?: number | null;
 }
 
 /**
@@ -111,27 +103,6 @@ function buildFtsMatchQuery(normalizedTitle: string): string {
         .filter((token) => token.length >= 3)
         .map((token) => `"${token.replace(/"/g, '""')}"`);
     return tokens.join(' AND ');
-}
-
-/**
- * The playlist the user is already on, removed IN SQL.
- *
- * Filtering it out afterwards is not enough: a playlist that lists the film in
- * a dozen categories would spend the whole row budget on rows that are then
- * all discarded, and the alternatives it was supposed to make room for would
- * never be read at all.
- */
-function excludePlaylistClause(
-    excludePlaylistId: string | null | undefined,
-    keepContentId: number | null | undefined
-): SQL {
-    if (!excludePlaylistId) {
-        return sql``;
-    }
-
-    return typeof keepContentId === 'number'
-        ? sql`AND (cat.playlist_id <> ${excludePlaylistId} OR c.xtream_id = ${keepContentId})`
-        : sql`AND cat.playlist_id <> ${excludePlaylistId}`;
 }
 
 /**
@@ -207,11 +178,7 @@ function tokenPredicate(token: string, rawToken: string): SQL {
     return anyCase ? sql`(c.title GLOB ${anyCase} OR ${substring})` : substring;
 }
 
-function scanCandidateQuery(
-    base: string,
-    rawTitle: string,
-    excludePlaylist: SQL
-) {
+function scanCandidateQuery(base: string, rawTitle: string) {
     // EVERY token has to appear, not just the first. This path is reached
     // whenever no token survives FTS's minimum length, which includes
     // multiword titles like "I Am" — matching on "i" alone would return most
@@ -261,7 +228,6 @@ function scanCandidateQuery(
         AND p.type = 'xtream'
         ${unlockedCategorySql()}
         AND ${wordMatches}
-        ${excludePlaylist}
         ORDER BY LENGTH(c.title), c.title
     `;
 }
@@ -275,7 +241,7 @@ function scanCandidateQuery(
  * which cannot recover what the query never returned, so the collapse has to
  * happen first: one row per `(playlist_id, xtream_id)`, then the limit.
  */
-function ftsCandidateQuery(matchQuery: string, excludePlaylist: SQL) {
+function ftsCandidateQuery(matchQuery: string) {
     return sql`
         SELECT
             c.id AS content_id,
@@ -295,7 +261,6 @@ function ftsCandidateQuery(matchQuery: string, excludePlaylist: SQL) {
         AND cat.hidden = 0
         AND p.type = 'xtream'
         ${unlockedCategorySql()}
-        ${excludePlaylist}
         GROUP BY cat.playlist_id, c.xtream_id
         ORDER BY rank, c.title
         LIMIT ${CANDIDATE_LIMIT}
@@ -325,19 +290,14 @@ export async function findTitleSources(
     // that does not still find each other; the year gate below re-tightens it.
     const matchQuery = buildFtsMatchQuery(wanted.base);
 
-    const excludePlaylist = excludePlaylistClause(
-        request.excludePlaylistId,
-        request.keepContentId
-    );
-
     let rows: TitleSourceRow[];
     try {
         rows = matchQuery
             ? ((await db.all(
-                  ftsCandidateQuery(matchQuery, excludePlaylist)
+                  ftsCandidateQuery(matchQuery)
               )) as TitleSourceRow[])
             : ((await db.all(
-                  scanCandidateQuery(wanted.base, rawTitle, excludePlaylist)
+                  scanCandidateQuery(wanted.base, rawTitle)
               )) as TitleSourceRow[]);
     } catch {
         // Malformed FTS query for exotic titles — no sources, not a crash
@@ -379,17 +339,6 @@ export async function findTitleSources(
     }
 
     for (const row of rows) {
-        // SQL already excluded these; this keeps the guarantee a property of
-        // the function rather than of one WHERE clause — minus the one copy
-        // the caller asked to keep.
-        if (
-            request.excludePlaylistId &&
-            row.playlist_id === request.excludePlaylistId &&
-            row.xtream_id !== request.keepContentId
-        ) {
-            continue;
-        }
-
         const rowKeys = normalizeTitleKeys(row.title);
         const rowBracketedYear = bracketedYear(row.title);
         const rowYear = rowKeys.trailingYear ?? rowBracketedYear;

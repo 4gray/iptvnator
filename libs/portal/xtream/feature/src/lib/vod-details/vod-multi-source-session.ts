@@ -9,7 +9,6 @@ import {
     buildSwitchNotice,
     type VodMultiSourceSwitchNotice,
 } from './vod-multi-source-notice';
-import { pinnedCopyInPlaylist } from './vod-multi-source-pin';
 
 /**
  * Session mechanics for one open movie: how a discovery folds into the state
@@ -37,12 +36,25 @@ export type SwitchOutcome = 'switched' | 'unresolvable' | 'superseded';
  */
 function applyDiscoveredSources(
     controller: VodMultiSourceController,
-    current: VodSourceCandidate,
+    route: VodSourceCandidate,
     allDiscovered: VodSourceCandidate[],
     matchKind: VodSourceMatchKind
 ): void {
-    // The kept-copy exception can return the route's OWN row when the pin
-    // points at it, and prepending `current` again would list one stream
+    // The catalog title is what tells versions apart ("Dune HD", "Dune 4K");
+    // the details often carry the bare name. Facts already on the row stay.
+    const own = allDiscovered.find((source) => source.id === route.id);
+    const current: VodSourceCandidate = own
+        ? {
+              ...route,
+              rawTitle: own.rawTitle,
+              quality: route.quality ?? own.quality,
+              codec: route.codec ?? own.codec,
+              audio: route.audio ?? own.audio,
+          }
+        : route;
+
+    // Discovery reads the current playlist too, so it returns the route's OWN
+    // row, and prepending `current` again would list one stream
     // twice — a phantom "copy" in the grouping and a chip counting it.
     const discovered = allDiscovered.filter(
         (source) => source.id !== current.id
@@ -235,7 +247,7 @@ export interface DiscoveryRunDeps {
     readPin: () => Promise<VodSourcePin | null>;
     /** Applied the moment it is read — see below. */
     applyPin: (pin: VodSourcePin) => void;
-    discover: (keepContentId: number | null) => Promise<{
+    discover: () => Promise<{
         sources: VodSourceCandidate[];
         matchKind: VodSourceMatchKind;
     }>;
@@ -246,8 +258,7 @@ export interface DiscoveryRunDeps {
 /**
  * One discovery pass, from the pin lookup to the published source list.
  *
- * The pin is read first because discovery has to be told which copy of the
- * film to keep, and applied immediately rather than after the source lookup:
+ * The pin is applied the moment it is read rather than after the source lookup:
  * holding that snapshot across the await lets it overwrite a pin the user
  * makes in the meantime, leaving the row naming a source the database no
  * longer holds. Applying it first makes the later write simply win.
@@ -262,9 +273,7 @@ export async function runDiscovery(deps: DiscoveryRunDeps): Promise<void> {
         deps.applyPin(pin);
     }
 
-    const result = await deps.discover(
-        pinnedCopyInPlaylist(pin, deps.routeSource.playlistId)
-    );
+    const result = await deps.discover();
     if (!deps.isCurrent()) {
         return;
     }

@@ -120,6 +120,59 @@ test.describe('VOD multi-source', () => {
         }
     });
 
+    test('switches between the versions one portal lists', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const versions = { username: 'versions', password: 'versions' };
+        const vodFixture = await fetchXtreamVodFixture(request, versions);
+        const hdTitle = vodFixture.items
+            .map(getXtreamTitle)
+            .find((title) => title.endsWith(' HD'));
+        expect(hdTitle).toBeDefined();
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            await addXtreamPortal(page, { ...versions, name: 'One Portal' });
+            await waitForXtreamWorkspaceReady(page);
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            await clickGridListCardByTitle(page, hdTitle as string);
+
+            // No other playlist has the film: the versions alone bring the
+            // button, and it names the copy Play starts.
+            const button = page.locator('[data-testid="vod-versions"] button');
+            await expect(button).toContainText('720p', { timeout: 20000 });
+            await expect(button).toContainText('3 versions');
+
+            await button.click();
+            const copies = page.locator('app-vod-source-copy-row');
+            await expect(copies).toHaveCount(3);
+            const uhd = copies.filter({ hasText: ' 4K' });
+            await uhd
+                .getByRole('button', { name: 'Make this the main source' })
+                .click();
+            // A guess from the title until the portal has been asked.
+            await expect(button).toContainText('~4K');
+
+            await page.locator('[data-testid="vod-primary-action"]').click();
+            await expect(
+                page.locator('app-portal-inline-player')
+            ).toBeVisible();
+            await expect(button).toContainText('4K');
+            await expect(button).not.toContainText('~');
+            await expect(
+                page.locator('app-content-about [data-testid="vod-quality"]')
+            ).toHaveText('4K · HEVC');
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     test('offers no other sources when only one playlist has the movie', async ({
         dataDir,
         request,
