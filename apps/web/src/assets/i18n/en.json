@@ -917,6 +917,7 @@
         "ANDROID_APPROVAL_ADDRESS": "HTTPS address for pairing approval (optional)",
         "ANDROID_REMOVE_PAIRING": "Remove pairing",
         "ANDROID_LIBRARY_TITLE": "Library connection",
+        "ANDROID_SCAN_TV_QR": "Scan TV QR",
         "ANDROID_SCAN_QR": "Scan QR code",
         "ANDROID_LOCAL_LIBRARY": "Using local library",
         "ANDROID_LIBRARY_ADDRESS": "IPTVnator server address",

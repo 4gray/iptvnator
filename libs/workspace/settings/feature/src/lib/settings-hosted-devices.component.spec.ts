@@ -8,6 +8,8 @@ import { SettingsHostedDevicesComponent } from './settings-hosted-devices.compon
 
 describe('hosted device settings', () => {
     const originalElectron = window.electron;
+    const shellWindow = window as Window & { __tvShell?: unknown };
+    const originalShell = shellWindow.__tvShell;
     const control = vi.fn();
     const copy = vi.fn(() => true);
     const confirm = vi.fn();
@@ -93,6 +95,7 @@ describe('hosted device settings', () => {
     afterEach(() => {
         fixture.destroy();
         window.electron = originalElectron;
+        shellWindow.__tvShell = originalShell;
         vi.useRealTimers();
     });
 
@@ -114,6 +117,31 @@ describe('hosted device settings', () => {
         expect(root.querySelector('qrcode')).toBeNull();
         expect(root.textContent).toContain('HOSTED_SERVER.ALL_DEVICES_REVOKED');
         expect(root.textContent).not.toContain(device.name);
+    });
+
+    it('offers a separate incoming TV scanner without generating an outgoing invite', () => {
+        const scanLibraryQr = vi.fn();
+        shellWindow.__tvShell = {
+            handheld: true,
+            openDeviceSettings: vi.fn(),
+            openExternal: vi.fn(),
+            libraryConnection: () => ({ canScanQr: true }),
+            scanLibraryQr,
+            disconnectLibrary: vi.fn(),
+            pairLibrary: vi.fn(),
+            connectLibrary: vi.fn(),
+        };
+        fixture.destroy();
+        fixture = TestBed.createComponent(SettingsHostedDevicesComponent);
+        fixture.componentRef.setInput('lanAvailable', true);
+        fixture.detectChanges();
+        root = fixture.nativeElement;
+        clickButton('[data-test-id="hosted-device-scan-tv"]');
+        expect(scanLibraryQr).toHaveBeenCalledTimes(1);
+        expect(control).not.toHaveBeenCalled();
+        expect(
+            root.querySelector('[data-test-id="hosted-device-pair"]')
+        ).not.toBeNull();
     });
 
     it('shows a single-use QR, allows copying it, and requires approval and revocation actions', async () => {

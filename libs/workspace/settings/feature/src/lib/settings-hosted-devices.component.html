@@ -6,6 +6,18 @@
             </div>
         </div>
         <div class="setting-item__control inline-actions">
+            @if (canScanTv) {
+                <button
+                    mat-flat-button
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="androidLibrary?.scanLibraryQr()"
+                    data-test-id="hosted-device-scan-tv"
+                >
+                    <mat-icon aria-hidden="true">qr_code_scanner</mat-icon>
+                    {{ 'SETTINGS.ANDROID_SCAN_TV_QR' | translate }}
+                </button>
+            }
             @if (lanAvailable() || pairingUnavailableReason()) {
                 <button
                     mat-flat-button

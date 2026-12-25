@@ -152,4 +152,5 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="scan_tv_confirm_host">Approve the TV pairing request for %1$s? Continue only if you started pairing on your TV.</string>
 </resources>

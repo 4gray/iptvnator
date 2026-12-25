@@ -28,6 +28,7 @@ import type {
     HostedDeviceResults,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
+import { getAndroidLibraryControls } from '@iptvnator/services';
 import {
     FieldComponent,
     FieldControlDirective,
@@ -86,6 +87,9 @@ export class SettingsHostedDevicesComponent {
     readonly list = signal<HostedDeviceList | null>(null);
     readonly listFailed = signal(false);
     readonly busy = signal(false);
+    protected readonly androidLibrary = getAndroidLibraryControls();
+    protected readonly canScanTv =
+        this.androidLibrary?.libraryConnection().canScanQr === true;
     readonly message = signal('');
     readonly passwordMinLength = HOSTED_PAIRING_PASSWORD_MIN_LENGTH;
     readonly passwordMaxLength = HOSTED_PAIRING_PASSWORD_MAX_LENGTH;

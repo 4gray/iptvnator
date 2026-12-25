@@ -195,7 +195,7 @@ describe('source server settings', () => {
                 );
                 expect(findControl('android-library-connection')).toBeNull();
                 const scan = findControl('android-library-scan');
-                expect(scan?.textContent).toContain('SETTINGS.ANDROID_SCAN_QR');
+                expect(scan?.textContent).toContain('SETTINGS.ANDROID_SCAN_TV_QR');
                 expect(scan?.closest('details')).toBeNull();
                 expect(findControl('android-source-sync-options')).toBeNull();
                 expect(
