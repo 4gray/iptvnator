@@ -9,12 +9,14 @@ import type {
     ElectronBridgeSportsGuideRequest,
     SportsGuideResponse,
 } from '@iptvnator/shared/interfaces';
-import { sportsGuideData } from './sports/guide-data';
+import { rematchSportsCatalog, sportsGuideData } from './sports/guide-data';
 import { buildSportsGuide } from './sports/guide-view';
 import type { SportsCatalogOptions } from './sports/sports.types';
 
-/** One scan serves every filter change within this long. */
-const SCAN_CACHE_MS = 5 * 60 * 1000;
+/** A scan nobody asked for in this long is dropped. */
+const SCAN_IDLE_MS = 15 * 60 * 1000;
+/** Yesterday, today and tomorrow, plus one window across a midnight. */
+const SCAN_CACHE_SIZE = 4;
 
 /** The request plus the lock state the main process holds for this moment. */
 export type SportsGuideWorkerRequest = ElectronBridgeSportsGuideRequest & {
@@ -22,12 +24,19 @@ export type SportsGuideWorkerRequest = ElectronBridgeSportsGuideRequest & {
     parentalLockActive?: boolean;
 };
 
-let scanCache: {
+interface ScanEntry {
     sqlite: BetterSqlite3.Database;
-    key: string;
-    at: number;
-    data: unknown;
-} | null = null;
+    /** The guide the programmes were read from. */
+    guideKey: string;
+    /** The channel catalog the bindings were read from. */
+    catalogKey: string;
+    usedAt: number;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the engine's untyped scan result
+    data: any;
+}
+
+/** One entry per requested window, the most recently used last. */
+const scanCache = new Map<string, ScanEntry>();
 
 /** Changes when a guide import added programmes; `id` is AUTOINCREMENT. */
 function guideRevision(sqlite: BetterSqlite3.Database): number {
@@ -38,10 +47,11 @@ function guideRevision(sqlite: BetterSqlite3.Database): number {
 }
 
 /**
- * Changes when another connection commits anything: a category lock, a
- * channel edit or a manual guide binding. The scan holds channel bindings
- * and lock results, so it must not outlive any of them. This worker only
- * reads, so its own work never moves the counter.
+ * Changes when another connection commits anything to the attached catalog:
+ * a category lock, a channel edit, a manual guide binding, but also a viewed
+ * channel. Only the channel bindings and lock results depend on it, so they
+ * are read again while the programme scan is kept. This worker only reads,
+ * so its own work never moves the counter.
  */
 function catalogRevision(sqlite: BetterSqlite3.Database): unknown {
     const schemas = sqlite.pragma('database_list') as { name: string }[];
@@ -49,6 +59,15 @@ function catalogRevision(sqlite: BetterSqlite3.Database): unknown {
         return sqlite.pragma('catalog.data_version', { simple: true });
     }
     return undefined;
+}
+
+function dropIdleScans(nowMs: number): void {
+    for (const [window, entry] of scanCache) {
+        if (nowMs - entry.usedAt >= SCAN_IDLE_MS) scanCache.delete(window);
+    }
+    while (scanCache.size > SCAN_CACHE_SIZE) {
+        scanCache.delete(scanCache.keys().next().value as string);
+    }
 }
 
 function scanData(
@@ -62,29 +81,42 @@ function scanData(
         lockedM3uGroups: request.lockedM3uGroups,
         withhold: request.withholdCatalog === true,
     };
-    const key = JSON.stringify([
-        request.fromMs,
-        request.toMs,
-        catalog,
+    const window = `${request.fromMs}:${request.toMs}`;
+    const guideKey = JSON.stringify([
         guideRevision(sqlite),
         sqlite.pragma('data_version', { simple: true }),
-        catalogRevision(sqlite),
     ]);
+    const catalogKey = JSON.stringify([catalog, catalogRevision(sqlite)]);
+    const held = scanCache.get(window);
+    scanCache.delete(window);
+    let entry: ScanEntry;
     if (
         !request.refresh &&
-        scanCache?.sqlite === sqlite &&
-        scanCache.key === key &&
-        nowMs - scanCache.at < SCAN_CACHE_MS
+        held?.sqlite === sqlite &&
+        held.guideKey === guideKey &&
+        nowMs - held.usedAt < SCAN_IDLE_MS
     ) {
-        return scanCache.data;
+        entry = held;
+        if (entry.catalogKey !== catalogKey) {
+            // The programmes are the same: only the user's channels moved.
+            rematchSportsCatalog(sqlite, entry.data, catalog);
+            entry.catalogKey = catalogKey;
+        }
+        entry.usedAt = nowMs;
+    } else {
+        const data = sportsGuideData(
+            sqlite,
+            {
+                from: new Date(request.fromMs),
+                to: new Date(request.toMs),
+            },
+            catalog
+        );
+        entry = { sqlite, guideKey, catalogKey, usedAt: nowMs, data };
     }
-    const data = sportsGuideData(
-        sqlite,
-        { from: new Date(request.fromMs), to: new Date(request.toMs) },
-        catalog
-    );
-    scanCache = { sqlite, key, at: nowMs, data };
-    return data;
+    scanCache.set(window, entry);
+    dropIdleScans(nowMs);
+    return entry.data;
 }
 
 /** The sports guide for a request the main process already sanitised. */

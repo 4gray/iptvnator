@@ -477,6 +477,50 @@ describe('SportsViewComponent', () => {
         ).toBe(true);
     });
 
+    it('picks up the filters and the match of the last visit', () => {
+        const memory = {
+            sport: '',
+            league: '',
+            air: '' as const,
+            mineOnly: false,
+            opened: [],
+            details: false,
+            selectedId: null,
+            scrollTop: 0,
+        };
+        TestBed.configureTestingModule({
+            imports: [SportsViewComponent, TranslateModule.forRoot()],
+        });
+        const visit = () => {
+            const fixture = TestBed.createComponent(SportsViewComponent);
+            fixture.componentRef.setInput('state', 'ready');
+            fixture.componentRef.setInput('guide', guide(games()));
+            fixture.componentRef.setInput('nowMs', 50 * MINUTE);
+            fixture.componentRef.setInput('memory', memory);
+            fixture.detectChanges();
+            return fixture;
+        };
+        const first = visit();
+        const view = first.componentInstance;
+        view.sport.set('tennis');
+        view.select(games()[1]);
+        first.detectChanges();
+        first.nativeElement
+            .querySelector('[data-test-id="sports-list"]')
+            .dispatchEvent(new Event('scroll'));
+        expect(memory).toMatchObject({ sport: 'tennis', selectedId: 'later' });
+        first.destroy();
+
+        const second = visit();
+        expect(second.componentInstance.sport()).toBe('tennis');
+        expect(second.componentInstance.selectedId()).toBe('later');
+        expect(
+            second.nativeElement.querySelectorAll(
+                '[data-test-id="sports-match"]'
+            )
+        ).toHaveLength(1);
+    });
+
     it('shows a state for each way of having nothing', () => {
         expect(setup(null, 'loading').find('sports-loading')).not.toBeNull();
         TestBed.resetTestingModule();

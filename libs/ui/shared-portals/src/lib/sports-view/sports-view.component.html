@@ -327,7 +327,11 @@
                 />
             } @else {
                 <div class="sports__body">
-                    <div class="sports__list" data-test-id="sports-list">
+                    <div
+                        class="sports__list"
+                        data-test-id="sports-list"
+                        (scroll)="scrolled($event)"
+                    >
                         <ng-container [ngTemplateOutlet]="airSwitch" />
                         @for (section of sections(); track section.timing) {
                             @if (section.folded) {
