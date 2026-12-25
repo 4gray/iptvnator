@@ -18,6 +18,7 @@ import {
     type StalkerSimilarOrigin,
     type WorkspaceNavigationTarget,
 } from '@iptvnator/portal/shared/util';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import {
     buildStalkerSelectedVodItem,
     normalizeStalkerEntityId,
@@ -128,7 +129,11 @@ export class StalkerDetailSimilar {
     private readonly visible = computed(() => {
         const query = this.query();
         const results = this.results.value();
-        if (!query || results?.query !== query) return [];
+        if (!query || results?.query !== query || !results.matches.length)
+            return [];
+        // Another source's copy takes over once this one stops answering.
+        if (!this.injector.get(SourceChoiceService).opensIn(query.playlistId))
+            return [];
         const lock = this.injector.get(ParentalLockService);
         return results.matches.filter(
             ({ catalog, item }) =>

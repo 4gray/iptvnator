@@ -100,6 +100,18 @@ describe('source choice', () => {
         ).toEqual(['answers', 'browsed']);
     });
 
+    it('lists the titles of a browsed source until it stops answering', () => {
+        const choice = TestBed.inject(SourceChoiceService);
+        statuses.set({ answers: { reachability: 'ok', checkedAt: NOW } });
+        expect(choice.opensIn('browsed')).toBe(true);
+
+        statuses.update((all) => ({
+            ...all,
+            browsed: { reachability: 'bad', reason: 'network', checkedAt: NOW },
+        }));
+        expect(choice.opensIn('browsed')).toBe(false);
+    });
+
     it('keeps sources that fail while nothing else answers: the connection may be down', () => {
         statuses.set({
             a: { reachability: 'bad', reason: 'network', checkedAt: NOW },

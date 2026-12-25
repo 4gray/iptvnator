@@ -86,6 +86,17 @@ export class SourceChoiceService {
             );
     }
 
+    /**
+     * Whether a rail may open its titles in this source: for the part of a
+     * "Similar" rail a page lists from the source being browsed. Reactive.
+     */
+    opensIn(playlistId: string): boolean {
+        return (
+            this.rank(this.sources().get(playlistId)?.status, true, false) !==
+            null
+        );
+    }
+
     private rank(
         status: SourceStatus | undefined,
         current: boolean,

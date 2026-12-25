@@ -1,6 +1,9 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { createSimilarInSources } from '@iptvnator/portal/shared/data-access';
+import {
+    createSimilarInSources,
+    SourceChoiceService,
+} from '@iptvnator/portal/shared/data-access';
 import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
 import {
@@ -22,6 +25,7 @@ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 @Injectable()
 export class SerialDetailsSimilarService {
     private readonly xtreamStore = inject(XtreamStore);
+    private readonly sourceChoice = inject(SourceChoiceService);
 
     private selectedItem: Signal<XtreamSerieDetailsView | null> = signal(null);
 
@@ -31,10 +35,16 @@ export class SerialDetailsSimilarService {
         this.selectedItem = bindings.selectedItem;
     }
 
+    /** False once this source stops answering: another copy takes over. */
+    private readonly opensHere = computed(() => {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        return !playlistId || this.sourceChoice.opensIn(playlistId);
+    });
+
     readonly similarItems = computed<SimilarCatalogItem[]>(() => {
         const item = this.selectedItem();
         const recommendations = item?.info?.tmdb_recommendations;
-        if (!recommendations?.length) {
+        if (!recommendations?.length || !this.opensHere()) {
             return [];
         }
         return matchRecommendationsToCatalog(

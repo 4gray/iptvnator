@@ -1,6 +1,9 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { createSimilarInSources } from '@iptvnator/portal/shared/data-access';
+import {
+    createSimilarInSources,
+    SourceChoiceService,
+} from '@iptvnator/portal/shared/data-access';
 import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import {
     normalizeTitleKeys,
@@ -25,6 +28,7 @@ import {
 @Injectable()
 export class VodDetailsSimilarService {
     private readonly xtreamStore = inject(XtreamStore);
+    private readonly sourceChoice = inject(SourceChoiceService);
 
     private vodInfo: Signal<XtreamVodInfo | null> = signal(null);
     private routeContentId: Signal<number> = signal(NaN);
@@ -49,10 +53,16 @@ export class VodDetailsSimilarService {
             : [];
     });
 
+    /** False once this source stops answering: another copy takes over. */
+    private readonly opensHere = computed(() => {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        return !playlistId || this.sourceChoice.opensIn(playlistId);
+    });
+
     /** TMDB recommendations matched against the loaded VOD catalog. */
     readonly similarItems = computed<SimilarCatalogItem[]>(() => {
         const info = this.vodInfo();
-        if (!info?.tmdb_recommendations?.length) {
+        if (!info?.tmdb_recommendations?.length || !this.opensHere()) {
             return [];
         }
 

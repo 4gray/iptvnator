@@ -435,7 +435,8 @@ respond or were never checked (responding first), then those that do not
 respond. The rank's group outweighs the match evidence (the year tier), its
 order inside the group does not. Rails leave a title out when every
 copy is in a source that does not respond, and an expired or disabled
-account is never chosen. The Actor and Discover pages keep a title whose
+account is never chosen. That includes the titles a rail lists from the
+source being browsed (`opensIn`). The Actor and Discover pages keep a title whose
 only copy does not respond (`allowUnreachable`), because they list what the
 library holds.
 
