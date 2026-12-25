@@ -157,3 +157,5 @@ export { authorizeTv, TvPairingExpiredError } from './cloudflare-tv-enrollment';
 export { accessFor, libraryCredentialKey, subscribeAccessRenewal, validateAccess } from './cloudflare-access-session';
 
 export { nativeTrackLists, nativeTrackOptions, type TrackOption } from './native-media-tracks';
+
+export { NativeLiveStall } from './native-live-stall';

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { nativeTrackOptions } from '@iptvnator/tv/data-access';
 
 const model = () => {
     const audio = [
@@ -18,7 +19,6 @@ const model = () => {
     return { audio, text, video };
 };
 test('select exact real audio track and disable other audio without changing subtitles', async () => {
-    const { nativeTrackOptions } = await import('@iptvnator/tv/data-access');
     const { audio, text, video } = model();
     const options = nativeTrackOptions(video, () => true);
     assert.deepEqual(
@@ -33,7 +33,6 @@ test('select exact real audio track and disable other audio without changing sub
     assert.equal(text[1].mode, 'showing');
 });
 test('subtitle selection and Off preserve metadata track mode and audio', async () => {
-    const { nativeTrackOptions } = await import('@iptvnator/tv/data-access');
     const { audio, text, video } = model();
     const options = nativeTrackOptions(video, () => true);
     assert.deepEqual(
@@ -53,7 +52,6 @@ test('subtitle selection and Off preserve metadata track mode and audio', async 
     assert.equal(audio[0].enabled, true);
 });
 test('no fake tracks; retired owner or replaced track object cannot mutate another stream', async () => {
-    const { nativeTrackOptions } = await import('@iptvnator/tv/data-access');
     assert.deepEqual(
         nativeTrackOptions({} as HTMLVideoElement, () => true),
         { audio: [], subtitles: [] }

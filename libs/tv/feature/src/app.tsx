@@ -114,8 +114,9 @@ export function TvApp({
     } = useArtworkPresentation(tv, feature);
     const controls = usePlayerControls(
         tv.fullscreen,
-        !!overlay.panel || (video.current?.paused ?? true),
-        playerNeedsAttention(tv, vod, homeActions, seriesDetails)
+        !!overlay.panel || !tv.player.current?.canAutoHideControls,
+        playerNeedsAttention(tv, vod, homeActions, seriesDetails),
+        !!tv.player.current?.hasVerifiedPictureMotion
     );
     const openSources = () => {
         homeActions.leave();

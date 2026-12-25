@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'preact/hooks';
 import { PlayerTracks } from './player-tracks';
+import { PlayerLiveFormat } from './player-live-format';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
@@ -275,6 +276,13 @@ export function NativePlayerView({
                                 >
                                     Go to playlist
                                 </button>
+                            ) : null}
+                            {current?.kind === 'live' ? (
+                                <PlayerLiveFormat
+                                    player={tv.player.current}
+                                    itemId={current.id}
+                                    reveal={controls.reveal}
+                                />
                             ) : null}
                             <PlayerTracks
                                 video={element}
