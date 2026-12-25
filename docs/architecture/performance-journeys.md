@@ -2234,6 +2234,25 @@ reads are back, then the movie read (`dbGetContent`, 12,000 rows) for
 about 310 ms. The first page shows 50 cards, so that read is the next
 bottleneck (a paged first read, stage 3c of the roadmap).
 
+Source-first catalog read, 2026-12-24 (4-vCPU Linux cloud VM, Electron
+43.10.1, three alternating rounds of `master 5d66e911` and the branch, one
+warm-up and five measured iterations each, load average 1.4 to 2.5):
+
+| Round | `master` `clickToFirstPageMs` P50 / P90 | Source-first read P50 / P90 |
+| ----- | --------------------------------------- | --------------------------- |
+| 1     | 1529.4 / 1763.6                         | 737.0 / 804.5               |
+| 2     | 1506.4 / 1563.3                         | 525.5 / 580.3               |
+| 3     | 1313.7 / 1382.6                         | 636.6 / 662.4               |
+
+`renderer.ipcCallsToFirstPage` stays 14. The movie read is the same call and
+returns the same 12,000 rows; it no longer walks the 1,440,000 movie rows of
+the other 119 portals to find them
+([database worker](sqlite-db-worker.md#content)). The journey launches the
+app with a runtime-only environment, so
+`IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ` does not reach it: compare two
+builds. The first page still shows 50 cards of those 12,000, so the paged
+first read stays the next step.
+
 ## J4 on a large library (opt-in)
 
 `pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-search-large`
