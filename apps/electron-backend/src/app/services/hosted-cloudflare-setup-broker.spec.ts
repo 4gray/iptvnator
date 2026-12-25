@@ -18,7 +18,7 @@ function fixture(
     saveDiagnostic?: (d: CloudflareSetupDiagnostic) => void,
     recoveredDiagnostic?: CloudflareSetupDiagnostic
 ) {
-    const req = jest.fn(async (args: readonly string[]) => {
+    const req = jest.fn(async (args: readonly string[]): Promise<unknown> => {
         const cmd = args.join(' ');
         if (cmd === 'accounts list')
             return [{ id: account, name: 'Synthetic account' }];
