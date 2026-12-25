@@ -127,8 +127,8 @@ test('@electron @xtream @settings couch mode drives live TV with remote keys', a
         await page.keyboard.press('PageUp');
         await expect(playingChannel(page)).not.toHaveText(before ?? '');
 
-        // With the default offset of -1, number 0 is the first of the list.
-        await page.keyboard.press('Digit0');
+        // With the default offset of 0, number 1 is the first of the list.
+        await page.keyboard.press('Digit1');
         await page.keyboard.press('Enter');
         await expect(playingChannel(page)).toContainText(firstName ?? '');
     } finally {

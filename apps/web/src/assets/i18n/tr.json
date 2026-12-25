@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Kanal numarası kaydırması",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Yazdığınız numara = kanal listesindeki sıra + bu değer. Listenizin ilk öğesi 1. kanal değilse -1 kullanın.",
         "COUCH_RESUME": "Son kanalı sürdür",
-        "COUCH_RESUME_DESCRIPTION": "Koltuk modu: uygulama açılırken son izlenen canlı kanalı yeniden oynatır. Durdurmak için bir tuşa basın.",
+        "COUCH_RESUME_DESCRIPTION": "Koltuk modu: uygulama açılırken son izlenen canlı kanalı yeniden oynatır. Durdurmak için bir tuşa basın. Yalnızca Xtream kaynaklarında çalışır.",
         "STARTUP_WINDOW_MODE_NORMAL": "Son pencere boyutu",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Ekranı kaplamış",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Tam ekran",

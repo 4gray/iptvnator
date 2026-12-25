@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Versatz der Sendernummern",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Eingegebene Nummer = Position in der Senderliste + dieser Wert. Verwenden Sie -1, wenn der erste Eintrag Ihrer Liste nicht Sender 1 ist.",
         "COUCH_RESUME": "Letzten Sender fortsetzen",
-        "COUCH_RESUME_DESCRIPTION": "Couch-Modus: den zuletzt gesehenen Live-Sender beim Start der App wieder abspielen. Eine beliebige Taste bricht ab.",
+        "COUCH_RESUME_DESCRIPTION": "Couch-Modus: den zuletzt gesehenen Live-Sender beim Start der App wieder abspielen. Eine beliebige Taste bricht ab. Nur für Xtream-Quellen.",
         "STARTUP_WINDOW_MODE_NORMAL": "Letzte Fenstergröße",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximiert",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Vollbild",

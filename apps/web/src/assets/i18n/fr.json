@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Décalage des numéros de chaîne",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Numéro tapé = position dans la liste des chaînes + cette valeur. Mettez -1 si la première entrée de votre liste n’est pas la chaîne 1.",
         "COUCH_RESUME": "Reprendre la dernière chaîne",
-        "COUCH_RESUME_DESCRIPTION": "Mode salon : relire la dernière chaîne en direct au démarrage de l’application. Appuyez sur une touche pour l’interrompre.",
+        "COUCH_RESUME_DESCRIPTION": "Mode salon : relire la dernière chaîne en direct au démarrage de l’application. Appuyez sur une touche pour l’interrompre. Sources Xtream uniquement.",
         "STARTUP_WINDOW_MODE_NORMAL": "Dernière taille de fenêtre",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Agrandie",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Plein écran",

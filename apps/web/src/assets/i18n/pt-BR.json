@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Deslocamento dos números de canal",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Número digitado = posição na lista de canais + este valor. Use -1 se o primeiro item da sua lista não for o canal 1.",
         "COUCH_RESUME": "Retomar o último canal",
-        "COUCH_RESUME_DESCRIPTION": "Modo sofá: reproduzir novamente o último canal ao vivo ao iniciar o aplicativo. Pressione qualquer tecla para interromper.",
+        "COUCH_RESUME_DESCRIPTION": "Modo sofá: reproduzir novamente o último canal ao vivo ao iniciar o aplicativo. Pressione qualquer tecla para interromper. Somente para fontes Xtream.",
         "STARTUP_WINDOW_MODE_NORMAL": "Último tamanho da janela",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximizada",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Tela cheia",

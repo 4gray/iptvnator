@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Csatornaszámok eltolása",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Beírt szám = a csatorna helye a listában + ez az érték. Adjon meg -1-et, ha a lista első eleme nem az 1. csatorna.",
         "COUCH_RESUME": "Utolsó csatorna folytatása",
-        "COUCH_RESUME_DESCRIPTION": "Kanapé mód: az utoljára nézett élő csatorna lejátszása az alkalmazás indításakor. Bármely billentyű megszakítja.",
+        "COUCH_RESUME_DESCRIPTION": "Kanapé mód: az utoljára nézett élő csatorna lejátszása az alkalmazás indításakor. Bármely billentyű megszakítja. Csak Xtream-forrásoknál.",
         "STARTUP_WINDOW_MODE_NORMAL": "Legutóbbi ablakméret",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximalizált",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Teljes képernyő",

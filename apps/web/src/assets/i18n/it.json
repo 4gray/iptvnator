@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Scostamento dei numeri di canale",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Numero digitato = posizione nell’elenco dei canali + questo valore. Usa -1 se la prima voce dell’elenco non è il canale 1.",
         "COUCH_RESUME": "Riprendi l’ultimo canale",
-        "COUCH_RESUME_DESCRIPTION": "Modalità divano: riproduce di nuovo l’ultimo canale in diretta all’avvio dell’app. Premi un tasto per interrompere.",
+        "COUCH_RESUME_DESCRIPTION": "Modalità divano: riproduce di nuovo l’ultimo canale in diretta all’avvio dell’app. Premi un tasto per interrompere. Solo per le sorgenti Xtream.",
         "STARTUP_WINDOW_MODE_NORMAL": "Ultima dimensione della finestra",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Ingrandita",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Schermo intero",

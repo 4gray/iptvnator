@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "チャンネル番号のオフセット",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "入力する番号 = チャンネル一覧での位置 + この値。一覧の最初の項目がチャンネル1でない場合は -1 にします。",
         "COUCH_RESUME": "最後のチャンネルを再開",
-        "COUCH_RESUME_DESCRIPTION": "カウチモード: アプリ起動時に最後に見たライブチャンネルをもう一度再生します。いずれかのキーを押すと中止します。",
+        "COUCH_RESUME_DESCRIPTION": "カウチモード: アプリ起動時に最後に見たライブチャンネルをもう一度再生します。いずれかのキーを押すと中止します。Xtreamソースのみ対応です。",
         "STARTUP_WINDOW_MODE_NORMAL": "前回のウィンドウサイズ",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全画面",

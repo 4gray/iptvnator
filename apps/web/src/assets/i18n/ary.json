@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "الفرق فنمر القنوات فوضع الصالون",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "النمرة اللي كتكتب = بلاصة القناة فاللائحة + هاد القيمة. دير -1 إلا كان أول عنصر فاللائحة ماشي القناة 1.",
         "COUCH_RESUME": "كمّل آخر قناة",
-        "COUCH_RESUME_DESCRIPTION": "وضع الصالون: شغّل آخر قناة مباشرة منين كيبدا التطبيق. ورك على شي زر باش توقفها.",
+        "COUCH_RESUME_DESCRIPTION": "وضع الصالون: شغّل آخر قناة مباشرة منين كيبدا التطبيق. ورك على شي زر باش توقفها. غير لمصادر Xtream.",
         "STARTUP_WINDOW_MODE_NORMAL": "آخر حجم ديال النافذة",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "مكبّرة",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "ملء الشاشة",

@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "채널 번호 오프셋",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "입력하는 번호 = 채널 목록에서의 위치 + 이 값. 목록의 첫 항목이 1번 채널이 아니면 -1을 사용하세요.",
         "COUCH_RESUME": "마지막 채널 이어보기",
-        "COUCH_RESUME_DESCRIPTION": "카우치 모드: 앱을 시작하면 마지막으로 본 라이브 채널을 다시 재생합니다. 아무 키나 누르면 중단됩니다.",
+        "COUCH_RESUME_DESCRIPTION": "카우치 모드: 앱을 시작하면 마지막으로 본 라이브 채널을 다시 재생합니다. 아무 키나 누르면 중단됩니다. Xtream 소스에서만 지원됩니다.",
         "STARTUP_WINDOW_MODE_NORMAL": "마지막 창 크기",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "최대화",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "전체 화면",

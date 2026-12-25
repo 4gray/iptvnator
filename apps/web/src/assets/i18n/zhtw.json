@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "頻道號碼偏移",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "輸入的號碼 = 頻道在清單中的位置 + 此值。如果清單的第一個項目不是 1 號頻道，請填 -1。",
         "COUCH_RESUME": "繼續播放上次的頻道",
-        "COUCH_RESUME_DESCRIPTION": "沙發模式：應用程式啟動時再次播放上次觀看的直播頻道。按任意鍵可中止。",
+        "COUCH_RESUME_DESCRIPTION": "沙發模式：應用程式啟動時再次播放上次觀看的直播頻道。按任意鍵可中止。僅適用於 Xtream 來源。",
         "STARTUP_WINDOW_MODE_NORMAL": "上次視窗大小",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全螢幕",

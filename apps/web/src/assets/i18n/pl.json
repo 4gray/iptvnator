@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Przesunięcie numerów kanałów",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Wpisywany numer = pozycja na liście kanałów + ta wartość. Ustaw -1, jeśli pierwsza pozycja listy nie jest kanałem 1.",
         "COUCH_RESUME": "Wznów ostatni kanał",
-        "COUCH_RESUME_DESCRIPTION": "Tryb kanapowy: po uruchomieniu aplikacji ponownie odtwarza ostatni kanał na żywo. Naciśnij dowolny klawisz, aby przerwać.",
+        "COUCH_RESUME_DESCRIPTION": "Tryb kanapowy: po uruchomieniu aplikacji ponownie odtwarza ostatni kanał na żywo. Naciśnij dowolny klawisz, aby przerwać. Tylko dla źródeł Xtream.",
         "STARTUP_WINDOW_MODE_NORMAL": "Ostatni rozmiar okna",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Zmaksymalizowane",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Pełny ekran",

@@ -23,25 +23,25 @@ describe('settings form utils — strip country prefix', () => {
     it('keeps the couch mode off by default and saves its settings', () => {
         const form = createSettingsForm(new FormBuilder(), true);
         expect(form.get('couchMode')?.value).toBe(false);
-        expect(form.get('couchChannelOffset')?.value).toBe(-1);
+        expect(form.get('couchChannelOffset')?.value).toBe(0);
         expect(form.get('couchResumeLastChannel')?.value).toBe(true);
         expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
             expect.objectContaining({
                 couchMode: false,
-                couchChannelOffset: -1,
+                couchChannelOffset: 0,
                 couchResumeLastChannel: true,
             })
         );
 
         form.patchValue({
             couchMode: true,
-            couchChannelOffset: 0,
+            couchChannelOffset: -1,
             couchResumeLastChannel: false,
         });
         expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
             expect.objectContaining({
                 couchMode: true,
-                couchChannelOffset: 0,
+                couchChannelOffset: -1,
                 couchResumeLastChannel: false,
             })
         );
@@ -58,7 +58,7 @@ describe('settings form utils — strip country prefix', () => {
         expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
             expect.objectContaining({
                 couchMode: false,
-                couchChannelOffset: -1,
+                couchChannelOffset: 0,
                 couchResumeLastChannel: true,
             })
         );

@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "频道号偏移",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "输入的号码 = 频道在列表中的位置 + 此值。如果列表的第一项不是 1 频道，请填 -1。",
         "COUCH_RESUME": "继续播放上次的频道",
-        "COUCH_RESUME_DESCRIPTION": "沙发模式：应用启动时再次播放上次观看的直播频道。按任意键可中止。",
+        "COUCH_RESUME_DESCRIPTION": "沙发模式：应用启动时再次播放上次观看的直播频道。按任意键可中止。仅适用于 Xtream 源。",
         "STARTUP_WINDOW_MODE_NORMAL": "上次窗口大小",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全屏",

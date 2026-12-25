@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "Verschuiving van zendernummers",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "Ingetypt nummer = positie in de zenderlijst + deze waarde. Gebruik -1 als het eerste item van uw lijst niet zender 1 is.",
         "COUCH_RESUME": "Laatste zender hervatten",
-        "COUCH_RESUME_DESCRIPTION": "Bankmodus: de laatst bekeken live zender opnieuw afspelen bij het starten van de app. Druk op een toets om te stoppen.",
+        "COUCH_RESUME_DESCRIPTION": "Bankmodus: de laatst bekeken live zender opnieuw afspelen bij het starten van de app. Druk op een toets om te stoppen. Alleen voor Xtream-bronnen.",
         "STARTUP_WINDOW_MODE_NORMAL": "Laatste venstergrootte",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Gemaximaliseerd",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Volledig scherm",

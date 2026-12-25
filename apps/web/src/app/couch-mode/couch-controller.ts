@@ -33,9 +33,13 @@ const EMBEDDED_PLAYER = 'app-embedded-mpv-player';
 const EPG_GUIDE = 'app-epg-guide';
 const MULTIVIEW_STAGE = '[data-multiview-stage]';
 const PLAYER = `${EMBEDDED_PLAYER}, app-web-player-view`;
-/** The views that answer a channel change: the live layouts and the M3U player. */
+/**
+ * The views that answer a channel change: the live layouts, the M3U player and
+ * the live tab of the collections (favorites, recently viewed).
+ */
 const LIVE_VIEW =
-    'app-live-stream-layout, app-stalker-live-stream-layout, app-video-player';
+    'app-live-stream-layout, app-stalker-live-stream-layout, ' +
+    'app-video-player, app-unified-live-tab';
 export const OPEN_OVERLAY =
     '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], ' +
     '.cdk-overlay-pane [role="listbox"], .cdk-overlay-pane mat-bottom-sheet-container';

@@ -681,6 +681,17 @@ describe('CouchController', () => {
             expect(press('PageUp').defaultPrevented).toBe(true);
         });
 
+        it('takes them on the live tab of favorites and recently viewed', () => {
+            element('app-live-stream-layout').remove();
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<app-unified-live-tab></app-unified-live-tab>'
+            );
+
+            expect(press('PageDown').defaultPrevented).toBe(true);
+            expect(digit(1).defaultPrevented).toBe(true);
+        });
+
         it('leaves the channel keys to an open programme guide', () => {
             document.body.insertAdjacentHTML(
                 'beforeend',

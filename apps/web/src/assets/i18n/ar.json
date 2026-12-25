@@ -692,7 +692,7 @@
         "COUCH_CHANNEL_OFFSET": "إزاحة أرقام القنوات في وضع الأريكة",
         "COUCH_CHANNEL_OFFSET_DESCRIPTION": "الرقم الذي تكتبه = موضع القناة في القائمة + هذه القيمة. استخدم -1 إذا لم يكن العنصر الأول في قائمتك هو القناة 1.",
         "COUCH_RESUME": "استئناف آخر قناة",
-        "COUCH_RESUME_DESCRIPTION": "وضع الأريكة: تشغيل آخر قناة مباشرة من جديد عند بدء التطبيق. اضغط أي مفتاح لإيقاف ذلك.",
+        "COUCH_RESUME_DESCRIPTION": "وضع الأريكة: تشغيل آخر قناة مباشرة من جديد عند بدء التطبيق. اضغط أي مفتاح لإيقاف ذلك. لمصادر Xtream فقط.",
         "STARTUP_WINDOW_MODE_NORMAL": "آخر حجم للنافذة",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "مكبّرة",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "ملء الشاشة",

@@ -8,7 +8,7 @@ export const COUCH_MODE_CLASS = 'couch-mode';
  * Typed channel number = position in the live list + this offset, until the
  * setting says otherwise.
  */
-export const DEFAULT_COUCH_CHANNEL_OFFSET = -1;
+export const DEFAULT_COUCH_CHANNEL_OFFSET = 0;
 
 /**
  * Cancelable `document` event raised before the workspace runs a platform Back
