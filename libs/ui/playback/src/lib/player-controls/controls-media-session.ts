@@ -79,8 +79,13 @@ export class ControlsMediaSession {
     /** Call whenever the title or the playback state changes. */
     sync(title: PlayerMediaTitle | null): void {
         const state = this.deps.state();
-        const active = state.status === 'playing' || state.status === 'paused';
         const playing = state.status === 'playing';
+        // Buffering (`loading`) keeps a session its player already owns: the
+        // title and the next-episode key must survive a network stall.
+        const active =
+            playing ||
+            state.status === 'paused' ||
+            (state.status === 'loading' && owner === this.token);
         // Starting to play takes the session over; merely still playing
         // does not take it back from a player that started later.
         if ((playing && !this.wasPlaying) || (active && !owner)) {
@@ -89,7 +94,10 @@ export class ControlsMediaSession {
                 owner = this.token;
             }
         }
-        this.wasPlaying = playing;
+        if (state.status !== 'loading') {
+            // Resuming after a stall is not a new start.
+            this.wasPlaying = playing;
+        }
         if (owner !== this.token) {
             return;
         }
@@ -102,7 +110,7 @@ export class ControlsMediaSession {
             ? this.deps.createMetadata(metadata)
             : null;
         this.deps.session.playbackState =
-            state.status === 'playing' ? 'playing' : 'paused';
+            state.status === 'paused' ? 'paused' : 'playing';
         this.syncActions(state);
         this.syncPosition(state);
     }

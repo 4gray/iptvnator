@@ -179,6 +179,23 @@ describe('ControlsMediaSession', () => {
         expect(handlers.play).toBeNull();
     });
 
+    it('keeps the session through buffering but does not start one', () => {
+        const { session, handlers } = createSession();
+        const player = createPlayer(session, { status: 'loading' });
+        player.mediaSession.sync(TITLE);
+        expect(session.metadata).toBeNull();
+
+        player.set({ status: 'playing' });
+        player.mediaSession.sync(TITLE);
+        player.set({ status: 'loading' });
+        player.mediaSession.sync(TITLE);
+
+        expect(session.metadata).toMatchObject({ title: 'Sample Show' });
+        expect(session.playbackState).toBe('playing');
+        expect(handlers.nexttrack).toBeTypeOf('function');
+        player.mediaSession.release();
+    });
+
     it('belongs to the player that started playing last', () => {
         const { session, handlers } = createSession();
         const first = createPlayer(session);

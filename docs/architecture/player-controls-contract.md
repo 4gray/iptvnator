@@ -1091,9 +1091,12 @@ session as a port and is tested without a browser.
 - **Position.** `setPositionState` receives position, duration and rate on
   every state change; a live stream or an unknown duration clears it.
 - **One owner.** With several players on screen (multiview, the mini-player)
-  the session belongs to the one that started playing last. A player that
-  stops (`idle`, `loading`, `ended`, `error`) or is destroyed releases the
-  session only if it still owns it.
+  the session belongs to the one that started playing last: a player claims
+  it on its transition into `playing` (or when nobody owns it), and the
+  previous owner unbinds all of its handlers first. Buffering (`loading`)
+  keeps a session the player already owns and is not a new start. A player
+  that stops (`idle`, `ended`, `error`) or is destroyed releases the session
+  only if it still owns it.
 - **Limits.** The browser activates a media session only while the page
   itself plays media, so this covers the web engines (HTML5, Video.js,
   ArtPlayer). Embedded MPV decodes outside the page:
