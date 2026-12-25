@@ -415,7 +415,7 @@ describe('hosted server settings', () => {
         fixture.detectChanges();
         expect(start.disabled).toBe(false);
         start.click();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(control).toHaveBeenCalledWith({
             start: true,
             configuration: { ...tunnel, certificatePath: '', keyPath: '' },
@@ -563,6 +563,16 @@ describe('hosted server settings', () => {
         expect(
             root.querySelector('[data-test-id="hosted-test-remote-connection"]')
         ).not.toBeNull();
+        component.connector.set({
+            state: 'running',
+            savedToken: true,
+            secureStorage: true,
+            ready: null,
+        });
+        fixture.detectChanges();
+        expect(pair.disabled).toBe(true);
+        expect(component.connectorState()).toBe('starting');
+        expect(devices).not.toHaveBeenCalled();
         component.connector.set({
             state: 'running',
             savedToken: true,

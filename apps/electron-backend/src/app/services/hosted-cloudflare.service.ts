@@ -32,31 +32,57 @@ const executable = () =>
 let child: ChildProcess | undefined;
 let phase: HostedCloudflareStatus['state'] = 'stopped';
 let metricsPort: number | undefined;
-let edgeReady = false;
+let edgeReady: boolean | null = null;
 
-/** Only recognize the managed child's own loopback metrics announcement. */
+/** The managed child may emit console or JSON records. Never probe other addresses. */
+function announcedMetricsPort(line: string): number | undefined {
+    let message = line.trim();
+    if (message.startsWith('{')) {
+        try {
+            const record = JSON.parse(message) as { message?: unknown };
+            if (typeof record.message !== 'string') return undefined;
+            message = record.message;
+        } catch {
+            return undefined;
+        }
+    }
+    const match =
+        /(?:^|\s)Starting metrics server on 127\.0\.0\.1:(\d{1,5})\/metrics\s*$/.exec(
+            message
+        );
+    const port = match ? Number(match[1]) : 0;
+    return port > 0 && port <= 65535 ? port : undefined;
+}
+
+/** Parse complete records before trimming the unfinished tail. */
 function observeMetrics(processChild: ChildProcess): void {
     let tail = '';
+    let discard = false;
     processChild.stderr?.on('data', (chunk: Buffer | string) => {
         if (child !== processChild || metricsPort !== undefined) return;
-        tail = (tail + chunk.toString()).slice(-4096);
-        const match =
-            /Starting metrics server on 127\.0\.0\.1:(\d{1,5})\/metrics(?:\s|$)/.exec(
-                tail
-            );
-        const port = match ? Number(match[1]) : 0;
-        if (port > 0 && port <= 65535) {
-            metricsPort = port;
+        const lines = chunk.toString().split('\n');
+        const last = lines.pop() ?? '';
+        for (const line of lines) {
+            if (!discard && tail.length + line.length <= 4096) {
+                metricsPort = announcedMetricsPort(tail + line);
+                if (metricsPort !== undefined) return;
+            }
             tail = '';
+            discard = false;
+        }
+        if (discard || tail.length + last.length > 4096) {
+            tail = '';
+            discard = true;
+        } else {
+            tail += last;
         }
     });
 }
-
 export async function refreshHostedCloudflareStatus(): Promise<HostedCloudflareStatus> {
     const current = child;
     const port = metricsPort;
     if (!current || phase !== 'running' || port === undefined) {
-        edgeReady = false;
+        edgeReady = null;
         return getHostedCloudflareStatus();
     }
     let ready = false;
@@ -100,7 +126,7 @@ function getHostedCloudflareStatus(): HostedCloudflareStatus {
                 : phase,
         savedToken: existsSync(credential()),
         secureStorage: statusSecureStorage(),
-        ready: phase === 'running' && edgeReady,
+        ready: phase === 'running' ? edgeReady : false,
     };
 }
 function saveToken(token: string): void {
@@ -179,7 +205,7 @@ export function startHostedCloudflare(
     writeFileSync(config, '{}\n', { mode: 0o600 });
     phase = 'starting';
     metricsPort = undefined;
-    edgeReady = false;
+    edgeReady = null;
     return new Promise((resolve) => {
         let processChild: ChildProcess;
         try {

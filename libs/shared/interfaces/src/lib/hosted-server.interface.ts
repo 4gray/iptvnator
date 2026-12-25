@@ -119,7 +119,9 @@ export interface HostedServerStatus {
     availableAddresses?: string[];
     error?: 'port' | 'startup' | 'tls' | 'connector';
     configuration?: HostedServerMode;
-    savedConfigurations?: Partial<Record<HostedServerMode['mode'], HostedServerMode>>;
+    savedConfigurations?: Partial<
+        Record<HostedServerMode['mode'], HostedServerMode>
+    >;
     mode?: HostedServerMode['mode'];
     endpoint?: string;
     publicRoute?: 'unchecked' | 'access-protected' | 'unverified';
@@ -137,14 +139,17 @@ export type HostedServerWorkerMessage =
 /** The connector process state; running does not verify external tunnel connectivity. */
 export const HOSTED_CLOUDFLARE_CONTROL = 'hosted-cloudflare:control';
 export type HostedCloudflareCommand =
-    | 'status'
-    | 'stop'
-    | 'forget'
-    | { start: true; token?: string };
+    'status' | 'stop' | 'forget' | { start: true; token?: string };
 export interface HostedCloudflareStatus {
-    state: 'unavailable' | 'stopped' | 'starting' | 'running' | 'stopping' | 'error';
+    state:
+        | 'unavailable'
+        | 'stopped'
+        | 'starting'
+        | 'running'
+        | 'stopping'
+        | 'error';
     savedToken: boolean;
     secureStorage: boolean;
-    /** True only when the managed connector's loopback /ready endpoint succeeds. */
-    ready?: boolean;
+    /** True only after an owned loopback /ready success; null until observed. */
+    ready?: boolean | null;
 }
