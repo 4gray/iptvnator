@@ -199,6 +199,110 @@ describe('M3U channel search index', () => {
         ).toEqual([]);
     });
 
+    it('treats an exact empty group differently from whitespace and literal labels, including legacy indices', async () => {
+        const fixture = playlist('group-identity', 'Group identity', [
+            'Aurora empty',
+            'Aurora whitespace',
+            'Aurora label',
+            'Aurora padded',
+            'Aurora exact',
+            'Aurora star',
+        ]);
+        ['', '  ', 'Ungrouped', ' News ', 'News', '*'].forEach((group, i) => {
+            fixture.playlist.items[i].group.title = group;
+        });
+        await upsertAppPlaylist(db, fixture);
+        const run = (
+            defaultEnabled: boolean,
+            enabled: boolean,
+            categoryId = ''
+        ) =>
+            globalSearch(db, 'aurora', ['live'], false, ['m3u'], {
+                categorySelections: [
+                    {
+                        version: 1,
+                        address: {
+                            instanceId: 'instance',
+                            sourceId: 'group-identity',
+                            sourceIncarnation: 'inc',
+                            provider: 'm3u',
+                            section: 'live',
+                            scope: 'shared',
+                        },
+                        baseline: {
+                            revision: 1,
+                            defaultEnabled,
+                            choices: [{ categoryId, enabled }],
+                        },
+                        overrides: null,
+                        etag: '"revision1"',
+                    },
+                ],
+            });
+        const verify = async () => {
+            expect((await run(false, true)).map((row) => row.title)).toEqual([
+                'Aurora empty',
+            ]);
+            expect(
+                (await run(false, true, '  ')).map((row) => row.title)
+            ).toEqual(['Aurora whitespace']);
+            expect(
+                (await run(false, true, ' News ')).map((row) => row.title)
+            ).toEqual(['Aurora padded']);
+            expect(
+                (await run(false, true, 'News')).map((row) => row.title)
+            ).toEqual(['Aurora exact']);
+            expect(
+                (await run(true, false)).map((row) => row.title).sort()
+            ).toEqual([
+                'Aurora exact',
+                'Aurora label',
+                'Aurora padded',
+                'Aurora star',
+                'Aurora whitespace',
+            ]);
+        };
+        await fromDocuments(verify);
+        build(2);
+        expect(
+            sqlite
+                .prepare(
+                    "SELECT json_extract(hidden_groups,'$.exactGroupIdentity') AS exact FROM m3u_search_index"
+                )
+                .get()
+        ).toEqual({ exact: 1 });
+        await verify();
+        // Simulate a previous version's derived index including trimmed groups.
+        sqlite.exec("UPDATE m3u_search_index SET hidden_groups='[]'");
+        sqlite.exec(
+            "UPDATE m3u_search_fts SET channel=json_remove(channel,'$.categoryGroupId')"
+        );
+        await verify(); // old ready rows must not be trusted for exact selection
+        const legacy = await globalSearch(db, 'aurora', ['live'], false, [
+            'm3u',
+        ]);
+        expect(
+            legacy.filter(
+                (row) => row.source_type === 'm3u' && row.group_title === ''
+            ).length
+        ).toBe(2);
+        build(2);
+        expect(
+            sqlite
+                .prepare(
+                    "SELECT json_extract(hidden_groups,'$.exactGroupIdentity') AS exact FROM m3u_search_index"
+                )
+                .get()
+        ).toEqual({ exact: 1 });
+        await verify();
+        const raw = await run(true, false);
+        expect(
+            raw
+                .filter((row) => row.source_type === 'm3u')
+                .map((row) => row.group_title)
+        ).toContain(' News ');
+    });
+
     const state = () =>
         sqlite
             .prepare(

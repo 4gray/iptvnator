@@ -64,7 +64,7 @@ export function compileSearchCategoryPolicy(policy?: CategorySearchPolicy) {
         sourceId: string,
         provider: string,
         section: string,
-        category: string,
+        category: string | undefined,
         hidden: boolean
     ) => {
         const id = key(sourceId, provider, section);
