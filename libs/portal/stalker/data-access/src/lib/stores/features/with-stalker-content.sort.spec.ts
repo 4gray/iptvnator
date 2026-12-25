@@ -169,6 +169,27 @@ describe('withStalkerContent catalog order', () => {
         expect(lastParams()).toMatchObject({ p: 1 });
     });
 
+    it('reads an unchanged first page again on request', async () => {
+        openCategory('vod');
+        await waitFor(() => names().length === 1);
+        const asked = sendIpcEvent.mock.calls.length;
+        // The source gained a title while the list stayed on screen.
+        sendIpcEvent.mockImplementation(() =>
+            Promise.resolve({
+                js: {
+                    data: [{ id: 'new', name: 'New title', category_id: '5' }],
+                    total_items: 1,
+                },
+            })
+        );
+
+        store.reloadContent();
+
+        await waitFor(() => names()[0] === 'New title');
+        expect(sendIpcEvent.mock.calls.length).toBe(asked + 1);
+        expect(lastParams()).toMatchObject({ p: 1 });
+    });
+
     it('keeps the movie genre and category with the chosen order', async () => {
         patchState(store, { contentSortMode: 'name-asc' });
         openCategory('vod');
