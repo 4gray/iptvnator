@@ -46,6 +46,7 @@ import {
 } from './hosted-mode-config';
 import {
     registerHostedCloudflareEvents,
+    refreshHostedCloudflareStatus,
     stopHostedCloudflare,
     startHostedCloudflare,
     shutdownHostedCloudflare,
@@ -322,11 +323,21 @@ export function registerHostedServerEvents(
 ): void {
     registerHostedCloudflareEvents(
         getWindow,
-        () =>
-            !state.mode &&
-            state.state === 'running' &&
-            !!state.httpsOrigin &&
-            !state.httpsError,
+        () => {
+            if (
+                state.state !== 'running' ||
+                !state.httpsOrigin ||
+                state.httpsError
+            )
+                return false;
+            if (!state.mode) return true; // legacy HTTPS ingress
+            const config = store.get(HOSTED_SERVER_MODE);
+            return (
+                state.mode === 'cloudflare' &&
+                config?.mode === 'cloudflare' &&
+                config.managed
+            );
+        },
         enqueue
     );
     const checkSender = (event: IpcMainInvokeEvent) => {
@@ -336,7 +347,10 @@ export function registerHostedServerEvents(
         )
             throw new Error('Invalid hosted server request');
     };
-    registerHostedDeviceEvents(checkSender, status, enqueue);
+    registerHostedDeviceEvents(checkSender, status, enqueue, async () => {
+        const connector = await refreshHostedCloudflareStatus();
+        return connector.state === 'running' && connector.ready === true;
+    });
     handleBridgeInvoke(
         ipcMain,
         'hostedServerControl',

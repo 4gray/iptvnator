@@ -1363,11 +1363,6 @@
             "Function 'createSettingsFromFormValue'": [42]
         }
     },
-    "libs/workspace/settings/feature/src/lib/settings-hosted-server.component.ts": {
-        "complexity": {
-            "Method 'showMode'": [42]
-        }
-    },
     "libs/workspace/settings/feature/src/lib/settings-server-section.component.ts": {
         "complexity": {
             "Async method 'connect'": [40]
