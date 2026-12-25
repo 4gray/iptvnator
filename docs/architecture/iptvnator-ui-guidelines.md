@@ -554,6 +554,12 @@ same outline (UI-45):
   Favorites and Recently viewed, the item's title on a detail page. Promote
   the visible title; the tag never sets the size, so give the title its own
   type, weight and margin.
+- A visible `<h1>` has one of two sizes. A page with a panel header (catalogs,
+  live lists, Favorites, Recently viewed, Downloads) uses
+  `standard-panel-title` (`--app-text-lg`). A page that owns its whole area
+  (Sources, Settings, Search, Discover, Recently added) uses
+  `--app-text-2xl`, weight 600, line height 1.2, letter spacing `-0.02em`.
+  Display sizes are for empty and standby screens, not for page titles.
 - A `.visually-hidden` `<h1>` is for a screen with no visible title only: the
   dashboard, a live page whose title is folded into the category dropdown or
   whose panel is hidden, the open programme guide, a list still loading.

@@ -68,9 +68,9 @@
 .settings-group__header {
     h1 {
         margin: 0;
-        font-size: 26px;
+        font-size: var(--app-text-2xl);
         font-weight: 600;
-        letter-spacing: -0.3px;
+        letter-spacing: -0.02em;
         line-height: 1.2;
         color: var(--app-heading-color);
     }
