@@ -59,6 +59,23 @@ function columnsForLayout(layout: VirtualLayout, widePosterColumns: 6 | 7) {
               ? 5
               : widePosterColumns;
 }
+function initialVirtualWindow<T extends { id: string }>(
+    items: T[],
+    layout: VirtualLayout,
+    wide: 6 | 7,
+    restore: string
+) {
+    const columns = columnsForLayout(layout, wide);
+    return {
+        row: windowRow(
+            items.findIndex((x) => x.id === restore),
+            columns
+        ),
+        columns,
+        step: layout === 'channels' ? 105 : layout === 'episodes' ? 200 : 430,
+    };
+}
+
 interface VirtualCollectionProps<T> {
     items: T[];
     layout?: VirtualLayout;
@@ -88,15 +105,9 @@ export function VirtualCollection<T extends { id: string }>({
 }: VirtualCollectionProps<T>) {
     const outer = useRef<HTMLDivElement>(null);
     const grid = useRef<HTMLDivElement>(null);
-    const initialColumns = columnsForLayout(layout, widePosterColumns);
-    const [windowed, setWindow] = useState(() => ({
-        row: windowRow(
-            items.findIndex((x) => x.id === restoreKey),
-            initialColumns
-        ),
-        columns: initialColumns,
-        step: layout === 'channels' ? 105 : layout === 'episodes' ? 200 : 430,
-    }));
+    const [windowed, setWindow] = useState(() =>
+        initialVirtualWindow(items, layout, widePosterColumns, restoreKey)
+    );
     const pending = useRef<{ index: number; origin: HTMLElement }>();
     const focusAfterRender = useRef<number>();
     const reflowScroll = useRef<{ root: HTMLElement; top: number }>();
