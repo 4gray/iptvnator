@@ -212,10 +212,13 @@ test('cold saved artwork uses bounded exact metadata, then warm cache on later r
             .length,
         2
     );
-    console.info('42 saved entries, 120ms exact-metadata delay', {
-        first,
-        cold,
-        warm: performance.now() - retry,
-        requests: urls.length,
-    });
+    t.diagnostic(
+        '42 saved entries, 120ms exact-metadata delay: ' +
+            JSON.stringify({
+                first,
+                cold,
+                warm: performance.now() - retry,
+                requests: urls.length,
+            })
+    );
 });

@@ -1,6 +1,7 @@
 import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
 import { LibraryError, libraryErrorForStatus } from './library-error';
+import { readLibrarySources } from './library-read-sources';
 export { LibraryError } from './library-error';
 import type {
     HistoryScope,
@@ -8,10 +9,7 @@ import type {
 } from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
-import type {
-    Playlist,
-    ServerInstanceInfo,
-} from '@iptvnator/shared/interfaces';
+import type { Playlist, ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PERSONAL_SCOPE,
     parsePersonalScope,
@@ -32,11 +30,7 @@ import { needsNativePairing } from './native-pairing';
 import { hasLunaBus } from './luna';
 import { validatedProfileList } from './validated-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
-import {
-    librarySource,
-    sameLibrarySource,
-    sourceDocument,
-} from './library-sources';
+import { librarySource, sameLibrarySource, sourceDocument } from './library-sources';
 
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
@@ -373,41 +367,12 @@ export class ServerLibrary {
             '/playlists?view=meta',
             signal
         );
-        if (!Array.isArray(documents))
-            throw new LibraryError(
-                'Invalid server library response. Saved sources are unchanged.'
-            );
-        const ids = new Set<string>();
-        const sources: Source[] = [];
-        for (let document of documents as Playlist[]) {
-            if (
-                !document ||
-                typeof document._id !== 'string' ||
-                ids.has(document._id)
-            )
-                throw new LibraryError(
-                    'Invalid source identities in the server library.'
-                );
-            ids.add(document._id);
-            // File/pasted M3Us need their stored payload; URL M3Us use the provider parser.
-            if (!document.serverUrl && !document.macAddress && !document.url)
-                document = await this.request(
-                    `/playlists/${encodeURIComponent(document._id)}`,
-                    signal
-                );
-            try {
-                const source = librarySource(document, instanceId);
-                sources.push(
-                    remoteBrowsing && source.provider === 'xtream'
-                        ? { ...source, searchBrowsing: 'server' }
-                        : source
-                );
-            } catch {
-                throw new LibraryError(
-                    'A server source is incomplete or unsupported. Saved sources are unchanged.'
-                );
-            }
-        }
+        const sources = await readLibrarySources(
+            documents,
+            instanceId,
+            remoteBrowsing,
+            (id) => this.request(`/playlists/${encodeURIComponent(id)}`, signal)
+        );
         return {
             settings: {
                 url: this.url,

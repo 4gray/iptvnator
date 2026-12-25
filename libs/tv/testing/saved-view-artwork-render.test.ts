@@ -21,28 +21,7 @@ for (const screen of ['History', 'Favorites'] as const) {
             const { dom, previous, rowRoot } = mountSavedViewDom();
             const cache = createCatalogueArtworkCache(),
                 owner = new AbortController();
-            const rows: Media[] = Array.from({ length: 42 }, (_, i) => ({
-                id: identity(source, 'movie', String(i + 1)),
-                sourceId: source.id,
-                providerId: String(i + 1),
-                kind: 'movie',
-                title: 'Fixture ' + (i + 1),
-                raw: {},
-            }));
-            const progress = rows.map((item) => ({
-                item,
-                seconds: 10,
-                duration: 60,
-                updated: Date.now(),
-            }));
-            const data = {
-                library,
-                sources: [source],
-                history: [],
-                positions: {},
-                favoriteScope: 'all',
-                activeId: source.id,
-            };
+            const { rows, progress, data } = savedViewFixture();
             const fetch = globalThis.fetch;
             let delay = true;
             let entered = false;
@@ -201,4 +180,30 @@ function mountSavedViewDom() {
     });
     const rowRoot = document.getElementById('root')!;
     return { dom, previous, rowRoot };
+}
+
+function savedViewFixture() {
+    const rows: Media[] = Array.from({ length: 42 }, (_, i) => ({
+        id: identity(source, 'movie', String(i + 1)),
+        sourceId: source.id,
+        providerId: String(i + 1),
+        kind: 'movie',
+        title: 'Fixture ' + (i + 1),
+        raw: {},
+    }));
+    const progress = rows.map((item) => ({
+        item,
+        seconds: 10,
+        duration: 60,
+        updated: Date.now(),
+    }));
+    const data = {
+        library,
+        sources: [source],
+        history: [],
+        positions: {},
+        favoriteScope: 'all',
+        activeId: source.id,
+    };
+    return { rows, progress, data };
 }
