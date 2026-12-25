@@ -656,8 +656,11 @@ frontend and backend builds and before electron-builder reads it
 **In the app.** `Settings.updateChannel` (`stable` / `nightly`, default
 `stable`) is a normal renderer setting mirrored into the main-process config
 by `SETTINGS_UPDATE` (`APP_UPDATE_CHANNEL`), because the startup check runs
-before the renderer exists. `AppUpdateService` re-points electron-updater on
-every check (`app-update-feed.ts`): the GitHub feed URL of the channel's
+before the renderer exists. `AppUpdateService` creates and configures the
+updater with its first check, download or install, so electron-updater is not
+evaluated while the window loads
+([startup work](performance-journeys.md#startup-work-before-the-first-card)).
+It re-points electron-updater on every check (`app-update-feed.ts`): the GitHub feed URL of the channel's
 repository, `allowPrerelease` only for nightly, the channel name (`nightly`,
 or the explicit `latest` for stable — the setter refuses `null` once set),
 and `allowDowngrade = false` reset afterwards, since assigning a channel

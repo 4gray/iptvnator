@@ -2,7 +2,9 @@
  * Wiring order of the deferred main-process bootstrap. Every collaborator is
  * replaced: the module under test only decides what runs, and in which order.
  */
+import type { AppUpdateServiceOptions } from '../services/app-update.service';
 import { DB_WORKER_PREWARM_DISABLE_ENV } from './database-worker-prewarm';
+import { LAZY_MAIN_MODULES_DISABLE_ENV } from './lazy-main-modules';
 
 const mockOrder: string[] = [];
 const mockStep = (name: string) =>
@@ -14,8 +16,17 @@ const mockEvents = (method: string, name: string) => ({
     default: { [method]: mockStep(name) },
 });
 
+const mockAutoUpdater = { name: 'auto-updater' };
+
+jest.mock('axios', () => {
+    mockOrder.push('axios-evaluated');
+    return { __esModule: true, default: {} };
+});
 jest.mock('electron', () => ({ app: {} }));
-jest.mock('electron-updater', () => ({ autoUpdater: {} }));
+jest.mock('electron-updater', () => {
+    mockOrder.push('electron-updater-evaluated');
+    return { autoUpdater: mockAutoUpdater };
+});
 jest.mock('../app', () => ({
     __esModule: true,
     default: { mainWindow: null, onMainWindowCreated: jest.fn() },
@@ -118,8 +129,10 @@ jest.mock('./login-shell-path', () => ({
     scheduleDeferredFixPath: jest.fn(),
 }));
 
-async function bootstrap(): Promise<void> {
+/** Runs the bootstrap on a fresh module registry; returns what the update service got. */
+async function bootstrap(): Promise<AppUpdateServiceOptions> {
     const { bootstrapDeferredEvents } = await import('./deferred-events');
+    const { AppUpdateService } = await import('../services/app-update.service');
     bootstrapDeferredEvents({
         appVersion: '0.0.0-test',
         windowCloseGuard: {
@@ -127,6 +140,7 @@ async function bootstrap(): Promise<void> {
             revokeAllowedClose: jest.fn(),
         } as never,
     });
+    return jest.mocked(AppUpdateService).mock.calls[0][0];
 }
 
 describe('deferred main-process bootstrap wiring', () => {
@@ -135,6 +149,8 @@ describe('deferred main-process bootstrap wiring', () => {
     beforeEach(() => {
         mockOrder.length = 0;
         delete process.env[DB_WORKER_PREWARM_DISABLE_ENV];
+        delete process.env[LAZY_MAIN_MODULES_DISABLE_ENV];
+        jest.resetModules();
     });
 
     afterAll(() => {
@@ -163,6 +179,33 @@ describe('deferred main-process bootstrap wiring', () => {
             mockOrder.filter((step) => step === 'database-worker-prewarm')
         ).toHaveLength(1);
         expect(mockOrder.at(-1)).toBe('database-worker-prewarm');
+    });
+
+    it('registers every handler without evaluating axios or electron-updater', async () => {
+        await bootstrap();
+
+        expect(mockOrder).toContain('xtream');
+        expect(mockOrder).not.toContain('axios-evaluated');
+        expect(mockOrder).not.toContain('electron-updater-evaluated');
+    });
+
+    it('hands the update service a loader that evaluates electron-updater when called', async () => {
+        const { updater } = await bootstrap();
+
+        expect(typeof updater).toBe('function');
+        expect((updater as () => unknown)()).toBe(mockAutoUpdater);
+        expect(mockOrder.at(-1)).toBe('electron-updater-evaluated');
+    });
+
+    it('evaluates both modules with the bootstrap when their kill switch is set', async () => {
+        process.env[LAZY_MAIN_MODULES_DISABLE_ENV] = '1';
+
+        await bootstrap();
+
+        expect(mockOrder.slice(0, 2)).toEqual([
+            'axios-evaluated',
+            'electron-updater-evaluated',
+        ]);
     });
 
     it('leaves the worker to the first request when the kill switch is set', async () => {

@@ -271,6 +271,12 @@
             "kind": "env",
             "added": "0.27.0",
             "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_LAZY_MAIN_MODULES",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
         }
     ]
 }
