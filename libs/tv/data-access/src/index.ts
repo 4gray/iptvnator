@@ -140,3 +140,5 @@ export * from './tv-history-writer';
 export { ServerCatalogueLibrary } from './server-catalogue-library';
 export { catalogueArtwork } from './catalogue-artwork';
 export { checkpointFingerprint } from './playback-journal';
+
+export { libraryFetch } from './native-library-fetch';
