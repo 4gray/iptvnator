@@ -1798,6 +1798,9 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "Synced selections require original provider category IDs. This local cache cannot verify them yet.",
+            "IMPORT_REVIEW_COUNTS": "Review: {{verified}} existing categories verified ({{enabled}} enabled), {{unavailable}} previous categories unavailable or changed, {{unverifiedCurrent}} current categories unverified.",
+            "IMPORT_REVIEW_DETAIL": "Only verified enabled standalone categories will be imported. In those sections, unverified and new categories stay hidden until selected. {{linkedSections}} other linked sections use their existing verified cached choices. Existing server selections and profile overrides are kept.",
+            "IMPORT_CONFIRM_VERIFIED": "Import verified choices",
             "IMPORT_EXISTING": "Use my existing category selections",
             "IMPORT_RESULT": "Synced {{imported}} category sections. {{skipped}} sections have no local categories yet. Existing server selections were preserved.",
             "IMPORT_FAILED": "Could not finish importing categories. {{imported}} sections synced. Previously saved selections are preserved; reopen and review before retrying.",

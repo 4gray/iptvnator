@@ -1,5 +1,8 @@
 import type { XCategoryFromDb } from '@iptvnator/services';
-import { projectStandaloneCategorySelection } from './import-existing-category-defaults';
+import {
+    previewStandaloneCategorySelection,
+    projectStandaloneCategorySelection,
+} from './import-existing-category-defaults';
 
 const row = (
     id: number,
@@ -57,5 +60,60 @@ describe('standalone category visibility witness', () => {
                 row(7, '7', 'French'),
             ])
         ).toThrow('cannot be verified');
+    });
+});
+
+describe('verified-only review after provider inventory drift', () => {
+    it('retains exact old selections and excludes renamed, removed and new identities from a proposed import', () => {
+        const result = previewStandaloneCategorySelection(
+            [
+                {
+                    xtreamId: 7,
+                    rawCategoryId: null,
+                    name: 'French',
+                    hidden: false,
+                },
+                {
+                    xtreamId: 8,
+                    rawCategoryId: null,
+                    name: 'Old name',
+                    hidden: false,
+                },
+                {
+                    xtreamId: 9,
+                    rawCategoryId: null,
+                    name: 'Gone',
+                    hidden: true,
+                },
+            ],
+            [
+                row(7, '007', 'French'),
+                row(8, '8', 'Changed'),
+                row(10, '10', 'New'),
+            ]
+        );
+        expect(result.review).toEqual({
+            verified: 1,
+            enabled: 1,
+            unavailable: 2,
+            unverifiedCurrent: 2,
+            linkedSections: 0,
+        });
+        expect(result.rows.map((r) => [r.rawCategoryId, r.hidden])).toEqual([
+            ['007', false],
+            ['8', true],
+            ['10', true],
+        ]);
+    });
+    it('refuses ambiguous or wholly unverified inventory', () => {
+        expect(() =>
+            previewStandaloneCategorySelection(old, [
+                row(7, '007', 'French'),
+                row(7, '7', 'French'),
+            ])
+        ).toThrow('ambiguous');
+        expect(() =>
+            previewStandaloneCategorySelection(old, [row(7, '007', 'Changed')])
+        ).toThrow('No verified');
     });
 });

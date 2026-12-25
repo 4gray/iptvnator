@@ -1798,6 +1798,9 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "La sélection synchronisée nécessite les identifiants originaux du fournisseur. Ce cache local ne peut pas encore les vérifier.",
+            "IMPORT_REVIEW_COUNTS": "Vérification : {{verified}} catégories existantes vérifiées ({{enabled}} activées), {{unavailable}} anciennes catégories indisponibles ou modifiées, {{unverifiedCurrent}} catégories actuelles non vérifiées.",
+            "IMPORT_REVIEW_DETAIL": "Seules les catégories locales activées et vérifiées seront importées. Dans ces sections, les catégories non vérifiées et nouvelles resteront masquées jusqu’à votre sélection. {{linkedSections}} autres sections liées conservent leurs choix vérifiés du cache. Les choix existants du serveur et les préférences des profils sont conservés.",
+            "IMPORT_CONFIRM_VERIFIED": "Importer les choix vérifiés",
             "IMPORT_EXISTING": "Utiliser mes sélections de catégories existantes",
             "IMPORT_RESULT": "{{imported}} sections synchronisées. {{skipped}} sections sans catégories locales. Les sélections existantes du serveur ont été conservées.",
             "IMPORT_FAILED": "Importation incomplète. {{imported}} sections synchronisées. Les sélections enregistrées sont conservées; rouvrir et vérifier avant de réessayer.",

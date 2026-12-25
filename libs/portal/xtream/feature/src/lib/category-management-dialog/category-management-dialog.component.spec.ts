@@ -287,6 +287,28 @@ describe('CategoryManagementDialogComponent', () => {
             name: 'French',
             hidden: false,
         };
+        const enabled = {
+            ...row,
+            id: 8,
+            xtream_id: 8,
+            rawCategoryId: '008',
+            name: 'English',
+        };
+        const renamed = {
+            ...row,
+            id: 9,
+            xtream_id: 9,
+            rawCategoryId: '009',
+            name: 'Changed',
+        };
+        const fresh = {
+            ...row,
+            id: 10,
+            xtream_id: 10,
+            rawCategoryId: '010',
+            name: 'New',
+        };
+        let inventory = [row, enabled, renamed, fresh];
         const existing = await openLinked([row], true);
         playlists.getAllPlaylists.mockReturnValue(
             of([
@@ -303,7 +325,8 @@ describe('CategoryManagementDialogComponent', () => {
             baseline: { revision: 0, defaultEnabled: true, choices: [] },
         }));
         dataSource.getAllCategories.mockImplementation(
-            async (_id, type, force) => (type === 'live' && force ? [row] : [])
+            async (_id, type, force) =>
+                type === 'live' && force ? inventory : []
         );
         const readLegacy = jest.fn(async (_id, type) =>
             type === 'live'
@@ -313,6 +336,24 @@ describe('CategoryManagementDialogComponent', () => {
                           name: 'French',
                           rawCategoryId: null,
                           hidden: true,
+                      },
+                      {
+                          xtreamId: 8,
+                          name: 'English',
+                          rawCategoryId: null,
+                          hidden: false,
+                      },
+                      {
+                          xtreamId: 9,
+                          name: 'Before',
+                          rawCategoryId: null,
+                          hidden: false,
+                      },
+                      {
+                          xtreamId: 11,
+                          name: 'Removed',
+                          rawCategoryId: null,
+                          hidden: false,
                       },
                   ]
                 : null
@@ -334,11 +375,45 @@ describe('CategoryManagementDialogComponent', () => {
                 'live',
                 true
             );
+            expect(linkedSelection.save).not.toHaveBeenCalled();
+            expect(component.importReview()).toEqual({
+                verified: 2,
+                enabled: 1,
+                unavailable: 2,
+                unverifiedCurrent: 2,
+                linkedSections: 0,
+            });
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-test-id="category-import-review"]'
+                )
+            ).not.toBeNull();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-test-id="import-existing-category-defaults"]'
+                ).textContent
+            ).toContain('IMPORT_CONFIRM_VERIFIED');
+            // A changed freshly fetched inventory requires a fresh preview, not a write.
+            inventory = [
+                ...inventory,
+                { ...fresh, id: 12, xtream_id: 12, rawCategoryId: '012' },
+            ];
+            await component.importExistingDefaults();
+            expect(linkedSelection.save).not.toHaveBeenCalled();
+            expect(component.importReview()?.unverifiedCurrent).toBe(3);
+            fixture.detectChanges();
+            fixture.nativeElement
+                .querySelector(
+                    '[data-test-id="import-existing-category-defaults"]'
+                )
+                .click();
+            await fixture.whenStable();
             expect(linkedSelection.save).toHaveBeenCalledTimes(1);
             expect(linkedSelection.save.mock.calls[0][1]).toEqual({
                 sourceIncarnation: 'inc',
-                defaultEnabled: true,
-                changes: [{ categoryId: '007', enabled: false }],
+                defaultEnabled: false,
+                changes: [{ categoryId: '008', enabled: true }],
             });
         } finally {
             if (previous) Object.defineProperty(window, 'electron', previous);

@@ -36,7 +36,8 @@ import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-s
 import { firstValueFrom } from 'rxjs';
 import {
     planExistingCategoryDefaults,
-    projectStandaloneCategorySelection,
+    previewStandaloneCategorySelection,
+    type ExistingCategoryReview,
 } from './import-existing-category-defaults';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
@@ -68,6 +69,7 @@ interface CategoryWithSelection extends CategoryEditorRow {
             [isSaving]="isSaving()"
             [editChannelsOf]="data.contentType === 'live' ? data.playlistId : null"
             [importExistingDefaults]="canImportDefaults()"
+            [importReview]="importReview()"
             (importRequested)="importExistingDefaults()"
             (saveRequested)="save()"
             (cancelled)="cancel()"
@@ -94,6 +96,8 @@ export class CategoryManagementDialogComponent implements OnInit {
                     row.lockedDraft === this.initialLocks.has(row.providerId)
             )
     );
+    readonly importReview = signal<ExistingCategoryReview | null>(null);
+    private importReviewFingerprint: string | null = null;
     private selectionLoadFailed = false;
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -287,7 +291,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                         p.serverUrl && !p.macAddress && client.supports(p._id)
                 )
                 .map((p) => p._id);
-            const { plans, skipped } = await planExistingCategoryDefaults(
+            const result = await planExistingCategoryDefaults(
                 client,
                 ids,
                 (id, type, snapshot) =>
@@ -309,13 +313,23 @@ export class CategoryManagementDialogComponent implements OnInit {
                                 true
                             );
                         requireCurrent();
-                        return projectStandaloneCategorySelection(
+                        return previewStandaloneCategorySelection(
                             legacy,
                             inventory
                         );
                     }),
                 requireCurrent
             );
+            const { plans, skipped, review } = result;
+            const fingerprint = JSON.stringify(result);
+            if (review && fingerprint !== this.importReviewFingerprint) {
+                // First click is only a read-only preview. Changed evidence needs another review.
+                this.importReview.set(review);
+                this.importReviewFingerprint = fingerprint;
+                return;
+            }
+            if (this.importReviewFingerprint && !review)
+                throw new Error('Category import review changed');
             for (const { snapshot, patch } of plans) {
                 requireCurrent();
                 await client.save(snapshot, patch);
@@ -339,7 +353,8 @@ export class CategoryManagementDialogComponent implements OnInit {
     }
 
     async save(): Promise<void> {
-        if (this.selectionLoadFailed || this.isLoading()) return;
+        if (this.selectionLoadFailed || this.isLoading() || this.importReview())
+            return;
         this.isSaving.set(true);
         try {
             const categories = this.categories();
