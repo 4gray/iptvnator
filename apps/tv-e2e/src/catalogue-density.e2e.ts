@@ -47,6 +47,11 @@ async function catalog(
     await page.locator('.poster-card').first().focus();
     // Move focus outside the cards before measuring the unscaled layout.
     await page.getByRole('combobox', { name: 'Category' }).focus();
+    // Wait for the first card's 150ms focus-out transform before measuring.
+    await expect(page.locator('.poster-card').first()).toHaveCSS(
+        'transform',
+        'none'
+    );
 }
 
 async function geometry(page: Page) {

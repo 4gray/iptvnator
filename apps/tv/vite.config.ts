@@ -55,6 +55,36 @@ export default defineConfig({
             },
         },
         {
+            name: 'tv-local-hls-engine',
+            apply: 'build',
+            closeBundle() {
+                const output = resolve(workspace, 'dist/apps/tv/engines');
+                mkdirSync(output, { recursive: true });
+                // HLS.js 1.7.5 light UMD explicitly targets Chrome 47+
+                // ES2016; do not use its ESM or larger ES2017 full variant.
+                const source = readFileSync(
+                    require.resolve('hls.js/dist/hls.light.min.js'),
+                    'utf8'
+                );
+                const globalLookup =
+                    '"undefined"!=typeof globalThis?globalThis:r||self';
+                if (!source.includes(globalLookup))
+                    throw new Error('Unexpected pinned HLS engine wrapper');
+                const engine = source.replace(globalLookup, 'r||self');
+                writeFileSync(
+                    resolve(output, 'hls.js'),
+                    engine.replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '')
+                );
+                copyFileSync(
+                    resolve(
+                        require.resolve('hls.js/package.json'),
+                        '../LICENSE'
+                    ),
+                    resolve(output, 'HLS-LICENSE.txt')
+                );
+            },
+        },
+        {
             name: 'tv-legacy-unicode-regex',
             apply: 'build',
             enforce: 'pre',

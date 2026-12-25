@@ -115,6 +115,7 @@ export class NativePlayer {
     }
 
     private playIntent = 0;
+    private wantsPlayback = false;
     private handlers: Record<string, () => void>;
     constructor(
         readonly video: HTMLVideoElement,
@@ -188,23 +189,14 @@ export class NativePlayer {
             },
             error: () => {
                 // Native teardown can emit a late error while local MSE attaches.
-                if (this.sourceSession.pendingTsAttach) return;
-                if (!this.item) return;
+                if (this.sourceSession.pendingMediaAttach) return;
+                if (
+                    !this.item ||
+                    (this.sourceSession.activeHls && !this.wantsPlayback)
+                )
+                    return;
                 const media = this.video.error;
-                if (
-                    (media?.code === 2 ||
-                        media?.code === 3 ||
-                        media?.code === 4) &&
-                    this.retryTsPipeline()
-                )
-                    return;
-                if (
-                    ((!media && !this.confirmed) ||
-                        media?.code === 3 ||
-                        media?.code === 4) &&
-                    this.retryLiveFormat()
-                )
-                    return;
+                if (this.recoverMediaError(media)) return;
                 if (this.formats.switching && !media) return;
                 this.cancelStallWatch();
                 this.resumeAudio.cancel();
@@ -281,7 +273,58 @@ export class NativePlayer {
         this.changed();
     }
 
-    private retryTsPipeline() {
+    private recoverMediaError(media: MediaError | null) {
+        const notStarted = !media && !this.confirmed;
+        const decodeError = media?.code === 3 || media?.code === 4;
+        if (
+            (notStarted || decodeError || media?.code === 2) &&
+            this.retryMediaPipeline()
+        )
+            return true;
+        return (
+            (notStarted ||
+                decodeError ||
+                (this.sourceSession.activeHls && media?.code === 2)) &&
+            this.retryLiveFormat()
+        );
+    }
+
+    private advertisedHls() {
+        return (
+            this.item?.kind === 'live' &&
+            this.formats
+                .choices(this.lastPlayback?.url)
+                .some((choice) => choice.selected && choice.format === 'm3u8')
+        );
+    }
+    private retryMediaPipeline() {
+        if (
+            this.sourceSession.retryHls(
+                this.lastPlayback?.url,
+                this.advertisedHls(),
+                () => {
+                    this.confirmed = false;
+                    this.pause();
+                    const generation = this.generation;
+                    const intent = this.playIntent;
+                    let started = false;
+                    const owns = () =>
+                        generation === this.generation &&
+                        (started
+                            ? this.wantsPlayback
+                            : intent === this.playIntent);
+                    return {
+                        owns,
+                        play: () => {
+                            if (!owns()) return;
+                            started = true;
+                            void this.requestNativePlay(generation, false);
+                        },
+                    };
+                }
+            )
+        )
+            return true;
         return this.sourceSession.retryTs(
             this.lastPlayback?.url,
             this.item?.kind === 'live',
@@ -303,6 +346,7 @@ export class NativePlayer {
     private async requestNativePlay(generation: number, resuming: boolean) {
         if (!this.item || generation !== this.generation) return;
         const intent = ++this.playIntent;
+        this.wantsPlayback = true;
         this.watchLiveStall(generation, intent);
         const owns = () =>
             generation === this.generation && intent === this.playIntent;
@@ -318,10 +362,17 @@ export class NativePlayer {
             (reason === 'NotSupportedError' ||
                 reason === 'NetworkError' ||
                 reason === 'AbortError') &&
-            this.retryTsPipeline()
+            this.retryMediaPipeline()
         )
             return;
-        if (reason === 'NotSupportedError' && owns() && this.retryLiveFormat())
+        if (
+            (reason === 'NotSupportedError' ||
+                (reason &&
+                    reason !== 'NotAllowedError' &&
+                    this.sourceSession.activeHls)) &&
+            owns() &&
+            this.retryLiveFormat()
+        )
             return;
         if (reason && owns() && !(this.confirmed && !this.video.paused)) {
             this.cancelStallWatch();
@@ -351,19 +402,20 @@ export class NativePlayer {
                 generation === this.generation && intent === this.playIntent,
             confirmed: () => this.confirmed,
             changed: () => this.changed(),
-            startupRetry: this.sourceSession.canRetryTs(
-                this.lastPlayback?.url,
-                true
-            )
-                ? () => this.retryTsPipeline()
-                : undefined,
+            startupRetry:
+                this.sourceSession.canRetryHls(
+                    this.lastPlayback?.url,
+                    this.advertisedHls()
+                ) || this.sourceSession.canRetryTs(this.lastPlayback?.url, true)
+                    ? () => this.retryMediaPipeline()
+                    : undefined,
             stalled: (stalled) => {
                 this.cancelStallWatch();
                 tvLog().warn(
                     'player',
                     'Live playback stalled (' + stalled + ')'
                 );
-                if (this.retryTsPipeline() || this.retryLiveFormat()) return;
+                if (this.retryMediaPipeline() || this.retryLiveFormat()) return;
                 this.confirmed = false;
                 this.pause();
                 this.failure(
@@ -439,6 +491,7 @@ export class NativePlayer {
     cancelPendingStart() {
         this.resumeAudio.cancel();
         this.playIntent++;
+        this.wantsPlayback = false;
         this.sourceSession.cancelPendingAttach();
         this.cancelStallWatch();
     }

@@ -25,6 +25,7 @@ function fixture(t) {
     mkdirSync(join(build, 'assets'), { recursive: true });
     mkdirSync(join(build, 'engines'), { recursive: true });
     writeFileSync(join(build, 'engines/mpegts.js'), 'void 0;');
+    writeFileSync(join(build, 'engines/hls.js'), 'void 0;');
     mkdirSync(join(root, 'apps/tv/tizen'), { recursive: true });
     cpSync(
         new URL('./tizen/config.xml', import.meta.url),
@@ -44,7 +45,7 @@ function fixture(t) {
     );
     writeFileSync(
         join(build, 'assets/tv.js'),
-        '(function () { const compatible = "./engines/mpegts.js"; })();'
+        '(function () { const compatible = "./engines/mpegts.js"; const hls = "./engines/hls.js"; })();'
     );
     writeFileSync(join(build, 'icon.png'), 'synthetic icon');
     writeFileSync(join(build, 'large-icon.png'), 'synthetic LG icon');
@@ -68,6 +69,10 @@ test('Tizen staging reuses the verified bundle/version/icon and leaves LG files 
     assert.deepEqual(
         readFileSync(join(input, 'engines/mpegts.js')),
         readFileSync(join(build, 'engines/mpegts.js'))
+    );
+    assert.deepEqual(
+        readFileSync(join(input, 'engines/hls.js')),
+        readFileSync(join(build, 'engines/hls.js'))
     );
     assert.deepEqual(
         readFileSync(join(input, 'icon.png')),

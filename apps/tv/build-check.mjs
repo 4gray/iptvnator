@@ -44,5 +44,13 @@ export function verifyTvBundle(base) {
         /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
     );
     assert.match(code, /\.\/engines\/mpegts\.js/);
+    const hls = readFileSync(base + '/engines/hls.js', 'utf8');
+    parser.parse(hls, { ecmaVersion: 2016 });
+    assert.doesNotMatch(hls, /\\p\{[A-Za-z]+\}/);
+    assert.doesNotMatch(
+        hls,
+        /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
+    );
+    assert.match(code, /\.\/engines\/hls\.js/);
     return Buffer.byteLength(code);
 }

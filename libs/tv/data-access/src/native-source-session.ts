@@ -4,6 +4,7 @@ import {
     setNativeSource,
 } from './native-player-source';
 import { TvMpegTsSession } from './tv-mpegts-session';
+import { TvHlsSession } from './tv-hls-session';
 import { tvLog } from './tv-log';
 
 interface SourceEvents {
@@ -19,8 +20,14 @@ export class NativeSourceSession {
     private revision = 0;
     private triedTs = false;
     private attachingTs = false;
-    get pendingTsAttach() {
-        return this.attachingTs;
+    private triedHls = false;
+    private attachingHls = false;
+    private readonly hls = new TvHlsSession();
+    get pendingMediaAttach() {
+        return this.attachingTs || this.attachingHls;
+    }
+    get activeHls() {
+        return this.hls.active;
     }
     private readonly ts = new TvMpegTsSession();
 
@@ -32,6 +39,10 @@ export class NativeSourceSession {
     clear() {
         this.revision++;
         this.triedTs = false;
+        this.triedHls = false;
+        this.attachingHls = true;
+        this.hls.stop();
+        this.attachingHls = false;
         this.attachingTs = false;
         this.ts.stop();
         clearNativeSource(this.video);
@@ -39,6 +50,11 @@ export class NativeSourceSession {
 
     cancelPendingAttach() {
         this.ts.cancelPendingAttach();
+        if (this.attachingHls) {
+            this.revision++;
+            this.hls.stop();
+            this.attachingHls = false;
+        } else this.hls.cancelPendingAttach();
     }
 
     load(url: string, live: boolean): boolean | Promise<boolean> {
@@ -83,6 +99,54 @@ export class NativeSourceSession {
         return true;
     }
 
+    canRetryHls(url: string | undefined, advertised: boolean) {
+        return (
+            !!url &&
+            advertised &&
+            !this.triedHls &&
+            mediaType(url) === 'm3u8' &&
+            typeof MediaSource !== 'undefined'
+        );
+    }
+
+    retryHls(
+        url: string | undefined,
+        advertised: boolean,
+        prepare: () => { play: () => void; owns: () => boolean }
+    ) {
+        if (!url || !this.canRetryHls(url, advertised)) return false;
+        this.triedHls = true;
+        tvLog().info(
+            'player',
+            'Retrying the exact advertised HLS source using local MSE'
+        );
+        const revision = ++this.revision;
+        const intent = prepare();
+        this.attachingHls = true;
+        clearNativeSource(this.video);
+        this.video.load();
+        const failed = () => {
+            if (revision !== this.revision) return;
+            this.attachingHls = true;
+            this.hls.stop();
+            this.attachingHls = false;
+            if (!intent.owns()) return;
+            if (!this.events.retryAlternative())
+                this.events.failure(
+                    'HLS fallback failed: codec or media access is unsupported.'
+                );
+            this.events.changed();
+        };
+        void this.hls.start(this.video, url, failed).then((result) => {
+            if (revision !== this.revision) return;
+            this.attachingHls = false;
+            if (result === 'retired' || !intent.owns()) return;
+            if (result === 'started') intent.play();
+            else failed();
+            this.events.changed();
+        });
+        return true;
+    }
     canRetryTs(url: string | undefined, live: boolean) {
         return !!url && !this.triedTs && this.canUseTs(url, live);
     }
