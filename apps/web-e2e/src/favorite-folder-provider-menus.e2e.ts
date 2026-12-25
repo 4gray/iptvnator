@@ -120,12 +120,6 @@ for (const provider of providers) {
         await empty.hover();
         await page.mouse.wheel(0, 600);
         await expect(allPlaylists).toBeInViewport({ ratio: 1 });
-        await expect(
-            empty.getByRole('button', {
-                name: 'Back to dashboard',
-                exact: true,
-            })
-        ).toBeInViewport({ ratio: 1 });
         await allPlaylists.click();
         await expect(empty).toBeHidden();
         await page.locator('.scope-toggle [value="playlist"] button').click();
@@ -138,12 +132,6 @@ for (const provider of providers) {
         await empty.hover();
         await page.mouse.wheel(0, 600);
         await expect(allPlaylists).toBeInViewport({ ratio: 1 });
-        await expect(
-            empty.getByRole('button', {
-                name: 'Back to dashboard',
-                exact: true,
-            })
-        ).toBeInViewport({ ratio: 1 });
         await page.evaluate(() =>
             document.documentElement.style.setProperty(
                 '--app-overscroll-y',

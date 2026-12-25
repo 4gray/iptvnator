@@ -50,6 +50,7 @@ export function withholdCatalog(runtime: XtreamContentRuntime): void {
         liveStreams: [],
         vodStreams: [],
         serialStreams: [],
+        catalogHead: null,
     });
 }
 

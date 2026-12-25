@@ -74,6 +74,12 @@ function readAllowedOutputFormats(
         : undefined;
 }
 
+/** A status the portal, or its silence, has answered with. */
+const answered = (portalStatus: PortalStatusType) => ({
+    portalStatus,
+    isPortalStatusKnown: true,
+});
+
 /**
  * Portal feature store for managing the current Xtream playlist and status.
  * Handles:
@@ -207,10 +213,7 @@ export function withPortal() {
                 async checkPortalStatus(): Promise<PortalStatusType> {
                     const playlist = store.currentPlaylist();
                     if (!playlist) {
-                        patchState(store, {
-                            portalStatus: 'unavailable',
-                            isPortalStatusKnown: true,
-                        });
+                        patchState(store, answered('unavailable'));
                         return 'unavailable';
                     }
 
@@ -246,8 +249,7 @@ export function withPortal() {
                             answersFor(current, credentials);
                         if (describesCurrent) {
                             patchState(store, {
-                                portalStatus,
-                                isPortalStatusKnown: true,
+                                ...answered(portalStatus),
                                 portalExpiresAtSeconds:
                                     resolveXtreamPortalExpiration(response),
                                 currentPlaylist: {
@@ -284,10 +286,7 @@ export function withPortal() {
                             current?.id === playlist.id &&
                             answersFor(current, credentials)
                         ) {
-                            patchState(store, {
-                                portalStatus: 'unavailable',
-                                isPortalStatusKnown: true,
-                            });
+                            patchState(store, answered('unavailable'));
                         }
                         // The old panel's failure says nothing about a
                         // playlist selected or edited meanwhile.

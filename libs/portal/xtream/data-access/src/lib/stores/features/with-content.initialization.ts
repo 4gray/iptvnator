@@ -163,6 +163,7 @@ function startImportSession(
         activeImportTotalCount: 0,
         activeImportSessionId: importSessionId,
         activeImportOperationIds: [],
+        catalogHead: null,
         contentLoadStateByType: {
             live: isEnabled(runtime, 'live') ? 'loading' : 'ready',
             vod: isEnabled(runtime, 'vod') ? 'loading' : 'ready',

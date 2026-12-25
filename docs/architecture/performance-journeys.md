@@ -2278,6 +2278,43 @@ first page costs the same at any latency. Two more `master` runs at 0 ms
 gave 426 and 433 ms, so the 0 ms row is within noise. What remains, about
 410 ms, is the local read of 12,000 movies for 50 cards: stage 3c.
 
+First page before the list, 2026-12-25 (4-vCPU Linux cloud VM, Electron
+43.10.1, three alternating rounds of the commit before the change and the
+branch, one warm-up and five measured iterations each, load average 1.9 to
+2.7):
+
+| Round | Before `clickToFirstPageMs` P50 / P90 | First page first P50 / P90 |
+| ----- | ------------------------------------- | -------------------------- |
+| 1     | 598.6 / 622.7                         | 326.3 / 333.5              |
+| 2     | 537.5 / 611.2                         | 355.4 / 387.3              |
+| 3     | 566.7 / 586.4                         | 382.8 / 423.1              |
+
+| Counter, every iteration of every round | Before | First page first |
+| --------------------------------------- | ------ | ---------------- |
+| `renderer.ipcCallsToFirstPage`          | 14     | 11               |
+| `renderer.domMutationsToFirstPage`      | 2,340  | 2,123            |
+| `renderer.cdTicksToFirstPage`           | 9      | 9                |
+| `renderer.layoutShiftScore`             | 0.001  | 0.001            |
+| `main.mockHttpRequestsToSettled`        | 1      | 1                |
+
+The click no longer waits for the movie list: the store shows the 50 rows of
+`dbGetContentHead` and reads the list behind them
+([first page before the list](xtream-portal-compatibility.md#store-composition-and-catalog-windowing)).
+`dbGetContent`, two `dbGetAppState` and one `dbSetAppState` leave the path to
+the first page and `dbGetContentHead` joins it. One round of `open-source`,
+whose source holds a few hundred items, gave 318.7 / 360.6 ms before and
+293.5 / 352.9 ms after on the same VM, with the same change of the call
+counter (14 to 11), `renderer.cdTicksToFirstPage` 8 and
+`renderer.layoutShiftScore` 0 in both: a source of 12,000 movies now opens
+within about 60 ms of a small one. What both still wait on is not a database
+read: the account request, the route change and the first render of the
+cards (in the large profile two renderer long tasks of about 110 and 70 ms
+on this VM). The page
+query still sorts the source's rows of the type in SQLite, 31 ms for 60,000
+movies ([database worker](sqlite-db-worker.md#content)), so a source column
+with an index on `content` is the step after this one only if that sort
+shows in a profile.
+
 ## J4 on a large library (opt-in)
 
 `pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-search-large`

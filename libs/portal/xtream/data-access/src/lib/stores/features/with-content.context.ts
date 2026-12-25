@@ -238,6 +238,7 @@ export function markContentScopeLoading(
                 ? state.isContentInitialized
                 : false,
             contentInitBlockReason: null,
+            catalogHead: null,
             contentLoadStateByType: nextLoadStates,
         };
     });

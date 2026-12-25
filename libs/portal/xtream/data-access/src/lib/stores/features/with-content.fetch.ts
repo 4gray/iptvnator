@@ -12,6 +12,10 @@ import { isDbAbortError } from '@iptvnator/services';
 import { XtreamAccountNotActiveError } from '../../data-sources/xtream-data-source.interface';
 import { ContentType } from '../../xtream-state';
 import {
+    afterCatalogHeadPaint,
+    publishCatalogHead,
+} from './with-content.catalog-head';
+import {
     getCredentialsFromStore,
     isEnabled,
     throwIfImportCancelled,
@@ -156,6 +160,10 @@ export async function fetchAllContent(
         )) {
             throwIfImportCancelled(runtime, options?.importSessionId);
             if (!isEnabled(runtime, type)) continue;
+            if (await publishCatalogHead(runtime, ctx.playlistId, type)) {
+                await afterCatalogHeadPaint();
+                throwIfImportCancelled(runtime, options?.importSessionId);
+            }
             setActiveImportProgress(runtime, type);
             const operationId =
                 runtime.databaseService.createOperationId('db-save-content');
@@ -227,6 +235,7 @@ function publishImportedContent(
                             ? []
                             : (content as XtreamVodStream[]),
                         vodStreamsPlaylistId: playlistId,
+                        catalogHead: null,
                     });
                     break;
                 case 'series':
@@ -234,6 +243,7 @@ function publishImportedContent(
                         serialStreams: runtime.reloadAfterInitialization
                             ? []
                             : (content as XtreamSerieItem[]),
+                        catalogHead: null,
                     });
             }
         },
