@@ -319,7 +319,8 @@ main {
     margin-left: var(--tv-rail);
     height: 100vh;
     overflow: auto;
-    padding: var(--tv-safe-y) var(--tv-safe-x);
+    padding: var(--tv-safe-y) var(--tv-safe-x) var(--tv-safe-y)
+        var(--tv-content-left);
 }
 .page-header {
     display: flex;
@@ -470,8 +471,8 @@ main.home-page {
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
-    margin: 0 calc(-1 * var(--tv-safe-x));
-    padding: 0 var(--tv-safe-x) var(--tv-safe-y);
+    margin: 0 calc(-1 * var(--tv-safe-x)) 0 calc(-1 * var(--tv-content-left));
+    padding: 0 var(--tv-safe-x) var(--tv-safe-y) var(--tv-content-left);
 }
 .home-rows::-webkit-scrollbar {
     display: none;
@@ -1386,7 +1387,7 @@ main.live-page {
         height: 28px;
     }
     main {
-        padding: 28px 35px 30px;
+        padding: 28px 35px 30px var(--tv-content-left);
     }
     header .tv-select {
         max-width: 280px;
@@ -1450,7 +1451,7 @@ main.live-page {
 }
 @media (max-width: 900px) {
     main {
-        padding: 24px 24px 25px;
+        padding: 24px 24px 25px var(--tv-content-left);
     }
     .page-header {
         align-items: flex-start;
