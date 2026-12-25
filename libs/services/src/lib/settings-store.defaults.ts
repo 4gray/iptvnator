@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS = {
     playerUpNextCard: true,
     playerSkipIntro: true,
     playerAutoSkipIntro: false,
+    playerSkipIntroOnline: 'ask',
     playerAudioLanguage: '',
     playerSubtitleLanguage: '',
     playerRememberTrackLanguage: true,
