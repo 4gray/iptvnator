@@ -26,7 +26,7 @@ export function useHomeArtwork(
     const target = (item: Media) => seriesForEpisode(item, parents) ?? item;
     const detailItem = tv.selected ?? tv.route.item;
     const items =
-        tv.route.view === 'home' && !!tv.ready && !tv.busy
+        tv.route.view === 'home' && tv.ownsView()
             ? [
                   ...feature.history.map((p) => p.item),
                   ...recentChannels(tv.data),
@@ -46,13 +46,21 @@ export function useHomeArtwork(
         })
     );
     const resolve = useCatalogueArtwork(tv, [...unique.values()], cache);
-    return (item: Media) =>
-        resolve(target(item)).poster ||
-        storedMediaPoster(
-            item,
-            tv.data.sources.find((s) => s.id === item.sourceId),
-            parents
-        );
+    return Object.assign(
+        (item: Media) =>
+            resolve.displayPoster(
+                target(item),
+                storedMediaPoster(
+                    item,
+                    tv.data.sources.find((s) => s.id === item.sourceId),
+                    parents
+                )
+            ),
+        {
+            failed: (item: Media, url: string) =>
+                resolve.failed(target(item), url),
+        }
+    );
 }
 
 export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {

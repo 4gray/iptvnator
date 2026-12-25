@@ -1,3 +1,4 @@
+import { tvDisplayTitle } from './display-title';
 import { ArtworkImage } from './artwork-image';
 import { Progress, mediaTitle, progressLabel } from '@iptvnator/tv/util';
 import { TvIcon } from './icon';
@@ -11,6 +12,7 @@ export function ResumeCard({
     focusKey,
     next = false,
     statusLabel,
+    onArtworkFailure,
 }: {
     progress: Progress;
     poster?: string;
@@ -20,11 +22,13 @@ export function ResumeCard({
     focusKey?: string;
     next?: boolean;
     statusLabel?: string;
+    onArtworkFailure?: (src: string) => void;
 }) {
     const { item, seconds, duration } = progress;
+    const title = tvDisplayTitle(mediaTitle(item));
     const knownDuration = Number.isFinite(duration) && duration > 0;
     return (
-        <article class="resume-entry" aria-label={mediaTitle(item)}>
+        <article class="resume-entry" aria-label={title}>
             <button
                 class="resume-card"
                 data-focus={focusKey ?? item.id}
@@ -44,7 +48,11 @@ export function ResumeCard({
                         />
                     </span>
                     {poster ? (
-                        <ArtworkImage key={poster} src={poster} />
+                        <ArtworkImage
+                            key={poster}
+                            src={poster}
+                            onFailure={onArtworkFailure}
+                        />
                     ) : null}
                     <span class="resume-options" aria-hidden="true">
                         <TvIcon name="more" />
@@ -52,7 +60,7 @@ export function ResumeCard({
                     {item.kind !== 'live' && knownDuration ? (
                         <progress
                             class="resume-progress"
-                            aria-label={`${mediaTitle(item)}: viewing progress`}
+                            aria-label={`${title}: viewing progress`}
                             max={duration}
                             value={
                                 !progress.reset && Number.isFinite(seconds)
@@ -62,11 +70,11 @@ export function ResumeCard({
                         />
                     ) : null}
                 </span>
-                <strong>{mediaTitle(item)}</strong>
+                <strong>{title}</strong>
                 {item.kind === 'episode' ? (
                     <span class="muted resume-episode">
                         S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
-                        {item.title}
+                        {tvDisplayTitle(item.title)}
                     </span>
                 ) : null}
                 {sourceName ? <span class="muted">{sourceName}</span> : null}

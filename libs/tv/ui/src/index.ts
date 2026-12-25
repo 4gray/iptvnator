@@ -14,3 +14,5 @@ export { HorizontalRail } from './horizontal-rail';
 export { TvDialog } from './dialog';
 
 export { ArtworkImage } from './artwork-image';
+
+export { tvDisplayTitle } from './display-title';

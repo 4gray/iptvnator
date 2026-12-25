@@ -1,5 +1,5 @@
 import { libraryCredentialKey } from '@iptvnator/tv/data-access';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     catalogueArtwork,
     safeCataloguePoster,
@@ -21,11 +21,13 @@ export type CatalogueArtworkCache = {
     scope: string;
     entries: Map<string, CacheEntry>;
     failedUntil: Map<string, number>;
+    rejected: Map<string, { url: string; pending: boolean }>;
 };
 export const createCatalogueArtworkCache = (): CatalogueArtworkCache => ({
     scope: '',
     entries: new Map(),
     failedUntil: new Map(),
+    rejected: new Map(),
 });
 
 function artworkScope(tv: TvModel, sources: Source[]) {
@@ -62,7 +64,10 @@ function remember(
     retrySoon = false
 ) {
     const key = artworkKey(item);
-    const value = poster || cache.entries.get(key)?.poster;
+    const rejected = cache.rejected.get(key);
+    const value =
+        (poster && poster !== rejected?.url ? poster : undefined) ||
+        cache.entries.get(key)?.poster;
     cache.entries.delete(key);
     cache.entries.set(key, {
         poster: value,
@@ -91,16 +96,6 @@ export function useCatalogueArtwork(
             s.libraryId
     );
     const supported = new Map(sources.map((s) => [s.id, s]));
-    const unique = [
-        ...new Map(
-            items
-                .filter(
-                    (item) =>
-                        item.kind !== 'episode' && supported.has(item.sourceId)
-                )
-                .map((item) => [artworkKey(item), item])
-        ).values(),
-    ];
     const scope = artworkScope(tv, sources);
     const owner = tv.viewSignal;
     if (cache.scope !== scope || cache.owner !== owner) {
@@ -108,21 +103,22 @@ export function useCatalogueArtwork(
         cache.owner = owner;
         cache.entries.clear();
         cache.failedUntil.clear();
+        cache.rejected.clear();
     }
-    if (tv.ownsView()) {
-        for (const item of unique) {
-            const poster = safeCataloguePoster(
-                item.poster,
-                supported.get(item.sourceId)!
-            );
-            if (poster && !cache.entries.get(artworkKey(item))?.poster)
-                remember(cache, item, poster);
-        }
-    }
-    // Ordinary source sync timestamps do not invalidate identical owner/account keys.
-    // Verified misses have a short retry interval; retained art survives refresh.
-    const targets = unique.filter((item) => !item.poster);
-    const key = JSON.stringify([scope, targets.map(artworkKey).sort()]);
+    const { targets, key } = artworkTargets(
+        items,
+        supported,
+        cache,
+        scope,
+        tv.ownsView()
+    );
+    const mounted = useRef(true);
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
     const latest = useRef(key);
     latest.current = key;
     const [, repaint] = useState(0);
@@ -151,13 +147,21 @@ export function useCatalogueArtwork(
             if (running) return;
             running = true;
             try {
-                for (const source of sources) {
+                // Continue-watching/visible targets are in display-priority order.
+                const ordered = [
+                    ...new Set(targets.map((item) => item.sourceId)),
+                ];
+                for (const id of ordered) {
+                    const source = supported.get(id);
+                    if (!source) continue;
                     if (!owns()) return;
                     const now = Date.now();
                     if ((failedUntil.get(source.id) ?? 0) > now) continue;
                     const batch = targets.filter(
                         (item) =>
                             item.sourceId === source.id &&
+                            cache.rejected.get(artworkKey(item))?.pending !==
+                                false &&
                             (cache.entries.get(artworkKey(item))?.retryAt ??
                                 0) <= now
                     );
@@ -181,12 +185,16 @@ export function useCatalogueArtwork(
                                 if (posters.size) repaint((n) => n + 1);
                             },
                             allowExact,
-                            attempted
+                            attempted,
+                            (item) => cache.rejected.get(artworkKey(item))?.url
                         );
                     } catch {
                         // Back off transport failures without storing unverified item misses.
-                        if (owns()) failedUntil.set(source.id, Date.now() + MISS_MS);
+                        if (owns())
+                            failedUntil.set(source.id, Date.now() + MISS_MS);
                     } finally {
+                        if (owns() && finishRejected(cache, batch, attempted))
+                            repaint((n) => n + 1);
                         // Never spend a second source's exact budget after an attempt.
                         if (attempted.size !== before) allowExact = false;
                     }
@@ -204,14 +212,138 @@ export function useCatalogueArtwork(
             abort.abort();
         };
     }, [key, tv.fullscreen, owner]);
-    return (item: Media): Media => {
+    const owns = () =>
+        mounted.current &&
+        cache.scope === scope &&
+        cache.owner === owner &&
+        !owner.aborted &&
+        tv.ownsView() &&
+        latest.current === key;
+    return artworkResolver(cache, supported, owns, () => repaint((n) => n + 1));
+}
+
+function finishRejected(
+    cache: CatalogueArtworkCache,
+    items: Media[],
+    attempted: Set<string>
+) {
+    let changed = false;
+    for (const item of items) {
+        const key = artworkKey(item);
+        const rejected = cache.rejected.get(key);
+        const entry = cache.entries.get(key);
+        if (
+            rejected?.pending &&
+            (attempted.has(item.id) ||
+                entry?.poster ||
+                (entry &&
+                    entry.retryAt > Date.now() + COLD_CONTINUATION_MS + 100))
+        ) {
+            rejected.pending = false;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+function artworkTargets(
+    items: Media[],
+    supported: Map<string, Source>,
+    cache: CatalogueArtworkCache,
+    scope: string,
+    seed: boolean
+) {
+    const unique = [
+        ...new Map(
+            items
+                .filter(
+                    (item) =>
+                        item.kind !== 'episode' && supported.has(item.sourceId)
+                )
+                .map((item) => [artworkKey(item), item])
+        ).values(),
+    ];
+    if (seed) {
+        for (const item of unique) {
+            const poster = safeCataloguePoster(
+                item.poster,
+                supported.get(item.sourceId)!
+            );
+            if (
+                poster &&
+                poster !== cache.rejected.get(artworkKey(item))?.url &&
+                !cache.entries.get(artworkKey(item))?.poster
+            )
+                remember(cache, item, poster);
+        }
+    }
+    // Ordinary source sync timestamps do not invalidate identical owner/account keys.
+    // Verified misses have a short retry interval; retained art survives refresh.
+    const targets = unique.reduce<Media[]>((result, item) => {
+        const rejected = cache.rejected.get(artworkKey(item));
+        if (rejected?.pending) result.push({ ...item, poster: undefined });
+        else if (!rejected && !item.poster) result.push(item);
+        return result;
+    }, []);
+
+    targets.sort(
+        (a, b) =>
+            Number(!!cache.rejected.get(artworkKey(b))?.pending) -
+            Number(!!cache.rejected.get(artworkKey(a))?.pending)
+    );
+    const key = JSON.stringify([
+        scope,
+        targets
+            .map((item) => [
+                artworkKey(item),
+                cache.rejected.get(artworkKey(item))?.url,
+            ])
+            .sort(),
+    ]);
+    return { targets, key };
+}
+
+function artworkResolver(
+    cache: CatalogueArtworkCache,
+    supported: Map<string, Source>,
+    owns: () => boolean,
+    repaint: () => void
+) {
+    const resolve = (item: Media): Media => {
+        if (!owns()) return item;
+        const key = artworkKey(item);
+        const rejected = cache.rejected.get(key);
         const poster =
-            cache.scope === scope &&
-            cache.owner === owner &&
-            !owner.aborted &&
-            tv.ownsView()
-                ? cache.entries.get(artworkKey(item))?.poster
-                : undefined;
-        return poster && poster !== item.poster ? { ...item, poster } : item;
+            cache.entries.get(key)?.poster ||
+            (item.poster === rejected?.url ? undefined : item.poster);
+        return poster === item.poster ? item : { ...item, poster };
     };
+    return Object.assign(resolve, {
+        displayPoster(item: Media, fallback?: string) {
+            const poster = resolve(item).poster || fallback;
+            const rejected = owns() && cache.rejected.get(artworkKey(item));
+            // Empty string deliberately suppresses ViewingCard's stored fallback.
+            return rejected && (!poster || poster === rejected.url)
+                ? ''
+                : poster;
+        },
+        failed(item: Media, url: string) {
+            if (!owns()) return;
+            const key = artworkKey(item);
+            const source = supported.get(item.sourceId);
+            if (
+                !source ||
+                cache.rejected.has(key) ||
+                cache.entries.get(key)?.poster !== url ||
+                safeCataloguePoster(url, source) !== url
+            )
+                return;
+            // Never remove a different or newer good image. One exact revalidation
+            // per item in this owner/account scope, bounded by existing cache size.
+            if (cache.rejected.size >= MAX_POSTERS) return;
+            cache.rejected.set(key, { url, pending: true });
+            cache.entries.delete(key);
+            repaint();
+        },
+    });
 }

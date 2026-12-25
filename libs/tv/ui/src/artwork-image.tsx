@@ -6,10 +6,12 @@ export function ArtworkImage({
     src,
     lazy = true,
     onLoad,
+    onFailure,
 }: {
     src: string;
     lazy?: boolean;
     onLoad?: () => void;
+    onFailure?: (src: string) => void;
 }) {
     const [attempt, setAttempt] = useState(0);
     const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -33,7 +35,7 @@ export function ArtworkImage({
                         () => setAttempt(1),
                         ARTWORK_RETRY_MS
                     );
-                }
+                } else onFailure?.(src);
             }}
         />
     );

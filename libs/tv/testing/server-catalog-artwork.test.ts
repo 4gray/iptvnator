@@ -222,3 +222,94 @@ test('cold saved artwork uses bounded exact metadata, then warm cache on later r
             })
     );
 });
+
+test('warm catalogue missing covers recover by exact metadata without blocking siblings', async (t) => {
+    fixture(t);
+    const original = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const exactIds: string[] = [];
+    globalThis.fetch = async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith('/instance')) {
+            const response = await original(input, init);
+            const body = await response.json();
+            return Response.json({
+                ...body,
+                capabilities: [
+                    ...body.capabilities,
+                    'xtream-catalogue-warm-artwork-v1',
+                    'xtream-linked-provider-meta-v1',
+                ],
+            });
+        }
+        if (url.pathname.endsWith('/catalog')) {
+            const response = await original(input, init);
+            const body = await response.json();
+            return Response.json({
+                ...body,
+                items: body.items.map((row: Record<string, unknown>) => ({
+                    ...row,
+                    stream_icon: undefined,
+                })),
+            });
+        }
+        if (url.pathname.endsWith('/provider-meta')) {
+            const id = url.searchParams.get('mediaId')!;
+            exactIds.push(id);
+            assert.equal(
+                new Headers(init?.headers).get('if-match'),
+                '"generation-1"'
+            );
+            if (id === '1') await held;
+            return Response.json({
+                action: url.searchParams.get('action'),
+                payload: { info: { cover: 'https://art.test/' + id + '.jpg' } },
+            });
+        }
+        return original(input, init);
+    };
+    const items: Media[] = Array.from({ length: 6 }, (_, i) => ({
+        id: identity(source, 'movie', String(i + 1)),
+        sourceId: source.id,
+        kind: 'movie',
+        providerId: String(i + 1),
+        title: 'Fixture',
+        raw: {},
+    }));
+    const found = new Map<string, string>();
+    const client = new ServerCatalogueLibrary(
+        library.url,
+        library.token,
+        library.instanceId
+    );
+    const start = performance.now();
+    const work = catalogueArtwork(
+        client,
+        source,
+        items,
+        new AbortController().signal,
+        (posters) => posters.forEach((url, id) => found.set(id, url))
+    );
+    try {
+        for (let i = 0; i < 40 && !found.has(items[1].id); i++)
+            await new Promise((resolve) => setTimeout(resolve, 5));
+        assert.equal(
+            found.get(items[1].id),
+            'https://art.test/2.jpg',
+            'second title appears while first detail held'
+        );
+        assert.equal(found.has(items[0].id), false);
+        assert.deepEqual(exactIds, ['1', '2', '3', '4']);
+        console.info(
+            'warm missing sibling first poster ms',
+            performance.now() - start
+        );
+    } finally {
+        release();
+        await work;
+    }
+    assert.equal(found.size, 4);
+});

@@ -53,6 +53,7 @@ type ArtworkRead = {
     budget: number;
     attempted: Set<string>;
     publish: PublishArtwork;
+    rejected: (item: Media) => string | undefined;
 };
 
 /** Read only matching IDs from the verified stored account. No title queries or whole TV lists. */
@@ -63,7 +64,8 @@ export async function catalogueArtwork(
     signal: AbortSignal,
     publish: PublishArtwork,
     allowExact = true,
-    attempted = new Set<string>()
+    attempted = new Set<string>(),
+    rejected: (item: Media) => string | undefined = () => undefined
 ) {
     if (
         source.provider !== 'xtream' ||
@@ -83,8 +85,12 @@ export async function catalogueArtwork(
         budget: allowExact ? 4 : 0,
         attempted,
         publish,
+        rejected,
     };
-    for (const kind of ['movie', 'series', 'live'] as const) {
+    const kinds = [...new Set(items.map((item) => item.kind))].filter(
+        (kind): kind is ArtworkKind => kind !== 'episode'
+    );
+    for (const kind of kinds) {
         const targets = items.filter((item) =>
             artworkTarget(item, source, kind)
         );
@@ -157,7 +163,18 @@ async function fetchBatch(
     )
         return false;
     const found = collectPosters(result.items, batch, kind, source);
+    for (const item of batch) {
+        const poster = found.get(item.id);
+        if (poster && read.rejected(item) === poster) found.delete(item.id);
+    }
     if (!signal.aborted) publish(found, batch);
+    // Some warm provider lists contain the exact title but no usable cover.
+    // A bounded exact detail lookup can recover it without another full list.
+    const missing = batch.filter(
+        (item) => !found.has(item.id) && (warmOnly || !!read.rejected(item))
+    );
+    if (missing.length && !(await recoverMissing(read, kind, missing)))
+        return false;
     return true;
 }
 
@@ -169,42 +186,60 @@ function exactCandidate(read: ArtworkRead, item: Media) {
     );
 }
 
-async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
-    if (!(await current(read))) return false;
-    const exactAvailable =
+async function recoverMissing(
+    read: ArtworkRead,
+    kind: ArtworkKind,
+    items: Media[]
+) {
+    const available =
         kind !== 'live' &&
         read.allowExact &&
-        batch.some((item) => exactCandidate(read, item)) &&
+        items.some((item) => exactCandidate(read, item)) &&
         (await read.library.supportsProviderMetadata(read.signal));
-    if (read.budget && exactAvailable && !(await exactBatch(read, batch)))
+    if (available && read.budget && !(await exactBatch(read, items)))
         return false;
-    // Cold/unknown remains retryable; no item absence is inferred.
+    // Cold/unknown remains retryable; do not infer permanent absence.
     if (!read.signal.aborted)
         read.publish(
             new Map(),
-            batch,
-            exactAvailable && batch.some((item) => exactCandidate(read, item))
+            items,
+            available && items.some((item) => exactCandidate(read, item))
         );
     return true;
 }
 
+async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
+    return (await current(read)) && recoverMissing(read, kind, batch);
+}
+
 async function exactBatch(read: ArtworkRead, batch: Media[]) {
-    for (const item of batch) {
-        if (!read.budget || read.signal.aborted) break;
-        if (!exactCandidate(read, item)) continue;
-        read.budget--;
-        read.attempted.add(item.id);
-        const poster = await exactPoster(
-            read.library,
-            read.source,
-            item,
-            read.etag,
-            read.signal
-        );
-        if (!(await current(read))) return false;
-        read.publish(poster ? new Map([[item.id, poster]]) : new Map(), [item]);
-    }
-    return true;
+    const selected = batch
+        .filter((item) => exactCandidate(read, item))
+        .slice(0, read.budget);
+    read.budget -= selected.length;
+    selected.forEach((item) => read.attempted.add(item.id));
+    // At most the existing four-request total budget. A slow or missing
+    // first poster must not hold up its siblings.
+    const verified = await Promise.all(
+        selected.map(async (item) => {
+            const poster = await exactPoster(
+                read.library,
+                read.source,
+                item,
+                read.etag,
+                read.signal
+            );
+            if (!(await current(read))) return false;
+            read.publish(
+                poster && read.rejected(item) !== poster
+                    ? new Map([[item.id, poster]])
+                    : new Map(),
+                [item]
+            );
+            return true;
+        })
+    );
+    return verified.every(Boolean);
 }
 
 function collectPosters(

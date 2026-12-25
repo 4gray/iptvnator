@@ -120,7 +120,10 @@ export function History({
                                 progress={
                                     position ? { ...position, item: p.item } : p
                                 }
-                                poster={artwork(target(p.item)).poster}
+                                poster={artwork.displayPoster(target(p.item))}
+                                onArtworkFailure={(url) =>
+                                    artwork.failed(target(p.item), url)
+                                }
                                 date={p.updated}
                                 focusKey={`history:${p.item.id}`}
                                 actions={actions}

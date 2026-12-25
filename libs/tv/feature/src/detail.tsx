@@ -1,4 +1,10 @@
-import { Empty, TvSelect, TvDescription, ArtworkImage } from '@iptvnator/tv/ui';
+import {
+    Empty,
+    TvSelect,
+    TvDescription,
+    ArtworkImage,
+    tvDisplayTitle,
+} from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { TvMetadata } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -21,9 +27,13 @@ function DetailPoster({ item }: { item: Media }) {
     return (
         <div class="detail-poster">
             {item.poster ? (
-                <ArtworkImage key={item.poster} src={item.poster} lazy={false} />
+                <ArtworkImage
+                    key={item.poster}
+                    src={item.poster}
+                    lazy={false}
+                />
             ) : (
-                <span>{item.title}</span>
+                <span>{tvDisplayTitle(item.title)}</span>
             )}
         </div>
     );
@@ -87,11 +97,11 @@ export function Detail({
                 <DetailPoster item={item} />
                 <div>
                     <span class="eyebrow">{item.kind.toUpperCase()}</span>
-                    <h1>{mediaTitle(item)}</h1>
+                    <h1>{tvDisplayTitle(mediaTitle(item))}</h1>
                     {item.kind === 'episode' ? (
                         <div class="muted">
                             S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
-                            {item.title}
+                            {tvDisplayTitle(item.title)}
                         </div>
                     ) : null}
                     <DetailActions tv={tv} item={item} action={primary} />
@@ -222,8 +232,8 @@ function DetailActions({
                 <MoreActions
                     title={
                         options === item
-                            ? mediaTitle(item)
-                            : `${episodeCode(options)} · ${options.title}`
+                            ? tvDisplayTitle(mediaTitle(item))
+                            : `${episodeCode(options)} · ${tvDisplayTitle(options.title)}`
                     }
                     focusKey="detail-more"
                 >

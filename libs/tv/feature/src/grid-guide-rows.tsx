@@ -6,7 +6,7 @@ import {
     TimelineAxis,
 } from '@iptvnator/shared/epg';
 import { gridTime, gridVisiblePrograms, Media } from '@iptvnator/tv/util';
-import { ChannelLogo } from '@iptvnator/tv/ui';
+import { ChannelLogo, tvDisplayTitle } from '@iptvnator/tv/ui';
 import type { GridSchedule } from './use-grid-guide';
 import type { useGridNavigation } from './use-grid-navigation';
 export function GridGuideRows({
@@ -93,7 +93,7 @@ export function GridGuideRows({
                                     class={`grid-channel ${playingId === item.id ? 'is-playing' : ''}`}
                                     data-grid-row={row}
                                     data-grid-key="channel"
-                                    aria-label={item.title}
+                                    aria-label={tvDisplayTitle(item.title)}
                                     onFocus={() =>
                                         navigation.onFocus(
                                             row,
@@ -108,7 +108,9 @@ export function GridGuideRows({
                                 >
                                     <ChannelLogo src={item.poster} />
                                     <span>
-                                        <strong>{item.title}</strong>
+                                        <strong>
+                                            {tvDisplayTitle(item.title)}
+                                        </strong>
                                         <small>
                                             {playingId === item.id
                                                 ? '● Playing'

@@ -122,6 +122,7 @@ export function TvApp({
         homeActions.leave();
         tv.navigate('sources');
     };
+    const loading = tv.busy && !tv.catalogRetaining;
     return (
         <div class={`tv-app ${tv.data.layout}`} onMouseMove={pointerMoved}>
             <MainRail
@@ -162,7 +163,7 @@ export function TvApp({
                 {tv.reconnectStatus ? (
                     <p role="status">{tv.reconnectStatus}</p>
                 ) : null}
-                {r.view !== 'detail' && <SourceLoading busy={tv.busy} />}
+                {r.view !== 'detail' && <SourceLoading busy={loading} />}
                 {r.view === 'home' ? (
                     <Home
                         tv={display}

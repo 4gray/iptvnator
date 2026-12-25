@@ -211,6 +211,12 @@ test('populated server Home remains responsive and resolves exact saved artwork'
     const savedGate = new Promise<void>((resolve) => {
         releaseSaved = resolve;
     });
+    let holdInitialHome = true;
+    let initialHomeHeld = false;
+    let releaseInitialHome!: () => void;
+    const initialHomeGate = new Promise<void>((resolve) => {
+        releaseInitialHome = resolve;
+    });
     let holdHome = false;
     let homeHeld = false;
     let releaseHome!: () => void;
@@ -221,6 +227,10 @@ test('populated server Home remains responsive and resolves exact saved artwork'
         const url = new URL(route.request().url());
         const result = await route.fetch();
         const ids = url.searchParams.get('ids');
+        if (holdInitialHome && !ids) {
+            initialHomeHeld = true;
+            await initialHomeGate;
+        }
         if (holdHome && !ids) {
             homeHeld = true;
             await homeGate;
@@ -275,6 +285,15 @@ test('populated server Home remains responsive and resolves exact saved artwork'
     await expect
         .poll(() => art.evaluate((e: HTMLImageElement) => e.naturalWidth))
         .toBeGreaterThan(0);
+    // Artwork is deliberately independent of the first full catalogue load.
+    await expect.poll(() => initialHomeHeld).toBe(true);
+    holdInitialHome = false;
+    releaseInitialHome();
+    // The subsequent held-refresh assertion is about previously loaded rails,
+    // not a catalogue that never finished in the first place.
+    await expect(
+        page.getByRole('heading', { name: /Films/ }).last()
+    ).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('All sources', { exact: true })).toHaveCount(0);
     await expect(
         page.getByRole('combobox', { name: 'Active source' })
