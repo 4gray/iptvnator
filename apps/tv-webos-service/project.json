@@ -25,7 +25,7 @@
         },
         "test": {
             "dependsOn": ["build"],
-            "command": "tsx --tsconfig apps/tv-webos-service/tsconfig.app.json --test \"apps/tv-webos-service/src/*.spec.ts\" && node apps/tv-webos-service/verify-runtime.mjs"
+            "command": "tsx --tsconfig apps/tv-webos-service/tsconfig.app.json --test \"apps/tv-webos-service/src/*.spec.ts\" && node --test apps/tv-webos-service/native-access.test.cjs && node apps/tv-webos-service/verify-runtime.mjs"
         }
     }
 }

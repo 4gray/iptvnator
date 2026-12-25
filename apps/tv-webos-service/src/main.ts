@@ -26,6 +26,10 @@ require(join(__dirname, 'native-library.cjs')).registerNativeLibrary(
     service,
     name.slice(0, -8)
 );
+require(join(__dirname, 'native-access.cjs')).registerNativeAccess(
+    service,
+    name.slice(0, -8)
+);
 runLunaService(service, {
     token: randomBytes(32).toString('hex'),
     createServer: (token) => createProviderService({ token, log }),
