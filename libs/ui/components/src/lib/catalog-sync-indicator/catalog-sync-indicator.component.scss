@@ -385,6 +385,8 @@
 }
 
 .catalog-sync__result-body {
+    // Takes the width up to the close button in the report's corner.
+    flex: 1;
     display: grid;
     gap: var(--app-space-0-5);
     min-width: 0;
@@ -399,18 +401,24 @@
 }
 
 .catalog-sync__result-action {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--app-selection-color);
-    font: inherit;
+    margin-top: var(--app-space-1-5);
+    --mat-button-filled-container-height: 28px;
+    --mat-button-filled-horizontal-padding: var(--app-space-3);
     font-size: var(--app-text-xs, 0.75rem);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
+}
 
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: 2px);
+.catalog-sync__result-dismiss {
+    flex: none;
+    margin: calc(-1 * var(--app-space-1-5)) calc(-1 * var(--app-space-1-5)) 0 0;
+    --mat-icon-button-state-layer-size: 28px;
+    --mat-icon-button-icon-size: 16px;
+    padding: 6px;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+        color: var(--mat-sys-on-surface-variant);
     }
 }
 

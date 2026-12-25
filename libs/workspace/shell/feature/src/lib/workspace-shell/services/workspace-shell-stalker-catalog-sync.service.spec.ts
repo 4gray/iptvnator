@@ -66,6 +66,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         record: (id: string) => records()[id] ?? { intervalDays: 0 },
         setInterval: jest.fn(),
         markSeen: jest.fn(),
+        dismiss: jest.fn(),
     };
     const setContentSortMode = jest.fn();
     let service: WorkspaceShellStalkerCatalogSyncService;
@@ -449,6 +450,35 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 '1',
                 '3',
                 '7',
+            ]);
+        });
+
+        it('drops a closed report and its counts from the panel', async () => {
+            snapshots.set({ 'portal-1': finished() });
+            records.set({
+                'portal-1': result({ added: { vod: 14 } }),
+            });
+            create();
+            await settle();
+            expect(service.view()?.result?.dismissLabel).toBe('CLOSE');
+
+            service.runAction('dismiss-result');
+            expect(checks.dismiss).toHaveBeenCalledWith('portal-1');
+
+            records.set({
+                'portal-1': result({
+                    added: { vod: 14 },
+                    seen: true,
+                    dismissed: true,
+                }),
+            });
+            await settle();
+            const view = service.view();
+            expect(view?.result).toBeUndefined();
+            expect(view?.state).toBe('idle');
+            expect(view?.rows.map((row) => row.delta)).toEqual([
+                undefined,
+                undefined,
             ]);
         });
 

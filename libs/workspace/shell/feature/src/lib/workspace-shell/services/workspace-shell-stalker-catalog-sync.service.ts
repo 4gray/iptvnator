@@ -313,6 +313,10 @@ export class WorkspaceShellStalkerCatalogSyncService {
             if (routedId) {
                 this.checks()?.markSeen(routedId);
             }
+        } else if (action === 'dismiss-result') {
+            if (routedId) {
+                this.checks()?.dismiss(routedId);
+            }
         } else if (action === 'stop-all') {
             void this.sync()?.stopAll();
         } else if (action === 'show-new') {

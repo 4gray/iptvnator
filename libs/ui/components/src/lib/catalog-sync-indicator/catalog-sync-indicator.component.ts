@@ -39,8 +39,10 @@ export interface CatalogSyncResult {
     tone: 'new' | 'none' | 'trouble';
     text: string;
     detail?: string;
-    /** A link under the text, e.g. to what is new. */
+    /** A button under the text, e.g. to what is new. */
     actionLabel?: string;
+    /** Name of a close button that removes the report from the panel. */
+    dismissLabel?: string;
 }
 
 /** How often the source is checked by itself; the choice is saved at once. */
@@ -117,6 +119,8 @@ export type CatalogSyncAction =
     /** The panel closed: what it reported as ended has been seen. */
     | 'seen'
     | 'show-new'
+    /** The user closed the report of the last result. */
+    | 'dismiss-result'
     | { schedule: string }
     | { job: string; do: 'stop' | 'open' };
 
