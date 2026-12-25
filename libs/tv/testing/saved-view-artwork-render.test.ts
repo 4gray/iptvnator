@@ -4,10 +4,7 @@ import { JSDOM } from 'jsdom';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { identity, type Media } from '@iptvnator/tv/util';
-import { History } from '../feature/src/history';
-import { Favorites } from '../feature/src/favorites';
-import { createCatalogueArtworkCache } from '../feature/src/use-catalogue-artwork';
-import type { TvModel } from '../feature/src/use-tv';
+import { History, Favorites, createCatalogueArtworkCache, type TvModel } from '@iptvnator/tv/feature';
 import { fixture, library, source } from './server-catalog-fixture';
 
 for (const screen of ['History', 'Favorites'] as const) {

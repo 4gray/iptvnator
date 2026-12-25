@@ -17,3 +17,6 @@ export { LiveOverlay, useLiveOverlay } from './live-overlay';
 export { createCatalogueArtworkCache, useCatalogueArtwork } from './use-catalogue-artwork';
 
 export { CategorySelectionSettings } from './category-selection-settings';
+
+export { History } from './history';
+export { Favorites } from './favorites';
