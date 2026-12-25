@@ -55,7 +55,7 @@ import type { MultiviewLayout } from '../second-stream/second-stream-open-stream
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerSkipSegmentButtonComponent } from './player-skip-segment-button.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
-import { PlayerUpNextCardComponent } from './player-up-next-card.component';
+import { PLAYER_CONTROLS_EXTRAS } from './player-controls-extras';
 
 @Component({
     selector: 'app-player-controls',
@@ -70,7 +70,7 @@ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
         PlayerSettingsPanelComponent,
         PlayerSkipSegmentButtonComponent,
         PlayerTimelineComponent,
-        PlayerUpNextCardComponent,
+        PLAYER_CONTROLS_EXTRAS,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {

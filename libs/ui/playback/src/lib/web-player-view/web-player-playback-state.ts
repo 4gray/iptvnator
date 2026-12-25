@@ -37,12 +37,16 @@ export function resolveWebPlayerMediaTitle(
     explicit: PlayerMediaTitle | null,
     playback: ResolvedPortalPlayback
 ): PlayerMediaTitle | null {
+    const artworkUrl = explicit?.artworkUrl ?? playback.thumbnail ?? null;
     if (explicit?.primary?.trim()) {
-        return explicit;
+        return artworkUrl ? { ...explicit, artworkUrl } : explicit;
     }
     const title = playback.title?.trim();
-    return !title || title === playback.streamUrl
-        ? null
+    if (!title || title === playback.streamUrl) {
+        return null;
+    }
+    return artworkUrl
+        ? { primary: title, secondary: null, artworkUrl }
         : { primary: title, secondary: null };
 }
 

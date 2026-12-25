@@ -1049,7 +1049,7 @@ same ≥3:1 contrast-on-white assertion the theme suite uses for the bottom bar.
 ### Fullscreen media title
 
 The component accepts an optional `mediaTitle` input
-(`PlayerMediaTitle { primary, secondary? }`) with display-ready strings — the
+(`PlayerMediaTitle { primary, secondary?, artworkUrl? }`) with display-ready strings — the
 movie title, channel name, or series name, plus an optional second line such
 as the `S01E03` episode label. The overlay renders at the top of the player
 only in fullscreen while the controls are revealed, follows the same
@@ -1065,6 +1065,43 @@ two-line series form from its `seriesTitle` input plus the episode metadata
 label. The Xtream and Stalker series detail views pass the series name via
 `seriesTitle`; movie and live hosts need no extra wiring because
 `playback.title` already names the content.
+
+### Media keys and the system's now-playing card
+
+`PlayerMediaSessionComponent` (`app-player-media-session`, rendered by the
+controls while `showControls` is on, draws nothing) publishes the playing
+title to the operating system through the Media Session API. The logic lives
+in `ControlsMediaSession` (`controls-media-session.ts`), which takes the
+session as a port and is tested without a browser.
+
+- **What the system shows.** `mediaTitle.primary` as the title,
+  `mediaTitle.secondary` as the second line, and `mediaTitle.artworkUrl` as
+  the picture. `WebPlayerViewComponent` fills `artworkUrl` from
+  `playback.thumbnail` (poster or channel logo); only `http(s)` addresses are
+  handed over, because the system fetches the picture itself. The controls
+  never draw `artworkUrl`.
+- **What the keys do.** `play` and `pause` call `togglePlay` only when the
+  state differs, `seekbackward` / `seekforward` call `seekBy` (the system's
+  `seekOffset`, else 10 s), `seekto` calls `seekTo`, `previoustrack` /
+  `nexttrack` emit the controls' `previousEpisodeRequested` /
+  `nextEpisodeRequested`. Seek actions are bound only while the engine can
+  seek and the stream is not live; the episode actions only while
+  `canPreviousEpisode` / `canNextEpisode` hold. An unbound action is set to
+  `null`, so the system hides or disables its button.
+- **Position.** `setPositionState` receives position, duration and rate on
+  every state change; a live stream or an unknown duration clears it.
+- **One owner.** With several players on screen (multiview, the mini-player)
+  the session belongs to the one that started playing last: a player claims
+  it on its transition into `playing` (or when nobody owns it), and the
+  previous owner unbinds all of its handlers first. Buffering (`loading`)
+  keeps a session the player already owns and is not a new start. A player
+  that stops (`idle`, `ended`, `error`) or is destroyed releases the session
+  only if it still owns it.
+- **Limits.** The browser activates a media session only while the page
+  itself plays media, so this covers the web engines (HTML5, Video.js,
+  ArtPlayer). Embedded MPV decodes outside the page:
+  the handlers are registered, but the system routes no keys to them. A
+  missing API (older browsers, TV shells) makes the component do nothing.
 
 ### Fullscreen channel panel
 
@@ -2191,6 +2228,9 @@ libs/ui/playback/src/lib/player-controls/
 ├── controls-settings.ts
 ├── controls-settings-groups.ts
 ├── controls-up-next.ts
+├── controls-media-session.ts
+├── player-media-session.component.ts
+├── player-controls-extras.ts
 ├── controls-skip-segment.ts
 ├── online-skip-segments.ts         # TheIntroDB lookup behind consent, PLAYER_SKIP_EPISODE token
 ├── player-timeline.component.ts
