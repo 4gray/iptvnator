@@ -1,5 +1,6 @@
 import type {
     AppPlaylistSplitRead,
+    AppPlaylistTextWrite,
     XtreamContentTextRead,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -25,7 +26,9 @@ const MAX_TRACE_DEPTH = 2;
  * the length only.
  */
 const DOCUMENT_TEXT_KEYS: ReadonlySet<string> = new Set<
-    keyof AppPlaylistSplitRead | keyof XtreamContentTextRead
+    | keyof AppPlaylistSplitRead
+    | keyof AppPlaylistTextWrite
+    | keyof XtreamContentTextRead
 >(['document', 'rowsText']);
 
 export const DEBUG_TRACE_EVENT_CHANNEL = 'IPTVNATOR_DEBUG_TRACE_EVENT';

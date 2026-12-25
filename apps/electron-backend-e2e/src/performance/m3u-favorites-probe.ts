@@ -48,7 +48,22 @@ export function control(
                 __m3uFavoritesCapture: CaptureApi;
             }
         ).__m3uFavoritesCapture;
-        return api[command]();
+        // The answer leaves from a task of its own. A value returned at once
+        // reaches the test through a promise nothing else refers to, and a
+        // major collection in the main process before that promise reports
+        // loses it ("Resulting promise was garbage collected"). After a
+        // 100,000-channel import the main process collects the texts it
+        // handed on at about the time the first poll arrives.
+        return new Promise<ReturnType<CaptureApi[typeof command]>>(
+            (resolve, reject) =>
+                setImmediate(() => {
+                    try {
+                        resolve(api[command]());
+                    } catch (error) {
+                        reject(error);
+                    }
+                })
+        );
     }, action);
 }
 export interface DatabaseSnapshot {
