@@ -154,6 +154,21 @@ describe('withStalkerContent catalog order', () => {
         });
     });
 
+    it('reads the list again from its first page on request', async () => {
+        openCategory('vod');
+        await waitFor(() => names().length === 1);
+        store.setPage(1);
+        await waitFor(() => names().length === 2);
+        const asked = sendIpcEvent.mock.calls.length;
+
+        store.reloadContent();
+
+        await waitFor(() => sendIpcEvent.mock.calls.length > asked);
+        await waitFor(() => names().length === 1);
+        expect(names()).toEqual(['added page 1']);
+        expect(lastParams()).toMatchObject({ p: 1 });
+    });
+
     it('keeps the movie genre and category with the chosen order', async () => {
         patchState(store, { contentSortMode: 'name-asc' });
         openCategory('vod');
