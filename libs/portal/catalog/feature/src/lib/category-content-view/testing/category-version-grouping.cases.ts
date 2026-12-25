@@ -12,7 +12,7 @@ export function createVersionGrouping() {
     };
 }
 
-export function registerVersionGroupingCases({
+export function registerVersionCases({
     getFixture,
     catalog,
 }: {

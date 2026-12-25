@@ -1315,10 +1315,7 @@ describe('CategoryContentViewComponent', () => {
 
     registerGenreBarCases({ getFixture: () => fixture, catalog });
 
-    versionCases.registerVersionGroupingCases({
-        getFixture: () => fixture,
-        catalog,
-    });
+    versionCases.registerVersionCases({ getFixture: () => fixture, catalog });
 
     registerHideWatchedCases({
         getFixture: () => fixture,
