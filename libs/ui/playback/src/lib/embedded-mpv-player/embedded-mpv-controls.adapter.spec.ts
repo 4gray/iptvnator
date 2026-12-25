@@ -454,6 +454,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
                 id: 1,
                 label: 'English · Default',
                 selected: true,
+                title: 'English',
             },
             { id: 2, label: 'Audio 2', selected: false },
         ]);

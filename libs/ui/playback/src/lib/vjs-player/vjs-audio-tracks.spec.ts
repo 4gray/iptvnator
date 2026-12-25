@@ -93,7 +93,7 @@ describe('VjsAudioTracks', () => {
         audioTracks.bind();
 
         expect(audioTracks.getAudioTracks()).toEqual([
-            { id: 0, label: 'English', selected: true },
+            { id: 0, label: 'English', selected: true, title: 'English' },
             { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Audio 3', selected: false },
         ]);
@@ -103,7 +103,7 @@ describe('VjsAudioTracks', () => {
 
         expect(audioTracks.getAudioTracks()).toEqual([
             { id: 1, label: 'de', selected: false, language: 'de' },
-            { id: 0, label: 'English', selected: true },
+            { id: 0, label: 'English', selected: true, title: 'English' },
             { id: 2, label: 'Audio 3', selected: false },
         ]);
     });
@@ -226,8 +226,8 @@ describe('VjsAudioTracks', () => {
         audioTracks.resetSource();
 
         expect(audioTracks.getAudioTracks()).toEqual([
-            { id: 0, label: 'New A', selected: false },
-            { id: 1, label: 'New B', selected: false },
+            { id: 0, label: 'New A', selected: false, title: 'New A' },
+            { id: 1, label: 'New B', selected: false, title: 'New B' },
         ]);
     });
 

@@ -832,11 +832,24 @@ them to one code).
   `injectControlsMenuSelection`, which attaches the memory) reports each audio and subtitle pick
   made in the settings panel. With `playerRememberTrackLanguage` on (the
   default) the picked track's language is saved, and turning subtitles off
-  clears the subtitle language. A track without a language changes nothing.
-  After a pick the list is the viewer's and is not overridden again until
+  clears the subtitle language. A track without a language does not
+  touch these settings. After a pick the list is the viewer's and is not overridden again until
   another list arrives. Opening the subtitle file picker counts as a pick
   too (nothing is remembered), so the loaded file stays selected when it
   joins the list.
+- **Per series.** In an episode, a pick is also kept for its series
+  (`SeriesTrackChoiceStore` in `series-track-choice.ts`) and comes before the
+  global languages in the next episodes, with the same
+  `playerRememberTrackLanguage` switch. A track is found again by language
+  and stream title (`PlayerTrack.title`), then by its place within the
+  language, then as the first in the language; an untagged track only by
+  title or by place in a list of the same length. No match falls back to the
+  global language. "Off" is kept too and sent on every new list, so a file's
+  default subtitles do not come back. `WebPlayerViewComponent` provides the
+  series as `PLAYER_SERIES_KEY` (profile, playlist, series id) from
+  `playback.contentInfo`; movies, M3U entries and live have none. The store
+  is one localStorage key, `playerSeriesTracks`: this device only, not in
+  backups, the 300 series picked in most recently.
 - **Live streams.** Audio follows the preference; subtitles are neither
   applied nor remembered, because hosts keep their own per-session choice
   for live subtitles.

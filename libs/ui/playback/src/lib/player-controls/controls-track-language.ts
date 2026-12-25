@@ -1,15 +1,19 @@
 import { computed, effect, inject, untracked } from '@angular/core';
 import { SettingsStore } from '@iptvnator/services';
-import {
-    normalizeTrackLanguage,
-    preferredLanguageTrackId,
-} from '@iptvnator/shared/interfaces';
+import { preferredLanguageTrackId } from '@iptvnator/shared/interfaces';
 import type {
     PlayerController,
     PlayerControlsCommands,
     PlayerControlsState,
     PlayerTrack,
 } from './player-controls.model';
+import {
+    PLAYER_SERIES_KEY,
+    type SeriesTrackChoice,
+    SeriesTrackChoiceStore,
+    describeSeriesTrack,
+    findSeriesTrack,
+} from './series-track-choice';
 
 /** The viewer's track languages (Settings > Playback); '' means none. */
 export interface TrackLanguagePreference {
@@ -29,6 +33,10 @@ export interface ControlsTrackLanguageDeps {
     commands: () => PlayerControlsCommands;
     preference: () => TrackLanguagePreference;
     remember: (memory: TrackLanguageMemory) => void;
+    /** Tracks picked earlier in the playing series; empty without one. */
+    seriesChoice: () => SeriesTrackChoice;
+    /** Keeps a pick for the playing series; does nothing without one. */
+    rememberForSeries: (choice: SeriesTrackChoice) => void;
 }
 
 type TrackKind = 'audio' | 'subtitle';
@@ -37,11 +45,13 @@ type TrackKind = 'audio' | 'subtitle';
  * Opens a stream in the viewer's languages and remembers the ones they
  * pick. When a track list appears (or changes, as a new episode does), the
  * first audio track in the preferred language is selected, and so is a
- * subtitle track in the preferred subtitle language. A pick made in the
+ * subtitle track in the preferred subtitle language. In a series the track
+ * picked there earlier (or subtitles turned off) comes first, and the
+ * language applies only when this list has no such track. A pick made in the
  * settings panel is the viewer's and is never overridden for that list;
  * with `remember` on it also becomes the preference, and turning subtitles
- * off clears the subtitle language. Tracks without a language are left
- * alone. Subtitles are not touched on live streams, where the host keeps
+ * off clears the subtitle language. A track without a language is remembered
+ * for its series only. Subtitles are not touched on live streams, where the host keeps
  * its own per-session choice.
  */
 export class ControlsTrackLanguage {
@@ -60,12 +70,18 @@ export class ControlsTrackLanguage {
     sync(): void {
         const state = this.deps.state();
         const preference = this.deps.preference();
-        this.apply('audio', state.audioTracks, preference.audio, (id) =>
-            this.deps.commands().setAudioTrack(id)
+        const series = preference.remember ? this.deps.seriesChoice() : {};
+        this.apply(
+            'audio',
+            state.audioTracks,
+            series.audio,
+            preference.audio,
+            (id) => this.deps.commands().setAudioTrack(id)
         );
         this.apply(
             'subtitle',
             state.isLive ? [] : state.subtitleTracks,
+            series.subtitle,
             preference.subtitle,
             (id) => this.deps.commands().setSubtitleTrack(id)
         );
@@ -73,12 +89,19 @@ export class ControlsTrackLanguage {
 
     audioPicked(trackId: number): void {
         this.picked.audio = true;
-        const language = this.languageOf(
+        if (!this.deps.preference().remember) {
+            return;
+        }
+        const audio = describeSeriesTrack(
             this.deps.state().audioTracks,
             trackId
         );
-        if (language && this.deps.preference().remember) {
-            this.deps.remember({ playerAudioLanguage: language });
+        if (!audio) {
+            return;
+        }
+        this.deps.rememberForSeries({ audio });
+        if (audio.language) {
+            this.deps.remember({ playerAudioLanguage: audio.language });
         }
     }
 
@@ -90,12 +113,17 @@ export class ControlsTrackLanguage {
             return;
         }
         if (trackId < 0) {
+            this.deps.rememberForSeries({ subtitle: 'off' });
             this.deps.remember({ playerSubtitleLanguage: '' });
             return;
         }
-        const language = this.languageOf(state.subtitleTracks, trackId);
-        if (language) {
-            this.deps.remember({ playerSubtitleLanguage: language });
+        const subtitle = describeSeriesTrack(state.subtitleTracks, trackId);
+        if (!subtitle) {
+            return;
+        }
+        this.deps.rememberForSeries({ subtitle });
+        if (subtitle.language) {
+            this.deps.remember({ playerSubtitleLanguage: subtitle.language });
         }
     }
 
@@ -111,6 +139,7 @@ export class ControlsTrackLanguage {
     private apply(
         kind: TrackKind,
         tracks: readonly PlayerTrack[],
+        series: SeriesTrackChoice[TrackKind],
         preferred: string,
         select: (trackId: number) => void
     ): void {
@@ -125,19 +154,23 @@ export class ControlsTrackLanguage {
             return;
         }
         this.applied[kind] = signature;
+        if (series === 'off') {
+            // Sent whatever the list says: an engine can publish its tracks
+            // before it has turned the file's default subtitles on.
+            select(-1);
+            return;
+        }
+        const chosen = series ? findSeriesTrack(tracks, series) : null;
+        if (chosen) {
+            if (!chosen.selected) {
+                select(chosen.id);
+            }
+            return;
+        }
         const trackId = preferredLanguageTrackId(tracks, preferred);
         if (trackId !== null) {
             select(trackId);
         }
-    }
-
-    private languageOf(
-        tracks: readonly PlayerTrack[],
-        trackId: number
-    ): string | null {
-        return normalizeTrackLanguage(
-            tracks.find((track) => track.id === trackId)?.language
-        );
     }
 }
 
@@ -156,6 +189,8 @@ export function injectControlsTrackLanguage(
     controller: () => PlayerController
 ): ControlsTrackLanguage {
     const settings = inject(SettingsStore);
+    const seriesTracks = inject(SeriesTrackChoiceStore);
+    const seriesKey = inject(PLAYER_SERIES_KEY, { optional: true });
     const state = () => controller().state();
     const trackLanguage = new ControlsTrackLanguage({
         state,
@@ -174,6 +209,16 @@ export function injectControlsTrackLanguage(
             }
             // The store logs a failed save and flags it for Settings.
             void settings.updateSettings(memory).catch(() => undefined);
+        },
+        seriesChoice: () => {
+            const key = seriesKey?.();
+            return key ? seriesTracks.get(key) : {};
+        },
+        rememberForSeries: (choice) => {
+            const key = seriesKey?.();
+            if (key) {
+                seriesTracks.save(key, choice);
+            }
         },
     });
     const lists = computed(() => {

@@ -95,6 +95,7 @@ export class VjsTextTracks {
             id,
             label: track.label || track.language || `Subtitle ${id + 1}`,
             language: track.language || undefined,
+            title: track.label || undefined,
             selected: track.mode === 'showing',
         }));
     }

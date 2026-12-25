@@ -19,7 +19,7 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
         const { adapter, bridge } = bindHls(hls);
 
         expect(adapter.state().audioTracks).toEqual([
-            { id: 0, label: 'English', selected: false },
+            { id: 0, label: 'English', selected: false, title: 'English' },
             { id: 1, label: 'de', selected: true, language: 'de' },
             { id: 2, label: 'Audio 3', selected: false },
         ]);
@@ -38,7 +38,12 @@ describe('HtmlVideoPlayerControlsBridge HLS tracks', () => {
         const { adapter, bridge } = bindHls(hls);
 
         expect(adapter.state().subtitleTracks).toEqual([
-            { id: 0, label: 'English CC', selected: false },
+            {
+                id: 0,
+                label: 'English CC',
+                selected: false,
+                title: 'English CC',
+            },
             { id: 1, label: 'fr', selected: false, language: 'fr' },
             { id: 2, label: 'Subtitle 3', selected: false },
         ]);
