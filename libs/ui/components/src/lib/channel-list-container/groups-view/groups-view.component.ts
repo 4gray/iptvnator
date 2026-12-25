@@ -15,6 +15,7 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     input,
     output,
     signal,
@@ -34,6 +35,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import {
     EpgPreferencesService,
+    categorySelectionClientFor,
     ParentalLockService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -68,6 +70,9 @@ import {
     GroupManagementDialogComponent,
     GroupManagementDialogGroup,
 } from './group-management-dialog/group-management-dialog.component';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import { NotificationService } from '@iptvnator/services/notifications';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
 import { StateViewComponent } from '@iptvnator/ui/state';
@@ -252,6 +257,8 @@ export class GroupsViewComponent {
     /** Set of favorite channel URLs */
     readonly favoriteIds = input<Set<string>>(new Set());
     readonly hiddenGroupTitles = input<string[]>([]);
+    readonly legacyHiddenGroupTitles = input<string[] | undefined>(undefined);
+    private readonly injector = inject(Injector);
     /**
      * Parental lock. `lockedGroupTitles` is `null` while the lock feature is
      * off (no toggles in the dialog); `managementGroups` lists EVERY group
@@ -840,6 +847,7 @@ export class GroupsViewComponent {
         // rewrite the locks — so it sits behind the PIN like the portal
         // dialogs do.
         const playlistId = this.playlistId();
+        const requireScope = capturePersonalScopeGuard();
         if (
             !(await this.parentalLock.requestUnlock()) ||
             this.playlistId() !== playlistId
@@ -877,11 +885,33 @@ export class GroupsViewComponent {
         if (this.parentalLock.active() || this.playlistId() !== playlistId) {
             return;
         }
+        let snapshot: CategorySelectionSnapshot | undefined;
+        try {
+            if (playlistId)
+                snapshot = await categorySelectionClientFor(
+                    this.injector
+                )?.read(
+                    { sourceId: playlistId, provider: 'm3u', section: 'live' },
+                    true
+                );
+            requireScope();
+            if (this.parentalLock.active() || this.playlistId() !== playlistId)
+                return;
+        } catch {
+            this.injector
+                .get(NotificationService)
+                .error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+            return;
+        }
         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
             data: {
                 playlistId,
                 groups,
-                hiddenGroupTitles: this.hiddenGroupTitles(),
+                hiddenGroupTitles: snapshot
+                    ? (this.legacyHiddenGroupTitles() ??
+                      this.hiddenGroupTitles())
+                    : this.hiddenGroupTitles(),
+                ...(snapshot ? { snapshot } : {}),
                 ...(lockedGroupTitles ? { lockedGroupTitles } : {}),
             },
             ...dialogSize('md'),
@@ -892,7 +922,13 @@ export class GroupsViewComponent {
                 return;
             }
 
-            this.hiddenGroupTitlesChanged.emit(result.hiddenGroupTitles);
+            try {
+                requireScope();
+            } catch {
+                return;
+            }
+            if (!result.remoteSelectionSaved)
+                this.hiddenGroupTitlesChanged.emit(result.hiddenGroupTitles);
             if (result.lockedGroupTitles) {
                 this.lockedGroupTitlesChanged.emit(result.lockedGroupTitles);
             }

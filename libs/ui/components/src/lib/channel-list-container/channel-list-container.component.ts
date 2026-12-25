@@ -5,6 +5,7 @@ import {
     computed,
     effect,
     inject,
+    Injector,
     Input,
     input,
     OnDestroy,
@@ -49,6 +50,8 @@ import {
 } from 'rxjs';
 import {
     EpgPreferencesService,
+    categorySelectionClientFor,
+    categorySelectionInitialized,
     ParentalLockService,
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -67,6 +70,11 @@ import {
     PlaylistRecentlyViewedItem,
     withoutHiddenChannels,
 } from '@iptvnator/shared/interfaces';
+import {
+    compileCategorySelection,
+    type CategorySelectionSnapshot,
+} from '@iptvnator/shared/interfaces/category-selection';
+import { observePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
 import { isM3uChannelListFastPathEnabled } from './epg-enrichment.util';
@@ -371,6 +379,56 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.fetchEpgForChannels(safeValue);
     }
 
+    private readonly injector = inject(Injector);
+    private readonly syncedGroups = signal<
+        | {
+              sourceId: string;
+              scope: string;
+              selection?: CategorySelectionSnapshot;
+              unavailable?: boolean;
+          }
+        | undefined
+    >(undefined);
+    private readonly syncedGroupsEffect = effect((onCleanup) => {
+        const sourceId = this.lockPlaylistId();
+        const client = categorySelectionClientFor(this.injector);
+        if (!sourceId || !client) {
+            this.syncedGroups.set(undefined);
+            return;
+        }
+        const scope = client.observe();
+        if (!client.supports(sourceId)) {
+            this.syncedGroups.set(undefined);
+            return;
+        }
+        const target = { sourceId, provider: 'm3u', section: 'live' } as const;
+        const cached = client.peek(target);
+        this.syncedGroups.set({
+            sourceId,
+            scope,
+            selection: cached,
+            unavailable: !cached,
+        });
+        let current = true;
+        onCleanup(() => {
+            current = false;
+        });
+        void client.read(target).then(
+            (selection) => {
+                if (current)
+                    this.syncedGroups.set({ sourceId, scope, selection });
+            },
+            () => {
+                if (current)
+                    this.syncedGroups.set({
+                        sourceId,
+                        scope,
+                        unavailable: true,
+                    });
+            }
+        );
+    });
+
     readonly hiddenGroupTitles = computed(() => {
         const playlist = this.activePlaylist();
 
@@ -378,6 +436,20 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             return [];
         }
 
+        const synced = this.syncedGroups();
+        if (synced?.sourceId === playlist._id) {
+            if (synced.unavailable || synced.scope !== observePersonalScope())
+                return this.managementGroups().map((group) => group.key);
+            if (
+                synced.selection &&
+                categorySelectionInitialized(synced.selection)
+            ) {
+                const enabled = compileCategorySelection(synced.selection);
+                return this.managementGroups()
+                    .filter((group) => !enabled(group.key))
+                    .map((group) => group.key);
+            }
+        }
         return playlist.hiddenGroupTitles ?? [];
     });
 

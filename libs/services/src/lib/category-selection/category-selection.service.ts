@@ -20,6 +20,7 @@ import {
     activePersonalScope,
     capturePersonalScopeGuard,
     personalScopeGeneration,
+    observePersonalScope,
 } from '../profiles/active-scope';
 import { requestSourceServer } from '../source-sync/source-api';
 import {
@@ -104,6 +105,16 @@ export class CategorySelectionService {
         });
         inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
     }
+    /** Track refresh inputs without publishing an old profile's cached choice. */
+    observe(): PersonalScope {
+        this.source.lastSync();
+        this.source.capabilities();
+        this.source.sourceIds();
+        this.source.state();
+        this.version();
+        return observePersonalScope();
+    }
+
     supports(sourceId: string): boolean {
         return (
             !!sourceConnection() &&
