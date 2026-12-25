@@ -80,6 +80,8 @@ export interface XtreamContentItem {
     rating: string;
     added: string;
     catalog_added?: number | null;
+    /** Desktop only: position in the provider's list after a merging refresh. */
+    provider_order?: number | null;
     poster_url: string;
     backdrop_url?: string | null;
     tmdb_id?: number | null;

@@ -63,10 +63,14 @@ export const filterByMinRating = (
 const getItemDate = (item: XtreamSelectionItem): number =>
     item.catalog_added ?? (Number.parseInt(item.added ?? '', 10) || 0) * 1000;
 
+/** A refresh that merged into kept rows stores the position; else the row ID carries it. */
+const importOrder = (item: XtreamSelectionItem): number =>
+    Number(item.provider_order ?? item.id);
+
 const compareImportOrder = (
     a: XtreamSelectionItem,
     b: XtreamSelectionItem
-): number => Number(a.id) - Number(b.id);
+): number => importOrder(a) - importOrder(b) || Number(a.id) - Number(b.id);
 
 export const sortByMode = (
     items: XtreamSelectionItem[],
@@ -74,8 +78,9 @@ export const sortByMode = (
     sqliteCatalog = false
 ): XtreamSelectionItem[] => {
     if (sortMode === 'provider') {
-        // SQLite imports assign local IDs in response order. The usual cache
-        // query orders by date, while API-backed catalogs retain array order.
+        // SQLite imports assign local IDs in response order and a merging
+        // refresh stores the position. The usual cache query orders by
+        // date, while API-backed catalogs retain array order.
         return sqliteCatalog ? [...items].sort(compareImportOrder) : items;
     }
 

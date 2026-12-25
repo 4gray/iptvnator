@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -18,7 +18,23 @@ function contentListFields(type: ContentListType) {
     const fields = selectContentFields();
     return type === 'live'
         ? fields
-        : { ...fields, catalog_added: schema.content.catalogAdded };
+        : {
+              ...fields,
+              catalog_added: schema.content.catalogAdded,
+              provider_order: schema.content.providerOrder,
+          };
+}
+
+/**
+ * The provider's order. A first import numbers the rows in it, so their IDs
+ * carry it; a refresh that merged into kept rows stores it in
+ * `provider_order`, for every row of the type at once.
+ */
+function providerOrder() {
+    return [
+        sql`coalesce(${schema.content.providerOrder}, ${schema.content.id})`,
+        asc(schema.content.id),
+    ];
 }
 
 function contentListConditions(playlistId: string, type: ContentListType) {
@@ -31,8 +47,8 @@ function contentListConditions(playlistId: string, type: ContentListType) {
 }
 
 /**
- * One source's saved list of a content type, live in row order and movies
- * and series newest first.
+ * One source's saved list of a content type, live in provider order and
+ * movies and series newest first.
  *
  * `content` has no source column, so left to the planner the join starts
  * from `idx_content_type_added (type)` and walks that type's rows of every
@@ -60,7 +76,7 @@ export function buildContentListQuery(
             .where(and(...conditions));
 
         return type === 'live'
-            ? typeFirst.orderBy(asc(schema.content.id))
+            ? typeFirst.orderBy(...providerOrder())
             : typeFirst.orderBy(desc(schema.content.added));
     }
 
@@ -76,7 +92,7 @@ export function buildContentListQuery(
         );
 
     return type === 'live'
-        ? sourceFirst.orderBy(asc(schema.content.id))
+        ? sourceFirst.orderBy(...providerOrder())
         : sourceFirst.orderBy(
               desc(schema.content.added),
               desc(schema.content.id)

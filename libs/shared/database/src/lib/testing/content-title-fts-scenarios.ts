@@ -145,6 +145,34 @@ function failExec(sqlite: Sqlite, fragment: string): () => void {
     };
 }
 
+function triggerSql(sqlite: Sqlite, name: string): string {
+    return (
+        sqlite
+            .prepare(
+                `SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?`
+            )
+            .get(name) as { sql: string }
+    ).sql;
+}
+
+/** Puts back the update trigger 0.22-0.26 created: it fires for any column. */
+function widenUpdateTrigger(sqlite: Sqlite, index: string) {
+    const narrow = triggerSql(sqlite, `${index}_au`);
+    assert.match(narrow, /AFTER UPDATE OF id, title ON content/);
+    sqlite.exec(`DROP TRIGGER ${index}_au`);
+    sqlite.exec(narrow.replace('AFTER UPDATE OF id, title', 'AFTER UPDATE'));
+}
+
+/** Rows changed by `sql`, counting what its triggers wrote to the index. */
+function totalChanges(sqlite: Sqlite, sql: string): number {
+    const total = () =>
+        (sqlite.prepare(`SELECT total_changes() AS n`).get() as { n: number })
+            .n;
+    const before = total();
+    sqlite.exec(sql);
+    return total() - before;
+}
+
 /** Writes on both sides of the cursor, from another connection. */
 function writeDuringBuild(writer: Sqlite) {
     writer.exec(`UPDATE content SET title = 'Amélie renamed' WHERE id = 1`);
@@ -293,6 +321,50 @@ export const contentTitleFtsScenarios: Record<
         // The runtime can fold now: the plain half-build is not resumed.
         assert.equal(prepareContentTitleFts(sqlite, LIMIT), 'deferred');
         assert.equal(state(sqlite, CONTENT_TITLE_FTS_BUILD_CURSOR_KEY), '0');
+        buildToEnd(sqlite);
+        verifyFinished(sqlite);
+    },
+    'an update trigger from before 0.27 is replaced and skips other columns': (
+        open
+    ) => {
+        const sqlite = open();
+        legacyProfile(sqlite, 'indexed');
+        sqlite.exec(`ALTER TABLE content ADD COLUMN provider_order INTEGER`);
+        widenUpdateTrigger(sqlite, 'content_title_fts');
+        const position = `UPDATE content SET provider_order = id`;
+        // Each of the rows also deleted from and inserted into the index.
+        assert.ok(totalChanges(sqlite, position) > ROWS);
+        assert.equal(prepareContentTitleFts(sqlite), 'rebuilt');
+        assert.match(
+            triggerSql(sqlite, 'content_title_fts_au'),
+            /AFTER UPDATE OF id, title ON content/
+        );
+        assert.equal(totalChanges(sqlite, position), ROWS);
+        sqlite.exec(`UPDATE content SET title = 'Amélie renamed' WHERE id = 1`);
+        assert.equal(match(sqlite, 'renamed').includes(1), true);
+        assert.equal(match(sqlite, 'Synthetic').includes(1), false);
+        verifyFinished(sqlite);
+    },
+    'a build started before 0.27 resumes with the narrow update trigger': (
+        open
+    ) => {
+        const sqlite = open();
+        legacyProfile(sqlite, 'indexed');
+        assert.equal(prepareContentTitleFts(sqlite, LIMIT), 'deferred');
+        buildContentTitleFtsBatch(sqlite, 25);
+        widenUpdateTrigger(sqlite, 'content_title_fts');
+        widenUpdateTrigger(sqlite, 'content_title_fts_next');
+        assert.equal(prepareContentTitleFts(sqlite, LIMIT), 'deferred');
+        for (const index of ['content_title_fts', 'content_title_fts_next']) {
+            assert.match(
+                triggerSql(sqlite, `${index}_au`),
+                /AFTER UPDATE OF id, title ON content/
+            );
+        }
+        assert.equal(state(sqlite, CONTENT_TITLE_FTS_BUILD_CURSOR_KEY), '25');
+        const writer = open();
+        writeDuringBuild(writer);
+        writer.close();
         buildToEnd(sqlite);
         verifyFinished(sqlite);
     },
