@@ -812,6 +812,41 @@ while at least one group exists. If the last group disappears, settings close.
 - **Colors** follow the color-as-state rule of the dock: cyan means "on",
   violet means "changed", and neutral rows/items read as the default.
 
+### Track language memory
+
+`ControlsTrackLanguage` (`controls-track-language.ts`) opens a stream in the
+viewer's languages and remembers the ones they pick. It needs nothing from
+an engine beyond the optional `language` on `PlayerTrack`, which every
+adapter fills with whatever the stream reports (ISO 639-1, ISO 639-2 or a
+BCP 47 tag; `normalizeTrackLanguage` in `@iptvnator/shared/interfaces` folds
+them to one code).
+
+- **Apply.** When a track list appears or changes (its ids and languages,
+  not its selection), the first audio track in `playerAudioLanguage` is
+  selected through `setAudioTrack`, and the first subtitle track in
+  `playerSubtitleLanguage` through `setSubtitleTrack`. Nothing happens when
+  the selected track already matches, no track matches, or the setting is
+  empty. A subtitle language applies whatever `showCaptions` says: it is
+  there because the viewer picked subtitles before.
+- **Remember.** `ControlsMenuSelection` (built by
+  `injectControlsMenuSelection`, which attaches the memory) reports each audio and subtitle pick
+  made in the settings panel. With `playerRememberTrackLanguage` on (the
+  default) the picked track's language is saved, and turning subtitles off
+  clears the subtitle language. A track without a language changes nothing.
+  After a pick the list is the viewer's and is not overridden again until
+  another list arrives. Opening the subtitle file picker counts as a pick
+  too (nothing is remembered), so the loaded file stays selected when it
+  joins the list.
+- **Live streams.** Audio follows the preference; subtitles are neither
+  applied nor remembered, because hosts keep their own per-session choice
+  for live subtitles.
+- **Not covered.** The Embedded MPV native-view strip has its own track
+  menus and does not mount the shared controls, so it neither applies nor
+  remembers. Vendor chrome (shared controls turned off) is the same.
+
+The engine starts on its default track and is switched once the list is
+known, so a file can play a moment of the first track before the switch.
+
 ### Video fit
 
 The shared settings panel has an Image radio group: Fit (selected by default),
@@ -2115,6 +2150,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── settings-radio-group.directive.ts
 ├── controls-fullscreen.ts
 ├── controls-menu-selection.ts
+├── controls-track-language.ts
 ├── controls-menu-state.ts
 ├── controls-shortcuts.ts
 ├── controls-chrome-interactions.ts

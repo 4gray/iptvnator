@@ -825,7 +825,8 @@ describe('source server settings', () => {
             expect(component.urlControl.invalid).toBe(true);
             expect(component.token).toBe('keep-token');
             expect(
-                fixture.nativeElement.querySelector('.app-field__error').textContent
+                fixture.nativeElement.querySelector('.app-field__error')
+                    .textContent
             ).toContain('SOURCE_SYNC.URL_INVALID');
         }
     );
@@ -889,9 +890,7 @@ describe('source server settings', () => {
         'identifies an access challenge during discovery (%s)',
         async (status) => {
             window.electron = {} as typeof window.electron;
-            globalThis.fetch = vi
-                .fn()
-                .mockResolvedValue({ ok: false, status });
+            globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status });
             fixture.componentInstance.token = 'keep-token';
             await fixture.componentInstance.connect();
             expect(fixture.componentInstance.message()).toBe(

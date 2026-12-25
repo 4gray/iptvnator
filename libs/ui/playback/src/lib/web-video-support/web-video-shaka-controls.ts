@@ -74,6 +74,7 @@ export class WebVideoShakaControls {
                     track.label ||
                     track.language ||
                     `Audio ${index + 1}`,
+                language: track.language || undefined,
                 selected: track.active,
             })
         );
@@ -150,6 +151,7 @@ export class WebVideoShakaControls {
         return player.getTextTracks().map((track, index) => ({
             id: index,
             label: formatTextTrackLabel(track, index),
+            language: track.language || undefined,
             selected: track.active,
         }));
     }

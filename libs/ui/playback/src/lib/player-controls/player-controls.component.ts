@@ -25,7 +25,7 @@ import { ControlsChromeInteractions } from './controls-chrome-interactions';
 import { ControlsFeedback } from './controls-feedback';
 import { ControlsFullscreen } from './controls-fullscreen';
 import { ControlsLayout } from './controls-layout';
-import { ControlsMenuSelection } from './controls-menu-selection';
+import { injectControlsMenuSelection } from './controls-menu-selection';
 import { type ControlsMenu, ControlsMenuState } from './controls-menu-state';
 import { ControlsSettings } from './controls-settings';
 import { ControlsShortcuts } from './controls-shortcuts';
@@ -166,8 +166,8 @@ export class PlayerControlsComponent implements OnDestroy {
         controller: () => this.controller(),
         revealSticky: () => this.reveal({ scheduleHide: false }),
     });
-    readonly menuSelection = new ControlsMenuSelection({
-        commands: () => this.controller().commands,
+    readonly menuSelection = injectControlsMenuSelection({
+        controller: () => this.controller(),
         revealSticky: () => this.reveal({ scheduleHide: false }),
     });
     readonly volumeInteractions = new ControlsVolumeInteractions({

@@ -98,7 +98,8 @@ describe('hosted device settings', () => {
 
     it('shows a single-use QR, allows copying it, and requires approval and revocation actions', async () => {
         expect(
-            root.querySelector('[data-test-id="hosted-device-pair"]')?.textContent
+            root.querySelector('[data-test-id="hosted-device-pair"]')
+                ?.textContent
         ).toContain('HOSTED_SERVER.PAIR_DEVICE');
         clickButton('[data-test-id="hosted-device-pair"]');
         await vi.advanceTimersByTimeAsync(0);
@@ -166,7 +167,8 @@ describe('hosted device settings', () => {
         fixture.componentRef.setInput('cloudflare', true);
         fixture.detectChanges();
         currentInviteUrl = `https://library.example.test/connect-device.html#iptvnator-access=synthetic&invite=${inviteId}`;
-        const qr = () => root.querySelector('[data-test-id="hosted-device-pair-qr"]');
+        const qr = () =>
+            root.querySelector('[data-test-id="hosted-device-pair-qr"]');
         snapshot = { pending: [], devices: [], inviteActive: true };
         clickButton('[data-test-id="hosted-device-pair"]');
         await vi.advanceTimersByTimeAsync(0);
@@ -182,8 +184,12 @@ describe('hosted device settings', () => {
         await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
         expect(qr()).toBeNull();
-        expect(root.querySelector('[data-test-id="hosted-device-copy-link"]')).toBeNull();
-        expect(root.querySelector('.device-row')?.textContent).toContain(device.name);
+        expect(
+            root.querySelector('[data-test-id="hosted-device-copy-link"]')
+        ).toBeNull();
+        expect(root.querySelector('.device-row')?.textContent).toContain(
+            device.name
+        );
     });
 
     it('shows pairing approval only after the server confirms the device setting', async () => {
@@ -243,7 +249,10 @@ describe('hosted device settings', () => {
     it('clears a displayed QR when the pairing mode or device address changes', async () => {
         const qr = '[data-test-id="hosted-device-pair-qr"]';
         const pair = '[data-test-id="hosted-device-pair"]';
-        fixture.componentRef.setInput('deviceEndpoint', 'http://192.168.40.5:4334');
+        fixture.componentRef.setInput(
+            'deviceEndpoint',
+            'http://192.168.40.5:4334'
+        );
         fixture.detectChanges();
         clickButton(pair);
         await vi.advanceTimersByTimeAsync(0);
@@ -258,7 +267,10 @@ describe('hosted device settings', () => {
         fixture.detectChanges();
         expect(root.querySelector(qr)).not.toBeNull();
 
-        fixture.componentRef.setInput('deviceEndpoint', 'http://192.168.40.6:4334');
+        fixture.componentRef.setInput(
+            'deviceEndpoint',
+            'http://192.168.40.6:4334'
+        );
         fixture.detectChanges();
         expect(root.querySelector(qr)).toBeNull();
     });

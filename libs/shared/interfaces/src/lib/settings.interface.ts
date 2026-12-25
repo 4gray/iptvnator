@@ -181,6 +181,24 @@ export interface Settings {
      */
     playerAutoSkipIntro?: boolean;
     /**
+     * Preferred audio language as an ISO 639-1 code; '' or missing means
+     * none. When a stream offers an audio track in it, the shared player
+     * controls select that track.
+     */
+    playerAudioLanguage?: string;
+    /**
+     * Preferred subtitle language as an ISO 639-1 code; '' or missing means
+     * none. A video that has subtitles in it opens with them on, whatever
+     * `showCaptions` says. Not applied to live streams.
+     */
+    playerSubtitleLanguage?: string;
+    /**
+     * A track picked in the player updates the two languages above, and
+     * turning subtitles off clears the subtitle language. On by default;
+     * missing values mean enabled.
+     */
+    playerRememberTrackLanguage?: boolean;
+    /**
      * Slide the live channel list over the video in fullscreen — resting the
      * mouse on the left edge, tapping that edge on touch, or pressing `C` —
      * so a channel can be switched without leaving fullscreen. On by

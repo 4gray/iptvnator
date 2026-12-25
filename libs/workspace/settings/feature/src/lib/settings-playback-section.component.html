@@ -718,6 +718,149 @@
                 </div>
             </div>
 
+            <div class="setting-item" data-setting-id="player-audio-language">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.PLAYER_AUDIO_LANGUAGE' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_AUDIO_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #audioLanguageField="appField"
+                        [label]="'SETTINGS.PLAYER_AUDIO_LANGUAGE' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="playerAudioLanguage"
+                                [aria-labelledby]="audioLanguageField.labelId"
+                                data-test-id="select-player-audio-language"
+                            >
+                                <mat-option value="">{{
+                                    'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
+                                        | translate
+                                }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerAudioLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
+                                @for (
+                                    language of trackLanguages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.label
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div
+                class="setting-item"
+                data-setting-id="player-subtitle-language"
+            >
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.PLAYER_SUBTITLE_LANGUAGE' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_SUBTITLE_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #subtitleLanguageField="appField"
+                        [label]="
+                            'SETTINGS.PLAYER_SUBTITLE_LANGUAGE' | translate
+                        "
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="playerSubtitleLanguage"
+                                [aria-labelledby]="
+                                    subtitleLanguageField.labelId
+                                "
+                                data-test-id="select-player-subtitle-language"
+                            >
+                                <mat-option value="">{{
+                                    'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
+                                        | translate
+                                }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerSubtitleLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
+                                @for (
+                                    language of trackLanguages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.label
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div
+                class="setting-item"
+                data-setting-id="player-remember-track-language"
+            >
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE'
+                                | translate
+                        }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE'
+                                | translate
+                        "
+                        formControlName="playerRememberTrackLanguage"
+                        data-test-id="player-remember-track-language-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+
             <!-- A details-page feature: shown for every player, not only the web ones. -->
             <div
                 class="setting-item"

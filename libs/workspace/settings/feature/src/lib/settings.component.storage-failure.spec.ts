@@ -105,7 +105,9 @@ describe('SettingsComponent storage failures', () => {
 
     it('marks the form pristine only after the settings write succeeded', async () => {
         const save = vi.spyOn(component.form, 'save');
-        vi.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation(() => undefined);
+        vi.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation(
+            () => undefined
+        );
         component.settingsForm.markAsDirty();
 
         component.onSubmit();
@@ -212,7 +214,9 @@ describe('SettingsComponent storage failures', () => {
     it('retries failed source cleanup on an explicit EPG save and clears dirty state only on success', async () => {
         await fixture.whenStable();
         const save = vi.spyOn(component.form, 'save');
-        vi.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation(() => undefined);
+        vi.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation(
+            () => undefined
+        );
         component.form.setEpgUrls(['removed-source']);
         component.form.removeEpgSource(0);
         component.settingsForm.patchValue({

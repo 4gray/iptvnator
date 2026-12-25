@@ -66,9 +66,7 @@ describe('SettingsPlaylistResetFacade', () => {
                 MockProvider(MatDialog, { open: vi.fn() }),
                 { provide: LazySnackBar, useClass: LazySnackBarStub },
                 MockProvider(DatabaseService, {
-                    createOperationId: vi
-                        .fn()
-                        .mockReturnValue('delete-all-op'),
+                    createOperationId: vi.fn().mockReturnValue('delete-all-op'),
                     deleteAllPlaylists: vi.fn().mockResolvedValue(true),
                 }),
                 MockProvider(PlaylistsService, {
@@ -279,9 +277,7 @@ describe('SettingsPlaylistResetFacade', () => {
 
     it('surfaces a failure snackbar when the wipe reports no success', async () => {
         setPlaylists([createPlaylistMeta({ _id: 'm3u-1' })]);
-        (databaseService.deleteAllPlaylists as Mock).mockResolvedValue(
-            false
-        );
+        (databaseService.deleteAllPlaylists as Mock).mockResolvedValue(false);
         vi.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
