@@ -1,5 +1,5 @@
 ---
-type: internal
+type: feature
 area: tv
 ---
 

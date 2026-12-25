@@ -14,6 +14,7 @@ function fixture() {
         data: { activeId: 'fixture', sources: [], epg: false },
         catalog: { items: [], categories: [] },
         catalogKey: 'fixture',
+        categorySelection: { scope: {kind: 'shared'}, linked: false, supported: false, status: 'legacy' },
         fullscreen: false,
         ready: true,
         busy: true,
