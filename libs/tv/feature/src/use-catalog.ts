@@ -68,18 +68,7 @@ export function useCatalog(
     const priorRoute = useRef(route);
     /** The first page failed because a gateway refused the list for its size. */
     const refused = useRef(false);
-    const latest = useRef({
-        key,
-        route,
-        provider,
-        ready,
-        active,
-        finishFocus,
-        sort,
-        selection,
-        reportConnection,
-    });
-    latest.current = {
+    const inputs = {
         key,
         route,
         provider,
@@ -90,6 +79,8 @@ export function useCatalog(
         selection,
         reportConnection,
     };
+    const latest = useRef(inputs);
+    latest.current = inputs;
     /** Changes when the whole list behind the shown kind was replaced. */
     const listRevision = (current: typeof latest.current) =>
         current.provider.current?.revision?.(current.route.kind) ?? 0;
@@ -203,46 +194,28 @@ export function useCatalog(
         };
         snapshot.current = initial;
         setState(initial);
-        // Delay an edit (including erasing the last character) without delaying
-        // initial category browsing or exposing a stale result.
-        const editing =
-            previousRoute.view === route.view &&
-            previousRoute.kind === route.kind &&
-            previousRoute.category === route.category &&
-            previousRoute.query !== route.query;
-        scheduled.current = true;
-        const timer = setTimeout(
+        return scheduleCatalogueLoad(
+            previousRoute,
+            route,
+            scheduled,
+            () => latest.current.key === key && latest.current.active,
+            () => void load(false),
             () => {
-                if (latest.current.key !== key || !latest.current.active)
-                    return;
-                scheduled.current = false;
-                void load(false);
-            },
-            editing || route.query ? SEARCH_IDLE_MS : 0
+                lane.current.cancel();
+                request.current = false;
+            }
         );
-        return () => {
-            clearTimeout(timer);
-            scheduled.current = false;
-            lane.current.cancel();
-            request.current = false;
-        };
     }, [key, active]);
     return {
         ...visibleGrid(route, state, key, active && !!ready),
-        loadMore: () => {
-            if (!latest.current.active || scheduled.current) return;
-            const append = snapshot.current.catalog.items.length > 0;
-            // Only Retry loading asks again while an error shows: after a
-            // size refusal it lets the list be downloaded once more, in one
-            // ordinary request that leaving the grid cancels.
-            if (!append && refused.current) {
-                refused.current = false;
-                latest.current.provider.current?.forgetRefusal?.(
-                    latest.current.route.kind
-                );
-            }
-            void load(append);
-        },
+        loadMore: () =>
+            loadCataloguePage(
+                latest.current,
+                scheduled.current,
+                snapshot.current.catalog,
+                refused,
+                load
+            ),
         /**
          * Shows the first page of the newest list in place, keeping the shown
          * titles until it arrives. A grid whose own list was not replaced,
@@ -263,6 +236,57 @@ export function useCatalog(
         },
         catalogKey: key,
     };
+}
+
+/** Delay edits, including erasing the last character, without delaying initial browse. */
+function scheduleCatalogueLoad(
+    previousRoute: Route,
+    route: Route,
+    scheduled: { current: boolean },
+    owns: () => boolean,
+    load: () => void,
+    cancel: () => void
+) {
+    const editing =
+        previousRoute.view === route.view &&
+        previousRoute.kind === route.kind &&
+        previousRoute.category === route.category &&
+        previousRoute.query !== route.query;
+    scheduled.current = true;
+    const timer = setTimeout(
+        () => {
+            if (!owns()) return;
+            scheduled.current = false;
+            load();
+        },
+        editing || route.query ? SEARCH_IDLE_MS : 0
+    );
+    return () => {
+        clearTimeout(timer);
+        scheduled.current = false;
+        cancel();
+    };
+}
+
+/** Only Retry loading clears a size refusal; never bypass an idle search timer. */
+function loadCataloguePage(
+    current: {
+        active: boolean;
+        route: Route;
+        provider: { current?: ProviderClient };
+    },
+    scheduled: boolean,
+    catalog: Catalog,
+    refused: { current: boolean },
+    load: (append: boolean) => Promise<void>
+) {
+    if (!current.active || scheduled) return;
+    const append = catalog.items.length > 0;
+    if (!append && refused.current) {
+        refused.current = false;
+        current.provider.current?.forgetRefusal?.(current.route.kind);
+    }
+    void load(append);
 }
 
 function blankSearch(route: Route) {
