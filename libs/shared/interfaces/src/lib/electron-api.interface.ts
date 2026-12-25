@@ -93,6 +93,8 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogGenreQuery,
+    StalkerCatalogGenreText,
     StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
@@ -1510,6 +1512,14 @@ export interface ElectronBridgeApi {
         playlistId: string,
         query: StalkerCatalogSearchQuery
     ) => Promise<StalkerCatalogSearchPage | null>;
+    /**
+     * The genre texts of a list the local copy can answer, with their title
+     * counts; `null` when the portal has to answer that list.
+     */
+    dbGetStalkerCatalogGenres: (
+        playlistId: string,
+        query: StalkerCatalogGenreQuery
+    ) => Promise<StalkerCatalogGenreText[] | null>;
     /**
      * One title of the local copy by its portal id, as the portal listed it;
      * `null` when the copy does not hold it.

@@ -73,6 +73,11 @@ const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
 };
+const stalkerCatalogGenreQuery = {
+    type: 'vod',
+    term: '',
+    listing: { categoryId: '7', sortBy: 'added' },
+};
 const stalkerCatalogPage = {
     type: 'vod',
     status: 'running',
@@ -768,6 +773,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
             playlistId: 'playlist-1',
             query: { type: 'vod', term: 'matrix', page: 1 },
         },
+    },
+    {
+        operation: 'DB_GET_STALKER_CATALOG_GENRES',
+        args: ['playlist-1', stalkerCatalogGenreQuery],
+        payload: { playlistId: 'playlist-1', query: stalkerCatalogGenreQuery },
     },
     {
         operation: 'DB_GET_STALKER_CATALOG_ITEM',

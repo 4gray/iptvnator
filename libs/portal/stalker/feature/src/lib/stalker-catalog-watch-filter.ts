@@ -91,6 +91,7 @@ export function createStalkerCatalogWatchFilter(
             store.selectedCategoryId(),
             store.searchPhrase(),
             store.contentSortMode(),
+            store.activeGenre(),
             enabled(),
         ]);
         const busy = loading();

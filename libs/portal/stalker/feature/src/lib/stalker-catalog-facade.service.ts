@@ -22,6 +22,7 @@ import {
 } from '@iptvnator/portal/stalker/data-access/store';
 import { injectTranslationTick } from '@iptvnator/services';
 import {
+    CatalogGenreKey,
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
     PortalCatalogSortMode,
@@ -141,6 +142,9 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
             ? this.stalkerStore.contentSortMode()
             : null;
     });
+    /** Offered while the local copy serves the list; see the store. */
+    readonly genreFacets = this.stalkerStore.genreFacets;
+    readonly genreFilter = this.stalkerStore.activeGenre;
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {
         const playlist = this.stalkerStore.currentPlaylist();
         if (!playlist?._id) {
@@ -257,6 +261,10 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
         localStorage.setItem(SORT_STORAGE_KEY, mode);
     }
 
+    setGenreFilter(genre: CatalogGenreKey | null): void {
+        this.stalkerStore.setGenreFilter(genre);
+    }
+
     private scrollIdentity(): string {
         return [
             // The playlist belongs to the identity: the route provider (and
@@ -267,6 +275,7 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
             String(this.stalkerStore.selectedCategoryId() ?? ''),
             this.stalkerStore.searchPhrase(),
             this.stalkerStore.contentSortMode(),
+            this.stalkerStore.activeGenre(),
             this.hideWatched.enabled(),
         ].join('|');
     }

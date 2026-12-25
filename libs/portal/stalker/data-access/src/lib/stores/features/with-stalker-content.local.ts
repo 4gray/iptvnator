@@ -1,10 +1,14 @@
+import { patchState } from '@ngrx/signals';
+import type { CatalogGenreKey } from '@iptvnator/portal/shared/util';
 import {
     ALL_CATEGORIES_WITHHELD,
     STALKER_CATALOG_NEW_CATEGORY_ID,
     type PlaylistMeta,
+    type StalkerCatalogListing,
 } from '@iptvnator/shared/interfaces';
 import type { StalkerVodSource } from '../../models';
 import { executeStalkerRequest } from '../utils';
+import { chosenGenreTexts } from './with-stalker-content.genres';
 import type { StalkerContentParams } from './with-stalker-content.page';
 import type { StalkerContentRuntime } from './with-stalker-content.runtime';
 import {
@@ -32,6 +36,7 @@ function listKey(params: StalkerContentParams): string {
         params.category,
         params.search,
         params.sortBy,
+        params.genre ?? null,
     ]);
 }
 
@@ -69,7 +74,10 @@ async function readCopy(
     playlist: PlaylistMeta,
     params: StalkerContentParams,
     categoryId: string,
-    excludeCategoryIds?: string[]
+    narrowed: Pick<
+        StalkerCatalogListing,
+        'excludeCategoryIds' | 'genreTexts'
+    > = {}
 ): Promise<StalkerOrderedListResponse | null> {
     const search =
         typeof window !== 'undefined'
@@ -87,7 +95,7 @@ async function readCopy(
             listing: {
                 categoryId,
                 sortBy: params.sortBy === 'name' ? 'name' : 'added',
-                ...(excludeCategoryIds ? { excludeCategoryIds } : {}),
+                ...narrowed,
             },
         });
         if (!result || !Array.isArray(result.items)) {
@@ -129,6 +137,15 @@ export async function requestStalkerContentPage(
             playlist,
             query
         );
+    if (params.genre) {
+        return requestGenrePage(
+            runtime,
+            playlist,
+            { ...params, genre: params.genre },
+            categoryId,
+            isCurrentRequest
+        );
+    }
     if (categoryId === STALKER_CATALOG_NEW_CATEGORY_ID) {
         return requestNewTitlesPage(runtime, playlist, params);
     }
@@ -155,6 +172,45 @@ export async function requestStalkerContentPage(
     }
     if (firstPage) remember(runtime, key, 'portal');
     return askPortal();
+}
+
+/** Whether the copy answered the first page of this list. */
+export function isListedByCopy(
+    runtime: StalkerContentRuntime,
+    params: StalkerContentParams
+): boolean {
+    return (
+        !!params.genre ||
+        params.category === STALKER_CATALOG_NEW_CATEGORY_ID ||
+        runtime.catalogPageSources.get(listKey(params)) === 'local'
+    );
+}
+
+/**
+ * Portals cannot narrow a list by genre, so only the copy answers here. When
+ * it stops answering the choice is dropped and the whole list comes back.
+ */
+async function requestGenrePage(
+    runtime: StalkerContentRuntime,
+    playlist: PlaylistMeta,
+    params: StalkerContentParams & { genre: CatalogGenreKey },
+    categoryId: string,
+    isCurrentRequest: () => boolean
+): Promise<StalkerOrderedListResponse> {
+    const narrowed = await chosenGenreTexts(
+        runtime,
+        playlist,
+        params,
+        isCurrentRequest
+    );
+    const local =
+        narrowed && (await readCopy(playlist, params, categoryId, narrowed));
+    if (local) return local;
+    if (isCurrentRequest()) {
+        patchState(runtime.store, { genreChoice: null, genreTexts: null });
+        runtime.store.setPage?.(0);
+    }
+    throw new Error('A genre needs a finished local catalog copy.');
 }
 
 /**
@@ -184,7 +240,7 @@ async function requestNewTitlesPage(
                   playlist,
                   params,
                   STALKER_CATALOG_NEW_CATEGORY_ID,
-                  [...withheld]
+                  { excludeCategoryIds: [...withheld] }
               )
             : null;
     if (!local) {
