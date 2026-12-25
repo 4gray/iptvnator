@@ -977,8 +977,8 @@ export class LiveStreamLayoutComponent
         this.disconnectRemoteControl = connectRemoteControl(
             this.remoteControlBridge,
             {
-                channelChange: (direction) =>
-                    this.handleRemoteChannelChange(direction),
+                channelChange: (...args) =>
+                    this.handleRemoteChannelChange(...args),
                 command: (command) => this.handleRemoteControlCommand(command),
             }
         );
@@ -1311,7 +1311,10 @@ export class LiveStreamLayoutComponent
     }
 
     /** False when no channel is playing or tuning, so there is nothing to step from. */
-    private handleRemoteChannelChange(direction: 'up' | 'down'): boolean {
+    private handleRemoteChannelChange(
+        direction: 'up' | 'down',
+        steps?: number
+    ): boolean {
         const selectionBased = this.usesSelectionForRemote();
         const tuning = selectionBased
             ? undefined
@@ -1327,7 +1330,8 @@ export class LiveStreamLayoutComponent
             channels,
             activeItem.xtream_id,
             direction,
-            (item) => item.xtream_id
+            (item) => item.xtream_id,
+            steps
         );
 
         const socketless = this.usesEmbeddedPlayer()

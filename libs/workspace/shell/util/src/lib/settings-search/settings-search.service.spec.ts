@@ -38,6 +38,7 @@ interface RuntimeStub {
     supportsProviderEpg: boolean;
     supportsRemoteControl: boolean;
     supportsStartupWindowMode: boolean;
+    supportsCouchMode: boolean;
     usesCustomWindowControls: boolean;
     supportsPortalConnectivityGuard: boolean;
     supportsManagedExternalPlayers: boolean;
@@ -114,6 +115,7 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsEpgDataManagement: true,
     supportsRemoteControl: true,
     supportsStartupWindowMode: true,
+    supportsCouchMode: true,
     usesCustomWindowControls: true,
     supportsPortalConnectivityGuard: true,
     supportsManagedExternalPlayers: true,

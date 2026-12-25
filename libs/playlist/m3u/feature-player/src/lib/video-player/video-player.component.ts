@@ -1031,8 +1031,8 @@ export class VideoPlayerComponent
         this.disconnectRemoteControl = connectRemoteControl(
             this.remoteControlBridge,
             {
-                channelChange: (direction) =>
-                    this.handleRemoteChannelChange(direction),
+                channelChange: (...args) =>
+                    this.handleRemoteChannelChange(...args),
                 command: (command) => this.handleRemoteControlCommand(command),
             }
         );
@@ -1083,7 +1083,7 @@ export class VideoPlayerComponent
     /**
      * Handle remote control channel change
      */
-    handleRemoteChannelChange(direction: 'up' | 'down'): void {
+    handleRemoteChannelChange(direction: 'up' | 'down', steps = 1): void {
         this.debugLog('Remote control channel change:', direction);
 
         // Use combineLatest to get both values and take only the first emission
@@ -1118,7 +1118,8 @@ export class VideoPlayerComponent
                             zappable,
                             activeChannel.url,
                             direction,
-                            (channel) => channel.url
+                            (channel) => channel.url,
+                            steps
                         ) ??
                         (direction === 'up'
                             ? zappable[zappable.length - 1]

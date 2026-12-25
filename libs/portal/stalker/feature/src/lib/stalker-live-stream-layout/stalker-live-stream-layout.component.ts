@@ -1037,8 +1037,8 @@ export class StalkerLiveStreamLayoutComponent
         this.disconnectRemoteControl = connectRemoteControl(
             this.remoteControlBridge,
             {
-                channelChange: (direction) =>
-                    this.handleRemoteChannelChange(direction),
+                channelChange: (...args) =>
+                    this.handleRemoteChannelChange(...args),
                 command: (command) => this.handleRemoteControlCommand(command),
             }
         );
@@ -2146,12 +2146,18 @@ export class StalkerLiveStreamLayoutComponent
         return this.runtime.supportsRemoteControl ? window.electron : undefined;
     }
 
-    private handleRemoteChannelChange(direction: 'up' | 'down'): void {
-        this.handleAdjacentChannelChange(direction);
+    private handleRemoteChannelChange(
+        direction: 'up' | 'down',
+        steps?: number
+    ): void {
+        this.handleAdjacentChannelChange(direction, steps);
     }
 
-    private handleAdjacentChannelChange(direction: 'up' | 'down'): void {
-        this.navigation.adjacent(direction);
+    private handleAdjacentChannelChange(
+        direction: 'up' | 'down',
+        steps?: number
+    ): void {
+        this.navigation.adjacent(direction, steps);
     }
 
     private handleRemoteControlCommand(command: {
