@@ -1,4 +1,5 @@
 import { useLayoutEffect } from 'preact/hooks';
+import { PlayerTracks } from './player-tracks';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
@@ -275,6 +276,11 @@ export function NativePlayerView({
                                     Go to playlist
                                 </button>
                             ) : null}
+                            <PlayerTracks
+                                video={element}
+                                itemId={current?.id}
+                                reveal={controls.reveal}
+                            />
                             <button
                                 class="tv-toggle"
                                 aria-pressed={
