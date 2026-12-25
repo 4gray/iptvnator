@@ -82,7 +82,7 @@
         @let showFolderActions =
             !folderView()?.selectionMode() && !!folderView()?.canFile(ch);
         <app-channel-list-item
-            [class.stack-actions]="showFolderActions"
+            [class.even-rows]="!!folderView()?.canFile(ch)"
             [isDraggable]="
                 canDragDrop() ||
                 (canDragToFolder() && !!folderView()?.canFile(ch))
@@ -128,7 +128,8 @@
             [catchupDays]="catchupDays(ch)"
             [showFavoriteButton]="!folderView()?.selectionMode()"
             [isFavorite]="isChannelFavorite(ch)"
-            [showProgramInfoButton]="true"
+            [showProgramDetails]="true"
+            [showFavoriteMark]="mode() !== 'favorites'"
             [showDetailsContextMenu]="
                 !folderView()?.selectionMode() && hasChannelContextMenu(ch)
             "

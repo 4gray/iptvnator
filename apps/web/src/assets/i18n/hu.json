@@ -1433,6 +1433,7 @@
         "REMOVE_FAVORITE": "Eltávolítás a kedvencek közül",
         "ADD_FAVORITE": "Hozzáadás a kedvencekhez",
         "SHOW_DETAILS": "Csatorna részleteinek megjelenítése",
+        "SHOW_PROGRAM_DETAILS": "Műsor részleteinek megjelenítése",
         "MAP_EPG": "Műsorújság-csatorna hozzárendelése",
         "FAVORITES_UPDATED": "A kedvencek frissültek.",
         "SELECT_CHANNEL_TITLE": "Válasszon csatornát",

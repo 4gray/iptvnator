@@ -8,6 +8,7 @@
 }
 
 .channel-list-item {
+    position: relative;
     width: 100%;
     min-height: 68px;
     display: flex;
@@ -305,27 +306,18 @@
     color: var(--app-muted-color);
 }
 
+// A row at rest shows what it is read for. Its actions lie over the end of
+// the name line and appear with the pointer or keyboard focus; only the lines
+// beside them give way, so the programme and its times never move.
 .action-buttons {
-    flex-shrink: 0;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--app-space-2);
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 0;
-    margin-inline-start: auto;
 
-    .channel-list-item.compact & {
-        flex-direction: row;
-        gap: var(--app-space-0-5);
-    }
-
-    .channel-list-item:not(.compact) &.action-buttons--with-menu {
-        display: grid;
-        grid-template-columns: repeat(2, auto);
-
-        .context-menu-button {
-            grid-area: 1 / 2;
-        }
+    .with-timeline & {
+        inset-block: 3px auto;
     }
 
     // The kit's 28px square ghost icon buttons, in the row's own colour so
@@ -372,33 +364,50 @@
     }
 }
 
-:host(.stack-actions) .channel-list-item {
-    padding-block: var(--app-space-1);
+// Favorites keeps one row height, with and without a guide.
+:host(.even-rows) .channel-list-item.compact {
+    height: 66px;
+}
 
-    &.compact {
-        height: 66px;
+@mixin beside-actions($count) {
+    .channel-name-row,
+    &:not(.with-timeline) .channel-name-row ~ * {
+        padding-inline-end: calc(28px * #{$count});
+    }
+}
+
+@media (hover: hover) {
+    .action-buttons {
+        opacity: 0;
     }
 
-    .action-buttons--with-menu {
-        display: grid;
-        grid-template-columns: auto auto;
-        gap: 0;
+    .channel-list-item:hover,
+    .channel-list-item:has(:focus-visible) {
+        @include beside-actions(var(--row-actions));
 
-        .favorite-button {
-            grid-area: 1 / 2;
+        .action-buttons {
+            opacity: 1;
         }
 
-        .context-menu-button {
-            grid-area: 2 / 2;
+        .favorite-mark {
+            display: none;
         }
+    }
+}
 
-        .program-info-button {
-            grid-area: 1 / 1 / span 2;
+// Nothing to hover with: the menu button stays, and its menu starts with the
+// programme and the favorite toggle.
+@media not (hover: hover) {
+    .channel-list-item {
+        @include beside-actions(var(--row-touch-actions));
+    }
 
-            &.slot-empty {
-                display: none;
-            }
-        }
+    .action-buttons--with-menu .favorite-button {
+        display: none;
+    }
+
+    .channel-list-item:not(:has(.action-buttons--with-menu)) .favorite-mark {
+        display: none;
     }
 }
 
@@ -415,10 +424,6 @@
 
     .epg-timeline {
         gap: var(--app-space-2);
-    }
-
-    .action-buttons {
-        gap: 0;
     }
 }
 
@@ -474,11 +479,4 @@
     .channel-list-item.compact .channel-content {
         gap: 0;
     }
-}
-
-/* Reserved slot: keeps the column geometry stable while the row has no
-   programme yet (or none at all), so the favourite heart never jumps. */
-.program-info-button.slot-empty {
-    visibility: hidden;
-    pointer-events: none;
 }

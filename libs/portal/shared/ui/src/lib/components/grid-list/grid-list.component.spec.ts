@@ -159,6 +159,33 @@ describe('GridListComponent', () => {
         expect(rating.injector.get(MatTooltip).message).toBe(key);
     });
 
+    it('puts year and rating in one line under the title, off the cover', () => {
+        fixture.componentRef.setInput('items', [
+            { name: 'Copper Rain', year: '2025', rating: '8.1' },
+            { name: 'Night Shift' },
+        ]);
+        fixture.detectChanges();
+
+        const cards = fixture.nativeElement.querySelectorAll('mat-card');
+        const meta = cards[0].querySelector('.title + .card-meta');
+        expect(meta.querySelector('span').textContent).toBe('2025');
+        expect(meta.querySelector('.rating').textContent).toContain('8.1');
+        expect(
+            cards[0].querySelector('.card-thumbnail-container').textContent
+        ).not.toContain('8.1');
+        expect(cards[1].querySelector('.card-meta')).toBeNull();
+    });
+
+    it('leaves a rating off channel cards', () => {
+        fixture.componentRef.setInput('variant', 'logo');
+        fixture.componentRef.setInput('type', 'live');
+        fixture.componentRef.setInput('items', [
+            { name: 'Aurora News', rating: '7.2' },
+        ]);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).not.toContain('7.2');
+    });
+
     it('renders live logo cards with stream icons', () => {
         fixture.componentRef.setInput('items', [
             {
@@ -510,6 +537,20 @@ describe('GridListComponent posters-only wall', () => {
         expect(overlay().nativeElement.classList).not.toContain(
             'cover-title-overlay--pinned'
         );
+    });
+
+    it('moves the rating into the overlay and keeps it readable', () => {
+        fixture.componentRef.setInput('items', [
+            { title: 'Copper Rain', poster_url: 'rain.jpg', rating: '8.1' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+
+        expect(overlay().nativeElement.textContent).toContain('8.1');
+        expect(
+            fixture.debugElement.query(By.css('mat-card > .visually-hidden'))
+                .nativeElement.textContent
+        ).toBe('8.1');
     });
 
     it('pins the overlay open when the item has no cover to identify it', () => {

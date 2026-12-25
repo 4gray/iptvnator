@@ -739,9 +739,22 @@ minimum dimensions and flexible columns over fixed row widths.
 
 - Title is one line, medium-bold, slightly condensed
 - Program title is a secondary line with lower emphasis
+- `sourceLabel` names the row's source at the end of that line (at most 55%
+  of it), or on its own where the row has no guide. Collections set it
+  through `createSourceLabel`, which stays empty until the collection holds
+  items of more than one source; `app-content-card` takes the same input
 - Timeline uses three columns:
   start time, progress bar, end time
-- Action buttons sit on the trailing edge and inherit row color
+- A row at rest shows no action buttons. They lie over the end of the name
+  line, inherit the row color and appear with the pointer or keyboard focus;
+  only the name gives way, so the programme and its times never move. Without
+  hover the menu button stays visible and the favorite toggle moves into the
+  menu. A filled heart beside the name marks a favorite at rest, except in
+  lists where every row is one (`showFavoriteMark`)
+- The programme on air has no button of its own: the row's menu starts with
+  "Show program details" and the favorite toggle. The row attaches both to the
+  event that asks for the menu (`offerRowMenuActions`), so hosts only pass
+  that event on to `app-channel-context-menu`
 
 ### Responsive Information Priority
 
@@ -782,6 +795,16 @@ them size from the `--cover-grid-min-width` / `--cover-rail-width` /
 The catalog grid skips artwork fields that contain non-string provider values.
 It tries the remaining artwork fields before showing the default poster or
 channel placeholder.
+
+### Caption
+
+Under a poster the catalog grid shows the title, left aligned, and one muted
+line with the release year (`resolveGridYear`, only when the item carries one
+the title does not repeat) and the rating with its star. The cover itself
+carries only what watching changes: progress, watched marks and the version
+count. Channel cards (`logo` variant) show no rating. On the posters-only wall
+the rating joins the hover overlay, and a visually hidden copy keeps it in the
+card's name.
 
 ### Posters-only wall
 

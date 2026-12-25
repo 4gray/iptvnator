@@ -939,9 +939,15 @@ async function expectNarrowRowContentFits(
 
     expectBoxContainedWithin(detailsBox, rowBox);
     expectBoxContainedWithin(actionsBox, rowBox);
-    expect(boxRight(detailsBox)).toBeLessThanOrEqual(
-        actionsBox.x + contentGeometryTolerance
-    );
+    // The actions lie over the end of the name line; the programme and its
+    // times keep the full width below them.
+    const timeline = row.locator('.epg-timeline');
+    if ((await timeline.count()) > 0) {
+        const timelineBox = await timeline.first().boundingBox();
+        expect(boxBottom(actionsBox)).toBeLessThanOrEqual(
+            (timelineBox?.y ?? 0) + contentGeometryTolerance
+        );
+    }
     await expectVisibleElementsContainedWithin(
         row.locator(
             '.channel-details > .channel-name:visible, .channel-details > .epg-title:visible, .channel-details > .epg-placeholder:visible, .channel-details > .epg-timeline:visible'

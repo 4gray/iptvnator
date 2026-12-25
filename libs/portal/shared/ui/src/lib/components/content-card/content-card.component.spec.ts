@@ -49,6 +49,24 @@ describe('ContentCardComponent', () => {
         expect(overlay().nativeElement.textContent.trim()).toBe('Blade Runner');
     });
 
+    it('names the source on the card, its overlay and for screen readers', () => {
+        fixture.componentRef.setInput('sourceLabel', 'Harbor Xtream');
+        fixture.detectChanges();
+        expect(overlay().nativeElement.textContent).toContain('Harbor Xtream');
+        expect(
+            fixture.nativeElement
+                .querySelector('[role="button"]')
+                .getAttribute('aria-label')
+        ).toBe('Blade Runner, Harbor Xtream');
+
+        showCoverTitles.set(true);
+        fixture.componentRef.setInput('date', '2026-12-24T10:00:00Z');
+        fixture.detectChanges();
+        const parts = info().nativeElement.querySelectorAll('.date-info span');
+        expect(parts.length).toBe(2);
+        expect(parts[0].textContent).toBe('Harbor Xtream');
+    });
+
     it('draws watch progress and marks like the catalog grid', () => {
         fixture.componentRef.setInput('progress', 40);
         fixture.componentRef.setInput('watchState', 'in-progress');

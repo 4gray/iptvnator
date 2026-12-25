@@ -11,7 +11,7 @@
                 <app-channel-list-skeleton
                     [count]="9"
                     [showEpg]="supportsProviderEpg"
-                    [actionCount]="1"
+                    [actionCount]="0"
                 />
             </div>
         </div>
@@ -48,7 +48,7 @@
                 [catchupAvailable]="isCatchupAvailable(item)"
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
-                [showProgramInfoButton]="true"
+                [showProgramDetails]="true"
                 [showDetailsContextMenu]="
                     supportsEpgMapping || getContentTypeForItem(item) === 'live'
                 "

@@ -1433,6 +1433,7 @@
         "REMOVE_FAVORITE": "Favorilerden kaldır",
         "ADD_FAVORITE": "Favorilere ekle",
         "SHOW_DETAILS": "Kanal ayrıntılarını göster",
+        "SHOW_PROGRAM_DETAILS": "Program ayrıntılarını göster",
         "MAP_EPG": "EPG kanalı eşle",
         "FAVORITES_UPDATED": "Favoriler güncellendi!",
         "SELECT_CHANNEL_TITLE": "Bir kanal seçin",
