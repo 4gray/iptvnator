@@ -10,6 +10,10 @@ type PendingProgram = Omit<ParsedProgram, 'stop'> & {
 
 const PROGRAMME_END = '</programme>';
 
+function readSystemValue({ attributes }: SaxesTagPlain) {
+    return { system: attributes['system'] || '', value: '' };
+}
+
 function readIcon({ attributes }: SaxesTagPlain): ParsedIcon {
     return {
         src: attributes['src'] || '',
@@ -75,28 +79,6 @@ export class StreamingEpgParser {
         return value;
     }
 
-    private beginProgramme(tag: SaxesTagPlain): void {
-        // XMLTV feeds typically emit all <channel> entries before
-        // the first <programme>. Flush any pending channel batch
-        // so downstream program consumers can resolve late-channel
-        // IDs immediately instead of dropping the first rows.
-        this.flushChannels();
-        const rawStop = tag.attributes['stop'];
-        const stop = typeof rawStop === 'string' ? rawStop.trim() : '';
-        this.currentProgram = {
-            start: this.timestamp((tag.attributes['start'] as string) || ''),
-            stop: stop ? this.timestamp(stop) || undefined : '',
-            channel: (tag.attributes['channel'] as string) || '',
-            title: [],
-            desc: [],
-            category: [],
-            date: '',
-            episodeNum: [],
-            icon: [],
-            rating: [],
-        };
-    }
-
     private listenForOpeningTags(): void {
         this.parser.on('opentag', (tag: SaxesTagPlain) => {
             this.elementStack.push(tag.name);
@@ -112,15 +94,35 @@ export class StreamingEpgParser {
                     };
                     break;
 
-                case 'programme':
-                    this.beginProgramme(tag);
-                    break;
-
-                case 'icon': {
-                    const target = this.currentChannel ?? this.currentProgram;
-                    if (target) target.icon.push(readIcon(tag));
+                case 'programme': {
+                    // XMLTV feeds typically emit all <channel> entries before
+                    // the first <programme>. Flush any pending channel batch
+                    // so downstream program consumers can resolve late-channel
+                    // IDs immediately instead of dropping the first rows.
+                    this.flushChannels();
+                    const rawStop = tag.attributes['stop'];
+                    const stop =
+                        typeof rawStop === 'string' ? rawStop.trim() : '';
+                    this.currentProgram = {
+                        start: this.timestamp(
+                            (tag.attributes['start'] as string) || ''
+                        ),
+                        stop: stop ? this.timestamp(stop) || undefined : '',
+                        channel: (tag.attributes['channel'] as string) || '',
+                        title: [],
+                        desc: [],
+                        category: [],
+                        date: '',
+                        episodeNum: [],
+                        icon: [],
+                        rating: [],
+                    };
                     break;
                 }
+
+                case 'icon':
+                    this.appendIcon(tag);
+                    break;
 
                 case 'display-name':
                 case 'title':
@@ -130,25 +132,19 @@ export class StreamingEpgParser {
                     break;
 
                 case 'rating':
-                    if (this.currentProgram) {
-                        const system =
-                            (tag.attributes['system'] as string) || '';
-                        this.currentProgram.rating.push({ system, value: '' });
-                    }
+                    this.currentProgram?.rating.push(readSystemValue(tag));
                     break;
 
                 case 'episode-num':
-                    if (this.currentProgram) {
-                        const system =
-                            (tag.attributes['system'] as string) || '';
-                        this.currentProgram.episodeNum.push({
-                            system,
-                            value: '',
-                        });
-                    }
+                    this.currentProgram?.episodeNum.push(readSystemValue(tag));
                     break;
             }
         });
+    }
+
+    private appendIcon(tag: SaxesTagPlain): void {
+        const target = this.currentChannel ?? this.currentProgram;
+        if (target) target.icon.push(readIcon(tag));
     }
 
     private listenForContent(): void {
