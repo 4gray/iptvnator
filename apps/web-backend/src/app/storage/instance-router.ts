@@ -15,11 +15,13 @@ import { StorageRequestError } from './storage-route-errors';
 import { FAVORITES_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/favorites-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import { isHostedWorkerRequest } from '../hosted-ingress';
+import { CATEGORY_SELECTION_CAPABILITY } from '@iptvnator/shared/interfaces/category-selection';
 import { PROFILES_CAPABILITY } from '@iptvnator/shared/interfaces/profiles';
 
 export function createInstanceRouter(deps: {
     readonly storage: ServerStorage | null;
     readonly catalogue?: boolean;
+    readonly categorySelection?: boolean;
     readonly catalogueFenced?: boolean;
     readonly linkedMeta?: boolean;
     readonly accessTokenRequired: boolean;
@@ -60,6 +62,7 @@ export function createInstanceRouter(deps: {
                               ? ['cloudflare-device-v1']
                               : []),
                           PROFILES_CAPABILITY,
+                          ...(deps.categorySelection ? [CATEGORY_SELECTION_CAPABILITY] : []),
                       ],
                   }
                 : {}),
