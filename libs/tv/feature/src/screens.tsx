@@ -273,6 +273,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             <VirtualCollection
                 key={tv.catalogKey}
                 layout={r.kind === 'live' ? 'stations' : 'posters'}
+                widePosterColumns={7}
                 items={list}
                 more={tv.hasMore}
                 busy={tv.catalogBusy}

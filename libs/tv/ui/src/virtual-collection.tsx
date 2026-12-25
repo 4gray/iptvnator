@@ -25,7 +25,7 @@ function useVisibleWindow(
     useLayoutEffect(() => latest.current?.(start, end), [start, end]);
     return { row, start, end };
 }
-function columnsForLayout(layout: VirtualLayout) {
+function columnsForLayout(layout: VirtualLayout, widePosterColumns: 6 | 7) {
     return layout === 'channels'
         ? 1
         : layout === 'episodes' || layout === 'stations'
@@ -36,12 +36,13 @@ function columnsForLayout(layout: VirtualLayout) {
             ? 3
             : innerWidth <= 1400
               ? 5
-              : 6;
+              : widePosterColumns;
 }
 /** Window the DOM while retaining loaded data and stable scroll coordinates. */
 export function VirtualCollection<T extends { id: string }>({
     items,
     layout = 'posters',
+    widePosterColumns = 6,
     more = false,
     busy = false,
     error = '',
@@ -53,6 +54,7 @@ export function VirtualCollection<T extends { id: string }>({
 }: {
     items: T[];
     layout?: VirtualLayout;
+    widePosterColumns?: 6 | 7;
     more?: boolean;
     busy?: boolean;
     error?: string;
@@ -64,7 +66,7 @@ export function VirtualCollection<T extends { id: string }>({
 }) {
     const outer = useRef<HTMLDivElement>(null);
     const grid = useRef<HTMLDivElement>(null);
-    const initialColumns = columnsForLayout(layout);
+    const initialColumns = columnsForLayout(layout, widePosterColumns);
     const [windowed, setWindow] = useState(() => ({
         row: windowRow(
             items.findIndex((x) => x.id === restoreKey),

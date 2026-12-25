@@ -135,15 +135,7 @@ export function TvApp({
             />
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
-                class={
-                    cinematic
-                        ? `cinematic-page ${r.view}-page`
-                        : r.view === 'settings'
-                          ? 'settings-page'
-                          : r.view === 'live'
-                            ? 'live-page'
-                            : ''
-                }
+                class={pageClass(r.view, cinematic)}
             >
                 {cinematic ? <Backdrop item={featured} /> : null}
                 <PageHeader tv={tv} cancelOpening={homeActions.leave} />
@@ -258,6 +250,14 @@ export function TvApp({
             <LiveOverlay tv={tv} browse={browse} overlay={overlay} />
         </div>
     );
+}
+
+function pageClass(view: string, cinematic: boolean) {
+    if (cinematic) return `cinematic-page ${view}-page`;
+    if (view === 'settings' || view === 'live') return `${view}-page`;
+    return ['movies', 'series', 'search'].includes(view)
+        ? 'catalogue-page'
+        : '';
 }
 
 function profileNav(session: ProfileSession) {
