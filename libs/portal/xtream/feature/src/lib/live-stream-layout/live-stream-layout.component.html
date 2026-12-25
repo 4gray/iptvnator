@@ -5,8 +5,10 @@
     streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available());
 @let categoryTitle =
     selectedCategoryInfo()?.name?.trim() ||
-    ((selectedCategoryInfo() ? 'HOME.PLAYLISTS.CHANNELS' : 'CHANNELS.ALL_CHANNELS')
-        | translate);
+    ((selectedCategoryInfo()
+        ? 'HOME.PLAYLISTS.CHANNELS'
+        : 'CHANNELS.ALL_CHANNELS'
+    ) | translate);
 <!-- The channels header or the all-items header shows the page's h1. -->
 @let showsTitle =
     showLiveChannelSidebar()
@@ -293,21 +295,98 @@
                             }}
                         </div>
                     </div>
+                    <mat-button-toggle-group
+                        class="view-toggle"
+                        [value]="rootOverview.viewMode()"
+                        [attr.aria-label]="'CHANNELS.ALL_CHANNELS' | translate"
+                        hideSingleSelectionIndicator
+                        (change)="rootOverview.setViewMode($event.value)"
+                    >
+                        <mat-button-toggle
+                            value="grid"
+                            data-view-mode="grid"
+                            [aria-label]="'PORTALS.GRID_VIEW' | translate"
+                        >
+                            <mat-icon>grid_view</mat-icon
+                            ><span>{{ 'PORTALS.GRID_VIEW' | translate }}</span>
+                        </mat-button-toggle>
+                        <mat-button-toggle
+                            value="list"
+                            data-view-mode="list"
+                            [aria-label]="'PORTALS.LIST_VIEW' | translate"
+                        >
+                            <mat-icon>view_list</mat-icon
+                            ><span>{{ 'PORTALS.LIST_VIEW' | translate }}</span>
+                        </mat-button-toggle>
+                    </mat-button-toggle-group>
                 </div>
-                <app-grid-list
-                    class="live-all-items-grid app-scrollbar"
-                    appInfiniteScroll
-                    [infiniteHasMore]="liveRootHasMore()"
-                    [infiniteItemCount]="liveRootItems().length"
-                    [infiniteResetKey]="'live-root'"
-                    (infiniteLoadMore)="onLiveRootLoadMore()"
-                    [isLoading]="isSelectedTypeContentLoading()"
-                    [items]="liveRootItems()"
-                    [searchTerm]="workspaceSearchTerm()"
-                    [variant]="'logo'"
-                    [type]="'live'"
-                    (itemClicked)="onLiveRootItemClick($event)"
-                />
+                @let rootChannels = liveRootChannels();
+                @if (rootOverview.viewMode() === 'grid') {
+                    <app-grid-list
+                        class="live-all-items-grid app-scrollbar"
+                        appInfiniteScroll
+                        appVisibleCards="mat-card"
+                        [visibleCardsKey]="rootChannels"
+                        (visibleCardsChange)="
+                            rootOverview.setVisible(liveRootItems(), $event)
+                        "
+                        [infiniteHasMore]="liveRootHasMore()"
+                        [infiniteItemCount]="liveRootItems().length"
+                        [infiniteResetKey]="'live-root'"
+                        (infiniteLoadMore)="onLiveRootLoadMore()"
+                        [isLoading]="isSelectedTypeContentLoading()"
+                        [items]="rootChannels"
+                        [searchTerm]="workspaceSearchTerm()"
+                        [showEpg]="rootOverview.showEpg()"
+                        [variant]="'logo'"
+                        [type]="'live'"
+                        (itemClicked)="onLiveRootItemClick($event)"
+                    />
+                } @else {
+                    <div
+                        class="live-all-items-list app-scrollbar"
+                        appInfiniteScroll
+                        appVisibleCards="app-channel-list-item"
+                        [visibleCardsKey]="rootChannels"
+                        (visibleCardsChange)="
+                            rootOverview.setVisible(liveRootItems(), $event)
+                        "
+                        [infiniteHasMore]="liveRootHasMore()"
+                        [infiniteItemCount]="liveRootItems().length"
+                        [infiniteResetKey]="'live-root-list'"
+                        (infiniteLoadMore)="onLiveRootLoadMore()"
+                    >
+                        <div class="live-all-items-list__rows">
+                            @for (
+                                channel of rootChannels;
+                                track channel['xtream_id'] ?? $index
+                            ) {
+                                <app-channel-list-item
+                                    [name]="
+                                        $any(channel).title ||
+                                        $any(channel).name ||
+                                        ('CHANNELS.UNNAMED_CHANNEL' | translate)
+                                    "
+                                    [logo]="$any(channel).stream_icon"
+                                    [showEpg]="rootOverview.showEpg()"
+                                    [epgProgram]="channel.epgProgram"
+                                    [progressPercentage]="channel.epgProgress"
+                                    [statusLabel]="
+                                        channel.epgPending
+                                            ? ('LOADING' | translate)
+                                            : ''
+                                    "
+                                    [showProgramInfoButton]="false"
+                                    (clicked)="onLiveRootRowClick(channel)"
+                                    (activated)="onLiveRootItemClick(channel)"
+                                    (keyboardActivated)="
+                                        onLiveRootItemClick(channel)
+                                    "
+                                />
+                            }
+                        </div>
+                    </div>
+                }
             </div>
         }
     } @else if (isSidebarCollapsed()) {

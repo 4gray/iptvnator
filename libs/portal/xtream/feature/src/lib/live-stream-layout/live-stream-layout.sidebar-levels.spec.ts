@@ -1,3 +1,4 @@
+import { LIVE_ROOT_EPG_STUB } from './live-stream-layout-stubs.spec-data';
 import {
     EpgArchiveDownloadService,
     LiveEpgPanelComponent,
@@ -82,6 +83,7 @@ class StubChannelListHiddenStateComponent {
 })
 class StubGridListComponent {
     readonly items = input<unknown[]>([]);
+    readonly showEpg = input(false);
     readonly isLoading = input(false);
     readonly searchTerm = input('');
     readonly variant = input('poster');
@@ -240,6 +242,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     ],
                 },
             })
+            .overrideProvider(...LIVE_ROOT_EPG_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
@@ -299,6 +302,24 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(
             query('.category-content-header--panels-collapsed')
         ).not.toBeNull();
+    });
+
+    it('switches the "All channels" overview between the grid and the list', () => {
+        localStorage.removeItem('xtream-live-overview-view-mode');
+        selectedCategoryId.set(null);
+        fixture.detectChanges();
+        expect(query('app-grid-list.live-all-items-grid')).not.toBeNull();
+        expect(query('.live-all-items-list')).toBeNull();
+
+        query<HTMLButtonElement>('[data-view-mode="list"] button')?.click();
+        fixture.detectChanges();
+
+        expect(query('.live-all-items-list')).not.toBeNull();
+        expect(query('app-grid-list.live-all-items-grid')).toBeNull();
+        expect(localStorage.getItem('xtream-live-overview-view-mode')).toBe(
+            'list'
+        );
+        localStorage.removeItem('xtream-live-overview-view-mode');
     });
 
     it('keeps the same show-categories button, and its focus, across the loading to ready swap', async () => {

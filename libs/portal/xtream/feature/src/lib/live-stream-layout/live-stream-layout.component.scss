@@ -4,6 +4,7 @@
 @use '../../../../../../ui/styles/epg-guide-dock' as guide;
 @use '../../../../../../ui/styles/portal-sidebar';
 @use '../../../../../../ui/styles/breakpoints' as bp;
+@use '../../../../../../ui/styles/app-controls' as controls;
 
 @include portal.live-layout;
 @include guide.dock;
@@ -106,8 +107,30 @@ mat-paginator {
     );
 }
 
+.view-toggle {
+    flex-shrink: 0;
+    app-region: no-drag;
+
+    @include controls.segmented-control(34px, 16px);
+}
+
+.live-all-items-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--app-space-4) var(--app-space-5) var(--app-space-5);
+}
+
+.live-all-items-list__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-0-5);
+    max-width: 960px;
+    margin-inline: auto;
+}
+
 app-grid-list.live-all-items-grid {
-    --cover-grid-min-width: 148px;
+    --cover-grid-min-width: 180px;
 
     display: block;
     flex: 1;
