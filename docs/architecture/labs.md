@@ -294,6 +294,12 @@ the diff and commit the result. Only teams with a name in a non-Latin
 app language are kept, since Latin spellings already meet through the
 rules. The app never contacts Wikidata.
 
+The snapshot is 3.7 MB of source, so it is not part of the database worker
+bundle: `build-worker.js` writes it to `workers/sports-team-dictionary.js`
+and `match.ts` requires it on the first sports guide request
+([worker bundling](sqlite-db-worker.md#worker-bundling)). A worker that
+never serves the guide never reads it.
+
 - `team-dictionary.ts` indexes every name by the engine's own folded
   spelling, with and without club affixes ("FC", founding years).
 - `detect` (`match.ts`) asks the index for both sides. When both resolve,
