@@ -212,7 +212,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.PLAYER_SKIP_INTRO',
             descriptionKey: 'SETTINGS.PLAYER_SKIP_INTRO_DESCRIPTION',
             keywords: ['skip intro', 'opening', 'recap', 'chapters'],
-            requires: ['desktop'],
             fallbackId: 'video-player',
         },
         {
@@ -221,7 +220,14 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.PLAYER_AUTO_SKIP_INTRO',
             descriptionKey: 'SETTINGS.PLAYER_AUTO_SKIP_INTRO_DESCRIPTION',
             keywords: ['skip intro', 'auto skip', 'opening', 'recap'],
-            requires: ['desktop'],
+            fallbackId: 'video-player',
+        },
+        {
+            id: 'player-skip-intro-online',
+            section: 'playback',
+            labelKey: 'SETTINGS.PLAYER_SKIP_INTRO_ONLINE',
+            descriptionKey: 'SETTINGS.PLAYER_SKIP_INTRO_ONLINE_DESCRIPTION',
+            keywords: ['skip intro', 'online', 'theintrodb', 'privacy'],
             fallbackId: 'video-player',
         },
         {

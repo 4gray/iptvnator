@@ -25,6 +25,43 @@
         <mat-icon aria-hidden="true">skip_next</mat-icon>
     </button>
 }
+@if (consentPrompt()) {
+    <!-- Asked once: the answer is saved either way, and Settings > Playback
+         changes it later. Not a dialog, so playback and focus stay put. -->
+    <section
+        class="player-skip__consent"
+        role="group"
+        [attr.aria-label]="'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TITLE' | translate"
+        data-test-id="player-controls-skip-consent"
+        (focusin)="consentFocused.set(true)"
+        (focusout)="consentFocused.set(false)"
+    >
+        <p class="player-skip__consent-title">
+            {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TITLE' | translate }}
+        </p>
+        <p class="player-skip__consent-text">
+            {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TEXT' | translate }}
+        </p>
+        <div class="player-skip__consent-actions">
+            <button
+                type="button"
+                class="player-skip__consent-action"
+                data-test-id="player-controls-skip-consent-decline"
+                (click)="answerConsent(false)"
+            >
+                {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_DECLINE' | translate }}
+            </button>
+            <button
+                type="button"
+                class="player-skip__consent-action player-skip__consent-action--primary"
+                data-test-id="player-controls-skip-consent-allow"
+                (click)="answerConsent(true)"
+            >
+                {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_ALLOW' | translate }}
+            </button>
+        </div>
+    </section>
+}
 <!-- Read out by screen readers: the offer when it appears, and that a skip
      (pressed or automatic) happened and can be taken back. When segments
      touch, both buttons are named, since S then skips again and only the

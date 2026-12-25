@@ -9,6 +9,7 @@ export * from '@iptvnator/playback/util';
 export * from './lib/player-controls';
 export * from './lib/portal-inline-player/autoplay-streak.service';
 export * from './lib/portal-inline-player/portal-inline-player.component';
+export * from './lib/portal-inline-player/portal-inline-skip-episode.directive';
 export * from './lib/portal-inline-player/series-playback-navigation';
 export * from './lib/portal-inline-player/up-next-rail.component';
 export * from './lib/portal-inline-player/up-next-rail.util';

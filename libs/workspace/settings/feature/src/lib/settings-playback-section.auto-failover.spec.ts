@@ -78,6 +78,7 @@ function createForm(player: VideoPlayer): FormGroup {
         playerAudioLanguage: new FormControl(''),
         playerSubtitleLanguage: new FormControl(''),
         playerRememberTrackLanguage: new FormControl(true),
+        playerSkipIntroOnline: new FormControl('ask'),
         playerUpNextRail: new FormControl(true),
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),

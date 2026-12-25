@@ -250,14 +250,19 @@ export class SettingsPlaybackSectionComponent {
     }
 
     /**
-     * "Skip intro" reads the file's chapters, which only the Embedded MPV
-     * frame-copy engine reports; elsewhere the toggle would control nothing.
+     * "Skip intro" lives in the shared player controls: it reads the file's
+     * chapters (Embedded MPV frame-copy) or times looked up online (any
+     * engine with those controls). Elsewhere the rows would control nothing.
      */
     supportsSkipIntro(): boolean {
-        return (
-            this.form().value.player === VideoPlayer.EmbeddedMpv &&
-            this.frameCopyActive()
-        );
+        return this.supportsUpNextCard();
+    }
+
+    /** The online lookup switch: `ask` (not yet answered) shows as off. */
+    setSkipIntroOnline(enabled: boolean): void {
+        const control = this.form().get('playerSkipIntroOnline');
+        control?.setValue(enabled ? 'on' : 'off');
+        control?.markAsDirty();
     }
 
     isExternalPlayerSelected(): boolean {

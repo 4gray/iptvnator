@@ -727,7 +727,7 @@ after open popovers and the Up next card (`skipOffer` on
 and has no close control of its own: it is one line tall and leaves by
 itself.
 
-The only producer today is the Embedded MPV frame-copy host:
+There are two producers. The first is the Embedded MPV frame-copy host:
 `injectEmbeddedMpvSkipSegments()` (`embedded-mpv-chapter-segments.ts`) maps
 mpv's `chapter-list` through `chapterSkipSegments()`
 (`@iptvnator/shared/interfaces`, next to the credits lookup of the Up next
@@ -735,14 +735,54 @@ card). A chapter counts when its title names an intro or a recap (English
 and localized words, anime `OP` markers), it starts in the first third of
 the file and it lasts between 5 s and 5 min; it ends where the next chapter
 starts. Web engines and the native-view engine report no chapters and pass
-nothing. No request leaves the device. A metadata source (#2239) plugs in
-at the same input.
+nothing. Reading chapters sends nothing off the device.
 
-Two settings (Settings > Playback, shown for Embedded MPV under the
-frame-copy engine, `supportsSkipIntro`) shape it. `Settings.playerSkipIntro`
+The second is an **online lookup at TheIntroDB**, a community database, for
+a series episode whose host passed no segments. It works on every engine
+that mounts the shared controls. The button component runs it itself
+(`injectOnlineSkipSegments`, `online-skip-segments.ts`), so no engine or
+view passes anything through:
+
+- `PortalInlineSkipEpisodeDirective` (`app-portal-inline-player[seriesTmdbId]`)
+  provides `PLAYER_SKIP_EPISODE`, a signal of
+  `{ tmdbId, seasonNumber, episodeNumber }` built by `onlineSkipEpisode()`
+  from its `seriesTmdbId` input (the Xtream and Stalker series views bind
+  their TMDB match) and the `episodeMetadata` the player already receives. Without a TMDB match, a
+  numbered season and a numbered episode it is null and nothing happens.
+  Movies, live TV and hosts outside the inline player provide no token.
+- The request names what the viewer watches, so it needs consent:
+  `Settings.playerSkipIntroOnline` is `'ask' | 'on' | 'off'`, `ask` by
+  default and for missing values. While it is `ask`, the button's corner
+  shows a one-time question (`data-test-id="player-controls-skip-consent"`,
+  "Allow" / "No thanks") during the first 90 s of such an episode (and never
+  past its first third), over the
+  bare picture for the first 8 s and with the dock afterwards. Either
+  answer is saved; Settings > Playback ("Find intro times online") changes
+  it later. Nothing is requested unless the value is `on`, the settings
+  have been read and `playerSkipIntro` is on.
+- `OnlineSkipSegmentsService` calls `GET
+  https://api.theintrodb.org/v4/media` with `tmdb_id`, `season`, `episode`,
+  the file's `duration_ms` (the service picks the matching cut) and
+  `details=true`, straight from the renderer with no credentials and no
+  referrer, once the duration is known. No key is shipped. The service's
+  terms allow requests from the viewer's device and a cache for the session
+  only: answers live in a memory map keyed by episode and file length, and
+  a failure or an unknown episode counts as "no times" until restart. Do
+  not persist answers or route them through the backend.
+- `onlineSkipSegments()` (`@iptvnator/shared/interfaces`) maps the `intro`
+  and `recap` arrays (`start_ms` null means the beginning). It drops
+  open-ended entries, entries under 5 s or over 5 min or past the end, and
+  the whole answer when `group_duration_ms` differs from the file's length
+  by more than 5 s, since the times then belong to another cut. `credits`
+  and `preview` are ignored for now.
+
+Host segments win: when a file has chapters, nothing is looked up.
+
+Three settings (Settings > Playback, shown wherever the shared controls
+run, `supportsSkipIntro`) shape it; the third is the online lookup above. `Settings.playerSkipIntro`
 (default on; absent means on, coerced with `!== false`) turns the feature
-off at the producer. `Settings.playerAutoSkipIntro` (default off, shown only
-while the button is on) makes the producer flag every segment `autoSkip`:
+off at both producers. `Settings.playerAutoSkipIntro` (default off, shown only
+while the button is on) makes the producers flag every segment `autoSkip`:
 the button component's effect calls `ControlsSkipSegment.autoSkip()`, which
 seeks past a flagged segment the first time playback enters it and never
 again for that segment object, and `buttonSegment` offers no button for it,
@@ -2152,6 +2192,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── controls-settings-groups.ts
 ├── controls-up-next.ts
 ├── controls-skip-segment.ts
+├── online-skip-segments.ts         # TheIntroDB lookup behind consent, PLAYER_SKIP_EPISODE token
 ├── player-timeline.component.ts
 ├── player-timeline.component.html
 ├── player-timeline.component.scss

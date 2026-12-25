@@ -26,6 +26,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     playerUpNextCard: 'playback',
     playerSkipIntro: 'playback',
     playerAutoSkipIntro: 'playback',
+    playerSkipIntroOnline: 'playback',
     playerAudioLanguage: 'playback',
     playerSubtitleLanguage: 'playback',
     playerRememberTrackLanguage: 'playback',

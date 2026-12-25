@@ -6,11 +6,16 @@ import {
     effect,
     inject,
     input,
+    signal,
     untracked,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ControlsSkipSegment } from './controls-skip-segment';
+import {
+    ControlsSkipSegment,
+    SKIP_SEGMENT_IDLE_SECONDS,
+} from './controls-skip-segment';
+import { injectOnlineSkipSegments } from './online-skip-segments';
 import type {
     PlayerController,
     PlayerSkipSegment,
@@ -25,6 +30,11 @@ import type {
  * seeks to the segment's end and swaps the button for "Undo" for a few
  * seconds; a segment the host flags `autoSkip` is skipped on entry
  * instead, with only "Undo" shown.
+ *
+ * The segments come from the host (the file's chapters) or, for a series
+ * episode with no chapters, from an online lookup the viewer agreed to
+ * (`injectOnlineSkipSegments`). Until the viewer has answered, the same
+ * corner asks once at the start of an episode.
  */
 @Component({
     selector: 'app-player-skip-segment-button',
@@ -48,9 +58,18 @@ export class PlayerSkipSegmentButtonComponent {
     /** The dock is shown: the button moves above it. */
     readonly raised = input(false);
 
+    private readonly state = computed(() => this.controller().state());
+    private readonly online = injectOnlineSkipSegments({
+        hostHasSegments: computed(() => !!this.segments()?.length),
+        durationSeconds: computed(() => this.state().durationSeconds ?? 0),
+        positionSeconds: computed(() => this.state().positionSeconds),
+        isLive: computed(() => this.state().isLive),
+    });
     private readonly skipSegment = new ControlsSkipSegment({
-        segments: this.segments,
-        state: computed(() => this.controller().state()),
+        segments: computed(() =>
+            this.segments()?.length ? this.segments() : this.online.segments()
+        ),
+        state: this.state,
         capabilities: computed(() => this.controller().capabilities()),
         showControls: this.showControls,
         settingsOpen: this.settingsOpen,
@@ -60,9 +79,33 @@ export class PlayerSkipSegmentButtonComponent {
     readonly segment = this.skipSegment.buttonSegment;
     readonly labelKey = this.skipSegment.labelKey;
     readonly canUndo = this.skipSegment.canUndo;
+    /**
+     * Ask whether intro times may be looked up online. It yields to the
+     * buttons and to the settings panel. Like the button it shows over the
+     * bare picture for the episode's first seconds, then only with the dock.
+     */
+    /** Keyboard focus is on an answer: the card must not hide under it. */
+    readonly consentFocused = signal(false);
+    readonly consentPrompt = computed(
+        () =>
+            this.online.consentNeeded() &&
+            this.showControls() &&
+            (this.raised() ||
+                this.consentFocused() ||
+                this.state().positionSeconds < SKIP_SEGMENT_IDLE_SECONDS) &&
+            !this.settingsOpen() &&
+            !this.segment() &&
+            !this.canUndo()
+    );
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.skipSegment.clearUndo());
+        effect(() => {
+            // A card removed with the focus inside gets no `focusout`.
+            if (!this.consentPrompt()) {
+                this.consentFocused.set(false);
+            }
+        });
         effect(() => {
             // Re-checked on every position update; seeks once per segment.
             void this.skipSegment.segment();
@@ -76,6 +119,11 @@ export class PlayerSkipSegmentButtonComponent {
 
     undo(): void {
         this.skipSegment.undo();
+    }
+
+    answerConsent(allow: boolean): void {
+        this.consentFocused.set(false);
+        this.online.answer(allow);
     }
 
     /** Escape; false when nothing was on offer. */
