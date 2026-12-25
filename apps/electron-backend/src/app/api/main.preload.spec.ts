@@ -309,6 +309,25 @@ describe('main preload DB IPC contract', () => {
     );
 
     it.each(['0', '1'])(
+        'advertises the playlist save as text according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_PLAYLIST_TEXT_WRITE';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().textPlaylistWriteEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
+
+    it.each(['0', '1'])(
         'advertises the Xtream list read as text according to the temporary kill switch (%s)',
         async (flag) => {
             const key = 'IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ';

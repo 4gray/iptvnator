@@ -1205,6 +1205,13 @@ export interface ElectronBridgeApi {
     dbSaveM3uDocumentMeta?: (
         playlist: Playlist
     ) => Promise<{ success: true } | null>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbUpsertAppPlaylist` also takes the
+     * playlist as text (`AppPlaylistTextWrite`) in place of the object;
+     * callers use `writeAppPlaylist` instead of building it themselves.
+     */
+    textPlaylistWriteEnabled?: boolean;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**

@@ -82,10 +82,12 @@ describe('debug trace redaction', () => {
             playlist: { items: [{ name: 'Aurora', url: streamUrl }] },
         });
 
-        // As the answer of a call and as the single entry of its arguments.
+        // As the answer of a read, as the single entry of its arguments and
+        // as the arguments of a save as text.
         for (const traced of [
             { playlist: { _id: 'list' }, document, channels: 1 },
             [{ playlist: { _id: 'list' }, document, channels: 1 }],
+            [{ _id: 'list', document, channels: 1 }, 'operation'],
         ]) {
             const output = JSON.stringify(summarizeForTrace(traced));
 
