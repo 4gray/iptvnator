@@ -63,11 +63,24 @@ describe('XtreamLiveRootOverview', () => {
         });
     });
 
-    it('asks the guide only for the channels on screen', () => {
-        const items = [{ xtream_id: 1 }, { xtream_id: 2 }, { xtream_id: 3 }];
+    it('asks the guide only for the channels whose cards are on screen', () => {
+        const items = [{ xtream_id: 1 }, { id: 20, xtream_id: 2 }];
+        const overview = create();
+        expect(overview.keyOf(items[1])).toBe('20');
 
-        create().setVisible(items, [2, 0, 9]);
+        overview.setVisible(items, ['20', '1', '9']);
 
-        expect(liveEpg.setVisible).toHaveBeenCalledWith([items[2], items[0]]);
+        expect(liveEpg.setVisible).toHaveBeenCalledWith([items[1], items[0]]);
+    });
+
+    it('stops refreshing once the overview is gone, and asks nothing if it never showed', () => {
+        const overview = create();
+        overview.clearVisible();
+        expect(liveEpg.setVisible).not.toHaveBeenCalled();
+
+        overview.setVisible([{ xtream_id: 1 }], ['1']);
+        overview.clearVisible();
+
+        expect(liveEpg.setVisible).toHaveBeenLastCalledWith([]);
     });
 });

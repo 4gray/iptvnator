@@ -191,7 +191,8 @@ export class WorkspaceContextPanelComponent {
     readonly xtreamCategoryItemCounts = computed(() =>
         withAllCategoryCount(
             this.xtreamCategories(),
-            this.xtreamStore.getCategoryItemCounts()
+            this.xtreamStore.getCategoryItemCounts(),
+            !this.runtime.supportsXtreamSqliteDataSource
         )
     );
     readonly xtreamSelectedCategoryId = this.xtreamStore.selectedCategoryId;

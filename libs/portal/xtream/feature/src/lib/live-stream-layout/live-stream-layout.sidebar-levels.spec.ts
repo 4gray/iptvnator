@@ -109,12 +109,13 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
     };
     const selectedCategoryId = signal<number | null>(1);
     const emptyList = signal<unknown[]>([]);
+    const rootChannels = signal<unknown[]>([]);
     const xtreamStore = {
         getCategoriesBySelectedType: signal([
             { category_id: 1, category_name: 'News' },
         ]),
         getCategoryItemCounts: signal(new Map<number, number>([[1, 7]])),
-        getPaginatedContent: emptyList,
+        getPaginatedContent: rootChannels,
         hasMoreContent: signal(false),
         epgItems: emptyList,
         currentEpgItem: signal(null),
@@ -314,11 +315,22 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         query<HTMLButtonElement>('[data-view-mode="list"] button')?.click();
         fixture.detectChanges();
 
-        expect(query('.live-all-items-list')).not.toBeNull();
-        expect(query('app-grid-list.live-all-items-grid')).toBeNull();
+        // Nothing to list: the grid keeps the empty and loading states.
+        expect(query('.live-all-items-list')).toBeNull();
         expect(localStorage.getItem('xtream-live-overview-view-mode')).toBe(
             'list'
         );
+
+        rootChannels.set([{ xtream_id: 7, title: 'Aurora News' }]);
+        fixture.detectChanges();
+
+        expect(query('app-grid-list.live-all-items-grid')).toBeNull();
+        expect(
+            query('.live-all-items-list app-channel-list-item')?.getAttribute(
+                'data-catalog-focus-key'
+            )
+        ).toBe('7');
+        rootChannels.set([]);
         localStorage.removeItem('xtream-live-overview-view-mode');
     });
 

@@ -24,14 +24,26 @@ export function withAllCategoryRow<T extends WorkspaceCategoryViewItem>(
     return categories.length > 0 ? [ALL_CATEGORY_ROW, ...categories] : [];
 }
 
-/** Adds the total of the listed categories under the "All" row's key. */
+/**
+ * Adds the total under the "All" row's key: what the page with no category
+ * selected lists. A source read from the local database lists the items of
+ * its visible categories; one read from the provider's API lists every item,
+ * also those whose category the provider did not send.
+ */
 export function withAllCategoryCount(
-    categories: readonly WorkspaceCategoryViewItem[],
-    counts: Map<number, number>
+    categories: readonly (WorkspaceCategoryViewItem & { hidden?: boolean })[],
+    counts: Map<number, number>,
+    listsEveryItem: boolean
 ): Map<number, number> {
     let total = 0;
-    for (const category of categories) {
-        total += counts.get(Number(category.id ?? category.category_id)) ?? 0;
+    if (listsEveryItem) {
+        for (const count of counts.values()) total += count;
+    } else {
+        for (const category of categories) {
+            if (category.hidden) continue;
+            total +=
+                counts.get(Number(category.id ?? category.category_id)) ?? 0;
+        }
     }
     // The view looks the row up by Number('*'); NaN is a valid Map key.
     return new Map(counts).set(Number(ALL_CATEGORY_ID), total);

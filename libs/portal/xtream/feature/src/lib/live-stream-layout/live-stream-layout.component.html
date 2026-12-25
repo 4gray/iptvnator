@@ -321,12 +321,18 @@
                     </mat-button-toggle-group>
                 </div>
                 @let rootChannels = liveRootChannels();
-                @if (rootOverview.viewMode() === 'grid') {
+                <!-- An empty or loading overview stays with the grid, which
+                     owns the skeleton and the empty and no-results states. -->
+                @if (
+                    rootOverview.viewMode() === 'grid' ||
+                    rootChannels.length === 0
+                ) {
                     <app-grid-list
                         class="live-all-items-grid app-scrollbar"
                         appInfiniteScroll
                         appVisibleCards="mat-card"
                         [visibleCardsKey]="rootChannels"
+                        [visibleCardsCleared]="rootOverview.clearVisible"
                         (visibleCardsChange)="
                             rootOverview.setVisible(liveRootItems(), $event)
                         "
@@ -348,6 +354,7 @@
                         appInfiniteScroll
                         appVisibleCards="app-channel-list-item"
                         [visibleCardsKey]="rootChannels"
+                        [visibleCardsCleared]="rootOverview.clearVisible"
                         (visibleCardsChange)="
                             rootOverview.setVisible(liveRootItems(), $event)
                         "
@@ -377,10 +384,15 @@
                                             : ''
                                     "
                                     [showProgramInfoButton]="false"
-                                    (clicked)="onLiveRootRowClick(channel)"
-                                    (activated)="onLiveRootItemClick(channel)"
+                                    [attr.data-catalog-focus-key]="
+                                        rootOverview.keyOf(channel)
+                                    "
+                                    (clicked)="onLiveRootItemClick(channel)"
+                                    (activated)="
+                                        onLiveRootItemClick(channel, true)
+                                    "
                                     (keyboardActivated)="
-                                        onLiveRootItemClick(channel)
+                                        onLiveRootItemClick(channel, true)
                                     "
                                 />
                             }

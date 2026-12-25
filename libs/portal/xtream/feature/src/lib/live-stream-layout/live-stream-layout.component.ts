@@ -1257,19 +1257,16 @@ export class LiveStreamLayoutComponent
         this.xtreamStore.loadMoreContent();
     }
 
-    onLiveRootItemClick(item: unknown): void {
+    /**
+     * A click follows the double-click setting; a double click or Enter on a
+     * row always starts playback, as in the channel list.
+     */
+    onLiveRootItemClick(item: unknown, explicit = false): void {
         this.playLive(
             item as XtreamLiveChannelItem,
-            undefined,
+            explicit ? true : undefined,
             this.liveRootItems() as unknown as XtreamLiveChannelItem[]
         );
-    }
-
-    /** A row plays on one click unless double click is the setting. */
-    onLiveRootRowClick(item: unknown): void {
-        if (!this.settingsStore.openStreamOnDoubleClick()) {
-            this.onLiveRootItemClick(item);
-        }
     }
 
     @HostListener('document:keydown', ['$event'])

@@ -8,17 +8,21 @@ import { VisibleCardsDirective } from './visible-cards.directive';
         <div
             appVisibleCards=".card"
             [visibleCardsKey]="cards()"
+            [visibleCardsCleared]="cleared"
             (visibleCardsChange)="visible.set($event)"
         >
-            @for (card of cards(); track card) {
-                <div class="card">{{ card }}</div>
+            @for (card of cards(); track $index) {
+                <div class="card" [attr.data-catalog-focus-key]="card">
+                    {{ card }}
+                </div>
             }
         </div>
     `,
 })
 class HostComponent {
     readonly cards = signal(['a', 'b', 'c']);
-    readonly visible = signal<readonly number[]>([]);
+    readonly visible = signal<readonly string[]>([]);
+    readonly cleared = jest.fn();
 }
 
 describe('VisibleCardsDirective', () => {
@@ -46,7 +50,7 @@ describe('VisibleCardsDirective', () => {
             globalThis as { IntersectionObserver?: unknown }
         ).IntersectionObserver = undefined;
 
-        expect(render().componentInstance.visible()).toEqual([0, 1, 2]);
+        expect(render().componentInstance.visible()).toEqual(['a', 'b', 'c']);
     });
 
     it('reports the cards on screen and follows a changed list', () => {
@@ -65,17 +69,24 @@ describe('VisibleCardsDirective', () => {
             { target: cards()[0], isIntersecting: true },
             { target: cards()[2], isIntersecting: true },
         ]);
-        expect(fixture.componentInstance.visible()).toEqual([0, 2]);
+        expect(fixture.componentInstance.visible()).toEqual(['a', 'c']);
 
+        // The cards are kept and show other items: no intersection change,
+        // yet the report follows what they show now.
         fixture.componentInstance.cards.set(['b', 'c', 'd']);
         fixture.detectChanges();
         TestBed.tick();
-        expect(unobserve).toHaveBeenCalledTimes(1);
-        expect(observe).toHaveBeenCalledTimes(4);
-        callback([{ target: cards()[2], isIntersecting: true }]);
-        expect(fixture.componentInstance.visible()).toEqual([1, 2]);
+        expect(observe).toHaveBeenCalledTimes(3);
+        expect(fixture.componentInstance.visible()).toEqual(['b', 'd']);
+
+        fixture.componentInstance.cards.set(['b']);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(unobserve).toHaveBeenCalledTimes(2);
+        expect(fixture.componentInstance.visible()).toEqual(['b']);
 
         fixture.destroy();
         expect(disconnect).toHaveBeenCalled();
+        expect(fixture.componentInstance.cleared).toHaveBeenCalledTimes(1);
     });
 });

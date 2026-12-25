@@ -20,17 +20,30 @@ describe('workspace all-category row', () => {
         expect(withAllCategoryRow([])).toEqual([]);
     });
 
-    it('counts only the listed categories for the row', () => {
-        const counts = new Map([
-            [1, 3],
-            [2, 4],
-            [9, 50],
-        ]);
+    const counts = new Map([
+        [1, 3],
+        [2, 4],
+        [9, 50],
+    ]);
 
-        const withTotal = withAllCategoryCount(categories, counts);
+    it('counts the visible listed categories of a local source', () => {
+        const withTotal = withAllCategoryCount(categories, counts, false);
 
         expect(withTotal.get(Number('*'))).toBe(7);
         expect(withTotal.get(1)).toBe(3);
         expect(counts.has(Number('*'))).toBe(false);
+        expect(
+            withAllCategoryCount(
+                [categories[0], { ...categories[1], hidden: true }],
+                counts,
+                false
+            ).get(Number('*'))
+        ).toBe(3);
+    });
+
+    it('counts every item of a source read from the provider API', () => {
+        expect(
+            withAllCategoryCount(categories, counts, true).get(Number('*'))
+        ).toBe(57);
     });
 });

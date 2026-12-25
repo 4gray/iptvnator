@@ -120,7 +120,7 @@ export class WorkspaceContextCategoryViewComponent {
             // ID, while data-category-id can contain a provider ID that
             // coincides with a different row's SQLite ID.
             const selected = container.querySelector<HTMLElement>(
-                '.category-item[aria-current="true"]'
+                '.category-item[aria-current="true"], .category-all-row[aria-current="true"]'
             );
             if (!selected) {
                 return;

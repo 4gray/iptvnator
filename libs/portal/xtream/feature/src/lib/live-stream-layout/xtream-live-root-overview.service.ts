@@ -2,6 +2,17 @@ import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { RecentlyAddedLiveEpg } from '../recently-added/recently-added-live-epg';
 import type { RecentlyAddedItem } from '../recently-added/recently-added.utils';
 
+/** The key a grid card or a list row carries for its channel. */
+function liveRootCardKey(item: Record<string, unknown>): string {
+    return String(
+        item['id'] ??
+            item['stream_id'] ??
+            item['series_id'] ??
+            item['xtream_id'] ??
+            item['movie_id']
+    );
+}
+
 export type LiveRootViewMode = 'grid' | 'list';
 
 const VIEW_MODE_KEY = 'xtream-live-overview-view-mode';
@@ -56,15 +67,26 @@ export class XtreamLiveRootOverview {
         });
     }
 
-    /** The channels on screen, by index into `items`. */
+    readonly keyOf = liveRootCardKey;
+
+    /** The channels on screen, by the key their card carries. */
     setVisible(
         items: readonly Record<string, unknown>[],
-        indexes: readonly number[]
+        keys: readonly string[]
     ): void {
+        const byKey = new Map(
+            items.map((item) => [liveRootCardKey(item), item] as const)
+        );
         this.liveEpg.setVisible(
-            indexes
-                .map((index) => items[index])
+            keys
+                .map((key) => byKey.get(key))
                 .filter(Boolean) as unknown as RecentlyAddedItem[]
         );
     }
+
+    /** The overview left the screen: stop refreshing its channels. */
+    readonly clearVisible = (): void => {
+        // Nothing was ever asked for when the guide was never created.
+        this.guide?.setVisible([]);
+    };
 }
