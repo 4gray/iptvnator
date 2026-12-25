@@ -989,7 +989,7 @@ sentinel `cancelSourceProbe('__iptvnator-journey-open-source-end__')` and closes
 the observers at the same post-paint cutoff as J1. A portal card opens the
 source's default section, which is VOD (`getPlaylistLink` links to
 `/workspace/xtreams/<id>/vod`): the category list is the movie category list
-and the first page is the "All items" grid. The plan's "live category list"
+and the first page is the "All categories" grid. The plan's "live category list"
 would need a second click and is not measured; the landed section is
 recorded under `evidence.firstPage.section`.
 The seeded portal is already imported, so the click only reads the saved

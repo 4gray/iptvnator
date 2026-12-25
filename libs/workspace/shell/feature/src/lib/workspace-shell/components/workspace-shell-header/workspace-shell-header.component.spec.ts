@@ -378,7 +378,7 @@ describe('WorkspaceShellHeaderComponent', () => {
     });
 
     it('keeps the all-items scope non-interactive', () => {
-        fixture.componentRef.setInput('searchScopeLabel', 'Movies / All items');
+        fixture.componentRef.setInput('searchScopeLabel', 'Movies / All categories');
         fixture.componentRef.setInput('canClearCategoryScope', false);
         fixture.detectChanges();
 

@@ -322,7 +322,7 @@ describe('CategoryContentViewComponent', () => {
             '.category-title'
         ) as HTMLElement | null;
 
-        expect(title?.textContent?.trim()).toBe('PORTALS.ALL_ITEMS');
+        expect(title?.textContent?.trim()).toBe('PORTALS.ALL_CATEGORIES');
     });
 
     it('names the page h1 after the category, or as unnamed when blank', () => {

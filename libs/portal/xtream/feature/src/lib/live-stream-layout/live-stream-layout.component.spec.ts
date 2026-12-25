@@ -491,7 +491,7 @@ describe('LiveStreamLayoutComponent', () => {
         expect(grid.componentInstance.type()).toBe('live');
         expect(
             fixture.nativeElement.querySelector('.category-title').textContent
-        ).toContain('PORTALS.ALL_ITEMS');
+        ).toContain('CHANNELS.ALL_CHANNELS');
         expect(
             fixture.nativeElement.querySelector('.category-subtitle')
                 .textContent

@@ -188,7 +188,8 @@ describe('StalkerItvAllItemsComponent', () => {
             fixture.nativeElement
                 .querySelector('.category-subtitle')
                 ?.textContent?.trim()
-        ).toContain('120');
+        ).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+        expect(component.filteredChannels()).toHaveLength(120);
     });
 
     it('grows the render window with loadMore until everything is visible', () => {

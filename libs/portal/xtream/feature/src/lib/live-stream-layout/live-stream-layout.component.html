@@ -5,7 +5,7 @@
     streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available());
 @let categoryTitle =
     selectedCategoryInfo()?.name?.trim() ||
-    ((selectedCategoryInfo() ? 'HOME.PLAYLISTS.CHANNELS' : 'PORTALS.ALL_ITEMS')
+    ((selectedCategoryInfo() ? 'HOME.PLAYLISTS.CHANNELS' : 'CHANNELS.ALL_CHANNELS')
         | translate);
 <!-- The channels header or the all-items header shows the page's h1. -->
 @let showsTitle =
@@ -282,7 +282,7 @@
                 >
                     <div class="category-meta">
                         <h1 class="category-title">
-                            {{ 'PORTALS.ALL_ITEMS' | translate }}
+                            {{ 'CHANNELS.ALL_CHANNELS' | translate }}
                         </h1>
                         <div class="category-subtitle">
                             {{

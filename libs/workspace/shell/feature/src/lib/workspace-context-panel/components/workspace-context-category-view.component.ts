@@ -27,6 +27,11 @@ export interface WorkspaceCategoryViewItem {
      * genre); rendered through the pipe so a language switch re-labels it.
      */
     readonly labelKey?: string;
+    /**
+     * A row the app adds itself, not a provider category: it carries
+     * `category-all-row` instead of `category-item`.
+     */
+    readonly appRow?: boolean;
     readonly name?: string;
 }
 

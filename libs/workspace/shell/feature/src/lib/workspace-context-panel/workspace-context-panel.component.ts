@@ -46,6 +46,11 @@ import {
     WorkspaceContextCategoryViewComponent,
 } from './components/workspace-context-category-view.component';
 import {
+    isAllCategoryRow,
+    withAllCategoryCount,
+    withAllCategoryRow,
+} from './workspace-all-category-row';
+import {
     CategoryLockTarget,
     WorkspaceCategoryLockActionService,
 } from './workspace-category-lock-action.service';
@@ -183,7 +188,12 @@ export class WorkspaceContextPanelComponent {
     );
 
     readonly xtreamCategories = this.xtreamStore.getCategoriesBySelectedType;
-    readonly xtreamCategoryItemCounts = this.xtreamStore.getCategoryItemCounts;
+    readonly xtreamCategoryItemCounts = computed(() =>
+        withAllCategoryCount(
+            this.xtreamCategories(),
+            this.xtreamStore.getCategoryItemCounts()
+        )
+    );
     readonly xtreamSelectedCategoryId = this.xtreamStore.selectedCategoryId;
     readonly xtreamSelectedTypeContentState =
         this.xtreamStore.selectedTypeContentState;
@@ -361,7 +371,7 @@ export class WorkspaceContextPanelComponent {
 
     readonly filteredXtreamCategories = computed(() => {
         this.languageTick();
-        const cats = this.xtreamCategories();
+        const cats = withAllCategoryRow(this.xtreamCategories());
         const term = foldSearchText(this.categorySearchTerm().trim());
         const filtered = term
             ? cats.filter((category) =>
@@ -470,10 +480,7 @@ export class WorkspaceContextPanelComponent {
             section: this.section(),
             item: request.item,
         };
-        if (
-            provider === 'stalker' &&
-            String(request.item.category_id ?? request.item.id) === '*'
-        ) {
+        if (isAllCategoryRow(request.item)) {
             return;
         }
         this.categoryLockTarget = target;
@@ -644,18 +651,22 @@ export class WorkspaceContextPanelComponent {
         if (rawCategoryId === undefined || rawCategoryId === null) {
             return;
         }
-        const numericCategoryId = Number(rawCategoryId);
-        if (Number.isNaN(numericCategoryId)) {
+        const allRow = isAllCategoryRow(category);
+        const categoryId = Number(rawCategoryId);
+        if (Number.isNaN(categoryId) && !allRow) {
             return;
         }
-        const categoryId = numericCategoryId;
         this.contextDrawer?.close();
         this.categorySelected.emit();
 
         const currentSelectedId = this.xtreamSelectedCategoryId();
+        if (allRow && currentSelectedId === null) {
+            return;
+        }
         if (
-            currentSelectedId !== null &&
-            Number(currentSelectedId) === categoryId
+            allRow ||
+            (currentSelectedId !== null &&
+                Number(currentSelectedId) === categoryId)
         ) {
             clearCategoryScope({
                 router: this.router,
@@ -804,6 +815,6 @@ export class WorkspaceContextPanelComponent {
     }
 
     private isAllCategory(category: WorkspaceCategoryLike): boolean {
-        return String(category.category_id ?? category.id) === '*';
+        return isAllCategoryRow(category);
     }
 }

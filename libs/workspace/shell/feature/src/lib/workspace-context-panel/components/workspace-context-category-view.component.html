@@ -11,7 +11,9 @@
         @for (item of items(); track $index) {
             <button
                 type="button"
-                class="nav-item category-item"
+                class="nav-item"
+                [class.category-item]="!item.appRow"
+                [class.category-all-row]="item.appRow"
                 (keydown)="onCategoryKeydown($event)"
                 [attr.data-category-id]="
                     $any(item).category_id ?? $any(item).xtream_id ?? item.id
