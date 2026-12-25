@@ -17,7 +17,7 @@ import {
 } from './epg-database';
 import { openEpgSourceStream } from './epg-source-stream';
 import { applyElectronNetworkDefaults } from '../util/network-defaults';
-import { StreamingEpgParser } from './epg-streaming-parser';
+import { StreamingEpgParser } from '@iptvnator/shared/epg-parser';
 import {
     EPG_CANCEL_SIGNAL_STATES,
     EpgImportCancelledError,

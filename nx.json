@@ -110,6 +110,7 @@
                         "portal-downloads-feature",
                         "portal-shared-util",
                         "shared-epg",
+                        "shared-epg-parser",
                         "shared-host-health",
                         "shared-interfaces",
                         "shared-logging",

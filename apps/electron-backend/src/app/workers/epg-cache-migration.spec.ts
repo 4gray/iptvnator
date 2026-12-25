@@ -26,7 +26,7 @@ import { epgQueryService, readGuide } from '../events/epg-query.main';
 import { getCurrentEpgPrograms } from '../database/operations/epg-current-programs.operations';
 import { EpgRevalidation } from './epg-revalidation';
 import { ensureEpgCache } from './epg-cache-migration';
-import type { ParsedProgram } from './epg-streaming-parser';
+import type { ParsedProgram } from '@iptvnator/shared/epg-parser';
 import {
     EpgDatabase,
     EpgDatabaseClearOperation,

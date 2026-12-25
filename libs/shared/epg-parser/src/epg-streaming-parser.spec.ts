@@ -2,11 +2,76 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { SaxesParser } from 'saxes';
 import {
+    epgProgrammeTitle,
     parseXmltvDate,
     StreamingEpgParser,
     type ParsedChannel,
     type ParsedProgram,
-} from './epg-streaming-parser';
+} from './index';
+
+describe('shared XMLTV parser API', () => {
+    it('emits default batches in order across timestamp cache rotations', () => {
+        vi.stubEnv('IPTVNATOR_DISABLE_EPG_FAST_IMPORT', '0');
+        const slots = Array.from({ length: 4100 }, (_, i) =>
+            new Date(Date.UTC(2030, 0, 1, 0, i)).toISOString()
+        );
+        const stamp = (iso: string) =>
+            iso.slice(0, 19).replace(/[-T:]/g, '') + ' +0000';
+        const programmes = slots
+            .slice(1)
+            .map(
+                (stop, i) =>
+                    `<programme start="${stamp(slots[i])}" stop="${stamp(stop)}" channel="a"><title>P${i}</title></programme>`
+            );
+        const sizes: number[] = [];
+        const times: string[] = [];
+        const parser = new StreamingEpgParser(
+            () => undefined,
+            (batch) => {
+                sizes.push(batch.length);
+                for (const row of batch) times.push(row.start);
+            },
+            () => undefined
+        );
+        parser.write('<tv>' + programmes.join('') + programmes[0]);
+        expect(sizes).toEqual([1000, 1000, 1000, 1000]);
+        parser.write('</tv>');
+        expect(parser.finish()).toEqual({
+            totalChannels: 0,
+            totalPrograms: 4100,
+        });
+        expect(sizes).toEqual([1000, 1000, 1000, 1000, 100]);
+        expect(times).toEqual([...slots.slice(0, -1), slots[0]]);
+    });
+
+    it('keeps overlapping sources independent while switching between SAX and simple records', () => {
+        const titles: string[][] = [[], []];
+        const [first, second] = titles.map(
+            (output) =>
+                new StreamingEpgParser(
+                    () => undefined,
+                    (rows) => output.push(...rows.map(epgProgrammeTitle)),
+                    () => undefined
+                )
+        );
+        const entry = (text: string) =>
+            `<programme channel="a" start="20300101120000 +0000"><title>${text}</title></programme>`;
+        first.write(
+            '<tv>' +
+                entry('A') +
+                entry('B') +
+                '<programme channel="a" start="20300101130000 +0000"><title><![CDATA[One '
+        );
+        second.write('<tv>' + entry('C &amp; D') + entry('') + '</tv>');
+        second.finish();
+        first.write('& Two]]></title></programme></tv>');
+        first.finish();
+        expect(titles).toEqual([
+            ['A', 'B', 'One & Two'],
+            ['C & D', 'Unknown'],
+        ]);
+    });
+});
 
 describe('parseXmltvDate', () => {
     it('normalizes XMLTV timestamps with timezone offsets', () => {
@@ -84,7 +149,7 @@ describe('StreamingEpgParser', () => {
     it('releases large XML chunks while their timestamp keys are still cached', () => {
         // Measure live objects in a fresh isolate, independent of Jest's heap.
         const script = `
-            const { StreamingEpgParser } = require(${JSON.stringify(resolve(__dirname, 'epg-streaming-parser.ts'))});
+            const { StreamingEpgParser } = require('@iptvnator/shared/epg-parser');
             const assert = require('node:assert/strict');
             let seen = 0;
             const parser = new StreamingEpgParser(
@@ -188,10 +253,7 @@ describe('streamed XMLTV programme batches', () => {
     );
 
     function parse(parts: string[], fast: boolean) {
-        const env = jest.replaceProperty(process, 'env', {
-            ...process.env,
-            IPTVNATOR_DISABLE_EPG_FAST_IMPORT: fast ? '0' : '1',
-        });
+        vi.stubEnv('IPTVNATOR_DISABLE_EPG_FAST_IMPORT', fast ? '0' : '1');
         const events: unknown[] = [];
         try {
             const parser = new StreamingEpgParser(
@@ -204,7 +266,7 @@ describe('streamed XMLTV programme batches', () => {
             for (const part of parts) parser.write(part);
             return { stats: parser.finish(), events };
         } finally {
-            env.restore();
+            vi.unstubAllEnvs();
         }
     }
 
@@ -222,7 +284,7 @@ describe('streamed XMLTV programme batches', () => {
             tail,
         ].join('');
         const reference = parse([xml], false);
-        const writes = jest.spyOn(SaxesParser.prototype, 'write');
+        const writes = vi.spyOn(SaxesParser.prototype, 'write');
         try {
             expect(parse([xml], true)).toStrictEqual(reference);
             expect(reference.stats.totalPrograms).toBe(8);
