@@ -1854,3 +1854,9 @@ main.catalogue-page {
         --tv-catalogue-gutter: 24px;
     }
 }
+
+/* Saved titles remain readable even while a sibling has remote or pointer
+ * focus. The focused tile retains the existing lift; do not dim the grid. */
+main.favorites-page {
+    --tv-unfocused-opacity: 1;
+}

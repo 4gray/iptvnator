@@ -251,7 +251,8 @@ export function TvApp({
 
 function pageClass(view: string, cinematic: boolean) {
     if (cinematic) return `cinematic-page ${view}-page`;
-    if (view === 'settings' || view === 'live') return `${view}-page`;
+    if (view === 'settings' || view === 'live' || view === 'favorites')
+        return `${view}-page`;
     return ['movies', 'series', 'search'].includes(view)
         ? 'catalogue-page'
         : '';

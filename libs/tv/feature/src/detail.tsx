@@ -283,7 +283,7 @@ function DetailActions({
 
 function seriesPlayLabel(action: NonNullable<ReturnType<typeof seriesAction>>) {
     return action.kind === 'caught-up'
-        ? 'Caught up · Watch again'
+        ? 'Caught up - Watch again'
         : action.kind === 'start'
           ? 'Start'
           : action.kind === 'resume'
