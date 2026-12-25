@@ -1,5 +1,7 @@
 import {
     formatStreamQuality,
+    normalizeCodecName,
+    qualityFromDimensions,
     readStreamInfo,
     streamQualityLabel,
 } from './stream-quality.util';
@@ -66,6 +68,54 @@ describe('readStreamInfo', () => {
         expect(readStreamInfo(undefined)).toBeUndefined();
         expect(readStreamInfo(null)).toBeUndefined();
         expect(readStreamInfo('H.264')).toBeUndefined();
+    });
+});
+
+describe('normalizeCodecName', () => {
+    it.each([
+        ['hevc', 'HEVC'],
+        ['H265', 'HEVC'],
+        ['h264', 'H.264'],
+        ['avc', 'H.264'],
+        [' av1 ', 'av1'],
+        ['  ', null],
+        [undefined, null],
+    ])('labels %j as %j', (codec, label) => {
+        expect(normalizeCodecName(codec)).toBe(label);
+    });
+});
+
+describe('qualityFromDimensions', () => {
+    it.each([
+        // Cropping removes lines, so the width names a letterboxed master.
+        [1920, 800, '1080p'],
+        [2560, undefined, '1440p'],
+        [854, 360, '480p'],
+        [1024, 576, '576p'],
+        [960, 540, '540p'],
+        // One width, two formats: only the height tells them apart.
+        [720, 576, '576p'],
+        [720, 480, '480p'],
+        // Without a width, only a near standard height is trusted.
+        [undefined, 1080, '1080p'],
+        [0, 480, '480p'],
+    ])('names %j x %j as %j', (width, height, quality) => {
+        expect(qualityFromDimensions(width, height)).toBe(quality);
+    });
+
+    it.each([
+        // A taller frame is a different shape, not a crop.
+        [1440, 1080],
+        [640, 480],
+        // Between the known formats, or ambiguous.
+        [1100, 620],
+        [720, undefined],
+        [720, 300],
+        [undefined, 800],
+        [undefined, undefined],
+        [Number.NaN, -1],
+    ])('says nothing about %j x %j', (width, height) => {
+        expect(qualityFromDimensions(width, height)).toBeNull();
     });
 });
 
