@@ -2009,6 +2009,7 @@
             "MATCHED_BY_TMDB": "TMDB で一致",
             "MATCHED_BY_TITLE": "タイトルで一致",
             "MATCH_BY_TITLE": "タイトル一致",
+            "FROM_TITLE": "{{value}}（タイトルから）",
             "PLAYING": "再生中",
             "CURRENT": "現在",
             "PLAY_FROM_SOURCE": "このソースから再生",
@@ -2035,7 +2036,6 @@
             "CHECK_ALL": "すべて確認",
             "FILTER_PLACEHOLDER": "ソースでフィルター",
             "NO_MATCHES": "このフィルターに一致するソースはありません",
-            "COPIES": "このソース内に{{count}}件",
             "VERSIONS": "{{count}} バージョン",
             "MORE_SOURCES": "他 {{count}} 件はソース一覧から",
             "FILTER_ALL": "すべて",
@@ -2043,7 +2043,6 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "すべての言語",
             "LANGUAGE": "言語",
-            "SAME_AS_ABOVE": "上と同じ",
             "SHOWING_OF_TOTAL": "{{total}}件中{{visible}}件"
         },
         "GRID": {

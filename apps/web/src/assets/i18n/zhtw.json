@@ -2009,6 +2009,7 @@
             "MATCHED_BY_TMDB": "依 TMDB 比對",
             "MATCHED_BY_TITLE": "依標題比對",
             "MATCH_BY_TITLE": "依標題",
+            "FROM_TITLE": "{{value}}（來自標題）",
             "PLAYING": "播放中",
             "CURRENT": "目前",
             "PLAY_FROM_SOURCE": "從此來源播放",
@@ -2035,7 +2036,6 @@
             "CHECK_ALL": "全部檢查",
             "FILTER_PLACEHOLDER": "依來源篩選",
             "NO_MATCHES": "沒有符合篩選條件的來源",
-            "COPIES": "此來源中的 {{count}} 個版本",
             "VERSIONS": "{{count}} 個版本",
             "MORE_SOURCES": "播放來源清單中另有 {{count}} 個",
             "FILTER_ALL": "全部",
@@ -2043,7 +2043,6 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "所有語言",
             "LANGUAGE": "語言",
-            "SAME_AS_ABOVE": "與上行相同",
             "SHOWING_OF_TOTAL": "{{visible}} / {{total}}"
         },
         "GRID": {

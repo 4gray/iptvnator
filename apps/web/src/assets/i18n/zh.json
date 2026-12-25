@@ -2009,6 +2009,7 @@
             "MATCHED_BY_TMDB": "通过 TMDB 匹配",
             "MATCHED_BY_TITLE": "通过标题匹配",
             "MATCH_BY_TITLE": "标题匹配",
+            "FROM_TITLE": "{{value}}（来自标题）",
             "PLAYING": "正在播放",
             "CURRENT": "当前",
             "PLAY_FROM_SOURCE": "从此播放源播放",
@@ -2035,7 +2036,6 @@
             "CHECK_ALL": "全部检测",
             "FILTER_PLACEHOLDER": "按源筛选",
             "NO_MATCHES": "未找到匹配的源",
-            "COPIES": "此源中有 {{count}} 个版本",
             "VERSIONS": "{{count}} 个版本",
             "MORE_SOURCES": "其余 {{count}} 个在播放源列表中",
             "FILTER_ALL": "全部",
@@ -2043,7 +2043,6 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "所有语言",
             "LANGUAGE": "语言",
-            "SAME_AS_ABOVE": "与上行相同",
             "SHOWING_OF_TOTAL": "{{visible}} / {{total}}"
         },
         "GRID": {

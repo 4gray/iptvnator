@@ -2009,6 +2009,7 @@
             "MATCHED_BY_TMDB": "TMDB로 매칭됨",
             "MATCHED_BY_TITLE": "제목으로 매칭됨",
             "MATCH_BY_TITLE": "제목 기준",
+            "FROM_TITLE": "{{value}}(제목 기준)",
             "PLAYING": "재생 중",
             "CURRENT": "현재",
             "PLAY_FROM_SOURCE": "이 소스에서 재생",
@@ -2035,7 +2036,6 @@
             "CHECK_ALL": "모두 확인",
             "FILTER_PLACEHOLDER": "소스로 필터",
             "NO_MATCHES": "이 필터에 해당하는 소스가 없습니다",
-            "COPIES": "이 소스에 사본 {{count}}개",
             "VERSIONS": "버전 {{count}}개",
             "MORE_SOURCES": "소스 목록에 {{count}}개 더 있음",
             "FILTER_ALL": "전체",
@@ -2043,7 +2043,6 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "모든 언어",
             "LANGUAGE": "언어",
-            "SAME_AS_ABOVE": "위와 동일",
             "SHOWING_OF_TOTAL": "{{total}}개 중 {{visible}}개"
         },
         "GRID": {

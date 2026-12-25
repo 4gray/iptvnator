@@ -2009,6 +2009,7 @@
             "MATCHED_BY_TMDB": "تمت المطابقة عبر TMDB",
             "MATCHED_BY_TITLE": "تمت المطابقة حسب العنوان",
             "MATCH_BY_TITLE": "حسب العنوان",
+            "FROM_TITLE": "{{value}}، من العنوان",
             "PLAYING": "قيد التشغيل",
             "CURRENT": "الحالي",
             "PLAY_FROM_SOURCE": "التشغيل من هذا المصدر",
@@ -2035,7 +2036,6 @@
             "CHECK_ALL": "فحص الكل",
             "FILTER_PLACEHOLDER": "التصفية حسب المصدر",
             "NO_MATCHES": "لا توجد مصادر تطابق هذا الفلتر",
-            "COPIES": "{{count}} نسخ في هذا المصدر",
             "VERSIONS": "الإصدارات: {{count}}",
             "MORE_SOURCES": "+{{count}} أخرى في قائمة المصادر",
             "FILTER_ALL": "الكل",
@@ -2043,7 +2043,6 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "كل اللغات",
             "LANGUAGE": "اللغة",
-            "SAME_AS_ABOVE": "كما في الأعلى",
             "SHOWING_OF_TOTAL": "{{visible}} من {{total}}"
         },
         "GRID": {

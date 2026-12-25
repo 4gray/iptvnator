@@ -43,9 +43,13 @@ Every metadata value carries **where it came from**:
 | provenance | produced by                                                                                                                                 | rendered as                        |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `api`      | `get_vod_info` — container, codec, audio, dimensions                                                                                        | plain tag                          |
-| `parsed`   | regex over the title/filename                                                                                                               | tag prefixed `~`, warn colour      |
+| `parsed`   | regex over the title/filename                                                                                                               | "4K, from the title", warn colour  |
 | `probe`    | HEAD → reachable + latency (retried as a ranged GET when the server answers 405/501, since plenty serve media over GET while refusing HEAD) | `ok` / `fail` status tag           |
-| _absent_   | —                                                                                                                                           | **no tag at all** + a `check` chip |
+| _absent_   | —                                                                                                                                           | **no tag at all** + a Check button |
+
+The guesses of one row share one note ("4K HEVC, from the title"), placed after
+the facts. Only the button beside Play, which has no room for words, still marks
+a guess with `~`.
 
 Three rules follow, and each is enforced in code rather than by convention:
 
@@ -183,8 +187,8 @@ opens a radio menu) offers the languages actually present in the list. Two of th
   check-all itself rather than filtering against nothing.
 - "HD+" reads the quality tag whether stated (`api`) or guessed (`parsed`).
   This is a deliberate, narrow exception to "guesses never drive decisions":
-  the filter is a browse aid the user operates while looking at the `~`
-  markers, not an automatic choice — and hiding a copy whose own title says
+  the filter is a browse aid the user operates while the rows say
+  "from the title", not an automatic choice — and hiding a copy whose own title says
   1080p would make the filter look broken. Ranking and failover still go
   through `factualOnly()` and cannot see guesses.
 
@@ -321,19 +325,26 @@ route row without a rediscovery.
 ### The popover: copy rows
 
 The group of the playlist in use starts expanded, the others collapsed.
-Expanding "N copies in this playlist" lists EVERY copy of the group —
-including the one the parent row already shows — as compact
-`app-vod-source-copy-row`s indented under the parent's text column. The
-playlist's name and monogram are not repeated: the primary text is the
-provider's own raw stream title (mono), with the copy's parsed language
-(`vodSourceLanguage` — title prefix first, category fallback) promoted to a
-chip before it. The tag row shows only values that
-DIFFER from the parent's copy (identical container/codec are omitted), so
-what distinguishes a copy is the only thing on the line; the copy identical
-to the parent shows a muted "same as above" note instead. The fuzzy-match
-warning and the probe verdict are per-copy claims and always render. Each
-copy row keeps its own check, pin and play actions — play switches playback to
-that exact stream and moves the active badge.
+Expanding "N versions" lists EVERY copy of the group, including the one the
+parent row already shows, as compact `app-vod-source-copy-row`s indented under
+the parent's text column. The playlist's name and icon are not repeated: the
+primary text is the provider's own raw stream title, with the copy's parsed
+language (`vodSourceLanguage`: title prefix first, category fallback) before
+it. Values that equal the parent's (the same container or codec) are omitted, so
+what distinguishes a copy is the only thing on the line. The copy the parent
+shows keeps its quality, because the others are compared with it. The
+fuzzy-match warning and the probe verdict are per-copy claims and always render.
+Each copy row keeps its own check, pin and play actions: play switches playback
+to that exact stream and moves the active mark.
+
+**One mark at a time.** The copy in use has the selected fill and the "Current"
+or "Playing" label once: on its own line while the versions are listed, on the
+playlist's row while they are closed.
+
+**Values are plain text, controls look like controls.** The portal type, quality,
+codec and container have no box around them; only an open claim (warn), a verified
+one (ok) and a failed one (bad) take a colour. Below 480px of row width, as in
+the playback error panel, the values move to a second line.
 
 ### Checks: bounded, remembered
 

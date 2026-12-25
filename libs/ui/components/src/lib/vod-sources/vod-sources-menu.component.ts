@@ -7,6 +7,7 @@ import {
     signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import {
@@ -56,6 +57,7 @@ const FILTER_FROM = 8;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         FormsModule,
+        MatButton,
         MatIcon,
         MatMenu,
         MatMenuItem,
