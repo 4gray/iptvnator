@@ -154,13 +154,13 @@ aside::before {
     left: 0;
     top: 0;
     bottom: 0;
-    width: calc(var(--tv-rail-open) + 28px);
+    width: calc(var(--tv-rail-open) + 12px);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.18s;
     background: linear-gradient(
         90deg,
-        var(--tv-bg) 88%,
+        var(--tv-bg) 93%,
         rgba(var(--tv-bg-rgb), 0) 100%
     );
 }
@@ -258,10 +258,10 @@ nav button[aria-current='page'] {
 }
 .nav-label {
     flex-shrink: 0;
-    margin-left: 12px;
+    margin-left: 8px;
     max-width: calc(
         var(--tv-rail-open) - 2 * var(--tv-rail-inset) - var(--tv-nav-inset) -
-            var(--tv-nav-icon) - 16px
+            var(--tv-nav-icon) - 12px
     );
     overflow: hidden;
     text-overflow: ellipsis;
