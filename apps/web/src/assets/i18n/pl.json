@@ -1326,9 +1326,6 @@
             "TITLE": "Odtwarzacz przeglądarkowy zgłosił błąd odtwarzania",
             "DESCRIPTION": "Strumień nie zadziałał w wbudowanym odtwarzaczu, ale błąd nie wskazał konkretnej przyczyny związanej z kodekiem, kontenerem lub siecią."
         },
-        "NATIVE_FALLBACK_TITLE": "Otwórz zamiast tego w natywnym odtwarzaczu",
-        "INLINE_FAILURE_TITLE": "Skopiuj URL albo spróbuj ponownie",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Nie można kontynuować chronionego odtwarzania",
         "RECOMMENDATIONS_LABEL": "Zalecane działania odzyskiwania",
         "ACTION_TRY_PLAYER": "Wypróbuj {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Tymczasowo dla tego elementu; zapisany odtwarzacz pozostanie bez zmian",

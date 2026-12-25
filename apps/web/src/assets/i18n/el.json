@@ -1326,9 +1326,6 @@
             "TITLE": "Ο player του browser ανέφερε σφάλμα αναπαραγωγής",
             "DESCRIPTION": "Η ροή απέτυχε στον ενσωματωμένο player, αλλά το σφάλμα δεν προσδιόρισε συγκεκριμένη αιτία codec, container ή δικτύου."
         },
-        "NATIVE_FALLBACK_TITLE": "Ανοίξτε το σε εγγενή player αντί γι’ αυτό",
-        "INLINE_FAILURE_TITLE": "Αντιγράψτε το URL ή δοκιμάστε ξανά",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Η προστατευμένη αναπαραγωγή δεν μπόρεσε να συνεχιστεί",
         "RECOMMENDATIONS_LABEL": "Προτεινόμενες ενέργειες ανάκτησης",
         "ACTION_TRY_PLAYER": "Δοκιμή του {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Προσωρινά για αυτό το στοιχείο· το αποθηκευμένο πρόγραμμα αναπαραγωγής δεν αλλάζει",

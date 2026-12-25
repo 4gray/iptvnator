@@ -1326,9 +1326,6 @@
             "TITLE": "Le lecteur du navigateur a signalé une erreur de lecture",
             "DESCRIPTION": "Le flux a échoué dans le lecteur intégré, mais l’erreur n’a pas identifié de cause précise liée au codec, au conteneur ou au réseau."
         },
-        "NATIVE_FALLBACK_TITLE": "Ouvrir plutôt dans un lecteur natif",
-        "INLINE_FAILURE_TITLE": "Copiez l’URL ou réessayez",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Impossible de poursuivre la lecture protégée",
         "RECOMMENDATIONS_LABEL": "Actions de récupération recommandées",
         "ACTION_TRY_PLAYER": "Essayer {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Temporaire pour cet élément ; votre lecteur enregistré reste inchangé",

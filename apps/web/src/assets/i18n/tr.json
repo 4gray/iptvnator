@@ -1326,9 +1326,6 @@
             "TITLE": "Tarayıcı oynatıcısı bir oynatma hatası bildirdi",
             "DESCRIPTION": "Akış yerleşik oynatıcıda başarısız oldu, ancak hata belirli bir kodek, kapsayıcı veya ağ nedeni göstermedi."
         },
-        "NATIVE_FALLBACK_TITLE": "Bunun yerine yerel bir oynatıcıda aç",
-        "INLINE_FAILURE_TITLE": "URL’yi kopyalayın veya yeniden deneyin",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Korumalı oynatma sürdürülemedi",
         "RECOMMENDATIONS_LABEL": "Önerilen kurtarma işlemleri",
         "ACTION_TRY_PLAYER": "{{player}} ile dene",
         "ACTION_TRY_PLAYER_HINT": "Bu öğe için geçicidir; kayıtlı oynatıcınız değişmeden kalır",

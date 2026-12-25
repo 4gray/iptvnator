@@ -1326,9 +1326,6 @@
             "TITLE": "Il player del browser ha segnalato un errore di riproduzione",
             "DESCRIPTION": "Lo stream non è riuscito nel player integrato, ma l’errore non ha indicato una causa specifica legata a codec, contenitore o rete."
         },
-        "NATIVE_FALLBACK_TITLE": "Aprilo invece in un player nativo",
-        "INLINE_FAILURE_TITLE": "Copia l’URL o riprova",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Impossibile continuare la riproduzione protetta",
         "RECOMMENDATIONS_LABEL": "Azioni di ripristino consigliate",
         "ACTION_TRY_PLAYER": "Prova {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Temporaneo per questo elemento; il lettore salvato resta invariato",

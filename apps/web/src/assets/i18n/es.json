@@ -1326,9 +1326,6 @@
             "TITLE": "El reproductor del navegador reportó un error de reproducción",
             "DESCRIPTION": "El stream falló en el reproductor integrado, pero el error no identificó una causa específica de códec, contenedor o red."
         },
-        "NATIVE_FALLBACK_TITLE": "Ábrelo en un reproductor nativo",
-        "INLINE_FAILURE_TITLE": "Copia la URL o inténtalo de nuevo",
-        "UNTRANSFERABLE_FAILURE_TITLE": "No se pudo continuar la reproducción protegida",
         "RECOMMENDATIONS_LABEL": "Acciones de recuperación recomendadas",
         "ACTION_TRY_PLAYER": "Probar {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Temporal para este elemento; el reproductor guardado no cambiará",

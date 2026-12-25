@@ -1326,9 +1326,6 @@
             "TITLE": "O reprodutor do navegador informou um erro de reprodução",
             "DESCRIPTION": "O stream falhou no reprodutor integrado, mas o erro não identificou uma causa específica de codec, contêiner ou rede."
         },
-        "NATIVE_FALLBACK_TITLE": "Abrir em um reprodutor nativo",
-        "INLINE_FAILURE_TITLE": "Copie a URL ou tente novamente",
-        "UNTRANSFERABLE_FAILURE_TITLE": "Não foi possível continuar a reprodução protegida",
         "RECOMMENDATIONS_LABEL": "Ações de recuperação recomendadas",
         "ACTION_TRY_PLAYER": "Experimentar {{player}}",
         "ACTION_TRY_PLAYER_HINT": "Temporário para este item; o reprodutor salvo permanece inalterado",
