@@ -86,22 +86,40 @@ describe('cached Xtream synchronized selection identity fence', () => {
             value: originalElectron,
         })
     );
-    it('refuses initialized numeric-cache browse and search rather than trusting coincident numeric IDs', async () => {
-        const message = 'verified raw provider ID cache';
-        await expect(
-            service.getXtreamCategories(sourceId, 'movies')
-        ).rejects.toThrow(message);
-        await expect(
-            service.getXtreamContent(sourceId, 'movie')
-        ).rejects.toThrow(message);
-        await expect(
-            service.searchXtreamContent(sourceId, 'test', ['movie'])
-        ).rejects.toThrow(message);
-        await expect(
-            service.globalSearchContent('test', ['movie'])
-        ).rejects.toThrow(message);
-        Object.values(calls).forEach((call) =>
-            expect(call).not.toHaveBeenCalled()
+    it('passes exact initialized selection to native database for raw-ID filtering', async () => {
+        await service.getXtreamCategories(sourceId, 'movies');
+        await service.getXtreamContent(sourceId, 'movie');
+        await service.searchXtreamContent(sourceId, 'test', ['movie']);
+        await service.globalSearchContent('test', ['movie']);
+        expect(calls.dbGetCategories).toHaveBeenCalledWith(
+            sourceId,
+            'movies',
+            snapshot
+        );
+        expect(calls.dbGetContent).toHaveBeenCalledWith(
+            sourceId,
+            'movie',
+            snapshot
+        );
+        expect(calls.dbSearchContent).toHaveBeenCalledWith(
+            sourceId,
+            'test',
+            ['movie'],
+            true,
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [],
+            }
+        );
+        expect(calls.dbGlobalSearch).toHaveBeenCalledWith(
+            'test',
+            ['movie'],
+            true,
+            undefined,
+            {
+                categorySelections: [snapshot],
+                categorySelectionLegacySources: [],
+            }
         );
     });
     it('keeps unconfigured legacy local reads intact', async () => {

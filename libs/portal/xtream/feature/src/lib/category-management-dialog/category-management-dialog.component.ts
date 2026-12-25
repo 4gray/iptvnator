@@ -135,7 +135,11 @@ export class CategoryManagementDialogComponent implements OnInit {
             );
             this.requireEditorScope();
             this.selection.set(snapshot);
-            if (snapshot && this.runtime.supportsXtreamSqliteDataSource) {
+            if (
+                snapshot &&
+                this.runtime.supportsXtreamSqliteDataSource &&
+                allCategories.some((category) => !category.rawCategoryId)
+            ) {
                 this.selectionLoadFailed = true;
                 this.showLocks.set(false);
                 this.notifications.error(
@@ -179,7 +183,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                 allCategories.map((c) => ({
                     id: c.id,
                     providerId: c.xtream_id,
-                    ...(c.rawCategoryId !== undefined
+                    ...(typeof c.rawCategoryId === 'string'
                         ? { rawCategoryId: c.rawCategoryId }
                         : {}),
                     name: c.name,

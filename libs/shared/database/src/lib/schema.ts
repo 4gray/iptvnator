@@ -76,6 +76,7 @@ export const categories = sqliteTable(
         name: text('name').notNull(),
         type: text('type', { enum: ['live', 'movies', 'series'] }).notNull(),
         xtreamId: integer('xtream_id').notNull(),
+        rawCategoryId: text('raw_category_id'),
         hidden: integer('hidden', { mode: 'boolean' }).default(false),
         // Parental lock index: derived from the renderer's lock store (the
         // source of truth, keyed by provider category id) and re-stamped by

@@ -557,6 +557,7 @@ interface ElectronBridgeCategoryRow {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
+    rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index, stamped from the renderer's lock store. */
     locked: boolean;

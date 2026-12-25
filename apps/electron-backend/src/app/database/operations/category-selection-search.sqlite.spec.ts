@@ -9,7 +9,11 @@ import {
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import type { AppDatabase } from '../database.types';
 import { setParentalLockActive } from '../parental-lock-state';
-import { getCategories } from './category.operations';
+import {
+    getCategories,
+    getAllCategories,
+    saveCategories,
+} from './category.operations';
 import { getContent, globalSearch, searchContent } from './content.operations';
 
 const snapshot = (
@@ -57,6 +61,7 @@ describe('category selection before local search candidate limits', () => {
                     playlistId: 'a',
                     type: 'live',
                     xtreamId: 10,
+                    rawCategoryId: '10',
                     name: 'Suppressed',
                 },
                 {
@@ -64,6 +69,7 @@ describe('category selection before local search candidate limits', () => {
                     playlistId: 'a',
                     type: 'live',
                     xtreamId: 20,
+                    rawCategoryId: '20',
                     name: 'Selected',
                     hidden: true,
                 },
@@ -72,6 +78,7 @@ describe('category selection before local search candidate limits', () => {
                     playlistId: 'a',
                     type: 'live',
                     xtreamId: 30,
+                    rawCategoryId: '30',
                     name: 'Locked',
                     locked: true,
                 },
@@ -80,6 +87,7 @@ describe('category selection before local search candidate limits', () => {
                     playlistId: 'b',
                     type: 'live',
                     xtreamId: 20,
+                    rawCategoryId: '20',
                     name: 'Other source',
                 },
             ])
@@ -244,5 +252,94 @@ describe('category selection before local search candidate limits', () => {
                 )
             ).map((x) => x.title)
         ).toEqual(['TV Aurora Z 1', 'TV Aurora Z 2', 'TV Aurora Other Source']);
+    });
+    it('enriches migrated numeric-only rows without rewriting media; preserves leading zeros and refuses collisions', async () => {
+        sqlite.exec('ALTER TABLE categories DROP COLUMN raw_category_id');
+        hooks.runMigrations(sqlite);
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT count(*) n FROM categories WHERE raw_category_id IS NOT NULL'
+                )
+                .get()
+        ).toEqual({ n: 0 });
+        const before = sqlite
+            .prepare(
+                'SELECT id,category_id,xtream_id,title FROM content ORDER BY id'
+            )
+            .all();
+        const raw = {
+            ...snapshot(),
+            baseline: {
+                revision: 2,
+                defaultEnabled: false,
+                choices: [
+                    { categoryId: '020', enabled: true },
+                    { categoryId: '10', enabled: true },
+                    { categoryId: '30', enabled: true },
+                ],
+            },
+        };
+        expect(await getContent(db, 'a', 'live', undefined, raw)).toEqual([]);
+        await saveCategories(
+            db,
+            'a',
+            [
+                { category_id: '020', category_name: 'Selected' },
+                { category_id: '10', category_name: 'Suppressed' },
+                { category_id: '010', category_name: 'Suppressed alias' },
+                { category_id: '30', category_name: 'Locked' },
+            ],
+            'live'
+        );
+        const rows = await getAllCategories(db, 'a', 'live');
+        expect(rows.find((r) => r.xtream_id === 20)?.rawCategoryId).toBe('020');
+        expect(rows.find((r) => r.xtream_id === 10)?.rawCategoryId).toBe('');
+        expect(rows.find((r) => r.xtream_id === 30)?.locked).toBe(true);
+        expect(
+            (await getCategories(db, 'a', 'live', undefined, raw)).map(
+                (r) => r.name
+            )
+        ).toEqual(['Selected']);
+        expect(
+            (await getContent(db, 'a', 'live', undefined, raw)).map(
+                (r) => r.title
+            )
+        ).toEqual(['TV Aurora Z 1', 'TV Aurora Z 2']);
+        expect(
+            (
+                await searchContent(
+                    db,
+                    'a',
+                    'aurora',
+                    ['live'],
+                    true,
+                    undefined,
+                    { categorySelections: [raw] }
+                )
+            ).map((r) => r.title)
+        ).toEqual(['TV Aurora Z 1', 'TV Aurora Z 2']);
+        await saveCategories(
+            db,
+            'a',
+            [
+                { category_id: '10', category_name: 'Suppressed' },
+                { category_id: '020', category_name: 'Selected' },
+                { category_id: '30', category_name: 'Locked' },
+            ],
+            'live'
+        );
+        expect(
+            (await getAllCategories(db, 'a', 'live')).find(
+                (r) => r.xtream_id === 10
+            )?.rawCategoryId
+        ).toBe('');
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT id,category_id,xtream_id,title FROM content ORDER BY id'
+                )
+                .all()
+        ).toEqual(before);
     });
 });

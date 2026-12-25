@@ -47,7 +47,7 @@ export interface XCategoryFromDb {
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
     /** Exact provider category ID, when recoverable without guessing. */
-    rawCategoryId?: string;
+    rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index; see ParentalLockService. */
     locked: boolean;
@@ -304,7 +304,9 @@ export class DatabaseService {
     ): Promise<boolean> {
         try {
             if (this.playlistBackend?.kind() === 'server') {
-                await this.playlistBackend.documentStore()!.dbDeletePlaylist(playlistId);
+                await this.playlistBackend
+                    .documentStore()!
+                    .dbDeletePlaylist(playlistId);
                 return true;
             }
             await this.runWithOperationEvents(
@@ -413,7 +415,9 @@ export class DatabaseService {
     async deleteAllPlaylists(options?: DbOperationOptions): Promise<boolean> {
         try {
             if (this.playlistBackend?.kind() === 'server') {
-                await this.playlistBackend.documentStore()!.dbDeleteAllPlaylists();
+                await this.playlistBackend
+                    .documentStore()!
+                    .dbDeleteAllPlaylists();
                 return true;
             }
             const result = await this.runWithOperationEvents(
@@ -424,9 +428,8 @@ export class DatabaseService {
                 options
             );
             if (!result.success) return false;
-            const { XtreamDeferredCatalogRestoreService } = await import(
-                './xtream-deferred-catalog-restore.service'
-            );
+            const { XtreamDeferredCatalogRestoreService } =
+                await import('./xtream-deferred-catalog-restore.service');
             new XtreamDeferredCatalogRestoreService().clearAll();
             return true;
         } catch (error) {
@@ -445,7 +448,10 @@ export class DatabaseService {
     ): Promise<boolean> {
         try {
             if (this.playlistBackend?.kind() === 'server') {
-                return this.updateXtreamPlaylistDetails({ id: playlist.id, title: playlist.name });
+                return this.updateXtreamPlaylistDetails({
+                    id: playlist.id,
+                    title: playlist.name,
+                });
             }
             await window.electron.dbUpdatePlaylist(playlist.id, {
                 name: playlist.name,
@@ -478,7 +484,11 @@ export class DatabaseService {
                 if (!current) throw new Error('Source no longer exists');
                 const { id, updateDate, ...updates } = playlist;
                 void id;
-                await store.dbUpsertAppPlaylist({ ...current, ...updates, ...(updateDate === undefined ? {} : { updateDate }) });
+                await store.dbUpsertAppPlaylist({
+                    ...current,
+                    ...updates,
+                    ...(updateDate === undefined ? {} : { updateDate }),
+                });
                 return true;
             }
             const updates: XtreamDatabasePlaylistUpdate = {};
@@ -557,9 +567,9 @@ export class DatabaseService {
             provider: 'xtream',
             section: type === 'movies' ? 'movie' : type,
         });
-        if (selection)
-            throw new Error('Linked Xtream category selection requires a verified raw provider ID cache');
-        const rows = await window.electron.dbGetCategories(playlistId, type);
+        const rows = selection
+            ? await window.electron.dbGetCategories(playlistId, type, selection)
+            : await window.electron.dbGetCategories(playlistId, type);
         requireScope();
         return rows;
     }
@@ -582,7 +592,7 @@ export class DatabaseService {
             type,
             hiddenCategoryXtreamIds,
             lockedCategoryXtreamIds,
-            ...(retainedCategoryIds ? [retainedCategoryIds] as const : [])
+            ...(retainedCategoryIds ? ([retainedCategoryIds] as const) : [])
         );
     }
 
@@ -668,9 +678,9 @@ export class DatabaseService {
             provider: 'xtream',
             section: type,
         });
-        if (selection)
-            throw new Error('Linked Xtream category selection requires a verified raw provider ID cache');
-        const rows = await window.electron.dbGetContent(playlistId, type);
+        const rows = selection
+            ? await window.electron.dbGetContent(playlistId, type, selection)
+            : await window.electron.dbGetContent(playlistId, type);
         requireScope();
         return rows;
     }
@@ -831,8 +841,6 @@ export class DatabaseService {
             this.injector,
             targets
         );
-        if (policy?.categorySelections.length)
-            throw new Error('Linked Xtream category selection requires a verified raw provider ID cache');
         const rows = policy
             ? await window.electron.dbSearchContent(
                   playlistId,
@@ -892,8 +900,6 @@ export class DatabaseService {
             );
         }
         requireScope();
-        if (policy?.categorySelections.some((snapshot) => snapshot.address.provider === 'xtream'))
-            throw new Error('Linked Xtream category selection requires a verified raw provider ID cache');
         const rows = await window.electron.dbGlobalSearch(
             searchTerm,
             types,
@@ -1020,7 +1026,8 @@ export class DatabaseService {
     async createPlaylist(playlist: PlaylistMeta): Promise<void> {
         if (this.playlistBackend?.kind() === 'server') {
             const store = this.playlistBackend.documentStore()!;
-            if (!(await store.dbGetAppPlaylist(playlist._id))) throw new Error('Source no longer exists');
+            if (!(await store.dbGetAppPlaylist(playlist._id)))
+                throw new Error('Source no longer exists');
             return;
         }
         await window.electron.dbCreatePlaylist({

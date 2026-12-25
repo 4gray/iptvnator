@@ -70,7 +70,10 @@ export function compileSearchCategoryPolicy(policy?: CategorySearchPolicy) {
         const id = key(sourceId, provider, section);
         if (ambiguous.has(id)) return false;
         const selection = snapshots.get(id);
-        return selection ? selection(category) : legacy.has(id) && !hidden;
+        return selection
+            ? (provider !== 'xtream' || category !== undefined) &&
+                  selection(category)
+            : legacy.has(id) && !hidden;
     };
 }
 
@@ -96,7 +99,7 @@ export async function selectedXtreamCategoryCondition(
             id: schema.categories.id,
             sourceId: schema.categories.playlistId,
             section: schema.categories.type,
-            category: schema.categories.xtreamId,
+            category: schema.categories.rawCategoryId,
             hidden: schema.categories.hidden,
         })
         .from(schema.categories)
@@ -111,7 +114,7 @@ export async function selectedXtreamCategoryCondition(
                 row.sourceId,
                 'xtream',
                 row.section === 'movies' ? 'movie' : row.section,
-                String(row.category),
+                row.category || undefined,
                 row.hidden !== false
             )
         )

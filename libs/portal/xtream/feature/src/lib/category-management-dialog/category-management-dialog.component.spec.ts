@@ -202,6 +202,21 @@ describe('CategoryManagementDialogComponent', () => {
         });
         expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
     });
+    it('opens the desktop editor with witnessed exact identity and saves the server selection only', async () => {
+        const snapshot = await openLinked(
+            [{ ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' }],
+            true
+        );
+        expect(dialogRef.close).not.toHaveBeenCalledWith(false);
+        expect(component.categories()[0].selected).toBe(false);
+        editor.toggleCategory(component.categories()[0]);
+        await component.save();
+        expect(linkedSelection.save).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: '007', enabled: true }],
+        });
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
     it('refuses a linked cached Electron editor until original provider identity is witnessed', async () => {
         await openLinked([categories[0]], true);
         expect(dialogRef.close).toHaveBeenCalledWith(false);
