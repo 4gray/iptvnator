@@ -24,7 +24,10 @@ export async function checkHorizontalRail(page: Page, row: Locator) {
     await items.first().focus();
     await expect(left).toBeDisabled();
     await expect(right).toBeEnabled();
+    // Left on the first item opens the menu; Right returns to that item.
     await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('aside button:focus')).toHaveCount(1);
+    await page.keyboard.press('ArrowRight');
     await expect(items.first()).toBeFocused();
     for (let index = 1; index < (await items.count()); index++) {
         await page.keyboard.press('ArrowRight');
