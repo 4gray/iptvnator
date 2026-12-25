@@ -13,6 +13,7 @@ export function TvSelect({
     disabled,
     focusKey,
     placeholder = 'Choose an option',
+    secondaryAction,
 }: {
     label: string;
     value: string;
@@ -21,6 +22,11 @@ export function TvSelect({
     disabled?: boolean;
     focusKey?: string;
     placeholder?: string;
+    /** Optional explicit action separate from single-value browse choices. */
+    secondaryAction?: {
+        label: string;
+        onSelect: (control: HTMLButtonElement) => void;
+    };
 }) {
     const id = useId();
     const trigger = useRef<HTMLButtonElement>(null);
@@ -68,6 +74,19 @@ export function TvSelect({
             </button>
             {open ? (
                 <TvDialog title={label} close={() => setOpen(false)}>
+                    {secondaryAction ? (
+                        <button
+                            type="button"
+                            data-focus="tv-select-secondary-action"
+                            onClick={() => {
+                                if (!trigger.current) return;
+                                setOpen(false);
+                                secondaryAction.onSelect(trigger.current);
+                            }}
+                        >
+                            {secondaryAction.label}
+                        </button>
+                    ) : null}
                     {options.length > 12 ? (
                         <label class="tv-picker-search">
                             Filter options

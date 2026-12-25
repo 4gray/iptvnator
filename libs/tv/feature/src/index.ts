@@ -20,3 +20,5 @@ export { CategorySelectionSettings } from './category-selection-settings';
 
 export { History } from './history';
 export { Favorites } from './favorites';
+
+export { CategoryPicker } from './category-picker';

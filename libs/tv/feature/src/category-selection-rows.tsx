@@ -15,7 +15,12 @@ export function CategoryRows({
     disabled: boolean;
 }) {
     return (
-        <div>
+        <div
+            class="category-editor-rows"
+            data-tv-scroll
+            role="region"
+            aria-label="Category choices"
+        >
             {rows.map((row) => (
                 <div class="category-choice-row" key={row.id}>
                     <button

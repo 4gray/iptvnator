@@ -14,6 +14,8 @@ type Props = {
     selection: TvCategorySelection;
     client?: ProviderClient;
     m3u: boolean;
+    /** A browse picker edits only the current section and opens all choices immediately. */
+    browseKind?: Kind;
 };
 export function CategorySelectionSettings(props: Props) {
     const { selection } = props;
@@ -54,27 +56,40 @@ function useCategoryInventory(
 ) {
     const [rows, setRows] = useState<Category[]>([]);
     const [loading, setLoading] = useState(false);
+    const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState('');
     const [revision, setRevision] = useState(0);
     useEffect(() => {
         setRows([]);
         setError('');
-        if (!enabled || !client?.catalogCategories) return;
+        setLoaded(false);
+        if (!enabled) return;
+        if (!client?.catalogCategories) {
+            setLoading(false);
+            setError('Source categories are unavailable.');
+            return;
+        }
         const controller = new AbortController();
         setLoading(true);
         void client
             .catalogCategories(kind, controller.signal)
             .then((categories) => {
-                if (!controller.signal.aborted)
-                    setRows(
-                        Array.from(
-                            new Map(
-                                categories
-                                    .filter((r) => m3u || !!r.id)
-                                    .map((r) => [r.id, r])
-                            ).values()
+                if (!controller.signal.aborted) {
+                    const unique = new Map<string, Category>();
+                    for (const row of categories) {
+                        if (!m3u && row.id === '') continue;
+                        if (
+                            typeof row.id !== 'string' ||
+                            typeof row.name !== 'string' ||
+                            (unique.has(row.id) &&
+                                unique.get(row.id)?.name !== row.name)
                         )
-                    );
+                            throw new Error('Ambiguous category inventory');
+                        unique.set(row.id, row);
+                    }
+                    setRows(Array.from(unique.values()));
+                    setLoaded(true);
+                }
             })
             .catch(() => {
                 if (!controller.signal.aborted)
@@ -85,7 +100,13 @@ function useCategoryInventory(
             });
         return () => controller.abort();
     }, [client, kind, revision, m3u, enabled]);
-    return { rows, loading, error, reload: () => setRevision((n) => n + 1) };
+    return {
+        rows,
+        loading,
+        loaded,
+        error,
+        reload: () => setRevision((n) => n + 1),
+    };
 }
 
 function useSelectionDraft(
@@ -180,16 +201,22 @@ function useSelectionDraft(
     };
 }
 
-function CategoryEditor({ selection, client, m3u }: Props) {
-    const [kind, setKind] = useState<Kind>('live');
-    const [expanded, setExpanded] = useState(false);
+function CategoryEditor({ selection, client, m3u, browseKind }: Props) {
+    const [kind, setKind] = useState<Kind>(browseKind ?? 'live');
+    const [expanded, setExpanded] = useState(browseKind !== undefined);
     const [query, setQuery] = useState('');
     const [page, setPage] = useState(0);
     const section = selection.sectionOf(kind);
     const snapshot = selection.snapshots[section];
     const inventory = useCategoryInventory(client, kind, m3u, expanded);
     const draft = useSelectionDraft(selection, snapshot, kind);
-    const disabled = selection.saving || draft.changed;
+    const disabled =
+        selection.saving ||
+        selection.refreshing ||
+        draft.changed ||
+        !inventory.loaded ||
+        inventory.loading ||
+        !!inventory.error;
     const selectedCount = inventory.rows.filter((row) =>
         draft.effective(row.id)
     ).length;
@@ -219,32 +246,42 @@ function CategoryEditor({ selection, client, m3u }: Props) {
                     ? 'Source defaults used by every profile until it chooses otherwise.'
                     : 'Your profile choices. Reset restores the source default.'}
             </p>
-            {!m3u && <SectionButtons kind={kind} navigate={navigate} />}
-            <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls="category-editor-choices"
-                data-focus="category-selection:open"
-                disabled={selection.saving}
-                onClick={() => {
-                    if (expanded && draft.pending) {
-                        draft.setError('Save or cancel changes first.');
-                        return;
-                    }
-                    if (!expanded) selection.reload();
-                    setExpanded(!expanded);
-                }}
-            >
-                Choose categories
-                {inventory.rows.length
-                    ? ` (${selectedCount}/${inventory.rows.length})`
-                    : ''}
-            </button>
+            {!m3u && browseKind === undefined && (
+                <SectionButtons kind={kind} navigate={navigate} />
+            )}
+            {browseKind === undefined && (
+                <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls="category-editor-choices"
+                    data-focus="category-selection:open"
+                    disabled={selection.saving}
+                    onClick={() => {
+                        if (expanded && draft.pending) {
+                            draft.setError('Save or cancel changes first.');
+                            return;
+                        }
+                        if (!expanded) selection.reload();
+                        setExpanded(!expanded);
+                    }}
+                >
+                    Choose categories
+                    {inventory.rows.length
+                        ? ` (${selectedCount}/${inventory.rows.length})`
+                        : ''}
+                </button>
+            )}
             {expanded && (
                 <div
                     id="category-editor-choices"
                     class="category-editor-choices"
                 >
+                    {browseKind !== undefined && inventory.loaded && (
+                        <p role="status">
+                            {selectedCount}/{inventory.rows.length} categories
+                            selected
+                        </p>
+                    )}
                     {shared && (
                         <DefaultButtons draft={draft} disabled={disabled} />
                     )}

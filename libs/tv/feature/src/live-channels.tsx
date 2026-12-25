@@ -1,4 +1,5 @@
 import { TvSearchField } from './tv-search-field';
+import { CategoryPicker } from './category-picker';
 import { ChannelLogo, Empty, VirtualCollection } from '@iptvnator/tv/ui';
 import type { Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
@@ -165,6 +166,20 @@ export function LiveChannels({
                 <section class="category-pane" aria-label="Channel categories">
                     <div class="channel-pane-header">
                         <h2>Categories</h2>
+                        <CategoryPicker
+                            key={JSON.stringify([
+                                tv.data.activeId,
+                                tv.categorySelection.scope,
+                            ])}
+                            selection={tv.categorySelection}
+                            client={tv.guideClient}
+                            kind="live"
+                            m3u={
+                                tv.data.sources.find(
+                                    (s) => s.id === tv.data.activeId
+                                )?.provider === 'm3u'
+                            }
+                        />
                     </div>
                     <div class="category-list">
                         <Categories tv={tv} browse={browse} error={false} />

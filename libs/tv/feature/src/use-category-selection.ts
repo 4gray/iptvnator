@@ -79,6 +79,7 @@ export function useCategorySelection(
     });
     const [revision, setRevision] = useState(0);
     const [saving, setSaving] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
     const request = useRef<AbortController>();
     const saveRequest = useRef<AbortController>();
     const current = useRef({ key, state, owns, playing });
@@ -90,10 +91,17 @@ export function useCategorySelection(
             library!.instanceId,
             library!.access
         );
-    const reload = () => setRevision((value) => value + 1);
+    const reload = () => {
+        setRefreshing(true);
+        setRevision((value) => value + 1);
+    };
     const onConflict = useSelectionConflict(key, owns, reload);
     useEffect(() => {
-        if (!linked || !source || !library) return;
+        if (!linked || !source || !library) {
+            setRefreshing(false);
+            return;
+        }
+        setRefreshing(true);
         const controller = new AbortController();
         request.current = controller;
         const owned = () =>
@@ -113,6 +121,10 @@ export function useCategorySelection(
             })
             .catch(() => {
                 if (owned()) setState((old) => blockedState(old, key));
+            })
+            .finally(() => {
+                if (owned() && request.current === controller)
+                    setRefreshing(false);
             });
         return () => controller.abort();
     }, [key, revision, source?.m3uItems, linked]);
@@ -144,6 +156,7 @@ export function useCategorySelection(
             !snapshot ||
             !owns() ||
             status !== 'ready' ||
+            refreshing ||
             saveRequest.current ||
             (!changes.length && defaultEnabled === undefined)
         )
@@ -193,6 +206,7 @@ export function useCategorySelection(
         error: shown.error,
         snapshots: shown.snapshots,
         saving,
+        refreshing,
         save,
         reload,
         scope,
@@ -224,15 +238,13 @@ async function readSelections(
         : await server.verifySource(source, signal);
     // At most the three independent section snapshots. All still share the
     // validated source-incarnation and exact personal scope before publication.
-    const entries = (
-        await Promise.all(
-            sections(source).map(
-                async (section) =>
-                    [
-                        section,
-                        await server.selection(source, section, scope, signal),
-                    ] as const
-            )
+    const entries = await Promise.all(
+        sections(source).map(
+            async (section) =>
+                [
+                    section,
+                    await server.selection(source, section, scope, signal),
+                ] as const
         )
     );
     const snapshots: Snapshots = {};

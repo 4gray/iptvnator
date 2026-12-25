@@ -1,4 +1,5 @@
 import { TvSearchField } from './tv-search-field';
+import { CategoryPicker } from './category-picker';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
@@ -248,23 +249,26 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                         />
                     </label>
                 ) : null}
-                <label>
-                    <span class="filter-label">Category</span>
-                    <TvSelect
-                        label="Category"
-                        value={r.category}
-                        options={[
-                            { value: '', label: 'All categories' },
-                            ...tv.catalog.categories.map((c) => ({
-                                value: c.id,
-                                label: c.name,
-                            })),
-                        ]}
-                        onChange={(value) =>
-                            tv.setRoute({ ...r, category: value, page: 0 })
-                        }
-                    />
-                </label>
+                <CategoryPicker
+                    key={JSON.stringify([
+                        tv.data.activeId,
+                        tv.categorySelection.scope,
+                        r.kind,
+                    ])}
+                    selection={tv.categorySelection}
+                    client={tv.guideClient}
+                    m3u={
+                        tv.data.sources.find((s) => s.id === tv.data.activeId)
+                            ?.provider === 'm3u'
+                    }
+                    kind={r.kind}
+                    browse={{
+                        current: r.category,
+                        categories: tv.catalog.categories,
+                        choose: (value) =>
+                            tv.setRoute({ ...r, category: value, page: 0 }),
+                    }}
+                />
                 {r.kind === 'movie' || r.kind === 'series' ? (
                     <CatalogOrder tv={tv} kind={r.kind} />
                 ) : null}
