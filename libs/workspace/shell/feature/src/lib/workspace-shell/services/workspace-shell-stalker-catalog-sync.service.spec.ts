@@ -571,12 +571,12 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
             snapshots.set({
                 'portal-1': {
                     ...snapshot,
+                    // Movies: 3 new, 2 of them in hidden category 9.
                     types: snapshot.types.map((state) => ({
                         ...state,
-                        newCounts:
-                            state.type === 'vod'
-                                ? { '7': 1 }
-                                : { '3': 2, '': 1 },
+                        newCounts: (state.type === 'vod'
+                            ? { '7': 1, '9': 2 }
+                            : { '3': 1, '': 1 }) as Record<string, number>,
                     })),
                 },
             });
