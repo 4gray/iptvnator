@@ -16,7 +16,7 @@ async function openSeries(page: Page): Promise<void> {
     await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/vod/);
     await page.getByRole('link', { name: 'Series', exact: true }).click();
     await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/series/);
-    await expect(page.locator('[data-testid=\"genre-chip-all\"]')).toBeVisible({
+    await expect(page.locator('[data-testid="genre-chip-all"]')).toBeVisible({
         timeout: 20000,
     });
 }
@@ -61,7 +61,7 @@ test('the Xtream genre bar is built from the genres saved in the database', asyn
         await openSeries(page);
         await expect.poll(() => chipTexts(page)).toEqual(imported);
 
-        const drama = page.locator('[data-testid=\"genre-chip-drama\"]');
+        const drama = page.locator('[data-testid="genre-chip-drama"]');
         const count = (
             await drama.locator('.genre-chip__count').textContent()
         )?.trim();
