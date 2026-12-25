@@ -300,7 +300,8 @@ export class NativePlayer {
         else this.pause();
     }
     seek(delta: number) {
-        this.seekTo(this.video.currentTime + delta);
+        // Quick repeats add up instead of restarting from the old position.
+        this.seekTo((this.restore?.target ?? this.video.currentTime) + delta);
     }
     seekTo(seconds: number) {
         if (

@@ -53,3 +53,37 @@ test('TV live player marks the stream as live without a decorative caption', asy
     await expect(controls.locator('.player-top > span')).toHaveCount(0);
     await expect(controls.locator('.seek')).toHaveCount(0);
 });
+
+test('TV seek bar previews arrow presses and seeks once', async ({ page }) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.locator('[data-focus="detail-play"]').click();
+    const video = page.locator('.native-player video');
+    await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
+    await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.1);
+    await video.evaluate((v: HTMLVideoElement) => {
+        v.pause();
+        v.addEventListener('seeking', () => {
+            v.dataset['seeks'] = String(Number(v.dataset['seeks'] ?? 0) + 1);
+        });
+    });
+
+    await page.keyboard.press('ArrowUp');
+    const slider = page.getByRole('slider', { name: 'Playback position' });
+    await expect(slider).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.seek output')).toBeVisible();
+    expect(await video.getAttribute('data-seeks')).toBeNull();
+    await page.keyboard.press('Enter');
+    await expect(video).toHaveAttribute('data-seeks', '1');
+    await expect(page.locator('.seek output')).toHaveCount(0);
+
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
+});

@@ -14,6 +14,7 @@ import './programme-guide.css';
 import './grid-guide.css';
 import './detail-actions.css';
 import './up-next.css';
+import './player-bar.css';
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing TV application root');
 startTvLog({
