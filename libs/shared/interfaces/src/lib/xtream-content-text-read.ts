@@ -20,15 +20,28 @@ export const XTREAM_CONTENT_TEXT_READ = Object.freeze({ text: true as const });
 
 export type XtreamContentTextReadOptions = typeof XTREAM_CONTENT_TEXT_READ;
 
+/**
+ * `dbGetContent` of the Electron bridge: the rows of a list, or the same
+ * rows as text when asked with `XTREAM_CONTENT_TEXT_READ`.
+ */
+export interface XtreamContentRead<TRow> {
+    (playlistId: string, type: string): Promise<TRow[]>;
+    /**
+     * A bridge that does not pass the option on answers with the rows
+     * themselves, so the answer is one or the other.
+     */
+    (
+        playlistId: string,
+        type: string,
+        options: XtreamContentTextReadOptions
+    ): Promise<XtreamContentTextRead | TRow[]>;
+}
+
 /** The part of the Electron bridge a full list read needs. */
 export interface XtreamContentReadBridge<TRow> {
     /** Set by the preload when the rows may be asked for as text. */
     xtreamContentTextReadEnabled?: boolean;
-    dbGetContent: (
-        playlistId: string,
-        type: string,
-        options?: XtreamContentTextReadOptions
-    ) => Promise<TRow[]>;
+    dbGetContent: XtreamContentRead<TRow>;
 }
 
 /**
@@ -72,7 +85,7 @@ export async function readXtreamContent<TRow>(
     }
     // One bridge method and one worker operation for both forms, so traces
     // and benchmarks keep seeing a single list read.
-    const answer: unknown = await bridge.dbGetContent(
+    const answer = await bridge.dbGetContent(
         playlistId,
         type,
         XTREAM_CONTENT_TEXT_READ

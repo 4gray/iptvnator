@@ -1,8 +1,5 @@
 import type { Page } from '@playwright/test';
-import type {
-    ElectronBridgeApi,
-    XtreamContentTextRead,
-} from '@iptvnator/shared/interfaces';
+import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -63,9 +60,12 @@ async function readBothWays(page: Page) {
         > = {};
         for (const type of types) {
             const rows = await api.dbGetContent(playlistId, type);
-            const answer = (await api.dbGetContent(playlistId, type, {
+            const answer = await api.dbGetContent(playlistId, type, {
                 text: true,
-            })) as unknown as XtreamContentTextRead;
+            });
+            if (Array.isArray(answer)) {
+                throw new Error(`The ${type} list came back as rows`);
+            }
             const isText = typeof answer.rowsText === 'string';
             lists[type] = {
                 rows: rows.length,

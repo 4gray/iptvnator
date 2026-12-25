@@ -21,7 +21,7 @@ import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
 import type { XtreamConnectionFailure } from './xtream-connection-test';
-import type { XtreamContentTextReadOptions } from './xtream-content-text-read';
+import type { XtreamContentRead } from './xtream-content-text-read';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
@@ -1323,11 +1323,7 @@ export interface ElectronBridgeApi {
      * themselves.
      */
     xtreamContentTextReadEnabled?: boolean;
-    dbGetContent: (
-        playlistId: string,
-        type: string,
-        options?: XtreamContentTextReadOptions
-    ) => Promise<ElectronBridgeXtreamContent[]>;
+    dbGetContent: XtreamContentRead<ElectronBridgeXtreamContent>;
     /**
      * The first rows of a saved movie or series list in the catalog view's
      * default order; empty while the type's import has not completed.

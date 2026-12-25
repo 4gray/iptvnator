@@ -789,7 +789,9 @@ rows as 22 MB of text cross in about 0.05 s and the page parses them in
   the only reader of the list in the app, goes through it and imports it on
   demand (`xtream-content-read-join.ts`), so the helper loads with the first
   list read and stays out of `launch/renderer.initialBytes`. A direct
-  `window.electron.dbGetContent(id, type)` still answers with the rows.
+  `window.electron.dbGetContent(id, type)` still answers with the rows. The
+  bridge type (`XtreamContentRead`) keeps the two forms apart: a call
+  without the argument is typed as rows, a call with it as text or rows.
 - The helper keeps an answer that already is a list of rows, so a handler
   that drops the third argument (some E2E wrap the handler that way) keeps
   working. If the text does not parse, is not a list or has another row

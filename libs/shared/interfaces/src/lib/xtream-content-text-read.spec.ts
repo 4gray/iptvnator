@@ -2,6 +2,7 @@ import {
     XTREAM_CONTENT_TEXT_READ,
     readXtreamContent,
     rowsOfXtreamContentTextRead,
+    type XtreamContentRead,
     type XtreamContentReadBridge,
     type XtreamContentTextRead,
 } from './xtream-content-text-read';
@@ -104,6 +105,21 @@ describe('Xtream list read as text', () => {
             ['list', 'movie', XTREAM_CONTENT_TEXT_READ],
             ['list', 'movie'],
         ]);
+    });
+
+    it('types a read that asks for text as text or rows, a plain one as rows', async () => {
+        const read: XtreamContentRead<Row> = bridge([
+            asText(),
+            rows,
+        ]).dbGetContent;
+
+        const answer = await read('list', 'movie', XTREAM_CONTENT_TEXT_READ);
+        // @ts-expect-error The answer to a text read is not a list of rows yet.
+        const unparsed: Row[] = answer;
+        const list: Row[] = await read('list', 'movie');
+
+        expect(unparsed).toEqual(asText());
+        expect(list).toBe(rows);
     });
 
     it('passes a failed read on', async () => {
