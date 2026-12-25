@@ -103,9 +103,9 @@ test('native library sends no bearer before public instance matches and rejects 
     );
     const handler = methods.get('libraryRequest');
     assert.ok(handler);
-    const call = (sender: string) =>
+    const call = (sender: string, payload: unknown = base) =>
         new Promise<{ returnValue: boolean; errorText?: string }>((resolve) =>
-            handler({ sender, payload: base, respond: resolve })
+            handler({ sender, payload, respond: resolve })
         );
     assert.equal((await call('com.foreign')).returnValue, false);
     assert.equal(calls.length, 0);
@@ -117,4 +117,35 @@ test('native library sends no bearer before public instance matches and rejects 
     assert.equal(calls.length, 3);
     assert.equal(calls[1].headers.Authorization, undefined);
     assert.equal(calls[2].headers.Authorization, 'Bearer paired-secret');
+    const deviceKey = 'a'.repeat(43);
+    instance = 'replaced';
+    assert.equal(
+        (await call(owner, { ...base, deviceKey })).returnValue,
+        false
+    );
+    assert.equal(calls[3].headers.Authorization, 'Bearer paired-secret');
+    assert.equal(calls[3].headers['X-IPTVnator-Device-Key'], undefined);
+    instance = 'synthetic';
+    assert.equal((await call(owner, { ...base, deviceKey })).returnValue, true);
+    assert.equal(calls[4].headers['X-IPTVnator-Device-Key'], undefined);
+    assert.equal(calls[5].headers['X-IPTVnator-Device-Key'], deviceKey);
+});
+
+test('native Default PIN is allowed only at the exact unlock route', () => {
+    const pin = {
+        ...base,
+        method: 'POST',
+        path: '/v1/profiles/default/unlock',
+        body: '{"pin":"1234"}',
+    };
+    assert.equal(decodeOperation(pin).path, pin.path);
+    for (const path of [
+        '/v1/profiles/default',
+        '/v1/profiles/default/unlock/extra',
+        '/v1/profiles/not-a-uuid/unlock',
+    ])
+        assert.throws(() => decodeOperation({ ...pin, path }));
+    assert.throws(() =>
+        decodeOperation({ ...pin, body: '{"pin":"1234","bypass":true}' })
+    );
 });

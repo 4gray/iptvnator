@@ -7,6 +7,12 @@ var MAX_BODY = 1024 * 1024;
 var MAX_REPLY = 16 * 1024 * 1024;
 var profileId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+function unlockProfileId(value) {
+    // The system Default uses a fixed sentinel; every other adult profile
+    // is a UUID. This does not widen personal scope or other routes.
+    return value === 'default' || profileId.test(value);
+}
+
 function invalid() { throw new Error('Unsupported native library operation.'); }
 function scope(value) {
     return value === 'shared' || (typeof value==='string' && value.indexOf('profile:')===0 && profileId.test(value.slice(8)));
@@ -119,7 +125,7 @@ function decodeOperation(input) {
             if(rawQuery) invalid();
         } else if(method==='POST' && (match=/^\/v1\/profiles\/([^/]+)\/unlock$/.exec(path))) {
             var pin=jsonObject(body);
-            if(rawQuery||!profileId.test(segment(match[1]))||!exactKeys(pin,['pin'])||typeof pin.pin!=='string'||!/^\d{4,8}$/.test(pin.pin)) invalid();
+            if(rawQuery||!unlockProfileId(segment(match[1]))||!exactKeys(pin,['pin'])||typeof pin.pin!=='string'||!/^\d{4,8}$/.test(pin.pin)) invalid();
         } else if(method==='GET' && (match=/^\/v1\/favorites\/sources\/([^/]+)(\/items)?$/.exec(path))) {
             segment(match[1]);
             if(match[2]) {
