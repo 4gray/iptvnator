@@ -248,16 +248,16 @@ export function useTv(
                 playingCategory,
             });
             if (
+                !playing &&
                 !(await committedPlayback(
                     () => lane.owns(job) && canPlay(item, signal)
                 ))
             )
                 return false;
-            const position = sharing.resume(item.id);
             await player.current!.play(
                 item,
                 resolved,
-                position,
+                sharing.resume(item.id),
                 revision,
                 sharing.playback(item, user.playback)
             );
@@ -430,7 +430,8 @@ function usePendingPlayback() {
         cancel,
     };
 }
-/** Reveal the native element before starting it, then recheck the active request. */
+/** First reveal only: an already visible native element starts the next item synchronously.
+ * Publishing a new episode ID retires the previous sequence activation on render. */
 async function committedPlayback(owns: () => boolean) {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     return owns();
