@@ -330,10 +330,7 @@ test('dead nonempty cover revalidates once in exact owner scope and does not acc
         assert.equal(resolve(current).poster, current.poster);
         assert.equal(cache.rejected.size, 0);
         assert.equal(cache.descriptions.size, 0);
-        assert.ok(
-            requests.filter((r) => r.url.pathname.endsWith('/catalog'))
-                .length <= 3
-        );
+        assertBoundedCatalogRequests(requests);
     } finally {
         release();
         await unmount();
@@ -351,4 +348,10 @@ async function checkDescriptionCache(
     await unmount();
     await show();
     assert.equal(read(), 'Exact cached description');
+}
+
+function assertBoundedCatalogRequests(requests: { url: URL }[]) {
+    assert.ok(
+        requests.filter((r) => r.url.pathname.endsWith('/catalog')).length <= 3
+    );
 }
