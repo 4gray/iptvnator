@@ -1,3 +1,7 @@
+import {
+    nativeSourceMatches,
+    nativeSourcePlaying,
+} from './native-player-source';
 /** Native media tracks only. No provider metadata guesses or external subtitle fetches. */
 type AudioTrack = {
     enabled: boolean;
@@ -109,4 +113,90 @@ export function nativeTrackOptions(
               ]
             : [],
     };
+}
+
+/** Some native decoders lose the selection on a seek/resume. This is not an
+ * audio-output detector: repair only the exact formerly enabled native object,
+ * once after explicit playback intent, without touching mute/volume/subtitles. */
+export class NativeResumeAudio {
+    private preferred?: { source: string; track: AudioTrack };
+    private pendingUntil = 0;
+    remember(video: HTMLVideoElement) {
+        if (
+            !nativeSourceMatches(video) ||
+            video.readyState < 1 ||
+            video.seeking
+        )
+            return;
+        try {
+            const tracks = resumeTracks(video);
+            if (!tracks) return;
+            const selected = tracks.filter((track) => track.enabled);
+            if (selected.length === 1)
+                this.preferred = {
+                    source: video.currentSrc,
+                    track: selected[0],
+                };
+            else if (
+                selected.length > 1 ||
+                this.preferred?.source !== video.currentSrc
+            )
+                this.preferred = undefined;
+        } catch {
+            // The platform may not implement the optional AudioTrackList API.
+        }
+    }
+    arm(video: HTMLVideoElement) {
+        this.remember(video);
+        this.pendingUntil =
+            this.preferred?.source === video.currentSrc ? Date.now() + 5000 : 0;
+    }
+    settle(video: HTMLVideoElement, restoring: boolean) {
+        if (!this.pendingUntil) return false;
+        if (
+            Date.now() >= this.pendingUntil ||
+            video.muted ||
+            video.volume === 0 ||
+            this.preferred?.source !== video.currentSrc
+        ) {
+            this.cancel();
+            return false;
+        }
+        if (restoring || video.seeking || !nativeSourcePlaying(video))
+            return false;
+        try {
+            const tracks = resumeTracks(video);
+            if (!tracks) return false;
+            if (tracks.some((track) => track.enabled)) {
+                // A later native/user language choice supersedes the previous one.
+                this.remember(video);
+                return false;
+            }
+            const preferred = this.preferred?.track;
+            // Never infer language by index or label and never retry failed writes.
+            this.cancel();
+            if (!preferred || !tracks.includes(preferred)) return false;
+            preferred.enabled = true;
+            return preferred.enabled;
+        } catch {
+            this.cancel();
+            return false;
+        }
+    }
+    cancel() {
+        this.pendingUntil = 0;
+    }
+    reset() {
+        this.cancel();
+        this.preferred = undefined;
+    }
+}
+function resumeTracks(video: HTMLVideoElement) {
+    const native = (video as NativeVideo).audioTracks;
+    if (!native || !native.length || native.length > 64) return undefined;
+    const tracks = selectableAudio(video);
+    return tracks.length === native.length &&
+        tracks.every((track) => typeof track?.enabled === 'boolean')
+        ? tracks
+        : undefined;
 }

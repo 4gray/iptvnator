@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -24,6 +24,36 @@ export default defineConfig({
     },
     plugins: [
         preact({ devToolsEnabled: false }),
+        {
+            name: 'tv-local-mpegts-engine',
+            apply: 'build',
+            closeBundle() {
+                const output = resolve(workspace, 'dist/apps/tv/engines');
+                mkdirSync(output, { recursive: true });
+                const source = readFileSync(
+                    require.resolve('mpegts.js'),
+                    'utf8'
+                );
+                // Replace only the pinned webpack browser global lookup.
+                // Chromium 53 has no globalThis; self exists in a window/worker.
+                const engine = source.replace(
+                    /if\("object"==typeof globalThis\)return globalThis;/g,
+                    'if("object"==typeof self)return self;'
+                );
+                writeFileSync(
+                    resolve(output, 'mpegts.js'),
+                    engine.replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '')
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/LICENSE'),
+                    resolve(output, 'LICENSE')
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/dist/mpegts.js.LICENSE.txt'),
+                    resolve(output, 'mpegts.js.LICENSE.txt')
+                );
+            },
+        },
         {
             name: 'tv-legacy-unicode-regex',
             apply: 'build',

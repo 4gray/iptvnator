@@ -7,11 +7,12 @@ import {
 import { tvLog } from './tv-log';
 import { NativeLiveStallWatch } from './native-live-stall';
 import { NativePositionRestore } from './native-position-restore';
+import { NativeSourceSession } from './native-source-session';
+import { attemptNativePlay, NativeVodStart } from './native-player-attempt';
+import { NativeResumeAudio } from './native-media-tracks';
 import {
     mediaType,
-    nativePlayErrorName,
-    setNativeSource,
-    clearNativeSource,
+    nativeStartupFailure,
     LiveFormatSwitch,
     nativeSourcePlaying,
 } from './native-player-source';
@@ -61,11 +62,10 @@ export class NativePlayer {
     private readonly positionRestore: NativePositionRestore;
     private generation = 0;
     private formats = new LiveFormatSwitch();
+    private sourceSession: NativeSourceSession;
     private stall = new NativeLiveStallWatch();
-    private vodStart?: {
-        timer: ReturnType<typeof setTimeout>;
-        release: () => void;
-    };
+    private vodStart = new NativeVodStart();
+    private resumeAudio = new NativeResumeAudio();
     get liveFormats() {
         return this.formats.choices(this.lastPlayback?.url);
     }
@@ -88,7 +88,7 @@ export class NativePlayer {
         // Same live item; the next confirmed native playing event records it.
         this.confirmed = false;
         this.pause();
-        clearNativeSource(this.video);
+        this.sourceSession.clear();
         this.lastPlayback = { sourceId: item.sourceId, url: variant.url };
         this.opened = Date.now();
         tvLog().info(
@@ -96,9 +96,13 @@ export class NativePlayer {
             `Trying advertised live format (${variant.format})`
         );
         try {
-            setNativeSource(this.video, variant.url, this.handlers.error);
-            this.video.load();
-            await this.requestNativePlay(generation, false);
+            const intent = this.playIntent;
+            const loaded = this.sourceSession.load(variant.url, true);
+            if (
+                (typeof loaded === 'boolean' ? loaded : await loaded) &&
+                intent === this.playIntent
+            )
+                await this.requestNativePlay(generation, false);
         } catch {
             if (generation === this.generation)
                 this.failure('This live stream format could not be started.');
@@ -137,13 +141,16 @@ export class NativePlayer {
                     'Could not restore the saved position. It is preserved. Retry playback or choose a position on the timeline.'
                 );
                 this.changed();
-            }
+            },
+            () => this.resumeAudio.arm(video)
         );
         this.handlers = {
             playing: () => {
                 if (!this.item || !nativeSourcePlaying(this.video)) return;
-                this.endVodStart();
+                this.vodStart.end();
                 this.confirmed = true;
+                if (this.item.kind !== 'live')
+                    this.resumeAudio.remember(this.video);
                 if (this.opened) {
                     tvLog().info(
                         'player',
@@ -153,6 +160,7 @@ export class NativePlayer {
                 }
                 this.onPlaying(this.item);
                 this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.persist();
                 this.changed();
             },
@@ -162,6 +170,7 @@ export class NativePlayer {
             progress: () => this.positionRestore.tryRestore(),
             seeked: () => {
                 this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.persist();
                 this.changed();
             },
@@ -181,6 +190,11 @@ export class NativePlayer {
                 if (!this.item) return;
                 const media = this.video.error;
                 if (
+                    (media?.code === 3 || media?.code === 4) &&
+                    this.retryTsPipeline()
+                )
+                    return;
+                if (
                     ((!media && !this.confirmed) ||
                         media?.code === 3 ||
                         media?.code === 4) &&
@@ -188,8 +202,8 @@ export class NativePlayer {
                 )
                     return;
                 if (this.formats.switching && !media) return;
-                this.endVodStart();
-                this.stall.cancel();
+                this.cancelStallWatch();
+                this.resumeAudio.cancel();
                 tvLog().error(
                     'player',
                     `Playback error${media ? ` ${media.code}` : ''}`
@@ -200,9 +214,20 @@ export class NativePlayer {
             },
             timeupdate: () => {
                 this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.changed();
             },
         };
+        this.sourceSession = new NativeSourceSession(video, {
+            nativeError: this.handlers.error,
+            retryAlternative: () => this.retryLiveFormat(),
+            failure: (message) => {
+                this.cancelPendingStart();
+                this.confirmed = false;
+                this.failure(message);
+            },
+            changed: () => this.changed(),
+        });
         Object.keys(this.handlers).forEach((name) =>
             video.addEventListener(name, this.handlers[name])
         );
@@ -239,28 +264,89 @@ export class NativePlayer {
         if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
             this.positionRestore.start(resume);
         this.confirmed = false;
-        setNativeSource(this.video, playback.url, this.handlers.error);
-        this.video.load();
-        await this.requestNativePlay(generation, false);
+        const intent = this.playIntent;
+        const loaded = this.sourceSession.load(
+            playback.url,
+            item.kind === 'live'
+        );
+        if (
+            (typeof loaded === 'boolean' ? loaded : await loaded) &&
+            intent === this.playIntent
+        )
+            await this.requestNativePlay(generation, false);
         this.changed();
     }
 
-    private confirmedPlaying() {
-        return this.confirmed && !this.video.paused;
+    private retryTsPipeline() {
+        return this.sourceSession.retryTs(
+            this.lastPlayback?.url,
+            this.item?.kind === 'live',
+            () => {
+                this.confirmed = false;
+                this.pause();
+                const generation = this.generation,
+                    intent = this.playIntent;
+                return () => {
+                    if (
+                        generation === this.generation &&
+                        intent === this.playIntent
+                    )
+                        void this.requestNativePlay(generation, false);
+                };
+            }
+        );
     }
     private async requestNativePlay(generation: number, resuming: boolean) {
-        if (!this.item) return;
+        if (!this.item || generation !== this.generation) return;
         const intent = ++this.playIntent;
+        this.watchLiveStall(generation, intent);
         const owns = () =>
             generation === this.generation && intent === this.playIntent;
-        this.stall.watch(this.video, this.item.kind === 'live', {
+        const reason = await attemptNativePlay(
+            this.video,
             owns,
+            () => this.confirmed,
+            this.watchVodStart(owns)
+        );
+        if (
+            reason === 'NotSupportedError' &&
+            owns() &&
+            (this.retryTsPipeline() || this.retryLiveFormat())
+        )
+            return;
+        if (reason && owns() && !(this.confirmed && !this.video.paused)) {
+            this.cancelStallWatch();
+            tvLog().warn('player', `Playback did not start (${reason})`);
+            this.failure(nativeStartupFailure(reason, resuming));
+        }
+    }
+    private watchVodStart(owns: () => boolean) {
+        if (this.item?.kind === 'live') return undefined;
+        return this.vodStart.watch(owns, () => {
+            // Retire a hung native promise without inventing a source URL.
+            this.pause();
+            this.failure(
+                'Video did not start within 25 seconds. Retry playback or check the codec, network and provider media headers.'
+            );
+            this.changed();
+        });
+    }
+    private cancelStallWatch() {
+        this.vodStart.end();
+        this.stall.cancel();
+    }
+    private watchLiveStall(generation: number, intent: number) {
+        this.cancelStallWatch();
+        this.stall.watch(this.video, this.item?.kind === 'live', {
+            owns: () =>
+                generation === this.generation && intent === this.playIntent,
             confirmed: () => this.confirmed,
             changed: () => this.changed(),
-            stalled: (reason) => {
+            stalled: (stalled) => {
+                this.cancelStallWatch();
                 tvLog().warn(
                     'player',
-                    'Live playback stalled (' + reason + ')'
+                    'Live playback stalled (' + stalled + ')'
                 );
                 if (this.retryLiveFormat()) return;
                 this.confirmed = false;
@@ -271,77 +357,8 @@ export class NativePlayer {
                 this.changed();
             },
         });
-        this.endVodStart();
-        const startup = this.watchVodStart(owns);
-        const nativeAttempt = async () => {
-            try {
-                await this.video.play();
-                return undefined;
-            } catch (error) {
-                return nativePlayErrorName(error);
-            }
-        };
-        const attempt = () =>
-            startup
-                ? Promise.race([nativeAttempt(), startup])
-                : nativeAttempt();
-        let reason = await attempt();
-        if (!reason || !owns()) return;
-        // Older webOS can interrupt the first native play while loading
-        // media that subsequently becomes playable. Retry the loaded
-        // source once without resetting the resume position or reloading.
-        if (reason === 'AbortError') {
-            const deadline = Date.now() + 6000;
-            do {
-                await new Promise<void>((resolve) => setTimeout(resolve, 250));
-                if (!owns() || this.confirmedPlaying()) return;
-                if (this.video.error) break;
-            } while (this.video.readyState < 2 && Date.now() < deadline);
-            if (!this.video.error && this.video.readyState >= 2) {
-                tvLog().info(
-                    'player',
-                    'Retrying interrupted native playback after media becomes ready.'
-                );
-                reason = await attempt();
-            }
-        }
-        if (reason === 'NotSupportedError' && owns() && this.retryLiveFormat())
-            return;
-        if (reason && owns() && !this.confirmedPlaying()) {
-            this.endVodStart();
-            this.stall.cancel();
-            tvLog().warn('player', `Playback did not start (${reason})`);
-            this.failure(
-                resuming
-                    ? 'Playback could not resume.'
-                    : `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`
-            );
-        }
     }
-    private endVodStart() {
-        const start = this.vodStart;
-        this.vodStart = undefined;
-        if (start) {
-            clearTimeout(start.timer);
-            start.release();
-        }
-    }
-    private watchVodStart(owns: () => boolean) {
-        if (this.item?.kind === 'live') return undefined;
-        return new Promise<undefined>((resolve) => {
-            this.vodStart = {
-                release: () => resolve(undefined),
-                timer: setTimeout(() => {
-                    if (!owns()) return this.endVodStart();
-                    this.pause();
-                    this.failure(
-                        'Video did not start within 25 seconds. Retry playback or check the codec, network and provider media headers.'
-                    );
-                    this.changed();
-                }, 25000),
-            };
-        });
-    }
+
     persist() {
         const item = this.item;
         if (
@@ -372,6 +389,17 @@ export class NativePlayer {
             (message, retry, p) => this.saveFailure(message, retry, p)
         );
     }
+    private recoverResumeAudio() {
+        if (
+            this.confirmed &&
+            this.item?.kind !== 'live' &&
+            this.resumeAudio.settle(this.video, !!this.positionRestore.pending)
+        )
+            tvLog().info(
+                'player',
+                'Restored the previously selected native audio track after resume.'
+            );
+    }
     stop() {
         this.persist();
         this.positionRestore.cancel();
@@ -381,21 +409,27 @@ export class NativePlayer {
         this.confirmed = false;
         this.generation++;
         this.pause();
-        clearNativeSource(this.video);
+        this.resumeAudio.reset();
+        this.sourceSession.clear();
         this.video.load();
     }
     resume() {
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.arm(this.video);
         if (this.positionRestore.pending?.failed)
             this.positionRestore.start(this.positionRestore.pending.target);
         void this.requestNativePlay(this.generation, true);
     }
     /** Retire pending native play attempts without stopping the current stream. */
     cancelPendingStart() {
+        this.resumeAudio.cancel();
         this.playIntent++;
-        this.endVodStart();
-        this.stall.cancel();
+        this.sourceSession.cancelPendingAttach();
+        this.cancelStallWatch();
     }
     pause() {
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.remember(this.video);
         this.cancelPendingStart();
         this.video.pause();
     }

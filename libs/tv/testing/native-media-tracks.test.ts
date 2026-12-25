@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nativeTrackOptions } from '@iptvnator/tv/data-access';
+import { NativeResumeAudio } from '../data-access/src/native-media-tracks';
 
 const model = () => {
     const audio = [
@@ -73,3 +74,94 @@ test('no fake tracks; retired owner or replaced track object cannot mutate anoth
         [true, false]
     );
 });
+
+function resumeModel() {
+    const audio = [
+        { enabled: true, language: 'en' },
+        { enabled: false, language: 'fr' },
+    ];
+    const media = {
+        audioTracks: audio,
+        src: 'https://fixture.invalid/movie.mp4',
+        currentSrc: 'https://fixture.invalid/movie.mp4',
+        getAttribute: () => 'movie.mp4',
+        readyState: 4,
+        paused: false,
+        seeking: false,
+        ended: false,
+        muted: false,
+        volume: 0.35,
+    };
+    const video = media as unknown as HTMLVideoElement;
+    return { audio, media, video, guard: new NativeResumeAudio() };
+}
+
+test('explicit resume restores only the exact previously enabled audio track once after native playback confirms', () => {
+    const { audio, media, video, guard } = resumeModel();
+    audio[0].enabled = false;
+    audio[1].enabled = true;
+    media.paused = true;
+    guard.arm(video);
+    audio[1].enabled = false;
+    assert.equal(guard.settle(video, false), false, 'paused before playing');
+    media.paused = false;
+    assert.equal(guard.settle(video, false), true);
+    assert.deepEqual(
+        audio.map((t) => t.enabled),
+        [false, true]
+    );
+    audio[1].enabled = false;
+    assert.equal(guard.settle(video, false), false, 'no repair loop');
+    assert.equal(media.volume, 0.35);
+    assert.equal(media.muted, false);
+});
+
+test('saved-position restore waits for the exact confirmed seek before repairing known native selection', () => {
+    const { audio, media, video, guard } = resumeModel();
+    guard.arm(video);
+    media.seeking = true;
+    audio[0].enabled = false;
+    assert.equal(guard.settle(video, true), false);
+    media.seeking = false;
+    assert.equal(guard.settle(video, true), false, 'target unconfirmed');
+    assert.equal(guard.settle(video, false), true);
+    assert.deepEqual(
+        audio.map((t) => t.enabled),
+        [true, false]
+    );
+});
+
+for (const scenario of [
+    'muted',
+    'zero-volume',
+    'new-choice',
+    'replaced-track',
+    'stale-source',
+    'cancelled',
+    'ambiguous',
+    'no-prior',
+] as const) {
+    test(`native resume audio never guesses or overrides ${scenario}`, () => {
+        const { audio, media, video, guard } = resumeModel();
+        if (scenario === 'ambiguous') audio[1].enabled = true;
+        if (scenario === 'no-prior') audio[0].enabled = false;
+        guard.arm(video);
+        audio[0].enabled = false;
+        audio[1].enabled = false;
+        if (scenario === 'muted') media.muted = true;
+        if (scenario === 'zero-volume') media.volume = 0;
+        if (scenario === 'new-choice') audio[1].enabled = true;
+        if (scenario === 'replaced-track')
+            audio[0] = { enabled: false, language: 'en' };
+        if (scenario === 'stale-source')
+            media.currentSrc = 'https://fixture.invalid/other.mp4';
+        if (scenario === 'cancelled') guard.cancel();
+        assert.equal(guard.settle(video, false), false);
+        assert.deepEqual(
+            audio.map((t) => t.enabled),
+            [false, scenario === 'new-choice']
+        );
+        assert.equal(media.muted, scenario === 'muted');
+        assert.equal(media.volume, scenario === 'zero-volume' ? 0 : 0.35);
+    });
+}
