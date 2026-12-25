@@ -68,6 +68,15 @@ test('app-owned artwork retains verified hits and misses across views, but not a
             JSON.parse(queries()[0].url.searchParams.get('ids')!),
             ['1', '2']
         );
+        // Routine source and category refresh replaces the data object but not its
+        // verified account identity. Keep the mounted decoded artwork resolved.
+        data = {
+            library: { ...library, lastSync: 41 },
+            sources: [{ ...source }],
+        };
+        await show([hit, miss]);
+        assert.equal(resolve(hit).poster, 'https://art.test/1.jpg');
+        assert.equal(queries().length, 1);
         const oldResolver = resolve;
         await unmount();
         data = { ...data, library: { ...library, lastSync: 42 } };

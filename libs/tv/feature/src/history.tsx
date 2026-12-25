@@ -6,7 +6,7 @@ import { Empty, restoreFocus } from '@iptvnator/tv/ui';
 import { seriesForEpisode, type Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { ViewingCard } from './viewing-card';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 
 const PAGE_SIZE = 24;
 export function History({
@@ -22,8 +22,9 @@ export function History({
         leave: () => void;
     };
 }) {
-    const entries = [...tv.historySync.entries].sort(
-        (a, b) => b.updated - a.updated
+    const entries = useMemo(
+        () => [...tv.historySync.entries].sort((a, b) => b.updated - a.updated),
+        [tv.historySync.entries]
     );
     const pages = Math.ceil(entries.length / PAGE_SIZE);
     const played = useRef<string>();
@@ -67,6 +68,12 @@ export function History({
             0
         );
     };
+    if (!entries.length && tv.historySync.busy)
+        return (
+            <Empty>
+                <p role="status">Loading history…</p>
+            </Empty>
+        );
     if (!entries.length)
         return (
             <Empty>

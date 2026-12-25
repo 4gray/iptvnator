@@ -27,7 +27,8 @@ async function receive(
     started: UserData,
     current: () => UserData,
     owns: () => boolean,
-    signal: AbortSignal
+    signal: AbortSignal,
+    publish: (sources: HistorySnapshot['sources']) => void
 ) {
     const server = client(started);
     const sources: HistorySnapshot['sources'] = [];
@@ -48,7 +49,10 @@ async function receive(
             if (owns() && sameActivitySource(current(), source)) {
                 count += state.items.length;
                 if (count > 10000) failed = true;
-                else sources.push({ source, state });
+                else {
+                    sources.push({ source, state });
+                    publish([...sources]);
+                }
             }
         } catch {
             failed = true;
@@ -85,22 +89,32 @@ export function useServerHistory(
             user.ownsView() &&
             lane.current.owns(job) &&
             sameHistoryView(current(), started);
+        const cold =
+            !snapshot ||
+            !sameHistoryView(started, snapshot.started) ||
+            snapshot.sources.length === 0;
         setBusy(true);
         setError('');
         setStatus('Reading server history');
         try {
             const result = outgoing.writer
-                ? await outgoing.writer
-                      .refresh()
-                      .then((sources) => ({
-                          sources,
-                          failed:
-                              sources.length !==
-                              started.sources.filter(
-                                  (s) => s.libraryId && s.provider === 'xtream'
-                              ).length,
-                      }))
-                : await receive(started, current, owns, job.signal);
+                ? await outgoing.writer.refresh().then((sources) => ({
+                      sources,
+                      failed:
+                          sources.length !==
+                          started.sources.filter(
+                              (s) => s.libraryId && s.provider === 'xtream'
+                          ).length,
+                  }))
+                : await receive(
+                      started,
+                      current,
+                      owns,
+                      job.signal,
+                      (sources) => {
+                          if (cold && owns()) setSnapshot({ started, sources });
+                      }
+                  );
             if (!result || !owns()) return;
             setSnapshot({ started, sources: result.sources });
             setStatus(
@@ -197,6 +211,24 @@ function useHistoryRefresh(
     setBusy: (value: boolean) => void,
     refresh: () => Promise<void>
 ) {
+    // Object identity changes on routine server source/category sync.
+    // Only changes to the verified account set restart the read lane.
+    const sourceIdentity = JSON.stringify(
+        user.data.sources
+            .filter((s) => s.libraryId)
+            .map((s) => [
+                s.id,
+                s.libraryId,
+                s.provider,
+                s.url,
+                s.username,
+                s.password,
+                s.userAgent,
+                s.referrer,
+                s.origin,
+            ])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+    );
     const latestRefresh = useRef(refresh);
     latestRefresh.current = refresh;
     useEffect(() => {
@@ -224,7 +256,8 @@ function useHistoryRefresh(
         user.data.library?.url,
         user.data.library?.instanceId,
         libraryCredentialKey(user.data.library),
-        user.data.sources,
+        sourceIdentity,
+        user.viewSignal,
         playing,
     ]);
 }

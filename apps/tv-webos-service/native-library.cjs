@@ -68,7 +68,7 @@ function syncMutation(input, kind, readOnly) {
     if(kind==='favorites'&&typeof op.member!=='boolean') invalid();
 }
 function validateCatalogue(raw) {
-    var values=query(raw,['kind','sort','page','limit','q','category','refresh','ids']);
+    var values=query(raw,['kind','sort','page','limit','q','category','refresh','ids','cacheOnly']);
     if(values.kind!==undefined&&['movie','series','live'].indexOf(values.kind)<0||
         values.sort!==undefined&&['recent','title','provider'].indexOf(values.sort)<0||
         values.refresh!==undefined&&['0','1'].indexOf(values.refresh)<0||
@@ -83,6 +83,9 @@ function validateCatalogue(raw) {
             return typeof id!=='string'||!id||id.length>128||/[\x00-\x1f\x7f]/.test(id)||ids.indexOf(id)!==index;
         })) invalid();
     }
+    if(values.cacheOnly!==undefined&&['0','1'].indexOf(values.cacheOnly)<0||
+        values.cacheOnly==='1'&&(!ids||values.refresh==='1'||values.q||values.category||
+            Number(values.page||0)!==0||Number(values.limit||40)<ids.length))invalid();
     return values;
 }
 function validateProviderMetadata(raw) {
