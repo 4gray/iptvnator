@@ -2961,6 +2961,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Connect to the server on this computer to manage the shared sources and profiles used by paired devices. The local library is separate and its changes are not synced automatically.",
         "MODE": "Server mode",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "This computer only",

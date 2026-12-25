@@ -786,6 +786,32 @@ describe('source server settings', () => {
         expect(component.token).toBe('');
     });
 
+    it('connects a modern local host via its trusted worker without requesting an access code', async () => {
+        const configure = vi.fn().mockResolvedValue(undefined);
+        const accessCode = vi.fn();
+        window.electron = {
+            sourceSyncConfigure: configure,
+            hostedServerAccessCode: accessCode,
+        } as unknown as typeof window.electron;
+        const component = fixture.componentInstance;
+        vi.spyOn(component, 'localServerUrl').mockReturnValue('http://127.0.0.1:4334');
+        fixture.detectChanges();
+        expect(findControl('hosted-library-separate')?.textContent).toContain('HOSTED_SERVER.LOCAL_LIBRARY_SEPARATE');
+        const host = { status: () => ({ mode: 'lan' }) };
+        vi.spyOn(component, 'hostedServer').mockReturnValue(
+            host as unknown as ReturnType<typeof component.hostedServer>
+        );
+        await component.connectHosted('http://127.0.0.1:4334');
+        expect(configure).toHaveBeenCalledWith(
+            'http://127.0.0.1:4334/api',
+            '',
+            true,
+            true
+        );
+        expect(accessCode).not.toHaveBeenCalled();
+        expect(component.token).toBe('');
+    });
+
     it('shows rejected credentials without leaking raw errors or confirming connection', async () => {
         const configure = vi
             .fn()

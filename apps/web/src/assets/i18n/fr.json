@@ -2961,6 +2961,7 @@
         }
     },
     "HOSTED_SERVER": {
+        "LOCAL_LIBRARY_SEPARATE": "Connectez-vous au serveur de cet ordinateur pour gérer les sources et les profils utilisés par les appareils associés. La bibliothèque locale est distincte et ses modifications ne sont pas synchronisées automatiquement.",
         "MODE": "Mode du serveur",
         "TUNNEL": "Tunnel Cloudflare",
         "PC_ONLY": "Cet ordinateur seulement",
