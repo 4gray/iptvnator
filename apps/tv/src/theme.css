@@ -175,7 +175,7 @@ aside:focus-within::before,
     padding-left: 6px;
     margin-bottom: var(--tv-space-2);
     font-family: var(--tv-font-display);
-    font-size: 32px;
+    font-size: 26px;
     font-weight: 700;
     letter-spacing: -1.2px;
     white-space: nowrap;

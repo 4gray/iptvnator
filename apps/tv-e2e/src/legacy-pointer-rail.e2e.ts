@@ -34,9 +34,12 @@ test('legacy pointer selection closes the focused rail and remote focus still op
     await expect(root).toHaveClass(/tv-legacy-focus/);
     const icon = await series.boundingBox();
     if (!icon) throw new Error('No Series button');
+    expect(icon.width).toBeGreaterThanOrEqual(48);
+    expect(icon.height).toBeGreaterThanOrEqual(48);
     const y = icon.y + icon.height / 2;
-    await page.mouse.move(60, y - 4);
-    await page.mouse.move(62, y);
+    const x = icon.x + icon.width / 2;
+    await page.mouse.move(x - 2, y - 4);
+    await page.mouse.move(x, y);
     await expect(root).toHaveClass(/tv-pointer/);
     await expect(aside).toHaveClass(/rail-open/);
     await expect(series).toBeFocused();
@@ -78,8 +81,8 @@ test('legacy pointer selection closes the focused rail and remote focus still op
     const closed = await series.boundingBox();
     if (!closed) throw new Error('No closed Series row');
     await expect.poll(plateWidth).toBeCloseTo(closed.width, 0);
-    await expect(aside).toHaveCSS('width', '88px');
-    await expect(page.locator('main')).toHaveCSS('margin-left', '88px');
+    await expect(aside).toHaveCSS('width', '64px');
+    await expect(page.locator('main')).toHaveCSS('margin-left', '64px');
     await page.screenshot({
         path: test.info().outputPath('legacy-pointer-rail-closed.png'),
     });
@@ -94,8 +97,8 @@ test('legacy pointer selection closes the focused rail and remote focus still op
     await expect.poll(shade).toBe('1');
     await expect.poll(wordmark).toBe('1');
     await expect.poll(plateWidth).toBeCloseTo(row.width, 0);
-    await expect(aside).toHaveCSS('width', '88px');
-    await expect(page.locator('main')).toHaveCSS('margin-left', '88px');
+    await expect(aside).toHaveCSS('width', '64px');
+    await expect(page.locator('main')).toHaveCSS('margin-left', '64px');
     await expect
         .poll(() =>
             aside.evaluate((el) => getComputedStyle(el, '::before').width)
