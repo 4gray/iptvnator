@@ -11,6 +11,8 @@ import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+const EMPTY_HOME: Media[] = [];
+
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -34,11 +36,12 @@ export function useContent(
         route.item?.id,
         ready,
     ]);
+    const homeKey = JSON.stringify([sourceId, ready]);
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );
-    const home = homeState.key === key ? homeState.value : [];
-    const setHome = (value: Media[]) => setHomeState({ key, value });
+    const home = homeState.key === homeKey ? homeState.value : EMPTY_HOME;
+    const setHome = (value: Media[]) => setHomeState({ key: homeKey, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
     const browse = useRef(new LatestRequest());
@@ -111,7 +114,16 @@ export function useContent(
                                     setHome(
                                         items.map((item) =>
                                             item.id === detail.id
-                                                ? detail
+                                                ? {
+                                                      ...item,
+                                                      ...detail,
+                                                      poster:
+                                                          detail.poster ||
+                                                          item.poster,
+                                                      backdrop:
+                                                          detail.backdrop ||
+                                                          item.backdrop,
+                                                  }
                                                 : item
                                         )
                                     );

@@ -6,6 +6,7 @@ import {
     nextEpisode,
     recoverSeriesContext,
     seriesForEpisode,
+    watchState,
 } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
@@ -28,12 +29,24 @@ export function useVodSequence(tv: TvModel) {
         tv.fullscreen && tv.playing?.kind === 'episode'
             ? tv.playing
             : undefined;
-    const home = tv.route.view === 'home' && !tv.fullscreen;
+    const serverBrowsing = tv.guideClient?.serverBrowsing === true;
+    // The local progress card is immediately usable. On a paired server, defer
+    // optional next-episode discovery until the first bounded Home pages finish,
+    // and do not fetch full season metadata just to render unfinished episodes.
+    const home =
+        tv.route.view === 'home' &&
+        !tv.fullscreen &&
+        (!serverBrowsing || !tv.busy);
     const targets = useMemo(() => {
         const candidates = current
             ? [current]
             : home
               ? tv.data.history
+                    .filter(
+                        (progress) =>
+                            !serverBrowsing ||
+                            watchState(progress) === 'watched'
+                    )
                     .map((progress, ordinal) => ({ progress, ordinal }))
                     .sort(
                         (a, b) =>
@@ -64,6 +77,7 @@ export function useVodSequence(tv: TvModel) {
     }, [
         current,
         home,
+        serverBrowsing,
         tv.data.history,
         tv.data.activeId,
         tv.home,

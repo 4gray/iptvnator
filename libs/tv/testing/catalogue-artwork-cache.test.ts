@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { JSDOM } from 'jsdom';
+import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
+import { identity, type Media } from '@iptvnator/tv/util';
+import {
+    createCatalogueArtworkCache,
+    useCatalogueArtwork,
+} from '../feature/src/use-catalogue-artwork';
+import type { TvModel } from '../feature/src/use-tv';
+import { fixture, library, source } from './server-catalog-fixture';
+
+const item = (id: string): Media => ({
+    id: identity(source, 'movie', id),
+    sourceId: source.id,
+    kind: 'movie',
+    providerId: id,
+    title: 'Synthetic title',
+    raw: {},
+});
+
+test('app-owned artwork retains verified hits and misses across views, but not across owners or source credentials', async (t) => {
+    const { requests } = fixture(t);
+    const dom = new JSDOM('<div id="root"></div>', { url: 'https://tv.test' });
+    const previous = {
+        document: globalThis.document,
+        window: globalThis.window,
+    };
+    Object.assign(globalThis, {
+        document: dom.window.document,
+        window: dom.window,
+    });
+    const root = document.getElementById('root')!;
+    const cache = createCatalogueArtworkCache();
+    const hit = item('1'),
+        miss = item('2');
+    let owner = new AbortController();
+    let data = { library, sources: [source] };
+    let resolve!: ReturnType<typeof useCatalogueArtwork>;
+    const queries = () =>
+        requests.filter((r) => r.url.pathname.endsWith('/catalog'));
+    function View({ items }: { items: Media[] }) {
+        const current = owner.signal;
+        resolve = useCatalogueArtwork(
+            {
+                data,
+                viewSignal: current,
+                ownsView: () => !current.aborted,
+                fullscreen: false,
+            } as unknown as TvModel,
+            items,
+            cache
+        );
+        return null;
+    }
+    const show = (items: Media[]) =>
+        act(() => render(h(View, { items }), root));
+    const unmount = () => act(() => render(null, root));
+    try {
+        await show([hit, miss, hit]);
+        for (let i = 0; i < 50 && !resolve(hit).poster; i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.equal(resolve(hit).poster, 'https://art.test/1.jpg');
+        assert.equal(resolve(miss).poster, undefined);
+        assert.equal(queries().length, 1);
+        assert.deepEqual(
+            JSON.parse(queries()[0].url.searchParams.get('ids')!),
+            ['1', '2']
+        );
+        const oldResolver = resolve;
+        await unmount();
+        data = { ...data, library: { ...library, lastSync: 42 } };
+        await show([hit, miss]);
+        assert.equal(resolve(hit).poster, 'https://art.test/1.jpg');
+        assert.equal(resolve(miss).poster, undefined);
+        assert.equal(queries().length, 1);
+        // A details response must not overwrite the already verified cover.
+        await show([{ ...hit, poster: 'https://art.test/other.jpg' }]);
+        assert.equal(resolve(hit).poster, 'https://art.test/1.jpg');
+        // No cached artwork can cross an owner signal, even with the same server/account.
+        owner.abort();
+        assert.equal(oldResolver(hit).poster, undefined);
+        owner = new AbortController();
+        await show([]);
+        assert.equal(resolve(hit).poster, undefined);
+        await show([{ ...hit, poster: 'https://art.test/another.jpg' }]);
+        assert.equal(resolve(hit).poster, 'https://art.test/another.jpg');
+        data = {
+            ...data,
+            sources: [{ ...source, password: 'different-account' }],
+        };
+        await show([]);
+        assert.equal(resolve(hit).poster, undefined);
+        await show([{ ...hit, poster: 'https://art.test/cover?token=secret' }]);
+        assert.equal(resolve(hit).poster, undefined);
+        const many = Array.from({ length: 520 }, (_, i) => ({
+            ...item(`bounded-${i}`),
+            poster: `https://art.test/bounded-${i}.jpg`,
+        }));
+        await show(many);
+        assert.equal(cache.entries.size, 512);
+        assert.equal(resolve(item('bounded-0')).poster, undefined);
+        assert.equal(
+            resolve(item('bounded-519')).poster,
+            'https://art.test/bounded-519.jpg'
+        );
+        assert.equal(queries().length, 1);
+    } finally {
+        await unmount();
+        Object.assign(globalThis, previous);
+        dom.window.close();
+    }
+});

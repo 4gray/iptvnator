@@ -139,7 +139,7 @@ export * from './tv-history-store';
 export * from './tv-history-writer';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
-export { catalogueArtwork } from './catalogue-artwork';
+export { catalogueArtwork, safeCataloguePoster } from './catalogue-artwork';
 export { checkpointFingerprint } from './playback-journal';
 
 export { libraryFetch } from './native-library-fetch';

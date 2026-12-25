@@ -351,7 +351,7 @@ async function savedNamed(page: Page, profile: ServerProfile) {
 
 test('Back owns a pending picker selection after the focused control is disabled', async ({
     page,
-}) => {
+}, testInfo) => {
     await seed(page);
     let dialog = await picker(page);
     await dialog.getByRole('button', { name: /Household/ }).click();
@@ -386,6 +386,14 @@ test('Back owns a pending picker selection after the focused control is disabled
         await page.keyboard.press('Enter');
         await expect.poll(() => held).toBe(true);
         await expect(unlock).toBeDisabled();
+        await expect(pin).toHaveValue('');
+        await expect(dialog.locator('.profile-opening')).toBeVisible();
+        await expect(
+            dialog.locator('.profile-opening').getByText('Opening profile…')
+        ).toBeVisible();
+        await page.screenshot({
+            path: testInfo.outputPath('profile-opening.png'),
+        });
         const close = dialog.getByRole('button', { name: 'Close' });
         // Chromium drops focus when a focused button becomes disabled. The
         // pending picker must offer an enabled, remote-accessible cancel target.
@@ -1221,6 +1229,88 @@ for (const viewport of [
             await expect(rail).toHaveCSS('width', viewport.expanded + 'px');
             await switched.click({ position: { x: 90, y: 25 } });
             await picker(page);
+        }
+    );
+}
+
+for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 1280, height: 720 },
+]) {
+    test(
+        'minimal full-screen profile chooser and PIN at ' + viewport.width,
+        async ({ page }, testInfo) => {
+            await page.setViewportSize(viewport);
+            const stats = await seed(page);
+            const dialog = await picker(page);
+            const cards = dialog.locator('.profile-card');
+            await expect(cards).toHaveCount(4);
+            await expect(cards.locator('small, .profile-lock')).toHaveCount(0);
+            await expect(
+                dialog.getByText(
+                    'Viewing history and favorites stay separate on this TV.'
+                )
+            ).toHaveCount(0);
+            await expect(cards.nth(0)).toBeFocused();
+            const boxes = await Promise.all(
+                [0, 1, 2, 3].map((index) => cards.nth(index).boundingBox())
+            );
+            if (boxes.some((box) => !box))
+                throw new Error('Missing profile card bounds');
+            const [first, second, third, fourth] = boxes.map((box) => box!);
+            expect(
+                Math.max(first.y, second.y, third.y, fourth.y) -
+                    Math.min(first.y, second.y, third.y, fourth.y)
+            ).toBeLessThan(2);
+            expect(
+                Math.abs(
+                    (first.x + fourth.x + fourth.width) / 2 - viewport.width / 2
+                )
+            ).toBeLessThan(2);
+            expect(first.x).toBeGreaterThan(0);
+            expect(fourth.x + fourth.width).toBeLessThan(viewport.width);
+            await expect(
+                dialog.getByRole('button', { name: /Kids/ })
+            ).toBeDisabled();
+            await page.screenshot({
+                path: testInfo.outputPath(
+                    'minimal-profile-' + viewport.width + '.png'
+                ),
+            });
+            const reads = stats.profileReads();
+            await page.keyboard.press('ArrowRight');
+            await expect(cards.nth(1)).toBeFocused();
+            await page.keyboard.press('ArrowRight');
+            await expect(cards.nth(2)).toBeFocused();
+            await page.keyboard.press('ArrowLeft');
+            await expect(cards.nth(1)).toBeFocused();
+            expect(stats.unlockCalls()).toBe(0);
+            expect(stats.profileReads()).toBe(reads);
+            await page.keyboard.press('Enter');
+            const pin = dialog.getByLabel('Profile PIN');
+            await expect(pin).toBeFocused();
+            await expect(
+                dialog.getByText('Robin', { exact: true })
+            ).toBeVisible();
+            await expect(
+                dialog.getByRole('button', { name: 'Unlock profile' })
+            ).toBeDisabled();
+            await page.screenshot({
+                path: testInfo.outputPath(
+                    'minimal-pin-' + viewport.width + '.png'
+                ),
+            });
+            await fillTvField(pin, '12');
+            await dialog
+                .getByRole('button', { name: 'Choose another profile' })
+                .click();
+            await expect(cards.nth(0)).toBeFocused();
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('Enter');
+            await expect(dialog.getByLabel('Profile PIN')).toHaveValue('');
+            expect(stats.unlockCalls()).toBe(0);
+            await page.keyboard.press('Escape');
+            await expect(dialog).toHaveCount(0);
         }
     );
 }
