@@ -175,10 +175,14 @@ describe('withStalkerContent genres from the local copy', () => {
 
     async function open(
         categoryId: string,
-        playlist: PlaylistMeta = PLAYLIST
+        playlist: PlaylistMeta = PLAYLIST,
+        type: 'vod' | 'series' = 'vod'
     ): Promise<void> {
-        patchState(store, { currentPlaylist: playlist });
-        store.setCategories('vod', [
+        patchState(store, {
+            currentPlaylist: playlist,
+            selectedContentType: type,
+        });
+        store.setCategories(type, [
             { category_id: '5', category_name: 'A' },
             { category_id: '6', category_name: 'B' },
         ]);
@@ -205,6 +209,22 @@ describe('withStalkerContent genres from the local copy', () => {
         await settle();
         expect(names()).toHaveLength(4);
         expect(sendIpcEvent).not.toHaveBeenCalled();
+    });
+
+    it('counts and narrows series on their own', async () => {
+        await open('*');
+        store.setGenreFilter('comedy');
+        await settle();
+
+        await open('*', PLAYLIST, 'series');
+        expect(store.activeGenre()).toBeNull();
+        expect(facets()).toEqual(['drama 2', 'comedy 1', 'science_fiction 1']);
+
+        store.setGenreFilter('drama');
+        await settle();
+        expect(names()).toEqual(['Alpha', 'Gamma']);
+        expect(genres.mock.lastCall?.[1].type).toBe('series');
+        expect(pages.mock.lastCall?.[1].type).toBe('series');
     });
 
     it('recounts for a search inside the genre', async () => {
