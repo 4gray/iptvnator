@@ -7,6 +7,10 @@ import { StalkerCategoryItem } from '../../models';
 import { StalkerContentTypes } from '../../stalker-content-types';
 import { StalkerContentType } from '../stalker-store.contracts';
 import { executeStalkerRequest } from '../utils';
+import {
+    rememberedStalkerCategories,
+    rememberStalkerCategories,
+} from './with-stalker-content.category-memory';
 import { StalkerContentRuntime } from './with-stalker-content.runtime';
 import {
     buildCategoryPatch,
@@ -84,8 +88,9 @@ export async function loadStalkerCategories(
             runtime.logger.warn('Invalid categories response', response);
             return failCategories(
                 runtime,
-                params.contentType,
-                new Error('Invalid categories response')
+                params,
+                new Error('Invalid categories response'),
+                isCurrent
             );
         }
 
@@ -107,6 +112,12 @@ export async function loadStalkerCategories(
             ...buildCategoryPatch(params.contentType, categories),
             categoryError: null,
         });
+        rememberStalkerCategories(
+            runtime,
+            params.contentType,
+            params.currentPlaylist,
+            categories
+        );
 
         return categories;
     } catch (error) {
@@ -115,7 +126,7 @@ export async function loadStalkerCategories(
             contentType: params.contentType,
             error,
         });
-        return failCategories(runtime, params.contentType, error);
+        return failCategories(runtime, params, error, isCurrent);
     }
 }
 
@@ -134,12 +145,30 @@ function categoryItemsOf(response: StalkerCategoryResponse | undefined) {
     return js;
 }
 
-/** Radio falls back to its every-item genre; other sections show the error. */
-function failCategories(
+/**
+ * Radio falls back to its every-item genre. Movies and series fall back to
+ * the list the portal gave last time, so a local copy stays browsable while
+ * the portal is away. Other sections show the error.
+ */
+async function failCategories(
     runtime: StalkerContentRuntime,
-    contentType: StalkerContentType,
-    error: unknown
-): StalkerCategoryItem[] {
+    params: StalkerCategoryParams,
+    error: unknown,
+    isCurrent: () => boolean
+): Promise<StalkerCategoryItem[]> {
+    const { contentType } = params;
+    const remembered = await rememberedStalkerCategories(
+        runtime,
+        contentType,
+        params.currentPlaylist
+    );
+    if (!isCurrent()) return [];
+    if (remembered.length > 0) {
+        // Not stored in the session's category slice: the next visit asks
+        // the portal again and replaces this list when it answers.
+        patchState(runtime.store, { categoryError: null });
+        return remembered;
+    }
     if (contentType === 'radio') {
         const fallback = fallbackRadioCategories();
         patchState(runtime.store, {

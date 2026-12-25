@@ -1778,6 +1778,16 @@ library features over a whole catalog instead of one server page.
   The button shows a check mark for unseen new titles and a dot for an
   unseen failed scheduled check; a background check that found nothing
   leaves no mark.
+- **Categories while the portal is away.** The copy stores titles with a
+  category id but no category names, so `loadStalkerCategories` remembers
+  the movie and series lists the portal returns (`localStorage`,
+  `iptvnator.stalkerCategoryLists`, by playlist id, lab on only;
+  `with-stalker-content.category-memory.ts`). When the category request
+  fails and that section has a finished copy, the rail is drawn from the
+  remembered list instead of the error state, and the category pages come
+  from the copy as usual. The remembered list is not put into the store's
+  category slice, so the next visit asks the portal again. Without a
+  finished copy, and for live TV and radio, the failure shows as before.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.
