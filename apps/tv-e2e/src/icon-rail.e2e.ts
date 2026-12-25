@@ -15,8 +15,8 @@ test('the icon rail shows its labels only while the menu is in use', async ({
     // The rail keeps its width; the page starts right after it.
     const rail = await page.locator('aside').boundingBox();
     const main = await page.locator('main').boundingBox();
-    expect(rail?.width).toBe(88);
-    expect(main?.x).toBe(88);
+    expect(rail?.width).toBe(64);
+    expect(main?.x).toBe(64);
 
     // Remote: focus in the menu opens the labels, leaving it hides them.
     await page.keyboard.press('ArrowDown');
@@ -69,7 +69,7 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     // Closed, the row is as wide as its icon and the page keeps the rest.
     await page.mouse.move(900, 900);
     await page.mouse.move(905, 905);
-    expect((await aside.boundingBox())?.width).toBe(88);
+    expect((await aside.boundingBox())?.width).toBe(64);
 
     // Entering over the icons opens the rail to its full width.
     const icon = await series.boundingBox();
@@ -78,9 +78,9 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     await page.mouse.move(58, y - 4);
     await page.mouse.move(60, y);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
-    expect((await aside.boundingBox())?.width).toBe(200);
+    expect((await aside.boundingBox())?.width).toBe(176);
     const row = await series.boundingBox();
-    expect(row?.width).toBe(184);
+    expect(row?.width).toBe(160);
 
     // The cursor travels along the label and the far end of the row: the
     // rail stays open and the row keeps focus.
@@ -97,12 +97,12 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     await page.mouse.click(row.x + row.width - 12, y);
     await expect(series).toHaveAttribute('aria-current', 'page');
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
-    expect((await aside.boundingBox())?.width).toBe(88);
+    expect((await aside.boundingBox())?.width).toBe(64);
     // The page under the labels is free: movement there keeps the rail
     // closed, and the first poster takes the pointer.
     await page.mouse.move(row.x + row.width - 20, y + 3);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
-    expect((await aside.boundingBox())?.width).toBe(88);
+    expect((await aside.boundingBox())?.width).toBe(64);
     expect(
         await page.evaluate(
             ([x, y]) => !document.elementFromPoint(x, y)?.closest('aside'),
@@ -113,12 +113,12 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     // belongs to the open rail too.
     await page.mouse.move(60, y);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
-    expect((await aside.boundingBox())?.width).toBe(200);
+    expect((await aside.boundingBox())?.width).toBe(176);
     await page.mouse.move(text.x + 10, row.y + row.height + 4);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
     await page.mouse.move(900, 900);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
-    expect((await aside.boundingBox())?.width).toBe(88);
+    expect((await aside.boundingBox())?.width).toBe(64);
 });
 
 test('the icon rail stays under the phone setup dialog', async ({ page }) => {
