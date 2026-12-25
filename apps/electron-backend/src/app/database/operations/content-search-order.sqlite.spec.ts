@@ -9,7 +9,11 @@ interface SearchRun {
 }
 
 /** Runs the global search against real SQLite under Electron as Node. */
-function runGlobalSearchScenario(): { ranked: SearchRun; legacy: SearchRun } {
+function runGlobalSearchScenario(): {
+    ranked: SearchRun;
+    legacy: SearchRun;
+    tied: Record<'first' | 'again' | 'second' | 'both', number[]>;
+} {
     const moduleUrl = (path: string) =>
         pathToFileURL(resolve(process.cwd(), path)).href;
     const script = `
@@ -56,9 +60,28 @@ function runGlobalSearchScenario(): { ranked: SearchRun; legacy: SearchRun } {
                 plan: prepare('EXPLAIN QUERY PLAN ' + candidates).all(...Array(holes).fill(null)).map((step) => step.detail),
             };
         };
+        // A switch exported in the developer's shell must not reach the first run.
+        delete process.env['IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL'];
         const result = { ranked: await run() };
         process.env['IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL'] = '1';
         result.legacy = await run();
+        delete process.env['IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL'];
+        // More equally ranked titles than the pool holds: the cut falls among ties.
+        const tied = Array.from({ length: 5200 }, (_, index) => ({
+            id: 1000 + index, categoryId: 1, xtreamId: 1000 + index,
+            title: 'Synthetic Beacon ' + String(index).padStart(4, '0'), type: 'movie',
+        }));
+        for (let start = 0; start < tied.length; start += 500) {
+            db.insert(schema.content).values(tied.slice(start, start + 500)).run();
+        }
+        const page = async (offset, limit) =>
+            (await globalSearch(db, 'beacon', ['movie'], false, ['xtream'], { limit, offset })).map((row) => row.id);
+        result.tied = {
+            first: await page(0, 50),
+            again: await page(0, 50),
+            second: await page(50, 50),
+            both: await page(0, 100),
+        };
         console.log(JSON.stringify(result));
         sqlite.close();
     `;
@@ -102,5 +125,14 @@ describe('global search candidate pool on SQLite', () => {
 
     it('returns the same results behind the kill switch', () => {
         expect(result.legacy.ids).toEqual(result.ranked.ids);
+    });
+
+    it('keeps one candidate pool across repeated searches and pages when the cut falls among ties', () => {
+        const { first, again, second, both } = result.tied;
+
+        expect(first).toHaveLength(50);
+        expect(again).toEqual(first);
+        expect(new Set([...first, ...second]).size).toBe(100);
+        expect([...first, ...second]).toEqual(both);
     });
 });
