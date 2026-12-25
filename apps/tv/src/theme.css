@@ -1730,9 +1730,10 @@ label.tv-search-field {
     color: var(--tv-on-focus);
 }
 .catalogue-page .catalog-filters label.catalog-search {
-    flex: 0 1 33%;
-    width: 33%;
-    min-width: 180px;
+    /* Match the other flexed filters after margins consume available space. */
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
 }
 @media (max-width: 900px) {
     .catalogue-page .catalog-filters label.catalog-search {
