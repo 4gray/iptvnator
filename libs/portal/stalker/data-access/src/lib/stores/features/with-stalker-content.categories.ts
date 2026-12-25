@@ -66,7 +66,11 @@ export async function loadStalkerCategories(
         params.contentType,
         playlistKey
     );
-    if (cachedCategories.length > 0) {
+    const section = JSON.stringify([playlistKey, params.contentType]);
+    if (
+        cachedCategories.length > 0 &&
+        !runtime.rememberedCategorySections.has(section)
+    ) {
         patchState(store, { categoryError: null });
         return cachedCategories;
     }
@@ -112,6 +116,7 @@ export async function loadStalkerCategories(
             ...buildCategoryPatch(params.contentType, categories),
             categoryError: null,
         });
+        runtime.rememberedCategorySections.delete(section);
         rememberStalkerCategories(
             runtime,
             params.contentType,
@@ -164,9 +169,19 @@ async function failCategories(
     );
     if (!isCurrent()) return [];
     if (remembered.length > 0) {
-        // Not stored in the session's category slice: the next visit asks
-        // the portal again and replaces this list when it answers.
-        patchState(runtime.store, { categoryError: null });
+        // The rail and the pages read the category slice. The section is
+        // marked so the next load asks the portal again instead of taking
+        // this list for the portal's.
+        runtime.rememberedCategorySections.add(
+            JSON.stringify([
+                stalkerPlaylistKey(params.currentPlaylist),
+                contentType,
+            ])
+        );
+        patchState(runtime.store, {
+            ...buildCategoryPatch(contentType, remembered),
+            categoryError: null,
+        });
         return remembered;
     }
     if (contentType === 'radio') {

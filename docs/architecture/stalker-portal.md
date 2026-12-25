@@ -1785,8 +1785,10 @@ library features over a whole catalog instead of one server page.
   `with-stalker-content.category-memory.ts`). When the category request
   fails and that section has a finished copy, the rail is drawn from the
   remembered list instead of the error state, and the category pages come
-  from the copy as usual. The remembered list is not put into the store's
-  category slice, so the next visit asks the portal again. Without a
+  from the copy as usual. The remembered list goes into the store's
+  category slice (the rail and the pages read it) and the section is
+  marked in `runtime.rememberedCategorySections`, so the next load asks
+  the portal again instead of taking it for the session's list. Without a
   finished copy, and for live TV and radio, the failure shows as before.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the

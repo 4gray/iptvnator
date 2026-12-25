@@ -76,6 +76,7 @@ describe('remembered Stalker categories', () => {
             logger: { warn: jest.fn() },
             requestDeps: {},
             localCatalog: () => enabled,
+            rememberedCategorySections: new Set<string>(),
         } as unknown as StalkerContentRuntime;
     });
 
@@ -93,9 +94,14 @@ describe('remembered Stalker categories', () => {
         expect(names(await load())).toEqual(['All', 'Drama']);
         expect(state['categoryError']).toBeNull();
         expect(copyState).toHaveBeenCalledWith('portal');
+        // The rail and the "all titles" page read the store's slice.
+        expect(names(state['vodCategories'] as StalkerCategoryItem[])).toEqual([
+            'All',
+            'Drama',
+        ]);
     });
 
-    it('asks the portal again on the next visit', async () => {
+    it('asks the portal again on the next load and takes its list', async () => {
         portalRequest.mockResolvedValueOnce(GENRES);
         await load();
         restart();
@@ -107,6 +113,21 @@ describe('remembered Stalker categories', () => {
 
         expect(names(await load())).toContain('Comedy');
         expect(portalRequest).toHaveBeenCalledTimes(3);
+
+        // The portal's own list is the session's again: no further request.
+        expect(names(await load())).toContain('Comedy');
+        expect(portalRequest).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the remembered rail while the portal stays away', async () => {
+        portalRequest.mockResolvedValueOnce(GENRES);
+        await load();
+        restart();
+        portalRequest.mockRejectedValue(new Error('offline'));
+        await load();
+
+        expect(names(await load())).toEqual(['All', 'Drama']);
+        expect(state['categoryError']).toBeNull();
     });
 
     it('keeps the error when the section has no finished copy', async () => {
