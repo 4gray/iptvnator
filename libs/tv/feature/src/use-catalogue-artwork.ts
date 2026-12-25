@@ -20,10 +20,12 @@ export type CatalogueArtworkCache = {
     owner?: AbortSignal;
     scope: string;
     entries: Map<string, CacheEntry>;
+    failedUntil: Map<string, number>;
 };
 export const createCatalogueArtworkCache = (): CatalogueArtworkCache => ({
     scope: '',
     entries: new Map(),
+    failedUntil: new Map(),
 });
 
 function artworkScope(tv: TvModel, sources: Source[]) {
@@ -105,6 +107,7 @@ export function useCatalogueArtwork(
         cache.scope = scope;
         cache.owner = owner;
         cache.entries.clear();
+        cache.failedUntil.clear();
     }
     if (tv.ownsView()) {
         for (const item of unique) {
@@ -143,7 +146,7 @@ export function useCatalogueArtwork(
             cache.owner === owner;
         let running = false;
         const attempted = new Set<string>();
-        const failedUntil = new Map<string, number>();
+        const failedUntil = cache.failedUntil;
         const run = async (allowExact: boolean) => {
             if (running) return;
             running = true;
@@ -182,7 +185,7 @@ export function useCatalogueArtwork(
                         );
                     } catch {
                         // Back off transport failures without storing unverified item misses.
-                        failedUntil.set(source.id, Date.now() + MISS_MS);
+                        if (owns()) failedUntil.set(source.id, Date.now() + MISS_MS);
                     } finally {
                         // Never spend a second source's exact budget after an attempt.
                         if (attempted.size !== before) allowExact = false;

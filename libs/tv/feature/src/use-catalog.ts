@@ -15,6 +15,7 @@ import {
 import { Route } from './navigation';
 const empty = (): Catalog => ({ items: [], total: 0, page: 0, categories: [] });
 const EMPTY_VISIBLE = empty();
+export const SEARCH_IDLE_MS = 300;
 const LOAD_FAILED = 'Could not load titles. Check the connection and retry.';
 /** A size limit retrying cannot pass; only a home server's is a setting. */
 export const SIZE_LIMIT_ADVICE =
@@ -63,6 +64,8 @@ export function useCatalog(
     const snapshot = useRef(state);
     snapshot.current = state;
     const request = useRef(false);
+    const scheduled = useRef(false);
+    const priorRoute = useRef(route);
     /** The first page failed because a gateway refused the list for its size. */
     const refused = useRef(false);
     const latest = useRef({
@@ -96,7 +99,8 @@ export function useCatalog(
             !current.active ||
             !current.ready ||
             !current.provider.current ||
-            request.current
+            request.current ||
+            scheduled.current
         )
             return;
         const previous = snapshot.current;
@@ -175,6 +179,9 @@ export function useCatalog(
     useEffect(() => {
         lane.current.cancel();
         request.current = false;
+        scheduled.current = false;
+        const previousRoute = priorRoute.current;
+        priorRoute.current = route;
         if (!active || !ready) return;
         if (
             snapshot.current.key === key &&
@@ -196,17 +203,34 @@ export function useCatalog(
         };
         snapshot.current = initial;
         setState(initial);
-        const timer = setTimeout(() => void load(false), route.query ? 180 : 0);
+        // Delay an edit (including erasing the last character) without delaying
+        // initial category browsing or exposing a stale result.
+        const editing =
+            previousRoute.view === route.view &&
+            previousRoute.kind === route.kind &&
+            previousRoute.category === route.category &&
+            previousRoute.query !== route.query;
+        scheduled.current = true;
+        const timer = setTimeout(
+            () => {
+                if (latest.current.key !== key || !latest.current.active)
+                    return;
+                scheduled.current = false;
+                void load(false);
+            },
+            editing || route.query ? SEARCH_IDLE_MS : 0
+        );
         return () => {
             clearTimeout(timer);
+            scheduled.current = false;
             lane.current.cancel();
             request.current = false;
         };
     }, [key, active]);
     return {
-        ...visibleGrid(route, state, key, active),
+        ...visibleGrid(route, state, key, active && !!ready),
         loadMore: () => {
-            if (!latest.current.active) return;
+            if (!latest.current.active || scheduled.current) return;
             const append = snapshot.current.catalog.items.length > 0;
             // Only Retry loading asks again while an error shows: after a
             // size refusal it lets the list be downloaded once more, in one
@@ -228,6 +252,7 @@ export function useCatalog(
             const current = latest.current;
             if (
                 !current.active ||
+                scheduled.current ||
                 snapshot.current.key !== current.key ||
                 snapshot.current.revision === listRevision(current)
             )
@@ -266,7 +291,7 @@ function visibleGrid(
     const visible = !blankSearch(route) && state.key === key;
     return {
         catalog: visible ? state.catalog : EMPTY_VISIBLE,
-        catalogBusy: active && state.busy,
+        catalogBusy: active && (state.key !== key || state.busy),
         catalogError: visible ? state.error : '',
         hasMore: visible && state.more,
     };

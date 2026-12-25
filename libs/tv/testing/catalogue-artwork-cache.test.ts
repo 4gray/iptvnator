@@ -121,3 +121,68 @@ test('app-owned artwork retains verified hits and misses across views, but not a
         dom.window.close();
     }
 });
+test('transport errors back off across route mounts without discarding known artwork', async (t) => {
+    fixture(t);
+    const original = globalThis.fetch;
+    let errors = 0;
+    globalThis.fetch = async (input, init) => {
+        if (new URL(String(input)).pathname.endsWith('/catalog')) {
+            errors++;
+            throw new Error('fixture transport failed');
+        }
+        return original(input, init);
+    };
+    const dom = new JSDOM('<div id="root"></div>', { url: 'https://tv.test' });
+    const previous = {
+        document: globalThis.document,
+        window: globalThis.window,
+    };
+    Object.assign(globalThis, {
+        document: dom.window.document,
+        window: dom.window,
+    });
+    const root = document.getElementById('root')!;
+    const cache = createCatalogueArtworkCache();
+    const owner = new AbortController();
+    const retained = { ...item('1'), poster: 'https://art.test/retained.jpg' };
+    const missing = item('99');
+    let resolve!: ReturnType<typeof useCatalogueArtwork>;
+    function View() {
+        resolve = useCatalogueArtwork(
+            {
+                data: { library, sources: [source] },
+                viewSignal: owner.signal,
+                ownsView: () => !owner.signal.aborted,
+                fullscreen: false,
+            } as unknown as TvModel,
+            [retained, missing],
+            cache
+        );
+        return null;
+    }
+    const show = () => act(() => render(h(View, {}), root));
+    const unmount = () => act(() => render(null, root));
+    try {
+        await show();
+        for (let i = 0; i < 50 && !cache.failedUntil.has(source.id); i++)
+            await act(() => new Promise<void>((done) => setTimeout(done, 5)));
+        assert.ok(cache.failedUntil.has(source.id));
+        const count = errors;
+        assert.ok(count > 0);
+        assert.equal(resolve(retained).poster, retained.poster);
+        assert.equal(resolve(missing).poster, undefined);
+        await unmount();
+        await show();
+        await act(() => new Promise<void>((done) => setTimeout(done, 50)));
+        assert.equal(
+            errors,
+            count,
+            'route changes respect same scoped transport backoff'
+        );
+        assert.equal(resolve(retained).poster, retained.poster);
+    } finally {
+        await unmount();
+        Object.assign(globalThis, previous);
+        dom.window.close();
+    }
+});

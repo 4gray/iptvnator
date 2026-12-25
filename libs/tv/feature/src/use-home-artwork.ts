@@ -36,7 +36,7 @@ export function useHomeArtwork(
                   ),
                   ...(feature.item ? [feature.item] : []),
               ]
-            : tv.route.view === 'detail' && detailItem && !!tv.ready && !tv.busy
+            : tv.route.view === 'detail' && detailItem && !!tv.ready
               ? [detailItem]
               : [];
     const unique = new Map(

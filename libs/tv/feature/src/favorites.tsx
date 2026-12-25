@@ -76,7 +76,7 @@ export function FavoriteSources({
                 { value: 'all', label: 'All playlists' },
                 {
                     value: 'current',
-                    label: `Current · ${source?.name ?? 'No playlist selected'}`,
+                    label: `Current Ã‚Â· ${source?.name ?? 'No playlist selected'}`,
                 },
             ]}
             onChange={(value) =>
@@ -164,13 +164,14 @@ export function Favorites({
                         item={{
                             ...item,
                             poster:
+                                artwork(target(item)).poster ||
                                 storedMediaPoster(
                                     item,
                                     tv.data.sources.find(
                                         (s) => s.id === item.sourceId
                                     ),
                                     parents
-                                ) || artwork(target(item)).poster,
+                                ),
                         }}
                         open={() => actions.open(item)}
                         sourceName={
@@ -184,7 +185,7 @@ export function Favorites({
             />
             {!items.length && tv.favoritesSync.busy ? (
                 <Empty>
-                    <p role="status">Loading favorites…</p>
+                    <p role="status">Loading favoritesÃ¢â‚¬Â¦</p>
                 </Empty>
             ) : !items.length ? (
                 <Empty>
