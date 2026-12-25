@@ -153,3 +153,4 @@ export * from './lib/channel-visibility';
 export * from './lib/sports-guide-filter.util';
 export * from './lib/xtream-catalogue.contract';
 export * from './lib/source-library';
+export * from './lib/cloudflare-setup.interface';

@@ -1,4 +1,8 @@
 import type {
+    CloudflareSetupCommand,
+    CloudflareSetupResult,
+} from './cloudflare-setup.interface';
+import type {
     M3uFavoriteMutation,
     M3uFavoriteState,
 } from './m3u-favorite-mutation';
@@ -841,6 +845,9 @@ export interface ElectronBridgeApi {
             tokenPersisted: boolean;
         }
     >;
+    hostedCloudflareSetupControl?: (
+        command: CloudflareSetupCommand
+    ) => Promise<CloudflareSetupResult>;
     hostedCloudflareControl?: (
         command: HostedCloudflareCommand
     ) => Promise<HostedCloudflareStatus>;

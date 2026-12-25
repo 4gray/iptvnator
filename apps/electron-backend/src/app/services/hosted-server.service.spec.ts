@@ -277,6 +277,61 @@ describe('desktop hosted server lifecycle', () => {
         }
     );
 
+    it('awaits protected remote probe without following redirects or sending credentials', async () => {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        let finish!: (response: Response) => void;
+        const fetchMock = jest
+            .spyOn(globalThis, 'fetch')
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finish = resolve;
+                    })
+            );
+        const tunnel = {
+            mode: 'cloudflare',
+            origin: 'https://tunnel.example.test',
+            team: 'example-team',
+            audience: 'a'.repeat(64),
+            managed: false,
+            certificatePath: '',
+            keyPath: '',
+        };
+        nextWorker(ready);
+        await control({ start: true, configuration: tunnel });
+        const pending = control('test-remote');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [url, options] = fetchMock.mock.calls[0];
+        expect(String(url)).toBe('https://tunnel.example.test/api/v1/instance');
+        expect(options).toMatchObject({ redirect: 'manual' });
+        expect(options?.headers).toBeUndefined();
+        finish(
+            new Response(null, {
+                status: 401,
+                headers: {
+                    'WWW-Authenticate':
+                        'Bearer resource_metadata="https://tunnel.example.test"',
+                },
+            })
+        );
+        expect(await pending).toMatchObject({
+            state: 'running',
+            publicRoute: 'access-protected',
+        });
+        fetchMock.mockResolvedValueOnce(
+            new Response(null, {
+                status: 302,
+                headers: { Location: 'https://login.example.test' },
+            })
+        );
+        expect(await control('test-remote')).toMatchObject({
+            publicRoute: 'unverified',
+        });
+        expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
+    });
     it('keeps separate mode profiles and the legacy LAN address across starts and restore', async () => {
         addAssets(
             join(directory, 'hosted-backend/main.cjs'),

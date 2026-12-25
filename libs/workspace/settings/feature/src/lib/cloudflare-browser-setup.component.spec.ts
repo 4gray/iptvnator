@@ -1,0 +1,205 @@
+import { TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
+import { CloudflareBrowserSetupComponent } from './cloudflare-browser-setup.component';
+import type {
+    CloudflareSetupCommand,
+    CloudflareSetupResult,
+} from '@iptvnator/shared/interfaces';
+
+describe('Cloudflare browser setup UI', () => {
+    const original = window.electron;
+    afterEach(() => {
+        window.electron = original;
+    });
+    it('defaults to sign in, selects account and tunnel, then starts reviewed hostname without a token field', async () => {
+        const invoke = jest.fn(async (command: CloudflareSetupCommand) => {
+            if (command.action === 'status') return { stage: 'idle' };
+            if (command.action === 'begin')
+                return {
+                    stage: 'accounts',
+                    choices: [{ id: 'a', name: 'Account' }],
+                };
+            if (command.action === 'account')
+                return {
+                    stage: 'tunnels',
+                    choices: [{ id: 't', name: 'Existing tunnel' }],
+                };
+            if (command.action === 'tunnel')
+                return {
+                    stage: 'routes',
+                    routes: [
+                        {
+                            origin: 'https://library.example.test',
+                            team: 'team',
+                            audience: 'a'.repeat(64),
+                        },
+                    ],
+                };
+            if (command.action === 'connect')
+                return { stage: 'connected', status: { state: 'running' } };
+            return { stage: 'cancelled' };
+        });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        TestBed.configureTestingModule({
+            imports: [
+                CloudflareBrowserSetupComponent,
+                TranslateModule.forRoot(),
+            ],
+        });
+        const fixture = TestBed.createComponent(
+                CloudflareBrowserSetupComponent
+            ),
+            root = fixture.nativeElement as HTMLElement;
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(root.querySelector('input[type=password]')).toBeNull();
+        root.querySelector<HTMLButtonElement>(
+            '[data-test-id="cloudflare-browser-signin"]'
+        )?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Account');
+        root.querySelector<HTMLButtonElement>('button')?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Existing tunnel');
+        root.querySelector<HTMLButtonElement>('button')?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(root.textContent).toContain('https://library.example.test');
+        const connected = jest.fn();
+        fixture.componentInstance.connected.subscribe(connected);
+        root.querySelector<HTMLButtonElement>('button')?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(connected).toHaveBeenCalledWith({ state: 'running' });
+        expect(invoke).toHaveBeenCalledWith({
+            action: 'connect',
+            origin: 'https://library.example.test',
+        });
+        fixture.destroy();
+    });
+    it('keeps a verified selection on a recoverable token failure and retries without sign-in', async () => {
+        const origin = 'https://library.example.test';
+        const routes = [{ origin, team: 'team', audience: 'a'.repeat(64) }];
+        let attempts = 0;
+        const invoke = jest.fn(async (command: CloudflareSetupCommand) => {
+            if (command.action === 'status') return { stage: 'idle' };
+            if (command.action === 'begin')
+                return {
+                    stage: 'accounts',
+                    choices: [{ id: 'a', name: 'Account' }],
+                };
+            if (command.action === 'account')
+                return {
+                    stage: 'tunnels',
+                    choices: [{ id: 't', name: 'Tunnel' }],
+                };
+            if (command.action === 'tunnel') return { stage: 'routes', routes };
+            if (command.action === 'connect')
+                return ++attempts === 1
+                    ? { stage: 'routes', routes, issue: 'token-permission' }
+                    : { stage: 'connected', status: { state: 'running' } };
+            return { stage: 'cancelled' };
+        });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        TestBed.configureTestingModule({
+            imports: [
+                CloudflareBrowserSetupComponent,
+                TranslateModule.forRoot(),
+            ],
+        });
+        const fixture = TestBed.createComponent(
+            CloudflareBrowserSetupComponent
+        );
+        const c = fixture.componentInstance;
+        await fixture.whenStable();
+        await c.send({ action: 'begin' });
+        await c.send({ action: 'account', id: 'a' });
+        await c.send({ action: 'tunnel', id: 't' });
+        await c.send({ action: 'connect', origin });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Step 4 of 4');
+        expect(fixture.nativeElement.textContent).toContain(
+            'Cloudflare denied the connector credential request'
+        );
+        expect(c.state()).toMatchObject({ stage: 'routes', routes });
+        await c.send({ action: 'connect', origin });
+        expect(c.state()).toMatchObject({ stage: 'connected' });
+        expect(
+            invoke.mock.calls.filter(([command]) => command.action === 'begin')
+        ).toHaveLength(1);
+        fixture.destroy();
+    });
+    it('detaches a destroyed settings view without cancelling final Start and resumes redacted failure on remount', async () => {
+        let result: CloudflareSetupResult = { stage: 'idle' };
+        let finish!: (r: CloudflareSetupResult) => void;
+        const invoke = jest.fn(async (command: CloudflareSetupCommand) => {
+            if (command.action === 'status') return result;
+            if (command.action === 'connect') {
+                result = {
+                    stage: 'busy',
+                    diagnostic: {
+                        phase: 'credential-request',
+                        outcome: 'pending',
+                        at: 1,
+                    },
+                };
+                return new Promise<CloudflareSetupResult>((r) => {
+                    finish = r;
+                });
+            }
+            return { stage: 'cancelled' };
+        });
+        window.electron = {
+            hostedCloudflareSetupControl: invoke,
+        } as unknown as typeof window.electron;
+        TestBed.configureTestingModule({
+            imports: [
+                CloudflareBrowserSetupComponent,
+                TranslateModule.forRoot(),
+            ],
+        });
+        const first = TestBed.createComponent(CloudflareBrowserSetupComponent);
+        await first.whenStable();
+        const pending = first.componentInstance.send({
+            action: 'connect',
+            origin: 'https://library.example.test',
+        });
+        first.destroy();
+        const second = TestBed.createComponent(CloudflareBrowserSetupComponent);
+        await second.whenStable();
+        second.detectChanges();
+        expect(second.componentInstance.state()).toMatchObject({
+            stage: 'busy',
+        });
+        result = {
+            stage: 'error',
+            issue: 'session-local-files',
+            diagnostic: {
+                phase: 'session-cleanup',
+                outcome: 'error',
+                issue: 'session-local-files',
+                at: 2,
+            },
+        };
+        finish(result);
+        await pending;
+        await second.componentInstance.send({ action: 'status' });
+        second.detectChanges();
+        expect(second.nativeElement.textContent).toContain(
+            'Windows could not remove'
+        );
+        expect(second.nativeElement.textContent).toContain(
+            'Closing temporary authorization'
+        );
+        expect(
+            invoke.mock.calls.some(([command]) => command.action === 'cancel')
+        ).toBe(false);
+        second.destroy();
+    });
+});

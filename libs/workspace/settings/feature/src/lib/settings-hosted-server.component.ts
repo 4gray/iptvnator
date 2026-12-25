@@ -36,6 +36,7 @@ import { SettingsHostedDevicesComponent } from './settings-hosted-devices.compon
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 
 import { CloudflareSetupGuideComponent } from './cloudflare-setup-guide.component';
+import { CloudflareBrowserSetupComponent } from './cloudflare-browser-setup.component';
 import {
     parseTunnelToken,
     validCloudflareAccountFields,
@@ -58,6 +59,7 @@ import {
     imports: [
         SettingsHostedDevicesComponent,
         CloudflareSetupGuideComponent,
+        CloudflareBrowserSetupComponent,
         SettingsSyncStatusComponent,
         FormsModule,
         MatButtonModule,
@@ -102,6 +104,8 @@ export class SettingsHostedServerComponent {
         );
     });
     readonly feedback = signal('');
+    readonly remoteFeedback = signal('');
+    readonly testingRemote = signal(false);
     readonly mode = signal<Mode>('lan');
     readonly address = signal('');
     readonly lanShareAddress = signal('');
@@ -113,6 +117,7 @@ export class SettingsHostedServerComponent {
     readonly managed = signal(false);
     readonly token = signal('');
     readonly guidedSetup = signal(false);
+    readonly advancedCloudflare = signal(false);
     readonly guidedConfirmed = signal(false);
     readonly endpoint = computed(
         () =>
@@ -222,8 +227,20 @@ export class SettingsHostedServerComponent {
 
     selectMode(mode: Mode): void {
         if (mode === this.mode()) return;
+        if (this.mode() === 'cloudflare')
+            void window.electron
+                ?.hostedCloudflareSetupControl?.({ action: 'cancel' })
+                .catch(() => undefined);
         this.rememberDraft();
         this.showMode(mode, this.status());
+    }
+    toggleCloudflareAdvanced(): void {
+        const advanced = !this.advancedCloudflare();
+        if (advanced)
+            void window.electron
+                ?.hostedCloudflareSetupControl?.({ action: 'cancel' })
+                .catch(() => undefined);
+        this.advancedCloudflare.set(advanced);
     }
 
     async start(): Promise<void> {
@@ -246,6 +263,11 @@ export class SettingsHostedServerComponent {
             configuration,
             ...(connectorToken ? { connectorToken } : {}),
         });
+    }
+
+    onBrowserSetup(status: HostedServerStatus): void {
+        this.status.set(status);
+        void this.readStatus();
     }
 
     async stop(): Promise<void> {
@@ -295,6 +317,39 @@ export class SettingsHostedServerComponent {
             this.error.set('HOSTED_SERVER.CLOUDFLARE_FORGET_FAILED');
         } finally {
             this.busy.set(false);
+        }
+    }
+
+    async testRemote(): Promise<void> {
+        if (
+            this.testingRemote() ||
+            this.status().state !== 'running' ||
+            this.status().mode !== 'cloudflare'
+        )
+            return;
+        this.testingRemote.set(true);
+        this.remoteFeedback.set('');
+        const endpoint = this.endpoint();
+        try {
+            const result =
+                await window.electron.hostedServerControl!('test-remote');
+            if (
+                this.destroyRef.destroyed ||
+                this.endpoint() !== endpoint ||
+                result.endpoint !== endpoint ||
+                result.state !== 'running'
+            )
+                return;
+            this.remoteFeedback.set(
+                result.publicRoute === 'access-protected'
+                    ? 'HOSTED_SERVER.REMOTE_PROTECTED'
+                    : 'HOSTED_SERVER.REMOTE_UNVERIFIED'
+            );
+        } catch {
+            if (!this.destroyRef.destroyed)
+                this.remoteFeedback.set('HOSTED_SERVER.REMOTE_UNVERIFIED');
+        } finally {
+            if (!this.destroyRef.destroyed) this.testingRemote.set(false);
         }
     }
 
@@ -372,8 +427,7 @@ export class SettingsHostedServerComponent {
             mode,
             status,
             this.drafts.values.get(mode),
-            !!this.connector()?.savedToken,
-            this.canManageConnector()
+            !!this.connector()?.savedToken
         );
         this.mode.set(mode);
         this.address.set(draft.address);
@@ -397,6 +451,7 @@ export class SettingsHostedServerComponent {
         this.revision++;
         this.error.set('');
         this.feedback.set('');
+        this.remoteFeedback.set('');
         try {
             this.status.set(
                 await window.electron.hostedServerControl!(command)
