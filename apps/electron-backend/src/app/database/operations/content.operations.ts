@@ -1,4 +1,5 @@
 import { selectContentFields } from './content-fields';
+import { globalSearchCandidateOrderSql } from './content-search-order';
 import { setAppState } from './playlist.operations';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 export { getContentByXtreamId } from './content-identity-lookup';
@@ -375,7 +376,7 @@ async function selectXtreamGlobalSearchCandidatesWithFts(
         }
         ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
-        ORDER BY rank, c.title
+        ORDER BY ${globalSearchCandidateOrderSql()}
         LIMIT ${candidateLimit}
     `)) as XtreamGlobalSearchCandidate[];
 }
