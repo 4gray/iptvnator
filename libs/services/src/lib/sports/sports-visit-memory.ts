@@ -9,6 +9,9 @@ import { SportsGuideService } from './sports-guide.service';
 /** A day or two, each with and without filters. */
 const MAX_ANSWERS = 6;
 
+/** `localStorage['iptvnator.sportsInstantReturn'] = 'off'`: start afresh. */
+const KILL_SWITCH = 'iptvnator.sportsInstantReturn';
+
 /** What the user had picked in the toolbar. */
 export interface SportsVisit {
     day: number;
@@ -47,7 +50,8 @@ export class SportsVisitMemory {
 
     /** The toolbar choice of the same calendar day, else nothing. */
     visitOn(today: string): SportsVisit | null {
-        return this.visit?.today === today ? this.visit : null;
+        if (this.visit?.today !== today || !this.enabled()) return null;
+        return this.visit;
     }
 
     saveVisit(today: string, visit: SportsVisit): void {
@@ -56,6 +60,7 @@ export class SportsVisitMemory {
 
     /** The last answer to exactly this question, if it may still be shown. */
     recall(key: string): SportsGuideResponse | null {
+        if (!this.enabled()) return null;
         const answer = this.answers.get(key);
         return answer?.stamp === this.stamp() ? answer.guide : null;
     }
@@ -74,7 +79,7 @@ export class SportsVisitMemory {
      */
     view(): SportsViewMemory {
         const stamp = this.stamp();
-        if (this.filters?.stamp !== stamp) {
+        if (this.filters?.stamp !== stamp || !this.enabled()) {
             this.filters = {
                 stamp,
                 view: {
@@ -96,6 +101,14 @@ export class SportsVisitMemory {
         this.visit = null;
         this.answers.clear();
         this.filters = null;
+    }
+
+    private enabled(): boolean {
+        try {
+            return localStorage.getItem(KILL_SWITCH) !== 'off';
+        } catch {
+            return true;
+        }
     }
 
     private stamp(): string {

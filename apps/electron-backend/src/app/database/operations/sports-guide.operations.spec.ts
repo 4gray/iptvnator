@@ -457,8 +457,8 @@ describe('findSportsGuide', () => {
             const before = names();
             expect(before).toContain('Tides 2');
             // What a viewed channel does: a write that changes no binding.
-            writer.exec("UPDATE playlists SET name = name || ' ' WHERE 0");
-            writer.exec('UPDATE categories SET hidden = hidden');
+            // (SQLite skips an update that sets the same values.)
+            writer.pragma('user_version = 901');
             expect(names()).toEqual(before);
             // A lock takes effect on the very next answer.
             writer.exec('UPDATE categories SET locked = 1 WHERE id = 1');
@@ -466,7 +466,13 @@ describe('findSportsGuide', () => {
             writer.exec('UPDATE categories SET locked = 0 WHERE id = 1');
             expect(names()).toEqual(before);
             expect(scans()).toBe(1);
+            // Kill switch: any commit to the catalog reads the guide again.
+            process.env['IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE'] = '1';
+            writer.pragma('user_version = 902');
+            expect(names()).toEqual(before);
+            expect(scans()).toBe(2);
         } finally {
+            delete process.env['IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE'];
             reader.close();
             writer.close();
             rmSync(dir, { recursive: true, force: true });

@@ -341,6 +341,10 @@ rules. The app never contacts Wikidata.
    and replaces it when the worker replies. It is given back only while the
    lock state, the lab, the EPG switch and the time correction are what they
    were, and it is dropped on a profile switch.
+   Kill switches: `IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE=1` (the worker holds
+   one window and any commit drops it) and
+   `localStorage['iptvnator.sportsInstantReturn'] = 'off'` (the screen
+   starts afresh on every visit).
 5. The engine is `database/operations/sports/`: `scan` (programmes to
    two-sided games), `match`, `team-dictionary` and `team-names` (sides,
    sport, qualifiers),

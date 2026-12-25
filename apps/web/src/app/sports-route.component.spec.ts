@@ -498,4 +498,19 @@ describe('SportsRouteComponent', () => {
         forced.detectChanges();
         expect(load.mock.calls.at(-1)?.[0].refresh).toBe(true);
     });
+
+    it('replaces placeholders with the remembered day', async () => {
+        const { route, load, settle } = setup();
+        await settle();
+        const today = route.guide();
+        load.mockReturnValue(new Promise(() => undefined));
+        route.day.set(1);
+        await settle();
+        // The other day took long enough for the placeholders.
+        route.refreshing.set(true);
+        route.day.set(0);
+        await settle();
+        expect(route.guide()).toBe(today);
+        expect(route.refreshing()).toBe(false);
+    });
 });

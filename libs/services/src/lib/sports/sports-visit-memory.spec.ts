@@ -57,4 +57,19 @@ describe('SportsVisitMemory', () => {
         expect(memory.recall('today')).toBeNull();
         expect(memory.visitOn('Mon')).toBeNull();
     });
+
+    it('starts afresh each time with the kill switch', () => {
+        const { memory } = setup();
+        memory.remember('today', guide(1));
+        memory.saveVisit('Mon', { day: 1, playlistId: '', selection: 'all' });
+        memory.view().sport = 'hockey';
+        localStorage.setItem('iptvnator.sportsInstantReturn', 'off');
+        try {
+            expect(memory.recall('today')).toBeNull();
+            expect(memory.visitOn('Mon')).toBeNull();
+            expect(memory.view().sport).toBe('');
+        } finally {
+            localStorage.removeItem('iptvnator.sportsInstantReturn');
+        }
+    });
 });

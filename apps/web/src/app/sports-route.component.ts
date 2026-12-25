@@ -346,6 +346,8 @@ export class SportsRouteComponent {
         if (known) {
             this.guide.set(known);
             this.state.set('ready');
+            // The question before this one may have left placeholders.
+            this.refreshing.set(false);
         } else if (this.guide())
             this.busyTimer = setTimeout(
                 () => this.refreshing.set(true),

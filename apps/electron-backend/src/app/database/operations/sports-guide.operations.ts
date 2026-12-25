@@ -18,6 +18,11 @@ const SCAN_IDLE_MS = 15 * 60 * 1000;
 /** Yesterday, today and tomorrow, plus one window across a midnight. */
 const SCAN_CACHE_SIZE = 4;
 
+/** `IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE=1`: one window, dropped by any commit. */
+function reusesScans(): boolean {
+    return process.env['IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE'] !== '1';
+}
+
 /** The request plus the lock state the main process holds for this moment. */
 export type SportsGuideWorkerRequest = ElectronBridgeSportsGuideRequest & {
     /** This worker gets no lock updates, so main sends the state each time. */
@@ -65,7 +70,8 @@ function dropIdleScans(nowMs: number): void {
     for (const [window, entry] of scanCache) {
         if (nowMs - entry.usedAt >= SCAN_IDLE_MS) scanCache.delete(window);
     }
-    while (scanCache.size > SCAN_CACHE_SIZE) {
+    const size = reusesScans() ? SCAN_CACHE_SIZE : 1;
+    while (scanCache.size > size) {
         scanCache.delete(scanCache.keys().next().value as string);
     }
 }
@@ -94,6 +100,7 @@ function scanData(
         !request.refresh &&
         held?.sqlite === sqlite &&
         held.guideKey === guideKey &&
+        (held.catalogKey === catalogKey || reusesScans()) &&
         nowMs - held.usedAt < SCAN_IDLE_MS
     ) {
         entry = held;
