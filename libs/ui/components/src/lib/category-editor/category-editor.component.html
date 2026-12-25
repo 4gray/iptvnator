@@ -240,6 +240,17 @@
         </div>
     }
     <div appDialogFooter>
+        @if (importExistingDefaults()) {
+            <button
+                mat-button
+                type="button"
+                data-test-id="import-existing-category-defaults"
+                [disabled]="isLoading() || isSaving()"
+                (click)="importRequested.emit()"
+            >
+                {{ 'XTREAM.CATEGORY_MANAGEMENT.IMPORT_EXISTING' | translate }}
+            </button>
+        }
         <button mat-button (click)="cancelled.emit()" [disabled]="isSaving()">
             {{ 'CLOSE' | translate }}
         </button>

@@ -551,6 +551,13 @@ interface ElectronBridgePlaylistRow {
 
 type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
+export interface ExistingCategorySelectionRow {
+    xtreamId: number;
+    name: string;
+    hidden: boolean;
+    rawCategoryId: string | null;
+}
+
 interface ElectronBridgeCategoryRow {
     id: number;
     name: string;
@@ -1291,6 +1298,11 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeCategoryRow[]>;
+    dbReadStandaloneCategorySelection: (
+        playlistId: string,
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => Promise<ExistingCategorySelectionRow[] | null>;
     dbUpdateCategoryVisibility: (
         categoryIds: number[],
         hidden: boolean,

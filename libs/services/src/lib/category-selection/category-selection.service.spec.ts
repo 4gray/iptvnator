@@ -13,6 +13,7 @@ import {
     CategorySelectionService,
     categorySelectionChanges,
     categorySelectionInitialized,
+    categorySelectionUsesServer,
 } from './category-selection.service';
 
 jest.mock('../source-sync/source-api', () => ({
@@ -124,18 +125,30 @@ describe('linked category selection', () => {
         });
     });
 
+    it('uses the shared server baseline for every named profile, even at revision zero', () => {
+        expect(categorySelectionUsesServer(fresh)).toBe(false);
+        expect(
+            categorySelectionUsesServer({
+                ...fresh,
+                address: {
+                    ...fresh.address,
+                    scope: 'profile:00000000-0000-4000-8000-000000000001',
+                },
+                overrides: { revision: 0, choices: [] },
+            })
+        ).toBe(true);
+    });
+
     it('rejects a category response from a replaced source', async () => {
-        request
-            .mockResolvedValueOnce(context)
-            .mockResolvedValueOnce(
-                reply({
-                    ...fresh,
-                    address: {
-                        ...fresh.address,
-                        sourceIncarnation: 'replacement',
-                    },
-                })
-            );
+        request.mockResolvedValueOnce(context).mockResolvedValueOnce(
+            reply({
+                ...fresh,
+                address: {
+                    ...fresh.address,
+                    sourceIncarnation: 'replacement',
+                },
+            })
+        );
         await expect(client.read(target)).rejects.toThrow('identity changed');
         expect(client.peek(target)).toBeUndefined();
     });

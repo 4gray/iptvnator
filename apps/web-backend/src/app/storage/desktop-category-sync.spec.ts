@@ -13,6 +13,7 @@ import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/cat
 // eslint-disable-next-line @nx/enforce-module-boundaries -- exercise actual desktop SQLite and hosted server together.
 import {
     getCategories,
+    getAllCategories,
     saveCategories,
 } from '../../../../electron-backend/src/app/database/operations/category.operations';
 // eslint-disable-next-line @nx/enforce-module-boundaries
@@ -73,6 +74,7 @@ describe('desktop and TV share server category choices with exact raw provider k
                         name: 'Other',
                         type: 'movies',
                         xtreamId: 8,
+                        hidden: true,
                     },
                 ])
                 .run();
@@ -147,10 +149,33 @@ describe('desktop and TV share server category choices with exact raw provider k
                             expect(res.status).toBe(200);
                             return (await res.json()) as CategorySelectionSnapshot;
                         };
+                        // Real old numeric desktop rows were retained; the witnessed
+                        // raw IDs, not numeric aliases, form the initial explicit import.
+                        const legacyRows = await getAllCategories(
+                            db,
+                            'synthetic',
+                            'movies'
+                        );
+                        expect(
+                            legacyRows.map((row) => [
+                                row.rawCategoryId,
+                                row.hidden,
+                            ])
+                        ).toEqual([
+                            ['007', false],
+                            ['8', true],
+                        ]);
+                        const initial = await read('shared');
+                        expect(initial.baseline.revision).toBe(0);
                         const shared = await edit(
-                            await read('shared'),
-                            [{ categoryId: '007', enabled: true }],
-                            false
+                            initial,
+                            legacyRows
+                                .filter((row) => row.hidden)
+                                .map((row) => ({
+                                    categoryId: row.rawCategoryId!,
+                                    enabled: false,
+                                })),
+                            true
                         );
                         const inherited = await read(viewer);
                         const compare = async (
@@ -228,6 +253,28 @@ describe('desktop and TV share server category choices with exact raw provider k
                             { categoryId: '8', enabled: true },
                         ]);
                         await compare(override, 'Synthetic other', '8');
+                        // A distinct desktop/Android refresh after the TV PATCH sees
+                        // the same named preference and refuses the old revision.
+                        expect(await read(viewer)).toEqual(override);
+                        const stale = await fetch(route(viewer), {
+                            method: 'PATCH',
+                            headers: {
+                                ...headers,
+                                'If-Match': inherited.etag,
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                sourceIncarnation:
+                                    inherited.address.sourceIncarnation,
+                                changes: [{ categoryId: '8', enabled: false }],
+                            }),
+                        });
+                        expect(stale.status).toBe(412);
+                        await compare(
+                            await read(viewer),
+                            'Synthetic other',
+                            '8'
+                        );
                         await compare(
                             await read('shared'),
                             'Synthetic French',

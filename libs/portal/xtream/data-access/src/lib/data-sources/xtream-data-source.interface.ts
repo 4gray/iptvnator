@@ -293,7 +293,8 @@ export interface IXtreamDataSource {
      */
     getAllCategories(
         playlistId: string,
-        type: DbCategoryType
+        type: DbCategoryType,
+        refreshRawIdentity?: boolean
     ): Promise<XtreamCategoryFromDb[]>;
 
     // =========================================================================

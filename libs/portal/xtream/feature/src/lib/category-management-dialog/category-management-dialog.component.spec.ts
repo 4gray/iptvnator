@@ -1,5 +1,5 @@
 import { toObservable } from '@angular/core/rxjs-interop';
-import { firstValueFrom, filter } from 'rxjs';
+import { firstValueFrom, filter, of } from 'rxjs';
 import { signal } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -19,6 +19,7 @@ import {
     DatabaseService,
     CategorySelectionService,
     ParentalLockService,
+    PlaylistsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
     XtreamPendingRestoreService,
@@ -59,7 +60,12 @@ describe('CategoryManagementDialogComponent', () => {
     let fixture: ComponentFixture<CategoryManagementDialogComponent>;
     let component: CategoryManagementDialogComponent;
     let editor: CategoryEditorComponent<CategoryEditorRow>;
-    const linkedSelection = { read: jest.fn(), save: jest.fn() };
+    const linkedSelection = {
+        read: jest.fn(),
+        save: jest.fn(),
+        supports: jest.fn(),
+    };
+    const playlists = { getAllPlaylists: jest.fn() };
     const db = {
         updateCategoryVisibility: jest.fn(),
     };
@@ -93,6 +99,7 @@ describe('CategoryManagementDialogComponent', () => {
             ],
             providers: [
                 { provide: DatabaseService, useValue: db },
+                { provide: PlaylistsService, useValue: playlists },
                 {
                     provide: CategorySelectionService,
                     useValue: linkedSelection,
@@ -217,6 +224,192 @@ describe('CategoryManagementDialogComponent', () => {
         });
         expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
     });
+    it('explicitly imports all witnessed linked Xtream source defaults, without replacing existing server selections', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            hidden: true,
+        };
+        const existing = await openLinked([row], true);
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+                { _id: 'second', serverUrl: 'https://synthetic.invalid' },
+                { _id: 'local', serverUrl: 'https://synthetic.invalid' },
+            ])
+        );
+        linkedSelection.supports.mockImplementation((id) => id !== 'local');
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline:
+                target.sourceId === 'mock-playlist' && target.section === 'live'
+                    ? existing.baseline
+                    : { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockImplementation(async (id, type) =>
+            id === 'second' && type === 'series'
+                ? []
+                : [{ ...row, playlist_id: id, type }]
+        );
+        const button = fixture.nativeElement.querySelector(
+            '[data-test-id="import-existing-category-defaults"]'
+        );
+        expect(button).not.toBeNull();
+        button.click();
+        await fixture.whenStable();
+        expect(linkedSelection.save).toHaveBeenCalledTimes(4);
+        for (const [snapshot, patch] of linkedSelection.save.mock.calls) {
+            expect(snapshot.baseline.revision).toBe(0);
+            expect(patch).toEqual({
+                sourceIncarnation: 'inc',
+                defaultEnabled: true,
+                changes: [{ categoryId: '007', enabled: false }],
+            });
+        }
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+        expect(parentalLock.setXtreamLocks).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('imports the old standalone hidden choice using the fresh exact linked witness, not the linked default', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            name: 'French',
+            hidden: false,
+        };
+        const existing = await openLinked([row], true);
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+            ])
+        );
+        linkedSelection.supports.mockReturnValue(true);
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockImplementation(
+            async (_id, type, force) => (type === 'live' && force ? [row] : [])
+        );
+        const readLegacy = jest.fn(async (_id, type) =>
+            type === 'live'
+                ? [
+                      {
+                          xtreamId: 7,
+                          name: 'French',
+                          rawCategoryId: null,
+                          hidden: true,
+                      },
+                  ]
+                : null
+        );
+        const previous = Object.getOwnPropertyDescriptor(window, 'electron');
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbReadStandaloneCategorySelection: readLegacy },
+        });
+        try {
+            await component.importExistingDefaults();
+            expect(readLegacy).toHaveBeenCalledWith(
+                'mock-playlist',
+                'live',
+                'nas'
+            );
+            expect(dataSource.getAllCategories).toHaveBeenCalledWith(
+                'mock-playlist',
+                'live',
+                true
+            );
+            expect(linkedSelection.save).toHaveBeenCalledTimes(1);
+            expect(linkedSelection.save.mock.calls[0][1]).toEqual({
+                sourceIncarnation: 'inc',
+                defaultEnabled: true,
+                changes: [{ categoryId: '007', enabled: false }],
+            });
+        } finally {
+            if (previous) Object.defineProperty(window, 'electron', previous);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
+    it('reports partial import after a stale revision and never retries or writes later sections', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            hidden: true,
+        };
+        const existing = await openLinked([row], true);
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+            ])
+        );
+        linkedSelection.supports.mockReturnValue(true);
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockResolvedValue([row]);
+        linkedSelection.save
+            .mockResolvedValueOnce(existing)
+            .mockRejectedValueOnce(new Error('412'));
+        await component.importExistingDefaults();
+        expect(linkedSelection.save).toHaveBeenCalledTimes(2);
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
+
+    it('refuses ambiguous or missing raw IDs before any source-default import writes', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            hidden: true,
+        };
+        const existing = await openLinked([row], true);
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+            ])
+        );
+        linkedSelection.supports.mockReturnValue(true);
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockImplementation(async (_id, type) =>
+            type === 'series' ? [{ ...row, rawCategoryId: null }] : [row]
+        );
+        await component.importExistingDefaults();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+    });
+
     it('refuses a linked cached Electron editor until original provider identity is witnessed', async () => {
         await openLinked([categories[0]], true);
         expect(dialogRef.close).toHaveBeenCalledWith(false);

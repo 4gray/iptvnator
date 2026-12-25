@@ -83,6 +83,24 @@ describe('desktop old category raw-identity recovery', () => {
         );
         expect(requestSourceServer).toHaveBeenCalledTimes(2);
     });
+    it('fetches exact current inventory for explicit standalone import even with an empty linked cache, without writing it', async () => {
+        const harness = build();
+        harness.dbService.getAllXtreamCategories
+            .mockReset()
+            .mockResolvedValue([]);
+        expect(
+            await harness.dataSource.getAllCategories(id, 'live', true)
+        ).toEqual([
+            {
+                ...category,
+                id: -1,
+                rawCategoryId: '007',
+            },
+        ]);
+        expect(harness.dbService.saveXtreamCategories).not.toHaveBeenCalled();
+        expect(requestSourceServer).toHaveBeenCalledTimes(2);
+    });
+
     it('refuses different server account before requesting provider data', async () => {
         const harness = build();
         (requestSourceServer as jest.Mock).mockResolvedValue({

@@ -1798,6 +1798,9 @@
         },
         "CATEGORY_MANAGEMENT": {
             "RAW_ID_UNAVAILABLE": "Synced selections require original provider category IDs. This local cache cannot verify them yet.",
+            "IMPORT_EXISTING": "Use my existing category selections",
+            "IMPORT_RESULT": "Synced {{imported}} category sections. {{skipped}} sections have no local categories yet. Existing server selections were preserved.",
+            "IMPORT_FAILED": "Could not finish importing categories. {{imported}} sections synced. Previously saved selections are preserved; reopen and review before retrying.",
             "SHARED_SELECTION": "Save the default selection for this source for profiles that inherit it. The displayed choices will be synced.",
             "PROFILE_SELECTION": "Save the displayed choices for this profile only. Other profiles remain unchanged.",
             "TITLE": "Manage categories",

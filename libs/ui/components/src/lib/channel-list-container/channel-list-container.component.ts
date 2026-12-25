@@ -51,7 +51,7 @@ import {
 import {
     EpgPreferencesService,
     categorySelectionClientFor,
-    categorySelectionInitialized,
+    categorySelectionUsesServer,
     ParentalLockService,
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -442,7 +442,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 return this.managementGroups().map((group) => group.key);
             if (
                 synced.selection &&
-                categorySelectionInitialized(synced.selection)
+                categorySelectionUsesServer(synced.selection)
             ) {
                 const enabled = compileCategorySelection(synced.selection);
                 return this.managementGroups()

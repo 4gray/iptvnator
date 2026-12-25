@@ -57,6 +57,16 @@ export function categorySelectionInitialized(
     );
 }
 
+/** Named profiles always inherit the server baseline, even before its first save. */
+export function categorySelectionUsesServer(
+    snapshot: CategorySelectionSnapshot
+): boolean {
+    return (
+        snapshot.address.scope !== 'shared' ||
+        categorySelectionInitialized(snapshot)
+    );
+}
+
 /** A first explicit Save imports the reviewed local draft; reads never upload. */
 export function categorySelectionChanges(
     snapshot: CategorySelectionSnapshot,
@@ -369,7 +379,7 @@ export async function linkedCategorySelection(
     target: CategorySelectionTarget
 ): Promise<CategorySelectionSnapshot | undefined> {
     const snapshot = await categorySelectionClientFor(injector)?.read(target);
-    return snapshot && categorySelectionInitialized(snapshot)
+    return snapshot && categorySelectionUsesServer(snapshot)
         ? snapshot
         : undefined;
 }
@@ -400,7 +410,7 @@ export async function categorySelectionSearchPolicy(
     const categorySelections: CategorySelectionSnapshot[] = [];
     const categorySelectionLegacySources: CategorySelectionSearchTarget[] = [];
     for (const { target, snapshot } of resolved) {
-        if (snapshot && categorySelectionInitialized(snapshot))
+        if (snapshot && categorySelectionUsesServer(snapshot))
             categorySelections.push(snapshot);
         else categorySelectionLegacySources.push(target);
     }

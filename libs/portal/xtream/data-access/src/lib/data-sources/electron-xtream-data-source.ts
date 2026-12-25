@@ -1,3 +1,4 @@
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
 import {
     capturePersonalScopeGuard,
@@ -21,6 +22,7 @@ import {
     ContentMetadataPatch,
     type ElectronBridgeXtreamDeferredLiveHistory,
     type SourceDefinition,
+    type SourceServerResponse,
     PlaybackPositionData,
     PlaylistMeta,
     XtreamPendingRestoreState,
@@ -48,6 +50,69 @@ import {
     XtreamContentItem,
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
+
+function categorySourceIdentity(item: Partial<XtreamCredentials>): string {
+    return JSON.stringify([
+        item.serverUrl,
+        item.username,
+        item.password ?? '',
+        item.userAgent ?? '',
+        item.origin ?? '',
+        item.referrer ?? '',
+    ]);
+}
+function verifiedCategorySourceEtag(
+    response: SourceServerResponse,
+    sourceId: string,
+    local: XtreamCredentials
+): string | undefined {
+    const source = response.body as SourceDefinition | undefined;
+    return response.status === 200 &&
+        response.etag &&
+        source?.id === sourceId &&
+        source.kind === 'xtream' &&
+        categorySourceIdentity(source) === categorySourceIdentity(local)
+        ? response.etag
+        : undefined;
+}
+function sameCategorySelectionOwner(
+    a: CategorySelectionSnapshot | undefined,
+    b: CategorySelectionSnapshot
+): boolean {
+    return (
+        !!a &&
+        a.address.instanceId === b.address.instanceId &&
+        a.address.sourceIncarnation === b.address.sourceIncarnation &&
+        a.address.scope === b.address.scope
+    );
+}
+
+function categoryRecoveryUnavailable(
+    rows: XtreamCategoryFromDb[],
+    refreshRawIdentity: boolean
+): XtreamCategoryFromDb[] {
+    if (refreshRawIdentity)
+        throw new Error('Linked category source unavailable');
+    return rows;
+}
+function freshCategoryWitnessRows(
+    playlistId: string,
+    type: DbCategoryType,
+    remote: XtreamCategory[]
+): XtreamCategoryFromDb[] {
+    if (!Array.isArray(remote))
+        throw new Error('Category inventory unavailable');
+    return remote.map((row, index) => ({
+        id: -index - 1,
+        playlist_id: playlistId,
+        type,
+        name: row.category_name,
+        xtream_id: Number.parseInt(String(row.category_id), 10),
+        rawCategoryId: String(row.category_id),
+        hidden: false,
+        locked: false,
+    }));
+}
 
 /**
  * Electron implementation of the Xtream data source.
@@ -316,11 +381,17 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         type: DbCategoryType,
         rows: XtreamCategoryFromDb[],
-        credentials?: XtreamCredentials
+        credentials?: XtreamCredentials,
+        refreshRawIdentity = false
     ): Promise<XtreamCategoryFromDb[]> {
-        if (!rows.some((row) => row.rawCategoryId == null)) return rows;
+        if (
+            !refreshRawIdentity &&
+            !rows.some((row) => row.rawCategoryId == null)
+        )
+            return rows;
         const client = categorySelectionClientFor(this.injector);
-        if (!client?.supports(playlistId)) return rows;
+        if (!client?.supports(playlistId))
+            return categoryRecoveryUnavailable(rows, refreshRawIdentity);
         const target = {
             sourceId: playlistId,
             provider: 'xtream' as const,
@@ -328,31 +399,23 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         };
         const requireScope = capturePersonalScopeGuard();
         const snapshot = await client.read(target, true);
-        if (!snapshot) return rows;
+        if (!snapshot)
+            return categoryRecoveryUnavailable(rows, refreshRawIdentity);
         const local = await this.getPlaylist(playlistId);
         if (!local) throw new Error('Linked source is unavailable');
-        const identity = (item: Partial<XtreamCredentials>) =>
-            JSON.stringify([
-                item.serverUrl,
-                item.username,
-                item.password ?? '',
-                item.userAgent ?? '',
-            ]);
-        if (credentials && identity(credentials) !== identity(local))
+        if (
+            credentials &&
+            categorySourceIdentity(credentials) !==
+                categorySourceIdentity(local)
+        )
             throw new Error('Linked source account changed');
         const source = await requestSourceServer({
             operation: 'get',
             id: playlistId,
         });
-        const verified = source.body as SourceDefinition | undefined;
         requireScope();
-        if (
-            source.status !== 200 ||
-            !source.etag ||
-            verified?.id !== playlistId ||
-            verified.kind !== 'xtream' ||
-            identity(verified) !== identity(local)
-        )
+        const etag = verifiedCategorySourceEtag(source, playlistId, local);
+        if (!etag)
             throw new Error('Linked source account could not be verified');
         const remote = await this.apiService.getCategories(
             local,
@@ -365,23 +428,18 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             operation: 'get',
             id: playlistId,
         });
-        const verifiedCurrent = reread.body as SourceDefinition | undefined;
         requireScope();
         if (
             !current ||
-            identity(current) !== identity(local) ||
-            reread.status !== 200 ||
-            reread.etag !== source.etag ||
-            verifiedCurrent?.id !== playlistId ||
-            verifiedCurrent.kind !== 'xtream' ||
-            identity(verifiedCurrent) !== identity(local) ||
-            !latest ||
-            latest.address.instanceId !== snapshot.address.instanceId ||
-            latest.address.sourceIncarnation !==
-                snapshot.address.sourceIncarnation ||
-            latest.address.scope !== snapshot.address.scope
+            categorySourceIdentity(current) !== categorySourceIdentity(local) ||
+            verifiedCategorySourceEtag(reread, playlistId, local) !== etag ||
+            !sameCategorySelectionOwner(latest, snapshot)
         )
             throw new Error('Linked category source changed');
+        // Explicit standalone import needs the actual current provider inventory;
+        // never persist this temporary identity evidence.
+        if (refreshRawIdentity)
+            return freshCategoryWitnessRows(playlistId, type, remote);
         if (!Array.isArray(remote) || !remote.length) return rows;
         await this.dbService.saveXtreamCategories(playlistId, remote, type);
         requireScope();
@@ -389,12 +447,15 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
     }
     async getAllCategories(
         playlistId: string,
-        type: DbCategoryType
+        type: DbCategoryType,
+        refreshRawIdentity = false
     ): Promise<XtreamCategoryFromDb[]> {
         return this.recoverRawCategoryIds(
             playlistId,
             type,
-            await this.dbService.getAllXtreamCategories(playlistId, type)
+            await this.dbService.getAllXtreamCategories(playlistId, type),
+            undefined,
+            refreshRawIdentity
         );
     }
 

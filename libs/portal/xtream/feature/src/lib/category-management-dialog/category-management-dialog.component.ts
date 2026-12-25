@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     effect,
     inject,
     Injector,
@@ -17,10 +18,11 @@ import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     categorySelectionClientFor,
     categorySelectionChanges,
-    categorySelectionInitialized,
+    categorySelectionUsesServer,
     DatabaseService,
     editPwaXtreamVisibility,
     ParentalLockService,
+    PlaylistsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
     USER_DATA_STORAGE,
@@ -31,6 +33,11 @@ import {
     type CategorySelectionSnapshot,
 } from '@iptvnator/shared/interfaces/category-selection';
 import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import { firstValueFrom } from 'rxjs';
+import {
+    planExistingCategoryDefaults,
+    projectStandaloneCategorySelection,
+} from './import-existing-category-defaults';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     CategoryEditorComponent,
@@ -57,11 +64,11 @@ interface CategoryWithSelection extends CategoryEditorRow {
             [(categories)]="categories"
             [subtitle]="subtitle()"
             [showLocks]="showLocks()"
-            [editChannelsOf]="
-                data.contentType === 'live' ? data.playlistId : null
-            "
             [isLoading]="isLoading()"
             [isSaving]="isSaving()"
+            [editChannelsOf]="data.contentType === 'live' ? data.playlistId : null"
+            [importExistingDefaults]="canImportDefaults()"
+            (importRequested)="importExistingDefaults()"
             (saveRequested)="save()"
             (cancelled)="cancel()"
         />
@@ -76,6 +83,17 @@ export class CategoryManagementDialogComponent implements OnInit {
         undefined
     );
     readonly subtitle = signal('DIALOGS.XTREAM_CATEGORIES');
+    readonly canImportDefaults = computed(
+        () =>
+            this.runtime.supportsXtreamSqliteDataSource &&
+            this.selection()?.address.scope === 'shared' &&
+            this.categories().every(
+                (row) =>
+                    row.selected ===
+                        this.initialSelection.get(row.providerId) &&
+                    row.lockedDraft === this.initialLocks.has(row.providerId)
+            )
+    );
     private selectionLoadFailed = false;
     private readonly dataSource = inject(XTREAM_DATA_SOURCE);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -83,6 +101,7 @@ export class CategoryManagementDialogComponent implements OnInit {
     private readonly parentalLock = inject(ParentalLockService);
     private readonly userDataStorage = inject(USER_DATA_STORAGE);
     private initialSelection = new Map<number, boolean>();
+    private initialLocks = new Set<number>();
     private readonly notifications = inject(NotificationService);
     private readonly dialogRef = inject(
         MatDialogRef<CategoryManagementDialogComponent>
@@ -163,7 +182,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                         : 'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
                 );
             const enabled =
-                snapshot && categorySelectionInitialized(snapshot)
+                snapshot && categorySelectionUsesServer(snapshot)
                     ? compileCategorySelection(snapshot)
                     : undefined;
             // The renderer's lock store is authoritative; the row's `locked`
@@ -171,6 +190,7 @@ export class CategoryManagementDialogComponent implements OnInit {
             const lockedIds = new Set(
                 this.parentalLock.lockedXtreamIds(this.data.playlistId, type)
             );
+            this.initialLocks = lockedIds;
             this.initialSelection = new Map(
                 allCategories.map((category) => [
                     category.xtream_id,
@@ -237,6 +257,84 @@ export class CategoryManagementDialogComponent implements OnInit {
                 return 'movies';
             case 'series':
                 return 'series';
+        }
+    }
+
+    async importExistingDefaults(): Promise<void> {
+        if (!this.canImportDefaults() || this.isSaving() || this.isLoading())
+            return;
+        this.isSaving.set(true);
+        let imported = 0;
+        try {
+            const client = categorySelectionClientFor(this.injector);
+            if (!client)
+                throw new Error('Category selection connection unavailable');
+            const requireCurrent = () => {
+                this.requireEditorScope();
+                if (
+                    this.dialogRef.getState() !== MatDialogState.OPEN ||
+                    this.parentalLock.active()
+                )
+                    throw new Error('Category selection editor closed');
+            };
+            const playlists = await firstValueFrom(
+                this.injector.get(PlaylistsService).getAllPlaylists()
+            );
+            requireCurrent();
+            const ids = playlists
+                .filter(
+                    (p) =>
+                        p.serverUrl && !p.macAddress && client.supports(p._id)
+                )
+                .map((p) => p._id);
+            const { plans, skipped } = await planExistingCategoryDefaults(
+                client,
+                ids,
+                (id, type, snapshot) =>
+                    this.sourceActivity.runWhenIdle(id, async () => {
+                        requireCurrent();
+                        const legacy =
+                            await window.electron?.dbReadStandaloneCategorySelection?.(
+                                id,
+                                type,
+                                snapshot.address.instanceId
+                            );
+                        requireCurrent();
+                        if (!legacy?.length)
+                            return this.dataSource.getAllCategories(id, type);
+                        const inventory =
+                            await this.dataSource.getAllCategories(
+                                id,
+                                type,
+                                true
+                            );
+                        requireCurrent();
+                        return projectStandaloneCategorySelection(
+                            legacy,
+                            inventory
+                        );
+                    }),
+                requireCurrent
+            );
+            for (const { snapshot, patch } of plans) {
+                requireCurrent();
+                await client.save(snapshot, patch);
+                imported++;
+            }
+            this.notifications.success(
+                'XTREAM.CATEGORY_MANAGEMENT.IMPORT_RESULT',
+                { imported, skipped }
+            );
+            this.dialogRef.close(imported > 0);
+        } catch {
+            this.notifications.error(
+                'XTREAM.CATEGORY_MANAGEMENT.IMPORT_FAILED',
+                { imported }
+            );
+            // The already committed sections keep their server revision; do not retry old drafts.
+            this.dialogRef.close(imported > 0);
+        } finally {
+            this.isSaving.set(false);
         }
     }
 
