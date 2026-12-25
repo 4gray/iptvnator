@@ -26,6 +26,12 @@ export interface PlayerStreamStats {
     videoCodec: string | null;
     audioCodec: string | null;
     /**
+     * Active video decoder as mpv names it (`hwdec-current`): a hardware
+     * decoder such as `videotoolbox`, or `no` for software decoding. Null on
+     * engines that do not report it.
+     */
+    hardwareDecoder: string | null;
+    /**
      * Channel layout as the engine names it: a count (`6`) from web engines,
      * a layout string (`5.1`, `stereo`) from mpv.
      */

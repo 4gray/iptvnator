@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "소스 프레임 레이트",
             "STATS_STREAM_BITRATE": "스트림 비트레이트",
             "STATS_VIDEO": "비디오",
+            "STATS_DECODER": "디코더",
+            "STATS_DECODER_SOFTWARE": "소프트웨어",
             "STATS_AUDIO": "오디오",
             "STATS_AUDIO_CHANNELS": "채널",
             "STATS_SAMPLE_RATE": "샘플링 레이트",

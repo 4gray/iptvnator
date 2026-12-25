@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "來源影格率",
             "STATS_STREAM_BITRATE": "串流總位元率",
             "STATS_VIDEO": "視訊",
+            "STATS_DECODER": "解碼器",
+            "STATS_DECODER_SOFTWARE": "軟體",
             "STATS_AUDIO": "音訊",
             "STATS_AUDIO_CHANNELS": "聲道",
             "STATS_SAMPLE_RATE": "取樣率",

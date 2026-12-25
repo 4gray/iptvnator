@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Cadence de la source",
             "STATS_STREAM_BITRATE": "Débit du flux",
             "STATS_VIDEO": "Vidéo",
+            "STATS_DECODER": "Décodeur",
+            "STATS_DECODER_SOFTWARE": "Logiciel",
             "STATS_AUDIO": "Audio",
             "STATS_AUDIO_CHANNELS": "Canaux",
             "STATS_SAMPLE_RATE": "Fréquence d'échantillonnage",
