@@ -62,6 +62,7 @@ assert(
 const acgGroups = {
     'com.palm.activitymanager': 'activity.operation',
     'com.palm.connectionmanager': 'network.query',
+    'com.palm.db': 'database.operation',
 };
 const lunaServices = new Set(
     [...appCode.matchAll(/luna:\/\/([\w.-]+)\//g)].map((match) => match[1])
@@ -78,7 +79,8 @@ for (const name of lunaServices) {
         `appinfo.json requiredACG must declare ${group} for luna://${name}`
     );
 }
-stageTizenPackage(process.cwd());
+if (app.id !== 'com.iptvnator.tv.serverclient')
+    stageTizenPackage(process.cwd());
 console.log(
     'Verified LG and Tizen inputs: classic deferred TV bundle, ES2016 syntax, unsupported-builtin scan (' +
         bytes +

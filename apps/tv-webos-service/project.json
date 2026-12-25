@@ -11,6 +11,7 @@
                 "production",
                 "^production",
                 { "env": "TV_NIGHTLY_VERSION" },
+                { "env": "TV_SERVER_CLIENT_VERSION" },
                 { "dependentTasksOutputFiles": "**/appinfo.json" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/tv-webos-service"],
