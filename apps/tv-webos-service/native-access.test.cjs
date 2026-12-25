@@ -49,6 +49,20 @@ test('native PKCE proof exact verifier challenge and owning sender, typed OAuth 
     assert.equal((await api.call('secureRequest',{...reg,headers:{...reg.headers,'x-iptvnator-instance-id':'wrong'}})).returnValue,false);
     assert.equal(calls.length,4);
 });
+test('existing-device reauthorization allows only exact empty invite and identity-bound Access check',async()=>{
+    const calls=[];
+    const api=fixture((target,path,method,headers,body,max,ms,cb)=>{
+        calls.push({target,path,method,headers,body});
+        process.nextTick(()=>cb(null,{status:path.endsWith('/cloudflare')?403:200,headers:{},body:path.endsWith('/instance')?JSON.stringify({service:'iptvnator',apiVersion:1,storage:'server',instanceId:'fixture'}):'{"code":"revoked"}'}));return ()=>{};
+    });
+    const reg={origin,url:origin+'/api/v1/device-pairing/cloudflare',method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token,'x-iptvnator-device-key':key,'x-iptvnator-instance-id':'fixture'},body:JSON.stringify({inviteId:'',name:'IPTVnator TV'})};
+    assert.equal((await api.call('secureRequest',reg)).status,403);
+    assert.equal(calls.length,2);assert.equal(calls[1].body,reg.body);assert.equal(calls[1].headers['X-IPTVnator-Device-Key'],key);
+    for (const inviteId of [null,'not-an-invite',undefined])assert.throws(()=>decode({...reg,body:JSON.stringify({inviteId,name:'IPTVnator TV'})}));
+    assert.equal((await api.call('secureRequest',reg,'foreign')).returnValue,false);
+    assert.equal((await api.call('secureRequest',{...reg,headers:{...reg.headers,'x-iptvnator-instance-id':'wrong'}})).returnValue,false);
+    assert.equal(calls.length,3);
+});
 test('native secure reply is owner-bound, chunked with exact offset and discard',async()=>{
     const body='x'.repeat(100000);
     const api=fixture((target,path,method,headers,data,max,ms,cb)=>{process.nextTick(()=>cb(null,{status:200,body,headers:{}}));return ()=>{};});

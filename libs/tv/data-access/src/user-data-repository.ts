@@ -1,5 +1,6 @@
 import {
     libraryCredentialKey,
+    retireAccessRenewal,
     validateAccess,
 } from './cloudflare-access-session';
 import {
@@ -27,6 +28,24 @@ type NamedSession = {
     profile: ServerProfile;
     state: ProfilePersonalState;
 };
+
+function sameDevice(a: TvAccessSession, b: TvAccessSession) {
+    return (
+        a.deviceKey === b.deviceKey &&
+        a.origin === b.origin &&
+        a.instanceId === b.instanceId
+    );
+}
+
+function sameSession(a: TvAccessSession, b: TvAccessSession) {
+    return (
+        sameDevice(a, b) &&
+        a.refreshToken === b.refreshToken &&
+        a.accessToken === b.accessToken &&
+        a.provider === b.provider &&
+        a.clientId === b.clientId
+    );
+}
 
 function personal(data: UserData): ProfilePersonalState {
     return {
@@ -168,23 +187,36 @@ export class UserDataRepository {
     }
     /** OAuth rotation is a global device credential update, not a profile change. */
     renewCloudflare(previous: TvAccessSession, next: TvAccessSession) {
+        return this.replaceCloudflare(previous, next, false);
+    }
+    /** Only the explicit verified same-device OAuth recovery flow calls this. */
+    reauthorizeCloudflare(
+        previous: TvAccessSession,
+        next: TvAccessSession,
+        signal: AbortSignal
+    ) {
+        return this.replaceCloudflare(previous, next, true, signal);
+    }
+    private replaceCloudflare(
+        previous: TvAccessSession,
+        next: TvAccessSession,
+        reauthorizing: boolean,
+        signal?: AbortSignal
+    ) {
         return this.enqueue(async () => {
             const library = this.defaultData.library;
             const current = library?.access;
             if (
                 !this.loaded ||
+                signal?.aborted ||
                 !library ||
                 !current ||
-                current.deviceKey !== previous.deviceKey ||
-                current.origin !== previous.origin ||
-                current.instanceId !== previous.instanceId ||
-                current.refreshToken !== previous.refreshToken ||
-                current.accessToken !== previous.accessToken ||
-                current.provider !== previous.provider ||
-                current.clientId !== previous.clientId ||
-                next.deviceKey !== current.deviceKey ||
-                next.provider !== current.provider ||
-                next.clientId !== current.clientId
+                !sameSession(current, previous) ||
+                !sameDevice(current, next) ||
+                (!reauthorizing &&
+                    (next.provider !== current.provider ||
+                        next.clientId !== current.clientId)) ||
+                (reauthorizing && next.expiresAt <= Date.now())
             )
                 throw stale();
             validateAccess(next, library.url, library.instanceId);
@@ -193,6 +225,7 @@ export class UserDataRepository {
                 library: { ...library, access: next },
             };
             this.defaultData = (await this.storage.write(updated)) ?? updated;
+            if (reauthorizing) retireAccessRenewal(previous);
             this.publish();
         });
     }

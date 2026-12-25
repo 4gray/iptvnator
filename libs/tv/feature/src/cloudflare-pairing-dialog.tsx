@@ -1,14 +1,34 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { TvDialog } from '@iptvnator/tv/ui';
-import { authorizeTv, TvPairingExpiredError } from '@iptvnator/tv/data-access';
+import {
+    authorizeTv,
+    reauthorizeCloudflareTv,
+    TvPairingExpiredError,
+} from '@iptvnator/tv/data-access';
 import type { TvAccessSession } from '@iptvnator/tv/util';
+
+function pairingError(reason: unknown, recovering: boolean) {
+    const expired =
+        reason instanceof TvPairingExpiredError ||
+        (reason as Error | undefined)?.name === 'TvPairingExpiredError';
+    if (expired)
+        return recovering
+            ? 'This sign-in code expired or is no longer available. Select Start again for a new code.'
+            : 'This pairing code expired or is no longer available. Select Start again for a new code.';
+    return recovering
+        ? 'Cloudflare sign-in could not finish. Check the server address, phone connection and approval, then try again.'
+        : 'Cloudflare pairing could not finish. Check the server address, phone connection and approval, then try again.';
+}
 
 export function CloudflarePairingDialog({
     url,
+    previous,
     close,
     connect,
 }: {
     url: string;
+    /** An explicit existing-device recovery, never a new pairing. */
+    previous?: TvAccessSession;
     close: () => void;
     connect: (session: TvAccessSession, signal: AbortSignal) => Promise<void>;
 }) {
@@ -42,7 +62,9 @@ export function CloudflarePairingDialog({
         } catch {
             if (!signal.aborted)
                 setError(
-                    'Could not save the approved connection. Retry saving before pairing again.'
+                    previous
+                        ? 'Could not save the approved connection. Retry saving before signing in again.'
+                        : 'Could not save the approved connection. Retry saving before pairing again.'
                 );
         } finally {
             inSave.current = false;
@@ -57,7 +79,11 @@ export function CloudflarePairingDialog({
         setRemaining(0);
         setError('');
         setApproved(undefined);
-        void authorizeTv(url, job.signal, (image, expiry) => {
+        const authorize = (showQr: (image: string, expiry: number) => void) =>
+            previous
+                ? reauthorizeCloudflareTv(previous, job.signal, showQr)
+                : authorizeTv(url, job.signal, showQr);
+        void authorize((image, expiry) => {
             if (!job.signal.aborted) {
                 setDeadline(expiry);
                 setRemaining(
@@ -74,23 +100,23 @@ export function CloudflarePairingDialog({
             })
             .catch((reason: unknown) => {
                 if (!job.signal.aborted)
-                    setError(
-                        reason instanceof TvPairingExpiredError ||
-                            (reason as Error | undefined)?.name ===
-                                'TvPairingExpiredError'
-                            ? 'This pairing code expired or is no longer available. Select Start again for a new code.'
-                            : 'Cloudflare pairing could not finish. Check the server address, phone connection and approval, then try again.'
-                    );
+                    setError(pairingError(reason, !!previous));
             });
         return () => job.abort();
-    }, [url, retry]);
+    }, [url, previous, retry]);
     return (
         <TvDialog
-            title="Cloudflare TV sign-in"
+            title={previous ? 'Restore TV sign-in' : 'Cloudflare TV sign-in'}
             close={() => {
                 if (!inSave.current) close();
             }}
         >
+            {previous && (
+                <p>
+                    Your existing device, profiles and saved library stay
+                    unchanged.
+                </p>
+            )}
             {qr && !error ? (
                 <>
                     <img
@@ -126,7 +152,9 @@ export function CloudflarePairingDialog({
                                     void save(approved, active.current.signal);
                             }}
                         >
-                            Retry saving pairing
+                            {previous
+                                ? 'Retry saving connection'
+                                : 'Retry saving pairing'}
                         </button>
                     ) : (
                         <button onClick={() => setRetry((n) => n + 1)}>

@@ -1,6 +1,7 @@
 import type { TvAccessSession } from '@iptvnator/tv/util';
 import QRCode from 'qrcode';
 import { secureFetch, securePkce } from './secure-fetch';
+import { validateAccess } from './cloudflare-access-session';
 
 const formFields = (fields: Record<string, string>) =>
     Object.entries(fields)
@@ -174,9 +175,8 @@ async function createProof(signal: AbortSignal) {
     return { verifier, challenge };
 }
 
-async function registerApprovedTv(
+async function verifyApprovedInstance(
     origin: string,
-    inviteId: string,
     accessToken: string,
     signal: AbortSignal
 ) {
@@ -197,8 +197,16 @@ async function registerApprovedTv(
         !instance.instanceId
     )
         throw new Error('The tunnel did not return an IPTVnator library.');
-    const instanceId = instance.instanceId;
-    const deviceKey = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+    return instance.instanceId as string;
+}
+
+async function confirmDevice(
+    next: TvAccessSession,
+    inviteId: string,
+    signal: AbortSignal
+) {
+    const { origin, instanceId, deviceKey, accessToken } = next;
+    if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
     const registration = await secureFetch(
         origin + '/api/v1/device-pairing/cloudflare',
         {
@@ -220,13 +228,29 @@ async function registerApprovedTv(
         throw new Error(
             `TV registration failed (HTTP ${registration.status}).`
         );
-    return { instanceId, deviceKey };
+    if (signal.aborted) throw new DOMException('Cancelled.', 'AbortError');
 }
 
-export async function authorizeTv(
+function validateGrant(grant: Record<string, unknown>) {
+    if (
+        typeof grant.access_token !== 'string' ||
+        !grant.access_token ||
+        typeof grant.refresh_token !== 'string' ||
+        !grant.refresh_token ||
+        typeof grant.expires_in !== 'number' ||
+        !Number.isFinite(grant.expires_in) ||
+        grant.expires_in <= 0
+    )
+        throw new Error(
+            'Cloudflare Access did not provide a renewable TV session.'
+        );
+}
+
+async function authorize(
     address: string,
     signal: AbortSignal,
-    showQr: (image: string, deadline: number) => void
+    showQr: (image: string, deadline: number) => void,
+    previous?: TvAccessSession
 ) {
     const { origin } = httpsUrl(address);
     const relay = origin + '/api/v1/device-pairing/tv-oauth';
@@ -285,26 +309,19 @@ export async function authorizeTv(
             'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
         }
     );
-    if (
-        typeof grant.access_token !== 'string' ||
-        !grant.access_token ||
-        typeof grant.refresh_token !== 'string' ||
-        !grant.refresh_token ||
-        !Number.isFinite(grant.expires_in) ||
-        grant.expires_in <= 0
-    )
-        throw new Error(
-            'Cloudflare Access did not provide a renewable TV session.'
-        );
-    const { instanceId, deviceKey } = await registerApprovedTv(
+    validateGrant(grant);
+    const instanceId = await verifyApprovedInstance(
         origin,
-        result.inviteId,
         grant.access_token,
         signal
     );
-    return {
+    if (previous && instanceId !== previous.instanceId)
+        throw new Error('The verified server identity changed.');
+    const next = {
         origin,
-        deviceKey,
+        deviceKey:
+            previous?.deviceKey ??
+            base64Url(crypto.getRandomValues(new Uint8Array(32))),
         instanceId,
         clientId,
         provider: tokenEndpoint.href,
@@ -312,4 +329,27 @@ export async function authorizeTv(
         refreshToken: grant.refresh_token,
         expiresAt: Date.now() + grant.expires_in * 1000,
     } satisfies TvAccessSession;
+    if (previous) validateAccess(next, origin, instanceId);
+    // Empty invite only checks an existing device, and cannot un-revoke it.
+    await confirmDevice(next, previous ? '' : result.inviteId, signal);
+    return next;
+}
+
+export async function authorizeTv(
+    address: string,
+    signal: AbortSignal,
+    showQr: (image: string, deadline: number) => void
+) {
+    return authorize(address, signal, showQr);
+}
+
+/** Fresh browser approval for an already-paired device; never enrolls a new key. */
+export async function reauthorizeCloudflareTv(
+    previous: TvAccessSession,
+    signal: AbortSignal,
+    showQr: (image: string, deadline: number) => void
+) {
+    const captured = { ...previous };
+    validateAccess(captured, captured.origin, captured.instanceId);
+    return authorize(captured.origin, signal, showQr, captured);
 }

@@ -2,6 +2,7 @@ import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect } from 'preact/hooks';
 import {
     ProfileCheckpointError,
+    CloudflareRenewalError,
     ProfileRuntime,
     ServerLibrary,
     UserDataRepository,
@@ -30,7 +31,7 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
                 timer = setTimeout(() => {
                     cancel();
                     reject(new Error('Profile discovery unavailable.'));
-                }, 3000);
+                }, library.access ? 35000 : 3000);
             }),
         ]);
     } finally {
@@ -66,6 +67,7 @@ type ProfileDiscoveryOptions = {
     setPickerOpen: (value: boolean) => void;
     setStartupLocked: (value: boolean) => void;
     setListError: (value: string) => void;
+    setReauthorizationRequired: (value: boolean) => void;
     setListFailed: (value: boolean) => void;
     setListing: (value: boolean) => void;
     setChecked: (value: boolean) => void;
@@ -88,6 +90,7 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         setPickerOpen,
         setStartupLocked,
         setListError,
+        setReauthorizationRequired,
         setListFailed,
         setListing,
         renewView,
@@ -141,10 +144,18 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
         setListing(true);
         setListFailed(false);
         setListError('');
+        setReauthorizationRequired(false);
         setProfiles(undefined);
         void discoverProfiles(library, abort.signal).then(
             (list) => finish(list),
-            () => finish(undefined, true)
+            (error: unknown) => {
+                if (abort.signal.aborted) return;
+                if (error instanceof CloudflareRenewalError) {
+                    setListError(error.message);
+                    setReauthorizationRequired(error.reauthorizationRequired);
+                }
+                return finish(undefined, true);
+            }
         );
         return () => abort.abort();
     }, [

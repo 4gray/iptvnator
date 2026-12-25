@@ -59,7 +59,53 @@ export function libraryCredentialKey(
         : library?.token;
 }
 
-export class CloudflareRenewalError extends LibraryError {}
+export class CloudflareRenewalError extends LibraryError {
+    constructor(
+        message: string,
+        status?: number,
+        readonly reauthorizationRequired = false
+    ) {
+        super(message, status);
+    }
+}
+
+const oauthErrorCodes = [
+    'invalid_request',
+    'invalid_client',
+    'invalid_grant',
+    'unauthorized_client',
+    'unsupported_grant_type',
+    'invalid_scope',
+    'server_error',
+    'temporarily_unavailable',
+];
+async function issuerRefusal(response: Response) {
+    let code: string | undefined;
+    try {
+        const grant = (await response.json()) as { error?: unknown } | null;
+        if (
+            typeof grant?.error === 'string' &&
+            oauthErrorCodes.includes(grant.error)
+        )
+            code = grant.error;
+    } catch {
+        /* malformed or empty issuer error: never expose its body */
+    }
+    tvLog().warn(
+        'authorization',
+        `Cloudflare renewal refused (HTTP ${response.status}${code ? ', ' + code : ''}).`
+    );
+    const reauthorizationRequired =
+        code === 'invalid_grant' ||
+        (!code && (response.status === 400 || response.status === 401));
+    return new CloudflareRenewalError(
+        reauthorizationRequired
+            ? 'Cloudflare session expired. Sign in again to restore this connection.'
+            : 'Cloudflare could not renew this connection. Retry in a moment.',
+        response.status,
+        reauthorizationRequired
+    );
+}
 
 type Writer = (
     previous: TvAccessSession,
@@ -67,7 +113,13 @@ type Writer = (
 ) => Promise<void>;
 let writer: Writer | undefined;
 const pending = new Map<string, Promise<TvAccessSession>>();
+const epochs = new Map<string, number>();
 const renewed = new Map<string, TvAccessSession>();
+const refused = new Map<
+    string,
+    { access: TvAccessSession; until: number; error: CloudflareRenewalError }
+>();
+const refusalBackoffMs = 30000;
 const unsaved = new Map<
     string,
     { previous: TvAccessSession; next: TvAccessSession; writer: Writer }
@@ -78,7 +130,10 @@ export function subscribeAccessRenewal(next: Writer) {
         if (writer === next) {
             writer = undefined;
             renewed.clear();
+            refused.clear();
             unsaved.clear();
+            pending.clear();
+            epochs.clear();
         }
     };
 }
@@ -90,6 +145,16 @@ const binding = (s: TvAccessSession) =>
         s.provider,
         s.clientId,
     ]);
+const renewalEpoch = (key: string) => epochs.get(key) ?? 0;
+/** A durably reauthorized, same-device session retires older in-flight grants. */
+export function retireAccessRenewal(previous: TvAccessSession) {
+    const key = binding(previous);
+    epochs.set(key, renewalEpoch(key) + 1);
+    pending.delete(key);
+    renewed.delete(key);
+    refused.delete(key);
+    unsaved.delete(key);
+}
 const body = (fields: Record<string, string>) =>
     Object.entries(fields)
         .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v))
@@ -133,11 +198,12 @@ function grantSession(previous: TvAccessSession, value: unknown) {
 async function persistGrant(
     previous: TvAccessSession,
     next: TvAccessSession,
-    save: Writer
+    save: Writer,
+    epoch: number
 ) {
-    if (writer !== save)
-        throw new Error('TV connection changed while renewing.');
     const key = binding(previous);
+    if (writer !== save || renewalEpoch(key) !== epoch)
+        throw new Error('TV connection changed while renewing.');
     unsaved.set(key, { previous, next, writer: save });
     try {
         await save(previous, next);
@@ -150,10 +216,11 @@ async function persistGrant(
             'Cloudflare renewal could not be saved. Retry the connection.'
         );
     }
-    if (writer !== save)
+    if (writer !== save || renewalEpoch(key) !== epoch)
         throw new Error('TV connection changed while renewing.');
     unsaved.delete(key);
     renewed.set(key, next);
+    refused.delete(key);
     tvLog().info(
         'authorization',
         'Cloudflare device session renewed and saved.'
@@ -163,7 +230,9 @@ async function persistGrant(
 async function renew(previous: TvAccessSession): Promise<TvAccessSession> {
     const save = writer;
     if (!save) throw new Error('TV connection storage unavailable.');
-    const held = unsaved.get(binding(previous));
+    const key = binding(previous),
+        epoch = renewalEpoch(key);
+    const held = unsaved.get(key);
     // A verified rotated grant must be saved before another network refresh.
     // Retry storage only; never replay a potentially consumed refresh token.
     if (held) {
@@ -173,7 +242,7 @@ async function renew(previous: TvAccessSession): Promise<TvAccessSession> {
             held.previous.accessToken !== previous.accessToken
         )
             throw new Error('TV connection changed while renewing.');
-        return persistGrant(held.previous, held.next, save);
+        return persistGrant(held.previous, held.next, save, epoch);
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
@@ -197,13 +266,15 @@ async function renew(previous: TvAccessSession): Promise<TvAccessSession> {
             previous.origin
         );
         if (!response.ok) {
-            tvLog().warn(
-                'authorization',
-                `Cloudflare renewal refused (HTTP ${response.status}).`
-            );
-            throw new CloudflareRenewalError(
-                'Cloudflare session expired. Sign in again to restore this connection.'
-            );
+            const error = await issuerRefusal(response);
+            if (writer === save && renewalEpoch(key) === epoch) {
+                refused.set(key, {
+                    access: previous,
+                    error,
+                    until: Date.now() + refusalBackoffMs,
+                });
+            }
+            throw error;
         }
         let next: TvAccessSession;
         try {
@@ -217,7 +288,7 @@ async function renew(previous: TvAccessSession): Promise<TvAccessSession> {
                 'Invalid Cloudflare renewal response.'
             );
         }
-        return await persistGrant(previous, next, save);
+        return await persistGrant(previous, next, save, epoch);
     } finally {
         clearTimeout(timer);
     }
@@ -235,6 +306,17 @@ export async function accessFor(
     const current =
         saved && saved.expiresAt > access.expiresAt ? saved : access;
     if (current.expiresAt > Date.now() + 5000) return current;
+    const refusal = refused.get(key);
+    if (refusal) {
+        if (
+            refusal.until > Date.now() &&
+            refusal.access.refreshToken === current.refreshToken &&
+            refusal.access.accessToken === current.accessToken &&
+            refusal.access.expiresAt === current.expiresAt
+        )
+            throw refusal.error;
+        refused.delete(key);
+    }
     let job = pending.get(key);
     if (!job) {
         job = renew(current);

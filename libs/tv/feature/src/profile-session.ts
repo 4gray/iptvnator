@@ -11,6 +11,7 @@ import {
     applyTvTheme,
     initialData,
     type UserData,
+    type TvAccessSession,
     type LatestRequest,
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
@@ -61,6 +62,8 @@ export function useProfileSession(serverClientOwner?: string) {
     const [listing, setListing] = useState(false);
     const [listFailed, setListFailed] = useState(false);
     const [listError, setListError] = useState('');
+    const [reauthorizationRequired, setReauthorizationRequired] =
+        useState(false);
     const [refresh, setRefresh] = useState(0);
     const [retired, setRetired] = useState(false);
     const retiredRef = useRef(false);
@@ -141,6 +144,7 @@ export function useProfileSession(serverClientOwner?: string) {
         setPickerOpen,
         setStartupLocked,
         setListError,
+        setReauthorizationRequired,
         setListFailed,
         setListing,
         setChecked,
@@ -174,6 +178,17 @@ export function useProfileSession(serverClientOwner?: string) {
         listing,
         listFailed,
         listError,
+        reauthorizationRequired,
+        reauthorize: (
+            previous: TvAccessSession,
+            next: TvAccessSession,
+            signal: AbortSignal
+        ) =>
+            restoreCloudflare(repo.current!, previous, next, signal, () => {
+                setReauthorizationRequired(false);
+                setListError('');
+                setRefresh((n) => n + 1);
+            }),
         named,
         profileName: viewerName(repo.current, profiles),
         canChoose: knownEnabled || named,
@@ -186,6 +201,18 @@ export function useProfileSession(serverClientOwner?: string) {
         select,
     };
 }
+async function restoreCloudflare(
+    repo: UserDataRepository,
+    previous: TvAccessSession,
+    next: TvAccessSession,
+    signal: AbortSignal,
+    renewed: () => void
+) {
+    if (signal.aborted) throw new Error('Sign-in cancelled.');
+    await repo.reauthorizeCloudflare(previous, next, signal);
+    if (!signal.aborted) renewed();
+}
+
 export type ProfileSession = ReturnType<typeof useProfileSession>;
 
 /** Cancel stream resolution at the checkpoint boundary, separately from view retirement. */

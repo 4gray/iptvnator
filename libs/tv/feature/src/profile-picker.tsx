@@ -5,7 +5,9 @@ import { ProfileCheckpointError } from '@iptvnator/tv/data-access';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 import type { ProfileSession } from './profile-session';
 
-export function ProfilePicker({ session }: { session: ProfileSession }) {
+type ProfilePickerProps = { session: ProfileSession; recover?: () => void };
+
+export function ProfilePicker({ session, recover }: ProfilePickerProps) {
     const [choice, setChoice] = useState<ServerProfile>();
     const [pin, setPin] = useState('');
     const [busy, setBusy] = useState(false);
@@ -83,11 +85,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
             close={close}
             className={`profile-picker${busy ? ' profile-picker-busy' : ''}`}
         >
-            {session.listing && (
-                <p class="profile-status" role="status">
-                    Loading profiles…
-                </p>
-            )}
+            {session.listing && <ProfileLoading />}
             {choice ? (
                 <form
                     class="profile-pin-form"
@@ -154,8 +152,17 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                 opening={opening}
                 error={error}
                 session={session}
+                recover={recover}
             />
         </TvDialog>
+    );
+}
+
+function ProfileLoading() {
+    return (
+        <p class="profile-status" role="status">
+            Loading profiles…
+        </p>
     );
 }
 
@@ -208,11 +215,13 @@ function ProfileFeedback({
     opening,
     error,
     session,
+    recover,
 }: {
     busy: boolean;
     opening?: ServerProfile;
     error: string;
     session: ProfileSession;
+    recover?: () => void;
 }) {
     return (
         <>
@@ -234,6 +243,17 @@ function ProfileFeedback({
                 <p class="profile-status" role="alert">
                     {error || session.listError}
                 </p>
+            )}
+            {session.reauthorizationRequired && recover && (
+                <div class="filters profile-retry">
+                    <button
+                        data-focus="profile:reauthorize"
+                        disabled={busy}
+                        onClick={recover}
+                    >
+                        Sign in again
+                    </button>
+                </div>
             )}
             {session.listFailed && (
                 <div class="filters profile-retry">

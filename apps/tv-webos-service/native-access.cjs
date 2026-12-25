@@ -46,7 +46,7 @@ function decode(input){
                 if(!exact(value,['codeChallenge','callbackMode'])||!isOpaque(value.codeChallenge)||value.callbackMode!=='android'||Object.keys(raw).length!==1)invalid();
             }else if(path.slice(-6)==='/claim'){
                 if(!exact(value,['state','proof'])||!isOpaque(value.state)||!isOpaque(value.proof)||Object.keys(raw).length!==1)invalid();
-            }else if(!exact(value,['inviteId','name'])||!isOpaque(value.inviteId)||value.name!=='IPTVnator TV'||!headers.Authorization||!headers['X-IPTVnator-Device-Key']||!headers['X-IPTVnator-Instance-Id'])invalid();
+            }else if(!exact(value,['inviteId','name'])||(value.inviteId!==''&&!isOpaque(value.inviteId))||value.name!=='IPTVnator TV'||!headers.Authorization||!headers['X-IPTVnator-Device-Key']||!headers['X-IPTVnator-Instance-Id'])invalid();
             headers['Content-Type']='application/json';
         }else{
             if(Object.keys(raw).length!==1||typeof raw['content-type']!=='string'||!/^application\/x-www-form-urlencoded(?:;charset=UTF-8)?$/i.test(raw['content-type']))invalid();
