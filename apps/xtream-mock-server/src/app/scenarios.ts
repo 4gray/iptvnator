@@ -33,6 +33,8 @@ export interface ScenarioConfig {
     vodDetailsFixture?: 'empty-metadata';
     /** Optional fictional release-marketing dataset with local demo artwork. */
     marketingFixture?: true;
+    /** The first movie is listed as separate 4K, FHD and HD streams. */
+    vodVersionsFixture?: true;
     /** Optional deterministic catalog profile reserved for performance tests. */
     performanceFixture?: 'catalog-100k';
     /** Build series details on demand instead of during portal initialization. */
@@ -278,6 +280,21 @@ const SCENARIOS: Record<string, ScenarioConfig> = {
         accountStatus: 'Active',
         expiryDate: '2099-12-31',
         marketingFixture: true,
+        downloadStreamFixture: 'local-media',
+    },
+    'versions:versions': {
+        name: 'vod-versions',
+        description:
+            'The marketing catalog with its first movie listed as 4K, FHD and HD streams',
+        seed: 8020,
+        categoryCount: { live: 4, vod: 4, series: 4 },
+        itemsPerCategory: 6,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 6,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        marketingFixture: true,
+        vodVersionsFixture: true,
         downloadStreamFixture: 'local-media',
     },
     'marketing2:marketing2': {

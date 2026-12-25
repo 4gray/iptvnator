@@ -10,7 +10,8 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import { parseTitleMetadata } from './vod-source-metadata.util';
 
 /**
- * Finds the same movie in the user's other playlists.
+ * Finds the same movie in the user's playlists, the current one
+ * included: a portal can list HD and 4K versions side by side.
  *
  * Electron-only, and deliberately lazy: it runs when a detail page opens, not
  * as a background index. Discovery returns rows the `content` table can prove
@@ -22,14 +23,6 @@ import { parseTitleMetadata } from './vod-source-metadata.util';
 export interface VodSourceDiscoveryRequest {
     title: string;
     year?: number | null;
-    /** The playlist being viewed; never offered back as an alternative. */
-    currentPlaylistId: string;
-    /**
-     * One stream id inside it to keep anyway — a pin can point at another copy
-     * of the film in the playlist the user is currently on, and excluding it
-     * would silently ignore an explicit preference.
-     */
-    keepContentId?: number | null;
 }
 
 export interface VodSourceDiscoveryResult {
@@ -76,8 +69,6 @@ export class VodSourceDiscoveryService {
             const rows = await window.electron.dbFindTitleSources({
                 title: request.title,
                 year: request.year ?? null,
-                excludePlaylistId: request.currentPlaylistId,
-                keepContentId: request.keepContentId ?? null,
             });
 
             return {

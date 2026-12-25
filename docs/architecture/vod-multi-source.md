@@ -1,7 +1,8 @@
 # VOD Multi-Source
 
-Finds the same movie in the user's other imported playlists, lets them switch
-which one it streams from without losing the timecode, and turns the
+Finds the other copies of a movie, in the playlist being viewed (HD and 4K
+versions) and in the user's other imported playlists, lets them switch which one
+it streams from without losing the timecode, and turns the
 playback-error screen into a recovery point.
 
 The point is not choice for its own sake — it is rescuing a viewing when the
@@ -68,6 +69,9 @@ Three rules follow, and each is enforced in code rather than by convention:
    unrecognised shape returns nothing rather than a label that would be
    published as an `api` fact.
 
+    A bare "HD" in a title stays `HD`: providers write it for 720p and 1080p
+    alike. "FHD" reads as 1080p, and 2160p is shown as "4K".
+
     A known height has to be consistent with the width **on every tier**,
     ranges included. Cropping only ever _removes_ lines, so a shorter frame is a
     letterboxed master of that format, while a taller one is a different shape:
@@ -132,6 +136,20 @@ would contradict the "All (N)" chip inside, and a caption counting streams
 would contradict the grouped list it invites the user to open. (The in-player
 chip still passes the alternatives count: its sentence is "N other places to
 go", not "N copies exist".)
+
+### The version button
+
+When the playlist Play uses lists the film more than once, the details page
+shows a button beside Play: the quality of the copy Play starts and the number
+of versions ("4K", "3 versions"). It is the `versions` variant of the same chip
+and opens the same popover, so there is still one picker. The quality follows
+the honesty rule: `~4K` while it is only a guess from the title, and no quality
+line when nothing is known. With a pin in another playlist the button counts
+that playlist's copies.
+
+Versions are matched like every other source, by title and year. Two different
+films with one title and no stated year in the same portal therefore look like
+versions; the raw stream title on each copy row is what tells them apart.
 
 ### The popover: anchoring and fit
 
@@ -302,6 +320,7 @@ route row without a rediscovery.
 
 ### The popover: copy rows
 
+The group of the playlist in use starts expanded, the others collapsed.
 Expanding "N copies in this playlist" lists EVERY copy of the group —
 including the one the parent row already shows — as compact
 `app-vod-source-copy-row`s indented under the parent's text column. The
@@ -313,7 +332,7 @@ DIFFER from the parent's copy (identical container/codec are omitted), so
 what distinguishes a copy is the only thing on the line; the copy identical
 to the parent shows a muted "same as above" note instead. The fuzzy-match
 warning and the probe verdict are per-copy claims and always render. Each
-copy row keeps its own check and play actions — play switches playback to
+copy row keeps its own check, pin and play actions — play switches playback to
 that exact stream and moves the active badge.
 
 ### Checks: bounded, remembered
@@ -445,10 +464,11 @@ anything would be a lie about the one thing this feature exists to state.
 A source that exists but is never read is indistinguishable, to the user, from
 one that does not exist — the chip simply does not appear. So:
 
-- **The current playlist is excluded in SQL**, not afterwards. It routinely
-  lists a film in several categories, and those rows would otherwise spend the
-  FTS window before a single other playlist was read.
-- **Duplicates collapse in SQL too**, for the same reason. One playlist can
+- **The current playlist is read like every other one.** A portal often lists
+  HD and 4K versions of a film as separate streams, and those are the nearest
+  alternatives there are. Their rows share the FTS window with the other
+  playlists, so the window is 120 rows wide.
+- **Duplicates collapse in SQL**, before the window applies. One playlist can
   list a film in dozens of categories, and those rows rank identically, so
   `GROUP BY cat.playlist_id, c.xtream_id` runs before the limit. Collapsing
   them only in TypeScript afterwards cannot recover the playlists the window
@@ -461,7 +481,7 @@ one that does not exist — the chip simply does not appear. So:
   (`' ' || LOWER(title) || ' ' GLOB '*[^a-z0-9]it[^a-z0-9]*'`) and orders by
   title length (a match is the title plus decoration: "IT (2017) 1080p").
 
-    The FTS path keeps its 60-row window because it ranks by relevance — the best
+    The FTS path keeps its 120-row window because it ranks by relevance — the best
     rows are the ones it keeps. A scan cannot rank, so a window there would
     silently decide which valid sources the user may see, and it would not even
     buy anything: the GLOB cannot use an index, so SQLite reads every row either
@@ -479,13 +499,10 @@ Both remain necessary-not-sufficient filters: the two-tier normalized
 confirmation still runs afterwards, so the looser query never admits "Upgrade"
 for "Up".
 
-One row inside the excluded playlist is kept when the caller names it
-(`keepContentId`): a pin can point at another copy of the film in the playlist
-being viewed, and dropping that row would leave the preference pointing at
-nothing. The host therefore reads the pin BEFORE discovery. When that pin is
-the route's _own_ row, the kept copy and `currentSourceRow()` are the same
-stream, so `applyDiscoveredSources` drops the duplicate rather than listing it
-twice.
+Discovery therefore returns the route's own stream as well.
+`applyDiscoveredSources` keeps one row for it: the route's, with the catalog
+title and the guesses read from it, because the details often carry the bare
+film name while the catalog says "Dune HD". Facts already on the row stay.
 
 ### Same title, different film
 
@@ -590,7 +607,10 @@ Ranking (`pickFailoverTarget`):
 2. probed reachable; probed failing is penalised
 3. not known to have failed recently
 4. richer **factual** metadata (via `factualOnly`)
-5. exact title match over fuzzy
+5. another playlist over a second copy in the one that just failed: a portal
+   that is down takes all of its versions with it. The error screen lists
+   alternatives in the same order and shows their stream titles
+6. exact title match over fuzzy
 
 Termination is structural: `triedSourceIds` only ever grows within a session, so
 an N-source movie fails over at most N−1 times and then shows the honest error
@@ -621,7 +641,8 @@ source when one is set, and the pin outranks every other signal in the ranking
 above. Loading a pin that only decorated its row would mean "make this the main
 source" survived a restart as an icon and nothing else.
 
-The switch is **always announced** — another source can carry a different dub or
+The switch is **always announced** (by playlist, or by stream title between two
+versions in one playlist) — another source can carry a different dub or
 cut. The toast offers Undo, and adds a dub warning when
 `audioDiffersFactually()` is true, which requires **both** sides to state an
 audio track as fact. Two guesses, or a guess against a fact, stay silent.

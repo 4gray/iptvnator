@@ -13,8 +13,10 @@ import {
 } from '@angular/cdk/overlay';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
+import { formatStreamQuality } from '@iptvnator/portal/shared/util';
 import {
     VodSourceDescriptor,
+    VodSourceField,
     VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
 import { VodSourcesMenuComponent } from './vod-sources-menu.component';
@@ -22,7 +24,9 @@ import { VodSourcesMenuComponent } from './vod-sources-menu.component';
 /**
  * The "Sources N" chip on the VOD details action row, together with its
  * anchored popover. Hosts render it only when at least one alternative source
- * was found.
+ * was found. The `versions` variant is the button beside Play: it names the
+ * quality Play starts and counts the copies in that playlist, and opens the
+ * same popover.
  */
 @Component({
     selector: 'app-vod-sources-chip',
@@ -38,7 +42,7 @@ import { VodSourcesMenuComponent } from './vod-sources-menu.component';
     ],
 })
 export class VodSourcesChipComponent {
-    readonly variant = input<'default' | 'secondary'>('default');
+    readonly variant = input<'default' | 'secondary' | 'versions'>('default');
     readonly sources = input.required<VodSourceDescriptor[]>();
     readonly title = input('');
     readonly matchKind = input<VodSourceMatchKind>('title-year');
@@ -51,6 +55,15 @@ export class VodSourcesChipComponent {
     readonly showPin = input(true);
     /** Falls back to the number of sources when the host does not override it. */
     readonly count = input<number | null>(null);
+
+    /** `versions` only: the quality of the copy Play starts, when known. */
+    readonly versionQuality = input<VodSourceField | undefined>();
+    /** "4K", with `~` before a quality guessed from the title. */
+    readonly versionLabel = computed(() => {
+        const field = this.versionQuality();
+        const label = formatStreamQuality(field?.value, null);
+        return label && field?.provenance === 'parsed' ? `~${label}` : label;
+    });
 
     readonly playRequested = output<string>();
     readonly pinRequested = output<string>();

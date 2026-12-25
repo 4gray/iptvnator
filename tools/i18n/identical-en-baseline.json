@@ -599,6 +599,7 @@
         "PORTALS.MULTI_SOURCE.FILTER_HD": "HD+",
         "PORTALS.MULTI_SOURCE.SOURCE": "Source",
         "PORTALS.MULTI_SOURCE.SOURCES": "Sources",
+        "PORTALS.MULTI_SOURCE.VERSIONS": "{{count}} versions",
         "PORTALS.PAGE": "Page",
         "PROFILES.BADGE_PIN": "PIN",
         "PROFILES.PIN_DIALOG.PIN_LABEL": "PIN",

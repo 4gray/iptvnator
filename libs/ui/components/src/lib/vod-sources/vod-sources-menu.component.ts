@@ -34,7 +34,7 @@ import {
     type VodSourceFilterState,
 } from './vod-source-filtering.util';
 import { VodSourceRowComponent } from './vod-source-row.component';
-import { groupVodSources } from './vod-source-groups.util';
+import { groupVodSources, type VodSourceGroup } from './vod-source-groups.util';
 
 /** Below this many sources, a search box costs more than it saves. */
 const FILTER_FROM = 8;
@@ -156,14 +156,19 @@ export class VodSourcesMenuComponent {
      */
     readonly groups = computed(() => groupVodSources(this.visibleSources()));
 
-    private readonly expanded = signal<ReadonlySet<string>>(new Set());
+    /** Groups flipped away from their default, see `isExpanded`. */
+    private readonly toggled = signal<ReadonlySet<string>>(new Set());
 
-    isExpanded(key: string): boolean {
-        return this.expanded().has(key);
+    /**
+     * The playlist in use starts open, because its versions are the nearest
+     * choice; the others start collapsed.
+     */
+    isExpanded(group: VodSourceGroup): boolean {
+        return this.toggled().has(group.key) !== group.hasActive;
     }
 
     toggleGroup(key: string): void {
-        this.expanded.update((keys) => {
+        this.toggled.update((keys) => {
             const next = new Set(keys);
             if (!next.delete(key)) {
                 next.add(key);

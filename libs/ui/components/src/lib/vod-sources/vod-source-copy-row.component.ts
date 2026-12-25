@@ -36,7 +36,10 @@ export class VodSourceCopyRowComponent {
     /** See `VodSourceRowComponent.playbackLive`. */
     readonly playbackLive = input(false);
 
+    readonly showPin = input(true);
+
     readonly playRequested = output<string>();
+    readonly pinRequested = output<string>();
     readonly checkRequested = output<string>();
 
     readonly language = computed(() => vodSourceLanguage(this.source()));
@@ -61,6 +64,17 @@ export class VodSourceCopyRowComponent {
               )
             : buildVodSourceCopyTags(this.source(), this.primary())
     );
+
+    readonly pinLabelKey = computed(() =>
+        this.source().isPinned
+            ? 'PORTALS.MULTI_SOURCE.UNPIN_SOURCE'
+            : 'PORTALS.MULTI_SOURCE.PIN_SOURCE'
+    );
+
+    onPin(event: Event): void {
+        event.stopPropagation();
+        this.pinRequested.emit(this.source().id);
+    }
 
     onPlay(event: Event): void {
         event.stopPropagation();

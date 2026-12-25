@@ -140,6 +140,7 @@ media. Barriers and delays are coordination tools, not timing inputs.
 | `emptyvod`    | `emptyvod`    | empty VOD metadata         | 2         | 2        | 2           | 5         | active   |
 | `marketing`   | `marketing`   | fictional release demo     | 4         | 4        | 4           | curated   | active   |
 | `marketing2`  | `marketing2`  | same catalog, 2nd copy     | 4         | 4        | 4           | curated   | active   |
+| `versions`    | `versions`    | 4K, FHD, HD of one movie   | 4         | 4        | 4           | curated   | active   |
 | `multisrc1`   | `multisrc1`   | multi-source portal A      | 1         | 2        | 1           | 5         | active   |
 | `multisrc2`   | `multisrc2`   | multi-source portal B      | 1         | 2        | 1           | 5         | active   |
 | `expired`     | `expired`     | expired account            | 4         | 4        | 4           | 10        | Expired  |
@@ -154,6 +155,10 @@ timeout (30 s in the app) ends each request. It models a live but overloaded
 panel, which is what the host connectivity guard must NOT mistake for a dead
 host: open two movie details and the guard has to stay closed. A dead host
 is reproduced with a non-routable address instead (`http://10.255.255.1:8080`).
+
+`versions` is the marketing catalog with its first movie listed three times,
+as 4K, FHD and HD streams that state their picture sizes. It backs the version
+button of the movie page.
 
 `multisrc1` and `multisrc2` deliberately share one faker seed, so both portals
 generate an identical catalog. That overlap is what the VOD multi-source E2E

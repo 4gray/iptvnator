@@ -49,6 +49,35 @@ describe('VodSourcesChipComponent', () => {
         fixture.detectChanges();
     });
 
+    it('names the quality and the version count beside Play', () => {
+        const button = fixture.nativeElement.querySelector(
+            '.sources-chip'
+        ) as HTMLButtonElement;
+        const quality = () =>
+            button.querySelector('.sources-chip__quality')?.textContent;
+        fixture.componentRef.setInput('variant', 'versions');
+        fixture.componentRef.setInput('versionQuality', {
+            value: '2160p',
+            provenance: 'api',
+        });
+        fixture.detectChanges();
+        expect(quality()).toBe('4K');
+        expect(button.textContent).toContain('PORTALS.MULTI_SOURCE.VERSIONS');
+        // The visible text is the button's name.
+        expect(button.hasAttribute('aria-label')).toBe(false);
+
+        fixture.componentRef.setInput('versionQuality', {
+            value: 'HD',
+            provenance: 'parsed',
+        });
+        fixture.detectChanges();
+        expect(quality()).toBe('~HD');
+
+        fixture.componentRef.setInput('versionQuality', undefined);
+        fixture.detectChanges();
+        expect(quality()).toBeUndefined();
+    });
+
     it('closes only the language menu on Escape: the sources popover stays open', async () => {
         (
             fixture.nativeElement.querySelector(

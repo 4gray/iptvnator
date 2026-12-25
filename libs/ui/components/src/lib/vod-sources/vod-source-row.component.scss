@@ -83,6 +83,15 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     white-space: nowrap;
 }
 
+.source-row__title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--app-eyebrow-color);
+    font-size: var(--app-text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .source-row__badge {
     flex: none;
     font-family: $font-mono;

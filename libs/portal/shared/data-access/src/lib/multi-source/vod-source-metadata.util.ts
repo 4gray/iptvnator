@@ -37,10 +37,13 @@ function bounded(source: string): RegExp {
 const QUALITY_PATTERNS: ReadonlyArray<[RegExp, string]> = [
     [bounded('2160p|4k|uhd'), '2160p'],
     [bounded('1440p'), '1440p'],
-    [bounded('1080[pi]'), '1080p'],
+    [bounded('1080[pi]|fhd'), '1080p'],
     [bounded('720[pi]'), '720p'],
     [bounded('576[pi]'), '576p'],
     [bounded('480[pi]'), '480p'],
+    // Providers write a bare "HD" for 720p and for 1080p alike, so it stays
+    // the word they used and never becomes a line count.
+    [bounded('hd'), 'HD'],
 ];
 
 const CODEC_PATTERNS: ReadonlyArray<[RegExp, string]> = [

@@ -33,6 +33,11 @@ import { playlistDisplayLabel } from '@iptvnator/shared/interfaces';
 })
 export class VodSourceRowComponent {
     readonly source = input.required<VodSourceDescriptor>();
+    /**
+     * The error screen lists copies flat, so two versions from one playlist
+     * need the provider's own title to be told apart.
+     */
+    readonly showTitle = input(false);
     /** The error screen lists alternatives without offering the pin action. */
     readonly showPin = input(true);
     /**

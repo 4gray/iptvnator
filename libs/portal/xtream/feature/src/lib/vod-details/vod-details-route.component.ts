@@ -27,6 +27,7 @@ import {
     SimilarRailComponent,
     type SimilarRailItem,
     VodMoreMenuComponent,
+    VodSourcesChipComponent,
     favoriteIcon,
     scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
@@ -101,6 +102,7 @@ import {
         MetaChipComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
+        VodSourcesChipComponent,
     ],
 })
 export class VodDetailsRouteComponent implements OnInit, OnDestroy {
@@ -580,6 +582,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     readonly multiSourceTitle = this.msUi.multiSourceTitle;
+    readonly versions = this.msUi.versions;
     readonly activeSourceCaption = this.msUi.activeSourceCaption;
 
     playFromSource(sourceId: string): void {

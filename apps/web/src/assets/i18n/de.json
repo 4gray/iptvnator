@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "Nach Quelle filtern",
             "NO_MATCHES": "Keine Quellen entsprechen dem Filter",
             "COPIES": "{{count}} Kopien in dieser Quelle",
+            "VERSIONS": "{{count}} Versionen",
             "MORE_SOURCES": "+{{count}} weitere unter „Quellen“",
             "FILTER_ALL": "Alle",
             "FILTER_AVAILABLE": "Verfügbar",

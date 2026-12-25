@@ -136,6 +136,11 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
         background: var(--app-card-hover-bg);
     }
 
+    &.is-active {
+        color: var(--app-selection-text-color);
+        border-color: var(--app-selection-color);
+    }
+
     &--play {
         border-color: transparent;
         background: var(--app-selection-color);

@@ -3,6 +3,7 @@ import {
     VodSourceField,
     VodSourcePortalType,
 } from '@iptvnator/shared/interfaces';
+import { formatStreamQuality } from '@iptvnator/portal/shared/util';
 
 /**
  * Presentation helpers for the VOD multi-source row.
@@ -80,7 +81,11 @@ function fieldTag(
     return {
         id,
         tone: isGuess ? 'warn' : 'neutral',
-        text: field.value,
+        // "4K" everywhere on screen; the value itself stays comparable.
+        text:
+            id === 'quality'
+                ? (formatStreamQuality(field.value, null) ?? field.value)
+                : field.value,
         prefix: isGuess ? '~' : undefined,
     };
 }
