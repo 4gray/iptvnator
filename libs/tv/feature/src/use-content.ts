@@ -12,6 +12,7 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
 import { useProgrammeGuide } from './use-programme-guide';
+import { useMovieDescription } from './use-movie-description';
 const EMPTY_HOME: Media[] = [];
 
 async function homeTitles(
@@ -35,6 +36,36 @@ async function homeTitles(
             : new Error('Catalog unavailable');
     return [...lists[0], ...lists[1], ...lists[2]];
 }
+/** The home backdrop is optional and cannot block the rail or movie detail. */
+async function enrichHomeHero(
+    client: ProviderClient,
+    items: Media[],
+    signal: AbortSignal,
+    owns: () => boolean,
+    setHome: (items: Media[]) => void
+) {
+    const hero = items.find((item) => item.kind === 'movie');
+    if (!hero) return;
+    try {
+        const detail = await client.details(hero, signal);
+        if (owns())
+            setHome(
+                items.map((item) =>
+                    item.id === detail.id
+                        ? {
+                              ...item,
+                              ...detail,
+                              poster: detail.poster || item.poster,
+                              backdrop: detail.backdrop || item.backdrop,
+                          }
+                        : item
+                )
+            );
+    } catch {
+        /* Optional home enhancement. */
+    }
+}
+
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -49,7 +80,8 @@ export function useContent(
     sorts: CatalogSortPreferences,
     selections: CategoryProjections = {},
     selectionKey = '',
-    selectionReady = true
+    selectionReady = true,
+    owner?: AbortSignal
 ) {
     // Home is a bounded snapshot of this provider/category generation, not
     // the current route. Keep it across detail/back and while refreshing.
@@ -91,10 +123,16 @@ export function useContent(
             !client ||
             !['home', 'detail'].includes(route.view) ||
             (route.view === 'home' && !selectionReady) ||
-            (route.view === 'detail' && route.item?.sourceId !== sourceId)
+            (route.view === 'detail' &&
+                (route.item?.sourceId !== sourceId ||
+                    route.item.kind === 'movie'))
         ) {
             setBusy(false);
-            if (route.view === 'favorites' || route.view === 'history')
+            if (
+                route.view === 'favorites' ||
+                route.view === 'history' ||
+                (route.view === 'detail' && route.item?.kind === 'movie')
+            )
                 finishFocus();
             return;
         }
@@ -104,32 +142,13 @@ export function useContent(
                 const items = await homeTitles(client, job.signal, selections);
                 if (lane.owns(job)) {
                     setHome(items);
-                    // Catalog rows often have only posters. Fill the featured
-                    // title's actual provider backdrop without holding the page.
-                    const hero = items.find((item) => item.kind === 'movie');
-                    if (hero)
-                        void client
-                            .details(hero, job.signal)
-                            .then((detail) => {
-                                if (lane.owns(job))
-                                    setHome(
-                                        items.map((item) =>
-                                            item.id === detail.id
-                                                ? {
-                                                      ...item,
-                                                      ...detail,
-                                                      poster:
-                                                          detail.poster ||
-                                                          item.poster,
-                                                      backdrop:
-                                                          detail.backdrop ||
-                                                          item.backdrop,
-                                                  }
-                                                : item
-                                        )
-                                    );
-                            })
-                            .catch(() => undefined);
+                    void enrichHomeHero(
+                        client,
+                        items,
+                        job.signal,
+                        () => lane.owns(job),
+                        setHome
+                    );
                 }
             } else if (route.view === 'detail' && route.item) {
                 const detail = await client.details(route.item, job.signal);
@@ -179,6 +198,14 @@ export function useContent(
         selectionKey,
         selectionReady,
     ]);
+    const movie = useMovieDescription(
+        route,
+        provider,
+        ready,
+        sourceId,
+        setSelected,
+        owner
+    );
     const guide = useProgrammeGuide(selected, provider, ready, epgEnabled);
     const catalog = useCatalog(
         route,
@@ -199,6 +226,7 @@ export function useContent(
         home,
         episodes,
         ...guide,
+        ...movie,
         busy: busy || catalog.catalogBusy,
     };
 }

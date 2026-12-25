@@ -41,7 +41,8 @@ type ArtworkKind = 'movie' | 'series' | 'live';
 type PublishArtwork = (
     posters: Map<string, string>,
     checked: Media[],
-    retrySoon?: boolean
+    retrySoon?: boolean,
+    description?: { item: Media; text: string }
 ) => void;
 type ArtworkRead = {
     library: ServerCatalogueLibrary;
@@ -222,7 +223,7 @@ async function exactBatch(read: ArtworkRead, batch: Media[]) {
     // first poster must not hold up its siblings.
     const verified = await Promise.all(
         selected.map(async (item) => {
-            const poster = await exactPoster(
+            const exact = await exactPoster(
                 read.library,
                 read.source,
                 item,
@@ -230,11 +231,16 @@ async function exactBatch(read: ArtworkRead, batch: Media[]) {
                 read.signal
             );
             if (!(await current(read))) return false;
+            const poster = exact?.poster;
             read.publish(
                 poster && read.rejected(item) !== poster
                     ? new Map([[item.id, poster]])
                     : new Map(),
-                [item]
+                [item],
+                undefined,
+                exact?.description
+                    ? { item, text: exact.description }
+                    : undefined
             );
             return true;
         })
@@ -301,12 +307,30 @@ async function exactPoster(
             item.providerId,
             etag,
             abort.signal
-        )) as { info?: { cover?: unknown; movie_image?: unknown } };
+        )) as {
+            info?: {
+                cover?: unknown;
+                movie_image?: unknown;
+                plot?: unknown;
+                description?: unknown;
+            };
+        };
         if (!abort.signal.aborted)
-            return safeCataloguePoster(
-                payload?.info?.movie_image ?? payload?.info?.cover,
-                source
-            );
+            return {
+                poster: safeCataloguePoster(
+                    payload?.info?.movie_image ?? payload?.info?.cover,
+                    source
+                ),
+                description:
+                    item.kind === 'movie'
+                        ? (
+                              text(payload?.info?.plot) ||
+                              text(payload?.info?.description)
+                          )
+                              .trim()
+                              .slice(0, 2048)
+                        : undefined,
+            };
     } catch {
         // Unknown art stays a placeholder until another authorized warm lookup.
     } finally {

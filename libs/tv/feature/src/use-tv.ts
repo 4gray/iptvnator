@@ -116,19 +116,14 @@ export function useTv(
         data.catalogSort,
         categorySelection.projections,
         categorySelection.key,
-        categorySelection.ready
+        categorySelection.ready,
+        user.viewSignal
     );
     function retryConnection() {
         recovery.resetReconnect();
         setRetry((n) => n + 1);
     }
-    useEffect(() => {
-        if (!storageReady) return;
-        if (!data.sources.length) {
-            setRoute({ ...firstRoute(), view: 'sources' });
-            restoreFocus('nav:sources');
-        } else restoreFocus('nav:home');
-    }, [storageReady]);
+    useInitialTvRoute(storageReady, data.sources.length > 0, setRoute);
     const recovery = useReconnect({
         key: connectionKey,
         enabled,
@@ -510,4 +505,18 @@ function retryResolvedPlayback(
             undefined,
             true
         );
+}
+
+function useInitialTvRoute(
+    storageReady: boolean,
+    hasSources: boolean,
+    setRoute: (route: ReturnType<typeof firstRoute>) => void
+) {
+    useEffect(() => {
+        if (!storageReady) return;
+        if (!hasSources) {
+            setRoute({ ...firstRoute(), view: 'sources' });
+            restoreFocus('nav:sources');
+        } else restoreFocus('nav:home');
+    }, [storageReady]);
 }

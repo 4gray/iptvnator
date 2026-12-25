@@ -22,12 +22,14 @@ export type CatalogueArtworkCache = {
     entries: Map<string, CacheEntry>;
     failedUntil: Map<string, number>;
     rejected: Map<string, { url: string; pending: boolean }>;
+    descriptions: Map<string, { text: string; until: number }>;
 };
 export const createCatalogueArtworkCache = (): CatalogueArtworkCache => ({
     scope: '',
     entries: new Map(),
     failedUntil: new Map(),
     rejected: new Map(),
+    descriptions: new Map(),
 });
 
 function artworkScope(tv: TvModel, sources: Source[]) {
@@ -104,6 +106,7 @@ export function useCatalogueArtwork(
         cache.entries.clear();
         cache.failedUntil.clear();
         cache.rejected.clear();
+        cache.descriptions.clear();
     }
     const { targets, key } = artworkTargets(
         items,
@@ -173,7 +176,7 @@ export function useCatalogueArtwork(
                             source,
                             batch,
                             abort.signal,
-                            (posters, checked, retrySoon) => {
+                            (posters, checked, retrySoon, description) => {
                                 if (!owns()) return;
                                 for (const item of checked)
                                     remember(
@@ -182,7 +185,14 @@ export function useCatalogueArtwork(
                                         posters.get(item.id),
                                         retrySoon
                                     );
-                                if (posters.size) repaint((n) => n + 1);
+                                if (description)
+                                    rememberDescription(
+                                        cache,
+                                        description.item,
+                                        description.text
+                                    );
+                                if (posters.size || description)
+                                    repaint((n) => n + 1);
                             },
                             allowExact,
                             attempted,
@@ -220,6 +230,21 @@ export function useCatalogueArtwork(
         tv.ownsView() &&
         latest.current === key;
     return artworkResolver(cache, supported, owns, () => repaint((n) => n + 1));
+}
+
+function rememberDescription(
+    cache: CatalogueArtworkCache,
+    item: Media,
+    text: string
+) {
+    const key = artworkKey(item);
+    cache.descriptions.delete(key);
+    cache.descriptions.set(key, { text, until: Date.now() + HIT_MS });
+    while (cache.descriptions.size > 48) {
+        const first = cache.descriptions.keys().next().value;
+        if (first === undefined) break;
+        cache.descriptions.delete(first);
+    }
 }
 
 function finishRejected(
@@ -319,6 +344,12 @@ function artworkResolver(
         return poster === item.poster ? item : { ...item, poster };
     };
     return Object.assign(resolve, {
+        description(item: Media) {
+            const entry = owns()
+                ? cache.descriptions.get(artworkKey(item))
+                : undefined;
+            return entry && entry.until > Date.now() ? entry.text : undefined;
+        },
         displayPoster(item: Media, fallback?: string) {
             const poster = resolve(item).poster || fallback;
             const rejected = owns() && cache.rejected.get(artworkKey(item));

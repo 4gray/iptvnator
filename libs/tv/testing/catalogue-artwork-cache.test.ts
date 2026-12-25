@@ -230,6 +230,7 @@ test('dead nonempty cover revalidates once in exact owner scope and does not acc
                 action: url.searchParams.get('action'),
                 payload: {
                     info: {
+                        plot: 'Exact cached description',
                         cover:
                             mode === 'replacement'
                                 ? 'https://art.test/recovered.jpg'
@@ -283,6 +284,12 @@ test('dead nonempty cover revalidates once in exact owner scope and does not acc
             () => resolve(current).poster === 'https://art.test/recovered.jpg'
         );
         assert.equal(exact, 1);
+        await checkDescriptionCache(
+            () => resolve.description(current),
+            unmount,
+            show
+        );
+        assert.equal(exact, 1);
         // A stale callback for the old URL cannot clear the verified replacement.
         await act(() => resolve.failed(current, current.poster));
         assert.equal(resolve(current).poster, 'https://art.test/recovered.jpg');
@@ -322,6 +329,7 @@ test('dead nonempty cover revalidates once in exact owner scope and does not acc
         oldResolve.failed(oldItem, oldItem.poster);
         assert.equal(resolve(current).poster, current.poster);
         assert.equal(cache.rejected.size, 0);
+        assert.equal(cache.descriptions.size, 0);
         assert.ok(
             requests.filter((r) => r.url.pathname.endsWith('/catalog'))
                 .length <= 3
@@ -333,3 +341,14 @@ test('dead nonempty cover revalidates once in exact owner scope and does not acc
         dom.window.close();
     }
 });
+
+async function checkDescriptionCache(
+    read: () => string | undefined,
+    unmount: () => Promise<void>,
+    show: () => Promise<void>
+) {
+    assert.equal(read(), 'Exact cached description');
+    await unmount();
+    await show();
+    assert.equal(read(), 'Exact cached description');
+}

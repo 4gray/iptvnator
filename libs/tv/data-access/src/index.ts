@@ -100,7 +100,7 @@ export { verifyCatalogueSource } from './server-catalog-provider';
 export { StalkerSession } from './stalker-session';
 export { stalkerEpisodes } from './stalker-series';
 export { probeDirect } from './direct-probe';
-export { TvMetadata, checkTmdbKey } from './tmdb';
+export { TvMetadata, checkTmdbKey, tmdbTitleQuery } from './tmdb';
 export {
     findFilmographyTitle,
     type FilmographyMatch,

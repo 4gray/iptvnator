@@ -57,6 +57,7 @@ export function useHomeArtwork(
                 )
             ),
         {
+            description: (item: Media) => resolve.description(target(item)),
             failed: (item: Media, url: string) =>
                 resolve.failed(target(item), url),
         }
@@ -74,12 +75,17 @@ export function useArtworkPresentation(tv: TvModel, feature: HomeFeature) {
             : r.view === 'home'
               ? feature.item
               : undefined,
-        tv.data.tmdb
+        tv.data.tmdb,
+        tv.viewSignal,
+        tv.ready
     );
     const featured =
         cinematic && metadata.item
             ? {
                   ...metadata.item,
+                  description:
+                      metadata.item.description ||
+                      homeArtwork.description(metadata.item),
                   poster:
                       metadata.item.metadata && metadata.item.poster
                           ? metadata.item.poster

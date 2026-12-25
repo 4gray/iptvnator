@@ -216,7 +216,8 @@ export class XtreamProvider implements ProviderClient {
         return {
             ...item,
             raw: { ...item.raw, details: result },
-            description: text(info.plot ?? info.description),
+            description:
+                text(info.plot) || text(info.description) || item.description,
             year: text(info.releasedate ?? info.releaseDate),
             poster: artwork(info.movie_image ?? info.cover) ?? item.poster,
             backdrop: artwork(

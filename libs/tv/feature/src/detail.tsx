@@ -105,14 +105,12 @@ export function Detail({
                         </div>
                     ) : null}
                     <DetailActions tv={tv} item={item} action={primary} />
-                    {tv.opening ? <p role="status">Opening video�</p> : null}
+                    {tv.opening ? <p role="status">Opening video...</p> : null}
                     <MetadataChips item={item} />
-                    <TvDescription
-                        key={item.id}
-                        text={
-                            item.description ||
-                            'Your provider has not supplied a description for this title.'
-                        }
+                    <DetailDescription
+                        item={item}
+                        tv={tv}
+                        metadataLoading={metadataLoading}
                     />
                     {item.kind !== 'series' ? (
                         <WatchStatus progress={position} />
@@ -167,6 +165,37 @@ export function Detail({
                 </section>
             ) : null}
             <MetadataCredits item={item} open={tv.openPerson} />
+        </>
+    );
+}
+
+function DetailDescription({
+    item,
+    tv,
+    metadataLoading,
+}: {
+    item: Media;
+    tv: TvModel;
+    metadataLoading: boolean;
+}) {
+    return (
+        <>
+            <TvDescription
+                key={item.id}
+                text={
+                    item.description ||
+                    (tv.descriptionLoading || tv.connecting || metadataLoading
+                        ? 'Loading description…'
+                        : tv.descriptionFailed || tv.providerFailed
+                          ? 'Description is unavailable.'
+                          : 'Your provider has not supplied a description for this title.')
+                }
+            />
+            {!item.description && tv.descriptionFailed && !metadataLoading ? (
+                <button type="button" onClick={tv.retryDescription}>
+                    Retry description
+                </button>
+            ) : null}
         </>
     );
 }
@@ -254,7 +283,7 @@ function DetailActions({
 
 function seriesPlayLabel(action: NonNullable<ReturnType<typeof seriesAction>>) {
     return action.kind === 'caught-up'
-        ? 'Caught up � Watch again'
+        ? 'Caught up · Watch again'
         : action.kind === 'start'
           ? 'Start'
           : action.kind === 'resume'
