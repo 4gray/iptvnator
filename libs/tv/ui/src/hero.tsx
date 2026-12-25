@@ -1,3 +1,4 @@
+import { asName } from './language';
 import {
     mediaTitle,
     progressLabel,
@@ -39,9 +40,11 @@ export function Hero({
                         ? 'Continue watching'
                         : (item && kindLabel[item.kind]) || 'IPTVnator'}
                 </span>
-                <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
+                <h1>
+                    {item ? asName(mediaTitle(item)) : 'Make yourself at home.'}
+                </h1>
                 {sourceName ? (
-                    <span class="home-source-name">{sourceName}</span>
+                    <span class="home-source-name">{asName(sourceName)}</span>
                 ) : null}
                 {progress ? (
                     <div class="hero-position">
@@ -49,7 +52,7 @@ export function Hero({
                             <span class="hero-episode">
                                 S{progress.item.season ?? 1} · E
                                 {progress.item.episode ?? 1} ·{' '}
-                                {progress.item.title}
+                                {asName(progress.item.title)}
                             </span>
                         ) : null}
                         <span class="hero-progress">

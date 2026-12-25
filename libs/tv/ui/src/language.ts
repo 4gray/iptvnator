@@ -42,8 +42,21 @@ export function setTvLanguage(language: TvLanguage) {
     window.location.reload();
 }
 
+let words: Record<string, string> = {};
+let patterns: [RegExp, string][] = [];
 const cache = new Map<string, string>();
+/** Invisible mark in front of a name; it never reaches the screen. */
+const NAME = '\u2060';
+/** Keeps the name of a film, channel, source or person out of translation. */
+export function asName<T extends string | undefined>(name: T): T {
+    return (
+        name && patterns.length
+            ? NAME + name.split(' · ').join(` · ${NAME}`)
+            : name
+    ) as T;
+}
 function find(text: string): string {
+    if (text[0] === NAME) return text;
     if (has.call(words, text)) return words[text];
     for (const [pattern, build] of patterns) {
         const match = pattern.exec(text);
@@ -57,20 +70,20 @@ function find(text: string): string {
         ? text.split(' · ').map(find).join(' · ')
         : text;
 }
-let words: Record<string, string> = {};
-let patterns: [RegExp, string][] = [];
-function translate(text: string): string {
+/** For code that compares texts with what is on screen. */
+export function translate(text: string): string {
     const known = cache.get(text);
     if (known !== undefined) return known;
     if (has.call(words, text)) return words[text];
     const core = text.replace(/\s+/g, ' ').trim();
     const found = core && find(core);
-    const result =
+    const shown =
         found === core
             ? text
             : (/^\s/.test(text) ? ' ' : '') +
               found +
               (/\s$/.test(text) ? ' ' : '');
+    const result = shown.split(NAME).join('');
     if (cache.size > 3000) cache.clear();
     cache.set(text, result);
     return result;

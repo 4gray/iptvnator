@@ -1,7 +1,7 @@
 import { BackendConnection } from './backend-connection';
 import { PhoneSetup } from './phone-setup';
 import { normalizeStalkerMacAddress } from '@iptvnator/shared/interfaces';
-import { restoreFocus } from '@iptvnator/tv/ui';
+import { asName, restoreFocus } from '@iptvnator/tv/ui';
 import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import {
@@ -154,7 +154,7 @@ export function Sources({ tv }: { tv: TvModel }) {
                             }}
                         >
                             {tv.data.activeId === source.id ? '● ' : ''}
-                            {source.name}
+                            {asName(source.name)}
                         </button>
                         <button
                             disabled={!!source.libraryId || !!source.m3uItems}

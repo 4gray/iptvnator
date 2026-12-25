@@ -1,3 +1,4 @@
+import { asName } from '@iptvnator/tv/ui';
 import { isBackKey } from '@iptvnator/tv/util';
 import { LiveChannels } from './live-channels';
 import { useLiveBrowse } from './use-live-browse';
@@ -15,7 +16,7 @@ function Programme({ program }: { program: TvModel['epg'][number] }) {
         <div class={`programme${onAir ? ' is-now' : ''}`}>
             <time>{clock(program.start)}</time>
             <div>
-                <strong>{program.title}</strong>
+                <strong>{asName(program.title)}</strong>
                 <small>{onAir ? 'Now playing' : clock(program.end)}</small>
                 {onAir ? (
                     <span class="programme-progress" aria-hidden="true">
@@ -88,7 +89,7 @@ export function Live({
                     )}
                 </div>
                 <div class="section-title">
-                    <h2>{selected?.title ?? 'Programme guide'}</h2>
+                    <h2>{asName(selected?.title) ?? 'Programme guide'}</h2>
                     <p class="muted source-name">
                         {
                             tv.data.sources.find(

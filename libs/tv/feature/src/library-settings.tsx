@@ -1,5 +1,5 @@
 import { BrowsingSettings } from './browsing-settings';
-import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
+import { asName, TvDialog, TvSelect } from '@iptvnator/tv/ui';
 import { phonePairingAvailable } from '@iptvnator/tv/util';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
@@ -162,7 +162,7 @@ function LocalSourceCopy({
                         { value: '', label: 'Choose a source' },
                         ...local.map((s) => ({
                             value: s.id,
-                            label: s.name,
+                            label: asName(s.name),
                         })),
                     ]}
                     onChange={setSourceId}
@@ -254,8 +254,8 @@ function SharedFavorites({ tv }: { tv: TvModel }) {
                 ? sync.conflicts.map(([key, entry]) => (
                       <div key={key} class="filters">
                           <span>
-                              {entry.media?.title || 'Favorite'} changed on
-                              another device.
+                              {asName(entry.media?.title) || 'Favorite'} changed
+                              on another device.
                           </span>
                           <button
                               disabled={sync.busy}

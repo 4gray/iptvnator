@@ -4,7 +4,7 @@ import {
     sameLibrarySource,
 } from '@iptvnator/tv/data-access';
 import { useEffect, useState } from 'preact/hooks';
-import { TvSelect } from '@iptvnator/tv/ui';
+import { asName, TvSelect } from '@iptvnator/tv/ui';
 import type { Source, LibrarySettings } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
@@ -98,7 +98,7 @@ export function BrowsingSettings({ tv }: { tv: TvModel }) {
                             value={sourceId}
                             options={tv.data.sources.map((s) => ({
                                 value: s.id,
-                                label: s.name,
+                                label: asName(s.name),
                             }))}
                             onChange={(next) => {
                                 setSourceId(next);

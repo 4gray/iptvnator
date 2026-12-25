@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { restoreFocus, VirtualCollection } from '@iptvnator/tv/ui';
+import { asName, restoreFocus, VirtualCollection } from '@iptvnator/tv/ui';
 import { useCatalog } from './use-catalog';
 import { GridSchedule } from './grid-schedule';
 import type { TvModel } from './use-tv';
@@ -57,7 +57,7 @@ export function GridGuide({ tv, close }: { tv: TvModel; close: () => void }) {
                         );
                     }}
                 >
-                    {categoryName} ↓
+                    {category ? asName(categoryName) : categoryName} ↓
                 </button>
                 <button data-focus="grid-close" onClick={close}>
                     Close guide ×
@@ -94,7 +94,7 @@ export function GridGuide({ tv, close }: { tv: TvModel; close: () => void }) {
                                         restoreFocus('grid-now');
                                     }}
                                 >
-                                    {c.name}
+                                    {c.categoryId ? asName(c.name) : c.name}
                                 </button>
                             )}
                         />

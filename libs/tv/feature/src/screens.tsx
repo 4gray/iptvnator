@@ -3,6 +3,7 @@ import type { HomeFeature } from './use-home-feature';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import { CatalogOrder, CatalogSortNotice } from './catalog-order';
 import {
+    asName,
     Empty,
     HorizontalRail,
     TvSelect,
@@ -48,17 +49,17 @@ function homeRails(tv: TvModel): [string, string, Media[]][] {
         ],
         [
             'catalog-movies',
-            `Films · ${catalogSource}`,
+            `Films · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'movie'),
         ],
         [
             'catalog-series',
-            `Series · ${catalogSource}`,
+            `Series · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'series'),
         ],
         [
             'catalog-live',
-            `On television · ${catalogSource}`,
+            `On television · ${asName(catalogSource)}`,
             tv.home.filter((m) => m.kind === 'live'),
         ],
     ];
@@ -245,7 +246,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                             { value: '', label: 'All categories' },
                             ...tv.catalog.categories.map((c) => ({
                                 value: c.id,
-                                label: c.name,
+                                label: asName(c.name),
                             })),
                         ]}
                         onChange={(value) =>

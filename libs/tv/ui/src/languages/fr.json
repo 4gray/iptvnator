@@ -610,12 +610,16 @@
             "Paramètres TMDB enregistrés sur ce téléviseur. Métadonnées : {t1}."
         ],
         [
-            "^Playback did not start \\((.+?)\\)(.*)$",
-            "La lecture n'a pas démarré ({1}). Appuyez sur Lecture pour réessayer."
+            "^Playback did not start \\((.+?)\\)\\. Press Play to retry\\. This stream may need unsupported media headers or codecs\\.$",
+            "La lecture n'a pas démarré ({1}). Appuyez sur Lecture pour réessayer. Ce flux nécessite peut-être des en-têtes ou des codecs non pris en charge."
         ],
         [
             "^(Genre|Year|Country|Duration|Director|Directors|Creator|Creators|Actor|Playlist category|TMDB rating): (.+)$",
             "{t1} : {t2}"
-        ]
+        ],
+        ["^(\\d+) channel$", "{1} chaîne"],
+        ["^(\\d+) channels$", "{1} chaînes"],
+        ["^(\\d+) title$", "{1} titre"],
+        ["^(\\d+) titles$", "{1} titres"]
     ]
 }

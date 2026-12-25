@@ -610,12 +610,16 @@
             "TMDB ayarları bu TV'ye kaydedildi. İçerik bilgileri {t1}."
         ],
         [
-            "^Playback did not start \\((.+?)\\)(.*)$",
-            "Oynatma başlamadı ({1}). Yeniden denemek için Oynat'a basın."
+            "^Playback did not start \\((.+?)\\)\\. Press Play to retry\\. This stream may need unsupported media headers or codecs\\.$",
+            "Oynatma başlamadı ({1}). Yeniden denemek için Oynat'a basın. Bu yayın desteklenmeyen medya başlıkları veya kodekler gerektiriyor olabilir."
         ],
         [
             "^(Genre|Year|Country|Duration|Director|Directors|Creator|Creators|Actor|Playlist category|TMDB rating): (.+)$",
             "{t1}: {t2}"
-        ]
+        ],
+        ["^(\\d+) channel$", "{1} kanal"],
+        ["^(\\d+) channels$", "{1} kanal"],
+        ["^(\\d+) title$", "{1} yapım"],
+        ["^(\\d+) titles$", "{1} yapım"]
     ]
 }

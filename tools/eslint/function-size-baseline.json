@@ -1155,7 +1155,7 @@
     },
     "libs/tv/ui/src/select.tsx": {
         "max-lines-per-function": {
-            "Function 'TvSelect'": [187]
+            "Function 'TvSelect'": [185]
         }
     },
     "libs/tv/ui/src/virtual-collection.tsx": {

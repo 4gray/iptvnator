@@ -610,12 +610,16 @@
             "Ajustes do TMDB salvos nesta TV. Status dos metadados: {t1}."
         ],
         [
-            "^Playback did not start \\((.+?)\\)(.*)$",
-            "A reprodução não começou ({1}). Pressione Reproduzir para tentar novamente."
+            "^Playback did not start \\((.+?)\\)\\. Press Play to retry\\. This stream may need unsupported media headers or codecs\\.$",
+            "A reprodução não começou ({1}). Pressione Reproduzir para tentar novamente. Esta transmissão pode precisar de cabeçalhos ou codecs não compatíveis."
         ],
         [
             "^(Genre|Year|Country|Duration|Director|Directors|Creator|Creators|Actor|Playlist category|TMDB rating): (.+)$",
             "{t1}: {t2}"
-        ]
+        ],
+        ["^(\\d+) channel$", "{1} canal"],
+        ["^(\\d+) channels$", "{1} canais"],
+        ["^(\\d+) title$", "{1} título"],
+        ["^(\\d+) titles$", "{1} títulos"]
     ]
 }

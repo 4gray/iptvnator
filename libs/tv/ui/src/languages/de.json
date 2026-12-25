@@ -613,12 +613,16 @@
             "TMDB-Einstellungen auf diesem Fernseher gespeichert. Metadaten sind {t1}."
         ],
         [
-            "^Playback did not start \\((.+?)\\)(.*)$",
-            "Wiedergabe nicht gestartet ({1}). Wählen Sie „Abspielen“, um es erneut zu versuchen."
+            "^Playback did not start \\((.+?)\\)\\. Press Play to retry\\. This stream may need unsupported media headers or codecs\\.$",
+            "Wiedergabe nicht gestartet ({1}). Wählen Sie „Abspielen“, um es erneut zu versuchen. Dieser Stream benötigt möglicherweise nicht unterstützte Medien-Header oder Codecs."
         ],
         [
             "^(Genre|Year|Country|Duration|Director|Directors|Creator|Creators|Actor|Playlist category|TMDB rating): (.+)$",
             "{t1}: {t2}"
-        ]
+        ],
+        ["^(\\d+) channel$", "{1} Sender"],
+        ["^(\\d+) channels$", "{1} Sender"],
+        ["^(\\d+) title$", "{1} Titel"],
+        ["^(\\d+) titles$", "{1} Titel"]
     ]
 }
