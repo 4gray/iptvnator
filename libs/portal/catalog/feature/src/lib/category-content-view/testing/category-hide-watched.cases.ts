@@ -4,16 +4,6 @@ import { By } from '@angular/platform-browser';
 import { PortalCatalogHideWatched } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from '../category-content-view.component';
 
-/** The switch as a facade offers it; unsupported until a case says so. */
-export function createVersionGrouping() {
-    const enabled = signal(false);
-    return {
-        supported: signal(false),
-        enabled,
-        setEnabled: (value: boolean) => enabled.set(value),
-    };
-}
-
 /** Companion cases share the existing catalog fixture without enlarging its suite. */
 export function registerHideWatchedCases({
     getFixture,
@@ -26,31 +16,12 @@ export function registerHideWatchedCases({
     catalog: {
         provider: 'xtream' | 'stalker';
         hideWatched?: PortalCatalogHideWatched;
-        versionGrouping: ReturnType<typeof createVersionGrouping>;
         paginatedContent: WritableSignal<unknown[]>;
     };
     isPaginatedContentLoading: WritableSignal<boolean>;
     categoryItemCount: WritableSignal<number>;
     hasMore: WritableSignal<boolean>;
 }) {
-    it('switches one card per film from the menu', () => {
-        const { enabled, supported } = catalog.versionGrouping;
-        supported.set(true);
-        const key = getFixture().componentInstance.gridResetKey();
-        getFixture().detectChanges();
-        getFixture().nativeElement.querySelector('.refine-action').click();
-        getFixture().detectChanges();
-        const checkbox = document.querySelector<HTMLButtonElement>(
-            '[data-test-id="refine-group-versions"]'
-        );
-        expect(checkbox?.getAttribute('aria-checked')).toBe('false');
-        checkbox?.click();
-        expect(enabled()).toBe(true);
-        expect(getFixture().componentInstance.gridResetKey()).not.toBe(key);
-        // A view setting, not a filter: nothing to count or to clear.
-        expect(getFixture().componentInstance.activeRefinementCount()).toBe(0);
-    });
-
     it('offers only the Stalker hide-watched checkbox, with a removable chip and truthful loaded count', () => {
         const enabled = signal(false);
         const setEnabled = vi.fn((value: boolean) => enabled.set(value));

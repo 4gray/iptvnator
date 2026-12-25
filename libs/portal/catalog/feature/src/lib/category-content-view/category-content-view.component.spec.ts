@@ -39,10 +39,11 @@ import {
 import { CategoryContentViewComponent } from './category-content-view.component';
 import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
 import { registerGenreBarCases } from './testing/category-genre-bar.cases';
+import { registerHideWatchedCases } from './testing/category-hide-watched.cases';
 import {
     createVersionGrouping,
-    registerHideWatchedCases,
-} from './testing/category-hide-watched.cases';
+    registerVersionGroupingCases,
+} from './testing/category-version-grouping.cases';
 import { registerInfiniteScrollSnapshotCases } from '../../../testing/category-infinite-scroll-snapshot.cases';
 
 @Component({
@@ -1316,6 +1317,8 @@ describe('CategoryContentViewComponent', () => {
     });
 
     registerGenreBarCases({ getFixture: () => fixture, catalog });
+
+    registerVersionGroupingCases({ getFixture: () => fixture, catalog });
 
     registerHideWatchedCases({
         getFixture: () => fixture,

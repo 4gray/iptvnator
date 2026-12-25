@@ -151,6 +151,9 @@ Versions are matched like every other source, by title and year. Two different
 films with one title and no stated year in the same portal therefore look like
 versions; the raw stream title on each copy row is what tells them apart.
 
+The movie catalog can show such a film as one card: see [grouped movie
+versions](xtream-portal-compatibility.md#grouped-movie-versions).
+
 ### The popover: anchoring and fit
 
 The chip opens the popover **above** itself, right edges aligned, through a
