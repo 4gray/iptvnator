@@ -1747,6 +1747,16 @@ label.tv-search-field {
     color: var(--tv-text);
     pointer-events: none;
 }
+/* Search progress is paint-only: never shift the retained rows or the field. */
+.tv-search-pending {
+    position: absolute;
+    right: 12px;
+    bottom: -22px;
+    color: var(--tv-muted);
+    font-size: 14px;
+    line-height: 20px;
+    pointer-events: none;
+}
 .tv-search-field input:focus + .tv-search-icon {
     color: var(--tv-on-focus);
 }

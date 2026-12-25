@@ -20,7 +20,7 @@ const LOAD_FAILED = 'Could not load titles. Check the connection and retry.';
 /** A size limit retrying cannot pass; only a home server's is a setting. */
 export const SIZE_LIMIT_ADVICE =
     'This list is too large to load. If you use a home server, increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on it and restart it, then retry.';
-function queryKey(
+function catalogueScope(
     source: string,
     route: Route,
     sort: CatalogSort,
@@ -29,9 +29,9 @@ function queryKey(
 ) {
     return JSON.stringify([
         source,
+        route.view,
         route.kind,
         route.category,
-        route.query,
         sort,
         ready,
         selection?.scope,
@@ -51,15 +51,10 @@ export function useCatalog(
     selection?: CategoryProjection
 ) {
     const active = activeCatalogue(route);
-    const key = queryKey(source, route, sort, ready, selection);
-    const [state, setState] = useState({
-        key: '',
-        catalog: empty(),
-        busy: false,
-        error: '',
-        more: false,
-        revision: 0,
-    });
+    const scope = catalogueScope(source, route, sort, ready, selection);
+    const key = JSON.stringify([scope, route.query]);
+    const committed = useRef<CommittedCatalogue>();
+    const [state, setState] = useState(catalogueState('', false));
     const lane = useRef(new LatestRequest());
     const snapshot = useRef(state);
     snapshot.current = state;
@@ -70,6 +65,7 @@ export function useCatalog(
     const refused = useRef(false);
     const inputs = {
         key,
+        scope,
         route,
         provider,
         ready,
@@ -145,6 +141,7 @@ export function useCatalog(
                 used || shown
             );
             snapshot.current = next;
+            committed.current = committedPage(current, next.catalog);
             setState(next);
             if (!page) refused.current = false;
             current.reportConnection('');
@@ -173,6 +170,11 @@ export function useCatalog(
         scheduled.current = false;
         const previousRoute = priorRoute.current;
         priorRoute.current = route;
+        if (
+            blankSearch(route) ||
+            (active && committed.current?.scope !== scope)
+        )
+            committed.current = undefined;
         if (!active || !ready) return;
         if (
             snapshot.current.key === key &&
@@ -180,18 +182,15 @@ export function useCatalog(
             snapshot.current.revision ===
                 (provider.current?.revision?.(route.kind) ?? 0)
         ) {
+            committed.current = committedPage(
+                { key, scope },
+                snapshot.current.catalog
+            );
             setState((s) => ({ ...s, busy: false }));
             finishFocus();
             return;
         }
-        const initial = {
-            key,
-            catalog: empty(),
-            busy: true,
-            error: '',
-            more: false,
-            revision: 0,
-        };
+        const initial = catalogueState(key, true);
         snapshot.current = initial;
         setState(initial);
         return scheduleCatalogueLoad(
@@ -207,11 +206,12 @@ export function useCatalog(
         );
     }, [key, active]);
     return {
-        ...visibleGrid(route, state, key, active && !!ready),
+        ...visibleGrid(state, key, scope, active && !!ready, committed.current),
         loadMore: () =>
             loadCataloguePage(
                 latest.current,
-                scheduled.current,
+                scheduled.current ||
+                    snapshot.current.key !== latest.current.key,
                 snapshot.current.catalog,
                 refused,
                 load
@@ -234,7 +234,6 @@ export function useCatalog(
             request.current = false;
             void load(false);
         },
-        catalogKey: key,
     };
 }
 
@@ -300,8 +299,23 @@ function activeCatalogue(route: Route) {
     );
 }
 
+function catalogueState(key: string, busy: boolean) {
+    return { key, catalog: empty(), busy, error: '', more: false, revision: 0 };
+}
+function committedPage(
+    identity: { key: string; scope: string },
+    catalog: Catalog
+): CommittedCatalogue {
+    return { key: identity.key, scope: identity.scope, catalog };
+}
+
+interface CommittedCatalogue {
+    key: string;
+    scope: string;
+    catalog: Catalog;
+}
+
 function visibleGrid(
-    route: Route,
     state: {
         key: string;
         catalog: Catalog;
@@ -310,14 +324,22 @@ function visibleGrid(
         more: boolean;
     },
     key: string,
-    active: boolean
+    scope: string,
+    active: boolean,
+    committed?: CommittedCatalogue
 ) {
-    const visible = !blankSearch(route) && state.key === key;
+    const exact = active && state.key === key;
+    // Keep only the last committed page(s) in the same view/source/category/
+    // profile selection/sort/connection generation. A query edit is not a new scope.
+    const shown = active && committed?.scope === scope ? committed : undefined;
+    const retaining = !!shown && shown.key !== key;
     return {
-        catalog: visible ? state.catalog : EMPTY_VISIBLE,
-        catalogBusy: active && (state.key !== key || state.busy),
-        catalogError: visible ? state.error : '',
-        hasMore: visible && state.more,
+        catalog: shown?.catalog ?? (exact ? state.catalog : EMPTY_VISIBLE),
+        catalogBusy: active && (!exact || state.busy),
+        catalogError: exact ? state.error : '',
+        hasMore: exact && !retaining && state.more,
+        catalogRetaining: retaining,
+        catalogKey: shown?.key ?? key,
     };
 }
 

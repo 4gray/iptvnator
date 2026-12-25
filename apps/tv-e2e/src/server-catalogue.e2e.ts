@@ -235,8 +235,33 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     });
     try {
         const search = page.getByLabel('Search this source');
+        const first = page.locator('.poster-card').first();
+        const previousTitle = await first.locator('strong').innerText();
+        const original = await first.elementHandle();
+        const initialBox = await first.boundingBox();
+        const beforeQuery = catalogue.length;
         await fillTvField(search, 'synthetic-held-query');
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toHaveAttribute('aria-busy', 'true');
+        await expect(
+            page.getByText('Searching...', { exact: true })
+        ).toBeVisible();
+        expect(
+            await original!.evaluate(
+                (node) => node === document.querySelector('.poster-card')
+            )
+        ).toBe(true);
+        expect(await first.boundingBox()).toEqual(initialBox);
         await began;
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toBeFocused();
+        expect(
+            catalogue
+                .slice(beforeQuery)
+                .filter(
+                    (u) => u.searchParams.get('q') === 'synthetic-held-query'
+                )
+        ).toHaveLength(1);
         await fillTvField(search, 'none-of-these-titles-exist');
         await expect(page.locator('.poster-card')).toHaveCount(0);
         await expect(

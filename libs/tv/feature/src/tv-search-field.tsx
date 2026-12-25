@@ -14,12 +14,14 @@ export function TvSearchField({
     focusKey: string;
     className: string;
 }) {
+    const searching = tv.catalogRetaining && tv.catalogBusy;
     return (
         <label class={`tv-search-field ${className}`}>
             <span class="filter-label">{label}</span>
             <input
                 type="search"
                 aria-label={label}
+                aria-busy={searching ? 'true' : undefined}
                 placeholder={placeholder}
                 data-focus={focusKey}
                 value={tv.route.query}
@@ -47,6 +49,11 @@ export function TvSearchField({
                 <circle cx="10.5" cy="10.5" r="6.5" />
                 <path d="M16 16l5 5" />
             </svg>
+            {searching ? (
+                <span role="status" class="tv-search-pending">
+                    Searching...
+                </span>
+            ) : null}
         </label>
     );
 }

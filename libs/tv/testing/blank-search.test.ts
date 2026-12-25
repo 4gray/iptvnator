@@ -109,6 +109,15 @@ test('blank Search stays lazy, clearing cancels and cannot show a stale page', a
             grid.catalog.items.map((item) => item.title),
             ['alien']
         );
+        const beforeBlank = calls.length;
+        await show(route('search', 'movie'));
+        assert.equal(calls.length, beforeBlank);
+        assert.equal(
+            grid.catalog.items.length,
+            0,
+            'clearing a committed global result is immediate'
+        );
+        assert.equal(grid.catalogRetaining, false);
         for (const [view, kind] of [
             ['movies', 'movie'],
             ['series', 'series'],
@@ -175,6 +184,12 @@ test('rapid catalogue edits debounce, clearing cancels, and stale results never 
         await show('ab');
         await show('abc');
         assert.equal(grid.catalogBusy, true);
+        assert.equal(grid.catalogRetaining, true);
+        assert.deepEqual(
+            grid.catalog.items.map((item) => item.title),
+            ['browse']
+        );
+        assert.equal(grid.hasMore, false);
         assert.equal(calls.length, 1);
         await act(() => {
             grid.loadMore();
@@ -188,6 +203,11 @@ test('rapid catalogue edits debounce, clearing cancels, and stale results never 
         await flush();
         assert.equal(calls.length, 2);
         assert.equal(calls[1].query, 'abc');
+        assert.equal(grid.catalogRetaining, true);
+        assert.deepEqual(
+            grid.catalog.items.map((item) => item.title),
+            ['browse']
+        );
         const oldFocus = focus;
         await show('');
         assert.ok(calls[1].signal.aborted);
@@ -206,6 +226,117 @@ test('rapid catalogue edits debounce, clearing cancels, and stale results never 
             ['déjà']
         );
     } finally {
+        await act(() => render(null, root));
+    }
+});
+
+test('retained committed results are fenced by exact view, source, category, sort, readiness and selection revision', async (t) => {
+    browser(t);
+    type Projection = Parameters<typeof useCatalog>[7];
+    type Sort = Parameters<typeof useCatalog>[5];
+    const selection = (
+        fence: string,
+        scope: NonNullable<Projection>['scope'] = 'shared'
+    ): Projection => ({
+        etag: fence,
+        fence,
+        scope,
+        restricted: true,
+        allows: () => true,
+    });
+    type Props = {
+        path: Route;
+        source: string;
+        ready: number;
+        sort: Sort;
+        selection?: Projection;
+    };
+    const base: Props = {
+        path: route('movies', 'movie'),
+        source: 'source',
+        ready: 1,
+        sort: 'recent',
+        selection: selection('initial'),
+    };
+    let grid!: ReturnType<typeof useCatalog>;
+    let release: ((catalogue: Catalog) => void) | undefined;
+    let activeSignal: AbortSignal | undefined;
+    const client = {
+        async catalog(
+            _kind: Kind,
+            _category: string,
+            _page: number,
+            query: string,
+            signal: AbortSignal
+        ) {
+            if (query === 'held') {
+                activeSignal = signal;
+                return new Promise<Catalog>((resolve) => {
+                    release = resolve;
+                });
+            }
+            return catalogue(query || 'initial');
+        },
+    } as unknown as ProviderClient;
+    function Grid(props: Props) {
+        grid = useCatalog(
+            props.path,
+            { current: client },
+            props.ready,
+            props.source,
+            () => undefined,
+            props.sort,
+            undefined,
+            props.selection
+        );
+        return null;
+    }
+    const root = document.createElement('div');
+    const show = (props: Props) => act(() => render(h(Grid, props), root));
+    try {
+        // Recreate a committed base after each independent scope mutation.
+        for (const changed of [
+            { ...base, source: 'other' },
+            { ...base, ready: 2 },
+            { ...base, ready: 0 },
+            { ...base, sort: 'title' as Sort },
+            { ...base, path: { ...base.path, category: 'other' } },
+            { ...base, path: route('series', 'series') },
+            { ...base, path: route('search', 'movie') },
+            { ...base, selection: selection('new-fence') },
+            { ...base, selection: selection('initial', 'profile:fixture') },
+        ]) {
+            await show(base);
+            await flush();
+            assert.equal(grid.catalog.items[0]?.title, 'initial');
+            const key = grid.catalogKey;
+            await show({ ...base, path: { ...base.path, query: 'held' } });
+            assert.equal(grid.catalog.items[0]?.title, 'initial');
+            assert.equal(grid.catalogKey, key);
+            assert.equal(grid.hasMore, false);
+            await flush();
+            assert.equal(grid.catalog.items[0]?.title, 'initial');
+            assert.ok(activeSignal && !activeSignal.aborted);
+            const previousRelease = release!;
+            await show({
+                ...changed,
+                path: { ...changed.path, query: 'replacement' },
+            });
+            assert.equal(
+                grid.catalog.items.length,
+                0,
+                'different scope must not display retained rows'
+            );
+            assert.equal(grid.catalogRetaining, false);
+            assert.ok(activeSignal.aborted);
+            previousRelease(catalogue('obsolete'));
+            await flush();
+            assert.ok(
+                grid.catalog.items.every((item) => item.title !== 'obsolete')
+            );
+        }
+    } finally {
+        release?.(catalogue('retired'));
         await act(() => render(null, root));
     }
 });
