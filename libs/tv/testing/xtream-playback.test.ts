@@ -271,7 +271,18 @@ test('restored episode resolution rejects after an abort even when the provider 
     await rejected;
 });
 
-for (const formats of [['m3u8', 'ts'], ['ts'], []]) {
+for (const { formats, preferred, alternatives } of [
+    { formats: ['m3u8', 'ts'], preferred: 'm3u8', alternatives: true },
+    { formats: ['ts', 'm3u8'], preferred: 'm3u8', alternatives: true },
+    { formats: [' TS ', ' M3U8 '], preferred: 'm3u8', alternatives: true },
+    { formats: ['rtmp', ' TS '], preferred: 'ts', alternatives: false },
+    { formats: ['ts'], preferred: 'ts', alternatives: false },
+    { formats: ['TS', 'ts'], preferred: 'ts', alternatives: false },
+    { formats: [], preferred: 'm3u8', alternatives: false },
+    { formats: ['rtmp', '../unsafe'], preferred: 'm3u8', alternatives: false },
+    { formats: 'ts', preferred: 'm3u8', alternatives: false },
+    { formats: [null, 1, 'ts'], preferred: 'ts', alternatives: false },
+]) {
     test(`live transport variants only use exact provider advertisement ${JSON.stringify(formats)}`, async () => {
         class Transport extends ProviderTransport {
             async request() {
@@ -296,15 +307,20 @@ for (const formats of [['m3u8', 'ts'], ['ts'], []]) {
             providerId: '42',
             kind: 'live',
             title: 'Synthetic live',
-            raw: {},
+            raw: {
+                stream_id: 42,
+                id: 99,
+                container_extension: 'mp4',
+                direct_source: 'https://unused.invalid/channel',
+            },
         };
         await provider.connect(signal);
         const resolved = await provider.resolve(item, signal);
         assert.equal(
             resolved.url,
-            `https://provider.invalid/live/user/password/42.${formats[0] ?? 'm3u8'}`
+            `https://provider.invalid/live/user/password/42.${preferred}`
         );
-        if (formats.length === 2)
+        if (alternatives)
             assert.deepEqual(resolved.liveVariants, [
                 {
                     format: 'm3u8',

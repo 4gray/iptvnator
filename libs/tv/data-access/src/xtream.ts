@@ -33,6 +33,19 @@ import { resolveXtreamEpisode } from './xtream-episode';
 const listOf = (kind: Kind) =>
     kind === 'movie' ? 'vod' : kind === 'episode' ? undefined : kind;
 
+// Account formats express global permission, not per-channel availability.
+// Match Desktop's Auto priority without offering unknown suffixes.
+function supportedLiveFormats(advertised: unknown) {
+    const formats = Array.isArray(advertised)
+        ? advertised
+              .filter((format) => typeof format === 'string')
+              .map((format) => format.trim().toLowerCase())
+        : [];
+    return (['m3u8', 'ts'] as const).filter((format) =>
+        formats.includes(format)
+    );
+}
+
 export class XtreamProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -278,17 +291,12 @@ export class XtreamProvider implements ProviderClient {
     }
     async resolve(item: Media, signal: AbortSignal) {
         if (item.kind === 'live') {
-            const preferred =
-                this.client.formats.includes('m3u8') ||
-                !this.client.formats.length
-                    ? 'm3u8'
-                    : this.client.formats[0];
-            const variants: LivePlaybackVariant[] = (['m3u8', 'ts'] as const)
-                .filter((format) => this.client.formats.includes(format))
-                .map((format) => ({
-                    format,
-                    url: this.client.stream('live', item.providerId, format),
-                }));
+            const supported = supportedLiveFormats(this.client.formats);
+            const preferred = supported[0] ?? 'm3u8';
+            const variants: LivePlaybackVariant[] = supported.map((format) => ({
+                format,
+                url: this.client.stream('live', item.providerId, format),
+            }));
             return {
                 url: this.client.stream('live', item.providerId, preferred),
                 ...(variants.length > 1 ? { liveVariants: variants } : {}),
