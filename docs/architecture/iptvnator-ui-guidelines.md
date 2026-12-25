@@ -772,7 +772,7 @@ minimum dimensions and flexible columns over fixed row widths.
   applicable, or enabled actions.
 - Radio consumers without EPG render the row as compact instead of showing a
   false no-program placeholder. Compact rows keep the logo at `270px`, then
-  hide the logo and actions at `220px`.
+  hide the logo at `220px`, and the actions too in a row without a menu.
 - `isRadio` alone must not change row height inside a fixed-size mixed virtual
   list; the consumer's `showEpg` state and virtual-scroll item size own density.
 - Loading skeletons mirror the same responsive hierarchy and row geometry.

@@ -256,7 +256,9 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
 
         // The channel row's menu opens the same dialog.
         await channelRow.click({ button: 'right' });
-        await app.mainWindow.getByTestId('channel-program-details').click();
+        await app.mainWindow
+            .locator('[data-testid="channel-program-details"]')
+            .click();
         await closeProgrammeDialog(
             app.mainWindow,
             await expectProgrammeDialog(app.mainWindow)

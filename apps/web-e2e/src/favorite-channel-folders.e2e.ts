@@ -507,8 +507,9 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
         0
     );
     expect(playerBox.y).toBeCloseTo(headerBox.y + headerBox.height, 0);
-    expect(heartBox.x).toBeCloseTo(menuBox.x, 0);
-    expect(heartBox.y + heartBox.height).toBeLessThanOrEqual(menuBox.y);
+    // Side by side on the name line.
+    expect(heartBox.x + heartBox.width).toBeLessThanOrEqual(menuBox.x);
+    expect(heartBox.y).toBeCloseTo(menuBox.y, 0);
     const sidebarToggle = page.locator('.collection-sidebar-toggle');
     const hideFolders = panel(page).getByRole('button', {
         name: 'Hide channel folders',

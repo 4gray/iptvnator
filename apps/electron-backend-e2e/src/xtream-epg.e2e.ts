@@ -618,7 +618,12 @@ test('@radio @stalker @electron keeps radio rows compact at narrow widths', asyn
 
         await expect(radioRow.locator('.channel-name')).toBeVisible();
         await expect(radioRow.locator('.channel-logo-shell')).toBeHidden();
-        await expect(radioRow.locator('.favorite-button')).toBeHidden();
+        // The actions wait for the pointer, so the name keeps the row.
+        await app.mainWindow.mouse.move(0, 0);
+        await expect(radioRow.locator('.action-buttons')).toHaveCSS(
+            'opacity',
+            '0'
+        );
         await expectCompactRadioRowHeightAndStride(radioRow, secondTitle);
     } finally {
         await closeElectronApp(app);
