@@ -12,7 +12,7 @@ import { Favorites } from './favorites';
 import { History } from './history';
 import { playerNeedsAttention, usePlayerControls } from './player-controls';
 import { useEffect, useRef } from 'preact/hooks';
-import { useTv, type TvModel } from './use-tv';
+import { useTv } from './use-tv';
 import { MainRail } from './main-rail';
 import { Sources } from './forms';
 import { Settings } from './settings';
@@ -135,7 +135,7 @@ export function TvApp({
             />
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
-                class={pageClass(r.view, cinematic)}
+                {...sourcePageProps(r.view, cinematic, tv)}
             >
                 {cinematic ? <Backdrop item={featured} /> : null}
                 <PageHeader tv={tv} cancelOpening={homeActions.leave} />
@@ -162,7 +162,6 @@ export function TvApp({
                 {tv.reconnectStatus ? (
                     <p role="status">{tv.reconnectStatus}</p>
                 ) : null}
-                {r.view !== 'detail' && <SourceLoading tv={tv} />}
                 {r.view === 'home' ? (
                     <Home
                         tv={display}
@@ -219,7 +218,7 @@ export function TvApp({
                             selectSeason={detailSeason.select}
                         />
                         <TitleMetadataNotice metadata={metadata} />
-                        <SourceLoading tv={tv} detail />
+                        <TitleLoading busy={tv.busy} />
                     </>
                 ) : (
                     <CatalogScreen tv={tv} />
@@ -249,13 +248,22 @@ export function TvApp({
     );
 }
 
-function pageClass(view: string, cinematic: boolean) {
-    if (cinematic) return `cinematic-page ${view}-page`;
-    if (view === 'settings' || view === 'live')
-        return `${view}-page`;
+function sourcePageProps(
+    view: string,
+    cinematic: boolean,
+    tv: { busy: boolean; catalogRetaining: boolean }
+) {
+    const loading = view !== 'detail' && tv.busy && !tv.catalogRetaining;
+    return { class: pageClass(view, cinematic, loading), 'aria-busy': loading };
+}
+
+function pageClass(view: string, cinematic: boolean, loading: boolean) {
+    const suffix = loading ? ' loading' : '';
+    if (cinematic) return `cinematic-page ${view}-page${suffix}`;
+    if (view === 'settings' || view === 'live') return `${view}-page${suffix}`;
     return ['movies', 'series', 'search'].includes(view)
-        ? 'catalogue-page'
-        : '';
+        ? 'catalogue-page' + suffix
+        : suffix;
 }
 
 function profileNav(session: ProfileSession) {
@@ -284,18 +292,10 @@ function TitleMetadataNotice({
         </div>
     ) : null;
 }
-function SourceLoading({
-    tv,
-    detail = false,
-}: {
-    tv: Pick<TvModel, 'busy' | 'catalogRetaining'>;
-    detail?: boolean;
-}) {
-    return tv.busy && (detail || !tv.catalogRetaining) ? (
+function TitleLoading({ busy }: { busy: boolean }) {
+    return busy ? (
         <div class="loading" role="status">
-            {detail
-                ? 'Loading title information.'
-                : 'Connecting to your source...'}
+            Loading title information.
         </div>
     ) : null;
 }

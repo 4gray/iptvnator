@@ -1002,10 +1002,10 @@
     },
     "libs/tv/feature/src/app.tsx": {
         "complexity": {
-            "Function 'TvApp'": [22]
+            "Function 'TvApp'": [21]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [216]
+            "Function 'TvApp'": [215]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
