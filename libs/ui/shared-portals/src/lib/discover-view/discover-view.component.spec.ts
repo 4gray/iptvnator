@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import { DiscoverViewComponent } from './discover-view.component';
@@ -57,15 +57,18 @@ describe('DiscoverViewComponent', () => {
         return fixture;
     }
 
-    it('explains that TMDB is off and links to its settings', () => {
+    it('explains that TMDB is off and opens its settings', () => {
         const fixture = render({ tmdbEnabled: false, isLoading: true });
         const root = fixture.nativeElement as HTMLElement;
+        const navigate = vi
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
         const notice = root.querySelector('[data-test-id="discover-disabled"]');
 
         expect(notice?.textContent).toContain('XTREAM.DISCOVER_DISABLED');
-        expect(notice?.querySelector('a')?.getAttribute('href')).toBe(
-            '/workspace/settings/tmdb'
-        );
+        (notice?.querySelector('button') as HTMLButtonElement).click();
+
+        expect(navigate).toHaveBeenCalledWith(['/workspace/settings', 'tmdb']);
         expect(root.querySelector('mat-spinner')).toBeNull();
         expect(root.querySelector('app-title-results')).toBeNull();
     });
@@ -78,6 +81,7 @@ describe('DiscoverViewComponent', () => {
 
         const notice = root.querySelector('[data-test-id="discover-error"]');
         expect(notice?.textContent).toContain('XTREAM.DISCOVER_ERROR');
+        expect(notice?.querySelector('[role="alert"]')).not.toBeNull();
         (notice?.querySelector('button') as HTMLButtonElement).click();
 
         expect(retried).toHaveBeenCalledTimes(1);

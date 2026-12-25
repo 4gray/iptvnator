@@ -2,13 +2,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
     output,
 } from '@angular/core';
-import { MatButton } from '@angular/material/button';
-import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access/workspace-back';
 import {
@@ -16,6 +15,7 @@ import {
     TitleResultsComponent,
     TitleResultsScope,
 } from '../title-results/title-results.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
 import { DiscoverRouteParams } from './discover-params';
 
 /**
@@ -26,10 +26,8 @@ import { DiscoverRouteParams } from './discover-params';
 @Component({
     selector: 'app-discover-view',
     imports: [
-        MatButton,
-        MatIcon,
         MatProgressSpinnerModule,
-        RouterLink,
+        StateViewComponent,
         TranslatePipe,
         TitleResultsComponent,
     ],
@@ -74,6 +72,12 @@ export class DiscoverViewComponent<T extends TitleResultItem> {
             facets.countryLabel ?? facets.countryCode,
         ].filter((label): label is string => label !== null);
     });
+
+    private readonly router = inject(Router);
+
+    openTmdbSettings(): void {
+        void this.router.navigate(['/workspace/settings', 'tmdb']);
+    }
 
     constructor() {
         registerWorkspaceBack({ run: () => this.backClicked.emit() });

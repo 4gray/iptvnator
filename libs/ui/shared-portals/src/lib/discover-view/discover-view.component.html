@@ -12,34 +12,25 @@
     </header>
 
     @if (!tmdbEnabled()) {
-        <div class="discover-view__notice" data-test-id="discover-disabled">
-            <mat-icon aria-hidden="true">movie</mat-icon>
-            <p role="status">{{ 'XTREAM.DISCOVER_DISABLED' | translate }}</p>
-            <a
-                mat-flat-button
-                class="discover-view__action"
-                routerLink="/workspace/settings/tmdb"
-            >
-                {{ 'WORKSPACE.SHELL.OPEN_SETTINGS' | translate }}
-            </a>
-        </div>
+        <app-state-view
+            icon="movie"
+            data-test-id="discover-disabled"
+            [heading]="'XTREAM.DISCOVER_DISABLED' | translate"
+            [actionLabel]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
+            (action)="openTmdbSettings()"
+        />
     } @else if (isLoading()) {
         <div class="discover-view__loading">
             <mat-spinner diameter="40" />
         </div>
     } @else if (loadFailed()) {
-        <div class="discover-view__notice" data-test-id="discover-error">
-            <mat-icon aria-hidden="true">cloud_off</mat-icon>
-            <p role="status">{{ 'XTREAM.DISCOVER_ERROR' | translate }}</p>
-            <button
-                type="button"
-                mat-flat-button
-                class="discover-view__action"
-                (click)="retryRequested.emit()"
-            >
-                {{ 'RETRY' | translate }}
-            </button>
-        </div>
+        <app-state-view
+            variant="error"
+            data-test-id="discover-error"
+            [retryable]="true"
+            [heading]="'XTREAM.DISCOVER_ERROR' | translate"
+            (retry)="retryRequested.emit()"
+        />
     } @else {
         <app-title-results
             headingKey="XTREAM.DISCOVER_RESULTS"
