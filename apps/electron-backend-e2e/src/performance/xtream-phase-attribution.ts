@@ -15,6 +15,7 @@ import {
     expectedXtreamPhases,
     matchesXtreamPhaseItemCounts,
     XTREAM_ATTRIBUTION_PHASE,
+    XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC,
     XTREAM_NORMALIZATION_PHASES,
     XTREAM_SQLITE_READ_PHASES,
     XTREAM_SQLITE_WRITE_PHASES,
@@ -119,7 +120,19 @@ export function attributeXtreamPhases(
         input = snapshotXtreamPhaseInput(input);
         assertEnvelope(input);
         const spans = pairXtreamPhaseEvents(input);
-        const expected = expectedXtreamPhases(input.scenarioId);
+        const detailsRequests = select(spans, PHASE.NETWORK_TOTAL).filter(
+            ({ semanticType }) => semanticType === SEMANTIC.VOD_DETAILS
+        ).length;
+        if (
+            detailsRequests >
+            (input.scenarioId === 'xtream-background-ui' ? 1 : 0)
+        ) {
+            invalid();
+        }
+        const expected = expectedXtreamPhases(
+            input.scenarioId,
+            detailsRequests
+        );
         assertInventory(spans, expected, input.scenarioId);
         assertMainPhases(spans);
         assertXtreamPhaseTopology(input.scenarioId, spans);
@@ -155,7 +168,7 @@ export function attributeXtreamPhases(
             normalizationMs: sum(filter(spans, XTREAM_NORMALIZATION_PHASES)),
             serializationMs: sum(select(spans, PHASE.SERIALIZE_PLAYLIST)),
             deserializationMs: sum(select(spans, PHASE.DESERIALIZE_PLAYLIST)),
-            structuredCloneProxyMs: assertIpcInventory(input),
+            structuredCloneProxyMs: assertIpcInventory(input, detailsRequests),
             sqliteReadMs: sum(filter(spans, XTREAM_SQLITE_READ_PHASES)),
             sqliteWriteMs: sum(filter(spans, XTREAM_SQLITE_WRITE_PHASES)),
             storeUpdateMs: sum(store),
@@ -260,8 +273,11 @@ function assertMainPhases(spans: readonly PhaseSpan[]): void {
     }
 }
 
-function assertIpcInventory(input: XtreamPhaseAttributionInput): number {
-    const expected = expectedXtreamIpc(input.scenarioId);
+function assertIpcInventory(
+    input: XtreamPhaseAttributionInput,
+    detailsRequests: number
+): number {
+    const expected = expectedXtreamIpc(input.scenarioId, detailsRequests);
     const groups = new Map<string, XtreamIpcAttributionSpan[]>();
     let total = 0;
     for (const span of input.ipcSpans) {

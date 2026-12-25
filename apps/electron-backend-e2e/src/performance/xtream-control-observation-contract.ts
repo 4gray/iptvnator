@@ -32,7 +32,7 @@ export function assertXtreamScenarioObservations(
     scenarioId: XtreamScenarioId,
     state: XtreamControlState
 ): void {
-    const expected = expectedActions(scenarioId);
+    const expected = expectedActions(scenarioId, state);
     if (
         state.occurrences.length !== expected.length ||
         state.ledger.length !==
@@ -78,14 +78,19 @@ export function assertXtreamScenarioObservations(
 }
 
 function expectedActions(
-    scenarioId: XtreamScenarioId
+    scenarioId: XtreamScenarioId,
+    state: XtreamControlState
 ): readonly ExpectedAction[] {
     if (scenarioId === XTREAM_SCENARIO_ID.DELETE_LARGE) return [];
     const actions =
         scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT
             ? FULL_ACTIONS.slice(0, 5)
-            : scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
-              ? // The dashboard hero asks for one film's details.
+            : scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI &&
+                state.occurrences.some(
+                    ({ action }) => action === 'get_vod_info'
+                )
+              ? // The dashboard hero asks for one film's details, unless the
+                // journey leaves the dashboard first.
                 [...FULL_ACTIONS, 'get_vod_info']
               : FULL_ACTIONS;
     return actions.map((action) => ({

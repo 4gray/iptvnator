@@ -120,8 +120,13 @@ export function matchesXtreamPhaseItemCounts(
     );
 }
 
+/**
+ * `detailsRequests` counts the film details the dashboard hero asked for in
+ * background-ui: none when the journey left the dashboard first, else one.
+ */
 export function expectedXtreamPhases(
-    scenarioId: XtreamScenarioId
+    scenarioId: XtreamScenarioId,
+    detailsRequests = 0
 ): ReadonlyMap<string, XtreamInventoryExpectation> {
     const result = new Map<string, XtreamInventoryExpectation>();
     const add: AddExpectation = (phase, occurrences, itemCounts) =>
@@ -134,8 +139,8 @@ export function expectedXtreamPhases(
             ? 0
             : scenarioId === 'xtream-cancel-import'
               ? 6
-              : scenarioId === 'xtream-refresh-large'
-                ? 7
+              : isInPlaceRefresh(scenarioId)
+                ? 7 + detailsRequests
                 : 8;
     for (const phase of [
         PHASE.NETWORK_TOTAL,
@@ -190,7 +195,8 @@ export function expectedXtreamPhases(
 }
 
 export function expectedXtreamIpc(
-    scenarioId: XtreamScenarioId
+    scenarioId: XtreamScenarioId,
+    detailsRequests = 0
 ): ReadonlyMap<string, XtreamIpcOutcomeCounts> {
     const counts =
         scenarioId === 'xtream-delete-large'
@@ -216,8 +222,7 @@ export function expectedXtreamIpc(
                       dbSaveCategories: 3,
                       dbSaveContent: 3,
                       dbUpsertAppPlaylist: 1,
-                      xtreamRequest:
-                          scenarioId === 'xtream-refresh-large' ? 7 : 8,
+                      xtreamRequest: 7 + detailsRequests,
                   }
                 : {
                       dbGetCategories: 6,

@@ -12,6 +12,7 @@ import {
     scenarioCapture,
 } from './xtream-phase-attribution.fixtures';
 import { XTREAM_SCENARIO_ID } from './xtream-benchmark-contract';
+import { XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC } from './xtream-phase-inventory';
 
 describe('Xtream phase attribution', () => {
     it('requires the exact scenario-specific worker, store, and IPC inventory', () => {
@@ -243,6 +244,43 @@ describe('Xtream phase attribution', () => {
             deletion.uiPaintEpochMs - lastStoreEnd(deletion.events)
         );
         assert.ok(result.totalMs > result.angularRenderingMs);
+    });
+
+    it('accepts a background refresh whose dashboard was left before it asked for film details', () => {
+        const background = scenarioCapture(XTREAM_SCENARIO_ID.BACKGROUND_UI);
+        const request = background.ipcSpans.find(
+            ({ method }) => method === 'xtreamRequest'
+        );
+        assert.ok(request);
+        const withoutDetails = {
+            ...background,
+            events: background.events.filter(
+                ({ semanticType }) => semanticType !== SEMANTIC.VOD_DETAILS
+            ),
+            ipcSpans: background.ipcSpans.filter(
+                ({ correlationId }) => correlationId !== request.correlationId
+            ),
+        };
+        assert.doesNotThrow(() => attributeXtreamPhases(withoutDetails));
+
+        for (const input of [
+            // The request count must agree between IPC and the main process.
+            { ...background, ipcSpans: withoutDetails.ipcSpans },
+            { ...withoutDetails, ipcSpans: background.ipcSpans },
+            // No other request may go missing, and only this scenario may ask.
+            {
+                ...withoutDetails,
+                events: withoutDetails.events.filter(
+                    ({ semanticType }) => semanticType !== SEMANTIC.ACCOUNT
+                ),
+            },
+            { ...background, scenarioId: XTREAM_SCENARIO_ID.REFRESH_LARGE },
+        ]) {
+            assert.throws(
+                () => attributeXtreamPhases(input),
+                /invalid Xtream phase capture/
+            );
+        }
     });
 
     it('fails closed on unexpected Sources search instrumentation', () => {

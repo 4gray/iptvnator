@@ -610,7 +610,8 @@ order. They follow the app, not the other way round:
   the last section is saved, which ends the interaction window. The app does
   not open a source the user has left, so the journey opens it itself once its
   row offers another refresh; that opening ends the iteration total. The
-  dashboard adds three list reads and one `get_vod_info` for its hero.
+  dashboard adds three list reads and at most one `get_vod_info` for its hero,
+  which is absent when the journey leaves before the hero asks.
 
 A renderer chunk without a source map is accepted only when it contains
 nothing but imports and one re-export; its bytes are still part of the build
