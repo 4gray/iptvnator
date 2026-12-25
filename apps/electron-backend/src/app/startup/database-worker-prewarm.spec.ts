@@ -22,6 +22,23 @@ describe('prewarmDatabaseWorker', () => {
         expect(client.prewarm).not.toHaveBeenCalled();
     });
 
+    it('reads the kill switch from the process environment by default', () => {
+        const client = { prewarm: jest.fn() };
+        const saved = process.env[DB_WORKER_PREWARM_DISABLE_ENV];
+        process.env[DB_WORKER_PREWARM_DISABLE_ENV] = '1';
+
+        try {
+            expect(prewarmDatabaseWorker(client)).toBe(false);
+        } finally {
+            if (saved === undefined) {
+                delete process.env[DB_WORKER_PREWARM_DISABLE_ENV];
+            } else {
+                process.env[DB_WORKER_PREWARM_DISABLE_ENV] = saved;
+            }
+        }
+        expect(client.prewarm).not.toHaveBeenCalled();
+    });
+
     it('ignores any other value of the kill switch', () => {
         const client = { prewarm: jest.fn() };
 
