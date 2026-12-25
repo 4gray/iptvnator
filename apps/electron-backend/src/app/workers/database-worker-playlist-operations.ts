@@ -29,6 +29,7 @@ import {
     upsertAppPlaylists,
 } from '../database/operations/playlist.operations';
 import { setPlaylistServerTimezone } from '../database/operations/playlist-server-timezone.operations';
+import { getAppPlaylistSplit } from '../database/operations/playlist-split-read.operations';
 import { checkXtreamCatalogConnection } from '../database/operations/xtream-catalog-state';
 import type {
     XtreamCatalogStateCondition,
@@ -103,7 +104,10 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
         queryStandaloneSources(Database, message.payload),
     DB_GET_APP_PLAYLIST_METAS: ({ db }) => getAppPlaylistMetas(db),
     DB_GET_APP_PLAYLIST: ({ db, message, performanceCapture }) => {
-        const payload = message.payload as { playlistId: string };
+        const payload = message.payload as {
+            playlistId: string;
+            split?: boolean;
+        };
         const capturePhase: AppPlaylistGetPhaseCapture | undefined =
             performanceCapture
                 ? {
@@ -123,7 +127,9 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
                           ),
                   }
                 : undefined;
-        return getAppPlaylist(db, payload.playlistId, capturePhase);
+        return payload.split === true
+            ? getAppPlaylistSplit(db, payload.playlistId, capturePhase)
+            : getAppPlaylist(db, payload.playlistId, capturePhase);
     },
     DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS: ({ db, message }) => {
         const payload = message.payload as { playlistId: string };

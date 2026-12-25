@@ -185,6 +185,17 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        // The two-part read is the same operation with a flag.
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, { split: true }],
+        payload: { playlistId, split: true },
+    },
+    {
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, { split: false }],
+        payload: { playlistId },
+    },
+    {
         operation: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
         args: [playlistId],
         payload: { playlistId },

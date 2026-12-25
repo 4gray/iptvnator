@@ -1,4 +1,4 @@
-import { eq, getTableColumns, sql } from 'drizzle-orm';
+import { eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
 import {
     playlistConflictUpdate,
     playlistDocumentMeta,
@@ -34,8 +34,11 @@ export const storedPlaylistPayload = sql<
  * row's `playlist_document_meta`, which `parseAppPlaylist` takes as its
  * second argument. Those fields describe the document in
  * `playlist_payloads`: a document in the column is newer and stands alone.
+ * `extra` adds expressions over the same joins to every row.
  */
-export function selectPlaylistRows(db: AppDatabase | PlaylistTransaction) {
+export function selectPlaylistRows<
+    TExtra extends Record<string, SQL<unknown>> = Record<never, never>,
+>(db: AppDatabase | PlaylistTransaction, extra: TExtra = {} as TExtra) {
     return db
         .select({
             ...getTableColumns(playlists),
@@ -43,6 +46,7 @@ export function selectPlaylistRows(db: AppDatabase | PlaylistTransaction) {
             documentMeta: sql<
                 string | null
             >`CASE WHEN ${playlists.payload} IS NULL THEN ${playlistDocumentMeta.meta} END`,
+            ...extra,
         })
         .from(playlists)
         .leftJoin(

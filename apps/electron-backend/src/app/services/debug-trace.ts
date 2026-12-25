@@ -1,3 +1,4 @@
+import type { AppPlaylistSplitRead } from '@iptvnator/shared/interfaces';
 import {
     redactSensitiveData,
     summarizeSqlStatementForTrace,
@@ -13,6 +14,15 @@ const MAX_TRACE_ARRAY_ITEMS = 5;
 const MAX_TRACE_OBJECT_KEYS = 8;
 const MAX_TRACE_STRING_LENGTH = 180;
 const MAX_TRACE_DEPTH = 2;
+/**
+ * Keys whose string is a stored document handed over as text. The depth
+ * limit keeps the channels of a playlist object out of a trace; the head of
+ * the same playlist as text could hold a stream address, so a trace gets
+ * the length only.
+ */
+const DOCUMENT_TEXT_KEYS: ReadonlySet<string> = new Set<
+    keyof AppPlaylistSplitRead
+>(['document']);
 
 export const DEBUG_TRACE_EVENT_CHANNEL = 'IPTVNATOR_DEBUG_TRACE_EVENT';
 
@@ -41,7 +51,10 @@ function summarizeObject(
     }
 
     entries.slice(0, MAX_TRACE_OBJECT_KEYS).forEach(([key, entryValue]) => {
-        summary[key] = summarizeForTrace(entryValue, depth + 1);
+        summary[key] =
+            typeof entryValue === 'string' && DOCUMENT_TEXT_KEYS.has(key)
+                ? { type: 'string', length: entryValue.length }
+                : summarizeForTrace(entryValue, depth + 1);
     });
 
     if (entries.length > MAX_TRACE_OBJECT_KEYS) {

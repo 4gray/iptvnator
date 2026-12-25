@@ -2339,6 +2339,9 @@ documents kept in the playlists row; each iteration records it as
 The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
 complete playlist envelopes crossing the renderer/main boundary in either
 direction. `renderer.fullPlaylistItemsTransferred` counts their items.
+A playlist read in two parts
+([M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron))
+is one envelope with the channel count it carries.
 The test-only preload observes public `ipcMain.handle` registrations; it
 never serializes catalogs to measure size. It also observes the existing
 redacted renderer API success trace. No application handlers are replaced

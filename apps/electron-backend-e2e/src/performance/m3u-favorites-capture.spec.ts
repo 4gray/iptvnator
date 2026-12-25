@@ -16,6 +16,23 @@ test('counts complete playlist envelopes, not channel objects', () => {
         [{ id: 'synthetic', items: 1 }]
     );
     assert.deepEqual(fullPlaylists({ favorites: ['1'] }), []);
+    // A playlist handed over as text is a complete envelope too.
+    assert.deepEqual(
+        fullPlaylists({
+            playlist: { _id: 'synthetic', playlist: { items: [] } },
+            document: '{"playlist":{"items":[{},{}]}}',
+            channels: 2,
+        }),
+        [{ id: 'synthetic', items: 2 }]
+    );
+    assert.deepEqual(
+        fullPlaylists({
+            playlist: { _id: 'portal' },
+            document: null,
+            channels: null,
+        }),
+        []
+    );
     assert.throws(() => validateCapture(null, 'synthetic'));
 });
 test('does not accept optimistic completion, missing acknowledgement or wrong source', () => {

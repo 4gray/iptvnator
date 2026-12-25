@@ -2,7 +2,12 @@ import type {
     TmdbTransferRequest,
     TmdbTransferSession,
 } from '@iptvnator/shared/interfaces';
-import { safeStringifyForTrace, trace, traceSqlStatement } from './debug-trace';
+import {
+    safeStringifyForTrace,
+    summarizeForTrace,
+    trace,
+    traceSqlStatement,
+} from './debug-trace';
 
 describe('debug trace redaction', () => {
     afterEach(() => {
@@ -69,6 +74,31 @@ describe('debug trace redaction', () => {
         expect(output).not.toContain(secret);
         expect(output).toContain('[Redacted]');
         expect(output).toContain('get_profile');
+    });
+
+    it('reports a playlist handed over as text by its length only', () => {
+        const streamUrl = 'https://streams.example.test/account/path/1.ts';
+        const document = JSON.stringify({
+            playlist: { items: [{ name: 'Aurora', url: streamUrl }] },
+        });
+
+        // As the answer of a call and as the single entry of its arguments.
+        for (const traced of [
+            { playlist: { _id: 'list' }, document, channels: 1 },
+            [{ playlist: { _id: 'list' }, document, channels: 1 }],
+        ]) {
+            const output = JSON.stringify(summarizeForTrace(traced));
+
+            expect(output).not.toContain('streams.example.test');
+            expect(output).not.toContain('Aurora');
+            expect(output).toContain(
+                `"document":{"type":"string","length":${document.length}}`
+            );
+            expect(output).toContain('"channels":1');
+        }
+        expect(summarizeForTrace({ document: null })).toEqual({
+            document: null,
+        });
     });
 
     it('records only the statement type for expanded worker SQL', () => {
