@@ -1230,6 +1230,21 @@ renderer can actually paint the loading state instead of freezing.
 3. `apps/electron-backend/src/app/workers/playlist-refresh.worker.ts` →
    `dist/apps/electron-backend/workers/playlist-refresh.worker.js`
 
+It also writes `workers/sports-team-dictionary.js`, the Sports team
+dictionary (`sports/team-dictionary.data.ts`, 3.7 MB of source). An esbuild
+plugin (`build-worker.sports-dictionary.js`) keeps that module out of the
+worker bundles and points its `require` at the sibling file, which
+`sports/match.ts` loads on the first sports guide request. Inside
+`database.worker.js` (6.5 MB with it, 0.5 MB without) every start of the
+writable worker and of the two EPG read workers read it and kept it in
+memory: the main process held 24 MB more on a small profile and 41 MB more
+on the large-library profile (Linux, resident set seven seconds after
+launch). It changes no launch time once the worker is prewarmed.
+`extraResources` packages the whole `workers` directory, so the file ships
+next to the worker without a packaging rule, and
+`sports-team-dictionary-bundle.spec.ts` builds the worker with the same
+plugin and starts it without the file.
+
 The worker build also aliases:
 
 1. `@iptvnator/shared/database/schema`
@@ -1260,6 +1275,7 @@ The verifier's `workerFiles` list currently checks:
 
 1. `epg-parser.worker.js`
 2. `database.worker.js`
+3. `sports-team-dictionary.js`, which the database worker requires at run time
 
 The playlist refresh bundle is produced by the worker build, but is not yet a
 third explicit `workerFiles` check. The verifier also checks:
