@@ -51,3 +51,4 @@ export * from './lib/pending-playback-start';
 export * from './lib/detail/season-title';
 export * from './lib/detail/playback-progress';
 export * from './lib/detail/country-short-name';
+export * from './lib/detail/stream-quality.util';

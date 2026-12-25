@@ -316,6 +316,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             // remaining time describe that copy, not the route's row.
             position: this.msUi.primaryPosition,
             hasPlaybackPosition: this.hasPlaybackPosition,
+            pinnedCopy: this.msUi.pinnedCopy,
             isOfflinePrimary: this.isOfflinePrimary,
             externalLabel: this.externalPrimaryLabel,
             externalIcon: this.externalPrimaryIcon,

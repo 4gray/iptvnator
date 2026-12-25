@@ -11,7 +11,7 @@ import type {
     ResolvedPortalPlayback,
     VodSourceCandidate,
 } from '@iptvnator/shared/interfaces';
-import { createLogger } from '@iptvnator/portal/shared/util';
+import { createLogger, readStreamInfo } from '@iptvnator/portal/shared/util';
 import {
     applyApiMetadata,
     type ProviderVodMetadata,
@@ -249,15 +249,6 @@ export class VodSourceResolverService {
 }
 
 /**
- * Xtream panels disagree about `info.video` / `info.audio`.
- *
- * The declared shape is a string array (`['H.264']`), and that is what the
- * mock server and many panels return; others return the ffprobe object with
- * `codec_name`/`width`/`height`. Reading only the object shape silently lost
- * the codec on every array-shaped response — so the source rows showed no
- * provider-stated codec and the "dub may differ" warning could never fire.
- */
-/**
  * The provider's own stated facts about one movie, in the shape
  * `applyApiMetadata` consumes.
  *
@@ -289,26 +280,4 @@ export function providerVodMetadataOf(
         width: video?.width ?? null,
         height: video?.height ?? null,
     };
-}
-
-export function readStreamInfo(value: unknown):
-    | {
-          codec_name?: string;
-          width?: number;
-          height?: number;
-          language?: string;
-          tags?: { language?: string };
-      }
-    | undefined {
-    if (Array.isArray(value)) {
-        const codec = value.find(
-            (entry): entry is string =>
-                typeof entry === 'string' && entry.trim() !== ''
-        );
-        return codec ? { codec_name: codec.trim() } : undefined;
-    }
-
-    return typeof value === 'object' && value !== null
-        ? (value as { codec_name?: string; width?: number; height?: number })
-        : undefined;
 }
