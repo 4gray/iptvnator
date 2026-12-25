@@ -100,4 +100,32 @@ describe('CatalogGenreBarComponent', () => {
         );
         expect(document.activeElement).toBe(chips()[1]);
     });
+
+    it('scrolls a bar wider than its window with the mouse wheel', () => {
+        render([{ key: 'drama', count: 2 }]);
+        const bar = fixture.nativeElement.querySelector(
+            '.genre-bar'
+        ) as HTMLElement;
+        const wheel = (init: WheelEventInit) => {
+            const event = new WheelEvent('wheel', {
+                cancelable: true,
+                ...init,
+            });
+            bar.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+
+        expect(wheel({ deltaY: 40 })).toBe(true);
+        expect(bar.scrollLeft).toBe(40);
+        // Sideways movement stays with the browser.
+        expect(wheel({ deltaX: 40, deltaY: 5 })).toBe(false);
+        expect(bar.scrollLeft).toBe(40);
+
+        // At the end of the bar the page scrolls on.
+        Object.defineProperty(bar, 'scrollLeft', {
+            get: () => 40,
+            set: () => undefined,
+        });
+        expect(wheel({ deltaY: 40 })).toBe(false);
+    });
 });

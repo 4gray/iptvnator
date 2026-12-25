@@ -30,31 +30,6 @@ return refreshes the position map so manual marks, progress resets and browser
 playback affect the next catalog view. Scroll snapshots include the status;
 see [Portal Detail Navigation](portal-detail-navigation.md).
 
-## Movie and series genre bar
-
-Movies and Series catalogs show a genre bar (#2560) above the grid when the
-current list names at least two genres. Genres come from the provider's free
-text `genre` field of `get_series` and, where a panel sends it, of
-`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
-verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
-series rows only); the PWA keeps the API field on its session rows. Rows saved
-before the column existed stay NULL until the source is refreshed.
-
-`catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
-fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
-names by prefix, "&", "/" and "and" splitting combined names. Unknown names are
-ignored by the bar; development builds log, once per source and type, how many
-rows carry genre text and the most frequent unmapped names.
-
-The selection store counts genres over the category, search and rating result
-before the genre filter, so counts never shrink to the chosen genre. The filter
-narrows that result before the render window and the watch-status filter. The
-choice survives category changes and detail round trips (opening an item from
-All items routes through its category); a list that does not name the genre
-shows every item and the bar shows All. A content-type change clears it;
-scroll snapshots include it. Stalker
-catalogs are server-paginated and show no bar.
-
 This document captures the Xtream Codes compatibility rules shared by the
 Electron and PWA paths.
 
@@ -240,6 +215,35 @@ Catalog category titles accept the desktop `name`/`title` fields and the raw
 PWA `category_name` field in `XtreamCatalogFacadeService`. The all-items title
 remains a view-owned localized fallback when no category is selected; the
 shared catalog header does not normalize provider payloads itself.
+
+## Movie and series genre bar
+
+Movies and Series catalogs show a genre bar (#2560) above the grid when the
+current list names at least two genres. Genres come from the provider's free
+text `genre` field of `get_series` and, where a panel sends it, of
+`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
+verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
+series rows only); the PWA keeps the API field on its session rows. Rows saved
+before the column existed stay NULL until the source is refreshed once: the
+merge (`xtream-content-merge.ts`) sets the genres of otherwise unchanged rows in
+bulk, and fingerprint `v2` keeps that first refresh from being skipped as
+unchanged.
+
+`catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
+fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
+names by prefix, "&", "/" and "and" splitting combined names. Unknown names are
+ignored by the bar; development builds log, once per source and type, how many
+rows carry genre text and the most frequent unmapped names.
+
+The selection store counts genres over the category, search and rating result
+before the genre filter, so counts never shrink to the chosen genre. The filter
+narrows that result before the render window and the watch-status filter. The
+choice survives category changes and detail round trips (opening an item from
+All items routes through its category); a list that does not name the genre
+shows every item and the bar shows All. A content-type change clears it;
+scroll snapshots include it, and a chosen genre keeps the first page read ahead
+of the list (`withCatalogHead`) off the screen. Stalker catalogs are read in
+pages and show no bar.
 
 ## Cached Catalog Status And Scroll Ownership
 
@@ -1627,6 +1631,33 @@ deduplicated list, `hasMoreContent` derives from accumulated length vs
 and the facade maps page 0 to the skeleton and later pages to the tail
 spinner. These catalog/search surfaces use incremental loading instead of
 page buttons.
+
+First page before the list (desktop): the store holds each saved movie and
+series list whole, and reading a long list and passing it through two
+processes takes the same time whether the grid shows 50 cards or all of
+them. During an initialization the store therefore first asks the worker
+for the first `CATALOG_INITIAL_WINDOW` rows of each movie and series list
+(`getContentHead`, `DB_GET_CONTENT_HEAD`, see the
+[database worker](sqlite-db-worker.md#content)), publishes them as
+`catalogHead` (`with-content.catalog-head.ts`) and starts the list read after
+one painted frame. `catalogHeadItems` (`with-catalog-head.feature.ts`) gives
+that page to `XtreamCatalogFacadeService` only while the type is loading and
+only where it is the first page the whole list will give: the section root
+without a category, Date added (latest first), no search term, no rating or
+watch-status filter and no saved scroll position for the selection.
+Everywhere else it is `null` and the grid keeps its skeleton. While the page
+is shown the header says that the saved catalog is loading where the count
+will stand, the tail spinner stands for the rest of the list, and the
+shell's import overlay leaves that section uncovered
+(`WorkspaceShellXtreamImportService`). The list replaces the page in the same
+grid window, so the scroll position stays. The worker answers only for a
+list whose import status is `completed`: a first, cancelled or failed import
+never shows a partial list as the first page. Live channels, the offline
+cached view (it hydrates the open section without an account check before
+it) and the PWA do not use the page. Kill switch:
+`localStorage['iptvnator.xtreamCatalogHead'] = 'off'` shows the skeleton
+until the list is read; remove after 0.28. Measurements:
+[J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
 
 A failed initial search is distinct from a successful empty result. The search
 store exposes an error state to the shared search layout; Retry retains the

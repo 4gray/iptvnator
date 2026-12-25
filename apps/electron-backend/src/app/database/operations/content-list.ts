@@ -100,6 +100,64 @@ export function buildContentListQuery(
           );
 }
 
+/** A head is one screen of cards; a larger ask is not a head. */
+const MAX_CONTENT_HEAD_ROWS = 200;
+
+/**
+ * The first rows of a saved movie or series list, for a screen that paints
+ * them before the whole list has crossed two process boundaries. Empty unless
+ * the type's import has completed: a partly written list has no first page
+ * worth showing. Empty for live and for a limit that is not one screen.
+ *
+ * The order is the one the catalog view sorts by when nothing else is chosen
+ * (`sortByMode` with `date-desc` in the renderer): the catalog date, then the
+ * provider's order. Hidden categories are left out, as the view leaves them
+ * out, so the page is full. The whole-list read above keeps its own order;
+ * the renderer sorts that list itself.
+ */
+export async function getContentHead(
+    db: AppDatabase,
+    playlistId: string,
+    type: string,
+    limit: number
+) {
+    const rows = Math.trunc(Number(limit));
+    if (
+        (type !== 'movie' && type !== 'series') ||
+        !(rows >= 1 && rows <= MAX_CONTENT_HEAD_ROWS)
+    ) {
+        return [];
+    }
+    const status = db
+        .select({ value: schema.appState.value })
+        .from(schema.appState)
+        .where(
+            eq(
+                schema.appState.key,
+                `xtream-import-status:${playlistId}:${type}`
+            )
+        )
+        .get();
+    if (status?.value !== 'completed') return [];
+
+    return db
+        .select(contentListFields(type))
+        .from(schema.categories)
+        .crossJoin(schema.content)
+        .where(
+            and(
+                eq(schema.content.categoryId, schema.categories.id),
+                ...contentListConditions(playlistId, type),
+                sql`coalesce(${schema.categories.hidden}, 0) = 0`
+            )
+        )
+        .orderBy(
+            sql`coalesce(${schema.content.catalogAdded}, CAST(${schema.content.added} AS INTEGER) * 1000, 0) DESC`,
+            ...providerOrder()
+        )
+        .limit(rows);
+}
+
 export async function getContent(
     db: AppDatabase,
     playlistId: string,

@@ -315,6 +315,19 @@ export interface IXtreamDataSource {
         type: StreamType
     ): Promise<XtreamContentItem[]>;
 
+    /**
+     * The first `limit` rows of a saved movie or series list, in the order
+     * the catalog view shows when no category, search, filter or other sort
+     * is chosen, so that the view can paint them before `getContent` has
+     * returned the whole list. Empty when the saved list is not complete.
+     * Only a source with a local catalog implements it.
+     */
+    getContentHead?(
+        playlistId: string,
+        type: Exclude<StreamType, 'live'>,
+        limit: number
+    ): Promise<XtreamContentItem[]>;
+
     // =========================================================================
     // Search Operations
     // =========================================================================

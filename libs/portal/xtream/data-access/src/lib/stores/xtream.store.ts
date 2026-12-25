@@ -23,6 +23,7 @@ import { ParentalLockXtreamCatalogs } from '@iptvnator/services';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
+    withCatalogHead,
     withContent,
     withEpg,
     withPlaybackPositions,
@@ -72,6 +73,7 @@ export const XtreamStore = signalStore(
     })),
     withPlaybackPositions(),
     withSelection(),
+    withCatalogHead(),
     withSearch(),
     withEpg(),
     withPlayer(),

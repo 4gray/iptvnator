@@ -11,7 +11,10 @@ import {
     watchStateFromProgressPercent,
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    CATALOG_INITIAL_WINDOW,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access/store';
 import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostics';
 import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
@@ -42,14 +45,36 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly provider = 'xtream' as const;
     readonly contentType = this.xtreamStore.selectedContentType;
     readonly selectedCategory = this.xtreamStore.getSelectedCategory;
-    readonly paginatedContent = this.xtreamStore.getPaginatedContent;
+    /**
+     * The first page of the selected list, read ahead of it and shown until
+     * the list is here; null in every other state (see `withCatalogHead`).
+     */
+    private readonly head = this.xtreamStore.catalogHeadItems;
+    readonly paginatedContent = computed(
+        () => this.head() ?? this.xtreamStore.getPaginatedContent()
+    );
     readonly selectedItem = this.xtreamStore.selectedItem;
-    readonly hasMore = this.xtreamStore.hasMoreContent;
-    /** Appends are synchronous in-memory slices — never pending, never failing. */
-    readonly isAppending = computed(() => false);
+    /** A full first page says nothing about the rows behind it: assume more. */
+    readonly hasMore = computed(() => {
+        const head = this.head();
+        return head
+            ? head.length >= CATALOG_INITIAL_WINDOW
+            : this.xtreamStore.hasMoreContent();
+    });
+    /**
+     * Appends are synchronous in-memory slices, never pending and never
+     * failing. Only the list behind a first page is still on its way.
+     */
+    readonly isAppending = computed(
+        () => this.head() !== null && this.hasMore()
+    );
     readonly appendError = computed(() => false);
-    readonly isPaginatedContentLoading =
-        this.xtreamStore.isPaginatedContentLoading;
+    readonly isPaginatedContentLoading = computed(
+        () =>
+            this.head() === null && this.xtreamStore.isPaginatedContentLoading()
+    );
+    /** The count belongs to the list; a first page does not know it. */
+    readonly isItemCountPending = computed(() => this.head() !== null);
     readonly selectedCategoryTitle = computed(() => {
         if (!this.xtreamStore.selectedCategoryId()) {
             return null;
@@ -63,7 +88,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         );
     });
     readonly categoryItemCount = computed(
-        () => this.xtreamStore.selectItemsFromSelectedCategory().length
+        () =>
+            this.head()?.length ??
+            this.xtreamStore.selectItemsFromSelectedCategory().length
     );
     readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
         const mode = this.xtreamStore.contentSortMode();

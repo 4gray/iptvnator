@@ -84,6 +84,11 @@ export interface PortalCatalogFacade<
      */
     readonly selectedCategoryTitle: Signal<string | null>;
     readonly categoryItemCount: Signal<number>;
+    /**
+     * True while items of a saved list are shown whose total is not known
+     * yet; the view says the saved catalog is loading in place of a count.
+     */
+    readonly isItemCountPending?: Signal<boolean>;
     readonly contentSortMode: Signal<PortalCatalogSortMode | null>;
     readonly playlist: Signal<PortalCatalogPlaylistMeta | null>;
     /**

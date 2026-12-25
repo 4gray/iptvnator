@@ -25,6 +25,7 @@ import {
 import {
     clearXtreamImportCache,
     getContent,
+    getContentHead,
     getContentByXtreamId,
     getGlobalRecentlyAdded,
     globalSearch,
@@ -167,6 +168,19 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         const capturePhase =
             createWorkerPerformancePhaseAdapter(performanceCapture);
         return getContent(db, payload.playlistId, payload.type, capturePhase);
+    },
+    DB_GET_CONTENT_HEAD: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: string;
+            limit: number;
+        };
+        return getContentHead(
+            db,
+            payload.playlistId,
+            payload.type,
+            payload.limit
+        );
     },
     DB_GET_GLOBAL_RECENTLY_ADDED: ({ db, message }) => {
         const payload = message.payload as {

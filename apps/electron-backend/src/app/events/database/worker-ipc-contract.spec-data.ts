@@ -353,6 +353,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId, type: 'movie' },
     },
     {
+        operation: 'DB_GET_CONTENT_HEAD',
+        args: [playlistId, 'movie', 50],
+        payload: { playlistId, type: 'movie', limit: 50 },
+    },
+    {
         operation: 'DB_GET_GLOBAL_RECENTLY_ADDED',
         args: ['vod', 50, 'xtream'],
         payload: { kind: 'vod', limit: 50, playlistType: 'xtream' },

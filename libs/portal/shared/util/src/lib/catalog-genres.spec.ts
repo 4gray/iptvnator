@@ -29,7 +29,7 @@ describe('catalog genres', () => {
         ['Криминальная драма', ['crime', 'drama']],
         ['Melodrama, Fiction', ['science_fiction', 'romance']],
         ['Nature / Science', ['documentary']],
-        ['Foreign cartoons, Children\'s', ['animation', 'family']],
+        ["Foreign cartoons, Children's", ['animation', 'family']],
         ['Detective, Military, Historical', ['mystery', 'history', 'war']],
         ['Star Wars', []],
     ])('maps %s', (text, keys) => {

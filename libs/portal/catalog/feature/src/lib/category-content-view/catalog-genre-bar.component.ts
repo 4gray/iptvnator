@@ -16,7 +16,8 @@ import {
 /**
  * Horizontal genre bar above a movie or series grid (#2560): "All" and each
  * genre of the current list with its item count, always visible so a TV
- * remote shows it without hover. Left/Right move focus along the bar.
+ * remote shows it without hover. Left/Right move focus along the bar, and a
+ * mouse wheel over a bar wider than its window scrolls it sideways.
  */
 @Component({
     selector: 'app-catalog-genre-bar',
@@ -36,6 +37,17 @@ export class CatalogGenreBarComponent {
     protected select(genre: CatalogGenreKey | null): void {
         // Choosing the selected genre again shows every item
         this.selectedChange.emit(genre === this.selected() ? null : genre);
+    }
+
+    protected onWheel(event: WheelEvent): void {
+        const bar = event.currentTarget as HTMLElement;
+        // A trackpad already scrolls sideways; at either end the page scrolls.
+        if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
+            return;
+        }
+        const before = bar.scrollLeft;
+        bar.scrollLeft += event.deltaY;
+        if (bar.scrollLeft !== before) event.preventDefault();
     }
 
     protected onKeydown(event: KeyboardEvent): void {
