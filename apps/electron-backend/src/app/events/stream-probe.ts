@@ -11,10 +11,11 @@
  * VOD multi-source can reuse it, and so that file stays inside its line budget.
  */
 
-import axios, { AxiosRequestConfig } from 'axios';
+import type { AxiosRequestConfig } from 'axios';
 import { ipcMain } from 'electron';
 import { XTREAM_CLIENT_USER_AGENT } from '@iptvnator/shared/interfaces';
 import { UnsafeUrlError } from './url-safety';
+import { loadAxios } from '../util/lazy-axios';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 
 const PROBE_TIMEOUT_MS = 10000;
@@ -101,7 +102,7 @@ async function runStreamProbe(
         };
     } catch (error) {
         // A refusal still answers the question "is anything there".
-        if (axios.isAxiosError(error) && error.response) {
+        if (loadAxios().isAxiosError(error) && error.response) {
             return {
                 status: error.response.status,
                 url: payload.url,

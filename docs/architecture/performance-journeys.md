@@ -472,6 +472,31 @@ process before the first card.
   same calls run in the same order; the wall-clock entries are
   `loadToFirstDbResponseMs` on `launch-large` and the time from the load to
   the first card.
+- The deferred bootstrap evaluates only what the window needs. It runs at
+  the window's `did-start-loading`, and the page load waits for whatever the
+  main thread does in that time: on the cloud VM each millisecond of module
+  evaluation there moved the load event and the first paint by about as
+  much. Three things left it:
+    - axios is evaluated by the first request (`util/lazy-axios.ts`).
+      Main-process code imports only types from `axios` and reaches the
+      client through `loadAxios()`.
+    - electron-updater is evaluated by the first update check.
+      `AppUpdateService` creates and configures the updater then, and the
+      startup check runs once the window has loaded. A build that updates
+      itself therefore still pays for it on launch, after the load instead
+      of during it.
+    - `libs/shared/epg-parser` (`time.ts`) imports `date-fns/parseISO`
+      instead of the package root, which evaluated all of date-fns for one
+      function. The two modules that run before `ready`
+      (`electron-profile-bootstrap.ts`, `store.service.ts`) import the path
+      helpers from `@iptvnator/shared/database/path-utils` instead of the
+      barrel, which evaluated drizzle-orm, better-sqlite3 and date-fns
+      before the window existed.
+
+  The kill switch `IPTVNATOR_DISABLE_LAZY_MAIN_MODULES`
+  (`startup/lazy-main-modules.ts`) evaluates axios and electron-updater with
+  the bootstrap again; the narrower imports have none. No counter sees this
+  either: the wall-clock entry is `spawnToDidFinishLoadMs`.
 
 Prewarm preview (Linux cloud VM, 4 vCPU, Xvfb, 2026-12-25, `master` at
 `789c6f70` against the prewarm build as sibling performance builds, in
@@ -497,6 +522,24 @@ on the same machine shows no shift of the load (15 alternating launches:
 (1,067 against 942 ms); pinned to two cores the load moves 35 ms later and
 the first card 84 ms earlier. The gain is the worker's start time, so it is
 smaller where a thread starts faster than on this VM.
+
+Lazy modules preview (same VM and method, 2026-12-25, `master` at
+`9f0db4f7` plus the prewarm against the lazy build, load average 0.4-2.9):
+
+| P50 per round, ms                 | `master`      | lazy modules |
+| --------------------------------- | ------------- | ------------ |
+| `launch` `spawnToDidFinishLoadMs` | 762 / 770     | 644 / 623    |
+| `launch` `spawnToFirstCardMs`     | 1,086 / 1,116 | 985 / 957    |
+
+The enforced counters did not move (`renderer.ipcCallsToFirstCard` 15,
+`renderer.domMutationsToFirstCard` 520 and
+`main.modulesRegisteredBeforeWindow` 2 in every iteration of both builds). A
+launch without the harness (15 alternating launches) reaches `ready` at 238
+against 324 ms, shows the window at 587 against 702 ms and the first card at
+927 against 1,028 ms; with the kill switch the window is shown at 647 ms.
+The large profile (window 585 against 704 ms, first card 1,024 against
+1,122 ms) and a run pinned to two cores (window 645 against 786 ms) move by
+the same amount.
 
 Validation (#1716, Principle 3): deferring the download list, update status
 and dashboard recent/favorites reads until after the first render took the

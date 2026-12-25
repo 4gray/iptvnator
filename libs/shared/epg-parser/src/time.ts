@@ -1,4 +1,4 @@
-import { parseISO } from 'date-fns';
+import { parseISO } from 'date-fns/parseISO';
 
 export const EPG_NAMED_OFFSETS = {
     Z: 'Z',
