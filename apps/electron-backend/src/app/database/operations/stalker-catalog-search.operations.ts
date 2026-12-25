@@ -198,6 +198,24 @@ const isReadableRequest = (
     typeof query.term === 'string';
 
 /** `null`: this content type has no finished copy, ask the portal. */
+/**
+ * A portal that sends no dates lists "by date added" in an order of its
+ * own, which the copy does not keep: the portal answers that listing.
+ */
+async function lacksDates(
+    db: AppDatabase,
+    source: SQL,
+    query: StalkerCatalogSearchQuery
+): Promise<boolean> {
+    return (
+        query.listing?.sortBy === 'added' &&
+        !(await hasRows(
+            db,
+            sql`${source} AND added IS NOT NULL AND added != ''`
+        ))
+    );
+}
+
 export async function searchStalkerCatalog(
     db: AppDatabase,
     playlistId: string,
@@ -219,17 +237,8 @@ export async function searchStalkerCatalog(
         return { items: [], total: 0 };
     }
     const source = sql`playlist_id = ${playlistId} AND type = ${type}`;
-    // A portal that sends no dates lists "by date added" in an order of
-    // its own, which the copy does not keep: let the portal answer.
     const newTitles = isNewListing(query.listing);
-    if (
-        !newTitles &&
-        query.listing?.sortBy === 'added' &&
-        !(await hasRows(
-            db,
-            sql`${source} AND added IS NOT NULL AND added != ''`
-        ))
-    ) {
+    if (!newTitles && (await lacksDates(db, source, query))) {
         return null;
     }
     const result = await readPage(

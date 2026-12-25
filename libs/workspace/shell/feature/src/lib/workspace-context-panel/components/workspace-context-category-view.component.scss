@@ -99,14 +99,14 @@ mat-card-content {
 /* The source's new titles: a dot before the label, a rule below the row. */
 .category-new-row {
     position: relative;
-    margin-bottom: 9px;
+    margin-bottom: var(--app-space-2);
 
     .nav-item-label::before {
         content: '';
         display: inline-block;
         width: 6px;
         height: 6px;
-        margin-inline-end: 8px;
+        margin-inline-end: var(--app-space-2);
         border-radius: 50%;
         background: var(--app-status-success);
         vertical-align: middle;
@@ -115,8 +115,9 @@ mat-card-content {
     &::after {
         content: '';
         position: absolute;
-        inset-inline: 12px;
-        bottom: -5px;
+        inset-inline: var(--app-space-3);
+        top: 100%;
+        margin-top: var(--app-space-1);
         height: 1px;
         background: var(--mat-sys-outline-variant);
         opacity: 0.6;

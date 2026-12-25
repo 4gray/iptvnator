@@ -11,7 +11,7 @@ export type StalkerCatalogType = (typeof STALKER_CATALOG_TYPES)[number];
  * last `STALKER_CATALOG_NEW_DAYS` days. Portal ids are numbers or `*`.
  */
 export const STALKER_CATALOG_NEW_CATEGORY_ID = '@new';
-export const STALKER_CATALOG_NEW_DAYS = 7;
+const STALKER_CATALOG_NEW_DAYS = 7;
 
 /** Rows whose `first_seen` is at or after this ISO time count as new. */
 export const stalkerCatalogNewSince = (now = Date.now()): string =>

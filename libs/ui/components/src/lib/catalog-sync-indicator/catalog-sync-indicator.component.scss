@@ -412,10 +412,13 @@
 
 .catalog-sync__result-dismiss {
     flex: none;
-    margin: calc(-1 * var(--app-space-1-5)) calc(-1 * var(--app-space-1-5)) 0 0;
+    // Into the report's corner padding, without changing the layout.
+    position: relative;
+    inset-block-start: calc(-1 * var(--app-space-1-5));
+    inset-inline-end: calc(-1 * var(--app-space-1-5));
     --mat-icon-button-state-layer-size: 28px;
     --mat-icon-button-icon-size: 16px;
-    padding: 6px;
+    padding: var(--app-space-1-5);
 
     mat-icon {
         width: 16px;
