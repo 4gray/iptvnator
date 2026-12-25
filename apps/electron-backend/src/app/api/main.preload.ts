@@ -822,6 +822,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
     splitPlaylistReadEnabled:
         process.env['IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ'] !== '1',
+    xtreamContentTextReadEnabled:
+        process.env['IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ'] !== '1',
     dbGetAppPlaylist: (
         playlistId: string,
         _operationId?: string,

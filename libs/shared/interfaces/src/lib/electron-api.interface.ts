@@ -21,6 +21,7 @@ import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
 import type { XtreamConnectionFailure } from './xtream-connection-test';
+import type { XtreamContentTextReadOptions } from './xtream-content-text-read';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
@@ -1314,9 +1315,18 @@ export interface ElectronBridgeApi {
         lockedXtreamIds: number[]
     ) => Promise<ElectronBridgeResult>;
     dbHasContent: (playlistId: string, type: string) => Promise<boolean>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbGetContent` answers with the rows as text
+     * (`XtreamContentTextRead`) when given `XTREAM_CONTENT_TEXT_READ` as its
+     * third argument; callers use `readXtreamContent` instead of passing it
+     * themselves.
+     */
+    xtreamContentTextReadEnabled?: boolean;
     dbGetContent: (
         playlistId: string,
-        type: string
+        type: string,
+        options?: XtreamContentTextReadOptions
     ) => Promise<ElectronBridgeXtreamContent[]>;
     /**
      * The first rows of a saved movie or series list in the catalog view's

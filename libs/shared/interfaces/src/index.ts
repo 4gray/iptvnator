@@ -54,6 +54,7 @@ export * from './lib/playlist-recently-viewed.utils';
 export * from './lib/playlist-refresh.interface';
 export * from './lib/playlist.interface';
 export * from './lib/app-playlist-split-read';
+export * from './lib/xtream-content-text-read';
 export * from './lib/stalker-category-visibility';
 export * from './lib/portal-activity-item.interface';
 export * from './lib/portal-debug.interface';

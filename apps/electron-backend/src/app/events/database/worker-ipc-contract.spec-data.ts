@@ -363,6 +363,17 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId, type: 'movie' },
     },
     {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: true }],
+        payload: { playlistId, type: 'movie', text: true },
+    },
+    {
+        // Only the exact request asks the worker for text.
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: 'yes' }],
+        payload: { playlistId, type: 'movie' },
+    },
+    {
         operation: 'DB_GET_CONTENT_HEAD',
         args: [playlistId, 'movie', 50],
         payload: { playlistId, type: 'movie', limit: 50 },

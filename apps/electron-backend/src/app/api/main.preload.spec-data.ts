@@ -382,6 +382,13 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, 'movie'],
     },
     {
+        // The request for the rows as text reaches the main process as it is.
+        method: 'dbGetContent',
+        args: [playlistId, 'movie', { text: true }],
+        channel: 'DB_GET_CONTENT',
+        forwardedArgs: [playlistId, 'movie', { text: true }],
+    },
+    {
         method: 'dbGetContentHead',
         args: [playlistId, 'movie', 50],
         channel: 'DB_GET_CONTENT_HEAD',

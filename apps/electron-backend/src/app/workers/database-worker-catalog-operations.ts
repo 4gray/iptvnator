@@ -24,6 +24,7 @@ import {
 } from '../database/operations/category.operations';
 import {
     clearXtreamImportCache,
+    contentRowsAsText,
     getContent,
     getContentHead,
     getContentByXtreamId,
@@ -164,10 +165,17 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         const payload = message.payload as {
             playlistId: string;
             type: 'live' | 'movie' | 'series';
+            text?: boolean;
         };
         const capturePhase =
             createWorkerPerformancePhaseAdapter(performanceCapture);
-        return getContent(db, payload.playlistId, payload.type, capturePhase);
+        const rows = getContent(
+            db,
+            payload.playlistId,
+            payload.type,
+            capturePhase
+        );
+        return payload.text === true ? rows.then(contentRowsAsText) : rows;
     },
     DB_GET_CONTENT_HEAD: ({ db, message }) => {
         const payload = message.payload as {

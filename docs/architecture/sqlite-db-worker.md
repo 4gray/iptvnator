@@ -765,6 +765,68 @@ order and the join order on real SQLite. Restart Electron with
 `IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ=1` for the type-first read;
 remove the switch after 0.28.
 
+`DB_GET_CONTENT` takes an optional `{ text: true }` from the renderer and
+then answers `{ rowsText, count }` (`XtreamContentTextRead`,
+`libs/shared/interfaces/src/lib/xtream-content-text-read.ts`): the same rows
+as one JSON array, built in the worker with `JSON.stringify`
+(`contentRowsAsText`), and how many there are. A list of row objects is
+copied row by row three times on its way to the page: by the structured
+clone from the worker to the main process, by the one from the main process
+to the window, and by the context bridge between the preload and the page.
+For 60,000 movies those copies took about 0.55 s of a 1.06 s read; the same
+rows as 22 MB of text cross in about 0.05 s and the page parses them in
+0.045 s.
+
+- Same bridge method, IPC channel and worker operation with one more
+  argument (`dbGetContent(id, type, { text: true })`), so traces, the preload
+  performance markers and the Xtream benchmark inventories keyed on those
+  names cover both forms, and the worker reports the same
+  `sqlite.content.read` phase with the same row count. The main process
+  forwards the flag only when it is exactly `true`.
+- Callers do not pass the argument themselves: `readXtreamContent` asks for
+  text when the bridge sets `xtreamContentTextReadEnabled`, parses it and
+  compares the row count with `count`. `DatabaseService.getXtreamContent`,
+  the only reader of the list in the app, goes through it and imports it on
+  demand (`xtream-content-read-join.ts`), so the helper loads with the first
+  list read and stays out of `launch/renderer.initialBytes`. A direct
+  `window.electron.dbGetContent(id, type)` still answers with the rows.
+- The helper keeps an answer that already is a list of rows, so a handler
+  that drops the third argument (some E2E wrap the handler that way) keeps
+  working. If the text does not parse, is not a list or has another row
+  count, the helper reads the rows as objects.
+- The rows hold numbers, strings and `null` only, so the parse gives the same
+  objects with the same keys in the same order;
+  `database-worker-content-text-read.spec.ts` holds that on real SQLite and
+  `xtream-list-text-read.e2e.ts` in the app.
+- A debug trace reports `rowsText` by its length only (`summarizeForTrace`).
+  The first rows of a list of objects are summarized field by field; the
+  head of the text would be cut at an arbitrary place.
+- The first page (`DB_GET_CONTENT_HEAD`), the write path
+  (`DB_SAVE_CONTENT`), the self-hosted server and the PWA are unchanged.
+
+`dbGetContent` called from the page to rows the page can use, both forms in
+alternating rounds of one build (cloud VM, median of ten rounds from two
+runs; the VM is four to five times slower than an Apple Silicon Mac; one
+source of a 900,000-row library):
+
+| List | Rows as objects | Rows as text | Text size |
+| --- | --- | --- | --- |
+| 60,000 movies | 1,060 ms | 598 ms | 22.6 MB |
+| 20,000 series | 300 ms | 186 ms | 7.3 MB |
+| 20,000 live channels | 274 ms | 150 ms | 5.8 MB |
+
+What is left for 60,000 movies is the read itself: about 0.46 s in the
+worker for the query and its row objects, 0.045 s to build the text, 0.05 s
+to hand it over and 0.045 s to parse it. Transport is no longer where the
+time goes; a further gain has to come from the query or from not reading
+the whole list at once.
+
+`IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ=1` at Electron launch makes the
+preload stop offering the text read (`xtreamContentTextReadEnabled` is
+`false`) and the rows cross as objects again. Temporary kill switch,
+registered in `tools/kill-switches/kill-switches.json`; remove it with the
+flag in 0.29.0.
+
 `DB_GET_CONTENT_HEAD` (`getContentHead` in `content-list.ts`) returns the
 first rows of a saved movie or series list, at most 200, in the order the
 catalog screen shows by default: `catalog_added`, or `added` in milliseconds

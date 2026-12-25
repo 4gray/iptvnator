@@ -1671,6 +1671,16 @@ it) and the PWA do not use the page. Kill switch:
 until the list is read; remove after 0.28. Measurements:
 [J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
 
+List as text (desktop): the whole list behind that page reaches the window
+as one JSON text instead of as row objects, which are copied row by row at
+every process boundary. `DatabaseService.getXtreamContent` reads through
+`readXtreamContent`, which asks `DB_GET_CONTENT` for the text, parses it in
+the page and falls back to the rows as objects when the text does not fit
+its row count. The store, the data source and the views get the same rows
+either way. Contract, numbers and the kill switch
+(`IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ=1`, remove in 0.29.0):
+[database worker](sqlite-db-worker.md#content).
+
 A failed initial search is distinct from a successful empty result. The search
 store exposes an error state to the shared search layout; Retry retains the
 query, content-type filters and hidden-category choice. New searches clear the
