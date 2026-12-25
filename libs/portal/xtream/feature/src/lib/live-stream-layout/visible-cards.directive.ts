@@ -30,6 +30,7 @@ export class VisibleCardsDirective {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private cards: Element[] = [];
     private readonly onScreen = new Set<Element>();
+    private reported = '';
     private readonly observer =
         typeof IntersectionObserver === 'undefined'
             ? null
@@ -93,10 +94,14 @@ export class VisibleCardsDirective {
         const shown = this.observer
             ? this.cards.filter((card) => this.onScreen.has(card))
             : this.cards;
-        this.visibleCardsChange.emit(
-            shown
-                .map((card) => card.getAttribute(VISIBLE_CARD_KEY_ATTRIBUTE))
-                .filter((key): key is string => key !== null)
-        );
+        const keys = shown
+            .map((card) => card.getAttribute(VISIBLE_CARD_KEY_ATTRIBUTE))
+            .filter((key): key is string => key !== null);
+        // The host may render again from what it is told here: an unchanged
+        // report must not start another round.
+        const signature = keys.join('\n');
+        if (signature === this.reported) return;
+        this.reported = signature;
+        this.visibleCardsChange.emit(keys);
     }
 }

@@ -1269,6 +1269,13 @@ export class LiveStreamLayoutComponent
         );
     }
 
+    /** A single click on a row waits for the second one when the setting asks. */
+    onLiveRootRowClick(item: unknown): void {
+        if (!this.settingsStore.openStreamOnDoubleClick()) {
+            this.onLiveRootItemClick(item);
+        }
+    }
+
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
         this.guide.handleKey(event);

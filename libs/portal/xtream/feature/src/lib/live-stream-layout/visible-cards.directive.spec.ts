@@ -89,4 +89,15 @@ describe('VisibleCardsDirective', () => {
         expect(disconnect).toHaveBeenCalled();
         expect(fixture.componentInstance.cleared).toHaveBeenCalledTimes(1);
     });
+
+    it('stays quiet while the cards on screen are the same', () => {
+        const fixture = render();
+        const set = jest.spyOn(fixture.componentInstance.visible, 'set');
+
+        fixture.componentInstance.cards.set(['a', 'b', 'c']);
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(set).not.toHaveBeenCalled();
+    });
 });

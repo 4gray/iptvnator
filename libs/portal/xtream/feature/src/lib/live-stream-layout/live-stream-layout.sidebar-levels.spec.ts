@@ -110,6 +110,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
     const selectedCategoryId = signal<number | null>(1);
     const emptyList = signal<unknown[]>([]);
     const rootChannels = signal<unknown[]>([]);
+    const openOnDoubleClick = signal(false);
     const xtreamStore = {
         getCategoriesBySelectedType: signal([
             { category_id: 1, category_name: 'News' },
@@ -204,7 +205,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        openStreamOnDoubleClick: signal(false),
+                        openStreamOnDoubleClick: openOnDoubleClick,
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
@@ -332,6 +333,29 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         ).toBe('7');
         rootChannels.set([]);
         localStorage.removeItem('xtream-live-overview-view-mode');
+    });
+
+    it('waits for the second click on an overview row when streams open on double click', () => {
+        const component = fixture.componentInstance;
+        const playLive = jest
+            .spyOn(component, 'playLive')
+            .mockImplementation(() => undefined);
+        const channel = { xtream_id: 7, title: 'Aurora News' };
+        openOnDoubleClick.set(true);
+
+        component.onLiveRootRowClick(channel);
+        expect(playLive).not.toHaveBeenCalled();
+
+        component.onLiveRootItemClick(channel, true);
+        expect(playLive).toHaveBeenCalledWith(channel, true, expect.any(Array));
+
+        openOnDoubleClick.set(false);
+        component.onLiveRootRowClick(channel);
+        expect(playLive).toHaveBeenLastCalledWith(
+            channel,
+            undefined,
+            expect.any(Array)
+        );
     });
 
     it('keeps the same show-categories button, and its focus, across the loading to ready swap', async () => {
