@@ -1797,6 +1797,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "La sélection synchronisée nécessite les identifiants originaux du fournisseur. Ce cache local ne peut pas encore les vérifier.",
+            "SHARED_SELECTION": "Enregistrer la sélection par défaut de cette source pour les profils qui en héritent. Les choix affichés seront synchronisés.",
+            "PROFILE_SELECTION": "Enregistrer les choix affichés pour ce profil uniquement. Les autres profils restent inchangés.",
             "TITLE": "Gérer les catégories",
             "LOADING": "Chargement des catégories…",
             "SELECTED": "Total sélectionné",

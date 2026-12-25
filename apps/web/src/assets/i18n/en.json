@@ -1797,6 +1797,9 @@
             "RTMP_PORT": "RTMP"
         },
         "CATEGORY_MANAGEMENT": {
+            "RAW_ID_UNAVAILABLE": "Synced selections require original provider category IDs. This local cache cannot verify them yet.",
+            "SHARED_SELECTION": "Save the default selection for this source for profiles that inherit it. The displayed choices will be synced.",
+            "PROFILE_SELECTION": "Save the displayed choices for this profile only. Other profiles remain unchanged.",
             "TITLE": "Manage categories",
             "LOADING": "Loading categories...",
             "SELECTED": "Total selected",

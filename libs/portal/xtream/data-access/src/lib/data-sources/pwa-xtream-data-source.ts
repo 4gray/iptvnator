@@ -1,3 +1,5 @@
+import { linkedCategorySelection } from '@iptvnator/services';
+import { compileCategorySelection } from '@iptvnator/shared/interfaces/category-selection';
 import { inject, Injectable, Injector } from '@angular/core';
 import {
     ALL_CATEGORIES_WITHHELD,
@@ -422,20 +424,38 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         }
     }
 
-    private visibleCatalogRows<T extends { category_id?: string | number }>(
+    private async visibleCatalogRows<
+        T extends { category_id?: string | number },
+    >(
         playlistId: string,
         type: CategoryType | StreamType,
         items: T[],
         excludeHidden = true
-    ): T[] {
+    ): Promise<T[]> {
+        const selection = await linkedCategorySelection(this.injector, {
+            sourceId: playlistId,
+            provider: 'xtream',
+            section: type === 'vod' ? 'movie' : type,
+        });
+        const selected = selection && compileCategorySelection(selection);
         const locked = this.withheldCategoryIds(playlistId, type);
-        const hidden = excludeHidden
-            ? this.hiddenCategoryIds(playlistId, dbCategoryType(type))
-            : undefined;
-        if (locked.size === 0 && !hidden?.size) return items;
+        const hidden =
+            !selected && excludeHidden
+                ? this.hiddenCategoryIds(playlistId, dbCategoryType(type))
+                : undefined;
+        if (!selected && locked.size === 0 && !hidden?.size) return items;
         return items.filter((item) => {
             const id = canonicalCategoryId(item.category_id);
-            return !locked.has(id) && !hidden?.has(id);
+            return (
+                !locked.has(id) &&
+                (selected
+                    ? selected(
+                          item.category_id == null
+                              ? undefined
+                              : String(item.category_id)
+                      )
+                    : !hidden?.has(id))
+            );
         });
     }
 
@@ -485,6 +505,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 playlist_id: playlistId,
                 type,
                 xtream_id: xtreamId,
+                ...(String(category.category_id) !== String(xtreamId)
+                    ? { rawCategoryId: String(category.category_id) }
+                    : {}),
                 hidden: hidden.has(String(xtreamId)),
                 locked: locked.has(xtreamId),
             });
@@ -531,7 +554,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Check in-memory cache first
         const cachedContent = this.contentCache.get(cacheKey);
         if (cachedContent) {
-            return this.visibleCatalogRows(
+            return await this.visibleCatalogRows(
                 playlistId,
                 type,
                 cachedContent,
@@ -622,7 +645,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             const cacheKey = `${playlistId}-${type}-content`;
             // Same lock boundary as the catalog read: a search must not
             // surface rows the category list withholds.
-            const content = this.visibleCatalogRows(
+            const content = await this.visibleCatalogRows(
                 playlistId,
                 type as StreamType,
                 this.contentCache.get(cacheKey) || [],
@@ -1115,13 +1138,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                           (item.type === 'live' || item.type === 'series'
                               ? item.type
                               : 'movie');
-                      return (
-                          this.visibleCatalogRows(
-                              playlistId,
-                              kind,
-                              [item],
-                              false
-                          ).length > 0
+                      return !this.withheldCategoryIds(playlistId, kind).has(
+                          canonicalCategoryId(item.category_id)
                       );
                   }
                 : undefined

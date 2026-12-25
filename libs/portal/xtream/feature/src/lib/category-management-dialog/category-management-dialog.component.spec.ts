@@ -17,17 +17,25 @@ import { TranslateModule } from '@ngx-translate/core';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
+    CategorySelectionService,
     ParentalLockService,
     RuntimeCapabilitiesService,
     SourceActivityService,
     XtreamPendingRestoreService,
     XCategoryFromDb,
 } from '@iptvnator/services';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';
 import {
     CategoryManagementDialogComponent,
     CategoryManagementDialogData,
 } from './category-management-dialog.component';
+
+jest.mock('@iptvnator/services/source-sync/connection', () => ({
+    ...jest.requireActual('@iptvnator/services/source-sync/connection'),
+    sourceConnection: jest.fn(),
+}));
 
 const ERROR_TOAST = expect.objectContaining({
     politeness: 'assertive',
@@ -51,6 +59,7 @@ describe('CategoryManagementDialogComponent', () => {
     let fixture: ComponentFixture<CategoryManagementDialogComponent>;
     let component: CategoryManagementDialogComponent;
     let editor: CategoryEditorComponent<CategoryEditorRow>;
+    const linkedSelection = { read: jest.fn(), save: jest.fn() };
     const db = {
         updateCategoryVisibility: jest.fn(),
     };
@@ -84,6 +93,10 @@ describe('CategoryManagementDialogComponent', () => {
             ],
             providers: [
                 { provide: DatabaseService, useValue: db },
+                {
+                    provide: CategorySelectionService,
+                    useValue: linkedSelection,
+                },
                 { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -117,6 +130,9 @@ describe('CategoryManagementDialogComponent', () => {
 
     beforeEach(async () => {
         jest.clearAllMocks();
+        (sourceConnection as jest.Mock).mockReturnValue(null);
+        linkedSelection.read.mockReset();
+        linkedSelection.save.mockReset();
         dialogRef.getState.mockReturnValue(MatDialogState.OPEN);
         dataSource.getAllCategories.mockResolvedValue(categories);
         localStorage.removeItem('xtream-category-visibility:mock-playlist');
@@ -141,6 +157,69 @@ describe('CategoryManagementDialogComponent', () => {
             fixture.nativeElement.querySelectorAll('.bulk-actions button')
         );
     }
+
+    async function openLinked(rows: XCategoryFromDb[], cached = false) {
+        TestBed.resetTestingModule();
+        dialogRef.close.mockClear();
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'nas',
+            apiUrl: 'https://example.test',
+        });
+        const snapshot: CategorySelectionSnapshot = {
+            version: 1,
+            address: {
+                instanceId: 'nas',
+                sourceId: 'mock-playlist',
+                sourceIncarnation: 'inc',
+                provider: 'xtream',
+                section: 'live',
+                scope: 'shared',
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: true,
+                choices: [{ categoryId: '007', enabled: false }],
+            },
+            overrides: null,
+            etag: '"raw"',
+        };
+        linkedSelection.read.mockResolvedValue(snapshot);
+        linkedSelection.save.mockResolvedValue(snapshot);
+        dataSource.getAllCategories.mockResolvedValue(rows);
+        await createDialog(cached);
+        return snapshot;
+    }
+    it('saves the uniquely known raw provider key, not its numeric alias', async () => {
+        const snapshot = await openLinked([
+            { ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' },
+        ]);
+        expect(component.categories()[0].selected).toBe(false);
+        editor.toggleCategory(component.categories()[0]);
+        await component.save();
+        expect(linkedSelection.save).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: '007', enabled: true }],
+        });
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
+    it('refuses a linked cached Electron editor until original provider identity is witnessed', async () => {
+        await openLinked([categories[0]], true);
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
+
+    it('refuses editing distinct raw provider keys collapsed into one legacy numeric lock ID', async () => {
+        await openLinked([
+            { ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' },
+            { ...categories[1], id: 7, xtream_id: 7 },
+        ]);
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
 
     it('hides the header close while a save is in flight, so the caller always gets a result', () => {
         const headerClose = () =>
