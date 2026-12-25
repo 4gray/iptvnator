@@ -337,6 +337,7 @@ export class SportsRouteComponent {
     ): Promise<void> {
         const request = ++this.request;
         const key = JSON.stringify(query);
+        const filtered = Object.keys(this.workerFilters()).length > 0;
         // What the last visit showed for the same question stays on screen
         // while the worker is asked again.
         const known = refresh ? null : this.memory.recall(key);
@@ -358,7 +359,8 @@ export class SportsRouteComponent {
         if (request !== this.request) return;
         clearTimeout(this.busyTimer);
         this.refreshing.set(false);
-        if (result.status === 'ok') this.memory.remember(key, result.guide);
+        if (result.status === 'ok')
+            this.memory.remember(key, result.guide, filtered);
         this.apply(result);
     }
 

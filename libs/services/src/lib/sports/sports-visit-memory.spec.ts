@@ -37,6 +37,15 @@ describe('SportsVisitMemory', () => {
         expect(memory.recall('q5')?.rows).toBe(5);
     });
 
+    it('lets filtered answers make room first', () => {
+        const { memory } = setup();
+        memory.remember('today', guide(1));
+        for (let i = 0; i < 9; i++) memory.remember('q' + i, guide(i), true);
+        expect(memory.recall('today')?.rows).toBe(1);
+        expect(memory.recall('q3')).toBeNull();
+        expect(memory.recall('q4')?.rows).toBe(4);
+    });
+
     it('keeps nothing across a lock change or a profile switch', () => {
         const { memory, lockVersion } = setup();
         memory.remember('today', guide(1));

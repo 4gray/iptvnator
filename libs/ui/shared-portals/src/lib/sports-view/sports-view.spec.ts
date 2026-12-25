@@ -5,6 +5,7 @@ import type {
     SportsGuideChannelOption,
     SportsGuideMatch,
     SportsGuideResponse,
+    SportsViewMemory,
     SportsGuideShow,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -380,7 +381,8 @@ describe('SportsViewComponent', () => {
     function setup(
         data: SportsGuideResponse | null,
         state: SportsViewState = 'ready',
-        nowMin = 50
+        nowMin = 50,
+        memory: SportsViewMemory | null = null
     ) {
         TestBed.configureTestingModule({
             imports: [SportsViewComponent, TranslateModule.forRoot()],
@@ -388,6 +390,7 @@ describe('SportsViewComponent', () => {
         const fixture = TestBed.createComponent(SportsViewComponent);
         fixture.componentRef.setInput('state', state);
         fixture.componentRef.setInput('guide', data);
+        fixture.componentRef.setInput('memory', memory);
         fixture.componentRef.setInput('nowMs', nowMin * MINUTE);
         fixture.componentRef.setInput('playlists', [
             { id: 'p1', name: 'Home list' },
@@ -519,6 +522,38 @@ describe('SportsViewComponent', () => {
                 '[data-test-id="sports-match"]'
             )
         ).toHaveLength(1);
+    });
+
+    it('puts the list back only once it is there', async () => {
+        const calls: { on: unknown; to: unknown }[] = [];
+        const list = Element.prototype as { scrollTo: unknown };
+        const original = list.scrollTo;
+        list.scrollTo = function (this: unknown, to: unknown) {
+            calls.push({ on: this, to });
+        };
+        try {
+            const page = setup(null, 'loading', 50, {
+                sport: '',
+                league: '',
+                air: '',
+                mineOnly: false,
+                opened: [],
+                details: false,
+                selectedId: null,
+                scrollTop: 40,
+            });
+            await page.fixture.whenStable();
+            expect(calls).toHaveLength(0);
+            page.fixture.componentRef.setInput('guide', guide(games()));
+            page.fixture.componentRef.setInput('state', 'ready');
+            page.fixture.detectChanges();
+            await page.fixture.whenStable();
+            expect(calls).toHaveLength(1);
+            expect(calls[0].to).toEqual({ top: 40 });
+            expect(calls[0].on).toBe(page.find('sports-list'));
+        } finally {
+            list.scrollTo = original;
+        }
     });
 
     it('shows a state for each way of having nothing', () => {

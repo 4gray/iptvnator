@@ -1,4 +1,10 @@
-import type { WritableSignal } from '@angular/core';
+import {
+    afterNextRender,
+    effect,
+    type Injector,
+    type Signal,
+    type WritableSignal,
+} from '@angular/core';
 import type { SportsAir, SportsViewMemory } from '@iptvnator/shared/interfaces';
 import type { SportsSectionKind } from './sports-view.model';
 
@@ -25,6 +31,27 @@ export function restoreSportsView(
     view.opened.set(memory.opened as SportsSectionKind[]);
     view.details.set(memory.details);
     view.selectedId.set(memory.selectedId);
+}
+
+/**
+ * Puts the list back where it was, once: the placeholders shown before the
+ * first answer are a list of their own and must not use the position up.
+ */
+export function restoreListPosition(
+    top: number,
+    ready: Signal<boolean>,
+    list: () => HTMLElement | null,
+    injector: Injector
+): void {
+    if (!top) return;
+    const waiting = effect(
+        () => {
+            if (!ready()) return;
+            waiting.destroy();
+            afterNextRender(() => list()?.scrollTo({ top }), { injector });
+        },
+        { injector }
+    );
 }
 
 /** Writes the current state down for the next visit. */

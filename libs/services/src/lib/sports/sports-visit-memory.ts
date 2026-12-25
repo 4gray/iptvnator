@@ -35,7 +35,7 @@ export class SportsVisitMemory {
     /** The latest answers by question, the newest last. */
     private readonly answers = new Map<
         string,
-        { stamp: string; guide: SportsGuideResponse }
+        { stamp: string; guide: SportsGuideResponse; filtered: boolean }
     >();
     private filters: { stamp: string; view: SportsViewMemory } | null = null;
 
@@ -65,12 +65,17 @@ export class SportsVisitMemory {
         return answer?.stamp === this.stamp() ? answer.guide : null;
     }
 
-    remember(key: string, guide: SportsGuideResponse): void {
+    /**
+     * A visit starts with the question without filters, so filtered answers
+     * make room first: a few searches must not push that one out.
+     */
+    remember(key: string, guide: SportsGuideResponse, filtered = false): void {
         this.answers.delete(key);
-        this.answers.set(key, { stamp: this.stamp(), guide });
-        while (this.answers.size > MAX_ANSWERS) {
-            this.answers.delete(this.answers.keys().next().value as string);
-        }
+        this.answers.set(key, { stamp: this.stamp(), guide, filtered });
+        if (this.answers.size <= MAX_ANSWERS) return;
+        const keys = [...this.answers.keys()];
+        const oldest = keys.find((old) => this.answers.get(old)?.filtered);
+        this.answers.delete(oldest ?? keys[0]);
     }
 
     /**

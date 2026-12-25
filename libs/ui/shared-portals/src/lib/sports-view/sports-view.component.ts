@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
-    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -37,7 +36,11 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { SportsMatchDetailComponent } from './sports-match-detail.component';
-import { restoreSportsView, saveSportsView } from './sports-view-memory';
+import {
+    restoreListPosition,
+    restoreSportsView,
+    saveSportsView,
+} from './sports-view-memory';
 import {
     filterSportsMatches,
     isLiveState,
@@ -341,11 +344,12 @@ export class SportsViewComponent implements OnInit {
     ngOnInit(): void {
         const memory = this.memory();
         if (memory) restoreSportsView(memory, this);
-        if (memory?.scrollTop)
-            afterNextRender(
-                () => this.list()?.scrollTo({ top: memory.scrollTop }),
-                { injector: this.injector }
-            );
+        restoreListPosition(
+            memory?.scrollTop ?? 0,
+            computed(() => this.shown() === 'ready'),
+            () => this.list(),
+            this.injector
+        );
         this.restored.set(true);
     }
 
