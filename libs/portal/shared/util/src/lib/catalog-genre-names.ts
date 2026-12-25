@@ -30,7 +30,7 @@ export const CATALOG_GENRE_NAMES: Record<CatalogGenreKey, string> = {
         'documentary|documentaries|docu|dokumentation|' +
         'dokumentarfilm|dokumentar|documentaire|documental|' +
         'documentario|documentaria|dokumentalny|belgesel|' +
-        'ντοκιμαντερ|وثائقي|docuseries',
+        'ντοκιμαντερ|وثائقي|docuseries|nature|science|popular science',
     drama: 'drama|dramas|drame|dramma|dramat|dram|δραμα|دراما',
     family:
         'family|familie|familienfilm|familial|familia|famiglia|' +
@@ -43,7 +43,7 @@ export const CATALOG_GENRE_NAMES: Record<CatalogGenreKey, string> = {
     science_fiction:
         'science fiction|sci fi|scifi|sf|science-fiction|' +
         'ciencia ficcion|fantascienza|ficcao cientifica|' +
-        'sciencefiction|bilim kurgu|bilimkurgu|' +
+        'sciencefiction|bilim kurgu|bilimkurgu|fiction|' +
         'επιστημονικης φαντασιας|επιστημονικη φαντασια|خيال علمي',
     horror: 'horror|horreur|terror|terrore|groza|korku|τρομου|τρομος|' + 'رعب',
     thriller:
@@ -56,7 +56,7 @@ export const CATALOG_GENRE_NAMES: Record<CatalogGenreKey, string> = {
     romance:
         'romance|romantic|romantik|romantisch|liebesfilm|romantique|' +
         'romantico|romantica|romantiek|romans|romantyczny|ρομαντικη|' +
-        'رومانسي|رومانسية',
+        'رومانسي|رومانسية|melodrama|melodrame|melodramma',
     history:
         'history|historical|historie|historienfilm|histoire|' +
         'historique|historia|historico|storia|storico|geschiedenis|' +
