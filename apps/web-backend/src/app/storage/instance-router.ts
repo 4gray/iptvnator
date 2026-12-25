@@ -4,6 +4,7 @@ import { LINKED_PROVIDER_META_CAPABILITY } from './linked-provider-meta-router';
 import { XTREAM_CATALOGUE_FENCED_CAPABILITY } from './catalogue-router';
 import {
     SERVER_STORAGE_API_VERSION,
+    CATEGORY_SELECTION_CATALOGUE_CAPABILITY,
     SOURCE_SYNC_CAPABILITY,
     XTREAM_CATALOGUE_CAPABILITY,
     XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
@@ -63,6 +64,7 @@ export function createInstanceRouter(deps: {
                               : []),
                           PROFILES_CAPABILITY,
                           ...(deps.categorySelection ? [CATEGORY_SELECTION_CAPABILITY] : []),
+                          ...(deps.catalogue && deps.categorySelection ? [CATEGORY_SELECTION_CATALOGUE_CAPABILITY] : []),
                       ],
                   }
                 : {}),

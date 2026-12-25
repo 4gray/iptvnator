@@ -11,6 +11,7 @@ import { StorageRequestError } from './storage-route-errors';
 import { cataloguePage, type CatalogueIndex } from './catalogue-index';
 import type { StoredCatalogueFetcher } from './catalogue-fetch';
 import { buildCatalogueInWorker } from './catalogue-worker';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 const TTL = 6 * 60 * 60 * 1000;
 const MAX_INDEXES = 6,
     MAX_BYTES = 256 * 1024 * 1024,
@@ -249,7 +250,12 @@ export class ServerCatalogue {
             );
         return tag;
     }
-    async page(id: string, query: XtreamCatalogueQuery, expectedTag?: string) {
+    async page(
+        id: string,
+        query: XtreamCatalogueQuery,
+        expectedTag?: string,
+        selection?: CategorySelectionSnapshot
+    ) {
         let captured: Captured;
         try {
             captured = this.capture(id);
@@ -294,6 +300,10 @@ export class ServerCatalogue {
         this.entries.delete(slot);
         this.entries.set(slot, entry);
         this.requireGeneration(id, sourceEtag);
-        return { ...cataloguePage(entry, query, stale), sourceEtag };
+        return {
+            ...cataloguePage(entry, query, stale, selection),
+            sourceEtag,
+            ...(selection ? { categorySelectionEtag: selection.etag } : {}),
+        };
     }
 }

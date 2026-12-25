@@ -159,14 +159,16 @@ function mountServerStorage(
         app.use('/v1', createActivityRouter(options.storage));
         app.use('/v1', createFavoriteRouter(options.storage));
         app.use('/v1', createHistoryRouter(options.storage));
-        if (options.accessToken)
-            app.use('/v1', createCategorySelectionRouter(options.storage, new ServerCategorySelection(options.storage)));
+        const selection = options.accessToken ? new ServerCategorySelection(options.storage) : undefined;
+        if (selection)
+            app.use('/v1', createCategorySelectionRouter(options.storage, selection));
         if (options.catalogueFetcher)
             app.use(
                 '/v1',
                 createCatalogueRouter(
                     options.storage,
                     options.catalogueFetcher,
+                    selection,
                     catalogueFenced
                         ? pairedAuthorization(options, pairing, cloudflare)
                         : undefined

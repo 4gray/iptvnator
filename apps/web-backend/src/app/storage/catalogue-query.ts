@@ -4,6 +4,7 @@ import {
     type XtreamCatalogueQuery,
 } from '@iptvnator/shared/interfaces';
 import { StorageRequestError } from './storage-route-errors';
+import { parsePersonalScope, type PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 const invalid = () =>
     new StorageRequestError(
         400,
@@ -59,6 +60,8 @@ export function catalogueQuery(
                     'refresh',
                     'ids',
                     'cacheOnly',
+                    'scope',
+                    'categorySelectionEtag',
                 ].includes(key)
         )
     )
@@ -75,6 +78,7 @@ export function catalogueQuery(
     const ids = exactIds(input);
     const cacheOnly = warmMode(input, ids, refresh);
     return {
+        ...categorySelectionQuery(input),
         ...(cacheOnly === '1' ? { cacheOnly: true as const } : {}),
         ...(ids ? { ids } : {}),
         kind: kind as XtreamCatalogueQuery['kind'],
@@ -143,4 +147,27 @@ function warmMode(
     )
         throw invalid();
     return cacheOnly;
+}
+
+function categorySelectionQuery(input: Record<string, unknown>) {
+    let scope: PersonalScope | undefined;
+    try {
+        if (input['scope'] !== undefined)
+            scope = parsePersonalScope(scalar(input, 'scope', '', 64));
+    } catch {
+        throw invalid();
+    }
+    const categorySelectionEtag =
+        input['categorySelectionEtag'] === undefined
+            ? undefined
+            : scalar(input, 'categorySelectionEtag', '', 512);
+    if (
+        categorySelectionEtag !== undefined &&
+        (!categorySelectionEtag || !scope)
+    )
+        throw invalid();
+    return {
+        ...(scope ? { scope } : {}),
+        ...(categorySelectionEtag ? { categorySelectionEtag } : {}),
+    };
 }
