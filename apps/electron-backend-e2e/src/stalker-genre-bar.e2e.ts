@@ -6,7 +6,6 @@ import {
     openSettings,
     openSettingsSection,
     resetMockServers,
-    saveSettings,
     setSwitch,
     test,
 } from './electron-test-fixtures';
@@ -27,7 +26,6 @@ test('@electron @stalker a finished local copy gives the movie list its genre ba
             page.getByTestId('labs-stalkerCatalog-toggle').getByRole('switch'),
             true
         );
-        await saveSettings(page);
 
         // The marketing portal: synthetic movies with film genres.
         await addStalkerPortal(page, {
@@ -45,8 +43,7 @@ test('@electron @stalker a finished local copy gives the movie list its genre ba
             .locator('[data-test-id="catalog-sync-indicator"]')
             .first()
             .click();
-        const start = page.locator('[data-test-id="catalog-sync-action"]');
-        if (await start.isVisible()) await start.click();
+        await page.locator('[data-test-id="catalog-sync-action"]').click();
         await page.keyboard.press('Escape');
         await expect
             .poll(
@@ -57,19 +54,21 @@ test('@electron @stalker a finished local copy gives the movie list its genre ba
                         return states.find(({ type }) => type === 'vod')
                             ?.completedAt;
                     }, playlistId),
-                { timeout: 60_000 }
+                { timeout: 30_000 }
             )
             .toBeTruthy();
 
-        // The list on screen came from the portal; the next one from the copy.
-        const categories = page.locator(
-            'app-workspace-context-panel .category-item'
-        );
-        await categories.nth(1).click();
-        await categories.first().click();
-        await expect(bar.getByTestId('genre-chip-all')).toBeVisible();
+        // The mock portal sends no dates, so it answers "Newest" itself and
+        // there is no bar; the copy answers the order by name.
+        await expect(bar).toHaveCount(0);
+        await page.locator('app-category-content-view .refine-action').click();
+        await page.getByRole('menuitemradio', { name: /A-Z/ }).click();
+        await page.keyboard.press('Escape');
+        await expect(
+            bar.locator('[data-testid=\"genre-chip-all\"]')
+        ).toBeVisible();
 
-        const drama = bar.getByTestId('genre-chip-drama');
+        const drama = bar.locator('[data-testid=\"genre-chip-drama\"]');
         const count = Number(
             await drama.locator('.genre-chip__count').textContent()
         );
