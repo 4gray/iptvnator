@@ -47,6 +47,12 @@
                 "libs/shared/tmdb/src/lib/tmdb-matcher.ts"
             ],
             "@iptvnator/shared/epg": ["libs/shared/epg/src/index.ts"],
+            "@iptvnator/shared/epg-parser": [
+                "libs/shared/epg-parser/src/index.ts"
+            ],
+            "@iptvnator/shared/epg-parser/time": [
+                "libs/shared/epg-parser/src/time.ts"
+            ],
             "@iptvnator/portal/channel-editor/feature": [
                 "libs/portal/channel-editor/feature/src/index.ts"
             ],
@@ -122,6 +128,9 @@
             ],
             "@iptvnator/ui/playback/mini-player": [
                 "libs/ui/playback/src/lib/mini-player/mini-player.service.ts"
+            ],
+            "@iptvnator/ui/playback/mini-player-preview": [
+                "libs/ui/playback/src/lib/mini-player/mini-player-preview.service.ts"
             ],
             "@iptvnator/ui/playback/mini-player-window": [
                 "libs/ui/playback/src/lib/mini-player/mini-player.component.ts"

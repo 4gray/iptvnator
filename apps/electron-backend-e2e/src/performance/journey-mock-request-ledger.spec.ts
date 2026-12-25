@@ -170,3 +170,29 @@ test('answers 502 when the mock is gone and refuses non-HTTP targets', async () 
         /http-only/
     );
 });
+
+test('holds back only the account check when a delay is set', async () => {
+    const upstream = await startUpstream();
+    // Long enough that only a held request can still be open after the
+    // stream list has answered, however busy the machine is.
+    const ledger = await startJourneyMockRequestLedger(upstream.origin, 1500);
+    try {
+        const get = async (action: string): Promise<void> => {
+            await (
+                await fetch(
+                    `${ledger.origin}/player_api.php?username=u&password=p&action=${action}`
+                )
+            ).text();
+        };
+        let checkAnswered = false;
+        const check = get('get_account_info').then(() => {
+            checkAnswered = true;
+        });
+        await get('get_live_streams');
+        assert.equal(checkAnswered, false, 'the account check is held back');
+        await check;
+    } finally {
+        await ledger.close();
+        await new Promise((resolve) => upstream.server.close(resolve));
+    }
+});

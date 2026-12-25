@@ -1,55 +1,28 @@
-import { parseXmltvDate } from '@iptvnator/shared/database/epg-time';
-import { SaxesParser, SaxesTagPlain } from 'saxes';
+import { SaxesParser, type SaxesTagPlain } from 'saxes';
+import type { ParsedChannel, ParsedIcon, ParsedProgram } from './epg-model';
 import { readSimpleProgrammes } from './epg-simple-programme';
+import { parseXmltvDate } from './time';
 
-export { parseXmltvDate } from '@iptvnator/shared/database/epg-time';
-
-interface ParsedTextValue {
-    lang: string;
-    value: string;
-}
-
-interface ParsedIcon {
-    src: string;
-    width?: number;
-    height?: number;
-}
-
-interface ParsedRating {
-    system: string;
-    value: string;
-}
-
-interface ParsedEpisodeNum {
-    system: string;
-    value: string;
-}
-
-export interface ParsedChannel {
-    id: string;
-    displayName: ParsedTextValue[];
-    icon: ParsedIcon[];
-    url: string[];
-}
-
-export interface ParsedProgram {
-    start: string;
-    stop: string;
-    channel: string;
-    title: ParsedTextValue[];
-    desc: ParsedTextValue[];
-    category: ParsedTextValue[];
-    date: string;
-    episodeNum: ParsedEpisodeNum[];
-    icon: ParsedIcon[];
-    rating: ParsedRating[];
-}
-
-export function epgProgrammeTitle(programme: ParsedProgram): string {
-    return programme.title?.[0]?.value || 'Unknown';
-}
+// Missing stops are valid (''). An invalid stop disqualifies a SAX row.
+type PendingProgram = Omit<ParsedProgram, 'stop'> & {
+    stop: string | undefined;
+};
 
 const PROGRAMME_END = '</programme>';
+
+function readSystemValue({ attributes }: SaxesTagPlain) {
+    return { system: attributes['system'] || '', value: '' };
+}
+
+function readIcon({ attributes }: SaxesTagPlain): ParsedIcon {
+    return {
+        src: attributes['src'] || '',
+        width: attributes['width'] ? parseInt(attributes['width']) : undefined,
+        height: attributes['height']
+            ? parseInt(attributes['height'])
+            : undefined,
+    };
+}
 
 /**
  * Streaming EPG parser using SAX
@@ -65,8 +38,8 @@ export class StreamingEpgParser {
     private programmeEnd = -1;
 
     // Current element being parsed
-    private currentChannel: Partial<ParsedChannel> | null = null;
-    private currentProgram: Partial<ParsedProgram> | null = null;
+    private currentChannel: ParsedChannel | null = null;
+    private currentProgram: PendingProgram | null = null;
     private currentTextContent = '';
     private currentLang = '';
 
@@ -84,7 +57,8 @@ export class StreamingEpgParser {
         private readonly programBatchSize = 1000
     ) {
         this.parser = new SaxesParser();
-        this.setupParser();
+        this.listenForOpeningTags();
+        this.listenForContent();
     }
 
     // Bound both the number and size of provider-controlled timestamp keys.
@@ -105,7 +79,7 @@ export class StreamingEpgParser {
         return value;
     }
 
-    private setupParser(): void {
+    private listenForOpeningTags(): void {
         this.parser.on('opentag', (tag: SaxesTagPlain) => {
             this.elementStack.push(tag.name);
             this.currentTextContent = '';
@@ -147,27 +121,7 @@ export class StreamingEpgParser {
                 }
 
                 case 'icon':
-                    if (this.currentChannel) {
-                        this.currentChannel.icon!.push({
-                            src: (tag.attributes['src'] as string) || '',
-                            width: tag.attributes['width']
-                                ? parseInt(tag.attributes['width'] as string)
-                                : undefined,
-                            height: tag.attributes['height']
-                                ? parseInt(tag.attributes['height'] as string)
-                                : undefined,
-                        });
-                    } else if (this.currentProgram) {
-                        this.currentProgram.icon!.push({
-                            src: (tag.attributes['src'] as string) || '',
-                            width: tag.attributes['width']
-                                ? parseInt(tag.attributes['width'] as string)
-                                : undefined,
-                            height: tag.attributes['height']
-                                ? parseInt(tag.attributes['height'] as string)
-                                : undefined,
-                        });
-                    }
+                    this.appendIcon(tag);
                     break;
 
                 case 'display-name':
@@ -178,26 +132,22 @@ export class StreamingEpgParser {
                     break;
 
                 case 'rating':
-                    if (this.currentProgram) {
-                        const system =
-                            (tag.attributes['system'] as string) || '';
-                        this.currentProgram.rating!.push({ system, value: '' });
-                    }
+                    this.currentProgram?.rating.push(readSystemValue(tag));
                     break;
 
                 case 'episode-num':
-                    if (this.currentProgram) {
-                        const system =
-                            (tag.attributes['system'] as string) || '';
-                        this.currentProgram.episodeNum!.push({
-                            system,
-                            value: '',
-                        });
-                    }
+                    this.currentProgram?.episodeNum.push(readSystemValue(tag));
                     break;
             }
         });
+    }
 
+    private appendIcon(tag: SaxesTagPlain): void {
+        const target = this.currentChannel ?? this.currentProgram;
+        if (target) target.icon.push(readIcon(tag));
+    }
+
+    private listenForContent(): void {
         const appendText = (text: string) => (this.currentTextContent += text);
         this.parser.on('text', appendText);
         // SAX reports CDATA sections separately from other text.
@@ -209,18 +159,16 @@ export class StreamingEpgParser {
             if (this.currentChannel) {
                 switch (tag.name) {
                     case 'display-name':
-                        this.currentChannel.displayName!.push({
+                        this.currentChannel.displayName.push({
                             lang: this.currentLang,
                             value: text,
                         });
                         break;
                     case 'url':
-                        if (text) this.currentChannel.url!.push(text);
+                        if (text) this.currentChannel.url.push(text);
                         break;
                     case 'channel':
-                        this.channels.push(
-                            this.currentChannel as ParsedChannel
-                        );
+                        this.channels.push(this.currentChannel);
                         this.totalChannels++;
                         this.currentChannel = null;
 
@@ -234,19 +182,19 @@ export class StreamingEpgParser {
             if (this.currentProgram) {
                 switch (tag.name) {
                     case 'title':
-                        this.currentProgram.title!.push({
+                        this.currentProgram.title.push({
                             lang: this.currentLang,
                             value: text,
                         });
                         break;
                     case 'desc':
-                        this.currentProgram.desc!.push({
+                        this.currentProgram.desc.push({
                             lang: this.currentLang,
                             value: text,
                         });
                         break;
                     case 'category':
-                        this.currentProgram.category!.push({
+                        this.currentProgram.category.push({
                             lang: this.currentLang,
                             value: text,
                         });
@@ -257,17 +205,17 @@ export class StreamingEpgParser {
                     case 'value':
                         if (
                             this.elementStack.includes('rating') &&
-                            this.currentProgram.rating!.length > 0
+                            this.currentProgram.rating.length > 0
                         ) {
-                            this.currentProgram.rating![
-                                this.currentProgram.rating!.length - 1
+                            this.currentProgram.rating[
+                                this.currentProgram.rating.length - 1
                             ].value = text;
                         }
                         break;
                     case 'episode-num':
-                        if (this.currentProgram.episodeNum!.length > 0) {
-                            this.currentProgram.episodeNum![
-                                this.currentProgram.episodeNum!.length - 1
+                        if (this.currentProgram.episodeNum.length > 0) {
+                            this.currentProgram.episodeNum[
+                                this.currentProgram.episodeNum.length - 1
                             ].value = text;
                         }
                         break;
@@ -288,7 +236,7 @@ export class StreamingEpgParser {
         });
     }
 
-    private acceptProgramme(program: Partial<ParsedProgram>): void {
+    private acceptProgramme(program: PendingProgram): void {
         if (program.start && program.stop !== undefined) {
             this.programs.push(program as ParsedProgram);
         }

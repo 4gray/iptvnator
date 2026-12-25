@@ -1,5 +1,6 @@
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { LabsSettings } from './labs-settings';
+import type { OnlineSkipLookupConsent } from './skip-segment-online.util';
 import { Language } from './language.enum';
 import { StreamFormat } from './stream-format.enum';
 import { ThemeAccent } from './theme-accent';
@@ -170,7 +171,8 @@ export interface Settings {
     /**
      * Show the "Skip intro" / "Skip recap" button in the shared player
      * controls while an episode's opening titles or recap play. The times
-     * come from the file's own chapters (Embedded MPV). On by default;
+     * come from the file's own chapters (Embedded MPV) or, with
+     * `playerSkipIntroOnline`, from an online lookup. On by default;
      * missing values mean enabled.
      */
     playerSkipIntro?: boolean;
@@ -180,6 +182,14 @@ export interface Settings {
      * `playerSkipIntro` is on.
      */
     playerAutoSkipIntro?: boolean;
+    /**
+     * Whether intro and recap times of a series episode may be looked up at
+     * TheIntroDB when the file has no chapters. The request names the
+     * series, season and episode being watched, so nothing is sent until
+     * the viewer agrees: `ask` (the default, also for missing values) makes
+     * the player ask once, `on` / `off` hold the answer.
+     */
+    playerSkipIntroOnline?: OnlineSkipLookupConsent;
     /**
      * Preferred audio language as an ISO 639-1 code; '' or missing means
      * none. When a stream offers an audio track in it, the shared player
@@ -343,6 +353,12 @@ export interface Settings {
      * carry meta rows the overlay cannot hold.
      */
     showCoverTitles?: boolean;
+    /**
+     * Xtream movie grids: one card for the versions (HD, 4K, a second upload)
+     * of a film. Off by default. Desktop only, where the movie page offers
+     * the versions behind the card.
+     */
+    groupMovieVersions?: boolean;
     /**
      * Favorites, Recently viewed and Watched: a "This source / All sources"
      * switch in their header while a source is open (default), or always

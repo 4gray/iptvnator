@@ -24,6 +24,7 @@ export const XTREAM_CONTENT_STREAM_FIELDS = [
     'direct_source',
     'series_id',
     'stream_id',
+    'genre',
 ] as const;
 
 /** A catalog item reduced to the stored fields; absent fields stay absent. */

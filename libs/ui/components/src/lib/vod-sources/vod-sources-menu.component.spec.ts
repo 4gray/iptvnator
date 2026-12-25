@@ -136,7 +136,7 @@ describe('VodSourcesMenuComponent', () => {
 
         const text = (warnTags[0].nativeElement.textContent ?? '').trim();
         expect(text).toContain('~');
-        expect(text).toContain('2160p');
+        expect(text).toContain('4K');
     });
 
     it('renders no tag for an unknown field and offers the check chip instead', () => {
@@ -210,7 +210,7 @@ describe('VodSourcesMenuComponent', () => {
 
         const texts = tagTexts();
         expect(texts[0]).toContain('Xtream');
-        expect(texts[1]).toContain('2160p');
+        expect(texts[1]).toContain('4K');
         expect(texts[2]).toContain('hevc');
         expect(texts[3]).toContain('mp4');
         expect(texts[4]).toContain('dub');
@@ -494,13 +494,6 @@ describe('VodSourcesMenuComponent', () => {
     });
 
     describe('copies expansion', () => {
-        function expandFirstGroup(): void {
-            fixture.debugElement
-                .query(By.css('.sources-menu__variants-toggle'))
-                .nativeElement.click();
-            fixture.detectChanges();
-        }
-
         const primaryCopy = createSource({
             id: 'a:xtream:1',
             playlistId: 'a',
@@ -521,7 +514,6 @@ describe('VodSourcesMenuComponent', () => {
 
         it('lists every copy with a language chip and the raw stream title', () => {
             render([primaryCopy, hdCopy]);
-            expandFirstGroup();
 
             const copies = fixture.debugElement.queryAll(
                 By.css('app-vod-source-copy-row')
@@ -549,7 +541,6 @@ describe('VodSourcesMenuComponent', () => {
 
         it('shows only tags that differ from the parent copy', () => {
             render([primaryCopy, hdCopy]);
-            expandFirstGroup();
 
             const copyTags = fixture.debugElement
                 .queryAll(By.css('app-vod-source-copy-row .source-tag'))
@@ -561,7 +552,6 @@ describe('VodSourcesMenuComponent', () => {
 
         it('marks the parent-identical copy with "same as above" instead of tags', () => {
             render([primaryCopy, hdCopy]);
-            expandFirstGroup();
 
             const sameNotes = fixture.debugElement.queryAll(
                 By.css('.copy-row__same')
@@ -572,13 +562,49 @@ describe('VodSourcesMenuComponent', () => {
             );
         });
 
+        it('opens the playlist in use and leaves the others collapsed', () => {
+            const other = { ...hdCopy, playlistId: 'b', isActive: false };
+            render([
+                primaryCopy,
+                hdCopy,
+                { ...other, id: 'b:xtream:1' },
+                { ...other, id: 'b:xtream:2' },
+            ]);
+            const toggles = fixture.debugElement
+                .queryAll(By.css('.sources-menu__variants-toggle'))
+                .map((el) => el.nativeElement as HTMLButtonElement);
+            const states = () =>
+                toggles.map((el) => el.getAttribute('aria-expanded'));
+            expect(states()).toEqual(['true', 'false']);
+
+            toggles.forEach((toggle) => toggle.click());
+            fixture.detectChanges();
+            expect(states()).toEqual(['false', 'true']);
+        });
+
+        it('pins the exact copy that was clicked', () => {
+            const pinned: string[] = [];
+            fixture.componentInstance.pinRequested.subscribe((id: string) =>
+                pinned.push(id)
+            );
+            render([primaryCopy, { ...hdCopy, isPinned: true }]);
+
+            const pins = fixture.debugElement
+                .queryAll(By.css('.copy-row__action[aria-pressed]'))
+                .map((el) => el.nativeElement as HTMLButtonElement);
+            expect(pins.map((pin) => pin.getAttribute('aria-pressed'))).toEqual(
+                ['false', 'true']
+            );
+            pins[1].click();
+            expect(pinned).toEqual(['a:xtream:2']);
+        });
+
         it('plays the exact copy that was clicked', () => {
             const played: string[] = [];
             fixture.componentInstance.playRequested.subscribe((id: string) =>
                 played.push(id)
             );
             render([primaryCopy, hdCopy]);
-            expandFirstGroup();
 
             fixture.debugElement
                 .queryAll(By.css('.copy-row__action--play'))[1]

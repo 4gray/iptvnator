@@ -58,6 +58,8 @@ export interface PlayerTrack {
     selected: boolean;
     /** The language the stream reports for an audio or subtitle track. */
     language?: string;
+    /** The title the stream itself gives the track, untranslated. */
+    title?: string;
 }
 
 /**
@@ -76,6 +78,11 @@ export interface PlayerMediaTitle {
     primary: string;
     /** Optional second line, e.g. the "S01E03" label for series episodes. */
     secondary?: string | null;
+    /**
+     * Poster or channel logo address for the system's "now playing" card.
+     * Never drawn by the controls themselves.
+     */
+    artworkUrl?: string | null;
 }
 
 /**

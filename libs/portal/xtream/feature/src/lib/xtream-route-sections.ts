@@ -59,3 +59,31 @@ export function toCachedContentScope(
             return null;
     }
 }
+
+export function toSectionType(
+    section: string | null
+): 'live' | 'vod' | 'series' | undefined {
+    return section === 'live' || section === 'vod' || section === 'series'
+        ? section
+        : undefined;
+}
+
+/**
+ * Temporary rollback kill switch: set
+ * `localStorage['xtream-open:cached-first'] = 'off'` to read the saved
+ * catalog only after the account check has answered, as before. Scheduled
+ * for removal within two releases.
+ */
+export const XTREAM_CACHED_FIRST_KILL_SWITCH_KEY = 'xtream-open:cached-first';
+
+export function isCachedFirstEnabled(): boolean {
+    try {
+        return (
+            globalThis.localStorage?.getItem(
+                XTREAM_CACHED_FIRST_KILL_SWITCH_KEY
+            ) !== 'off'
+        );
+    } catch {
+        return true;
+    }
+}

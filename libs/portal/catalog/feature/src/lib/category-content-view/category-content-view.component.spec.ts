@@ -37,6 +37,8 @@ import {
     PortalCatalogHideWatched,
 } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from './category-content-view.component';
+import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
+import { registerGenreBarCases } from './testing/category-genre-bar.cases';
 import { registerHideWatchedCases } from './testing/category-hide-watched.cases';
 import { registerInfiniteScrollSnapshotCases } from '../../../testing/category-infinite-scroll-snapshot.cases';
 
@@ -80,6 +82,11 @@ class MockGridListComponent {
 class MockDetailComponent {
     readonly providerOnly = input(false);
 }
+
+const translated = (key: string) =>
+    key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
+        ? 'Fetching playlist data from source...'
+        : key;
 
 describe('CategoryContentViewComponent', () => {
     let fixture: ComponentFixture<CategoryContentViewComponent>;
@@ -202,22 +209,9 @@ describe('CategoryContentViewComponent', () => {
                 {
                     provide: TranslateService,
                     useValue: {
-                        instant: (key: string) =>
-                            key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
-                                ? 'Fetching playlist data from source...'
-                                : key,
-                        get: (key: string) =>
-                            of(
-                                key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
-                                    ? 'Fetching playlist data from source...'
-                                    : key
-                            ),
-                        stream: (key: string) =>
-                            of(
-                                key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
-                                    ? 'Fetching playlist data from source...'
-                                    : key
-                            ),
+                        instant: translated,
+                        get: (key: string) => of(translated(key)),
+                        stream: (key: string) => of(translated(key)),
                         onLangChange: EMPTY,
                         onTranslationChange: EMPTY,
                         onDefaultLangChange: EMPTY,
@@ -254,6 +248,7 @@ describe('CategoryContentViewComponent', () => {
                     imports: [
                         NgComponentOutlet,
                         InfiniteScrollDirective,
+                        CatalogGenreBarComponent,
                         MockGridListComponent,
                         StateViewComponent,
                         MatIcon,
@@ -1315,6 +1310,9 @@ describe('CategoryContentViewComponent', () => {
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
         });
     });
+
+    registerGenreBarCases({ getFixture: () => fixture, catalog });
+
     registerHideWatchedCases({
         getFixture: () => fixture,
         catalog,

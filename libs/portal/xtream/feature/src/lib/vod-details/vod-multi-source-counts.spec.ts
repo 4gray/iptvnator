@@ -65,6 +65,19 @@ describe('createVodSourceCounts', () => {
         expect(counts.alternativePlaylistCount()).toBe(1);
     });
 
+    it('lists versions of the playlist in use after the other playlists', () => {
+        const counts = createVodSourceCounts(
+            signal([
+                source('hd', 'playlist-1', true),
+                source('4k', 'playlist-1'),
+                source('b', 'playlist-2'),
+            ])
+        );
+
+        expect(counts.alternatives().map(({ id }) => id)).toEqual(['b', '4k']);
+        expect(counts.alternativePlaylistCount()).toBe(1);
+    });
+
     it('has nothing to offer for a single source', () => {
         const counts = createVodSourceCounts(
             signal([source('a', 'playlist-1', true)])

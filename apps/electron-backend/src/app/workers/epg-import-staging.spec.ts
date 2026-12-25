@@ -7,7 +7,7 @@ import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils'
 import { EpgDatabase } from './epg-database';
 import { prepareEpgDelta } from './epg-import-delta';
 import { EpgImportStaging } from './epg-import-staging';
-import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
+import type { ParsedChannel, ParsedProgram } from '@iptvnator/shared/epg-parser';
 
 const databases: BetterSqlite3.Database[] = [];
 

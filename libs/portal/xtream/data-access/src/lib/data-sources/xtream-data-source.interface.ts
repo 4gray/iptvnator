@@ -87,6 +87,8 @@ export interface XtreamContentItem {
     tmdb_id?: number | null;
     release_year?: number | null;
     original_title?: string | null;
+    /** Provider genre text of a movie or series ("Drama, Crime") */
+    genre?: string | null;
     epg_channel_id?: string | null;
     tv_archive?: number | null;
     tv_archive_duration?: number | null;
@@ -176,10 +178,29 @@ export interface XtreamOperationOptions {
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
     /**
+     * Awaited before a read leaves the saved catalog: before an incomplete
+     * import is cleared and before the provider is asked. Rejecting keeps
+     * the catalog untouched. Renderer-local; never serialized across IPC.
+     */
+    beforeRemote?: () => Promise<void>;
+    /**
      * Browser only: also return channels of hidden categories. SQLite reads
      * always return them. Locked categories stay out either way.
      */
     includeHidden?: boolean;
+}
+
+/** Waits for `beforeRemote`, when the caller set one. */
+export const awaitRemoteGate = (
+    options?: XtreamOperationOptions
+): Promise<void> | undefined => options?.beforeRemote?.();
+
+/** The account check did not answer "active", so no import may start. */
+export class XtreamAccountNotActiveError extends Error {
+    constructor() {
+        super('Xtream account is not active.');
+        this.name = 'XtreamAccountNotActiveError';
+    }
 }
 
 /**

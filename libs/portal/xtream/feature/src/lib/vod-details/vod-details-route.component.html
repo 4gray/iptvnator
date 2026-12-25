@@ -11,6 +11,26 @@
             testId="vod-primary-action"
             (pressed)="onPrimaryAction(playableItem)"
         />
+        @if (versions(); as version) {
+            <app-vod-sources-chip
+                variant="versions"
+                data-testid="vod-versions"
+                [versionQuality]="
+                    isOfflinePrimary() ? undefined : version.quality
+                "
+                [count]="version.count"
+                [sources]="multiSource.sources()"
+                [title]="multiSourceTitle()"
+                [matchKind]="multiSource.matchKind()"
+                [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+                [autoFailoverSupported]="autoFailoverSupported()"
+                [playbackLive]="playbackLive()"
+                (playRequested)="playFromSource($event)"
+                (pinRequested)="pinSource($event)"
+                (checkRequested)="checkSource($event)"
+                (autoFailoverToggled)="setAutoFailover($event)"
+            />
+        }
         @if (menu.startOver(); as startOver) {
             <app-detail-icon-button
                 [label]="'XTREAM.RESTART' | translate"
@@ -185,7 +205,7 @@
                 {{ 'PORTALS.MULTI_SOURCE.PLAYING_FROM' | translate }}
             </span>
             <span class="source-caption__source">{{ caption.source }}</span>
-            @if (multiSource.hasAlternatives()) {
+            @if (caption.alternativeCount > 0) {
                 <span class="source-caption__extra">
                     @if (caption.alternativeCount === 1) {
                         {{
@@ -280,6 +300,11 @@
             }
             @if (hero.durationLabel(); as duration) {
                 <app-meta-chip>{{ duration }}</app-meta-chip>
+            }
+            @if (hero.qualityLabel(); as quality) {
+                <app-meta-chip data-testid="vod-quality">{{
+                    quality
+                }}</app-meta-chip>
             }
             <app-age-rating-chip [certifications]="certifications()" />
             @if (hero.genreChips().length) {

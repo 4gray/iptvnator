@@ -108,6 +108,7 @@ describe('XtreamContentGateComponent', () => {
                         isPendingRestoreBlocked,
                         isAwaitingRestoreImport,
                         portalStatus,
+                        isPortalStatusKnown: signal(true),
                         portalExpiresAtSeconds,
                         playlistId,
                         retryContentInitialization,

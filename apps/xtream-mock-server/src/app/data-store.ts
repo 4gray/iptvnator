@@ -38,6 +38,11 @@ import {
     buildMarketingVodDetails,
 } from './generators/marketing.generator.js';
 import {
+    versionBaseStream,
+    withVersionVideo,
+    withVodVersions,
+} from './generators/vod-versions.js';
+import {
     buildPerformancePortalFixture,
     buildPerformanceSeriesInfo,
     buildPerformanceVodDetails,
@@ -92,6 +97,9 @@ function generatePortalData(username: string, password: string): PortalData {
         return {
             scenario,
             ...marketingFixture,
+            ...(scenario.vodVersionsFixture && {
+                vodStreams: withVodVersions(marketingFixture.vodStreams),
+            }),
         };
     }
     let liveCategories = generateCategories('live', categoryCount.live);
@@ -173,7 +181,10 @@ export function getVodDetails(
             data.scenario.performanceFixture === 'catalog-100k'
                 ? buildPerformanceVodDetails(stream)
                 : data.scenario.marketingFixture
-                  ? buildMarketingVodDetails(stream)
+                  ? withVersionVideo(
+                        buildMarketingVodDetails(versionBaseStream(stream)),
+                        stream
+                    )
                   : generateVodDetails(stream)
         );
     }

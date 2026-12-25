@@ -247,6 +247,21 @@ describe('VodMultiSourceHostService', () => {
         expect(notice?.playlistName).toBe('portal.example.com:8080');
     });
 
+    it('names the version when a switch stays inside one playlist', async () => {
+        const version = {
+            ...ALT_TWO,
+            id: 'playlist-1:xtream:4040',
+            playlistId: 'playlist-1',
+            contentId: 4040,
+            rawTitle: 'The Matrix 4K',
+        };
+        await loadMovie([version]);
+
+        await service.play(version.id);
+
+        expect(service.lastSwitch()?.playlistName).toBe('The Matrix 4K');
+    });
+
     it('announces every switch with the target playlist', async () => {
         await loadMovie([ALT_TWO]);
         service.reportPosition(2538);

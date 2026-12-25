@@ -72,7 +72,6 @@ const tmdbCacheEntry = {
 const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
-    excludePlaylistId: playlistId,
 };
 const stalkerCatalogPage = {
     type: 'vod',
@@ -182,6 +181,17 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     {
         operation: 'DB_GET_APP_PLAYLIST',
         args: [playlistId],
+        payload: { playlistId },
+    },
+    {
+        // The two-part read is the same operation with a flag.
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, { split: true }],
+        payload: { playlistId, split: true },
+    },
+    {
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, { split: false }],
         payload: { playlistId },
     },
     {
@@ -350,6 +360,17 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     {
         operation: 'DB_GET_CONTENT',
         args: [playlistId, 'movie'],
+        payload: { playlistId, type: 'movie' },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: true }],
+        payload: { playlistId, type: 'movie', text: true },
+    },
+    {
+        // Only the exact request asks the worker for text.
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: 'yes' }],
         payload: { playlistId, type: 'movie' },
     },
     {

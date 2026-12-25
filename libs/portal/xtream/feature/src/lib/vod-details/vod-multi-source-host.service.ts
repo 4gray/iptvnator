@@ -336,12 +336,16 @@ export class VodMultiSourceHostService {
                 // remove, being the row the user can actually see.
                 this.pinKeys = { ...this.pinKeys, loaded: pin.matchKey };
             },
-            discover: (keepContentId) =>
+            discover: () =>
                 this.discovery.discover({
                     title: movie.title,
                     year: movie.year,
-                    currentPlaylistId: movie.playlistId,
-                    keepContentId,
+                    catalog: movie.catalogTitle
+                        ? {
+                              playlistId: movie.playlistId,
+                              title: movie.catalogTitle,
+                          }
+                        : undefined,
                 }),
             routeSource,
             publish: () => this.publish(),

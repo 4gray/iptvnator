@@ -1,6 +1,11 @@
-import type { SportsDb } from './sports.types';
+import type {
+    SportsCatalogOptions,
+    SportsDb,
+    SportsGuideChannel,
+} from './sports.types';
 import { createHash } from 'node:crypto';
 import { scan } from './scan';
+import { matchCatalog } from './catalog';
 import { displaySides, groupMatches } from './match';
 import { gridIndex, hasDifferentGrid } from './measure';
 import { classifyBroadcasts } from './broadcast';
@@ -48,16 +53,9 @@ function eventView(items, grid, missed = false) {
         field: hit.field,
         inferred: hit.inferred,
         borrowed: !!hit.borrowed,
-        matches: (hit.ch.matches ?? [])
-            .map(({ playlist, name, via, item }) => ({
-                playlist,
-                name: label(name),
-                via,
-                item,
-            }))
-            .sort(
-                (a, b) => Number(a.via === 'name') - Number(b.via === 'name')
-            ),
+        // The channel's own list: `tidyMatches` and a later catalog pass
+        // change it in place for every row at once.
+        matches: hit.ch.matches ?? [],
     }));
     const named = missed
         ? []
@@ -116,6 +114,47 @@ function eventView(items, grid, missed = false) {
     };
 }
 
+/** Display names only, exact bindings before name hints. */
+function tidyMatches(channels: Iterable<SportsGuideChannel>) {
+    for (const ch of channels) {
+        if (!ch.matches?.length) continue;
+        const tidy = ch.matches
+            .map(({ playlist, name, via, item }) => ({
+                playlist,
+                name: label(name),
+                via,
+                item,
+            }))
+            .sort(
+                (a, b) => Number(a.via === 'name') - Number(b.via === 'name')
+            );
+        ch.matches.splice(0, ch.matches.length, ...tidy);
+    }
+}
+
+/**
+ * Binds the user's channels again on scan data that is still current: a
+ * catalog change (a lock, a hidden group, a manual binding, a viewed
+ * channel) needs no new pass over the programmes.
+ */
+export function rematchSportsCatalog(
+    db: SportsDb,
+    data: { catalog?: unknown; channelIndex: Map<number, SportsGuideChannel> },
+    catalog: SportsCatalogOptions = {}
+): void {
+    for (const ch of data.channelIndex.values()) {
+        if (ch.matches) ch.matches.length = 0;
+        else ch.matches = [];
+    }
+    db.exec('BEGIN');
+    try {
+        data.catalog = matchCatalog(db, data.channelIndex, catalog);
+    } finally {
+        db.exec('COMMIT');
+    }
+    tidyMatches(data.channelIndex.values());
+}
+
 /**
  * The whole pipeline for one window: programme rows → simultaneous showings
  * → matches, plus every refinement overlay. Playlist and clock dependent
@@ -127,10 +166,12 @@ export function sportsGuideData(db: SportsDb, { from, to }, catalog = {}) {
         hits,
         missed,
         catalog: inventory,
+        channelIndex,
         context,
         profileRows,
         hints,
     } = scan(db, from, to, { linksOnly: true, review: true, catalog });
+    tidyMatches(channelIndex.values());
     const grid = gridIndex();
     const grouped = groupMatches(hits);
     const links = classifyBroadcasts(grouped, context);
@@ -146,6 +187,7 @@ export function sportsGuideData(db: SportsDb, { from, to }, catalog = {}) {
         sources: stats.sources,
         channels: stats.channels,
         catalog: inventory,
+        channelIndex,
         fixtures: strict,
         aliasFixtures: aliases,
         signals,
@@ -183,5 +225,12 @@ export function sportsGuideData(db: SportsDb, { from, to }, catalog = {}) {
         hints,
         reviewSchedule(data, true, true, true, true)
     );
+    // The result is kept for a while, and binding channels again needs only
+    // their names: let the per-programme timetables go.
+    for (const ch of channelIndex.values()) {
+        ch.slots.clear();
+        ch.contextStarts = undefined;
+        ch.profileStarts = undefined;
+    }
     return data;
 }

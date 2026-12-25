@@ -8,6 +8,7 @@ import {
     type TrackLanguagePreference,
 } from './controls-track-language';
 import { createEmptyControlsState } from './player-controls-defaults';
+import type { SeriesTrackChoice } from './series-track-choice';
 import type {
     PlayerController,
     PlayerControlsCommands,
@@ -19,6 +20,7 @@ describe('ControlsTrackLanguage', () => {
     let state: PlayerControlsState;
     let preference: TrackLanguagePreference;
     let remembered: TrackLanguageMemory[];
+    let series: SeriesTrackChoice;
     let setAudioTrack: ReturnType<typeof vi.fn>;
     let setSubtitleTrack: ReturnType<typeof vi.fn>;
     let tracker: ControlsTrackLanguage;
@@ -38,6 +40,7 @@ describe('ControlsTrackLanguage', () => {
         state = createEmptyControlsState();
         preference = { audio: '', subtitle: '', remember: true };
         remembered = [];
+        series = {};
         setAudioTrack = vi.fn();
         setSubtitleTrack = vi.fn();
         tracker = new ControlsTrackLanguage({
@@ -49,6 +52,83 @@ describe('ControlsTrackLanguage', () => {
                 }) as unknown as PlayerControlsCommands,
             preference: () => preference,
             remember: (memory) => remembered.push(memory),
+            seriesChoice: () => series,
+            rememberForSeries: (choice) => {
+                series = { ...series, ...choice };
+            },
+        });
+    });
+
+    describe('in a series', () => {
+        const nextEpisode = (patch: Partial<PlayerControlsState>) => {
+            load({ audioTracks: [], subtitleTracks: [] });
+            load(patch);
+        };
+
+        it('keeps the second track of a language for the next episode', () => {
+            const subtitleTracks = [track(1, 'eng'), track(2, 'eng')];
+            load({ subtitleTracks });
+
+            tracker.subtitlePicked(2);
+            preference = { ...preference, subtitle: 'en' };
+            nextEpisode({ subtitleTracks });
+
+            expect(setSubtitleTrack).toHaveBeenCalledExactlyOnceWith(2);
+        });
+
+        it('keeps a track without a language', () => {
+            const audioTracks = [track(1, undefined, true), track(2)];
+            load({ audioTracks });
+
+            tracker.audioPicked(2);
+            nextEpisode({ audioTracks });
+
+            expect(remembered).toEqual([]);
+            expect(setAudioTrack).toHaveBeenCalledExactlyOnceWith(2);
+        });
+
+        it('turns off default subtitles again after they were turned off', () => {
+            load(episode());
+
+            tracker.subtitlePicked(-1);
+            nextEpisode({ subtitleTracks: [track(1, 'eng', true)] });
+
+            expect(setSubtitleTrack).toHaveBeenCalledExactlyOnceWith(-1);
+        });
+
+        it('puts the pick before the preferred language', () => {
+            load(episode());
+            tracker.audioPicked(2);
+            preference = { ...preference, audio: 'en' };
+
+            nextEpisode(episode());
+
+            expect(setAudioTrack).toHaveBeenCalledExactlyOnceWith(2);
+        });
+
+        it('falls back to the preferred language without a matching track', () => {
+            load(episode());
+            tracker.audioPicked(2);
+            preference = { ...preference, audio: 'fr' };
+
+            nextEpisode({
+                audioTracks: [track(1, 'eng', true), track(2, 'fra')],
+            });
+
+            expect(setAudioTrack).toHaveBeenCalledExactlyOnceWith(2);
+        });
+
+        it('neither stores nor applies a pick with the memory off', () => {
+            series = {
+                audio: { language: 'de', title: '', index: 0, total: 2 },
+            };
+            preference = { ...preference, remember: false };
+
+            load(episode());
+            tracker.subtitlePicked(2);
+
+            expect(setAudioTrack).not.toHaveBeenCalled();
+            expect(series.subtitle).toBeUndefined();
         });
     });
 

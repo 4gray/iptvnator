@@ -1,8 +1,8 @@
 import { computed, linkedSignal, type Signal } from '@angular/core';
-import type {
+import {
     InlinePlaybackPlayer,
-    PlaybackDiagnostic,
-    PlaybackRecommendationTarget,
+    type PlaybackDiagnostic,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import type {
     ResolvedPortalPlayback,
@@ -83,6 +83,16 @@ export class WebPlayerRecoveryActions {
             target === 'vlc' ||
             !this.refreshWebLink(switchPlayer, target)
         )
+            switchPlayer();
+    };
+
+    /** Continues this video in the HTML5 player; the saved player stays. */
+    readonly switchToHlsJs = (binding: PlaybackBinding): void => {
+        const { android, ownsBinding, recovery } = this.options;
+        if (android().suspended() || !ownsBinding(binding)) return;
+        if (!recovery().canSwitchToHlsJs()) return;
+        const switchPlayer = () => recovery().switchToHlsJs(binding);
+        if (!this.refreshWebLink(switchPlayer, InlinePlaybackPlayer.Html5))
             switchPlayer();
     };
 

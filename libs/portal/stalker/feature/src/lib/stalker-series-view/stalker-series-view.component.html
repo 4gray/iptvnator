@@ -74,6 +74,7 @@
                 [playbackPending]="startPending()"
                 [playback]="playback"
                 [episodeMetadata]="inlineEpisodeMetadata()"
+                [seriesTmdbId]="tmdbMatch()?.tmdbId ?? null"
                 [seriesTitle]="serial.info.name"
                 [seriesNavigation]="inlineSeriesNavigation()"
                 [upNextEpisodes]="upNextEpisodes()"

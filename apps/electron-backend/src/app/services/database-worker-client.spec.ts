@@ -107,6 +107,95 @@ describe('DatabaseWorkerClient', () => {
         await expect(requestPromise).resolves.toEqual([{ id: 1 }]);
     });
 
+    describe('prewarm', () => {
+        it('starts the worker ahead of the first request, which then reuses it', async () => {
+            const client = createClient();
+            const { Worker } = jest.requireMock('worker_threads');
+
+            client.prewarm();
+
+            expect(Worker).toHaveBeenCalledTimes(1);
+            const worker = mockWorkerInstances[0];
+            expect(worker.postMessage).not.toHaveBeenCalled();
+
+            worker.emit('message', { type: 'ready' });
+            const requestPromise = client.request('DB_GLOBAL_SEARCH', {
+                searchTerm: 'matrix',
+            });
+            await flushPromises();
+
+            expect(Worker).toHaveBeenCalledTimes(1);
+            expect(worker.postMessage).toHaveBeenCalledTimes(1);
+            const request = worker.postMessage.mock.calls[0][0];
+            worker.emit('message', {
+                type: 'response',
+                requestId: request.requestId,
+                success: true,
+                result: [],
+            });
+            await expect(requestPromise).resolves.toEqual([]);
+        });
+
+        it('seeds the worker with the parental lock state of that moment', async () => {
+            const { setParentalLockActiveState } =
+                await import('./parental-lock-state');
+            const { Worker } = jest.requireMock('worker_threads');
+            setParentalLockActiveState(true);
+
+            createClient().prewarm();
+
+            expect(Worker).toHaveBeenCalledWith(expect.any(URL), {
+                workerData: expect.objectContaining({
+                    parentalLockActive: true,
+                }),
+            });
+        });
+
+        it('does not throw when the worker cannot start and lets the first request report it', async () => {
+            const client = createClient();
+            const error = new Error('Unable to resolve worker');
+            resolveWorkerRuntimeBootstrap.mockImplementation(() => {
+                throw error;
+            });
+
+            expect(() => client.prewarm()).not.toThrow();
+            await flushPromises();
+            expect(mockWorkerInstances).toHaveLength(0);
+
+            await expect(
+                client.request('DB_GLOBAL_SEARCH', { searchTerm: 'matrix' })
+            ).rejects.toBe(error);
+        });
+
+        it('stays quiet when the prewarmed worker dies before it is ready', async () => {
+            const client = createClient();
+
+            client.prewarm();
+            mockWorkerInstances[0].emit('error', new Error('worker crashed'));
+            await flushPromises();
+
+            const requestPromise = client.request('DB_GLOBAL_SEARCH', {
+                searchTerm: 'matrix',
+            });
+            expect(mockWorkerInstances).toHaveLength(2);
+            mockWorkerInstances[1].emit('message', { type: 'ready' });
+            await flushPromises();
+            expect(mockWorkerInstances[1].postMessage).toHaveBeenCalledTimes(1);
+            // Settled by the shutdown in afterEach.
+            requestPromise.catch(() => undefined);
+        });
+
+        it('starts nothing once the client is closed for exit', async () => {
+            const client = createClient();
+            await client.shutdown(true);
+
+            expect(() => client.prewarm()).not.toThrow();
+            await flushPromises();
+
+            expect(mockWorkerInstances).toHaveLength(0);
+        });
+    });
+
     it('forwards worker events to the pending request callback', async () => {
         const client = createClient();
         const onEvent = jest.fn();

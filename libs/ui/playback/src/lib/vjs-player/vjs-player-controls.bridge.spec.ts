@@ -45,11 +45,11 @@ describe('VjsPlayerControlsBridge', () => {
         expect(adapter.options?.isLive?.()).toBe(false);
         expect(adapter.options?.getDuration?.()).toBe(91);
         expect(adapter.options?.getAudioTracks?.()).toEqual([
-            { id: 0, label: 'English', selected: true },
-            { id: 1, label: 'Deutsch', selected: false },
+            { id: 0, label: 'English', selected: true, title: 'English' },
+            { id: 1, label: 'Deutsch', selected: false, title: 'Deutsch' },
         ]);
         expect(adapter.options?.getSubtitleTracks?.()).toEqual([
-            { id: 0, label: 'English CC', selected: true },
+            { id: 0, label: 'English CC', selected: true, title: 'English CC' },
         ]);
 
         adapter.options?.setAudioTrack?.(1);

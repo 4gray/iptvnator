@@ -1,5 +1,5 @@
 import { Readable } from 'stream';
-import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
+import type { ParsedChannel, ParsedProgram } from '@iptvnator/shared/epg-parser';
 
 const postMessage = jest.fn();
 const insertChannels = jest.fn();

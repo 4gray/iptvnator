@@ -26,6 +26,7 @@ type Write =
     | { kind: 'delete'; ids: unknown[] }
     | { kind: 'update'; id: unknown; columns: Record<string, unknown> }
     | { kind: 'positions'; pairs: [number, number][] }
+    | { kind: 'genres'; pairs: [number, string | null][] }
     | { kind: 'insert'; xtreamIds: number[] };
 
 function value(
@@ -64,6 +65,7 @@ function stored(id: number, xtreamId: number): StoredContentRow {
         tvArchive: null,
         tvArchiveDuration: null,
         directSource: null,
+        genre: null,
         providerOrder: null,
     };
 }
@@ -109,11 +111,13 @@ function createDb(rows: StoredContentRow[]) {
                     }),
             }),
         }),
-        run: (statement: SQL) =>
+        run: (statement: SQL) => {
+            const { sql } = new SQLiteSyncDialect().sqlToQuery(statement);
             commit.push({
-                kind: 'positions',
+                kind: sql.includes('SET genre') ? 'genres' : 'positions',
                 pairs: JSON.parse(String(params(statement)[0])),
-            }),
+            });
+        },
     };
     const transaction = jest.fn<
         unknown,
@@ -267,6 +271,30 @@ describe('writeXtreamContent', () => {
                 tvArchiveDuration: null,
                 directSource: null,
             }),
+        ]);
+    });
+
+    it('fills the genre of rows saved before it was stored in one statement', async () => {
+        const { commits, db } = createDb([stored(10, 1), stored(11, 2)]);
+
+        await writeXtreamContent(
+            db,
+            'playlist-1',
+            'movie',
+            [value(1, { genre: 'Drama' }), value(2, { genre: 'Comedy' })],
+            true
+        );
+
+        expect(commits).toEqual([
+            [
+                {
+                    kind: 'genres',
+                    pairs: [
+                        [10, 'Drama'],
+                        [11, 'Comedy'],
+                    ],
+                },
+            ],
         ]);
     });
 

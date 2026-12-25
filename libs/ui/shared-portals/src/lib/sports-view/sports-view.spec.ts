@@ -5,6 +5,7 @@ import type {
     SportsGuideChannelOption,
     SportsGuideMatch,
     SportsGuideResponse,
+    SportsViewMemory,
     SportsGuideShow,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -16,6 +17,7 @@ import {
 import {
     filterSportsMatches,
     isSportsMine,
+    sportsChannelKey,
     sportsChannels,
     sportsCounts,
     sportsDayKey,
@@ -380,7 +382,8 @@ describe('SportsViewComponent', () => {
     function setup(
         data: SportsGuideResponse | null,
         state: SportsViewState = 'ready',
-        nowMin = 50
+        nowMin = 50,
+        memory: SportsViewMemory | null = null
     ) {
         TestBed.configureTestingModule({
             imports: [SportsViewComponent, TranslateModule.forRoot()],
@@ -388,6 +391,7 @@ describe('SportsViewComponent', () => {
         const fixture = TestBed.createComponent(SportsViewComponent);
         fixture.componentRef.setInput('state', state);
         fixture.componentRef.setInput('guide', data);
+        fixture.componentRef.setInput('memory', memory);
         fixture.componentRef.setInput('nowMs', nowMin * MINUTE);
         fixture.componentRef.setInput('playlists', [
             { id: 'p1', name: 'Home list' },
@@ -477,6 +481,82 @@ describe('SportsViewComponent', () => {
         ).toBe(true);
     });
 
+    it('picks up the filters and the match of the last visit', () => {
+        const memory = {
+            sport: '',
+            league: '',
+            air: '' as const,
+            mineOnly: false,
+            opened: [],
+            details: false,
+            selectedId: null,
+            scrollTop: 0,
+        };
+        TestBed.configureTestingModule({
+            imports: [SportsViewComponent, TranslateModule.forRoot()],
+        });
+        const visit = () => {
+            const fixture = TestBed.createComponent(SportsViewComponent);
+            fixture.componentRef.setInput('state', 'ready');
+            fixture.componentRef.setInput('guide', guide(games()));
+            fixture.componentRef.setInput('nowMs', 50 * MINUTE);
+            fixture.componentRef.setInput('memory', memory);
+            fixture.detectChanges();
+            return fixture;
+        };
+        const first = visit();
+        const view = first.componentInstance;
+        view.sport.set('tennis');
+        view.select(games()[1]);
+        first.detectChanges();
+        first.nativeElement
+            .querySelector('[data-test-id="sports-list"]')
+            .dispatchEvent(new Event('scroll'));
+        expect(memory).toMatchObject({ sport: 'tennis', selectedId: 'later' });
+        first.destroy();
+
+        const second = visit();
+        expect(second.componentInstance.sport()).toBe('tennis');
+        expect(second.componentInstance.selectedId()).toBe('later');
+        expect(
+            second.nativeElement.querySelectorAll(
+                '[data-test-id="sports-match"]'
+            )
+        ).toHaveLength(1);
+    });
+
+    it('puts the list back only once it is there', async () => {
+        const calls: { on: unknown; to: unknown }[] = [];
+        const list = Element.prototype as { scrollTo: unknown };
+        const original = list.scrollTo;
+        list.scrollTo = function (this: unknown, to: unknown) {
+            calls.push({ on: this, to });
+        };
+        try {
+            const page = setup(null, 'loading', 50, {
+                sport: '',
+                league: '',
+                air: '',
+                mineOnly: false,
+                opened: [],
+                details: false,
+                selectedId: null,
+                scrollTop: 40,
+            });
+            await page.fixture.whenStable();
+            expect(calls).toHaveLength(0);
+            page.fixture.componentRef.setInput('guide', guide(games()));
+            page.fixture.componentRef.setInput('state', 'ready');
+            page.fixture.detectChanges();
+            await page.fixture.whenStable();
+            expect(calls).toHaveLength(1);
+            expect(calls[0].to).toEqual({ top: 40 });
+            expect(calls[0].on).toBe(page.find('sports-list'));
+        } finally {
+            list.scrollTo = original;
+        }
+    });
+
     it('shows a state for each way of having nothing', () => {
         expect(setup(null, 'loading').find('sports-loading')).not.toBeNull();
         TestBed.resetTestingModule();
@@ -549,6 +629,30 @@ describe('SportsViewComponent', () => {
         expect(
             find('sports-detail-status')?.querySelector('[role="progressbar"]')
         ).not.toBeNull();
+    });
+
+    it('marks the channel in the mini player window, and stops that one', () => {
+        const second = option({ itemId: 'other', name: 'Arena Extra' });
+        const game = match('a', [
+            show(0, 100, { options: [option(), second] }),
+        ]);
+        const { fixture, find, all, root } = setup(guide([game]));
+        const requests: SportsWatchRequest[] = [];
+        fixture.componentInstance.watch.subscribe((request) =>
+            requests.push(request)
+        );
+        expect(root.textContent).not.toContain('equalizer');
+        fixture.componentRef.setInput('playing', sportsChannelKey(second));
+        fixture.detectChanges();
+        const pressed = all('sports-watch-show').map((button) =>
+            button.getAttribute('aria-pressed')
+        );
+        expect(pressed.sort()).toEqual(['false', 'true']);
+        // The row stands for the match: its button is about what plays.
+        const row = find('sports-watch-row');
+        expect(row?.textContent).toContain('equalizer');
+        row?.click();
+        expect(requests[0].option).toEqual(second);
     });
 
     it('offers no start for a name hint and says the binding is weak', () => {

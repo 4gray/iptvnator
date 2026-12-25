@@ -4,10 +4,14 @@ import {
     Component,
     computed,
     effect,
+    ElementRef,
     inject,
+    Injector,
     input,
+    type OnInit,
     output,
     signal,
+    untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -21,16 +25,20 @@ import {
     type SportsAir,
     type SportsAirCounts,
     type SportsViewFilters,
-} from '@iptvnator/shared/interfaces';
-import type {
-    SportsGuideChannelOption,
-    SportsGuideMatch,
-    SportsGuideResponse,
-    SportsGuideShow,
-    SportsSelection,
+    type SportsGuideChannelOption,
+    type SportsGuideMatch,
+    type SportsGuideResponse,
+    type SportsGuideShow,
+    type SportsSelection,
+    type SportsViewMemory,
 } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { SportsMatchDetailComponent } from './sports-match-detail.component';
+import {
+    restoreListPosition,
+    restoreSportsView,
+    saveSportsView,
+} from './sports-view-memory';
 import {
     filterSportsMatches,
     isLiveState,
@@ -41,6 +49,7 @@ import {
     sportsDayKey,
     sportsKey,
     sportsLeagues,
+    sportsPlaying,
     sportsReasonKey,
     sportsSections,
     sportsSentence,
@@ -127,8 +136,9 @@ const GHOSTS = [
     styleUrl: './sports-view.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SportsViewComponent {
+export class SportsViewComponent implements OnInit {
     private readonly translate = inject(TranslateService);
+    private readonly injector = inject(Injector);
 
     readonly state = input.required<SportsViewState>();
     readonly guide = input<SportsGuideResponse | null>(null);
@@ -149,6 +159,14 @@ export class SportsViewComponent {
 
     /** Team or channel, typed in the workspace header's search box. */
     readonly query = input('');
+    /**
+     * Filters, selection and list position of the last visit. Read once,
+     * then kept up to date, so the owner can hand it to the next visit.
+     */
+    readonly memory = input<SportsViewMemory | null>(null);
+
+    /** The channel in the mini player's window; see `sportsChannelKey`. */
+    readonly playing = input<string | null>(null);
 
     readonly followsChanged = output<SportsFollows>();
     /** "Reset filters" also empties the search box, which the owner holds. */
@@ -168,6 +186,7 @@ export class SportsViewComponent {
     readonly sportKey = sportsSportKey;
     readonly key = sportsKey;
     readonly dayKey = sportsDayKey;
+    readonly onAir = sportsPlaying;
 
     readonly sport = signal('');
     /** All, live or replays; empty means all. */
@@ -314,15 +333,45 @@ export class SportsViewComponent {
         () => new Intl.DateTimeFormat(this.locale(), SPORTS_CLOCK)
     );
 
+    private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+    private readonly restored = signal(false);
+    private list(): HTMLElement | null {
+        return this.host.nativeElement.querySelector('.sports__list');
+    }
+    /** The list position, for the next visit. */
+    scrolled(event: Event): void {
+        const memory = this.memory();
+        if (memory) memory.scrollTop = (event.target as HTMLElement).scrollTop;
+    }
+
+    ngOnInit(): void {
+        const memory = this.memory();
+        if (memory) restoreSportsView(memory, this);
+        restoreListPosition(
+            memory?.scrollTop ?? 0,
+            computed(() => this.shown() === 'ready'),
+            () => this.list(),
+            this.injector
+        );
+        this.restored.set(true);
+    }
+
     constructor() {
+        effect(() => {
+            const memory = untracked(this.memory);
+            if (this.restored() && memory) saveSportsView(memory, this);
+        });
         // A sport that left the data must not keep filtering to nothing.
+        // Without an answer yet there is no data to judge by.
         effect(() => {
             const sport = this.sport();
+            if (!this.guide()) return;
             if (sport && !this.sports().some((item) => item.sport === sport))
                 this.sport.set('');
         });
         effect(() => {
             const league = this.league();
+            if (!this.guide()) return;
             if (league && !this.leagues().some((item) => item.key === league))
                 this.league.set('');
         });
@@ -418,7 +467,8 @@ export class SportsViewComponent {
     play(row: SportsMatchRow): void {
         if (row.playable)
             this.watch.emit({
-                option: row.playable.option,
+                // Pressing the playing row again is about what it plays.
+                option: this.onAir(row, this.playing()) ?? row.playable.option,
                 title: row.match.title,
             });
     }

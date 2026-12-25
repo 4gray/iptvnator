@@ -166,7 +166,9 @@ export class VodMultiSourceController {
      *   3. probed reachable
      *   4. not known to have failed recently
      *   5. richer FACTUAL metadata
-     *   6. exact title match over fuzzy
+     *   6. another playlist over a second copy in the one that just failed:
+     *      a portal that is down takes all of its versions with it
+     *   7. exact title match over fuzzy
      */
     pickFailoverTarget(): VodSourceDescriptor | null {
         const untried = this.sources().filter(
@@ -176,7 +178,11 @@ export class VodMultiSourceController {
             return null;
         }
 
-        return [...untried].sort((a, b) => score(b) - score(a))[0];
+        const failing = this.findSource(this._activeSourceId() ?? '');
+        const rank = (source: VodSourceDescriptor) =>
+            score(source) -
+            (source.playlistId === failing?.playlistId ? 20 : 0);
+        return [...untried].sort((a, b) => rank(b) - rank(a))[0];
     }
 
     /** True once every source has been attempted — time for an honest error. */

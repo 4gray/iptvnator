@@ -58,6 +58,7 @@ export class StubPortalInlinePlayerComponent {
     readonly playbackPending = input(false);
     readonly playback = input<unknown>(null);
     readonly episodeMetadata = input<unknown>(null);
+    readonly seriesTmdbId = input<unknown>(null);
     readonly seriesTitle = input<string | null>(null);
     readonly seriesNavigation = input<unknown>(null);
     readonly upNextEpisodes = input<unknown>(null);

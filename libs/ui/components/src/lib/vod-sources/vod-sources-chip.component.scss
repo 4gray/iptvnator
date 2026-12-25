@@ -1,7 +1,7 @@
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/detail-view-actions' as actions;
 
 $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
-
 
 :host {
     display: inline-block;
@@ -34,6 +34,28 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 .sources-chip--secondary {
     @include controls.native-secondary-button;
     app-region: no-drag;
+}
+
+// Beside Play on the details page: the ghost text button of that row, with
+// the two-line copy of the primary.
+.sources-chip--versions {
+    @include actions.ghost-text-button;
+
+    height: 44px;
+    padding: 0 var(--app-space-3) 0 var(--app-space-4);
+}
+
+.sources-chip__copy {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+}
+
+.sources-chip__quality + .sources-chip__versions {
+    font-size: var(--app-text-2xs);
+    font-weight: 500;
+    opacity: 0.75;
 }
 
 // Pressed while the popover is open, so the button and the panel read as one
@@ -81,8 +103,6 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
         transform: rotate(180deg);
     }
 }
-
-
 
 // The popover surface. Width lives here, on an element we fully own, instead
 // of being fought out with Material's 280px menu cap.

@@ -591,6 +591,89 @@ channels); nothing crosses IPC for it.
 changes through the whole-document path again; fields already saved stay in
 effect. Remove within two releases.
 
+## M3U document read in two parts (Electron)
+
+Opening a large M3U source used to wait for copies, not for the database.
+`DB_GET_APP_PLAYLIST` built the playlist object in the worker, and that
+object was then copied channel by channel three times: by the structured
+clone from the worker to the main process, by the one from the main process
+to the window, and by the context bridge between the preload and the page.
+At 100,000 channels (cloud VM, click on the source to the first channel
+row) the read and the JSON parse took about 0.3 s of 2.8 s, the two clones
+about 0.55 s each and the bridge copy 1.2 to 1.6 s. A string crosses the
+same three boundaries in tens of milliseconds, and `JSON.parse` of the
+whole document in the page takes about 0.2 s.
+
+The page therefore asks for the playlist in two parts
+(`AppPlaylistSplitRead`, `libs/shared/interfaces/src/lib/app-playlist-split-read.ts`):
+
+- `playlist`: what `DB_GET_APP_PLAYLIST` answers otherwise, with an empty
+  `playlist.items`. The worker builds it with the same `parseAppPlaylist`
+  from the same row and `playlist_document_meta` row, so column and fields
+  precedence are unchanged (`getAppPlaylistSplit`,
+  `playlist-split-read.operations.ts`). SQLite hands it the document with
+  the channels replaced by `[]`
+  (`json_replace(payload, '$.playlist.items', json('[]'))`), which keeps
+  `items` at its place among the keys.
+- `document`: the stored document as text. `readAppPlaylist` parses it once
+  in the page and puts its `playlist.items` into `playlist`. The joined
+  object equals the whole read key for key.
+- `channels`: how many channels SQLite counted in the document
+  (`json_array_length`). The page compares it with what it parsed.
+
+It is the same bridge method, IPC channel and worker operation with one
+more argument (`dbGetAppPlaylist(id, operationId, { split: true })`), so
+traces, the preload performance markers and the benchmark inventories keyed
+on those names cover both forms, and the worker reports the same
+`sqlite.read` and `deserialize.playlist` phases with the same channel
+count.
+
+- Callers do not pass the argument themselves.
+  `PlaylistStorageBackend.localDocumentStore()` returns the bridge with
+  `dbGetAppPlaylist` replaced by the two-part read
+  (`withSplitPlaylistRead`), so `PlaylistsService`, `SyncedPlaylistStore`
+  and every other reader of the document store get it;
+  `StreamResolverService`, which has no store, wraps the bridge with
+  `withSplitPlaylistRead` itself. A new reader of
+  `window.electron.dbGetAppPlaylist` must go through one of the two; a
+  direct call still works and gets the whole object the slow way.
+- The page-side join (`readAppPlaylist`) is not startup code. The store
+  imports it on demand (`playlist-split-read-join.ts`) with the first
+  playlist read, so it stays out of `launch/renderer.initialBytes`. Do not
+  import `readAppPlaylist` statically from code that loads with the app.
+- `document` and `channels` are `null`, and `playlist` is the whole read,
+  for everything the split does not cover: an Xtream or Stalker row (no
+  `playlist.items`), a document that is not valid JSON, or one whose
+  `playlist.items` is not an array. If the page cannot join the parts, or
+  counts other channels than SQLite did, it reads the playlist whole.
+- The guards and both results are one SQL expression under a single
+  `json_valid`: SQLite parses the 57 MB text once for the functions under
+  it and once more for every further `json_valid` of the same text.
+- A debug trace reports `document` by its length only
+  (`summarizeForTrace`). The depth limit keeps channels of a playlist
+  object out of a trace; the head of the text would not.
+- The self-hosted server, the PWA and the write path
+  (`DB_UPSERT_APP_PLAYLIST`) are unchanged.
+
+Click on the source row to the first channel row, one build with the kill
+switch set and unset in alternating rounds (cloud VM, median of five; the
+VM is four to five times slower than an Apple Silicon Mac):
+
+| Channels | Whole read | Two parts | Main-process handler | Main process RSS growth |
+| --- | --- | --- | --- | --- |
+| 10,000 | 365 ms | 222 ms | 87 -> 40 ms | 22 -> 17 MB |
+| 50,000 | 1,497 ms | 443 ms | 480 -> 173 ms | 130 -> 89 MB |
+| 100,000 | 3,258 ms | 693 ms | 1,066 -> 302 ms | 260 -> 173 MB |
+
+What is left at 100,000 channels: about 0.1 s to read the text, 0.15 s for
+SQLite to cut the channels out, 0.1 s to hand the text over and 0.3 s in
+the page to parse it and render the first rows. The write path still sends
+the playlist as an object in the other direction (import, URL refresh).
+
+`IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ=1` at Electron launch makes the
+bridge stop offering the two-part read (`splitPlaylistReadEnabled`), and
+every reader gets the whole object again. Remove within two releases.
+
 ## M3U channel search index (Electron)
 
 Global search used to parse the document of every M3U playlist whose text
@@ -1737,6 +1820,21 @@ side — over one shared `EpgQueueService`:
   nothing for another account's cache, and drop an `epgResult$` emission
   whose `ownerKey` is not the shown playlist's (`isResultFor`): a late answer
   can land after the list switched playlist but before its first `enqueue`.
+
+### Streaming XMLTV parser
+
+The Electron worker feeds decoded text to `StreamingEpgParser` from
+`@iptvnator/shared/epg-parser`. Create one parser per source, call `write`
+for each chunk and `finish` once at EOF. Channel and programme callbacks
+receive batches before the complete guide is available. The worker owns
+source access, decompression, cancellation, IPC and database publication.
+
+The parser keeps a bounded timestamp cache and reads adjacent simple records
+directly after a confirmed SAX programme boundary. Other input, including
+CDATA and split records, goes through SAX. `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1`
+disables the fast path. The database imports the timestamp helpers from
+`@iptvnator/shared/epg-parser/time` so legacy timestamps and XMLTV use
+the same normalization without loading the SAX parser in the database worker.
 
 ### XMLTV response compression
 

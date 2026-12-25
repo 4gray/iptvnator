@@ -1,5 +1,9 @@
 const esbuild = require('esbuild');
 const path = require('path');
+const {
+    externalSportsTeamDictionary,
+    sportsTeamDictionaryBuild,
+} = require('./build-worker.sports-dictionary');
 
 // Node.js built-in modules that should be externalized
 const nodeBuiltins = [
@@ -55,6 +59,11 @@ const buildMode = isPerformance
     : isProduction
       ? 'production'
       : 'development';
+
+const workersOutputDir = path.join(
+    __dirname,
+    '../../dist/apps/electron-backend/workers'
+);
 
 async function buildWorker() {
     try {
@@ -113,6 +122,7 @@ async function buildWorker() {
                 ],
                 sourcemap: isPerformance || !isProduction,
                 minify: isProduction || isPerformance,
+                plugins: [externalSportsTeamDictionary],
                 alias: {
                     '@iptvnator/shared/interfaces/history-sync': path.join(
                         __dirname,
@@ -172,6 +182,14 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/database/src/lib/epg-cache.ts'
                     ),
+                    '@iptvnator/shared/epg-parser/time': path.join(
+                        __dirname,
+                        '../../libs/shared/epg-parser/src/time.ts'
+                    ),
+                    '@iptvnator/shared/epg-parser': path.join(
+                        __dirname,
+                        '../../libs/shared/epg-parser/src/index.ts'
+                    ),
                     '@iptvnator/shared/database/epg-time': path.join(
                         __dirname,
                         '../../libs/shared/database/src/lib/epg-time.ts'
@@ -187,6 +205,16 @@ async function buildWorker() {
                 },
             });
         }
+
+        console.log(
+            `Building Sports team dictionary with esbuild (${buildMode})...`
+        );
+        await esbuild.build(
+            sportsTeamDictionaryBuild(
+                workersOutputDir,
+                isProduction || isPerformance
+            )
+        );
 
         console.log('✅ Workers built successfully!');
     } catch (error) {

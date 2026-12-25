@@ -71,7 +71,6 @@ const tmdbCacheEntry = {
 const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
-    excludePlaylistId: playlistId,
 };
 const stalkerCatalogPage = {
     type: 'vod',
@@ -217,6 +216,20 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId],
         channel: 'DB_GET_APP_PLAYLIST',
         forwardedArgs: [playlistId],
+    },
+    {
+        // The instrumentation-only operation id never reaches the invoke.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId],
+    },
+    {
+        // The two-part read: same method and channel, one more argument.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId, { split: true }],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId, { split: true }],
     },
     {
         method: 'dbGetAppPlaylistFavoriteChannels',
@@ -367,6 +380,13 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, 'movie'],
         channel: 'DB_GET_CONTENT',
         forwardedArgs: [playlistId, 'movie'],
+    },
+    {
+        // The request for the rows as text reaches the main process as it is.
+        method: 'dbGetContent',
+        args: [playlistId, 'movie', { text: true }],
+        channel: 'DB_GET_CONTENT',
+        forwardedArgs: [playlistId, 'movie', { text: true }],
     },
     {
         method: 'dbGetContentHead',

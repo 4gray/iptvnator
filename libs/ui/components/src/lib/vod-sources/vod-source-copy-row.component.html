@@ -2,7 +2,9 @@
     <div class="copy-row__main">
         <div class="copy-row__title-line">
             @if (language(); as lang) {
-                <span class="copy-row__lang" aria-hidden="true">{{ lang }}</span>
+                <span class="copy-row__lang" aria-hidden="true">{{
+                    lang
+                }}</span>
             }
             <span class="copy-row__title" [title]="title()">{{ title() }}</span>
             @if (source().isActive) {
@@ -35,6 +37,19 @@
         >
             <mat-icon>refresh</mat-icon>
         </button>
+        @if (showPin()) {
+            <button
+                type="button"
+                class="copy-row__action"
+                [class.is-active]="source().isPinned"
+                [attr.aria-pressed]="source().isPinned"
+                (click)="onPin($event)"
+                [matTooltip]="pinLabelKey() | translate"
+                [attr.aria-label]="pinLabelKey() | translate"
+            >
+                <mat-icon>push_pin</mat-icon>
+            </button>
+        }
         <button
             type="button"
             class="copy-row__action copy-row__action--play"

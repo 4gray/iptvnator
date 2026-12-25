@@ -18,9 +18,18 @@ const separate = (a, b) =>
     a.ch.channel !== b.ch.channel && a.ch.name !== b.ch.name;
 const differentPairs = (rows) => new Set(rows.map((r) => r.key)).size;
 
+/** By title signature: one listing is compared with many others. */
+const episodes = new WeakMap<object, ReturnType<typeof readEpisode>>();
+
 // A round and a game within that round are independent identifiers. Never
 // waive an unexplained number mismatch, even on a simultaneous LIVE feed.
 export function episode(row) {
+    let known = episodes.get(row.sign);
+    if (!known) episodes.set(row.sign, (known = readEpisode(row)));
+    return known;
+}
+
+function readEpisode(row) {
     const t = row.title.normalize('NFKC').toLowerCase();
     const round =
         t.match(

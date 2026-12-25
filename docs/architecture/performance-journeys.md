@@ -350,9 +350,11 @@ thread runs the shared connection's schema creation and migrations (about 90
 statements on the J1 profile) in one synchronous block after the load event,
 and `ready-to-show` is dispatched after it. The stale-download and
 stale-recording recovery that follows (one statement each) races the event,
-so iterations differ by two and the summary marks the counter
-`stable: false`. The database worker runs no statement before the first
-paint.
+and so do the renderer's first reads since the database worker is started
+ahead of them ([startup prewarm](sqlite-db-worker.md#startup-prewarm)): the
+worker can answer before `ready-to-show` is dispatched. Iterations read 108
+to 130 on the J1 profile (108 to 113 before the prewarm) and the summary
+marks the counter `stable: false`.
 Each frozen counter carries its epoch. The record refuses an iteration whose
 window counter was frozen after the gate saw the first load, or whose
 `ready-to-show` counter was frozen before the gate released the real
@@ -452,16 +454,104 @@ process before the first card.
   completion bumps `EpgSourceSettingsService.revision()`, the fence that
   keeps XMLTV lookups from returning data of a removed source.
 
-- The main thread must stay free between the load and the first card. The
-  renderer's first database read creates the database worker, and every
-  request waits until the main process has handled the worker's `ready`
-  message. Until #1784 the login-shell PATH lookup (`fix-path`) ran right
+- The main thread must stay free between the load and the first card. Every
+  database request waits until the main process has handled the worker's
+  `ready` message. Until #1784 the login-shell PATH lookup (`fix-path`) ran right
   after `bootstrap-events:done` and spawned `$SHELL -ilc env` synchronously:
   on a Mac with a typical zsh profile it held the main thread for about
   1-2 s, the first `dbGetAppState` resolved about 2.3 s after spawn, and
   everything after it (about 20 ms of IPC) waited. It now runs the shell
   asynchronously (`startup/login-shell-path.ts`). On Linux runners bash
   starts in tens of milliseconds, so the effect there is small.
+- The database worker starts before the renderer asks for it. The renderer's
+  first read used to create the worker, so it waited for the thread to start
+  and evaluate its bundle on top of the query. `bootstrapDeferredEvents()`
+  now starts the thread while the page loads
+  ([startup prewarm](sqlite-db-worker.md#startup-prewarm), kill switch
+  `IPTVNATOR_DISABLE_DB_WORKER_PREWARM`). No counter sees this, because the
+  same calls run in the same order; the wall-clock entries are
+  `loadToFirstDbResponseMs` on `launch-large` and the time from the load to
+  the first card.
+- The deferred bootstrap evaluates only what the window needs. It runs at
+  the window's `did-start-loading`, and the page load waits for whatever the
+  main thread does in that time: on the cloud VM each millisecond of module
+  evaluation there moved the load event and the first paint by about as
+  much. Three things left it:
+    - axios is evaluated by the first request (`util/lazy-axios.ts`).
+      Main-process code imports only types from `axios` and reaches the
+      client through `loadAxios()`.
+    - electron-updater is evaluated by the first update check.
+      `AppUpdateService` creates and configures the updater then, and the
+      startup check runs once the window has loaded. A build that updates
+      itself therefore still pays for it on launch, after the load instead
+      of during it.
+    - `libs/shared/epg-parser` (`time.ts`) imports `date-fns/parseISO`
+      instead of the package root, which evaluated all of date-fns for one
+      function. The two modules that run before `ready`
+      (`electron-profile-bootstrap.ts`, `store.service.ts`) import the path
+      helpers from `@iptvnator/shared/database/path-utils` instead of the
+      barrel, which evaluated drizzle-orm, better-sqlite3 and date-fns
+      before the window existed.
+
+  The kill switch `IPTVNATOR_DISABLE_LAZY_MAIN_MODULES`
+  (`startup/lazy-main-modules.ts`) evaluates axios and electron-updater with
+  the bootstrap again; the narrower imports have none. No counter sees this
+  either: the wall-clock entry is `spawnToDidFinishLoadMs`.
+- The main process reads its dependencies from its own two files. The
+  build hook compiles the plain-JavaScript dependencies into `main.app.js`
+  and `deferred-events.js`
+  ([main-process ownership](../development/electron-debugging.md#main-process-ownership)).
+  Before, a launch resolved and read 326 files of 60 packages from
+  `node_modules`; now it reads 50 files of 18 packages (better-sqlite3, and
+  shell-path with its helpers after the load). With the files in the page
+  cache that moved the window by about 20 ms on the cloud VM (598 to 576 ms);
+  with the page cache dropped before each launch the window was shown at
+  1,360 against 1,714 ms and the first card at 1,788 against 2,150 ms
+  (medians of 9 alternating launches, 2026-12-25). This is a build setting,
+  so it has no kill switch.
+
+Prewarm preview (Linux cloud VM, 4 vCPU, Xvfb, 2026-12-25, `master` at
+`789c6f70` against the prewarm build as sibling performance builds, in
+alternating rounds of one warm-up plus five measured iterations, load average
+0.3-1.3 for `launch` and 0.4-2.3 for `launch-large`):
+
+| P50 per round, ms                               | `master`      | prewarm       |
+| ----------------------------------------------- | ------------- | ------------- |
+| `launch-large` `loadToFirstDbResponseMs`        | 171 / 154     | 41 / 40       |
+| `launch-large` `spawnToFirstCardMs`             | 1,237 / 1,105 | 1,105 / 1,051 |
+| `launch-large` `spawnToRailsSettledMs`          | 1,766 / 1,586 | 1,620 / 1,530 |
+| `launch` `spawnToFirstCardMs`                   | 1,117 / 1,146 | 994 / 1,067   |
+| `launch` load to the first card, per iteration  | 443 / 433     | 312 / 342     |
+| `launch` `spawnToDidFinishLoadMs`               | 674 / 691     | 687 / 737     |
+
+The enforced counters did not move (`renderer.ipcCallsToFirstCard` 15 and
+`renderer.domMutationsToFirstCard` 520 in every iteration of both builds).
+The load event itself is not earlier, and in the harness it read 13-46 ms
+later: the gate loads a blank document first, so the worker thread starts
+exactly while the real document is released. A launch without the harness
+on the same machine shows no shift of the load (15 alternating launches:
+`DOMContentLoaded` at 637 against 632 ms) and the first card 125 ms earlier
+(1,067 against 942 ms); pinned to two cores the load moves 35 ms later and
+the first card 84 ms earlier. The gain is the worker's start time, so it is
+smaller where a thread starts faster than on this VM.
+
+Lazy modules preview (same VM and method, 2026-12-25, `master` at
+`9f0db4f7` plus the prewarm against the lazy build, load average 0.4-2.9):
+
+| P50 per round, ms                 | `master`      | lazy modules |
+| --------------------------------- | ------------- | ------------ |
+| `launch` `spawnToDidFinishLoadMs` | 762 / 770     | 644 / 623    |
+| `launch` `spawnToFirstCardMs`     | 1,086 / 1,116 | 985 / 957    |
+
+The enforced counters did not move (`renderer.ipcCallsToFirstCard` 15,
+`renderer.domMutationsToFirstCard` 520 and
+`main.modulesRegisteredBeforeWindow` 2 in every iteration of both builds). A
+launch without the harness (15 alternating launches) reaches `ready` at 238
+against 324 ms, shows the window at 587 against 702 ms and the first card at
+927 against 1,028 ms; with the kill switch the window is shown at 647 ms.
+The large profile (window 585 against 704 ms, first card 1,024 against
+1,122 ms) and a run pinned to two cores (window 645 against 786 ms) move by
+the same amount.
 
 Validation (#1716, Principle 3): deferring the download list, update status
 and dashboard recent/favorites reads until after the first render took the
@@ -2253,6 +2343,31 @@ app with a runtime-only environment, so
 builds. The first page still shows 50 cards of those 12,000, so the paged
 first read stays the next step.
 
+### Account-check latency (stage 3a)
+
+The loopback mock answers the account check in about a millisecond, so the
+journey above cannot show what a portal's latency costs.
+`IPTVNATOR_JOURNEY_ACCOUNT_CHECK_DELAY_MS=<ms>` makes the mock request
+ledger hold back `get_account_info` (and only it) by that long.
+
+Local measurement, 2026-12-22 (same Mac, one warm-up and five measured
+iterations per run, load average 4 to 7), `master b3a21a741` against the
+branch that starts reading the saved catalog ahead of the account check
+(`clickToFirstPageMs` P50 / P90):
+
+| Account-check delay | `master`      | Saved catalog first |
+| ------------------- | ------------- | ------------------- |
+| 0 ms                | 457.8 / 461.4 | 418.1 / 431.3       |
+| 150 ms              | 569.3 / 572.6 | 417.2 / 436.1       |
+| 400 ms              | 840.2 / 843.8 | 405.4 / 409.4       |
+
+`renderer.ipcCallsToFirstPage` stays 14 (13 when the account answer, and
+its timezone write, land after the first page). On `master` every
+millisecond of portal latency is added to the click; on the branch the
+first page costs the same at any latency. Two more `master` runs at 0 ms
+gave 426 and 433 ms, so the 0 ms row is within noise. What remains, about
+410 ms, is the local read of 12,000 movies for 50 cards: stage 3c.
+
 First page before the list, 2026-12-25 (4-vCPU Linux cloud VM, Electron
 43.10.1, three alternating rounds of the commit before the change and the
 branch, one warm-up and five measured iterations each, load average 1.9 to
@@ -2339,6 +2454,9 @@ documents kept in the playlists row; each iteration records it as
 The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
 complete playlist envelopes crossing the renderer/main boundary in either
 direction. `renderer.fullPlaylistItemsTransferred` counts their items.
+A playlist read in two parts
+([M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron))
+is one envelope with the channel count it carries.
 The test-only preload observes public `ipcMain.handle` registrations; it
 never serializes catalogs to measure size. It also observes the existing
 redacted renderer API success trace. No application handlers are replaced

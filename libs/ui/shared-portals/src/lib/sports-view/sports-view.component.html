@@ -327,7 +327,11 @@
                 />
             } @else {
                 <div class="sports__body">
-                    <div class="sports__list" data-test-id="sports-list">
+                    <div
+                        class="sports__list"
+                        data-test-id="sports-list"
+                        (scroll)="scrolled($event)"
+                    >
                         <ng-container [ngTemplateOutlet]="airSwitch" />
                         @for (section of sections(); track section.timing) {
                             @if (section.folded) {
@@ -475,21 +479,29 @@
                                                     </span>
                                                 </button>
                                                 @if (row.playable) {
+                                                    @let live =
+                                                        onAir(row, playing());
                                                     <button
                                                         mat-icon-button
                                                         type="button"
                                                         class="sports__play"
                                                         data-test-id="sports-watch-row"
+                                                        [attr.aria-pressed]="
+                                                            !!live
+                                                        "
                                                         [matTooltip]="
-                                                            'SPORTS.WATCH_CHANNEL'
-                                                                | translate
-                                                                    : {
-                                                                          channel:
-                                                                              row
-                                                                                  .playable
-                                                                                  .option
-                                                                                  .name,
-                                                                      }
+                                                            live
+                                                                ? ('MINI_PLAYER.CLOSE'
+                                                                  | translate)
+                                                                : ('SPORTS.WATCH_CHANNEL'
+                                                                  | translate
+                                                                      : {
+                                                                            channel:
+                                                                                row
+                                                                                    .playable
+                                                                                    .option
+                                                                                    .name,
+                                                                        })
                                                         "
                                                         [attr.aria-label]="
                                                             'SPORTS.WATCH_ON'
@@ -499,17 +511,22 @@
                                                                               .match
                                                                               .title,
                                                                           channel:
-                                                                              row
-                                                                                  .playable
-                                                                                  .option
+                                                                              (
+                                                                                  live ??
+                                                                                  row
+                                                                                      .playable
+                                                                                      .option
+                                                                              )
                                                                                   .name,
                                                                       }
                                                         "
                                                         (click)="play(row)"
                                                     >
-                                                        <mat-icon
-                                                            >play_circle</mat-icon
-                                                        >
+                                                        <mat-icon>{{
+                                                            live
+                                                                ? 'equalizer'
+                                                                : 'play_circle'
+                                                        }}</mat-icon>
                                                     </button>
                                                 }
                                             </li>
@@ -589,6 +606,7 @@
                             [(details)]="details"
                             [follows]="follows()"
                             (followsChanged)="followsChanged.emit($event)"
+                            [playing]="playing()"
                             (watch)="watch.emit($event)"
                             (programme)="programme.emit($event)"
                             (closed)="reading.set(false)"

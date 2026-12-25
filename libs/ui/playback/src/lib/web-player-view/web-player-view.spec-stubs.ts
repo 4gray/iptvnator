@@ -37,6 +37,7 @@ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 })
 export class StubVjsPlayerComponent {
     readonly retryRequested = output<void>();
+    readonly hevcSegmentsFound = output<void>();
     readonly options = input<unknown>();
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);

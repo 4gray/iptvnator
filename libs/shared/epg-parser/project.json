@@ -1,0 +1,28 @@
+{
+    "name": "shared-epg-parser",
+    "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+    "sourceRoot": "libs/shared/epg-parser/src",
+    "projectType": "library",
+    "tags": ["scope:shared", "domain:shared-runtime", "type:util"],
+    "targets": {
+        "test": {
+            "executor": "nx:run-commands",
+            "metadata": {
+                "technologies": ["vitest"]
+            }
+        },
+        "build": {
+            "executor": "@nx/js:tsc",
+            "outputs": ["{options.outputPath}"],
+            "options": {
+                "outputPath": "dist/libs/shared/epg-parser",
+                "main": "libs/shared/epg-parser/src/index.ts",
+                "tsConfig": "libs/shared/epg-parser/tsconfig.lib.json",
+                "assets": []
+            }
+        },
+        "lint": {
+            "command": "eslint \"libs/shared/epg-parser/**/*.ts\""
+        }
+    }
+}

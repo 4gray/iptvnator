@@ -5,11 +5,12 @@ import {
     type Signal,
     type WritableSignal,
 } from '@angular/core';
-import type {
-    PlaybackDiagnostic,
-    PlaybackDiagnosticCode,
-    PlaybackFallbackRequest,
-    PlaybackRecommendationTarget,
+import {
+    InlinePlaybackPlayer,
+    type PlaybackDiagnostic,
+    type PlaybackDiagnosticCode,
+    type PlaybackFallbackRequest,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import {
     VideoPlayer,
@@ -291,6 +292,28 @@ export class WebPlayerRecoveryController {
             return;
         }
         recoverySession.beginPlayerSwitch(target, this.deps.resolvedIsLive());
+    }
+
+    /** False once hls.js has failed here: sound alone beats a switch loop. */
+    canSwitchToHlsJs(): boolean {
+        return !this.deps.recoverySession
+            .attemptedTargets()
+            .has(InlinePlaybackPlayer.Html5);
+    }
+
+    /**
+     * Leaves Video.js for a stream it can only play without its picture
+     * (#2601). Video.js counts as attempted, so a later failure of hls.js
+     * does not recommend going back to it.
+     */
+    switchToHlsJs(binding: PlaybackBinding): void {
+        const { recoverySession, resolvedIsLive } = this.deps;
+        if (!recoverySession.recordFailure(binding)) return;
+        this.clearDiagnostic();
+        recoverySession.beginPlayerSwitch(
+            InlinePlaybackPlayer.Html5,
+            resolvedIsLive()
+        );
     }
 
     /** Plays the current movie or episode again from its first second. */

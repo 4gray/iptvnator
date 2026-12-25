@@ -18,20 +18,6 @@ import {
  */
 
 /**
- * The one copy inside the playlist being viewed that discovery must keep.
- *
- * A pin can point at another copy of the film in that same playlist, and
- * excluding the playlist wholesale would drop the pinned row from the list —
- * leaving the preference pointing at nothing and silently ignored.
- */
-export function pinnedCopyInPlaylist(
-    pin: VodSourcePin | null,
-    playlistId: string
-): number | null {
-    return pin && pin.playlistId === playlistId ? pin.contentId : null;
-}
-
-/**
  * The pinned row, when it is not the one already playing.
  *
  * "Make this the main source" has to survive reopening the movie, or the

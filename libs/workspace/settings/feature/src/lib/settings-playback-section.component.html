@@ -1024,6 +1024,42 @@
                         </div>
                     </div>
                 }
+
+                @if (form().value.playerSkipIntro !== false) {
+                    <div
+                        class="setting-item"
+                        data-setting-id="player-skip-intro-online"
+                        data-test-id="player-skip-intro-online-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <div class="setting-item__title">
+                                {{
+                                    'SETTINGS.PLAYER_SKIP_INTRO_ONLINE'
+                                        | translate
+                                }}
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.PLAYER_SKIP_INTRO_ONLINE_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                [aria-label]="
+                                    'SETTINGS.PLAYER_SKIP_INTRO_ONLINE'
+                                        | translate
+                                "
+                                [checked]="
+                                    form().value.playerSkipIntroOnline === 'on'
+                                "
+                                (change)="setSkipIntroOnline($event.checked)"
+                                data-test-id="player-skip-intro-online-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
             }
 
             @if (supportsFullscreenChannelPanel()) {

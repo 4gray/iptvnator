@@ -81,8 +81,23 @@ export function countJourneyMockRoutes(
     );
 }
 
+/**
+ * Holds back the account check (`player_api.php` without an action, or with
+ * `get_account_info`) by this many milliseconds, so a journey can show what a portal's latency costs.
+ * The loopback mock answers in about a millisecond, which hides that cost.
+ */
+const ACCOUNT_CHECK_ROUTES = new Set([
+    '/player_api.php',
+    '/player_api.php?action=get_account_info',
+]);
+const JOURNEY_ACCOUNT_CHECK_DELAY_ENV =
+    'IPTVNATOR_JOURNEY_ACCOUNT_CHECK_DELAY_MS';
+
 export async function startJourneyMockRequestLedger(
-    targetOrigin: string
+    targetOrigin: string,
+    accountCheckDelayMs = Number(
+        process.env[JOURNEY_ACCOUNT_CHECK_DELAY_ENV] ?? 0
+    ) || 0
 ): Promise<JourneyMockRequestLedger> {
     const target = new URL(targetOrigin);
     if (target.protocol !== 'http:') {
@@ -99,12 +114,23 @@ export async function startJourneyMockRequestLedger(
         outgoing.once('close', () => {
             active -= 1;
         });
+        const route = describeJourneyMockRoute(incoming.url);
         requests.push({
             epochMs: performance.timeOrigin + performance.now(),
             method: incoming.method ?? 'GET',
-            route: describeJourneyMockRoute(incoming.url),
+            route,
             sequence: requests.length,
         });
+        if (accountCheckDelayMs > 0 && ACCOUNT_CHECK_ROUTES.has(route)) {
+            setTimeout(() => send(incoming, outgoing), accountCheckDelayMs);
+        } else {
+            send(incoming, outgoing);
+        }
+    };
+    const send = (
+        incoming: IncomingMessage,
+        outgoing: ServerResponse
+    ): void => {
         const upstream = httpRequest(
             {
                 headers: { ...incoming.headers, host: target.host },

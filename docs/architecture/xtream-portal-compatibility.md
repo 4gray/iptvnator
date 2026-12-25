@@ -176,6 +176,18 @@ state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
 
+On a playlist bootstrap the route session starts that initialization ahead of
+the account check (`initializeContent(firstType, accountActive)`), so a saved
+catalog shows without waiting for the portal. The promise becomes the
+`beforeRemote` option of every data-source read of that initialization: the
+Electron data source awaits it before clearing an unfinished import and
+before asking the provider, and a refusal (`XtreamAccountNotActiveError`)
+leaves the saved rows untouched and ends the initialization with the block
+reason of the answered status. The route session then decides between the
+cached-offline view and the block screen exactly as before. Runtimes without
+a saved catalog wait for the answer before starting. Kill switch:
+`localStorage['xtream-open:cached-first'] = 'off'` (remove by 0.29.0).
+
 While a session imports, the workspace shell blocks only what waits for it.
 A Live TV, Movies or Series section is covered until its own entry in
 `contentLoadStateByType` is `ready`; Search and Recently added read every type
@@ -215,6 +227,71 @@ Catalog category titles accept the desktop `name`/`title` fields and the raw
 PWA `category_name` field in `XtreamCatalogFacadeService`. The all-items title
 remains a view-owned localized fallback when no category is selected; the
 shared catalog header does not normalize provider payloads itself.
+
+## Movie and series genre bar
+
+Movies and Series catalogs show a genre bar (#2560) above the grid when the
+current list names at least two genres. Genres come from the provider's free
+text `genre` field of `get_series` and, where a panel sends it, of
+`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
+verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
+series rows only); the PWA keeps the API field on its session rows. Rows saved
+before the column existed stay NULL until the source is refreshed once: the
+merge (`xtream-content-merge.ts`) sets the genres of otherwise unchanged rows in
+bulk, and fingerprint `v2` keeps that first refresh from being skipped as
+unchanged.
+
+`catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
+fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
+names by prefix, "&", "/" and "and" splitting combined names. Unknown names are
+ignored by the bar; development builds log, once per source and type, how many
+rows carry genre text and the most frequent unmapped names.
+
+The selection store counts genres over the category, search and rating result
+before the genre filter, so counts never shrink to the chosen genre. The filter
+narrows that result before the render window and the watch-status filter. The
+choice survives category changes and detail round trips (opening an item from
+All items routes through its category); a list that does not name the genre
+shows every item and the bar shows All. A content-type change clears it;
+scroll snapshots include it, and a chosen genre keeps the first page read ahead
+of the list (`withCatalogHead`) off the screen. Stalker catalogs are read in
+pages and show no bar.
+
+## Grouped movie versions
+
+`Settings.groupMovieVersions` (Settings > Appearance > Covers, #2577) shows one
+card for the rows of one film (HD, 4K, a second upload) in the movie catalog. It
+is off by default and offered only where the movie page can list the versions
+([VOD multi-source](vod-multi-source.md)), so the PWA has no such setting.
+Nothing is stored in the database.
+
+`catalog-version-groups.util.ts` decides what is one film, with the tags read by
+`catalog-version-tags.util.ts`. A wrong merge hides a film while a missed one
+only leaves two cards, so every doubt keeps rows apart. Rows join when all of
+this holds:
+
+- the normalized name (the one `findTitleSources` compares, so that the movie page
+  finds every grouped row), the bracket text without picture tags and the sound marks
+  (subtitled, dubbed, multi) are equal;
+- the language is equal, read from the title tag or else from the category. An
+  unknown language never joins a known one: on panels whose category names are
+  bare codes that rule would mix languages. "English" as a word in a category is
+  not a language, since the genre shelves next to it name none;
+- a stated year or a poster file name agrees, and no two years differ;
+- the group has at most 12 rows; longer ones are placeholder names.
+
+`createCatalogVersionsState` groups the list after category, search, rating and
+sort and before the genre bar and the watch-status filter; a card carries the
+genres of all its versions. The first row in the list's order is the card, so the first page read ahead of the list stays the
+first page. Row keys are computed once per row. Counts beside the categories
+still count streams; the header counts cards. A card shows the progress of the
+version watched furthest, the watch-status filter uses it, and the card opens
+that version.
+
+Below its title a card lists the formats its versions state in their titles or
+categories (`catalog-version-formats.util.ts`), best first, and the title drops
+its own format. Most catalogs state none, so the "N versions" badge on the cover
+stays unless every version has a format of its own.
 
 ## Cached Catalog Status And Scroll Ownership
 
@@ -1629,6 +1706,16 @@ it) and the PWA do not use the page. Kill switch:
 `localStorage['iptvnator.xtreamCatalogHead'] = 'off'` shows the skeleton
 until the list is read; remove after 0.28. Measurements:
 [J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
+
+List as text (desktop): the whole list behind that page reaches the window
+as one JSON text instead of as row objects, which are copied row by row at
+every process boundary. `DatabaseService.getXtreamContent` reads through
+`readXtreamContent`, which asks `DB_GET_CONTENT` for the text, parses it in
+the page and falls back to the rows as objects when the text does not fit
+its row count. The store, the data source and the views get the same rows
+either way. Contract, numbers and the kill switch
+(`IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ=1`, remove in 0.29.0):
+[database worker](sqlite-db-worker.md#content).
 
 A failed initial search is distinct from a successful empty result. The search
 store exposes an error state to the shared search layout; Retry retains the

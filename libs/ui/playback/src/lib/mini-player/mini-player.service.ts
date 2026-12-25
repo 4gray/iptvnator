@@ -59,6 +59,16 @@ export interface MiniPlayerSession extends MiniPlayerOffer {
     readonly key: string;
     readonly returnUrl: string;
     readonly returnState: unknown;
+    /**
+     * A channel started in the window itself, from a list that stays on
+     * screen (`MiniPlayerPreviewService`). It needs no lab: with the lab
+     * off it lives as long as the page of that list.
+     */
+    readonly preview?: {
+        readonly channel: string;
+        /** The channel's own page, where a click on the window leads. */
+        readonly target: MiniPlayerReturnTarget;
+    };
 }
 
 /**
@@ -112,7 +122,10 @@ export class MiniPlayerService {
     );
     private readonly current = signal<MiniPlayerSession | null>(null);
     /** The stream the shell shows in the floating window, if any. */
-    readonly session = computed(() => (this.enabled() ? this.current() : null));
+    readonly session = computed(() => {
+        const session = this.current();
+        return this.enabled() || session?.preview ? session : null;
+    });
 
     private leaving: Leaving | null = null;
     private offered: MiniPlayerOffer | null = null;
@@ -185,6 +198,7 @@ export class MiniPlayerService {
                     this.resumeAt.set(null);
             } else if (event instanceof NavigationEnd) {
                 this.pageState = currentHistoryState();
+                this.endPreviewLeftBehind(event.urlAfterRedirects);
                 void this.settle(event.urlAfterRedirects);
             } else if (
                 event instanceof NavigationCancel ||
@@ -235,6 +249,29 @@ export class MiniPlayerService {
         this.returned = null;
         this.handover.expectTakeover(false);
         this.close();
+    }
+
+    /**
+     * A stream is being looked up for the window. The ticket is void once
+     * anything else asks for the window or the stream's owner is gone.
+     */
+    reserve(): number {
+        return ++this.sequence;
+    }
+
+    /** Puts a looked-up stream into the window; false for a void ticket. */
+    show(ticket: number, session: Omit<MiniPlayerSession, 'key'>): boolean {
+        if (ticket !== this.sequence || this.pageStreams > 0) return false;
+        this.advancing?.abort.abort();
+        this.current.set({ ...session, key: `mini-player-${ticket}` });
+        return true;
+    }
+
+    /** Without the lab nothing plays on after its page was left. */
+    private endPreviewLeftBehind(url: string): void {
+        const session = this.current();
+        if (!session?.preview || this.enabled() || this.expanding) return;
+        if (pagePath(url) !== pagePath(session.returnUrl)) this.close();
     }
 
     /** A page player got a stream: it replaces the mini player's. */
@@ -345,6 +382,8 @@ export class MiniPlayerService {
 
     /** Closed by the user or taken over: nothing may go on playing. */
     close(): void {
+        // Nor may a stream still being looked up open the window again.
+        this.sequence++;
         // A session the window has not picked up yet has no other owner.
         this.handover.endParked();
         this.dismiss();
@@ -377,7 +416,9 @@ export class MiniPlayerService {
     /** Where "back to the page" leads for the current stream. */
     returnTarget(): MiniPlayerReturnTarget | null {
         const session = this.current();
-        return session ? miniPlayerReturnTarget(session) : null;
+        return session
+            ? (session.preview?.target ?? miniPlayerReturnTarget(session))
+            : null;
     }
 
     /**
@@ -475,8 +516,10 @@ export class MiniPlayerService {
      * The native-view Embedded MPV engine draws in a platform window under
      * the page, which cannot follow a floating element yet.
      */
-    private async canFloat(engine?: VideoPlayer | null): Promise<boolean> {
+    async canFloat(engine?: VideoPlayer | null): Promise<boolean> {
         const player = engine ?? this.settings.player?.();
+        if (player === VideoPlayer.MPV || player === VideoPlayer.VLC)
+            return false;
         if (player !== VideoPlayer.EmbeddedMpv) return true;
         try {
             const support = await window.electron?.getEmbeddedMpvSupport?.();

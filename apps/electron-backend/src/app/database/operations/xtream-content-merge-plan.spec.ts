@@ -46,6 +46,7 @@ function stored(
         tvArchive: source.tvArchive ?? null,
         tvArchiveDuration: source.tvArchiveDuration ?? null,
         directSource: source.directSource ?? null,
+        genre: source.genre ?? null,
         providerOrder,
     };
 }
@@ -61,6 +62,7 @@ describe('planContentMerge', () => {
             updates: [],
             inserts: [],
             positions: [],
+            genres: [],
             count: 3,
         });
     });
@@ -95,6 +97,32 @@ describe('planContentMerge', () => {
             { id: 12, value: repainted, titleChanged: false },
         ]);
         expect(plan.count).toBe(2);
+    });
+
+    it('sets a genre apart from the other changes, so no whole row is rewritten for it', () => {
+        const rows = [
+            stored(10, 1),
+            stored(11, 2, null, { genre: 'Drama' }),
+            stored(12, 3, null, { genre: 'Drama' }),
+            stored(13, 4),
+        ];
+        const renamed = value(4, { title: 'Renamed', genre: 'Comedy' });
+
+        const plan = planContentMerge(rows, [
+            value(1, { genre: 'Drama, Crime' }),
+            value(2, { genre: 'Drama' }),
+            value(3),
+            renamed,
+        ]);
+
+        expect(plan.genres).toEqual([
+            [10, 'Drama, Crime'],
+            [12, null],
+        ]);
+        // A row that changes anyway carries its genre along.
+        expect(plan.updates).toEqual([
+            { id: 13, value: renamed, titleChanged: true },
+        ]);
     });
 
     it('treats the same provider ID in another category as another row', () => {

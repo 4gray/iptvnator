@@ -34,7 +34,7 @@
     },
     "apps/electron-backend/src/app/database/operations/title-sources.operations.ts": {
         "complexity": {
-            "Async function 'findTitleSources'": [27]
+            "Async function 'findTitleSources'": [24]
         }
     },
     "apps/electron-backend/src/app/database/operations/xtream-catalog-state.ts": {
@@ -237,14 +237,6 @@
     "apps/electron-backend/src/app/util/validated-axios.ts": {
         "complexity": {
             "Async function 'requestWithValidatedRedirects'": [32]
-        }
-    },
-    "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
-        "complexity": {
-            "Arrow function": [29]
-        },
-        "max-lines-per-function": {
-            "Method 'setupParser'": [165]
         }
     },
     "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {
@@ -665,8 +657,8 @@
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts": {
         "max-lines-per-function": {
-            "Arrow function": [200],
-            "Function 'withSelection'": [351]
+            "Arrow function": [187],
+            "Function 'withSelection'": [343]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.ts": {
@@ -763,14 +755,9 @@
             "Function 'buildXtreamVodFallbackViewModel'": [71]
         }
     },
-    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts": {
-        "complexity": {
-            "Function 'resolveVodMultiSourceMovie'": [21]
-        }
-    },
     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts": {
         "complexity": {
-            "Async method 'syncRouteContext'": [47]
+            "Async method 'syncRouteContext'": [43]
         }
     },
     "libs/services/src/lib/playlist-backup-validation.ts": {

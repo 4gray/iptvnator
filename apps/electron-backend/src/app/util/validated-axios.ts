@@ -1,4 +1,4 @@
-import axios, {
+import type {
     AxiosRequestConfig,
     AxiosResponse,
     RawAxiosRequestHeaders,
@@ -14,6 +14,7 @@ import {
     UnsafeUrlError,
     validateRemoteUrl,
 } from '../events/url-safety';
+import { loadAxios } from './lazy-axios';
 import type { createProxyAgentFactory } from './proxy-agent';
 import {
     forceNativeDirectAgent,
@@ -416,7 +417,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
             effectiveProxy,
             onConnect,
         });
-        const response = await axios<T>({
+        const response = await loadAxios()<T>({
             ...withConditionalTag(pinnedConfig, validatedUrl, ifNoneMatch),
             maxRedirects: 0,
             url: validatedUrl.toString(),
@@ -440,7 +441,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
                           validatedUrl,
                           [headAddress(response, addresses)]
                       );
-                const result = await axios<T>({
+                const result = await loadAxios()<T>({
                     ...getConfig,
                     method: 'GET',
                     data: undefined,
