@@ -634,6 +634,13 @@
         />
     }
 
+    <app-player-media-session
+        [controller]="controller()"
+        [mediaTitle]="mediaTitle()"
+        (previousRequested)="previousEpisodeRequested.emit()"
+        (nextRequested)="nextEpisodeRequested.emit()"
+    />
+
     <app-player-skip-segment-button
         [controller]="controller()"
         [segments]="skipSegments()"
