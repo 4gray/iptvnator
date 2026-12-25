@@ -1,4 +1,7 @@
-import type { AppPlaylistSplitRead } from '@iptvnator/shared/interfaces';
+import type {
+    AppPlaylistSplitRead,
+    XtreamContentTextRead,
+} from '@iptvnator/shared/interfaces';
 import {
     redactSensitiveData,
     summarizeSqlStatementForTrace,
@@ -15,14 +18,15 @@ const MAX_TRACE_OBJECT_KEYS = 8;
 const MAX_TRACE_STRING_LENGTH = 180;
 const MAX_TRACE_DEPTH = 2;
 /**
- * Keys whose string is a stored document handed over as text. The depth
- * limit keeps the channels of a playlist object out of a trace; the head of
- * the same playlist as text could hold a stream address, so a trace gets
+ * Keys whose string is a playlist document or a list of rows handed over as
+ * text. As objects their channels and rows are summarized field by field,
+ * or left out by the depth limit; the head of the same data as text is cut
+ * at an arbitrary place and could hold a stream address, so a trace gets
  * the length only.
  */
 const DOCUMENT_TEXT_KEYS: ReadonlySet<string> = new Set<
-    keyof AppPlaylistSplitRead
->(['document']);
+    keyof AppPlaylistSplitRead | keyof XtreamContentTextRead
+>(['document', 'rowsText']);
 
 export const DEBUG_TRACE_EVENT_CHANNEL = 'IPTVNATOR_DEBUG_TRACE_EVENT';
 

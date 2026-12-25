@@ -638,7 +638,9 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        return await window.electron.dbGetContent(playlistId, type);
+        // Loaded with the first list read: startup does not need it.
+        const { readXtreamContent } = await import('./xtream-content-read-join');
+        return await readXtreamContent(window.electron, playlistId, type);
     }
 
     /**

@@ -101,6 +101,26 @@ describe('debug trace redaction', () => {
         });
     });
 
+    it('reports a list of rows handed over as text by its length only', () => {
+        const rowsText = JSON.stringify([
+            {
+                id: 1,
+                title: 'Aurora',
+                direct_source: 'https://streams.example.test/account/1.mkv',
+            },
+        ]);
+
+        const output = JSON.stringify(
+            summarizeForTrace({ rowsText, count: 1 })
+        );
+
+        expect(output).not.toContain('streams.example.test');
+        expect(output).not.toContain('Aurora');
+        expect(output).toBe(
+            `{"rowsText":{"type":"string","length":${rowsText.length}},"count":1}`
+        );
+    });
+
     it('records only the statement type for expanded worker SQL', () => {
         jest.spyOn(console, 'log').mockImplementation(() => undefined);
         const secrets = [
