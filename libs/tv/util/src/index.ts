@@ -8,6 +8,7 @@ import {
     CatalogSortPreferences,
     normalizeCatalogSort,
 } from './catalog-sort';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { CatalogSync } from './catalog-sync';
 import { normalizeTvTheme, type TvTheme } from './themes';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
@@ -80,7 +81,7 @@ export interface Media {
     };
     raw: Record<string, unknown>;
 }
-interface Category {
+export interface Category {
     id: string;
     name: string;
 }
@@ -128,6 +129,19 @@ export interface Playback {
     media?: Media;
     requiresHeaders?: boolean;
 }
+/** A verified, immutable section projection for one catalogue request.
+ * Undefined preserves legacy behavior; a projection that selects none is not undefined.
+ * Its etag is the combined household/profile preference revision.
+ */
+export interface CategoryProjection {
+    etag: string;
+    fence: string;
+    scope: PersonalScope;
+    restricted: boolean;
+    onConflict?: () => void;
+    allows: (id: string) => boolean;
+}
+export type CategoryProjections = Partial<Record<Kind, CategoryProjection>>;
 export interface ProviderClient {
     readonly serverBrowsing?: true;
     readonly capabilities: {
@@ -155,8 +169,11 @@ export interface ProviderClient {
         page: number,
         query: string,
         signal: AbortSignal,
-        sort?: CatalogSort
+        sort?: CatalogSort,
+        selection?: CategoryProjection
     ): Promise<Catalog>;
+    /** Exact provider categories for a settings editor, independent of browse selection. */
+    catalogCategories?(kind: Kind, signal: AbortSignal): Promise<Category[]>;
     details(item: Media, signal: AbortSignal): Promise<Media>;
     episodes(item: Media, signal: AbortSignal): Promise<Media[]>;
     epg(item: Media, signal: AbortSignal): Promise<Program[]>;

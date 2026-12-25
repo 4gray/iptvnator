@@ -5,6 +5,7 @@ import {
 import type {
     Catalog,
     CatalogSort,
+    CategoryProjection,
     CatalogSync,
     Kind,
     Media,
@@ -13,16 +14,16 @@ import type {
 } from '@iptvnator/tv/util';
 import { text } from '@iptvnator/tv/util';
 import { ProviderUnavailableError } from './gateway';
+import {
+    unavailable,
+    supportedSelection,
+    selectionPageMatches,
+    catalogueFailure,
+} from './server-catalog-selection';
 import { ServerCatalogueLibrary } from './server-catalogue-library';
 import { sameLibrarySource } from './library-sources';
 import type { XtreamProvider } from './xtream';
 import { ServerCatalogueRequests } from './server-catalogue-requests';
-
-const unavailable = () =>
-    new ProviderUnavailableError(
-        'Server browsing is unavailable. Reconnect the library or choose Use this TV in Settings.',
-        false
-    );
 
 /** Verify the capability and exact stored provider account before querying any index. */
 export async function verifyCatalogueSource(
@@ -140,7 +141,7 @@ export class ServerCatalogProvider implements ProviderClient {
     private readonly forceEpoch = new Map<Kind, number>();
     private readonly listeners = new Set<() => void>();
     private disposed = false;
-    private fencedAuthority?: { etag: string };
+    private fencedAuthority?: { etag: string; categorySelection: boolean };
     private revisions = new Map<
         Kind,
         { sourceEtag: string; serverRevision: number; localRevision: number }
@@ -161,15 +162,22 @@ export class ServerCatalogProvider implements ProviderClient {
         return this.local.connect(signal);
     }
     private async authority(signal: AbortSignal) {
-        if (!this.library || signal.aborted || this.disposed)
-            throw unavailable();
+        if (!this.library || signal.aborted || this.disposed) throw unavailable();
         if (this.fencedAuthority)
             return { ...this.fencedAuthority, fenced: true };
         const capability = await this.library.catalogueAuthority(signal);
         if (!capability.catalogue) throw unavailable();
         const etag = await verifyAccount(this.library, this.source, signal);
-        if (capability.fenced) this.fencedAuthority = { etag };
-        return { etag, fenced: capability.fenced };
+        if (capability.fenced)
+            this.fencedAuthority = {
+                etag,
+                categorySelection: capability.categorySelection,
+            };
+        return {
+            etag,
+            fenced: capability.fenced,
+            categorySelection: capability.categorySelection,
+        };
     }
     sync(kind: Kind): CatalogSync | undefined {
         return kind === 'episode'
@@ -229,16 +237,29 @@ export class ServerCatalogProvider implements ProviderClient {
         this.notify();
         return promise;
     }
+    catalogCategories(kind: Kind, signal: AbortSignal) {
+        return this.local.catalogCategories(kind, signal);
+    }
     catalog(
         kind: Kind,
         category: string,
         page: number,
         query: string,
         signal: AbortSignal,
-        sort: CatalogSort = 'recent'
+        sort: CatalogSort = 'recent',
+        selection?: CategoryProjection
     ): Promise<Catalog> {
         return this.requests.run(signal, (ownedSignal) =>
-            this.readPage(kind, category, page, query, ownedSignal, sort, false)
+            this.readPage(
+                kind,
+                category,
+                page,
+                query,
+                ownedSignal,
+                sort,
+                false,
+                selection
+            )
         );
     }
     private async readPage(
@@ -248,7 +269,8 @@ export class ServerCatalogProvider implements ProviderClient {
         query: string,
         signal: AbortSignal,
         sort: CatalogSort,
-        refresh: boolean
+        refresh: boolean,
+        selection?: CategoryProjection
     ): Promise<Catalog> {
         if (kind === 'episode')
             throw new Error('Episodes are opened from a series.');
@@ -260,7 +282,12 @@ export class ServerCatalogProvider implements ProviderClient {
         const epoch = this.forceEpoch.get(kind) ?? 0;
         try {
             if (!this.library) throw unavailable();
-            const { etag, fenced } = await this.authority(signal);
+            const { etag, fenced, categorySelection } =
+                await this.authority(signal);
+            const scoped =
+                fenced && categorySelection
+                    ? selection
+                    : await supportedSelection(this.library, selection, signal);
             const result = await this.library.catalogue(
                 this.source.libraryId!,
                 {
@@ -271,6 +298,12 @@ export class ServerCatalogProvider implements ProviderClient {
                     sort: kind === 'live' ? 'provider' : sort,
                     limit: XTREAM_CATALOGUE_PAGE_SIZE,
                     refresh,
+                    ...(scoped
+                        ? {
+                              scope: scoped.scope,
+                              categorySelectionEtag: scoped.etag,
+                          }
+                        : {}),
                 },
                 etag,
                 signal,
@@ -284,7 +317,8 @@ export class ServerCatalogProvider implements ProviderClient {
                 signal.aborted ||
                 currentEtag !== etag ||
                 !validPage(result, kind, page) ||
-                result.sourceEtag !== etag
+                result.sourceEtag !== etag ||
+                !selectionPageMatches(result, scoped)
             )
                 throw unavailable();
             // Browsing keeps the server's last list while the provider is down;
@@ -310,9 +344,7 @@ export class ServerCatalogProvider implements ProviderClient {
             };
         } catch (error) {
             this.fencedAuthority = undefined;
-            if (signal.aborted || error instanceof ProviderUnavailableError)
-                throw error;
-            throw unavailable();
+            throw catalogueFailure(error, signal, selection);
         }
     }
     private trackRevision(

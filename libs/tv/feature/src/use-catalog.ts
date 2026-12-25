@@ -8,6 +8,7 @@ import {
 import {
     Catalog,
     CatalogSort,
+    type CategoryProjection,
     ProviderClient,
     LatestRequest,
 } from '@iptvnator/tv/util';
@@ -18,6 +19,24 @@ const LOAD_FAILED = 'Could not load titles. Check the connection and retry.';
 /** A size limit retrying cannot pass; only a home server's is a setting. */
 export const SIZE_LIMIT_ADVICE =
     'This list is too large to load. If you use a home server, increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on it and restart it, then retry.';
+function queryKey(
+    source: string,
+    route: Route,
+    sort: CatalogSort,
+    ready: number,
+    selection?: CategoryProjection
+) {
+    return JSON.stringify([
+        source,
+        route.kind,
+        route.category,
+        route.query,
+        sort,
+        ready,
+        selection?.scope,
+        selection?.fence,
+    ]);
+}
 /** One active query survives detail navigation; a new query cancels its append lane. */
 export function useCatalog(
     route: Route,
@@ -27,17 +46,11 @@ export function useCatalog(
     finishFocus: () => void,
     sort: CatalogSort,
     reportConnection: (message: string, retryable?: boolean) => void = () =>
-        undefined
+        undefined,
+    selection?: CategoryProjection
 ) {
     const active = ['movies', 'series', 'search', 'live'].includes(route.view);
-    const key = JSON.stringify([
-        source,
-        route.kind,
-        route.category,
-        route.query,
-        sort,
-        ready,
-    ]);
+    const key = queryKey(source, route, sort, ready, selection);
     const [state, setState] = useState({
         key: '',
         catalog: empty(),
@@ -60,6 +73,7 @@ export function useCatalog(
         active,
         finishFocus,
         sort,
+        selection,
         reportConnection,
     });
     latest.current = {
@@ -70,6 +84,7 @@ export function useCatalog(
         active,
         finishFocus,
         sort,
+        selection,
         reportConnection,
     };
     /** Changes when the whole list behind the shown kind was replaced. */
@@ -111,7 +126,8 @@ export function useCatalog(
                 page,
                 current.route.query,
                 job.signal,
-                current.sort
+                current.sort,
+                current.selection
             );
             // Providers adopt a refreshed list as a first page starts, so this
             // is the revision of the rows this page uses; 0 while the list is

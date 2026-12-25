@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     Catalog,
+    type CategoryProjection,
     tvCatalogPageSize,
     CatalogSort,
     Kind,
@@ -29,7 +30,7 @@ import {
     stalkerEpisodes,
     unwrap,
 } from './stalker-series';
-import type { ProviderGateway } from './gateway';
+import { ProviderUnavailableError, type ProviderGateway } from './gateway';
 export class StalkerProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -103,8 +104,14 @@ export class StalkerProvider implements ProviderClient {
         page: number,
         query: string,
         signal: AbortSignal,
-        sort: CatalogSort = 'recent'
+        sort: CatalogSort = 'recent',
+        selection?: CategoryProjection
     ): Promise<Catalog> {
+        if (selection?.restricted)
+            throw new ProviderUnavailableError(
+                'Selected categories are not supported on TV for this Stalker source yet. Manage the source selections on your desktop.',
+                false
+            );
         const type =
             kind === 'movie' ? 'vod' : kind === 'live' ? 'itv' : 'series';
         const categories = rows(

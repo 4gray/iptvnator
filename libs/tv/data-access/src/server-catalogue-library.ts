@@ -1,6 +1,7 @@
 import { librarySource } from './library-sources';
 import {
     XTREAM_CATALOGUE_CAPABILITY,
+    CATEGORY_SELECTION_CATALOGUE_CAPABILITY,
     XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
     type XtreamCatalogueQuery,
     type Playlist,
@@ -48,6 +49,7 @@ export class ServerCatalogueLibrary extends ServerLibrary {
             fenced:
                 this.canUseNativeTransport() &&
                 capabilities.includes('xtream-catalogue-fenced-v1'),
+            categorySelection: capabilities.includes(CATEGORY_SELECTION_CATALOGUE_CAPABILITY),
         };
     }
     supportsWarmArtwork(signal: AbortSignal) {
@@ -55,6 +57,9 @@ export class ServerCatalogueLibrary extends ServerLibrary {
     }
     supportsCatalogue(signal: AbortSignal) {
         return this.supports(XTREAM_CATALOGUE_CAPABILITY, signal);
+    }
+    supportsCategorySelectionCatalogue(signal: AbortSignal) {
+        return this.supports(CATEGORY_SELECTION_CATALOGUE_CAPABILITY, signal);
     }
     async catalogueSource(sourceId: string, signal: AbortSignal) {
         let etag: string | null = null;

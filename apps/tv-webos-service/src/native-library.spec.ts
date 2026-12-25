@@ -246,3 +246,29 @@ test('native warm artwork allows exact bounded IDs only', () => {
     ])
         assert.throws(() => op(query));
 });
+
+test('native category reads and conditional writes accept only exact scoped operations', () => {
+    const category = {
+        ...base,
+        path: '/v1/playlists/source/category-selection?section=live&scope=shared',
+        method: 'GET',
+    };
+    assert.equal(decodeOperation(category).method, 'GET');
+    const patch = {
+        ...category,
+        method: 'PATCH',
+        ifMatch: '"selection1"',
+        body: JSON.stringify({
+            sourceIncarnation: 'fixture',
+            changes: [{ categoryId: '007', enabled: true }],
+        }),
+    };
+    assert.equal(decodeOperation(patch).headers['If-Match'], '"selection1"');
+    for (const bad of [
+        { ...patch, ifMatch: '*' },
+        { ...patch, body: '{}' },
+        { ...patch, token: undefined },
+        { ...base, path: '/v1/playlists/source/catalog?kind=live&scope=shared' },
+    ])
+        assert.throws(() => decodeOperation(bad));
+});

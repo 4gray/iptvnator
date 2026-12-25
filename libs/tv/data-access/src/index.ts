@@ -159,3 +159,5 @@ export { accessFor, libraryCredentialKey, subscribeAccessRenewal, validateAccess
 export { nativeTrackLists, nativeTrackOptions, type TrackOption } from './native-media-tracks';
 
 export { NativeLiveStall } from './native-live-stall';
+
+export { CategorySelectionLibrary } from './category-selection-library';

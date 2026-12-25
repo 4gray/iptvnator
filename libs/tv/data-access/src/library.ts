@@ -1,6 +1,6 @@
 import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
-import { LibraryError } from './library-error';
+import { LibraryError, libraryErrorForStatus } from './library-error';
 export { LibraryError } from './library-error';
 import type {
     HistoryScope,
@@ -103,13 +103,7 @@ export class ServerLibrary {
             );
             if (!response.ok) {
                 if (namedHistory) await preserveRefusal(response);
-                throw new LibraryError(
-                    response.status === 401
-                        ? 'Server access denied. Check the library access token.'
-                        : response.status === 412
-                          ? 'This source already exists. Refresh the library before trying again.'
-                          : 'The server library request failed. Your saved library is unchanged.'
-                );
+                throw libraryErrorForStatus(response.status);
             }
             init.readEtag?.(response.headers.get('etag'));
             return await response.json();
