@@ -1,15 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    ipcMain,
     utilityProcess,
     type BrowserWindow,
     type IpcMainInvokeEvent,
     type UtilityProcess,
 } from 'electron';
 import {
-    HOSTED_SERVER_ACCESS_CODE,
-    HOSTED_SERVER_CONTROL,
     HOSTED_SERVER_PORT,
     type HostedServerMode,
     type HostedServerStatus,
@@ -25,16 +22,13 @@ import {
 } from './store.service';
 
 import {
-    getHostedServerAccessCode,
     HOSTED_SERVER_LOCAL_URL,
     setHostedServerSession,
 } from './hosted-server-session';
-import { legacyHostedControl } from './hosted-legacy-control';
 import {
     hostedAccessCode,
     hostedDataDir,
     hostedWorkerPaths,
-    resetHostedConnectionFiles,
 } from './hosted-server-files';
 import { registerHostedDeviceEvents } from './hosted-device-control';
 import { createHostedWorkerClient } from './hosted-worker-client';
@@ -51,10 +45,9 @@ import {
     stopHostedCloudflare,
     startHostedCloudflare,
     shutdownHostedCloudflare,
-    forgetHostedCloudflareCredential,
 } from './hosted-cloudflare.service';
-import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
+import { registerHostedServerControl } from './hosted-server-control-events';
 const PORT = HOSTED_SERVER_PORT;
 
 let child: UtilityProcess | undefined;
@@ -386,90 +379,18 @@ export function registerHostedServerEvents(
         const connector = await refreshHostedCloudflareStatus();
         return connector.state === 'running' && connector.ready === true;
     });
-    handleBridgeInvoke(
-        ipcMain,
-        'hostedServerControl',
-        (event, command: unknown) => {
-            checkSender(event);
-            if (command === 'status') {
-                verifyPublicRoute();
-                return status();
-            }
-            if (command === 'test-remote') {
-                if (
-                    state.state !== 'running' ||
-                    state.mode !== 'cloudflare' ||
-                    !state.endpoint
-                )
-                    throw new Error('Remote route is unavailable');
-                return Promise.resolve(verifyPublicRoute()).then(status);
-            }
-            if (command === 'reset-setup')
-                return run(async () => {
-                    store.set(HOSTED_SERVER_ENABLED, false);
-                    await shutdownWorker();
-                    if (child) throw new Error('Hosted worker still running');
-                    resetHostedConnectionFiles();
-                    forgetHostedCloudflareCredential();
-                    store.delete(HOSTED_SERVER_MODE);
-                    store.delete(HOSTED_SERVER_CONFIGURATIONS);
-                    store.delete(HOSTED_SERVER_LAN_ADDRESS);
-                });
-            if (command === 'stop')
-                return run(async () => {
-                    store.set(HOSTED_SERVER_ENABLED, false);
-                    await shutdownWorker();
-                });
-            if (
-                command &&
-                typeof command === 'object' &&
-                'start' in command &&
-                command.start === true
-            ) {
-                if ('configuration' in command) {
-                    const mode = validateHostedMode(
-                        command.configuration,
-                        privateLanAddresses()
-                    );
-                    const token = validateHostedTunnelToken(command, mode);
-                    return run(async () => {
-                        await shutdownWorker();
-                        await start(
-                            mode.mode === 'lan' ? mode.address : '',
-                            mode,
-                            token
-                        );
-                    });
-                }
-                const address =
-                    'lanAddress' in command ? command.lanAddress : '';
-                if (
-                    typeof address !== 'string' ||
-                    (address && !privateLanAddresses().includes(address))
-                )
-                    throw new Error('Invalid hosted server address');
-                return run(() => start(address));
-            }
-            const result = legacyHostedControl(command, {
-                state: () => state,
-                setState: (value) => {
-                    state = value;
-                },
-                worker: () => child,
-                availableAddresses: privateLanAddresses,
-                savedAddress: () => store.get(HOSTED_SERVER_LAN_ADDRESS, ''),
-                stop: shutdownWorker,
-                start,
-                run,
-            });
-            if (result) return result;
-            throw new Error('Invalid hosted server command');
-        }
-    );
-    handleBridgeInvoke(ipcMain, 'hostedServerAccessCode', (event) => {
-        checkSender(event);
-        if (state.state !== 'running' || state.mode)
-            throw new Error('Server access code is unavailable');
-        return getHostedServerAccessCode();
+    registerHostedServerControl(checkSender, {
+        state: () => state,
+        setState: (value) => {
+            state = value;
+        },
+        worker: () => child,
+        status,
+        verifyPublicRoute,
+        availableAddresses: privateLanAddresses,
+        savedAddress: () => store.get(HOSTED_SERVER_LAN_ADDRESS, ''),
+        stop: shutdownWorker,
+        start,
+        run,
     });
 }
