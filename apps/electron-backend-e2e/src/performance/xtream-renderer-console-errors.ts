@@ -66,7 +66,7 @@ function classifyXtreamRendererConsoleError(
     ) {
         return 'unexpected';
     }
-    if (message.startsWith('Error saving Xtream content:')) {
+    if (message.startsWith('[Database] Error saving Xtream content:')) {
         return 'databaseSaveCancellation';
     }
     if (message.startsWith('[withContent] Error fetching content')) {

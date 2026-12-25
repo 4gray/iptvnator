@@ -115,6 +115,8 @@ function expectedSnapshot(
     const empty = isEmptyScenario(scenarioId);
     const deleted = scenarioId === XTREAM_SCENARIO_ID.DELETE_LARGE;
     const cancelled = scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT;
+    // Deleting a source removes its import status rows too.
+    const importStatus = deleted ? null : cancelled ? 'failed' : 'completed';
     const expected = {
         captureStoppedEpochMs: 1,
         categories: {
@@ -149,9 +151,9 @@ function expectedSnapshot(
         contentCount: empty ? 0 : manifest.counts.items.total,
         databaseReadStartedEpochMs: 1,
         importStatuses: {
-            live: cancelled ? 'failed' : 'completed',
-            movie: cancelled ? 'failed' : 'completed',
-            series: cancelled ? 'failed' : 'completed',
+            live: importStatus,
+            movie: importStatus,
+            series: importStatus,
         },
         matchingPlaylistCount: deleted ? 0 : 1,
         matchingPlaylistType: deleted ? null : 'xtream',

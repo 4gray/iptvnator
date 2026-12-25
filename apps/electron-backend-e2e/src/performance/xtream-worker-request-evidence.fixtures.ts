@@ -135,12 +135,9 @@ function requestIdentity(
         (scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
             scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) &&
         (operation === 'DB_UPSERT_APP_PLAYLIST' || operationOrdinal === 1);
-    const emptyDeleteFollowUp =
-        operation === 'DB_DELETE_PLAYLIST' && operationOrdinal === 2;
     const operationId =
-        (kind === XTREAM_WORKER_REQUEST_IDENTITY_KIND.PRODUCER_OPERATION ||
-            correlatedLegacy) &&
-        !emptyDeleteFollowUp
+        kind === XTREAM_WORKER_REQUEST_IDENTITY_KIND.PRODUCER_OPERATION ||
+        correlatedLegacy
             ? `operation-${requestOrdinal}`
             : null;
     return {
@@ -197,9 +194,15 @@ function phaseItemCounts(
     if (operation === 'DB_GET_APP_PLAYLIST') return [1, 0];
     if (operation === 'DB_DELETE_XTREAM_CONTENT') return [100_100, 100_100];
     if (operation === 'DB_DELETE_PLAYLIST') {
-        return ordinal === 1 ? [100_100, 100_101] : [0, 1];
+        return [100_100, 100_101];
     }
     if (operation === 'DB_GET_CATEGORIES') {
+        if (
+            scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+            scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+        ) {
+            return [[60, 20, 20][ordinal - 1] ?? null];
+        }
         return (
             [[0], [60], [0], [20], [0], [20], [60], [20], [20]][ordinal - 1] ??
             []
@@ -211,6 +214,12 @@ function phaseItemCounts(
     }
     if (operation === 'DB_GET_CONTENT') {
         if (scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT) return [0];
+        if (
+            scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
+            scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
+        ) {
+            return [[20_000, 60_000, 20_000][ordinal - 1] ?? null];
+        }
         return (
             [
                 [0],
@@ -227,7 +236,7 @@ function phaseItemCounts(
     }
     if (operation === 'DB_SAVE_CONTENT') {
         if (scenarioId === XTREAM_SCENARIO_ID.CANCEL_IMPORT) {
-            return [60, 60_000, null];
+            return [20, 20_000, null];
         }
         const index = ordinal - 1;
         return (
@@ -239,7 +248,7 @@ function phaseItemCounts(
         );
     }
     if (operation === 'DB_CLEAR_XTREAM_IMPORT_CACHE') {
-        return [ordinal === 1 ? 6_060 : 20];
+        return [[60, 2_020, 20][ordinal - 1] ?? null];
     }
     return [];
 }
