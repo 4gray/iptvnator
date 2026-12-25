@@ -135,7 +135,13 @@ export function stalkerContentMethods({
          * that a check just added titles to.
          */
         reloadContent() {
-            patchState(store, { appendError: null });
+            // The genres are of the rows read before: keep them on screen, but
+            // under no list, so the reload reads them again.
+            const genres = store.genreTexts();
+            patchState(store, {
+                appendError: null,
+                genreTexts: genres && { ...genres, listKey: '' },
+            });
             store.setPage?.(0);
             store.getContentResource.reload();
         },

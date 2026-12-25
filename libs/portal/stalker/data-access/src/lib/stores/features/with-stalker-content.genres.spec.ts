@@ -63,10 +63,13 @@ const TITLES = [
     { id: '4', category_id: '6', name: 'Delta', genres_str: '' },
 ];
 
+/** Titles a sync added to the copy after the list was opened. */
+let synced: typeof TITLES = [];
+
 type Listing = StalkerCatalogSearchQuery['listing'];
 
 const matching = (term: string, listing: Listing) =>
-    TITLES.filter(
+    [...TITLES, ...synced].filter(
         (title) =>
             title.name.toLowerCase().includes(term.toLowerCase()) &&
             (listing?.categoryId === '*' ||
@@ -104,6 +107,7 @@ describe('withStalkerContent genres from the local copy', () => {
 
     beforeEach(() => {
         copyEnabled.set(true);
+        synced = [];
         pages = jest.fn(
             async (_id: string, query: StalkerCatalogSearchQuery) => {
                 const items = matching(query.term, query.listing);
@@ -294,5 +298,48 @@ describe('withStalkerContent genres from the local copy', () => {
         expect(names()).toEqual(['Portal']);
         expect(facets()).toEqual([]);
         expect(store.contentError()).toBeNull();
+    });
+
+    it('reads the genres again when the list is reloaded inside one', async () => {
+        await open('*');
+        store.setGenreFilter('drama');
+        await settle();
+        synced = [
+            {
+                id: '5',
+                category_id: '5',
+                name: 'Epsilon',
+                genres_str: 'drama, war',
+            },
+        ];
+
+        store.reloadContent();
+        // The bar stays up while the genres are read again.
+        expect(facets()).toEqual(['drama 2', 'comedy 1', 'science_fiction 1']);
+        await settle();
+
+        expect(names()).toEqual(['Alpha', 'Gamma', 'Epsilon']);
+        expect(facets()).toEqual([
+            'drama 3',
+            'comedy 1',
+            'science_fiction 1',
+            'war 1',
+        ]);
+    });
+
+    it('goes back to the portal when the lab is off', async () => {
+        await open('5');
+        store.setGenreFilter('comedy');
+        await settle();
+        pages.mockClear();
+
+        copyEnabled.set(false);
+        store.reloadContent();
+        await settle();
+
+        expect(store.activeGenre()).toBeNull();
+        expect(names()).toEqual(['Portal']);
+        expect(facets()).toEqual([]);
+        expect(pages).not.toHaveBeenCalled();
     });
 });

@@ -197,12 +197,15 @@ async function requestGenrePage(
     categoryId: string,
     isCurrentRequest: () => boolean
 ): Promise<StalkerOrderedListResponse> {
-    const narrowed = await chosenGenreTexts(
-        runtime,
-        playlist,
-        params,
-        isCurrentRequest
-    );
+    const narrowed =
+        runtime.localCatalog() === true
+            ? await chosenGenreTexts(
+                  runtime,
+                  playlist,
+                  params,
+                  isCurrentRequest
+              )
+            : null;
     const local =
         narrowed && (await readCopy(playlist, params, categoryId, narrowed));
     if (local) return local;
