@@ -116,6 +116,7 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     dbSetCategoryLocks: 'DB_SET_CATEGORY_LOCKS',
     dbHasContent: 'DB_HAS_CONTENT',
     dbGetContent: 'DB_GET_CONTENT',
+    dbGetContentHead: 'DB_GET_CONTENT_HEAD',
     dbSaveContent: 'DB_SAVE_CONTENT',
     dbClearXtreamImportCache: 'DB_CLEAR_XTREAM_IMPORT_CACHE',
     dbSearchContent: 'DB_SEARCH_CONTENT',

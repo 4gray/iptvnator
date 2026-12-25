@@ -444,6 +444,19 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         return this.dbService.getXtreamContent(playlistId, type);
     }
 
+    async getContentHead(
+        playlistId: string,
+        type: Exclude<StreamType, 'live'>,
+        limit: number
+    ): Promise<XtreamContentItem[]> {
+        // The same fail-closed gates as the list it is the first page of.
+        if (this.parentalLock.withholdsEverything?.()) {
+            return [];
+        }
+        if (!(await this.isEnabled(playlistId, type))) return [];
+        return this.dbService.getXtreamContentHead(playlistId, type, limit);
+    }
+
     async getCachedContent(
         playlistId: string,
         type: StreamType

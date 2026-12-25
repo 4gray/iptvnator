@@ -1603,6 +1603,33 @@ and the facade maps page 0 to the skeleton and later pages to the tail
 spinner. These catalog/search surfaces use incremental loading instead of
 page buttons.
 
+First page before the list (desktop): the store holds each saved movie and
+series list whole, and reading a long list and passing it through two
+processes takes the same time whether the grid shows 50 cards or all of
+them. During an initialization the store therefore first asks the worker
+for the first `CATALOG_INITIAL_WINDOW` rows of each movie and series list
+(`getContentHead`, `DB_GET_CONTENT_HEAD`, see the
+[database worker](sqlite-db-worker.md#content)), publishes them as
+`catalogHead` (`with-content.catalog-head.ts`) and starts the list read after
+one painted frame. `catalogHeadItems` (`with-catalog-head.feature.ts`) gives
+that page to `XtreamCatalogFacadeService` only while the type is loading and
+only where it is the first page the whole list will give: the section root
+without a category, Date added (latest first), no search term, no rating or
+watch-status filter and no saved scroll position for the selection.
+Everywhere else it is `null` and the grid keeps its skeleton. While the page
+is shown the header says that the saved catalog is loading where the count
+will stand, the tail spinner stands for the rest of the list, and the
+shell's import overlay leaves that section uncovered
+(`WorkspaceShellXtreamImportService`). The list replaces the page in the same
+grid window, so the scroll position stays. The worker answers only for a
+list whose import status is `completed`: a first, cancelled or failed import
+never shows a partial list as the first page. Live channels, the offline
+cached view (it hydrates the open section without an account check before
+it) and the PWA do not use the page. Kill switch:
+`localStorage['iptvnator.xtreamCatalogHead'] = 'off'` shows the skeleton
+until the list is read; remove after 0.28. Measurements:
+[J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
+
 A failed initial search is distinct from a successful empty result. The search
 store exposes an error state to the shared search layout; Retry retains the
 query, content-type filters and hidden-category choice. New searches clear the

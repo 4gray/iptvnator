@@ -155,13 +155,17 @@ default environment. Individual browser specs can opt into jsdom with
 jsdom with zoneless change detection. Service suites such as
 `portal-shared-util`, `shared-server-storage` and `shared-tmdb-runtime` use
 this setup without the Angular JIT plugin. The plugin compiles templates
-for the suites listed in `compileComponents`. The three portal component
-suites (`portal-catalog-feature`, `portal-downloads-feature` and
-`shared-portals`) opt into the plugin's single-pass JIT transform with
-`fastCompile`. Keep the spec type check and the Angular web build as the
-separate checks for TypeScript and template diagnostics.
-EPG and playback load their own browser API shims. Use async hooks and
-await external IPC promises before `fixture.whenStable()`.
+for the suites listed in `compileComponents`. The single-pass JIT transform
+(`fastCompile`) is enabled for `portal-catalog-feature`,
+`portal-downloads-feature`, `shared-portals`, `ui-playback` and
+`workspace-settings-feature`. Before enabling it for another suite, compare
+the JUnit test cases and the source files in the coverage reports. Keep the
+spec type check and the Angular web build as separate checks for TypeScript
+and template diagnostics.
+
+EPG and playback load their own browser API shims. Playback also waits for
+pending dynamic imports before Vitest closes each file's VM. Use async hooks
+and await external IPC promises before `fixture.whenStable()`.
 
 The settings registry and profile swatch tests read the English translations
 from disk. Their project targets extend the shared test inputs with

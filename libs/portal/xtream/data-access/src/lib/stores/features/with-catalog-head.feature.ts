@@ -1,0 +1,83 @@
+import { computed } from '@angular/core';
+import { signalStoreFeature, type, withComputed } from '@ngrx/signals';
+import type { ContentState } from './with-content.state';
+import {
+    matchesCurrentSelection,
+    type SelectionState,
+    type XtreamSelectionItem,
+} from './with-selection.models';
+
+/**
+ * What the catalog view shows while the selected movie or series list is
+ * still being read: the first page the store read ahead of it.
+ *
+ * The page was read in one order and without filters, so it stands in for
+ * the list only while the view asks for exactly that: every category, no
+ * search, no rating or watch filter, newest first. A saved scroll position
+ * needs the rows the user had scrolled to, which the page does not have.
+ * In every other case the view waits for the list, as it did before.
+ */
+export function withCatalogHead() {
+    return signalStoreFeature(
+        {
+            state: type<
+                Pick<ContentState, 'catalogHead' | 'contentLoadStateByType'> &
+                    Pick<
+                        SelectionState,
+                        | 'categorySearchTerm'
+                        | 'contentSortMode'
+                        | 'minRating'
+                        | 'savedCatalogScrolls'
+                        | 'selectedCategoryId'
+                        | 'selectedContentType'
+                        | 'watchStateFilter'
+                    > & { currentPlaylist: { id: string } | null }
+            >(),
+        },
+        withComputed((store) => ({
+            catalogHeadItems: computed(
+                (): readonly XtreamSelectionItem[] | null => {
+                    const head = store.catalogHead();
+                    const contentType = store.selectedContentType();
+                    if (
+                        !head ||
+                        head.type !== contentType ||
+                        head.playlistId !== store.currentPlaylist()?.id ||
+                        store.contentLoadStateByType()[contentType] !==
+                            'loading'
+                    ) {
+                        return null;
+                    }
+
+                    const selection = {
+                        contentType,
+                        categoryId: store.selectedCategoryId(),
+                        searchTerm: store.categorySearchTerm(),
+                        sortMode: store.contentSortMode(),
+                        minRating: store.minRating(),
+                        watchStateFilter: store.watchStateFilter(),
+                    };
+                    const showsWholeList =
+                        selection.categoryId === null &&
+                        selection.searchTerm.trim() === '' &&
+                        selection.sortMode === 'date-desc' &&
+                        !((selection.minRating ?? 0) > 0) &&
+                        selection.watchStateFilter === null;
+                    if (
+                        !showsWholeList ||
+                        store
+                            .savedCatalogScrolls()
+                            .some((saved) =>
+                                matchesCurrentSelection(saved, selection)
+                            )
+                    ) {
+                        return null;
+                    }
+                    // Rows of the saved list, typed as the selection selectors
+                    // type the list itself.
+                    return head.items as readonly unknown[] as readonly XtreamSelectionItem[];
+                }
+            ),
+        }))
+    );
+}
