@@ -1752,6 +1752,44 @@ library features over a whole catalog instead of one server page.
   and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
   removed exactly as many titles as it added outside the first pages keeps
   the removed ones until a later full pass.
+- **Checks.** Every pass over a copy that was read in full once is a check
+  (`StalkerCatalogChecksService`, `stalker-catalog-checks.service.ts`): the
+  sync service tells it how many titles of each stored page the copy did not
+  hold, and when the last content type ends, or the first one fails, the
+  service keeps the outcome (`complete` or the failing status, new titles by
+  type, started by the schedule or by the user, seen or not). The interval
+  (manually, 1, 3 or 7 days; manually by default) and that last outcome live
+  in `localStorage` under `iptvnator.stalkerCatalogChecks`, keyed by playlist
+  id, and go away with the copy; no table changed. A check stopped by hand
+  reports nothing. What a running check has found is stored with the
+  record (`pending`), so a check the app's exit interrupted reports all of
+  it when a later look or a visit to the source continues it. The schedule only runs while the app is open:
+  `WorkspaceShellStalkerCatalogSyncService` looks one minute after the shell
+  starts and every half hour after that, with the lab on, and
+  `runDueStalkerCatalogChecks` starts the copies whose last look
+  (`checkedAt`, or the time a check failed) is older than their interval.
+  They go through the same one-at-a-time queue, a source without a schedule
+  is not read at all, and a failed check is tried again one interval later,
+  not at every look. The panel (`withStalkerCatalogCheck`) shows the interval
+  select, "Check now", and one result line: new titles with a per-row
+  "+N" and a "Show new" link to the section (newest first), "Nothing new",
+  or the failure together with the word that the saved copy is still in use
+  (rows keep the stored totals).
+  The button shows a check mark for unseen new titles and a dot for an
+  unseen failed scheduled check; a background check that found nothing
+  leaves no mark.
+- **Categories while the portal is away.** The copy stores titles with a
+  category id but no category names, so `loadStalkerCategories` remembers
+  the movie and series lists the portal returns (`localStorage`,
+  `iptvnator.stalkerCategoryLists`, by playlist id, lab on only;
+  `with-stalker-content.category-memory.ts`). When the category request
+  fails and that section has a finished copy, the rail is drawn from the
+  remembered list instead of the error state, and the category pages come
+  from the copy as usual. The remembered list goes into the store's
+  category slice (the rail and the pages read it) and the section is
+  marked in `runtime.rememberedCategorySections`, so the next load asks
+  the portal again instead of taking it for the session's list. Without a
+  finished copy, and for live TV and radio, the failure shows as before.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.

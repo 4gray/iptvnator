@@ -1,9 +1,13 @@
-import type {
-    StalkerCatalogItemWrite,
-    StalkerCatalogType,
+import {
+    createPortalRequestError,
+    readPortalRequestFailure,
+    type PlaylistMeta,
+    type StalkerCatalogItemWrite,
+    type StalkerCatalogType,
 } from '@iptvnator/shared/interfaces';
 import { normalizeStalkerEntityId } from './stalker-favorite-identity';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
+import { executeStalkerRequest, type StalkerRequestDeps } from './stores/utils';
 
 /** Reading one `get_ordered_list` page for the local catalog copy. */
 export type StalkerCatalogWireRow = Record<string, unknown>;
@@ -87,7 +91,7 @@ export function isStalkerCatalogRefusal(error: unknown): boolean {
  * One page of the whole catalog, newest first: the order a refresh relies on
  * to meet new titles before the ones the copy already holds.
  */
-export function stalkerCatalogPageRequest(
+function stalkerCatalogPageRequest(
     type: StalkerCatalogType,
     page: number
 ): Record<string, string | number> {
@@ -99,4 +103,27 @@ export function stalkerCatalogPageRequest(
         sortby: 'added',
         p: page,
     };
+}
+
+/** Asks the portal for one catalog page; a refusal or a dead link throws. */
+export async function fetchStalkerCatalogPage(
+    deps: StalkerRequestDeps,
+    playlist: PlaylistMeta,
+    type: StalkerCatalogType,
+    page: number
+): Promise<ReturnType<typeof parseStalkerCatalogPage>> {
+    const response = await executeStalkerRequest<StalkerCatalogResponse>(
+        deps,
+        playlist,
+        stalkerCatalogPageRequest(type, page),
+        { silent: true }
+    );
+    if (isStalkerAuthorizationFailure(response)) {
+        throw response;
+    }
+    const transportFailure = readPortalRequestFailure(response);
+    if (transportFailure) {
+        throw createPortalRequestError(transportFailure, 'stalker');
+    }
+    return parseStalkerCatalogPage(response);
 }
