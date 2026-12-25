@@ -8,6 +8,11 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
+import {
+    getAndroidLibraryControls,
+    getAndroidSettingsControls,
+    getAndroidShellControls,
+} from '@iptvnator/services';
 import { StandbyViewComponent } from '@iptvnator/ui/state';
 import { WelcomePasteComponent } from './welcome-paste/welcome-paste.component';
 import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
@@ -90,6 +95,12 @@ let nextId = 0;
 })
 export class EmptyStateComponent {
     readonly type = input.required<EmptyStateType>();
+    private readonly androidSettings = getAndroidSettingsControls();
+    private readonly androidLibrary = getAndroidLibraryControls();
+    readonly handheld = !!getAndroidShellControls();
+    readonly connectLibraryAvailable =
+        !!this.androidSettings &&
+        !this.androidLibrary?.libraryConnection().origin;
 
     readonly addPlaylistClicked = output<PlaylistType | undefined>();
     /** Text pasted into the welcome field, for the add-source dialog. */
@@ -97,6 +108,10 @@ export class EmptyStateComponent {
 
     readonly sourceCards = SOURCE_CARDS;
     readonly typesLabelId = `welcome-types-${nextId++}`;
+
+    onConnectLibrary(): void {
+        this.androidSettings?.openSettingsSection('server');
+    }
 
     onAddPlaylist(type?: PlaylistType): void {
         this.addPlaylistClicked.emit(type);

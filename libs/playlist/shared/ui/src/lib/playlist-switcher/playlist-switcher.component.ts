@@ -24,7 +24,10 @@ import {
     sourceDisplayName,
     sourceMetaParts,
 } from '@iptvnator/playlist/shared/util';
-import { injectTranslationTick } from '@iptvnator/services';
+import {
+    getAndroidShellControls,
+    injectTranslationTick,
+} from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { SourceTileComponent } from '../source-row/source-tile.component';
 import { PlaylistSwitcherOpenService } from './playlist-switcher-open.service';
@@ -72,6 +75,7 @@ const VIEWPORT_MARGIN = 12;
 })
 export class PlaylistSwitcherComponent {
     private readonly playlistContext = inject(PlaylistContextFacade);
+    private readonly handheld = !!getAndroidShellControls();
     private readonly statusService = inject(SourceStatusService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
@@ -95,7 +99,11 @@ export class PlaylistSwitcherComponent {
     readonly displayTitle = computed(() => {
         this.languageTick();
         if (!this.activePlaylistId()) {
-            return this.translate.instant('HOME.PLAYLISTS.SELECT_PLAYLIST');
+            return this.translate.instant(
+                this.handheld && this.playlistContext.playlists().length === 0
+                    ? 'HOME.PLAYLISTS.NO_SOURCES_YET'
+                    : 'HOME.PLAYLISTS.SELECT_PLAYLIST'
+            );
         }
         const active = this.activePlaylist();
         return (
@@ -108,7 +116,10 @@ export class PlaylistSwitcherComponent {
         this.languageTick();
         const active = this.activePlaylist();
         if (!active) {
-            return this.subtitle();
+            return this.handheld &&
+                this.playlistContext.playlists().length === 0
+                ? ''
+                : this.subtitle();
         }
         return sourceMetaParts(
             active,

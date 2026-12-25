@@ -187,3 +187,23 @@
         padding-top: 8px;
     }
 }
+
+:host-context(.handheld-settings-menu) {
+    .panel-title {
+        padding: 12px 16px 8px;
+    }
+    .settings-nav {
+        padding: 0 12px;
+    }
+    .settings-nav__group-label {
+        padding: 8px 10px 4px;
+    }
+    .nav-item {
+        min-height: 48px;
+        padding: 0 10px;
+    }
+    .settings-nav__footer {
+        margin-top: 4px;
+        padding-top: 4px;
+    }
+}
