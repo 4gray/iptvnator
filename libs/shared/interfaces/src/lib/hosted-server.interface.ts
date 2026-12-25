@@ -9,6 +9,7 @@ export type HostedDeviceCommand =
     | { action: 'list'; inviteId?: string }
     | { action: 'approve'; claimId: string }
     | { action: 'revoke'; deviceId: string }
+    | { action: 'revoke-all' }
     | { action: 'set-device-approval'; deviceId: string; canApprove: boolean }
     | { action: 'browser-settings' }
     | { action: 'set-browser-password'; password: string | null };
@@ -34,6 +35,7 @@ export interface HostedDeviceResults {
     list: HostedDeviceList;
     approve: void;
     revoke: void;
+    'revoke-all': void;
     'set-device-approval': void;
     'browser-settings': { passwordConfigured: boolean };
     'set-browser-password': void;
@@ -96,6 +98,7 @@ export type HostedServerCommand =
     | 'status'
     | 'test-remote'
     | 'stop'
+    | 'reset-setup'
     | { start: true; configuration: HostedServerMode; connectorToken?: string }
     | { start: true; lanAddress?: string }
     | { restart: true; lanAddress: string }

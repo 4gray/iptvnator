@@ -133,6 +133,11 @@ export function stopHostedCloudflare(): void {
         phase = 'stopped';
     }
 }
+export function forgetHostedCloudflareCredential(): void {
+    if (child) throw new Error('Stop the connector first');
+    rmSync(credential(), { force: true });
+}
+
 export function shutdownHostedCloudflare(): Promise<void> {
     const processChild = child;
     if (!processChild) return Promise.resolve();
@@ -246,8 +251,7 @@ export function registerHostedCloudflareEvents(
                     return getHostedCloudflareStatus();
                 }
                 if (command === 'forget') {
-                    if (child) throw new Error('Stop the connector first');
-                    rmSync(credential(), { force: true });
+                    forgetHostedCloudflareCredential();
                     return getHostedCloudflareStatus();
                 }
                 if (

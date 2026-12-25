@@ -9,6 +9,7 @@ import {
     timingSafeEqual,
 } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
+import { revokeHostedPairingCredentials } from '@iptvnator/shared/database';
 
 const LIFETIME = 5 * 60_000;
 const MAX_PENDING = 100;
@@ -337,6 +338,15 @@ export class DevicePairingStore {
                     : 'DELETE FROM server_paired_devices WHERE id = ? AND cloudflare = 0')
                 .run(id).changes > 0
         );
+    }
+
+    revokeAll(): void {
+        revokeHostedPairingCredentials(this.db, false);
+        // Synchronous with the transaction; pending claims, invites and
+        // browser approval sessions can no longer be completed.
+        this.invites.clear();
+        this.claims.clear();
+        this.sessions.clear();
     }
 
     private retractInvites(id: string): void {

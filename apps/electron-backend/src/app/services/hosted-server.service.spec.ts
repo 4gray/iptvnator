@@ -1,5 +1,12 @@
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
+import Database from 'better-sqlite3';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { app, ipcMain, utilityProcess, type BrowserWindow } from 'electron';
@@ -47,7 +54,7 @@ jest.mock('./store.service', () => ({
     HOSTED_SERVER_INSTANCE_ID: 'HOSTED_SERVER_INSTANCE_ID',
     HOSTED_SERVER_LAN_ADDRESS: 'HOSTED_SERVER_LAN_ADDRESS',
     HOSTED_SERVER_MODE: 'HOSTED_SERVER_MODE',
-    store: { get: jest.fn(), set: jest.fn() },
+    store: { get: jest.fn(), set: jest.fn(), delete: jest.fn() },
 }));
 
 const lanAddress = '192.168.40.5';
@@ -140,6 +147,9 @@ describe('desktop hosted server lifecycle', () => {
         (store.set as jest.Mock).mockImplementation((key, value) =>
             settings.set(key, value)
         );
+        (store.delete as jest.Mock).mockImplementation((key) =>
+            settings.delete(key)
+        );
         registerHostedServerEvents(
             () => ({ webContents }) as unknown as BrowserWindow
         );
@@ -151,8 +161,115 @@ describe('desktop hosted server lifecycle', () => {
         rmSync(directory, { recursive: true, force: true });
     });
 
+    it('stops hosting and resets only pairing credentials and saved connection setup', async () => {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        const worker = nextWorker(ready);
+        await control({
+            start: true,
+            configuration: {
+                mode: 'lan',
+                address: lanAddress,
+                access: 'paired',
+            },
+        });
+        const hosted = join(directory, 'hosted-server');
+        const file = join(hosted, 'databases', 'iptvnator.db');
+        mkdirSync(dirname(file), { recursive: true });
+        const db = new Database(file);
+        db.exec(`
+            CREATE TABLE server_paired_devices(id TEXT, token_digest TEXT, cloudflare INTEGER, revoked INTEGER, can_approve INTEGER);
+            INSERT INTO server_paired_devices VALUES ('local','local-digest',0,0,1),('cloudflare','cloud-digest',1,0,1);
+            CREATE TABLE server_pairing_settings(id INTEGER, password_hash TEXT);
+            INSERT INTO server_pairing_settings VALUES (1,'synthetic-password');
+            CREATE TABLE library_fixture(id TEXT);
+            INSERT INTO library_fixture VALUES ('favorite-and-instance-fixture');
+        `);
+        db.close();
+        writeFileSync(
+            join(hosted, 'cloudflare-token.enc'),
+            'synthetic-credential'
+        );
+        expect(existsSync(join(hosted, 'access-code'))).toBe(true);
+        await expect(control('reset-setup')).resolves.toMatchObject({
+            state: 'stopped',
+            autoStart: false,
+        });
+        expect(worker.postMessage).toHaveBeenCalledWith('stop');
+        expect(settings.has(HOSTED_SERVER_MODE)).toBe(false);
+        expect(settings.has(HOSTED_SERVER_CONFIGURATIONS)).toBe(false);
+        expect(settings.has(HOSTED_SERVER_LAN_ADDRESS)).toBe(false);
+        expect(settings.get(HOSTED_SERVER_INSTANCE_ID)).toBe(ready.instanceId);
+        expect(existsSync(join(hosted, 'access-code'))).toBe(false);
+        expect(existsSync(join(hosted, 'cloudflare-token.enc'))).toBe(false);
+        const reopened = new Database(file, { fileMustExist: true });
+        try {
+            expect(
+                reopened
+                    .prepare(
+                        'SELECT id, revoked, can_approve FROM server_paired_devices'
+                    )
+                    .all()
+            ).toEqual([{ id: 'cloudflare', revoked: 1, can_approve: 0 }]);
+            expect(
+                reopened.prepare('SELECT * FROM server_pairing_settings').all()
+            ).toEqual([]);
+            expect(
+                reopened.prepare('SELECT * FROM library_fixture').all()
+            ).toEqual([{ id: 'favorite-and-instance-fixture' }]);
+        } finally {
+            reopened.close();
+        }
+        await expect(control('reset-setup')).resolves.toMatchObject({
+            state: 'stopped',
+        });
+        expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails closed on ambiguous pairing schema without deleting saved credentials or library data', async () => {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        const saved = { mode: 'lan', address: lanAddress, access: 'paired' };
+        settings.set(HOSTED_SERVER_MODE, saved);
+        settings.set(HOSTED_SERVER_ENABLED, true);
+        const hosted = join(directory, 'hosted-server');
+        const file = join(hosted, 'databases', 'iptvnator.db');
+        mkdirSync(dirname(file), { recursive: true });
+        const db = new Database(file);
+        db.exec(
+            "CREATE TABLE server_paired_devices(id TEXT, cloudflare INTEGER); INSERT INTO server_paired_devices VALUES ('synthetic',1)"
+        );
+        db.close();
+        writeFileSync(join(hosted, 'access-code'), 'synthetic-code');
+        writeFileSync(
+            join(hosted, 'cloudflare-token.enc'),
+            'synthetic-credential'
+        );
+        await expect(control('reset-setup')).rejects.toThrow('needs migration');
+        expect(settings.get(HOSTED_SERVER_MODE)).toEqual(saved);
+        expect(settings.get(HOSTED_SERVER_ENABLED)).toBe(false);
+        expect(existsSync(join(hosted, 'access-code'))).toBe(true);
+        expect(existsSync(join(hosted, 'cloudflare-token.enc'))).toBe(true);
+        const reopened = new Database(file, { fileMustExist: true });
+        try {
+            expect(
+                reopened.prepare('SELECT * FROM server_paired_devices').all()
+            ).toEqual([{ id: 'synthetic', cloudflare: 1 }]);
+        } finally {
+            reopened.close();
+        }
+        expect(utilityProcess.fork).not.toHaveBeenCalled();
+    });
+
     it('leaves a retired proxy stopped and keeps saved profiles for a manual restart', async () => {
-        addAssets(join(directory, 'hosted-backend/main.cjs'), join(directory, 'hosted-pwa'));
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
         const proxy = {
             mode: 'proxy',
             origin: 'https://retired.example.test',
@@ -180,7 +297,9 @@ describe('desktop hosted server lifecycle', () => {
             'Invalid hosted server mode'
         );
         nextWorker(ready);
-        expect(await control({ start: true, configuration: https })).toMatchObject({
+        expect(
+            await control({ start: true, configuration: https })
+        ).toMatchObject({
             state: 'running',
             endpoint: https.origin,
             configuration: https,
@@ -337,10 +456,15 @@ describe('desktop hosted server lifecycle', () => {
             join(directory, 'hosted-backend/main.cjs'),
             join(directory, 'hosted-pwa')
         );
-        jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, {
-            status: 401,
-            headers: { 'WWW-Authenticate': 'Bearer resource_metadata="https://tunnel.example.test"' },
-        }));
+        jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(null, {
+                status: 401,
+                headers: {
+                    'WWW-Authenticate':
+                        'Bearer resource_metadata="https://tunnel.example.test"',
+                },
+            })
+        );
         const lan = { mode: 'lan', address: lanAddress, access: 'paired' };
         const tunnel = {
             mode: 'cloudflare',
@@ -362,18 +486,26 @@ describe('desktop hosted server lifecycle', () => {
         settings.set(HOSTED_SERVER_MODE, lan);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, lanAddress);
         nextWorker(ready);
-        expect(await control({ start: true, configuration: tunnel })).toMatchObject({
+        expect(
+            await control({ start: true, configuration: tunnel })
+        ).toMatchObject({
             configuration: tunnel,
             lanAddress,
             savedConfigurations: { lan, cloudflare: tunnel },
         });
         nextWorker(ready);
-        expect(await control({ start: true, configuration: https })).toMatchObject({
+        expect(
+            await control({ start: true, configuration: https })
+        ).toMatchObject({
             configuration: https,
             lanAddress,
             savedConfigurations: { lan, cloudflare: tunnel, https },
         });
-        expect(settings.get(HOSTED_SERVER_CONFIGURATIONS)).toEqual({ lan, cloudflare: tunnel, https });
+        expect(settings.get(HOSTED_SERVER_CONFIGURATIONS)).toEqual({
+            lan,
+            cloudflare: tunnel,
+            https,
+        });
 
         await stopHostedServerForRestart();
         nextWorker(ready);

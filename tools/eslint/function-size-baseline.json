@@ -221,7 +221,7 @@
     },
     "apps/electron-backend/src/app/services/hosted-device-control.ts": {
         "complexity": {
-            "Async arrow function": [44]
+            "Async arrow function": [29]
         }
     },
     "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
@@ -284,7 +284,7 @@
     },
     "apps/web-backend/src/app/storage/device-pairing-router.ts": {
         "max-lines-per-function": {
-            "Function 'createDevicePairingRouter'": [346]
+            "Function 'createDevicePairingRouter'": [340]
         }
     },
     "apps/web-backend/src/app/storage/profiles-router.ts": {

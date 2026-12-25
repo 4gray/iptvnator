@@ -54,7 +54,7 @@ describe('hosted device settings', () => {
                     };
                 if (action === 'approve')
                     snapshot = { pending: [], devices: [device] };
-                if (action === 'revoke')
+                if (action === 'revoke' || action === 'revoke-all')
                     snapshot = { pending: [], devices: [] };
                 if (action === 'set-device-approval') {
                     snapshot = {
@@ -94,6 +94,26 @@ describe('hosted device settings', () => {
         fixture.destroy();
         window.electron = originalElectron;
         vi.useRealTimers();
+    });
+
+    it('requires destructive confirmation and clears the visible invite and device list after bulk revoke', async () => {
+        snapshot = { pending: [], devices: [device] };
+        clickButton('[data-test-id="hosted-device-pair"]');
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        clickButton('[data-test-id="hosted-devices-revoke-all"]');
+        expect(control).not.toHaveBeenCalledWith({ action: 'revoke-all' });
+        expect(confirm.mock.lastCall?.[0]).toMatchObject({
+            tone: 'destructive',
+            message: 'HOSTED_SERVER.REVOKE_ALL_CONFIRM',
+        });
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(control).toHaveBeenCalledWith({ action: 'revoke-all' });
+        expect(root.querySelector('qrcode')).toBeNull();
+        expect(root.textContent).toContain('HOSTED_SERVER.ALL_DEVICES_REVOKED');
+        expect(root.textContent).not.toContain(device.name);
     });
 
     it('shows a single-use QR, allows copying it, and requires approval and revocation actions', async () => {

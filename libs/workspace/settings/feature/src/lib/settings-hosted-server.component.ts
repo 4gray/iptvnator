@@ -18,7 +18,8 @@ import {
 } from '@iptvnator/ui/components/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { DialogService } from '@iptvnator/ui/components';
 import { timer } from 'rxjs';
 import {
     type HostedCloudflareStatus,
@@ -208,6 +209,8 @@ export class SettingsHostedServerComponent {
     });
 
     private readonly clipboard = inject(Clipboard);
+    private readonly dialog = inject(DialogService);
+    private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly drafts = inject(HostedServerDrafts);
     private initialized = false;
@@ -272,6 +275,55 @@ export class SettingsHostedServerComponent {
 
     async stop(): Promise<void> {
         await this.control('stop');
+    }
+
+    confirmResetSetup(): void {
+        void this.dialog.openConfirmDialog({
+            title: this.translate.instant('HOSTED_SERVER.RESET_SETUP'),
+            subtitle: this.translate.instant('HOSTED_SERVER.TITLE'),
+            message: this.translate.instant(
+                'HOSTED_SERVER.RESET_SETUP_CONFIRM'
+            ),
+            confirmLabel: this.translate.instant('HOSTED_SERVER.RESET_SETUP'),
+            tone: 'destructive',
+            onConfirm: () => void this.resetSetup(),
+        });
+    }
+
+    private async resetSetup(): Promise<void> {
+        if (this.busy()) return;
+        this.busy.set(true);
+        this.revision++;
+        this.error.set('');
+        this.feedback.set('');
+        try {
+            const status =
+                await window.electron.hostedServerControl!('reset-setup');
+            this.status.set(status);
+            this.connector.update((connector) =>
+                connector
+                    ? {
+                          ...connector,
+                          state:
+                              connector.state === 'unavailable'
+                                  ? 'unavailable'
+                                  : 'stopped',
+                          savedToken: false,
+                          ready: false,
+                      }
+                    : undefined
+            );
+            this.drafts.values.clear();
+            this.drafts.mode = undefined;
+            this.lanShareAddress.set('');
+            this.showMode('lan', status);
+            this.feedback.set('HOSTED_SERVER.SETUP_RESET');
+        } catch {
+            this.error.set('HOSTED_SERVER.SETUP_RESET_FAILED');
+        } finally {
+            this.busy.set(false);
+            void this.readStatus();
+        }
     }
 
     async shareOnLan(): Promise<void> {

@@ -34,6 +34,7 @@ import {
     hostedAccessCode,
     hostedDataDir,
     hostedWorkerPaths,
+    resetHostedConnectionFiles,
 } from './hosted-server-files';
 import { registerHostedDeviceEvents } from './hosted-device-control';
 import { createHostedWorkerClient } from './hosted-worker-client';
@@ -50,6 +51,7 @@ import {
     stopHostedCloudflare,
     startHostedCloudflare,
     shutdownHostedCloudflare,
+    forgetHostedCloudflareCredential,
 } from './hosted-cloudflare.service';
 import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
@@ -402,6 +404,17 @@ export function registerHostedServerEvents(
                     throw new Error('Remote route is unavailable');
                 return Promise.resolve(verifyPublicRoute()).then(status);
             }
+            if (command === 'reset-setup')
+                return run(async () => {
+                    store.set(HOSTED_SERVER_ENABLED, false);
+                    await shutdownWorker();
+                    if (child) throw new Error('Hosted worker still running');
+                    resetHostedConnectionFiles();
+                    forgetHostedCloudflareCredential();
+                    store.delete(HOSTED_SERVER_MODE);
+                    store.delete(HOSTED_SERVER_CONFIGURATIONS);
+                    store.delete(HOSTED_SERVER_LAN_ADDRESS);
+                });
             if (command === 'stop')
                 return run(async () => {
                     store.set(HOSTED_SERVER_ENABLED, false);

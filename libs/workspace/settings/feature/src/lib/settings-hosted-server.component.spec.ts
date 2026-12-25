@@ -6,6 +6,7 @@ import type {
     HostedServerStatus,
 } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
+import { DialogService } from '@iptvnator/ui/components';
 import { SettingsHostedServerComponent } from './settings-hosted-server.component';
 
 const address = '192.168.40.5';
@@ -29,6 +30,7 @@ describe('hosted server settings', () => {
     const control = vi.fn();
     const connector = vi.fn();
     const copy = vi.fn();
+    const confirm = vi.fn();
     const devices = vi.fn();
     const getPathForFile = vi.fn();
     let fixture: ComponentFixture<SettingsHostedServerComponent>;
@@ -62,7 +64,10 @@ describe('hosted server settings', () => {
         devices.mockResolvedValue({ passwordConfigured: false });
         TestBed.configureTestingModule({
             imports: [SettingsHostedServerComponent, TranslateModule.forRoot()],
-            providers: [{ provide: Clipboard, useValue: { copy } }],
+            providers: [
+                { provide: Clipboard, useValue: { copy } },
+                { provide: DialogService, useValue: { openConfirmDialog: confirm } },
+            ],
         });
         fixture = TestBed.createComponent(SettingsHostedServerComponent);
         component = fixture.componentInstance;
@@ -75,6 +80,52 @@ describe('hosted server settings', () => {
         fixture.destroy();
         window.electron = originalElectron;
         vi.useRealTimers();
+    });
+
+    it('requires confirmation before clearing setup and remembers no old connection drafts', async () => {
+        setStatus({
+            state: 'stopped',
+            configuration: tunnel,
+            savedConfigurations: { cloudflare: tunnel },
+        });
+        component.selectMode('cloudflare');
+        component.connector.set({
+            state: 'running',
+            savedToken: true,
+            secureStorage: true,
+            ready: true,
+        });
+        component.token.set('synthetic-draft');
+        component.selectMode('https');
+        component.origin.set('https://old-draft.example.test');
+        const button = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-server-reset-setup"]'
+        )!;
+        button.click();
+        expect(control).not.toHaveBeenCalledWith('reset-setup');
+        expect(confirm.mock.lastCall?.[0]).toMatchObject({
+            tone: 'destructive',
+            message: 'HOSTED_SERVER.RESET_SETUP_CONFIRM',
+        });
+        control.mockResolvedValue({
+            state: 'stopped',
+            availableAddresses: [address],
+        });
+        connector.mockImplementation(() => new Promise(() => undefined));
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(control).toHaveBeenCalledWith('reset-setup');
+        expect(component.connector()).toMatchObject({
+            state: 'stopped',
+            savedToken: false,
+            ready: false,
+        });
+        expect(component.mode()).toBe('lan');
+        component.selectMode('cloudflare');
+        expect(component.token()).toBe('');
+        expect(component.origin()).toBe('');
+        component.selectMode('https');
+        expect(component.origin()).toBe('');
     });
 
     it('starts Home network with required pairing and leaves the QR closed', async () => {
@@ -219,7 +270,10 @@ describe('hosted server settings', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             imports: [SettingsHostedServerComponent, TranslateModule.forRoot()],
-            providers: [{ provide: Clipboard, useValue: { copy } }],
+            providers: [
+                { provide: Clipboard, useValue: { copy } },
+                { provide: DialogService, useValue: { openConfirmDialog: confirm } },
+            ],
         });
         control.mockResolvedValue({
             state: 'stopped',
