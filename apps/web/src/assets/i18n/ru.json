@@ -1820,6 +1820,7 @@
             "RETRY": "Повторить сейчас"
         },
         "ALL_CATEGORIES": "Все категории",
+        "NEW_TITLES_HEADING": "Новинки за 7 дней",
         "UNNAMED_CATEGORY": "Категория без названия",
         "NO_CATEGORIES": "Нет доступных категорий",
         "UNTITLED": "Без названия",
@@ -2695,6 +2696,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Категории",
+            "NEW_TITLES": "Новинки",
             "MOVIE_CATEGORIES": "Категории фильмов",
             "SERIES_CATEGORIES": "Категории сериалов",
             "LIVE_CATEGORIES": "Категории ТВ",

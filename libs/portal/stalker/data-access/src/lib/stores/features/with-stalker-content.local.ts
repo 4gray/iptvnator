@@ -1,4 +1,8 @@
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    ALL_CATEGORIES_WITHHELD,
+    STALKER_CATALOG_NEW_CATEGORY_ID,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import type { StalkerVodSource } from '../../models';
 import { executeStalkerRequest } from '../utils';
 import type { StalkerContentParams } from './with-stalker-content.page';
@@ -6,6 +10,7 @@ import type { StalkerContentRuntime } from './with-stalker-content.runtime';
 import {
     type StalkerOrderedListResponse,
     stalkerPlaylistKey,
+    withheldStalkerCategoryIds,
 } from './with-stalker-content.state';
 
 /** Titles per page when the local copy answers a category page. */
@@ -63,7 +68,8 @@ function mayAskCopy(
 async function readCopy(
     playlist: PlaylistMeta,
     params: StalkerContentParams,
-    categoryId: string
+    categoryId: string,
+    excludeCategoryIds?: string[]
 ): Promise<StalkerOrderedListResponse | null> {
     const search =
         typeof window !== 'undefined'
@@ -80,7 +86,8 @@ async function readCopy(
             pageSize: STALKER_LOCAL_CATALOG_PAGE_SIZE,
             listing: {
                 categoryId,
-                sortBy: params.sortBy as 'added' | 'name',
+                sortBy: params.sortBy === 'name' ? 'name' : 'added',
+                ...(excludeCategoryIds ? { excludeCategoryIds } : {}),
             },
         });
         if (!result || !Array.isArray(result.items)) {
@@ -122,6 +129,9 @@ export async function requestStalkerContentPage(
             playlist,
             query
         );
+    if (categoryId === STALKER_CATALOG_NEW_CATEGORY_ID) {
+        return requestNewTitlesPage(runtime, playlist, params);
+    }
     const key = listKey(params);
     const firstPage = params.pageIndex <= 1;
     const pinned = firstPage ? null : runtime.catalogPageSources.get(key);
@@ -145,4 +155,40 @@ export async function requestStalkerContentPage(
     }
     if (firstPage) remember(runtime, key, 'portal');
     return askPortal();
+}
+
+/**
+ * The new titles are known to the local copy alone: without its answer the
+ * page fails instead of asking the portal for a category it does not have.
+ * Hidden and locked categories stay out of the count as well as the rows.
+ */
+async function requestNewTitlesPage(
+    runtime: StalkerContentRuntime,
+    playlist: PlaylistMeta,
+    params: StalkerContentParams
+): Promise<StalkerOrderedListResponse> {
+    const withheld = withheldStalkerCategoryIds(
+        runtime.parentalLock,
+        playlist,
+        params.contentType
+    );
+    // A lock that cannot be read withholds every category, unlisted ones too.
+    if (withheld === ALL_CATEGORIES_WITHHELD) {
+        return { js: { data: [], total_items: 0 } };
+    }
+    const local =
+        runtime.localCatalog() === true &&
+        (params.contentType === 'vod' || params.contentType === 'series') &&
+        !!playlist._id
+            ? await readCopy(
+                  playlist,
+                  params,
+                  STALKER_CATALOG_NEW_CATEGORY_ID,
+                  [...withheld]
+              )
+            : null;
+    if (!local) {
+        throw new Error('The new titles need a finished local catalog copy.');
+    }
+    return local;
 }

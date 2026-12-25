@@ -1820,6 +1820,7 @@
             "RETRY": "Ponów teraz"
         },
         "ALL_CATEGORIES": "Wszystkie kategorie",
+        "NEW_TITLES_HEADING": "Nowości z ostatnich 7 dni",
         "UNNAMED_CATEGORY": "Nienazwana kategoria",
         "NO_CATEGORIES": "Brak dostępnych kategorii",
         "UNTITLED": "Bez tytułu",
@@ -2695,6 +2696,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Kategorie",
+            "NEW_TITLES": "Nowości",
             "MOVIE_CATEGORIES": "Kategorie filmów",
             "SERIES_CATEGORIES": "Kategorie seriali",
             "LIVE_CATEGORIES": "Kategorie na żywo",

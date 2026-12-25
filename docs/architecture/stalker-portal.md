@@ -1815,6 +1815,22 @@ library features over a whole catalog instead of one server page.
   when a stored title has no category or one the portal does not list (the
   sum would be short); a category the copy does not know has no badge. An
   unfinished copy shows none.
+- **New titles.** `stalker_catalog_items.first_seen` (ISO time, nullable,
+  added by an additive migration; existing rows stay NULL) is set when a
+  page inserts a title while its type already has a finished copy: the first
+  full pass marks nothing, an update never changes it. The state carries
+  `newCounts` (titles first met in the last `STALKER_CATALOG_NEW_DAYS` = 7
+  days, per category), and the movie and series rails put a "New" row with
+  that count on top (`withNewTitlesRow`), minus hidden and locked
+  categories, while no category search narrows the rail. Its category id
+  `STALKER_CATALOG_NEW_CATEGORY_ID` (`@new`) is answered by the copy alone
+  (`requestNewTitlesPage`): latest first met first in every sort, the
+  withheld categories passed as `excludeCategoryIds`; without a finished
+  copy the page fails instead of asking the portal. Each card shows
+  "<category> · <day>" (`stalkerNewTitleCaptions`), and the sort menu is
+  hidden there. "Show new" in the sync panel opens the row of the section
+  with more new titles, or the newest-first section page when there are
+  none.
 - **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
   one entry point of the source search page, of the Stalker part of the
   global search, of the "similar titles" matching (`StalkerSimilarService`)

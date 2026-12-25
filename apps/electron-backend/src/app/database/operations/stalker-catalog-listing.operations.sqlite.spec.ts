@@ -5,9 +5,11 @@ import {
     STALKER_CATALOG_STATE_TABLE_SQL,
 } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
-import type {
-    StalkerCatalogListing,
-    StalkerCatalogPageWrite,
+import {
+    STALKER_CATALOG_FIRST_SEEN_FIELD,
+    STALKER_CATALOG_NEW_CATEGORY_ID,
+    type StalkerCatalogListing,
+    type StalkerCatalogPageWrite,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { saveStalkerCatalogPage } from './stalker-catalog.operations';
@@ -152,6 +154,48 @@ describe('Stalker category pages from the local copy', () => {
             'solaris',
             'Stalker',
         ]);
+    });
+
+    it('lists the new titles, latest first met first, in any sort and without dates', async () => {
+        await store({
+            items: TITLES.map((title) => ({ ...title, added: null })),
+        });
+        const seen = (id: string, at: string | null) =>
+            sqlite
+                .prepare(
+                    'UPDATE stalker_catalog_items SET first_seen = ? WHERE provider_id = ?'
+                )
+                .run(at, id);
+        const now = Date.now();
+        seen('3', new Date(now - 3_600_000).toISOString());
+        seen('1', new Date(now - 60_000).toISOString());
+        seen('5', new Date(now - 2 * 86_400_000).toISOString());
+        seen('2', '2020-01-01T00:00:00.000Z');
+
+        for (const sortBy of ['added', 'name'] as const) {
+            expect(
+                await titles({
+                    categoryId: STALKER_CATALOG_NEW_CATEGORY_ID,
+                    sortBy,
+                })
+            ).toEqual(['solaris', 'Brazil', 'Uncategorised']);
+        }
+        const result = await list({
+            categoryId: STALKER_CATALOG_NEW_CATEGORY_ID,
+            excludeCategoryIds: ['8', ''],
+        });
+        expect(result?.total).toBe(1);
+        expect(result?.items).toEqual([
+            expect.objectContaining({
+                name: 'solaris',
+                [STALKER_CATALOG_FIRST_SEEN_FIELD]: expect.any(String),
+            }),
+        ]);
+        // Nothing new is a real, empty answer, not one for the portal.
+        sqlite.exec('UPDATE stalker_catalog_items SET first_seen = NULL');
+        expect(
+            await list({ categoryId: STALKER_CATALOG_NEW_CATEGORY_ID })
+        ).toEqual({ items: [], total: 0 });
     });
 
     it('rejects a listing it does not understand', async () => {
