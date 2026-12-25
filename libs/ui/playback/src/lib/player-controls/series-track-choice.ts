@@ -1,14 +1,21 @@
-import { Injectable, InjectionToken, type Signal } from '@angular/core';
+import {
+    type FactoryProvider,
+    Injectable,
+    InjectionToken,
+    type Signal,
+    computed,
+} from '@angular/core';
 import { activePersonalScope } from '@iptvnator/services/profiles';
 import {
     type PlayerContentInfo,
+    type ResolvedPortalPlayback,
     normalizeTrackLanguage,
 } from '@iptvnator/shared/interfaces';
 import type { PlayerTrack } from './player-controls.model';
 
 /**
  * The series whose episode the surrounding player shows, or null for
- * anything else. Provided by `WebPlayerViewComponent`.
+ * anything else. See `providePlayerSeriesKey`.
  */
 export const PLAYER_SERIES_KEY = new InjectionToken<Signal<string | null>>(
     'PLAYER_SERIES_KEY'
@@ -32,7 +39,7 @@ export interface SeriesTrackChoice {
     subtitle?: SeriesTrackPick | 'off';
 }
 
-export function playerSeriesKey(
+function playerSeriesKey(
     info: PlayerContentInfo | null | undefined
 ): string | null {
     return info?.contentType === 'episode' && info.seriesXtreamId
@@ -42,6 +49,24 @@ export function playerSeriesKey(
               info.seriesXtreamId,
           ])
         : null;
+}
+
+/**
+ * `PLAYER_SERIES_KEY` for the player that plays `host().playback()`. `host`
+ * runs inside the factory, so it may inject the providing component. Every
+ * player with a playback of its own provides it: a multiview companion sits
+ * inside the main player's view and would inherit that one's series.
+ */
+export function providePlayerSeriesKey(
+    host: () => () => ResolvedPortalPlayback | null
+): FactoryProvider {
+    return {
+        provide: PLAYER_SERIES_KEY,
+        useFactory: () => {
+            const playback = host();
+            return computed(() => playerSeriesKey(playback()?.contentInfo));
+        },
+    };
 }
 
 export function describeSeriesTrack(

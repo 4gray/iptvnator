@@ -24,6 +24,7 @@ import type {
     MultiviewSlot,
     SecondStreamPickerData,
 } from './second-stream-open-stream';
+import { PLAYER_SERIES_KEY } from '../player-controls/series-track-choice';
 import { SecondStreamComponent } from './second-stream.component';
 
 const playback = {
@@ -277,6 +278,27 @@ describe('SecondStreamComponent', () => {
             By.directive(EmbeddedMpvPlayerComponent)
         ).componentInstance as EmbeddedMpvPlayerComponent;
         expect(companion.showCaptions()).toBe(false);
+    });
+
+    it('keeps the track choice of a companion with its own series', async () => {
+        await choose(2, {
+            ...selection,
+            playback: {
+                ...playback,
+                contentInfo: {
+                    playlistId: 'companion-source',
+                    contentXtreamId: 5,
+                    contentType: 'episode',
+                    seriesXtreamId: 7,
+                },
+            },
+        });
+        fixture.detectChanges();
+
+        const seriesKey = fixture.debugElement
+            .query(By.directive(EmbeddedMpvPlayerComponent))
+            .injector.get(PLAYER_SERIES_KEY);
+        expect(seriesKey()).toBe('["shared","companion-source",7]');
     });
 
     it('keeps number shortcuts on the grid stage after a pointer selects a control', () => {

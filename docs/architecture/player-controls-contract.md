@@ -845,8 +845,10 @@ them to one code).
   language, then as the first in the language; an untagged track only by
   title or by place in a list of the same length. No match falls back to the
   global language. "Off" is kept too and sent on every new list, so a file's
-  default subtitles do not come back. `WebPlayerViewComponent` provides the
-  series as `PLAYER_SERIES_KEY` (profile, playlist, series id) from
+  default subtitles do not come back. `WebPlayerViewComponent` and, for its
+  own playback, `EmbeddedMpvPlayerComponent` (a multiview companion plays
+  another series than the view around it) provide the series as
+  `PLAYER_SERIES_KEY` (profile, playlist, series id) from
   `playback.contentInfo`; movies, M3U entries and live have none. The store
   is one localStorage key, `playerSeriesTracks`: this device only, not in
   backups, the 300 series picked in most recently.
