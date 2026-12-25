@@ -76,11 +76,7 @@
                 <!-- Not a heading: role="button" hides the semantics of
                      its children, and the card is named by its label. -->
                 <div class="card-title">{{ title() }}</div>
-                @if (statusLabel()) {
-                    <p class="date-info" data-testid="favorite-catalog-status">
-                        {{ statusLabel() }}
-                    </p>
-                } @else if (date() || sourceLabel()) {
+                @if (statusLabel() || date() || sourceLabel()) {
                     <p class="date-info">
                         @if (sourceLabel()) {
                             <span
@@ -90,7 +86,11 @@
                                 >{{ sourceLabel() }}</span
                             >
                         }
-                        @if (date()) {
+                        @if (statusLabel()) {
+                            <span data-testid="favorite-catalog-status">{{
+                                statusLabel()
+                            }}</span>
+                        } @else if (date()) {
                             <span>{{
                                 date()
                                     | date

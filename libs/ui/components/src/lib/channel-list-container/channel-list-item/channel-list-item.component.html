@@ -89,7 +89,11 @@
                 }
             </div>
             @if (statusLabel()) {
-                <div class="epg-title" [class.channel-status]="!!statusIcon()">
+                <div
+                    class="epg-title"
+                    [class.channel-status]="!!statusIcon()"
+                    [class.with-source]="sourceLabel()"
+                >
                     @if (statusIcon(); as icon) {
                         <mat-icon
                             class="channel-status-icon"
@@ -97,7 +101,19 @@
                             >{{ icon }}</mat-icon
                         >
                     }
-                    {{ statusLabel() }}
+                    @if (sourceLabel(); as source) {
+                        <span class="with-source__text">{{
+                            statusLabel()
+                        }}</span>
+                        <span
+                            class="source-label"
+                            data-test-id="channel-source"
+                            [title]="source"
+                            >{{ source }}</span
+                        >
+                    } @else {
+                        {{ statusLabel() }}
+                    }
                 </div>
             } @else if (showEpg()) {
                 @if (epgProgram(); as program) {

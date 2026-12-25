@@ -60,6 +60,13 @@ describe('ChannelListItemComponent', () => {
         fixture.detectChanges();
         expect(source().textContent.trim()).toBe('Harbor Xtream');
         expect(source().closest('.epg-placeholder')).toBeNull();
+
+        fixture.componentRef.setInput('statusLabel', 'Not in the catalog');
+        fixture.detectChanges();
+        expect(source().textContent.trim()).toBe('Harbor Xtream');
+        expect(source().parentElement.textContent).toContain(
+            'Not in the catalog'
+        );
     });
 
     it('shows the next logo again after a failed one, as a recycled row', () => {

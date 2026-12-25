@@ -65,6 +65,16 @@ describe('ContentCardComponent', () => {
         const parts = info().nativeElement.querySelectorAll('.date-info span');
         expect(parts.length).toBe(2);
         expect(parts[0].textContent).toBe('Harbor Xtream');
+
+        // A status takes the date's place, not the source's.
+        fixture.componentRef.setInput('statusLabel', 'Not in the catalog');
+        fixture.detectChanges();
+        expect(
+            Array.from(
+                info().nativeElement.querySelectorAll('.date-info span'),
+                (part) => (part as HTMLElement).textContent
+            )
+        ).toEqual(['Harbor Xtream', 'Not in the catalog']);
     });
 
     it('draws watch progress and marks like the catalog grid', () => {
