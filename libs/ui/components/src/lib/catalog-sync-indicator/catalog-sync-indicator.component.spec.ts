@@ -361,4 +361,105 @@ describe('CatalogSyncIndicatorComponent', () => {
         expect(panel()).toBeNull();
         expect(requested).toHaveBeenCalledWith('seen');
     });
+
+    describe('checks of a resting source', () => {
+        const resting: CatalogSyncView = {
+            ...view,
+            state: 'idle',
+            rows: [{ ...view.rows[0], state: 'done', delta: '+14' }],
+            result: {
+                tone: 'new',
+                text: 'New titles: 14',
+                actionLabel: 'Show new',
+            },
+            schedule: {
+                label: 'Check for new titles',
+                hint: 'Checks while the app is open.',
+                value: '1',
+                options: [
+                    { value: '0', label: 'Manually' },
+                    { value: '1', label: 'Every day' },
+                ],
+            },
+        };
+
+        it('reports the last check and what it added to each row', () => {
+            fixture.componentRef.setInput('view', resting);
+            trigger().click();
+            fixture.detectChanges();
+
+            const result = overlay.querySelector(
+                '[data-test-id="catalog-sync-result"]'
+            );
+            expect(result?.getAttribute('data-tone')).toBe('new');
+            expect(result?.textContent).toContain('New titles: 14');
+            expect(
+                overlay.querySelector('.catalog-sync__row-delta')?.textContent
+            ).toContain('+14');
+        });
+
+        it('closes and asks for the new titles', () => {
+            const requested = vi.fn();
+            fixture.componentInstance.actionRequested.subscribe(requested);
+            fixture.componentRef.setInput('view', resting);
+            trigger().click();
+            fixture.detectChanges();
+
+            overlay
+                .querySelector<HTMLButtonElement>(
+                    '[data-test-id="catalog-sync-show-new"]'
+                )
+                ?.click();
+            fixture.detectChanges();
+
+            expect(panel()).toBeNull();
+            expect(requested.mock.calls).toEqual([['seen'], ['show-new']]);
+        });
+
+        it('offers the interval and reports the choice at once', () => {
+            const requested = vi.fn();
+            fixture.componentInstance.actionRequested.subscribe(requested);
+            fixture.componentRef.setInput('view', resting);
+            trigger().click();
+            fixture.detectChanges();
+
+            const picker = overlay.querySelector<HTMLButtonElement>(
+                '[data-test-id="catalog-sync-schedule"]'
+            );
+            expect(picker?.textContent).toContain('Every day');
+            expect(picker?.getAttribute('aria-labelledby')).toContain(
+                'catalog-sync-schedule-label'
+            );
+            picker?.click();
+            fixture.detectChanges();
+
+            const manual = overlay.querySelector<HTMLButtonElement>(
+                '[data-test-id="catalog-sync-schedule-0"]'
+            );
+            expect(
+                overlay
+                    .querySelector('[data-test-id="catalog-sync-schedule-1"]')
+                    ?.getAttribute('aria-checked')
+            ).toBe('true');
+            manual?.click();
+
+            expect(requested).toHaveBeenCalledWith({ schedule: '0' });
+        });
+
+        it('puts a dot on the button for a check that failed unseen', () => {
+            const dot = () =>
+                fixture.nativeElement.querySelector(
+                    '[data-test-id="catalog-sync-attention"]'
+                );
+            expect(dot()).toBeNull();
+
+            fixture.componentRef.setInput('view', {
+                ...resting,
+                attention: true,
+            });
+            fixture.detectChanges();
+
+            expect(dot()).not.toBeNull();
+        });
+    });
 });

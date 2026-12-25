@@ -195,18 +195,28 @@ export function createBackgroundEvidence(
             ({ operation }) => operation === 'DB_DELETE_XTREAM_CONTENT'
         )
     );
-    const start = requireFixtureValue(request.workStartedEpochMs);
-    const deleteEnd = requireFixtureValue(request.workEndedEpochMs);
-    const refreshEnd = Math.max(
-        ...raw.phaseCapture.events
-            .filter(
-                ({ boundary, phase }) =>
-                    boundary === 'end' &&
-                    phase === 'store.xtream-import-terminal'
-            )
-            .map(({ epochMs }) => epochMs)
+    const saves = requests.filter(
+        ({ operation }) => operation === 'DB_SAVE_CONTENT'
     );
-    const step = (refreshEnd - deleteEnd) / 12;
+    const savingStart = Math.min(
+        ...saves.map(({ workStartedEpochMs }) =>
+            requireFixtureValue(workStartedEpochMs)
+        )
+    );
+    const savingEnd = Math.max(
+        ...saves.map(({ workEndedEpochMs }) =>
+            requireFixtureValue(workEndedEpochMs)
+        )
+    );
+    const start = raw.phaseCapture.operationStartEpochMs;
+    const deleteStart = requireFixtureValue(request.workStartedEpochMs);
+    // Three actions while sections download, two while they are saved.
+    const downloadStep = (deleteStart - start) / 8;
+    const savingStep = (savingEnd - savingStart) / 6;
+    const windows = [
+        ...[1, 3, 5].map((slot) => [start + downloadStep * slot, downloadStep]),
+        ...[1, 3].map((slot) => [savingStart + savingStep * slot, savingStep]),
+    ] as const;
     const categories = [
         'action',
         'navigation',
@@ -221,15 +231,18 @@ export function createBackgroundEvidence(
         'name-a-z',
         'global-search',
     ] as const;
-    const samples: XtreamUiActionSample[] = kinds.map((kind, index) => ({
-        activeAfter: true,
-        activeBefore: true,
-        category: requireFixtureValue(categories[index]),
-        endEpochMs: deleteEnd + step * (index * 2 + 2),
-        kind,
-        latencyMs: step,
-        startEpochMs: deleteEnd + step * (index * 2 + 1),
-    }));
+    const samples: XtreamUiActionSample[] = kinds.map((kind, index) => {
+        const [startEpochMs, latencyMs] = requireFixtureValue(windows[index]);
+        return {
+            activeAfter: true,
+            activeBefore: true,
+            category: requireFixtureValue(categories[index]),
+            endEpochMs: startEpochMs + latencyMs,
+            kind,
+            latencyMs,
+            startEpochMs,
+        };
+    });
     const summary = summarizeXtreamUiActionSamples(samples);
     return {
         completedEpochMs: requireFixtureValue(samples.at(-1)).endEpochMs,
@@ -255,13 +268,13 @@ export function createTerminal(
             : {
                   armedEpochMs: raw.phaseCapture.operationStartEpochMs - 0.5,
                   clickEpochMs: raw.cancellation.clickEpochMs,
-                  current: 6_000,
+                  current: 2_000,
                   operationId: requireFixtureValue(
                       raw.cancellation.failedOperationId
                   ),
                   progressEpochMs: raw.cancellation.clickEpochMs - 0.1,
-                  threshold: 6_000,
-                  total: 60_000,
+                  threshold: 2_000,
+                  total: 20_000,
               };
     const operation =
         background === null

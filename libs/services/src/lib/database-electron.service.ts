@@ -83,6 +83,7 @@ type XtreamDatabasePlaylistUpdate = {
     userAgent?: string;
     serverUrl?: string;
     lastUpdated?: string;
+    updateDate?: number;
     autoRefresh?: boolean;
     xtreamContentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
 };
@@ -476,10 +477,12 @@ export class DatabaseService {
                 updates.autoRefresh = playlist.autoRefresh;
             if (playlist.xtreamContentTypes !== undefined)
                 updates.xtreamContentTypes = playlist.xtreamContentTypes;
-            if (playlist.updateDate !== undefined)
+            if (playlist.updateDate !== undefined) {
+                updates.updateDate = playlist.updateDate;
                 updates.lastUpdated = new Date(
                     playlist.updateDate
                 ).toISOString();
+            }
 
             await window.electron.dbUpdatePlaylist(playlist.id, updates);
             return true;

@@ -1,5 +1,6 @@
 import {
     computed,
+    DestroyRef,
     effect,
     EnvironmentInjector,
     inject,
@@ -10,7 +11,10 @@ import {
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import type { StalkerCatalogSyncService } from '@iptvnator/portal/stalker/data-access';
+import type {
+    StalkerCatalogChecksService,
+    StalkerCatalogSyncService,
+} from '@iptvnator/portal/stalker/data-access';
 import { injectTranslationTick, SettingsStore } from '@iptvnator/services';
 import type {
     CatalogSyncAction,
@@ -25,10 +29,20 @@ import {
 } from './helpers/workspace-shell-background-sync';
 import { formatLocalizedNumber } from './helpers/workspace-shell-import-labels';
 import {
+    currentStalkerCheckResult,
+    newTitlesSection,
+    withStalkerCatalogCheck,
+} from './helpers/workspace-shell-stalker-catalog-checks';
+import {
     buildStalkerCatalogSyncView,
     stalkerCatalogSyncPrimaryAction,
 } from './helpers/workspace-shell-stalker-catalog-sync';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+
+/** The key `StalkerCatalogFacadeService` keeps the catalog order under. */
+const STALKER_SORT_STORAGE_KEY = 'stalker-category-sort-mode';
+const FIRST_CHECK_DELAY_MS = 60_000;
+const CHECK_EVERY_MS = 30 * 60_000;
 
 /**
  * Header sync button of a Stalker source: the experimental, opt-in local
@@ -44,6 +58,8 @@ export class WorkspaceShellStalkerCatalogSyncService {
     private readonly languageTick = injectTranslationTick();
     private readonly router = inject(Router);
     private readonly sync = signal<StalkerCatalogSyncService | null>(null);
+    private readonly checks = signal<StalkerCatalogChecksService | null>(null);
+    private newestFirst: (() => void) | null = null;
     /** Copies that ended while their source was not on screen, unseen yet. */
     private readonly ended = signal<
         Readonly<Record<string, BackgroundSyncEnding>>
@@ -104,14 +120,23 @@ export class WorkspaceShellStalkerCatalogSyncService {
         if (!playlist || !snapshot) {
             return null;
         }
-        return buildStalkerCatalogSyncView({
+        const input = {
             types: snapshot.types,
             activeType: snapshot.activeType,
             sourceTitle: playlist.title ?? '',
             formatTime: this.formatTime,
             translate: this.translateText,
             formatNumber: this.formatNumber,
-        });
+        };
+        const view = buildStalkerCatalogSyncView(input);
+        const checks = this.checks();
+        return checks
+            ? withStalkerCatalogCheck(view, {
+                  ...input,
+                  record: checks.all()[playlist._id] ?? { intervalDays: 0 },
+                  isChecking: checks.checking().includes(playlist._id),
+              })
+            : view;
     });
 
     /**
@@ -148,6 +173,9 @@ export class WorkspaceShellStalkerCatalogSyncService {
                         ? null
                         : ended[playlistId],
                     runningTitle: runningId ? titleOf(runningId) : null,
+                    doneDetail:
+                        this.newTitlesText(playlistId, snapshot.types) ??
+                        undefined,
                     sourceTitle: titleOf(playlistId) ?? '',
                     formatTime: this.formatTime,
                     translate: this.translateText,
@@ -172,8 +200,18 @@ export class WorkspaceShellStalkerCatalogSyncService {
             }
             untracked(() => void this.open(playlist));
         });
+        // The schedule: a first look once the app has settled, then a look
+        // every half hour while it stays open.
+        const look = () => void this.runDueChecks().catch(() => undefined);
+        const first = setTimeout(look, FIRST_CHECK_DELAY_MS);
+        const later = setInterval(look, CHECK_EVERY_MS);
+        inject(DestroyRef).onDestroy(() => {
+            clearTimeout(first);
+            clearInterval(later);
+        });
         effect(() => {
             const all = this.sync()?.all() ?? {};
+            this.checks()?.all();
             const routedId = this.playlist()?._id;
             untracked(() => this.trackEndings(all, routedId));
         });
@@ -193,7 +231,11 @@ export class WorkspaceShellStalkerCatalogSyncService {
             const ending = this.inProgress.includes(playlistId)
                 ? null
                 : stalkerCopyEnding(all[playlistId]?.types ?? []);
-            if (ending) {
+            // A check that found nothing new is not worth a mark.
+            if (
+                ending === 'trouble' ||
+                (ending && this.newTitlesText(playlistId, []) !== null)
+            ) {
                 ended[playlistId] = ending;
             }
         }
@@ -210,6 +252,27 @@ export class WorkspaceShellStalkerCatalogSyncService {
         ) {
             this.ended.set(ended);
         }
+    }
+
+    /**
+     * What the last check added: `undefined` for a copy that was never
+     * checked, `null` for a check that found nothing.
+     */
+    private newTitlesText(
+        playlistId: string,
+        types: Parameters<typeof currentStalkerCheckResult>[1]
+    ): string | null | undefined {
+        const record = this.checks()?.all()[playlistId];
+        const last = record ? currentStalkerCheckResult(record, types) : null;
+        if (!last) {
+            return undefined;
+        }
+        const added = (last.added.vod ?? 0) + (last.added.series ?? 0);
+        return added > 0
+            ? this.translateText('WORKSPACE.SHELL.CATALOG_SYNC_NEW_TITLES', {
+                  count: this.formatNumber(added),
+              })
+            : null;
     }
 
     private isEnabled(): boolean {
@@ -240,12 +303,34 @@ export class WorkspaceShellStalkerCatalogSyncService {
     private runBackgroundAction(
         action: Exclude<CatalogSyncAction, 'primary' | 'secondary'>
     ): void {
+        const routedId = this.playlist()?._id;
         if (action === 'seen') {
             if (Object.keys(this.ended()).length > 0) {
                 this.ended.set({});
             }
+            if (routedId) {
+                this.checks()?.markSeen(routedId);
+            }
         } else if (action === 'stop-all') {
             void this.sync()?.stopAll();
+        } else if (action === 'show-new') {
+            const record = routedId && this.checks()?.record(routedId);
+            if (record) {
+                // New titles lead only a list that is sorted by date: the
+                // catalog page restores this saved order when it opens.
+                localStorage.setItem(STALKER_SORT_STORAGE_KEY, 'date-desc');
+                this.newestFirst?.();
+                void this.router.navigate([
+                    '/workspace',
+                    'stalker',
+                    routedId,
+                    newTitlesSection(record),
+                ]);
+            }
+        } else if ('schedule' in action) {
+            if (routedId) {
+                this.checks()?.setInterval(routedId, Number(action.schedule));
+            }
         } else if (action.do === 'stop') {
             void this.sync()?.stop(action.job);
         } else {
@@ -257,15 +342,49 @@ export class WorkspaceShellStalkerCatalogSyncService {
     private async open(
         playlist: NonNullable<ReturnType<typeof this.playlist>>
     ): Promise<void> {
-        let sync = this.sync();
-        if (!sync) {
-            const { StalkerCatalogSyncService } =
-                await import('./portal-stores/stalker-catalog-sync-loader');
-            sync = this.injector.get(StalkerCatalogSyncService);
-            this.sync.set(sync);
-        }
+        const sync = await this.load();
         // The setting may have been switched off while the crawl was loading
         // or while the stored state is read: nothing may resume then.
         await sync.open(playlist, () => this.isEnabled());
+    }
+
+    private async load(): Promise<StalkerCatalogSyncService> {
+        let sync = this.sync();
+        if (!sync) {
+            const loaded =
+                await import('./portal-stores/stalker-catalog-sync-loader');
+            sync = this.injector.get(loaded.StalkerCatalogSyncService);
+            this.checks.set(
+                this.injector.get(loaded.StalkerCatalogChecksService)
+            );
+            const store = this.injector.get(loaded.StalkerStore);
+            this.newestFirst = () => store.setContentSortMode('date-desc');
+            this.sync.set(sync);
+        }
+        return sync;
+    }
+
+    /** Refreshes the copies whose schedule is due, one after another. */
+    private async runDueChecks(): Promise<void> {
+        if (
+            !this.isEnabled() ||
+            typeof window.electron?.dbSaveStalkerCatalogPage !== 'function'
+        ) {
+            return;
+        }
+        const sync = await this.load();
+        const checks = this.checks();
+        const { runDueStalkerCatalogChecks } =
+            await import('./portal-stores/stalker-catalog-sync-loader');
+        if (checks && this.isEnabled()) {
+            await runDueStalkerCatalogChecks(
+                sync,
+                checks,
+                this.routeState
+                    .playlists()
+                    .filter((playlist) => !!playlist.macAddress),
+                () => this.isEnabled()
+            );
+        }
     }
 }
