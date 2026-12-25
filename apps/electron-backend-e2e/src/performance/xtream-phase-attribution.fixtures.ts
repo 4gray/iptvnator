@@ -172,12 +172,17 @@ function addInPlaceRefresh(builder: InventoryBuilder): void {
         );
         builder.addProvider(`provider-content-${index}`, content);
     });
-    for (const phase of [
+    builder.add(
         PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
+        'refresh-delete',
+        100_100
+    );
+    // The refresh merges into the saved rows: nothing is deleted.
+    builder.add(
         PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
-    ]) {
-        builder.add(phase, 'refresh-delete', 100_100);
-    }
+        'refresh-delete',
+        0
+    );
     CONTENT_COUNTS.forEach((count, index) => {
         for (const phase of [
             PHASE.NORMALIZE_CATEGORIES,

@@ -192,7 +192,7 @@ function phaseItemCounts(
 ): readonly (number | null)[] {
     if (operation === 'DB_UPSERT_APP_PLAYLIST') return [null, 1];
     if (operation === 'DB_GET_APP_PLAYLIST') return [1, 0];
-    if (operation === 'DB_DELETE_XTREAM_CONTENT') return [100_100, 100_100];
+    if (operation === 'DB_DELETE_XTREAM_CONTENT') return [100_100, 0];
     if (operation === 'DB_DELETE_PLAYLIST') {
         return [100_100, 100_101];
     }
