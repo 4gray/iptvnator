@@ -50,8 +50,12 @@ const snapshot = (
 describe('category selection before local search candidate limits', () => {
     let sqlite: Database.Database;
     let db: AppDatabase;
+    let traced: string[];
     beforeEach(() => {
-        sqlite = new Database(':memory:');
+        traced = [];
+        sqlite = new Database(':memory:', {
+            verbose: (statement) => traced.push(String(statement)),
+        });
         hooks.createTables(sqlite);
         db = drizzle(sqlite, { schema });
         db.insert(schema.playlists)
@@ -159,6 +163,109 @@ describe('category selection before local search candidate limits', () => {
             ).toEqual({ count: 5104 });
         }
     );
+    it('finds identical one/two-character accent prefixes before source, selection and lock limits', async () => {
+        const insert = sqlite.prepare(
+            'INSERT INTO content(category_id, xtream_id, title, type) VALUES (?, ?, ?, ?)'
+        );
+        const visible = [
+            'Ecole Alpha',
+            '\u00c9cole Bravo',
+            'E\u0301cole Charlie',
+            'E\u00c7ole Delta',
+            '\u00e9Coleg Echo',
+        ];
+        sqlite.transaction(() => {
+            for (let i = 0; i < 5100; i++)
+                insert.run(1, 200000 + i, 'Ecole suppressed ' + i, 'live');
+            visible.forEach((title, i) =>
+                insert.run(2, 300000 + i, title, 'live')
+            );
+            insert.run(3, 400000, '\u00c9cole Locked', 'live');
+            insert.run(4, 400001, '\u00c9cole Other Source', 'live');
+        })();
+        const policy = { categorySelections: [snapshot()] };
+        let previous: string[] | undefined;
+        for (const term of [
+            'ec',
+            '\u00e9c',
+            'E\u0301C',
+            'e\u00e7',
+            'e',
+            '\u00e9',
+        ]) {
+            const rows = await globalSearch(
+                db,
+                term,
+                ['live'],
+                true,
+                ['xtream'],
+                { ...policy, limit: 20 }
+            );
+            const titles = rows.map((row) => row.title);
+            expect([...titles].sort()).toEqual([...visible].sort());
+            expect(new Set(titles).size).toBe(visible.length);
+            if (previous && term.length > 1) expect(titles).toEqual(previous);
+            if (term.length > 1) previous = titles;
+            const one = await searchContent(
+                db,
+                'a',
+                term,
+                ['live'],
+                true,
+                undefined,
+                policy
+            );
+            expect(one.map((row) => row.title).sort()).toEqual(
+                [...visible].sort()
+            );
+            expect(
+                await searchContent(
+                    db,
+                    'b',
+                    term,
+                    ['live'],
+                    true,
+                    undefined,
+                    policy
+                )
+            ).toEqual([]);
+        }
+        const pages = await Promise.all(
+            visible.map((_, offset) =>
+                globalSearch(db, 'ec', ['live'], true, ['xtream'], {
+                    ...policy,
+                    limit: 1,
+                    offset,
+                })
+            )
+        );
+        expect(pages.every((page) => page.length === 1)).toBe(true);
+        expect(new Set(pages.flat().map((row) => row.title)).size).toBe(
+            visible.length
+        );
+        const query = traced.find(
+            (statement) =>
+                statement.includes('UNION ALL') &&
+                statement.includes('idx_content_title') &&
+                statement.includes('GLOB')
+        );
+        expect(query).toBeDefined();
+        const plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${query}`).all() as {
+            detail: string;
+        }[];
+        expect(
+            plan.filter(({ detail }) =>
+                /SEARCH c USING INDEX idx_content_title.*title>\?.*title<\?/.test(
+                    detail
+                )
+            ).length
+        ).toBe(query!.split('UNION ALL').length);
+        expect(
+            plan.some(({ detail }) =>
+                /SCAN c USING INDEX idx_content_title/.test(detail)
+            )
+        ).toBe(false);
+    });
     it('keeps content-scan fallback and in-playlist search constrained by the same policy', async () => {
         const policy = { categorySelections: [snapshot()] };
         expect(
