@@ -5,6 +5,13 @@ import {
 } from './xtream-phase-inventory';
 import type { XtreamTopologyPhaseSpan } from './xtream-phase-topology';
 
+/**
+ * The renderer stamps store phases, main and its workers stamp the rest. Their
+ * clocks differ slightly (0.036 ms observed), so a store phase may appear to
+ * precede the read it follows by less than this.
+ */
+const STORE_CLOCK_SKEW_TOLERANCE_MS = 1;
+
 /** In catalog order: the section the source opens on (VOD) comes first. */
 const SECTIONS = [
     {
@@ -109,9 +116,20 @@ export function assertXtreamInPlaceRefreshTopology(
 
 function ordered(...spans: readonly XtreamTopologyPhaseSpan[]): void {
     spans.reduce((previous, next) => {
-        if (previous.endEpochMs > next.startEpochMs) invalid();
+        const overlapMs = previous.endEpochMs - next.startEpochMs;
+        const crossesClocks = isStorePhase(previous) !== isStorePhase(next);
+        if (
+            overlapMs > 0 &&
+            (!crossesClocks || overlapMs >= STORE_CLOCK_SKEW_TOLERANCE_MS)
+        ) {
+            invalid();
+        }
         return next;
     });
+}
+
+function isStorePhase({ phase }: XtreamTopologyPhaseSpan): boolean {
+    return phase.startsWith('store.');
 }
 
 function invalid(): never {

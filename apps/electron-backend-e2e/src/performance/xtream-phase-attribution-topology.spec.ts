@@ -133,6 +133,40 @@ describe('Xtream phase attribution topology', () => {
             );
         }
     });
+
+    it('accepts sub-millisecond skew between renderer and worker clocks, but no more', () => {
+        const refresh = scenarioCapture(XTREAM_SCENARIO_ID.REFRESH_LARGE);
+        const publish = refresh.events.find(
+            ({ phase }) => phase === PHASE.STORE_PUBLISH_CATEGORIES
+        );
+        assert.ok(publish);
+        const readEndEpochMs = Math.max(
+            ...refresh.events
+                .filter(
+                    ({ boundary, phase }) =>
+                        boundary === 'end' &&
+                        phase === PHASE.SQLITE_CATEGORIES_READ
+                )
+                .map(({ epochMs }) => epochMs)
+        );
+        const publishedAt = (epochMs: number) => ({
+            ...refresh,
+            events: movePair(
+                refresh.events,
+                PHASE.STORE_PUBLISH_CATEGORIES,
+                publish.correlationId,
+                epochMs
+            ),
+        });
+
+        assert.doesNotThrow(() =>
+            attributeXtreamPhases(publishedAt(readEndEpochMs - 0.04))
+        );
+        assert.throws(
+            () => attributeXtreamPhases(publishedAt(readEndEpochMs - 1.01)),
+            /invalid Xtream phase capture/
+        );
+    });
 });
 
 function movePair(
