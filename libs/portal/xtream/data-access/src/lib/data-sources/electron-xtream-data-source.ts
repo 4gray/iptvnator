@@ -3,6 +3,10 @@ import {
     personalScopeGeneration,
 } from '@iptvnator/services/profiles/active-scope';
 import { inject, Injectable, Injector } from '@angular/core';
+import {
+    sourceConnection,
+    sourceVerificationEpoch,
+} from '@iptvnator/services/source-sync/connection';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
@@ -22,9 +26,6 @@ import {
     PlaybackPositionData,
     PlaylistMeta,
     XtreamPendingRestoreState,
-    XtreamLiveStream,
-    XtreamSerieItem,
-    XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
 import {
     CategoryType,
@@ -40,7 +41,6 @@ import {
     xtreamCollectionId,
     mapCategoryTypeToDbType,
     XtreamOperationOptions,
-    awaitRemoteGate,
     XtreamCategoryFromDb,
     XtreamContentItem,
     XtreamPlaylistData,
@@ -93,19 +93,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         return (await this.getEnabledContentTypes(playlistId)).some(
             (value) => value === normalized
         );
-    }
-
-    private mapCategoryTypeToImportType(
-        type: CategoryType
-    ): 'live' | 'movie' | 'series' {
-        switch (type) {
-            case 'live':
-                return 'live';
-            case 'vod':
-                return 'movie';
-            case 'series':
-                return 'series';
-        }
     }
 
     private async getImportStatus(
@@ -230,6 +217,37 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         return request;
     }
 
+    private catalogLoadContext() {
+        return {
+            dbService: this.dbService,
+            apiService: this.apiService,
+            pendingRestoreService: this.pendingRestoreService,
+            parentalLock: this.parentalLock,
+            injector: this.injector,
+            recoverRawCategoryIds: this.recoverRawCategoryIds.bind(this),
+        };
+    }
+
+    private async loadCatalogRuntime(options?: XtreamOperationOptions) {
+        options?.signal?.throwIfAborted();
+        const requireScope = capturePersonalScopeGuard();
+        const connection = sourceConnection(),
+            epoch = sourceVerificationEpoch(),
+            lockVersion = this.parentalLock.version();
+        options?.onPhaseChange?.('loading-cached');
+        const runtime = await import('./xtream-category-import');
+        options?.signal?.throwIfAborted();
+        requireScope();
+        if (
+            connection !== sourceConnection() ||
+            epoch !== sourceVerificationEpoch() ||
+            lockVersion !== this.parentalLock.version() ||
+            this.parentalLock.withholdsEverything?.()
+        )
+            throw new Error('Catalog owner changed');
+        return runtime;
+    }
+
     private async loadCategories(
         playlistId: string,
         credentials: XtreamCredentials,
@@ -237,99 +255,15 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         dbType: DbCategoryType,
         options?: XtreamOperationOptions
     ): Promise<XtreamCategoryFromDb[]> {
-        const importType = this.mapCategoryTypeToImportType(type);
-        // The DB read below is the slow part of a warm start; report it as a
-        // phase so the sync overlay never shows a phaseless card.
-        options?.onPhaseChange?.('loading-cached');
-        const importStatus = await this.getImportStatus(playlistId, importType);
-        options?.signal?.throwIfAborted();
-        await this.recoverIncompleteCategoryImport(
-            playlistId,
-            importType,
-            importStatus,
-            options
-        );
-        // Fetch from DB directly — avoids a separate 'has' round-trip.
-        // An empty result means the cache is cold; proceed to fetch from API.
-        options?.signal?.throwIfAborted();
-        const requireScope = capturePersonalScopeGuard();
-        const runtime = await loadCategorySelectionRuntime();
-        requireScope();
-        if (
-            runtime
-                ?.categorySelectionClientFor(this.injector)
-                ?.supports(playlistId)
-        )
-            await this.recoverRawCategoryIds(
-                playlistId,
-                dbType,
-                await this.dbService.getAllXtreamCategories(playlistId, dbType),
-                credentials
-            );
-        options?.signal?.throwIfAborted();
-        const cached = await this.dbService.getXtreamCategories(
-            playlistId,
-            dbType
-        );
-        options?.signal?.throwIfAborted();
-        // The read is filtered by the parental lock, so an empty result is
-        // not proof of a cold cache: a type whose every category is locked
-        // is complete and must not be refetched from the provider.
-        if (
-            importStatus === 'completed' &&
-            (cached.length > 0 ||
-                (await this.dbService.hasXtreamCategories(playlistId, dbType)))
-        ) {
-            return cached;
-        }
-
-        await awaitRemoteGate(options);
-        const { loadRemoteCategories } =
-            await import('./xtream-category-import');
-        options?.signal?.throwIfAborted();
-        return loadRemoteCategories(
-            {
-                db: this.dbService,
-                api: this.apiService,
-                pending: this.pendingRestoreService,
-                locks: this.parentalLock,
-            },
+        const runtime = await this.loadCatalogRuntime(options);
+        return runtime.loadCategories.call(
+            this.catalogLoadContext(),
             playlistId,
             credentials,
             type,
             dbType,
             options
         );
-    }
-
-    private async recoverIncompleteCategoryImport(
-        playlistId: string,
-        importType: ReturnType<
-            ElectronXtreamDataSource['mapCategoryTypeToImportType']
-        >,
-        importStatus: Awaited<
-            ReturnType<ElectronXtreamDataSource['getImportStatus']>
-        >,
-        options?: XtreamOperationOptions
-    ): Promise<void> {
-        // Bootstrap owns recovery; a reader may be observing an active import.
-        if (
-            options?.sessionId &&
-            importStatus !== 'completed' &&
-            (importStatus !== 'idle' ||
-                this.pendingRestoreService.get(playlistId)
-                    ?.preservePlaybackPositions)
-        ) {
-            await awaitRemoteGate(options);
-            const { clearIncompleteCatalog } =
-                await import('./xtream-category-import');
-            options?.signal?.throwIfAborted();
-            await clearIncompleteCatalog(
-                this.dbService,
-                playlistId,
-                importType
-            );
-        }
     }
 
     private async recoverRawCategoryIds(
@@ -471,73 +405,16 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         onTotal?: (total: number) => void,
         options?: XtreamOperationOptions
     ): Promise<XtreamContentItem[]> {
-        // The DB read below is the slow part of a warm start; report it as a
-        // phase so the sync overlay never shows a phaseless card.
-        options?.onPhaseChange?.('loading-cached');
-        const importStatus = await this.getImportStatus(playlistId, type);
-        options?.signal?.throwIfAborted();
-        // Fetch from DB directly — avoids a separate 'has' round-trip.
-        // An empty result means the cache is cold; proceed to fetch from API.
-        const cached = await this.dbService.getXtreamContent(playlistId, type);
-        options?.signal?.throwIfAborted();
-        // Filtered by the parental lock like the category read: empty is not
-        // cold while unfiltered rows exist.
-        if (
-            importStatus === 'completed' &&
-            (cached.length > 0 ||
-                (await this.dbService.hasXtreamContent(playlistId, type)))
-        ) {
-            return cached;
-        }
-
-        // Fetch from API
-        await awaitRemoteGate(options);
-        options?.onPhaseChange?.(
-            type === 'live'
-                ? 'loading-live'
-                : type === 'movie'
-                  ? 'loading-movies'
-                  : 'loading-series'
+        const runtime = await this.loadCatalogRuntime(options);
+        return runtime.loadContent.call(
+            this.catalogLoadContext(),
+            playlistId,
+            credentials,
+            type,
+            onProgress,
+            onTotal,
+            options
         );
-        options?.signal?.throwIfAborted();
-        const remoteData = await this.apiService.getStreams(credentials, type, {
-            sessionId: options?.sessionId,
-        });
-        options?.signal?.throwIfAborted();
-
-        if (remoteData && Array.isArray(remoteData) && remoteData.length > 0) {
-            // Report total items to import
-            if (onTotal) {
-                onTotal(remoteData.length);
-            }
-
-            // Save to cache with progress tracking
-            options?.signal?.throwIfAborted();
-            await this.dbService.saveXtreamContent(
-                playlistId,
-                remoteData as
-                    XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[],
-                type,
-                onProgress,
-                options
-            );
-            options?.signal?.throwIfAborted();
-            // A refill of a completed empty type has no bootstrap owner to finish it.
-            if (
-                !options?.sessionId &&
-                importStatus === 'completed' &&
-                !(await this.dbService.setXtreamImportStatus(
-                    playlistId,
-                    type,
-                    'completed'
-                ))
-            ) {
-                throw new Error('Could not persist catalog completion status.');
-            }
-        }
-
-        // Return from cache (now populated)
-        return this.dbService.getXtreamContent(playlistId, type);
     }
 
     async getContentHead(

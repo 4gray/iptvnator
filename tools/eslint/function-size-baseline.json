@@ -609,11 +609,6 @@
             "Async method 'applyRouteContext'": [27]
         }
     },
-    "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts": {
-        "complexity": {
-            "Async method 'loadContent'": [31]
-        }
-    },
     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts": {
         "complexity": {
             "Function 'findCollectionItems'": [37]
