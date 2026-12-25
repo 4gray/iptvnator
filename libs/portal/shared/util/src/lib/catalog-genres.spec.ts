@@ -40,6 +40,9 @@ describe('catalog genres', () => {
         expect(catalogGenreKeys(undefined)).toEqual([]);
         expect(catalogGenreKeys('')).toEqual([]);
         expect(catalogGenreKeys('4K UHD, Netflix')).toEqual([]);
+        expect(
+            buildCatalogGenreFacets([null, 'Drama', { genre: 7 }, {}])
+        ).toEqual([]);
     });
 
     const items = [

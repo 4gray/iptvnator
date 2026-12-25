@@ -99,6 +99,16 @@ describe('CatalogGenreBarComponent', () => {
             new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })
         );
         expect(document.activeElement).toBe(chips()[1]);
+
+        // Any other key is the page's, and focus stays.
+        const down = new KeyboardEvent('keydown', {
+            key: 'ArrowDown',
+            bubbles: true,
+            cancelable: true,
+        });
+        chips()[1].dispatchEvent(down);
+        expect(down.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(chips()[1]);
     });
 
     it('scrolls a bar wider than its window with the mouse wheel', () => {
