@@ -14,6 +14,7 @@ export interface StoredContentRow {
     readonly tvArchive: number | null;
     readonly tvArchiveDuration: number | null;
     readonly directSource: string | null;
+    readonly genre: string | null;
     readonly providerOrder: number | null;
 }
 
@@ -37,6 +38,8 @@ export interface ContentMergePlan {
     readonly inserts: ContentMergeInsert[];
     /** `[row id, position]` of kept rows that move; empty unless renumbered. */
     readonly positions: [number, number][];
+    /** `[row id, genre]` of kept rows that differ in their genre text only. */
+    readonly genres: [number, string | null][];
     /** Rows of the type once the plan is applied. */
     readonly count: number;
 }
@@ -157,6 +160,7 @@ export function planContentMerge(
 
     const placed = placeAmongKeptRows(entries);
     const positions: [number, number][] = [];
+    const genres: [number, string | null][] = [];
     const updates: ContentMergeUpdate[] = [];
     const inserts: ContentMergeInsert[] = [];
     entries.forEach(({ value, row }, index) => {
@@ -174,6 +178,11 @@ export function planContentMerge(
                 value,
                 titleChanged: row.title !== text(value.title),
             });
+        } else if (row.genre !== text(value.genre)) {
+            // No index and no trigger reads the genre, so it travels like a
+            // position: a catalog saved before the column existed gets it
+            // on its next refresh without rewriting every row.
+            genres.push([row.id, text(value.genre)]);
         }
     });
 
@@ -186,6 +195,7 @@ export function planContentMerge(
         updates,
         inserts,
         positions,
+        genres,
         count: entries.length,
     };
 }

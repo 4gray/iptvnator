@@ -2090,6 +2090,28 @@
             "XTREAM_CONNECTION": "فشل الاتصال بخادم Xtream",
             "XTREAM_FAILED": "فشل طلب خادم Xtream.",
             "STALKER_FAILED": "فشل طلب بوابة Stalker."
+        },
+        "GENRES": {
+            "LABEL": "الأنواع",
+            "ALL": "الكل",
+            "ACTION": "أكشن",
+            "ADVENTURE": "مغامرة",
+            "ANIMATION": "رسوم متحركة",
+            "COMEDY": "كوميديا",
+            "CRIME": "جريمة",
+            "DOCUMENTARY": "وثائقي",
+            "DRAMA": "دراما",
+            "FAMILY": "عائلي",
+            "FANTASY": "فانتازيا",
+            "SCIENCE_FICTION": "خيال علمي",
+            "HORROR": "رعب",
+            "THRILLER": "إثارة",
+            "MYSTERY": "غموض",
+            "ROMANCE": "رومانسي",
+            "HISTORY": "تاريخي",
+            "WAR": "حرب",
+            "MUSIC": "موسيقى",
+            "WESTERN": "ويسترن"
         }
     },
     "INFORMATION": "معلومات",

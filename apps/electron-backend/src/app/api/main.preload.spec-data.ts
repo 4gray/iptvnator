@@ -219,6 +219,20 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        // The instrumentation-only operation id never reaches the invoke.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId],
+    },
+    {
+        // The two-part read: same method and channel, one more argument.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId, { split: true }],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId, { split: true }],
+    },
+    {
         method: 'dbGetAppPlaylistFavoriteChannels',
         args: [playlistId],
         channel: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',

@@ -32,6 +32,7 @@ describe('Xtream content import with projected items', () => {
                 tv_archive_duration: '3',
                 direct_source: 'https://streams.example.com/11.ts',
                 added: '1760000000',
+                genre: 'News',
             },
             { ...extras, stream_id: 12, category_id: 201 },
         ],
@@ -46,6 +47,7 @@ describe('Xtream content import with projected items', () => {
                 added: '1760000100',
                 last_modified: '1760000200',
                 stream_icon: 'https://images.example.com/21.jpg',
+                genre: ' Drama, Crime ',
             },
             {
                 ...extras,
@@ -64,6 +66,7 @@ describe('Xtream content import with projected items', () => {
                 title: 'Series title',
                 category_id: '201',
                 cover: 'https://images.example.com/31.jpg',
+                genre: 'Sci-Fi & Fantasy',
                 last_modified: '1760000300',
                 added: '1760000000',
             },
@@ -79,7 +82,11 @@ describe('Xtream content import with projected items', () => {
         try {
             __databaseConnectionTestHooks.createTables(sqlite);
             const dbType =
-                type === 'movie' ? 'movies' : type === 'live' ? 'live' : 'series';
+                type === 'movie'
+                    ? 'movies'
+                    : type === 'live'
+                      ? 'live'
+                      : 'series';
             sqlite
                 .prepare(
                     `INSERT INTO playlists (id, name, type) VALUES ('synthetic', 'Synthetic Source', 'xtream')`
@@ -99,7 +106,7 @@ describe('Xtream content import with projected items', () => {
             return sqlite
                 .prepare(
                     `SELECT title, rating, added, poster_url, epg_channel_id, tv_archive,
-                            tv_archive_duration, direct_source, xtream_id, type
+                            tv_archive_duration, direct_source, genre, xtream_id, type
                      FROM content ORDER BY xtream_id`
                 )
                 .all();
@@ -122,4 +129,18 @@ describe('Xtream content import with projected items', () => {
             expect(Object.keys(projected[0])).not.toContain('plot');
         }
     );
+
+    it('stores provider genre text for movies and series only', async () => {
+        const genres = async (type: 'live' | 'movie' | 'series') =>
+            (
+                (await importRows(
+                    type,
+                    items[type].map((item) => ({ ...item }))
+                )) as { genre: string | null }[]
+            ).map((row) => row.genre);
+
+        expect(await genres('live')).toEqual([null, null]);
+        expect(await genres('movie')).toEqual(['Drama, Crime', null]);
+        expect(await genres('series')).toEqual(['Sci-Fi & Fantasy', null]);
+    });
 });

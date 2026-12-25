@@ -1,5 +1,6 @@
 import { InjectionToken, Signal } from '@angular/core';
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import type { CatalogGenreFacet, CatalogGenreKey } from './catalog-genres';
 import type {
     PortalWatchState,
     PortalWatchStateFilter,
@@ -128,6 +129,14 @@ export interface PortalCatalogFacade<
      */
     readonly sortModes?: readonly PortalCatalogSortMode[];
     readonly minRating?: Signal<number | null>;
+    /**
+     * Optional genre bar (Xtream movies/series): the genres of the current
+     * list before the genre filter, with item counts, and the selected one.
+     * Empty facets hide the bar.
+     */
+    readonly genreFacets?: Signal<readonly CatalogGenreFacet[]>;
+    readonly genreFilter?: Signal<CatalogGenreKey | null>;
+    setGenreFilter?(genre: CatalogGenreKey | null): void;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;
     readonly watchStateFilter?: Signal<PortalWatchStateFilter>;

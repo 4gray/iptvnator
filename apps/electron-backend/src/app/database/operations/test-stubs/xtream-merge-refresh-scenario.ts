@@ -331,7 +331,45 @@ const liveOrder: Scenario = async (db) => {
     ]);
 };
 
+/** A catalog saved before the genre column existed, refreshed twice. */
+const genreFill: Scenario = async (db) => {
+    const genres = [
+        'Drama, Crime',
+        'Боевик / "Комедия"',
+        undefined,
+        'Synthetic Genre',
+    ];
+    const withGenres = {
+        ...SAVED,
+        streams: SAVED.streams.map((stream, index) => ({
+            ...stream,
+            genre: genres[index % genres.length],
+        })),
+    };
+    const saved = () =>
+        db
+            .all<{ genre: string | null }>(
+                sql`SELECT genre FROM content ORDER BY xtream_id`
+            )
+            .map(({ genre }) => genre);
+    const expected = withGenres.streams.map(({ genre }) => genre ?? null);
+    await importMovies(db, 'p', SAVED);
+    const before = movieRowIds(db, 'p');
+    assert.deepEqual(new Set(saved()), new Set([null]));
+    const writes = countContentWrites(db);
+
+    await refreshMovies(db, 'p', withGenres);
+    assert.deepEqual(saved(), expected);
+    assert.deepEqual(writes(), { update: 9 });
+    assert.deepEqual(movieRowIds(db, 'p'), before);
+    assertTitleIndexMatchesRows(db);
+
+    await refreshMovies(db, 'p', withGenres);
+    assert.deepEqual(writes(), {});
+};
+
 const SCENARIOS: Record<string, Scenario> = {
+    'genre-fill': genreFill,
     'changed-answer': changedAnswer,
     'large-change': largeChange,
     'marker-lifecycle': markerLifecycle,

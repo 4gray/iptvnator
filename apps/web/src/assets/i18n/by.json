@@ -2090,6 +2090,28 @@
             "XTREAM_CONNECTION": "Не ўдалося падключыцца да сервера Xtream",
             "XTREAM_FAILED": "Запыт да сервера Xtream не ўдаўся.",
             "STALKER_FAILED": "Запыт да партала Stalker не ўдаўся."
+        },
+        "GENRES": {
+            "LABEL": "Жанры",
+            "ALL": "Усе",
+            "ACTION": "Баявік",
+            "ADVENTURE": "Прыгоды",
+            "ANIMATION": "Анімацыя",
+            "COMEDY": "Камедыя",
+            "CRIME": "Крымінал",
+            "DOCUMENTARY": "Дакументальнае",
+            "DRAMA": "Драма",
+            "FAMILY": "Сямейнае",
+            "FANTASY": "Фэнтэзі",
+            "SCIENCE_FICTION": "Фантастыка",
+            "HORROR": "Жахі",
+            "THRILLER": "Трылер",
+            "MYSTERY": "Дэтэктыў",
+            "ROMANCE": "Меладрама",
+            "HISTORY": "Гісторыя",
+            "WAR": "Ваеннае",
+            "MUSIC": "Музыка",
+            "WESTERN": "Вестэрн"
         }
     },
     "INFORMATION": "Інфармацыя",

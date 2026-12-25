@@ -13,7 +13,7 @@ import {
  *
  * The page was read in one order and without filters, so it stands in for
  * the list only while the view asks for exactly that: every category, no
- * search, no rating or watch filter, newest first. A saved scroll position
+ * search, no rating, genre or watch filter, newest first. A saved scroll position
  * needs the rows the user had scrolled to, which the page does not have.
  * In every other case the view waits for the list, as it did before.
  */
@@ -26,6 +26,7 @@ export function withCatalogHead() {
                         SelectionState,
                         | 'categorySearchTerm'
                         | 'contentSortMode'
+                        | 'genreFilter'
                         | 'minRating'
                         | 'savedCatalogScrolls'
                         | 'selectedCategoryId'
@@ -55,6 +56,7 @@ export function withCatalogHead() {
                         searchTerm: store.categorySearchTerm(),
                         sortMode: store.contentSortMode(),
                         minRating: store.minRating(),
+                        genre: store.genreFilter(),
                         watchStateFilter: store.watchStateFilter(),
                     };
                     const showsWholeList =
@@ -62,6 +64,7 @@ export function withCatalogHead() {
                         selection.searchTerm.trim() === '' &&
                         selection.sortMode === 'date-desc' &&
                         !((selection.minRating ?? 0) > 0) &&
+                        selection.genre === null &&
                         selection.watchStateFilter === null;
                     if (
                         !showsWholeList ||

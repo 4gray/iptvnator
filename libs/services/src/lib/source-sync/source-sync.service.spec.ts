@@ -16,7 +16,11 @@ import {
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
 import { DataService } from '../data.service';
 import { PLAYLIST_DELETE_CLEANUP } from '../playlist-delete-cleanup.token';
-import { PlaylistStorageBackend } from '../playlist-storage-backend';
+import { withSplitPlaylistRead } from '../playlist-split-read-store';
+import {
+    PlaylistStorageBackend,
+    type PlaylistDocumentStore,
+} from '../playlist-storage-backend';
 import { RuntimeCapabilitiesService } from '../runtime-capabilities.service';
 import { requestSourceServer } from './source-api';
 import { sourceConnection, prepareSourceConnection } from './source-connection';
@@ -380,6 +384,39 @@ describe('source synchronization lifecycle', () => {
         );
         await service.initialize();
         await service.refresh();
+        expect(rows.has('removed')).toBe(false);
+        expect(cleanup).toHaveBeenCalledWith('removed');
+    });
+
+    it('starts on the desktop store that reads a playlist in two parts', async () => {
+        const backend = TestBed.inject(PlaylistStorageBackend);
+        const local = backend.localDocumentStore() as PlaylistDocumentStore;
+        // Frozen like the object the preload exposes to the page.
+        const bridge = Object.freeze({
+            ...local,
+            splitPlaylistReadEnabled: true,
+            dbGetAppPlaylist: async (
+                id: string,
+                operationId?: string,
+                options?: { split?: boolean }
+            ) => {
+                const playlist = await local.dbGetAppPlaylist(id, operationId);
+                return options?.split && playlist
+                    ? { playlist, document: null, channels: null }
+                    : playlist;
+            },
+        }) as unknown as PlaylistDocumentStore;
+        Object.assign(backend, {
+            localDocumentStore: () => withSplitPlaylistRead(bridge),
+        });
+        rows.set(
+            'removed',
+            applySourceDefinition({ ...source, id: 'removed' })
+        );
+
+        await service.initialize();
+        await service.refresh();
+
         expect(rows.has('removed')).toBe(false);
         expect(cleanup).toHaveBeenCalledWith('removed');
     });

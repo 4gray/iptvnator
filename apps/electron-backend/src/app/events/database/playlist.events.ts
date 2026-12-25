@@ -6,6 +6,7 @@
 import { ipcMain } from 'electron';
 import { XTREAM_HISTORY_RECOVERY_PREFIX } from '@iptvnator/shared/interfaces';
 import type {
+    AppPlaylistSplitReadOptions,
     XtreamCatalogStateCondition,
     XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
@@ -55,9 +56,11 @@ handleWorkerRequest('DB_GET_STANDALONE_SOURCES', (countOnly?: boolean) =>
     countOnly === true ? { countOnly: true } : {}
 );
 handleBridgeWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
-handleWorkerRequest('DB_GET_APP_PLAYLIST', (playlistId: string) => ({
-    playlistId,
-}));
+handleWorkerRequest(
+    'DB_GET_APP_PLAYLIST',
+    (playlistId: string, options?: Partial<AppPlaylistSplitReadOptions>) =>
+        options?.split === true ? { playlistId, split: true } : { playlistId }
+);
 handleBridgeWorkerRequest(
     'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
     (playlistId: string) => ({

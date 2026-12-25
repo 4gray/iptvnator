@@ -22,6 +22,10 @@ describe('Xtream refresh that merges into the saved rows', () => {
             'marker-lifecycle',
             'merges only while the refresh that kept the rows is unfinished',
         ],
+        [
+            'genre-fill',
+            'fills the genres of a catalog saved before they were stored',
+        ],
         ['live-order', 'lists channels in the order of the new answer'],
     ])(
         '%s: %s',

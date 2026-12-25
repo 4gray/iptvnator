@@ -612,7 +612,18 @@ type XtreamContentSource = Record<string, unknown> & {
     direct_source?: string;
     series_id?: string | number;
     stream_id?: string | number;
+    genre?: unknown;
 };
+
+/** Movie/series genre text, trimmed and bounded; null when absent. */
+function providerGenreText(
+    value: unknown,
+    type: 'live' | 'movie' | 'series'
+): string | null {
+    if (type === 'live' || typeof value !== 'string') return null;
+    const text = value.trim();
+    return text ? text.slice(0, 200) : null;
+}
 
 function toXtreamContentValue(
     stream: Record<string, unknown>,
@@ -674,6 +685,7 @@ function toXtreamContentValue(
             type === 'live'
                 ? String(source.direct_source ?? '').trim() || null
                 : null,
+        genre: providerGenreText(source.genre, type),
         xtreamId:
             type === 'series'
                 ? parseInt(String(source.series_id || '0'))

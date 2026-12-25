@@ -1,5 +1,5 @@
 import { Conf } from 'electron-conf/main';
-import { getElectronConfigDirectory } from '@iptvnator/shared/database';
+import { getElectronConfigDirectory } from '@iptvnator/shared/database/path-utils';
 import type {
     AppUpdateChannel,
     HostedServerMode,

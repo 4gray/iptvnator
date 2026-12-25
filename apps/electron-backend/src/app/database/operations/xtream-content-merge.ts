@@ -31,7 +31,8 @@ type MergeStep = (tx: MergeTransaction) => void;
  * Removed, changed and new rows each touch the title index and every content
  * index, like a row of an import, so a commit holds as many of them as a
  * commit of an import does. A position is a single integer on a row no index
- * covers (0.3 s per 100,000 rows), so a commit may move forty times as many.
+ * covers (0.3 s per 100,000 rows), so a commit may move forty times as many;
+ * a genre is a single text on such a row and is written the same way.
  */
 const MERGE_ROWS = CONTENT_ROWS_PER_TRANSACTION;
 const MERGE_POSITIONS = 40 * CONTENT_ROWS_PER_TRANSACTION;
@@ -63,6 +64,7 @@ function readStoredRows(
             tvArchive: schema.content.tvArchive,
             tvArchiveDuration: schema.content.tvArchiveDuration,
             directSource: schema.content.directSource,
+            genre: schema.content.genre,
             providerOrder: schema.content.providerOrder,
         })
         .from(schema.categories)
@@ -93,6 +95,7 @@ function providerColumns({ value, titleChanged }: ContentMergeUpdate) {
         tvArchive: value.tvArchive ?? null,
         tvArchiveDuration: value.tvArchiveDuration ?? null,
         directSource: value.directSource ?? null,
+        genre: value.genre ?? null,
         ...(titleChanged
             ? {
                   tmdbId: null,
@@ -107,13 +110,16 @@ function providerColumns({ value, titleChanged }: ContentMergeUpdate) {
 function fitsOneCommit(plan: ContentMergePlan): boolean {
     const rows =
         plan.deletes.length + plan.updates.length + plan.inserts.length;
-    return rows <= MERGE_ROWS && plan.positions.length <= MERGE_POSITIONS;
+    return (
+        rows <= MERGE_ROWS &&
+        plan.positions.length + plan.genres.length <= MERGE_POSITIONS
+    );
 }
 
 /**
  * The plan as commits of a bounded size, in an order that never has two rows
- * with the same provider ID: removals, then changes, then positions, then
- * additions.
+ * with the same provider ID: removals, then changes, then positions and
+ * genres, then additions.
  */
 function mergeSteps(plan: ContentMergePlan): MergeStep[] {
     return [
@@ -146,6 +152,19 @@ function mergeSteps(plan: ContentMergePlan): MergeStep[] {
                 )) {
                     tx.run(sql`UPDATE content
                         SET provider_order = pair.value ->> 1
+                        FROM json_each(${JSON.stringify(pairs)}) AS pair
+                        WHERE content.id = pair.value ->> 0`);
+                }
+            }
+        ),
+        ...chunkValues(plan.genres, MERGE_POSITIONS).map<MergeStep>(
+            (genres) => (tx) => {
+                for (const pairs of chunkValues(
+                    genres,
+                    POSITIONS_PER_STATEMENT
+                )) {
+                    tx.run(sql`UPDATE content
+                        SET genre = pair.value ->> 1
                         FROM json_each(${JSON.stringify(pairs)}) AS pair
                         WHERE content.id = pair.value ->> 0`);
                 }

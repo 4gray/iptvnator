@@ -350,9 +350,11 @@ thread runs the shared connection's schema creation and migrations (about 90
 statements on the J1 profile) in one synchronous block after the load event,
 and `ready-to-show` is dispatched after it. The stale-download and
 stale-recording recovery that follows (one statement each) races the event,
-so iterations differ by two and the summary marks the counter
-`stable: false`. The database worker runs no statement before the first
-paint.
+and so do the renderer's first reads since the database worker is started
+ahead of them ([startup prewarm](sqlite-db-worker.md#startup-prewarm)): the
+worker can answer before `ready-to-show` is dispatched. Iterations read 108
+to 130 on the J1 profile (108 to 113 before the prewarm) and the summary
+marks the counter `stable: false`.
 Each frozen counter carries its epoch. The record refuses an iteration whose
 window counter was frozen after the gate saw the first load, or whose
 `ready-to-show` counter was frozen before the gate released the real
@@ -452,16 +454,92 @@ process before the first card.
   completion bumps `EpgSourceSettingsService.revision()`, the fence that
   keeps XMLTV lookups from returning data of a removed source.
 
-- The main thread must stay free between the load and the first card. The
-  renderer's first database read creates the database worker, and every
-  request waits until the main process has handled the worker's `ready`
-  message. Until #1784 the login-shell PATH lookup (`fix-path`) ran right
+- The main thread must stay free between the load and the first card. Every
+  database request waits until the main process has handled the worker's
+  `ready` message. Until #1784 the login-shell PATH lookup (`fix-path`) ran right
   after `bootstrap-events:done` and spawned `$SHELL -ilc env` synchronously:
   on a Mac with a typical zsh profile it held the main thread for about
   1-2 s, the first `dbGetAppState` resolved about 2.3 s after spawn, and
   everything after it (about 20 ms of IPC) waited. It now runs the shell
   asynchronously (`startup/login-shell-path.ts`). On Linux runners bash
   starts in tens of milliseconds, so the effect there is small.
+- The database worker starts before the renderer asks for it. The renderer's
+  first read used to create the worker, so it waited for the thread to start
+  and evaluate its bundle on top of the query. `bootstrapDeferredEvents()`
+  now starts the thread while the page loads
+  ([startup prewarm](sqlite-db-worker.md#startup-prewarm), kill switch
+  `IPTVNATOR_DISABLE_DB_WORKER_PREWARM`). No counter sees this, because the
+  same calls run in the same order; the wall-clock entries are
+  `loadToFirstDbResponseMs` on `launch-large` and the time from the load to
+  the first card.
+- The deferred bootstrap evaluates only what the window needs. It runs at
+  the window's `did-start-loading`, and the page load waits for whatever the
+  main thread does in that time: on the cloud VM each millisecond of module
+  evaluation there moved the load event and the first paint by about as
+  much. Three things left it:
+    - axios is evaluated by the first request (`util/lazy-axios.ts`).
+      Main-process code imports only types from `axios` and reaches the
+      client through `loadAxios()`.
+    - electron-updater is evaluated by the first update check.
+      `AppUpdateService` creates and configures the updater then, and the
+      startup check runs once the window has loaded. A build that updates
+      itself therefore still pays for it on launch, after the load instead
+      of during it.
+    - `libs/shared/epg-parser` (`time.ts`) imports `date-fns/parseISO`
+      instead of the package root, which evaluated all of date-fns for one
+      function. The two modules that run before `ready`
+      (`electron-profile-bootstrap.ts`, `store.service.ts`) import the path
+      helpers from `@iptvnator/shared/database/path-utils` instead of the
+      barrel, which evaluated drizzle-orm, better-sqlite3 and date-fns
+      before the window existed.
+
+  The kill switch `IPTVNATOR_DISABLE_LAZY_MAIN_MODULES`
+  (`startup/lazy-main-modules.ts`) evaluates axios and electron-updater with
+  the bootstrap again; the narrower imports have none. No counter sees this
+  either: the wall-clock entry is `spawnToDidFinishLoadMs`.
+
+Prewarm preview (Linux cloud VM, 4 vCPU, Xvfb, 2026-12-25, `master` at
+`789c6f70` against the prewarm build as sibling performance builds, in
+alternating rounds of one warm-up plus five measured iterations, load average
+0.3-1.3 for `launch` and 0.4-2.3 for `launch-large`):
+
+| P50 per round, ms                               | `master`      | prewarm       |
+| ----------------------------------------------- | ------------- | ------------- |
+| `launch-large` `loadToFirstDbResponseMs`        | 171 / 154     | 41 / 40       |
+| `launch-large` `spawnToFirstCardMs`             | 1,237 / 1,105 | 1,105 / 1,051 |
+| `launch-large` `spawnToRailsSettledMs`          | 1,766 / 1,586 | 1,620 / 1,530 |
+| `launch` `spawnToFirstCardMs`                   | 1,117 / 1,146 | 994 / 1,067   |
+| `launch` load to the first card, per iteration  | 443 / 433     | 312 / 342     |
+| `launch` `spawnToDidFinishLoadMs`               | 674 / 691     | 687 / 737     |
+
+The enforced counters did not move (`renderer.ipcCallsToFirstCard` 15 and
+`renderer.domMutationsToFirstCard` 520 in every iteration of both builds).
+The load event itself is not earlier, and in the harness it read 13-46 ms
+later: the gate loads a blank document first, so the worker thread starts
+exactly while the real document is released. A launch without the harness
+on the same machine shows no shift of the load (15 alternating launches:
+`DOMContentLoaded` at 637 against 632 ms) and the first card 125 ms earlier
+(1,067 against 942 ms); pinned to two cores the load moves 35 ms later and
+the first card 84 ms earlier. The gain is the worker's start time, so it is
+smaller where a thread starts faster than on this VM.
+
+Lazy modules preview (same VM and method, 2026-12-25, `master` at
+`9f0db4f7` plus the prewarm against the lazy build, load average 0.4-2.9):
+
+| P50 per round, ms                 | `master`      | lazy modules |
+| --------------------------------- | ------------- | ------------ |
+| `launch` `spawnToDidFinishLoadMs` | 762 / 770     | 644 / 623    |
+| `launch` `spawnToFirstCardMs`     | 1,086 / 1,116 | 985 / 957    |
+
+The enforced counters did not move (`renderer.ipcCallsToFirstCard` 15,
+`renderer.domMutationsToFirstCard` 520 and
+`main.modulesRegisteredBeforeWindow` 2 in every iteration of both builds). A
+launch without the harness (15 alternating launches) reaches `ready` at 238
+against 324 ms, shows the window at 587 against 702 ms and the first card at
+927 against 1,028 ms; with the kill switch the window is shown at 647 ms.
+The large profile (window 585 against 704 ms, first card 1,024 against
+1,122 ms) and a run pinned to two cores (window 645 against 786 ms) move by
+the same amount.
 
 Validation (#1716, Principle 3): deferring the download list, update status
 and dashboard recent/favorites reads until after the first render took the
@@ -2364,6 +2442,9 @@ documents kept in the playlists row; each iteration records it as
 The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
 complete playlist envelopes crossing the renderer/main boundary in either
 direction. `renderer.fullPlaylistItemsTransferred` counts their items.
+A playlist read in two parts
+([M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron))
+is one envelope with the channel count it carries.
 The test-only preload observes public `ipcMain.handle` registrations; it
 never serializes catalogs to measure size. It also observes the existing
 redacted renderer API success trace. No application handlers are replaced

@@ -25,6 +25,7 @@ import {
     epgProviderClockMs,
     isFullStalkerPortalPlaylist,
     Playlist,
+    readAppPlaylist,
     StalkerPortalItem,
     isStalkerStreamCredentialSafe,
     ResolvedPortalPlayback,
@@ -176,11 +177,13 @@ export class StreamResolverService {
             return undefined;
         }
 
+        const bridge = window.electron;
+        if (!bridge?.dbGetAppPlaylist) {
+            return undefined;
+        }
+
         try {
-            return (
-                (await window.electron?.dbGetAppPlaylist?.(playlistId)) ??
-                undefined
-            );
+            return (await readAppPlaylist(bridge, playlistId)) ?? undefined;
         } catch {
             return undefined;
         }

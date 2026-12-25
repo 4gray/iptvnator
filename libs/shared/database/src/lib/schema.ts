@@ -119,6 +119,9 @@ export const content = sqliteTable(
         tmdbId: integer('tmdb_id'),
         releaseYear: integer('release_year'),
         originalTitle: text('original_title'),
+        // Provider genre text of a movie or series row, verbatim ("Drama,
+        // Crime"); the catalog genre bar folds it onto known genres.
+        genre: text('genre'),
         epgChannelId: text('epg_channel_id'),
         tvArchive: integer('tv_archive'),
         tvArchiveDuration: integer('tv_archive_duration'),
