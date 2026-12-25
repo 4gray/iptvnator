@@ -129,6 +129,9 @@
             "@iptvnator/ui/playback/mini-player": [
                 "libs/ui/playback/src/lib/mini-player/mini-player.service.ts"
             ],
+            "@iptvnator/ui/playback/mini-player-preview": [
+                "libs/ui/playback/src/lib/mini-player/mini-player-preview.service.ts"
+            ],
             "@iptvnator/ui/playback/mini-player-window": [
                 "libs/ui/playback/src/lib/mini-player/mini-player.component.ts"
             ],
