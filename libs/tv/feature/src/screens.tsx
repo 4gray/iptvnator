@@ -14,7 +14,7 @@ import {
 } from '@iptvnator/tv/ui';
 import { mediaTitle, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
-import { ViewingCard } from './viewing-card';
+import { ViewingCard, type ViewingCardActions } from './viewing-card';
 import { useHomeFocus } from './use-home-focus';
 /** Home rails after Continue watching and Recent channels, in order. */
 export function homeRails(
@@ -72,11 +72,7 @@ export function Home({
 }: {
     tv: TvModel;
     feature: HomeFeature;
-    actions: {
-        open: (item: Media) => void;
-        play: (item: Media) => void;
-        leave: () => void;
-    };
+    actions: ViewingCardActions;
     detailsBusy: boolean;
     artwork: (item: Media) => string | undefined;
 }) {

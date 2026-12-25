@@ -60,6 +60,10 @@ export function TvDialog({
             document.removeEventListener('keydown', onBack, true);
             requestAnimationFrame(() => {
                 if (
+                    // Never take focus back from a newly opened panel or player.
+                    document.activeElement === document.body &&
+                    (!topmostTvModal() || topmostTvModal()?.contains(origin)) &&
+                    !origin.closest('[hidden]') &&
                     origin.isConnected &&
                     origin.offsetHeight &&
                     !origin.matches(':disabled')

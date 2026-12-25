@@ -140,12 +140,9 @@ export function TvApp({
                 {cinematic ? <Backdrop item={featured} /> : null}
                 <PageHeader tv={tv} cancelOpening={homeActions.leave} />
                 <HomeSourceStatus actions={homeActions} />
-                {metadata.failed ? (
-                    <div class="metadata-notice" role="status">
-                        TMDB is unavailable. Showing provider information.
-                        <button onClick={metadata.retry}>Retry metadata</button>
-                    </div>
-                ) : null}
+                {r.view !== 'detail' && (
+                    <TitleMetadataNotice metadata={metadata} />
+                )}
                 <ConnectionAlerts
                     backendError={backendUnavailable.error}
                     retryBackend={backendUnavailable.tryAgain}
@@ -165,11 +162,7 @@ export function TvApp({
                 {tv.reconnectStatus ? (
                     <p role="status">{tv.reconnectStatus}</p>
                 ) : null}
-                {tv.busy ? (
-                    <div class="loading" role="status">
-                        Connecting to your source…
-                    </div>
-                ) : null}
+                {r.view !== 'detail' && <SourceLoading busy={tv.busy} />}
                 {r.view === 'home' ? (
                     <Home
                         tv={display}
@@ -216,14 +209,18 @@ export function TvApp({
                         memory={personMemory.current}
                     />
                 ) : r.view === 'detail' ? (
-                    <Detail
-                        key={r.item?.id}
-                        tv={display}
-                        metadataClient={metadata.client}
-                        metadataLoading={metadata.loading}
-                        season={detailSeason.season}
-                        selectSeason={detailSeason.select}
-                    />
+                    <>
+                        <Detail
+                            key={r.item?.id}
+                            tv={display}
+                            metadataClient={metadata.client}
+                            metadataLoading={metadata.loading}
+                            season={detailSeason.season}
+                            selectSeason={detailSeason.select}
+                        />
+                        <TitleMetadataNotice metadata={metadata} />
+                        <SourceLoading busy={tv.busy} detail />
+                    </>
                 ) : (
                     <CatalogScreen tv={tv} />
                 )}
@@ -272,4 +269,32 @@ function profileNav(session: ProfileSession) {
               open: session.openPicker,
           }
         : undefined;
+}
+
+function TitleMetadataNotice({
+    metadata,
+}: {
+    metadata: { failed: boolean; retry: () => void };
+}) {
+    return metadata.failed ? (
+        <div class="metadata-notice" role="status">
+            TMDB is unavailable. Showing provider information.{' '}
+            <button onClick={metadata.retry}>Retry metadata</button>
+        </div>
+    ) : null;
+}
+function SourceLoading({
+    busy,
+    detail = false,
+}: {
+    busy: boolean;
+    detail?: boolean;
+}) {
+    return busy ? (
+        <div class="loading" role="status">
+            {detail
+                ? 'Loading title information.'
+                : 'Connecting to your source�'}
+        </div>
+    ) : null;
 }

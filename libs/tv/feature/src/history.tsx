@@ -5,7 +5,7 @@ import {
 import { Empty, restoreFocus } from '@iptvnator/tv/ui';
 import { seriesForEpisode, type Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
-import { ViewingCard } from './viewing-card';
+import { ViewingCard, type ViewingCardActions } from './viewing-card';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 
 const PAGE_SIZE = 24;
@@ -16,11 +16,7 @@ export function History({
 }: {
     tv: TvModel;
     artworkCache: CatalogueArtworkCache;
-    actions: {
-        open: (item: Media) => void;
-        play: (item: Media) => void;
-        leave: () => void;
-    };
+    actions: ViewingCardActions;
 }) {
     const entries = useMemo(
         () => [...tv.historySync.entries].sort((a, b) => b.updated - a.updated),

@@ -45,17 +45,14 @@ export function useSourceActions(
         busy: boolean;
     }
 ) {
-    const context = JSON.stringify([
-        tv.route.view,
-        tv.route.kind,
-        tv.data.favoriteScope,
-    ]);
+    const context = sourceActionContext(tv);
     const [pending, setPending] = useState<SourceRequest>();
     const request = useRef<SourceRequest>();
     const details = useRef<SourceRequest>();
     const playback = useRef<{
         job: SourceRequest;
         controller: AbortController;
+        inFlight: boolean;
     }>();
     const generation = useRef(0);
     const sourceSave = useRef<{ done: boolean }>();
@@ -111,7 +108,11 @@ export function useSourceActions(
             (job.item.kind === 'live' &&
                 isCollectionView(current.tv.route.view))
         ) {
-            const owned = { job, controller: new AbortController() };
+            const owned = {
+                job,
+                controller: new AbortController(),
+                inFlight: true,
+            };
             playback.current = owned;
             setPending(job);
             void current.tv
@@ -136,6 +137,7 @@ export function useSourceActions(
                 )
                 .then((started) => {
                     if (playback.current !== owned) return;
+                    owned.inFlight = false;
                     // A failed resolution retains ownership of its Retry notice
                     // until the user retries, changes title or leaves Home.
                     if (started) {
@@ -179,6 +181,16 @@ export function useSourceActions(
                 : !isSavedView(current.route.view) || current.fullscreen
         )
             return;
+        if (
+            sameSourceIntent(
+                item,
+                intent,
+                request.current,
+                playback.current,
+                details.current
+            )
+        )
+            return;
         abortIntent();
         const source = current.data.sources.find((s) => s.id === item.sourceId);
         if (!source) {
@@ -188,28 +200,15 @@ export function useSourceActions(
             return;
         }
         current.setError('');
-        const job: SourceRequest = {
+        const job = sourceJob(
             item,
             intent,
             origin,
-            source: connection(source),
-            provider: source.provider,
-            backend: JSON.stringify([
-                current.data.backend,
-                current.data.backendToken,
-            ]),
-            activated: false,
-            generation: generation.current,
-            context,
-            retryLabel:
-                intent === 'previous'
-                    ? 'Retry previous channel'
-                    : current.route.view === 'home'
-                      ? 'Retry Home title'
-                      : current.route.view === 'history'
-                        ? 'Retry History title'
-                        : 'Retry favorite',
-        };
+            source,
+            current,
+            generation.current,
+            context
+        );
         if (
             item.sourceId === current.data.activeId &&
             current.ready &&
@@ -360,6 +359,7 @@ export function useSourceActions(
         previous: (item: Media) =>
             start(item, 'previous', navigationOrigin('player-previous')),
         pending: !!pending,
+        pendingItemId: pending?.item.id,
         sourceName: pending
             ? tv.data.sources.find(
                   (source) => source.id === pending.item.sourceId
@@ -368,4 +368,61 @@ export function useSourceActions(
         cancel: () => abortIntent(true),
         leave: () => abortIntent(),
     };
+}
+
+function sourceJob(
+    item: Media,
+    intent: SourceRequest['intent'],
+    origin: NavigationOrigin,
+    source: Source,
+    current: TvModel,
+    generation: number,
+    context: string
+): SourceRequest {
+    return {
+        item,
+        intent,
+        origin,
+        source: connection(source),
+        provider: source.provider,
+        backend: JSON.stringify([
+            current.data.backend,
+            current.data.backendToken,
+        ]),
+        activated: false,
+        generation,
+        context,
+        retryLabel:
+            intent === 'previous'
+                ? 'Retry previous channel'
+                : current.route.view === 'home'
+                  ? 'Retry Home title'
+                  : current.route.view === 'history'
+                    ? 'Retry History title'
+                    : 'Retry favorite',
+    };
+}
+function sameSourceIntent(
+    item: Media,
+    intent: SourceRequest['intent'],
+    request?: SourceRequest,
+    playback?: { job: SourceRequest; inFlight: boolean },
+    details?: SourceRequest
+) {
+    const active =
+        request ?? (playback?.inFlight ? playback.job : undefined) ?? details;
+    return (
+        !!active &&
+        active.item.id === item.id &&
+        active.item.sourceId === item.sourceId &&
+        active.intent === intent
+    );
+}
+
+function sourceActionContext(tv: TvModel) {
+    return JSON.stringify([
+        tv.route.view,
+        tv.route.kind,
+        tv.data.favoriteScope,
+    ]);
 }

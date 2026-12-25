@@ -10,7 +10,13 @@ import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
 import { useTvSharing } from './use-tv-sharing';
 import { useBackend } from './use-backend';
-import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
+import {
+    catalogKind,
+    firstRoute,
+    isSavedView,
+    type View,
+    type Route,
+} from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
 import {
     resolutionFailure,
@@ -48,6 +54,7 @@ export function useTv(
     const [replayRequest, setReplayRequest] = useState<AbortSignal>();
     const [, tick] = useState(0);
     const playback = useRef(new LatestRequest());
+    const intent = usePendingPlayback();
     useProfilePlayback(session.view, playback.current, stop);
     const failedResolution = useRef<FailedPlayback>();
     const { stack, visit } = useRouteHistory(
@@ -128,12 +135,13 @@ export function useTv(
         failed: connectionFailed,
         busy,
         loading: content.busy,
-        playing: !!playing,
+        playing: !!playing || !!intent.opening,
         ready,
         retry: () => setRetry((n) => n + 1),
     });
     function cancelPlayback() {
         playback.current.cancel();
+        intent.cancel();
         clearError('Retry start over');
     }
     function stop() {
@@ -193,10 +201,7 @@ export function useTv(
     const ownsPlayback = () =>
         user.ownsView() && !session.view.playbackGate.blocked;
     const canPlay = (item: Media, signal?: AbortSignal) =>
-        ownsPlayback() &&
-        !!ready &&
-        item.sourceId === data.activeId &&
-        !signal?.aborted;
+        playbackAllowed(item, ready, data.activeId, ownsPlayback, signal);
     async function play(
         item: Media,
         category = route.category,
@@ -205,11 +210,12 @@ export function useTv(
         retryResolution?: ResolutionRetry,
         forceRestart = false
     ) {
-        if (!canPlay(item, signal)) return false;
+        if (!intent.accepts(item, forceRestart, () => canPlay(item, signal)))
+            return false;
         const originAtStart = playerOrigin.at(origin);
         cancelPlayback();
         failedResolution.current = undefined;
-        if (!forceRestart && playing?.id === item.id && item.kind === 'live') {
+        if (sameLivePlayback(item, playing, forceRestart)) {
             if (!fullscreen) {
                 playerOrigin.remember(originAtStart);
                 setFullscreen(true);
@@ -220,6 +226,7 @@ export function useTv(
         player.current?.cancelPendingStart();
         const lane = playback.current;
         const job = lane.start();
+        const pending = intent.begin(item);
         const revision = repo.current!.data.positions[item.id]?.revision ?? 0;
         const cancel = () => lane.owns(job) && lane.cancel();
         signal?.addEventListener('abort', cancel);
@@ -228,23 +235,24 @@ export function useTv(
             const resolved = await provider.current!.resolve(item, job.signal);
             if (!lane.owns(job)) return false;
             item = resolved.media ?? item;
-            playerOrigin.remember(originAtStart);
-            setPlaying(item);
-            if (item.kind === 'live') {
-                playingCategory.current = category;
-                if (isSavedView(route.view)) {
-                    setSelected(item);
-                    visit(
-                        { ...firstRoute(), view: 'live', kind: 'live' },
-                        item.id,
-                        originAtStart
-                    );
-                }
-            }
-            if (item.kind !== 'live' || isSavedView(route.view)) {
-                setFullscreen(true);
-                restoreFocus('player-toggle');
-            }
+            presentPlayback({
+                item,
+                category,
+                origin: originAtStart,
+                route,
+                playerOrigin,
+                setPlaying,
+                setSelected,
+                setFullscreen,
+                visit,
+                playingCategory,
+            });
+            if (
+                !(await committedPlayback(
+                    () => lane.owns(job) && canPlay(item, signal)
+                ))
+            )
+                return false;
             const position = sharing.resume(item.id);
             await player.current!.play(
                 item,
@@ -256,11 +264,11 @@ export function useTv(
             return lane.owns(job);
         } catch {
             if (lane.owns(job)) {
-                failedResolution.current = {
+                failedResolution.current = playbackFailure(
                     item,
                     category,
-                    origin: originAtStart,
-                };
+                    originAtStart
+                );
                 setError(
                     ...resolutionFailure(
                         forceRestart && playing?.id === item.id,
@@ -270,23 +278,20 @@ export function useTv(
             }
             return false;
         } finally {
+            intent.finish(pending);
             signal?.removeEventListener('abort', cancel);
         }
     }
     function retryPlayback() {
         if (!ready || !ownsPlayback()) return;
-        const failed = failedResolution.current;
-        const item = failed?.item ?? playing;
-        if (!failed && playing) player.current?.stop();
-        if (item)
-            void play(
-                item,
-                failed?.category ?? playingCategory.current,
-                failed?.origin ?? playerOrigin.current,
-                undefined,
-                undefined,
-                true
-            );
+        retryResolvedPlayback(
+            failedResolution.current,
+            playing,
+            player.current,
+            playingCategory.current,
+            playerOrigin.current,
+            play
+        );
     }
     const startOver = createStartOver({
         owns: ownsPlayback,
@@ -380,6 +385,7 @@ export function useTv(
         openPerson,
         play,
         startOver,
+        opening: intent.opening,
         replayPending: !!replayRequest && !replayRequest.aborted,
         back,
         stop,
@@ -389,3 +395,118 @@ export function useTv(
     };
 }
 export type TvModel = ReturnType<typeof useTv>;
+
+function sameLivePlayback(
+    item: Media,
+    playing: Media | undefined,
+    forceRestart: boolean
+) {
+    return !forceRestart && playing?.id === item.id && item.kind === 'live';
+}
+/** Prevent duplicates without blocking a distinct, deliberately selected title. */
+function usePendingPlayback() {
+    const active = useRef<Media>();
+    const [opening, setOpening] = useState<string>();
+    const cancel = () => {
+        active.current = undefined;
+        setOpening(undefined);
+    };
+    return {
+        opening,
+        accepts: (item: Media, restart: boolean, canPlay: () => boolean) =>
+            canPlay() &&
+            (restart ||
+                active.current?.id !== item.id ||
+                active.current.sourceId !== item.sourceId),
+        begin: (item: Media) => {
+            const pending = { ...item };
+            active.current = pending;
+            setOpening(item.id);
+            return pending;
+        },
+        finish: (pending: Media) => {
+            if (active.current === pending) cancel();
+        },
+        cancel,
+    };
+}
+/** Reveal the native element before starting it, then recheck the active request. */
+async function committedPlayback(owns: () => boolean) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    return owns();
+}
+function presentPlayback(p: {
+    item: Media;
+    category: string;
+    origin: NavigationOrigin;
+    route: Route;
+    playerOrigin: ReturnType<typeof usePlaybackOrigin>;
+    setPlaying: (item: Media) => void;
+    setSelected: (item: Media) => void;
+    setFullscreen: (value: boolean) => void;
+    visit: ReturnType<typeof useRouteHistory>['visit'];
+    playingCategory: { current: string };
+}) {
+    p.playerOrigin.remember(p.origin);
+    p.setPlaying(p.item);
+    if (p.item.kind === 'live') {
+        p.playingCategory.current = p.category;
+        if (isSavedView(p.route.view)) {
+            p.setSelected(p.item);
+            p.visit(
+                { ...firstRoute(), view: 'live', kind: 'live' },
+                p.item.id,
+                p.origin
+            );
+        }
+    }
+    if (p.item.kind !== 'live' || isSavedView(p.route.view)) {
+        p.setFullscreen(true);
+        restoreFocus('player-toggle');
+    }
+}
+
+function playbackAllowed(
+    item: Media,
+    ready: number,
+    sourceId: string,
+    owns: () => boolean,
+    signal?: AbortSignal
+) {
+    return owns() && !!ready && item.sourceId === sourceId && !signal?.aborted;
+}
+function playbackFailure(
+    item: Media,
+    category: string,
+    origin: NavigationOrigin
+): FailedPlayback {
+    return { item, category, origin };
+}
+
+function retryResolvedPlayback(
+    failed: FailedPlayback | undefined,
+    playing: Media | undefined,
+    player: { stop: () => void } | undefined,
+    category: string,
+    origin: NavigationOrigin,
+    play: (
+        item: Media,
+        category: string,
+        origin: NavigationOrigin,
+        signal?: AbortSignal,
+        retry?: ResolutionRetry,
+        forceRestart?: boolean
+    ) => Promise<boolean>
+) {
+    const item = failed?.item ?? playing;
+    if (!failed && playing) player?.stop();
+    if (item)
+        void play(
+            item,
+            failed?.category ?? category,
+            failed?.origin ?? origin,
+            undefined,
+            undefined,
+            true
+        );
+}
