@@ -9,6 +9,7 @@ import {
     timingSafeEqual,
 } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
+import { ensureDevicePairingSchema } from './device-pairing-schema';
 import { revokeHostedPairingCredentials } from '@iptvnator/shared/database';
 
 const LIFETIME = 5 * 60_000;
@@ -16,7 +17,8 @@ const MAX_PENDING = 100;
 const SESSION_ID_BYTES = 32;
 const SESSION_IV_BYTES = 12;
 const SESSION_TAG_BYTES = 16;
-const SESSION_COOKIE_BYTES = SESSION_IV_BYTES + SESSION_TAG_BYTES + SESSION_ID_BYTES;
+const SESSION_COOKIE_BYTES =
+    SESSION_IV_BYTES + SESSION_TAG_BYTES + SESSION_ID_BYTES;
 type Claim = {
     inviteId: string | null;
     secret: string;
@@ -31,12 +33,15 @@ const digest = (value: string) =>
 
 /** Invitations and pending claims die with the process; only token digests persist. */
 export class DevicePairingStore {
-    private readonly invites = new Map<string, {
-        expires: number;
-        origin?: string;
-        cloudflare: boolean;
-        approverId?: string;
-    }>();
+    private readonly invites = new Map<
+        string,
+        {
+            expires: number;
+            origin?: string;
+            cloudflare: boolean;
+            approverId?: string;
+        }
+    >();
     private readonly claims = new Map<string, Claim>();
     private readonly sessions = new Map<string, number>();
     private readonly sessionCookieKey = randomBytes(32);
@@ -44,23 +49,7 @@ export class DevicePairingStore {
         private readonly db: Database,
         private readonly now = Date.now
     ) {
-        db.exec(
-            'CREATE TABLE IF NOT EXISTS server_paired_devices (id TEXT PRIMARY KEY, name TEXT NOT NULL, token_digest TEXT NOT NULL UNIQUE)'
-        );
-        const columns = db.pragma('table_info(server_paired_devices)') as {
-            name: string;
-        }[];
-        if (!columns.some((column) => column.name === 'can_approve'))
-            db.exec(
-                'ALTER TABLE server_paired_devices ADD COLUMN can_approve INTEGER NOT NULL DEFAULT 0'
-            );
-        if (!columns.some((column) => column.name === 'cloudflare'))
-            db.exec('ALTER TABLE server_paired_devices ADD COLUMN cloudflare INTEGER NOT NULL DEFAULT 0');
-        if (!columns.some((column) => column.name === 'revoked'))
-            db.exec('ALTER TABLE server_paired_devices ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0');
-        db.exec(
-            'CREATE TABLE IF NOT EXISTS server_pairing_settings (id INTEGER PRIMARY KEY CHECK(id = 1), password_hash TEXT NOT NULL)'
-        );
+        ensureDevicePairingSchema(db);
     }
     private prune(): void {
         const now = this.now();
@@ -69,7 +58,11 @@ export class DevicePairingStore {
         for (const [id, claim] of this.claims)
             if (claim.expires <= now) this.claims.delete(id);
     }
-    invite(origin?: string, cloudflare = false, approverId?: string): { inviteId: string; expiresAt: string } | null {
+    invite(
+        origin?: string,
+        cloudflare = false,
+        approverId?: string
+    ): { inviteId: string; expiresAt: string } | null {
         this.prune();
         if (this.invites.size + this.claims.size >= MAX_PENDING) return null;
         const id = secret();
@@ -88,15 +81,24 @@ export class DevicePairingStore {
     } | null {
         this.prune();
         const invite = this.invites.get(inviteId);
-        if (!invite || invite.cloudflare || (invite.origin && invite.origin !== origin)) return null;
+        if (
+            !invite ||
+            invite.cloudflare ||
+            (invite.origin && invite.origin !== origin)
+        )
+            return null;
         this.invites.delete(inviteId);
-        const { claimId, claimSecret, confirmationCode } = this.createClaim(name, inviteId);
+        const { claimId, claimSecret, confirmationCode } = this.createClaim(
+            name,
+            inviteId
+        );
         return { claimId, claimSecret, confirmationCode };
     }
     start(name: string) {
         this.prune();
         // Keep a slot for a host invitation; its claim takes over that same slot.
-        if (this.invites.size + this.claims.size >= MAX_PENDING - 1) return null;
+        if (this.invites.size + this.claims.size >= MAX_PENDING - 1)
+            return null;
         return this.createClaim(name, null);
     }
     private createClaim(name: string, inviteId: string | null) {
@@ -165,14 +167,23 @@ export class DevicePairingStore {
         const sessionId = randomBytes(SESSION_ID_BYTES);
         const iv = randomBytes(SESSION_IV_BYTES);
         const cipher = createCipheriv('aes-256-gcm', this.sessionCookieKey, iv);
-        const ciphertext = Buffer.concat([cipher.update(sessionId), cipher.final()]);
+        const ciphertext = Buffer.concat([
+            cipher.update(sessionId),
+            cipher.final(),
+        ]);
         const cookie = Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
-        this.sessions.set(digest(sessionId.toString('base64url')), now + LIFETIME);
+        this.sessions.set(
+            digest(sessionId.toString('base64url')),
+            now + LIFETIME
+        );
         return cookie.toString('base64url');
     }
     acceptsSession(token: string): boolean {
         const cookie = Buffer.from(token, 'base64url');
-        if (cookie.length !== SESSION_COOKIE_BYTES || cookie.toString('base64url') !== token) {
+        if (
+            cookie.length !== SESSION_COOKIE_BYTES ||
+            cookie.toString('base64url') !== token
+        ) {
             return false;
         }
         const tagEnd = SESSION_IV_BYTES + SESSION_TAG_BYTES;
@@ -253,28 +264,45 @@ export class DevicePairingStore {
         return { status: 'approved', token };
     }
     cloudflareDevice(key: string): 'active' | 'revoked' | 'unknown' {
-        const row = this.db.prepare(
-            'SELECT revoked FROM server_paired_devices WHERE token_digest = ? AND cloudflare = 1'
-        ).get(digest(key)) as { revoked: number } | undefined;
+        const row = this.db
+            .prepare(
+                'SELECT revoked FROM server_paired_devices WHERE token_digest = ? AND cloudflare = 1'
+            )
+            .get(digest(key)) as { revoked: number } | undefined;
         return !row ? 'unknown' : row.revoked ? 'revoked' : 'active';
     }
-    registerCloudflareDevice(inviteId: string, origin: string, name: string, key: string) {
+    registerCloudflareDevice(
+        inviteId: string,
+        origin: string,
+        name: string,
+        key: string
+    ) {
         const state = this.cloudflareDevice(key);
         if (!inviteId) return state;
         this.prune();
         const invite = this.invites.get(inviteId);
         if (!invite?.cloudflare || invite.origin !== origin) return state;
-        if (invite.approverId && !this.db.prepare(
-            'SELECT 1 FROM server_paired_devices WHERE id = ? AND cloudflare = 1 AND revoked = 0 AND can_approve = 1'
-        ).get(invite.approverId)) return state;
+        if (
+            invite.approverId &&
+            !this.db
+                .prepare(
+                    'SELECT 1 FROM server_paired_devices WHERE id = ? AND cloudflare = 1 AND revoked = 0 AND can_approve = 1'
+                )
+                .get(invite.approverId)
+        )
+            return state;
         if (state === 'revoked') {
-            this.db.prepare(
-                'UPDATE server_paired_devices SET revoked = 0, name = ? WHERE token_digest = ? AND cloudflare = 1'
-            ).run(name, digest(key));
+            this.db
+                .prepare(
+                    'UPDATE server_paired_devices SET revoked = 0, name = ? WHERE token_digest = ? AND cloudflare = 1'
+                )
+                .run(name, digest(key));
         } else if (state === 'unknown') {
-            this.db.prepare(
-                'INSERT INTO server_paired_devices (id, name, token_digest, cloudflare) VALUES (?, ?, ?, 1)'
-            ).run(randomUUID(), name, digest(key));
+            this.db
+                .prepare(
+                    'INSERT INTO server_paired_devices (id, name, token_digest, cloudflare) VALUES (?, ?, ?, 1)'
+                )
+                .run(randomUUID(), name, digest(key));
         }
         this.invites.delete(inviteId);
         return 'active';
@@ -283,14 +311,19 @@ export class DevicePairingStore {
         this.prune();
         return {
             ...(cloudflare && inviteId
-                ? { inviteActive: this.invites.get(inviteId)?.cloudflare === true }
+                ? {
+                      inviteActive:
+                          this.invites.get(inviteId)?.cloudflare === true,
+                  }
                 : {}),
-            pending: cloudflare ? [] : Array.from(this.claims, ([claimId, claim]) => ({
-                claimId,
-                inviteId: claim.inviteId,
-                name: claim.name,
-                confirmationCode: claim.code,
-            })),
+            pending: cloudflare
+                ? []
+                : Array.from(this.claims, ([claimId, claim]) => ({
+                      claimId,
+                      inviteId: claim.inviteId,
+                      name: claim.name,
+                      confirmationCode: claim.code,
+                  })),
             devices: this.db
                 .prepare(
                     'SELECT id, name, can_approve AS canApprove FROM server_paired_devices WHERE cloudflare = ? AND revoked = 0 ORDER BY rowid'
@@ -307,9 +340,11 @@ export class DevicePairingStore {
         };
     }
     cloudflareApprover(key: string): string | undefined {
-        const row = this.db.prepare(
-            'SELECT id FROM server_paired_devices WHERE token_digest = ? AND cloudflare = 1 AND revoked = 0 AND can_approve = 1'
-        ).get(digest(key)) as { id: string } | undefined;
+        const row = this.db
+            .prepare(
+                'SELECT id FROM server_paired_devices WHERE token_digest = ? AND cloudflare = 1 AND revoked = 0 AND can_approve = 1'
+            )
+            .get(digest(key)) as { id: string } | undefined;
         return row?.id;
     }
     setApproval(id: string, canApprove: boolean, cloudflare = false): boolean {
@@ -333,9 +368,11 @@ export class DevicePairingStore {
         if (cloudflare) this.retractInvites(id);
         return (
             this.db
-                .prepare(cloudflare
-                     ? 'UPDATE server_paired_devices SET revoked = 1, can_approve = 0 WHERE id = ? AND cloudflare = 1 AND revoked = 0'
-                    : 'DELETE FROM server_paired_devices WHERE id = ? AND cloudflare = 0')
+                .prepare(
+                    cloudflare
+                        ? 'UPDATE server_paired_devices SET revoked = 1, can_approve = 0 WHERE id = ? AND cloudflare = 1 AND revoked = 0'
+                        : 'DELETE FROM server_paired_devices WHERE id = ? AND cloudflare = 0'
+                )
                 .run(id).changes > 0
         );
     }
