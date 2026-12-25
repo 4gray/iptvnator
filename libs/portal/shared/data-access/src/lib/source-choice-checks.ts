@@ -8,12 +8,11 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import type {
-    CatalogTitleMatch,
-    PlaylistMeta,
-} from '@iptvnator/shared/interfaces';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { SourceChoiceService } from './source-choice.service';
 import { keepSourcesChecked } from './source-status-checks';
+
+type CopyInSource = { readonly playlistId: string };
 
 /** A failed source is asked again after this long, so that it can return. */
 const FAILURE_RECHECK_MS = 15 * 60_000;
@@ -38,9 +37,9 @@ const FAILURE_AGE_POLL_MS = 5 * 60_000;
  */
 export function keepChosenSourcesChecked(titles: {
     /** The copies the titles open now. */
-    chosen: () => readonly CatalogTitleMatch[];
+    chosen: () => readonly CopyInSource[];
     /** Every copy that could be chosen. */
-    candidates: () => readonly CatalogTitleMatch[];
+    candidates: () => readonly CopyInSource[];
 }): void {
     const choice = inject(SourceChoiceService);
     const injector = inject(Injector);

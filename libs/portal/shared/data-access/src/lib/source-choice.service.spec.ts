@@ -140,6 +140,25 @@ describe('source choice', () => {
         expect(order(['a'])).toEqual(['a']);
     });
 
+    it("reports a failure as the source's own only while another one answers", () => {
+        const silent: SourceStatus = {
+            reachability: 'bad',
+            reason: 'timeout',
+            checkedAt: NOW,
+        };
+        const choice = TestBed.inject(SourceChoiceService);
+        statuses.set({ silent });
+        expect(choice.knownStatus('silent')).toEqual({
+            reachability: 'unknown',
+        });
+        statuses.set({
+            silent,
+            answers: { reachability: 'ok', checkedAt: NOW },
+        });
+        expect(choice.knownStatus('silent')).toBe(silent);
+        expect(choice.knownStatus('missing')).toBeUndefined();
+    });
+
     describe('keepChosenSourcesChecked', () => {
         const chosen = signal<CatalogTitleMatch[]>([]);
         const candidates = signal<CatalogTitleMatch[]>([]);

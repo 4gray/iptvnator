@@ -352,6 +352,24 @@ codec and container have no box around them; only an open claim (warn), a verifi
 one (ok) and a failed one (bad) take a colour. Below 480px of row width, as in
 the playback error panel, the values move to a second line.
 
+### Playlists that do not answer
+
+`createSourceAvailability` (vod-details folder) puts the state the Sources page
+keeps for each playlist (`SourceChoiceService.knownStatus`) on every copy as
+`playlistStatus`, and orders the lists by it: the copy in use, the pinned one,
+playlists that answer, unchecked ones, then those that do not answer or whose
+subscription expired. The menu closes with the last kind under "Not responding",
+each with the reason in the Sources page's words. They stay checkable and
+playable: the state is a hint, and the person may know better.
+
+- A failure counts only while some other playlist answers. With nothing
+  answering the connection itself may be down, so everything reads as unchecked.
+- A copy that was reached, or the one in use, is better evidence than the state
+  of its playlist (`isVodSourceUnreachable`) and stays above the heading.
+- The playlists are checked while the page is open, with the same cache and
+  spacing as the similar rails (`keepChosenSourcesChecked`), and only when the
+  copies span more than one playlist. No stream is contacted for it.
+
 ### Checks: bounded, remembered
 
 "Check all" (and the Available filter's implicit one) fires one task per
@@ -622,11 +640,12 @@ Ranking (`pickFailoverTarget`):
 
 1. never tried this session — a **hard filter**, not a preference
 2. probed reachable; probed failing is penalised
-3. not known to have failed recently
+3. in a playlist that answers (see "Playlists that do not answer"), and not
+   known to have failed recently
 4. richer **factual** metadata (via `factualOnly`)
 5. another playlist over a second copy in the one that just failed: a portal
-   that is down takes all of its versions with it. The error screen lists
-   alternatives in the same order and shows their stream titles
+   that is down takes all of its versions with it. The error screen shows the
+   alternatives' stream titles
 6. exact title match over fuzzy
 
 Termination is structural: `triedSourceIds` only ever grows within a session, so

@@ -17,6 +17,7 @@ import {
     getXtreamTitle,
     pickDistinctTitles,
 } from './portal-mock-fixtures';
+import { openAppUrl, startStoppablePortal } from './support/stoppable-portal';
 import { applyTheme, expectTextContrast } from './theme-contrast';
 
 /**
@@ -120,6 +121,75 @@ test.describe('VOD multi-source', () => {
             }
         } finally {
             await closeElectronApp(app);
+        }
+    });
+
+    test('lists a source that is down last, under its own heading', async ({
+        dataDir,
+        request,
+    }, testInfo) => {
+        test.setTimeout(150_000);
+        await resetMockServers(request, ['xtream']);
+        const vodFixture = await fetchXtreamVodFixture(request, portalA);
+        const [movieTitle] = pickDistinctTitles(
+            vodFixture.items,
+            getXtreamTitle
+        );
+        const oldPortal = await startStoppablePortal();
+        let app = await launchElectronApp(dataDir);
+        try {
+            for (const portal of [
+                { ...portalA, name: 'Old Portal', serverUrl: oldPortal.url },
+                { ...portalA, name: 'Nova TV' },
+                { ...portalB, name: 'Home Portal' },
+            ]) {
+                await addXtreamPortal(app.mainWindow, portal);
+                await waitForXtreamWorkspaceReady(app.mainWindow);
+            }
+            const homeUrl = app.mainWindow.url();
+
+            // A restart drops the check result that is less than a minute old.
+            await closeElectronApp(app);
+            await oldPortal.stop();
+            app = await launchElectronApp(dataDir);
+            const page = app.mainWindow;
+            await openAppUrl(page, homeUrl);
+            await waitForXtreamWorkspaceReady(page);
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            await clickGridListCardByTitle(page, movieTitle);
+
+            await page.locator('[data-testid="vod-more-menu"]').click();
+            const sourcesRow = page.locator(
+                '[data-test-id="vod-menu-sources"]'
+            );
+            await expect(sourcesRow).toContainText('2', { timeout: 20_000 });
+            await sourcesRow.click();
+
+            const list = page.locator('.sources-menu__list');
+            await expect(
+                list.locator('[data-test-id="sources-unreachable"]')
+            ).toHaveText('Not responding', { timeout: 30_000 });
+            await expect(
+                list.locator('.source-row__name, .sources-menu__section')
+            ).toHaveText([
+                /Home Portal/,
+                /Nova TV/,
+                /Not responding/,
+                /Old Portal/,
+            ]);
+            for (const theme of ['light', 'dark'] as const) {
+                await applyTheme(page, theme);
+                await page.screenshot({
+                    animations: 'disabled',
+                    path: testInfo.outputPath(`sources-${theme}.png`),
+                });
+            }
+        } finally {
+            await closeElectronApp(app);
+            await oldPortal.stop().catch(() => undefined);
         }
     });
 

@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+    SourceChoiceService,
+    SourceStatusService,
     VodSourceDiscoveryService,
     VodSourceResolverService,
 } from '@iptvnator/portal/shared/data-access';
@@ -17,6 +19,7 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
  */
 import type {
     ResolvedPortalPlayback,
+    SourceStatus,
     VodSourceCandidate,
     VodSourceField,
 } from '@iptvnator/shared/interfaces';
@@ -112,6 +115,15 @@ export function createDeferred<T>() {
     return { promise, resolve };
 }
 
+/** For suites that say nothing about the state of the playlists. */
+export const NO_PLAYLIST_STATUS = [
+    {
+        provide: SourceChoiceService,
+        useValue: { knownStatus: () => undefined, sources: () => new Map() },
+    },
+    { provide: SourceStatusService, useValue: {} },
+];
+
 /**
  * The TestBed every host spec needs.
  *
@@ -131,6 +143,23 @@ export function setupVodMultiSourceHost() {
     const resolver = { resolve: jest.fn() };
     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
     const probes = { probe: jest.fn() };
+    /** What the Sources page knows, by playlist. */
+    const playlistStatuses = signal<Record<string, SourceStatus>>({});
+    const status = {
+        supportsStatusFilter: true,
+        tracks: () => true,
+        ensureChecked: jest.fn(),
+    };
+    const choice = {
+        knownStatus: (id: string) => playlistStatuses()[id],
+        sources: () =>
+            new Map(
+                Object.entries(playlistStatuses()).map(([id, status]) => [
+                    id,
+                    { playlist: { _id: id }, status },
+                ])
+            ),
+    };
 
     const harness = {
         movie,
@@ -143,6 +172,8 @@ export function setupVodMultiSourceHost() {
         resolver,
         pins,
         probes,
+        playlistStatuses,
+        status,
         service: null as unknown as VodMultiSourceHostService,
 
         /** Call from `beforeEach`; returns the freshly bound service. */
@@ -154,6 +185,7 @@ export function setupVodMultiSourceHost() {
             playbackStartBlocked.set(false);
             vodAutoFailover.set(false);
             lockVersion.set(0);
+            playlistStatuses.set({});
             discovery.isAvailable = true;
             discovery.discover.mockResolvedValue({
                 sources: [],
@@ -171,6 +203,8 @@ export function setupVodMultiSourceHost() {
                     { provide: VodSourceDiscoveryService, useValue: discovery },
                     { provide: VodSourceResolverService, useValue: resolver },
                     { provide: VodSourcePinService, useValue: pins },
+                    { provide: SourceChoiceService, useValue: choice },
+                    { provide: SourceStatusService, useValue: status },
                     { provide: StreamProbeService, useValue: probes },
                     { provide: SettingsStore, useValue: { vodAutoFailover } },
                     {
