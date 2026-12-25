@@ -65,10 +65,10 @@ test('@electron @stalker a finished local copy gives the movie list its genre ba
         await page.getByRole('menuitemradio', { name: /A-Z/ }).click();
         await page.keyboard.press('Escape');
         await expect(
-            bar.locator('[data-testid=\"genre-chip-all\"]')
+            bar.locator('[data-testid="genre-chip-all"]')
         ).toBeVisible();
 
-        const drama = bar.locator('[data-testid=\"genre-chip-drama\"]');
+        const drama = bar.locator('[data-testid="genre-chip-drama"]');
         const count = Number(
             await drama.locator('.genre-chip__count').textContent()
         );
