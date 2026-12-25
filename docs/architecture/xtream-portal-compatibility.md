@@ -270,7 +270,8 @@ has no switch. Nothing is stored in the database.
 only leaves two cards, so every doubt keeps rows apart. Rows join when all of
 this holds:
 
-- the normalized name, the bracket text without picture tags and the sound marks
+- the normalized name (the one `findTitleSources` compares, so that the movie page
+  finds every grouped row), the bracket text without picture tags and the sound marks
   (subtitled, dubbed, multi) are equal;
 - the language is equal, read from the title tag or else from the category. An
   unknown language never joins a known one: on panels whose category names are
@@ -280,8 +281,8 @@ this holds:
 - the group has at most 12 rows; longer ones are placeholder names.
 
 `createCatalogVersionsState` groups the list after category, search, rating and
-sort and before the genre bar and the watch-status filter. The first row in the
-list's order is the card, so the first page read ahead of the list stays the
+sort and before the genre bar and the watch-status filter; a card carries the
+genres of all its versions. The first row in the list's order is the card, so the first page read ahead of the list stays the
 first page. Row keys are computed once per row. Counts beside the categories
 still count streams; the header counts cards. A card shows the progress of the
 version watched furthest, the watch-status filter uses it, and the card opens

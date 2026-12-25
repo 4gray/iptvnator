@@ -121,10 +121,29 @@ describe('grouped versions in the movie catalog', () => {
 
     it('leaves series alone and groups rows read ahead of the list', () => {
         store.setGroupVersions(true);
-        expect(store.groupedCatalogCards()(movies)).toHaveLength(2);
+        expect(store.groupedCatalogCards()(movies).cards).toHaveLength(2);
+        expect(
+            store.groupedCatalogCards()(movies).versions.get(1)
+        ).toHaveLength(3);
         store.setSelectedContentType('series');
         expect(shown()).toEqual([1, 2, 3, 4]);
-        expect(store.groupedCatalogCards()(movies)).toBe(movies);
+        expect(store.groupedCatalogCards()(movies).cards).toBe(movies);
+    });
+
+    it('finds a film by a genre only another version names', () => {
+        patchState(store, {
+            vodStreams: movies.map((item) => ({
+                ...item,
+                genre: { 2: 'Drama', 3: 'Comedy', 4: 'Action' }[item.xtream_id],
+            })),
+        });
+        store.setGroupVersions(true);
+        for (const { key, count } of store.genreFacets()) {
+            store.setGenreFilter(key);
+            expect(count).toBe(1);
+            expect(shown()).toHaveLength(1);
+        }
+        expect(store.genreFacets()).toHaveLength(3);
     });
 
     it('starts a changed list from its top', () => {

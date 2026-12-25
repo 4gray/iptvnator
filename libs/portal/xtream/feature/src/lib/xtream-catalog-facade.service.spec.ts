@@ -68,7 +68,10 @@ describe('XtreamCatalogFacadeService', () => {
         catalogHeadItems,
         groupVersions,
         catalogVersions,
-        groupedCatalogCards: signal((rows: unknown[]) => rows),
+        groupedCatalogCards: signal((rows: unknown[]) => ({
+            cards: rows,
+            versions: new Map([[9, rows]]),
+        })),
         setGroupVersions: jest.fn((value: boolean) => groupVersions.set(value)),
         selectItemsFromSelectedCategory: selectedCategoryItems,
         selectedItem,
@@ -554,6 +557,16 @@ describe('XtreamCatalogFacadeService', () => {
             pwa.initialize('11');
             expect(pwa.versionGrouping.supported()).toBe(false);
             expect(groupVersions()).toBe(false);
+        });
+
+        it('knows the versions of a page read ahead of the list', () => {
+            progressOfSecond(60);
+            catalogHeadItems.set([{ xtream_id: 9 }, { xtream_id: 2 }]);
+            expect(service.getItemProgress({ xtream_id: 9 })).toEqual({
+                progress: 60,
+                watchState: 'in-progress',
+                versionCount: 2,
+            });
         });
 
         it('shows and opens the version that was watched', () => {

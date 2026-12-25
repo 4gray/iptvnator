@@ -340,6 +340,12 @@ export class VodMultiSourceHostService {
                 this.discovery.discover({
                     title: movie.title,
                     year: movie.year,
+                    catalog: movie.catalogTitle
+                        ? {
+                              playlistId: movie.playlistId,
+                              title: movie.catalogTitle,
+                          }
+                        : undefined,
                 }),
             routeSource,
             publish: () => this.publish(),

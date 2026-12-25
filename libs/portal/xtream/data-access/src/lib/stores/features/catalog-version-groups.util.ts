@@ -9,7 +9,6 @@ import {
     type CategoryVersionTag,
     EXTRA_SUBTITLES,
     leadingTag,
-    PICTURE_WORD,
     plainTag,
     SUBTITLE_MARKS,
     TRAILING_TAG,
@@ -53,9 +52,11 @@ export function catalogVersionKey(
     category: CategoryVersionTag
 ): CatalogVersionKey {
     const title = rawTitle.replace(EXTRA_SUBTITLES, ' ');
-    const { base, trailingYear } = normalizeTitleKeys(title);
+    // The movie page finds the versions by this name (`findTitleSources`), so
+    // it is used as it is: a name joined only here would hide a copy for good.
+    const { base, trailingYear } = normalizeTitleKeys(rawTitle);
     // Without a bracket the year can only be the trailing one.
-    const year = /[[(]/.test(title) ? releaseTagYear(title) : trailingYear;
+    const year = /[[({]/.test(title) ? releaseTagYear(title) : trailingYear;
     const poster = posterName(posterUrl);
     if (!base) {
         return { key: '', year, poster };
@@ -77,7 +78,7 @@ export function catalogVersionKey(
             : own;
     return {
         key: [
-            base.replace(PICTURE_WORD, '') || base,
+            base,
             language,
             trailing === language ? '' : trailing,
             bracketWords(title)

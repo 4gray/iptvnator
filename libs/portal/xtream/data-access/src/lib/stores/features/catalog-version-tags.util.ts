@@ -50,8 +50,6 @@ const COLON_TAG = /^\s*([A-Z]{2,3}):\s/;
 const CATEGORY_CODE = /^\P{L}*([A-Z]{2,5})(?!\p{L})/u;
 export const BRACKETS = /\[[^\][]*\]|\([^()]*\)|\{[^{}]*\}/g;
 export const TRAILING_TAG = /[\s_-]([A-Z]{2,5})$/;
-/** Picture words the title normalization does not know. */
-export const PICTURE_WORD = /(?:^| )(?:hdr10|10bit)(?= |$)/g;
 /** More subtitles to choose from do not make another version. */
 export const EXTRA_SUBTITLES = /multi[\s-]?subs?/gi;
 /**

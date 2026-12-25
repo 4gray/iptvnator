@@ -60,12 +60,13 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
      * the list is here; null in every other state (see `withCatalogHead`).
      */
     private readonly head = this.xtreamStore.catalogHeadItems;
-    readonly paginatedContent = computed(() => {
+    private readonly headCards = computed(() => {
         const head = this.head();
-        return head
-            ? this.xtreamStore.groupedCatalogCards()(head)
-            : this.xtreamStore.getPaginatedContent();
+        return head && this.xtreamStore.groupedCatalogCards()(head);
     });
+    readonly paginatedContent = computed(
+        () => this.headCards()?.cards ?? this.xtreamStore.getPaginatedContent()
+    );
     readonly selectedItem = this.xtreamStore.selectedItem;
     /** A full first page says nothing about the rows behind it: assume more. */
     readonly hasMore = computed(() => {
@@ -320,7 +321,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
 
     /** Of the versions behind a grouped card, the one watched furthest. */
     private furthestVersion(shownId: number) {
-        const versions = this.xtreamStore.catalogVersions().get(shownId);
+        const versions = (
+            this.headCards()?.versions ?? this.xtreamStore.catalogVersions()
+        ).get(shownId);
         if (!versions || this.contentType() !== 'vod') return null;
         const watched = versions.map((item) => ({
             item: item as Record<string, unknown>,

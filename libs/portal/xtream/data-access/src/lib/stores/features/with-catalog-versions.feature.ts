@@ -95,28 +95,52 @@ export function createCatalogVersionsState(
         enabled() ? groupCatalogVersions(refined(), keyOf()) : null
     );
 
+    const grouped = computed(() => toCards(films(), refined()));
     return {
-        cards: computed(() => films()?.map(([first]) => first) ?? refined()),
-        versions: computed<CatalogVersions>(() => {
-            const all = films();
-            return all
-                ? new Map(
-                      all
-                          .filter((film) => film.length > 1)
-                          .map((film) => [catalogItemId(film[0]), film])
-                  )
-                : NO_VERSIONS;
-        }),
+        cards: computed(() => grouped().cards),
+        versions: computed(() => grouped().versions),
         /** The same for rows read ahead of the list. */
         cardsOf: computed(
-            () => (rows: readonly XtreamSelectionItem[]) =>
-                enabled()
-                    ? groupCatalogVersions(rows, keyOf()).map(
-                          ([first]) => first
-                      )
-                    : rows
+            () =>
+                (rows: readonly XtreamSelectionItem[]): CatalogCards =>
+                    toCards(
+                        enabled() ? groupCatalogVersions(rows, keyOf()) : null,
+                        rows as XtreamSelectionItem[]
+                    )
         ),
     };
+}
+
+interface CatalogCards {
+    readonly cards: XtreamSelectionItem[];
+    readonly versions: CatalogVersions;
+}
+
+function toCards(
+    films: XtreamSelectionItem[][] | null,
+    rows: XtreamSelectionItem[]
+): CatalogCards {
+    if (!films) {
+        return { cards: rows, versions: NO_VERSIONS };
+    }
+    const versions = new Map<number, XtreamSelectionItem[]>();
+    const cards = films.map((film) => {
+        if (film.length > 1) {
+            versions.set(catalogItemId(film[0]), film);
+        }
+        return withEveryGenre(film);
+    });
+    return { cards, versions };
+}
+
+/** Providers fill the genre of some versions only; the bar reads the card. */
+function withEveryGenre([first, ...others]: XtreamSelectionItem[]) {
+    const genres = new Set<unknown>(
+        [first['genre'], ...others.map((item) => item['genre'])].filter(Boolean)
+    );
+    return genres.size === 0 || (genres.size === 1 && first['genre'])
+        ? first
+        : { ...first, genre: [...genres].join(', ') };
 }
 
 function catalogItemId(item: XtreamSelectionItem): number {

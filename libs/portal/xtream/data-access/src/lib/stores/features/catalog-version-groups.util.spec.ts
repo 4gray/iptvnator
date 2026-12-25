@@ -21,7 +21,6 @@ const films = (rows: Row[]): string[][] =>
 describe('catalog version groups', () => {
     it.each([
         ['quality words', 'Red Harbor (2021) HD', 'Red Harbor (2021) 4K'],
-        ['HDR10', 'Red Harbor (2021)', 'Red Harbor 4K HDR10 (2021)'],
         [
             'a picture tag in brackets',
             'Red Harbor (2021)',
@@ -64,6 +63,12 @@ describe('catalog version groups', () => {
         ['the audio mark', 'Red Harbor VF (2021)', 'Red Harbor VOSTFR (2021)'],
         ['parts', 'Red Harbor (Part 1) (2021)', 'Red Harbor (Part 2) (2021)'],
         ['years', 'Red Harbor (1984)', 'Red Harbor (2021)'],
+        ['years in braces', 'Red Harbor {1984}', 'Red Harbor {2021}'],
+        [
+            'a word the movie page does not see through',
+            'Red Harbor (2021)',
+            'Red Harbor HDR10 (2021)',
+        ],
     ])('keeps films apart that differ in %s', (_, a, b) => {
         expect(
             films([

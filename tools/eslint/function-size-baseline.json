@@ -755,11 +755,6 @@
             "Function 'buildXtreamVodFallbackViewModel'": [71]
         }
     },
-    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts": {
-        "complexity": {
-            "Function 'resolveVodMultiSourceMovie'": [21]
-        }
-    },
     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts": {
         "complexity": {
             "Async method 'syncRouteContext'": [43]
