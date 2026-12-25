@@ -13,7 +13,7 @@ import type {
     TmdbEnrichedCastMember,
     TmdbGenreFacet,
 } from '@iptvnator/shared/interfaces';
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import {
     castMembersFromNames,
     EXPLORE_MENU_ACTION,

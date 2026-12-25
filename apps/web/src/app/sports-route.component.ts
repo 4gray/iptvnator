@@ -23,7 +23,7 @@ import {
     SportsVisitMemory,
     sportsDayWindow,
     type SportsGuideResult,
-} from '@iptvnator/services';
+} from '@iptvnator/services/sports';
 import {
     epgOffsetMs,
     playlistDisplayLabel,

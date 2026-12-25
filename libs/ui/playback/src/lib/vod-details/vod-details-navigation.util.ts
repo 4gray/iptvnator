@@ -1,4 +1,4 @@
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import type {
     TmdbEnrichedCastMember,
     VodDetailsItem,

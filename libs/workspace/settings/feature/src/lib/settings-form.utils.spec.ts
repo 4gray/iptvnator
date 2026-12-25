@@ -20,6 +20,76 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
+    it('keeps the couch mode off by default and saves its settings', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        expect(form.get('couchMode')?.value).toBe(false);
+        expect(form.get('couchChannelOffset')?.value).toBe(0);
+        expect(form.get('couchResumeLastChannel')?.value).toBe(true);
+        expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
+            expect.objectContaining({
+                couchMode: false,
+                couchChannelOffset: 0,
+                couchResumeLastChannel: true,
+            })
+        );
+
+        form.patchValue({
+            couchMode: true,
+            couchChannelOffset: -1,
+            couchResumeLastChannel: false,
+        });
+        expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
+            expect.objectContaining({
+                couchMode: true,
+                couchChannelOffset: -1,
+                couchResumeLastChannel: false,
+            })
+        );
+    });
+
+    it('falls back to the couch mode defaults for empty values', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        form.patchValue({
+            couchMode: null,
+            couchChannelOffset: null,
+            couchResumeLastChannel: null,
+        });
+
+        expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
+            expect.objectContaining({
+                couchMode: false,
+                couchChannelOffset: 0,
+                couchResumeLastChannel: true,
+            })
+        );
+    });
+
+    it('limits the couch mode channel offset to 1000 either way', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const offset = form.get('couchChannelOffset');
+
+        offset?.setValue(1001);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-1001);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-1000);
+        expect(offset?.valid).toBe(true);
+    });
+
+    it('asks for a whole number as the couch mode channel offset', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const offset = form.get('couchChannelOffset');
+
+        offset?.setValue(0.5);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-1.25);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-3);
+        expect(offset?.valid).toBe(true);
+        offset?.setValue(12);
+        expect(offset?.valid).toBe(true);
+    });
+
     it('groups movie versions only when switched on', () => {
         const form = createSettingsForm(formBuilder, true);
         const saved = () =>

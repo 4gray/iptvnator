@@ -1,3 +1,4 @@
+import { COUCH_SETTINGS_STUB } from './couch-settings.stub';
 import {
     Language,
     StartupBehavior,
@@ -60,6 +61,7 @@ export const DEFAULT_SETTINGS = {
     vlcPlayerArguments: '',
     vlcReuseInstance: false,
     remoteControl: false,
+    ...COUCH_SETTINGS_STUB,
     remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [] as string[],

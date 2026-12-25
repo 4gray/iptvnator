@@ -20,7 +20,7 @@ import {
     STALKER_CATALOG_SORT_MODES,
     StalkerStore,
 } from '@iptvnator/portal/stalker/data-access/store';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     CatalogGenreKey,
     PortalCatalogItemProgress,

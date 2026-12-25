@@ -3,11 +3,9 @@ import { TranslateService } from '@ngx-translate/core';
 import { formatSeriesEpisodeCode } from '@iptvnator/portal/shared/util';
 import { type StalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
-import {
-    SettingsStore,
-    type CrossPortalSimilarItem,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { type CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
 import {
     createSeriesHeroState,

@@ -33,11 +33,9 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { DialogService } from '@iptvnator/ui/components';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import {
-    PlaylistDeleteActionService,
-    SettingsStore,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     DashboardDataService,
     DashboardFavoriteItem,

@@ -46,14 +46,13 @@ import {
     normalizeVodDetails,
     youtubeEmbedUrl,
 } from '@iptvnator/shared/interfaces';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
-    DownloadsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-    injectTranslationTick,
-} from '@iptvnator/services';
+} from '@iptvnator/services/cross-portal-similar';
+import { DownloadsService } from '@iptvnator/services/downloads';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     TmdbEnrichmentService,
     type TmdbMatchContext,

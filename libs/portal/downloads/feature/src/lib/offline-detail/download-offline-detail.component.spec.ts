@@ -5,11 +5,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { SettingsStore } from '@iptvnator/services';
 import {
     type DownloadItem,
     DownloadsService,
-    SettingsStore,
-} from '@iptvnator/services';
+} from '@iptvnator/services/downloads';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import type { WorkspaceNavigationTarget } from '@iptvnator/portal/shared/util';

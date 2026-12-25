@@ -8,11 +8,11 @@ import {
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/cross-portal-similar';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
