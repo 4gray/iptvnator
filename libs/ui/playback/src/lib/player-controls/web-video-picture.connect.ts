@@ -3,6 +3,7 @@ import { PlayerVideoFitStore } from '@iptvnator/services/player-video-fit';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { WebVideoControlsAdapter } from './web-video-controls.adapter';
 import { WEB_PLAYER_SHARED_CONTROLS } from './web-player-controls.flag';
+import { LiveSubtitlesService } from '../live-subtitles/live-subtitles.service';
 
 /**
  * Injects the host's controls adapter and, with the shared controls on,
@@ -19,5 +20,6 @@ export function injectWebVideoControls(): WebVideoControlsAdapter {
     const store = inject(PlayerPictureStore);
     adapter.setPictureSource(store);
     effect(() => adapter.applyPicture(store.values()));
+    adapter.liveSubtitles.setPort(inject(LiveSubtitlesService));
     return adapter;
 }

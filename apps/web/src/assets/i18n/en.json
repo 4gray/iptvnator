@@ -1087,7 +1087,13 @@
                 "SPORTS_CHANNELS_HINT": "Channels are tied to the guide by their guide ID, so you can start watching from a game. Stalker channels are not matched yet.",
                 "STALKER_CATALOG_RUNTIME_HINT": "The copy is stored in the desktop app's database.",
                 "STALKER_SOURCE": "A Stalker source",
-                "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header."
+                "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header.",
+                "LIVE_SUBTITLES_RUNTIME": "Audio decoding in the app",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "Built into the desktop app. A browser needs Media Source Extensions and WebCodecs.",
+                "LIVE_SUBTITLES_ENGINE": "Subtitle engine running",
+                "LIVE_SUBTITLES_ENGINE_HINT": "The engine is a small program you start yourself. Its folder and the start command are in the project documentation. The app looks for it at the address in the options.",
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 or ArtPlayer as the player",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV and external players decode the sound themselves, so the app cannot listen to it."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
@@ -1095,7 +1101,9 @@
             "STALKER_CATALOG": "Local copy of Stalker catalogs",
             "STALKER_CATALOG_DESCRIPTION": "Adds a sync button to Stalker sources. It can save a source's movies and series on this device, slowly and one page at a time, so the portal is not overloaded. Once a copy is complete, movie and series lists and search are read from it.",
             "SHOW_DETAILS": "Show details",
-            "HIDE_DETAILS": "Hide details"
+            "HIDE_DETAILS": "Hide details",
+            "LIVE_SUBTITLES": "Live subtitles with translation",
+            "LIVE_SUBTITLES_DESCRIPTION": "Subtitles written from the speech of what you watch and translated into your language while it plays. Recognition and translation run in a separate engine on your computer, so nothing is sent to an online service. Built for Macs with Apple Silicon."
         },
         "EXPLORE": {
             "TITLE": "Explore",
@@ -1105,7 +1113,8 @@
             "LINKS_COUNT": "{{count}} links",
             "AVAILABLE_ONLY": "Only titles I have",
             "AVAILABLE_ONLY_DESCRIPTION": "Hide movies and series none of your sources has. People always stay on the map."
-        }
+        },
+        "NAV_LIVE_SUBTITLES": "Live subtitles"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Could not save to the server. Check the connection and try again.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "The channels could not be loaded",
         "LOAD_FAILED_HINT": "Check the connection and try again.",
         "SAVE_FAILED": "The change could not be saved"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "Live translation",
+        "CONNECTING": "Connecting to the subtitle engine",
+        "HOLDING": "Holding the picture for {{seconds}} s so the subtitles can keep up",
+        "LISTENING": "Listening",
+        "PROBLEM_ENGINE_UNREACHABLE": "The subtitle engine is not running. Start it and the subtitles will connect by themselves.",
+        "PROBLEM_ENGINE_ERROR": "The subtitle engine reported an error. Check its window.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "Live subtitles cannot read the sound of this stream.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "Live subtitles do not support this audio format yet.",
+        "PROBLEM_DECODE_ERROR": "The sound of this stream could not be decoded.",
+        "SETTINGS": {
+            "DESCRIPTION": "Options for live subtitles. They apply at once. Turn the subtitles on in the player's subtitle list.",
+            "ENGINE": "Engine address",
+            "ENGINE_HINT": "Where the subtitle engine listens. Leave the default when it runs on this computer.",
+            "ENGINE_CHECKING": "Looking for the engine",
+            "ENGINE_FOUND": "Connected: {{engine}}",
+            "ENGINE_MISSING": "No engine answers at this address.",
+            "ENGINE_INVALID": "Enter an address like ws://127.0.0.1:8765",
+            "TARGET": "Subtitle language",
+            "TARGET_HINT": "The language the speech is translated into.",
+            "TARGET_INTERFACE": "Same as the interface",
+            "SOURCE": "Spoken language",
+            "SOURCE_HINT": "Set it when the engine guesses the language wrong.",
+            "SOURCE_AUTO": "Detect",
+            "HOLD": "Hold live picture",
+            "HOLD_HINT": "Live channels pause once for a few seconds when the subtitles start, so each line arrives before it is spoken. Without it the lines appear late."
+        }
     }
 }

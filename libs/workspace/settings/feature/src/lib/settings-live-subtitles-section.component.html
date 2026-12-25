@@ -1,0 +1,187 @@
+@let current = options();
+@let engineState = engine();
+<section class="settings-group" id="live-subtitles">
+    <header class="settings-group__header">
+        <h1>{{ 'SETTINGS.LABS.LIVE_SUBTITLES' | translate }}</h1>
+        <p>{{ 'LIVE_SUBTITLES.SETTINGS.DESCRIPTION' | translate }}</p>
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item setting-item--full-control">
+                <app-lab-requirements [lab]="lab" />
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="live-subtitles-engine">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'LIVE_SUBTITLES.SETTINGS.ENGINE' | translate }}
+                    </div>
+                    <p>
+                        {{ 'LIVE_SUBTITLES.SETTINGS.ENGINE_HINT' | translate }}
+                    </p>
+                    <p
+                        role="status"
+                        data-test-id="live-subtitles-engine-status"
+                        [attr.data-state]="engineState.kind"
+                    >
+                        @switch (engineState.kind) {
+                            @case ('found') {
+                                {{
+                                    'LIVE_SUBTITLES.SETTINGS.ENGINE_FOUND'
+                                        | translate
+                                            : { engine: engineState.name }
+                                }}
+                            }
+                            @case ('missing') {
+                                {{
+                                    'LIVE_SUBTITLES.SETTINGS.ENGINE_MISSING'
+                                        | translate
+                                }}
+                            }
+                            @default {
+                                {{
+                                    'LIVE_SUBTITLES.SETTINGS.ENGINE_CHECKING'
+                                        | translate
+                                }}
+                            }
+                        }
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        labelHidden
+                        class="settings-text-field"
+                        [label]="'LIVE_SUBTITLES.SETTINGS.ENGINE' | translate"
+                        [error]="
+                            'LIVE_SUBTITLES.SETTINGS.ENGINE_INVALID' | translate
+                        "
+                        errorTestId="live-subtitles-engine-error"
+                    >
+                        <input
+                            appFieldControl
+                            [formControl]="engineUrl"
+                            [errorStateMatcher]="engineUrlError"
+                            [placeholder]="defaultEngineUrl"
+                            autocomplete="off"
+                            spellcheck="false"
+                            data-test-id="live-subtitles-engine-url"
+                            (blur)="saveEngineUrl()"
+                            (keydown.enter)="saveEngineUrl()"
+                        />
+                    </app-field>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="live-subtitles-target">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'LIVE_SUBTITLES.SETTINGS.TARGET' | translate }}
+                    </div>
+                    <p>
+                        {{ 'LIVE_SUBTITLES.SETTINGS.TARGET_HINT' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #targetField="appField"
+                        [label]="'LIVE_SUBTITLES.SETTINGS.TARGET' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                data-test-id="live-subtitles-target"
+                                [aria-labelledby]="targetField.labelId"
+                                [value]="current.targetLanguage"
+                                [disabled]="facade.busy()"
+                                (valueChange)="setTargetLanguage($event)"
+                            >
+                                <mat-option value="">{{
+                                    'LIVE_SUBTITLES.SETTINGS.TARGET_INTERFACE'
+                                        | translate
+                                }}</mat-option>
+                                @for (
+                                    language of languages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.name
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="live-subtitles-source">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'LIVE_SUBTITLES.SETTINGS.SOURCE' | translate }}
+                    </div>
+                    <p>
+                        {{ 'LIVE_SUBTITLES.SETTINGS.SOURCE_HINT' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #sourceField="appField"
+                        [label]="'LIVE_SUBTITLES.SETTINGS.SOURCE' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                data-test-id="live-subtitles-source"
+                                [aria-labelledby]="sourceField.labelId"
+                                [value]="current.sourceLanguage"
+                                [disabled]="facade.busy()"
+                                (valueChange)="setSourceLanguage($event)"
+                            >
+                                <mat-option value="auto">{{
+                                    'LIVE_SUBTITLES.SETTINGS.SOURCE_AUTO'
+                                        | translate
+                                }}</mat-option>
+                                @for (
+                                    language of languages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.name
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="live-subtitles-hold">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'LIVE_SUBTITLES.SETTINGS.HOLD' | translate }}
+                    </div>
+                    <p>
+                        {{ 'LIVE_SUBTITLES.SETTINGS.HOLD_HINT' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        data-test-id="live-subtitles-hold"
+                        [checked]="current.holdLivePicture"
+                        [disabled]="facade.busy()"
+                        (change)="onToggleHold($event)"
+                        [aria-label]="
+                            'LIVE_SUBTITLES.SETTINGS.HOLD' | translate
+                        "
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+</section>

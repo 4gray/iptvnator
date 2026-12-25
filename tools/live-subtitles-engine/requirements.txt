@@ -1,0 +1,7 @@
+# Apple Silicon (the default backend)
+mlx-whisper>=0.4.3
+mlx-lm>=0.32
+# Phrase cutting; 2.x has a different model layout
+sherpa-onnx>=1.13,<2
+numpy
+websockets>=13

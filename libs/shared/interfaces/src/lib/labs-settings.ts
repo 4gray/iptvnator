@@ -8,6 +8,11 @@
  * normalization all read it. Adding a lab: docs/architecture/labs.md.
  */
 
+import {
+    LIVE_SUBTITLES_LAB,
+    type LiveSubtitlesLabOptions,
+} from './labs-live-subtitles';
+
 /** How many links the Explore map draws around its centre. */
 export type ExploreMaxLinks = 8 | 12 | 16;
 
@@ -38,6 +43,9 @@ export interface LabsSettings {
     stalkerCatalog: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
     webCatchUp: boolean;
+    /** Live subtitles: speech translated on the fly by a local engine. */
+    liveSubtitles: boolean;
+    liveSubtitlesOptions: LiveSubtitlesLabOptions;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -277,6 +285,7 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     MINI_PLAYER_LAB,
     STALKER_CATALOG_LAB,
     WEB_CATCHUP_LAB,
+    LIVE_SUBTITLES_LAB,
 ];
 
 /** The labs this runtime offers: web-only labs are left out on the desktop. */

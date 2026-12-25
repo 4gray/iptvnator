@@ -6,6 +6,7 @@ import {
 } from '@iptvnator/services';
 import { SettingsExploreSectionComponent } from './settings-explore-section.component';
 import { SettingsLabsSectionComponent } from './settings-labs-section.component';
+import { SettingsLiveSubtitlesSectionComponent } from './settings-live-subtitles-section.component';
 import {
     buildSettingsSectionNavItems,
     type SettingsSectionVisibility,
@@ -16,6 +17,7 @@ import type { SettingsSection } from './settings.models';
 export const SETTINGS_LAB_SECTIONS = [
     SettingsLabsSectionComponent,
     SettingsExploreSectionComponent,
+    SettingsLiveSubtitlesSectionComponent,
 ] as const;
 
 /** Host capabilities that the settings page knows itself. */

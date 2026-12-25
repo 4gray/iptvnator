@@ -19,6 +19,7 @@ import type {
     LabDefinition,
     LabRequirementDefinition,
 } from '@iptvnator/shared/interfaces';
+import { LIVE_SUBTITLES_REQUIREMENT_CHECKS } from './lab-requirements-live-subtitles';
 
 /**
  * `ok` works in full, `partial` works in a reduced form, `missing` is
@@ -152,6 +153,7 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
             .catch(() => undefined);
         return () => (watched() ? 'ok' : 'missing');
     },
+    ...LIVE_SUBTITLES_REQUIREMENT_CHECKS,
 };
 
 /** A lab's requirements with their live status. Call in an injection context. */

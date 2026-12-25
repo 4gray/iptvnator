@@ -37,6 +37,7 @@ import {
     WEB_VIDEO_EVENTS,
 } from './web-video-controls.media-helpers';
 import { WebVideoPictureInPictureController } from './web-video-picture-in-picture.controller';
+import { LiveSubtitleTrack } from '../live-subtitles/live-subtitle-track';
 import {
     type WebVideoEngineStats,
     WebVideoStreamStatsSampler,
@@ -90,6 +91,8 @@ export class WebVideoControlsAdapter implements PlayerController {
     readonly videoFit = new WebVideoFitController();
     private readonly picture = new WebVideoPictureController();
     private readonly pictureSource = signal<WebVideoPictureSource | null>(null);
+    /** The live subtitles entry of the subtitle list (a lab; see its doc). */
+    readonly liveSubtitles = new LiveSubtitleTrack(() => this.refresh());
     private video: HTMLVideoElement | null = null;
     private opts: WebVideoControlsOptions = {};
     private detachFn: (() => void) | null = null;
@@ -284,7 +287,7 @@ export class WebVideoControlsAdapter implements PlayerController {
             video,
             this.pictureSource()?.values() ?? DEFAULT_PICTURE_ADJUSTMENTS
         );
-        this.opts = opts;
+        this.opts = this.liveSubtitles.bind(video, opts);
         this.streamStats.reset();
 
         const onEvent = () => {
@@ -323,6 +326,7 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.detachFn = null;
         this.video = null;
         this.opts = {};
+        this.liveSubtitles.release();
         this.streamStats.reset();
         this.pictureInPicture.release(previousVideo);
         this.refresh();
