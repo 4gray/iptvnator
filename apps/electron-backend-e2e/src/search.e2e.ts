@@ -337,7 +337,7 @@ test.describe('Electron Workspace Search', () => {
             );
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Movies / All items'
+                'Movies / All categories'
             );
             await expectQueryParam(
                 app.mainWindow,
@@ -563,7 +563,7 @@ test.describe('Electron Workspace Search', () => {
             await fillWorkspaceSearch(app.mainWindow, sample.targetTitle);
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Movies / All items'
+                'Movies / All categories'
             );
             await expect(contentLayout).not.toContainText(
                 flexibleTextPattern(sample.targetTitle)
@@ -603,7 +603,7 @@ test.describe('Electron Workspace Search', () => {
             await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Live TV / All items'
+                'Live TV / All channels'
             );
             await expect(
                 liveChannelSidebar(app.mainWindow)
@@ -648,7 +648,7 @@ test.describe('Electron Workspace Search', () => {
                 .click();
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Live TV / All items'
+                'Live TV / All channels'
             );
             await expect(liveChannelSidebar(app.mainWindow)).toBeVisible();
             await expect(
@@ -698,7 +698,7 @@ test.describe('Electron Workspace Search', () => {
             );
             await expectWorkspaceSearchScope(
                 app.mainWindow,
-                'Live TV / All items'
+                'Live TV / All channels'
             );
             await expectQueryParam(app.mainWindow, 'q', sample.targetTitle);
             await expect(
@@ -1738,7 +1738,7 @@ async function expectXtreamRootCatalogSearch(
     await expectQueryParam(page, 'q', options.sample.targetTitle);
     await expectWorkspaceSearchScope(
         page,
-        `${options.sectionLabel} / All items`
+        `${options.sectionLabel} / All categories`
     );
     const contentLayout = page.locator('.category-content-layout');
     await expect(contentLayout).toContainText(

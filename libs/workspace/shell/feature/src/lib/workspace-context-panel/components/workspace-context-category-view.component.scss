@@ -31,7 +31,8 @@
     line-height: 1.35;
 }
 
-.category-item {
+.category-item,
+.category-all-row {
     appearance: none;
     cursor: pointer;
     width: auto;
@@ -88,7 +89,8 @@ mat-card-content {
 }
 
 @include bp.width-below(tablet) {
-    .category-item {
+    .category-item,
+    .category-all-row {
         width: 100%;
         margin: 4px;
     }

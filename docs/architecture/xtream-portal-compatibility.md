@@ -933,6 +933,13 @@ and private-network checks.
 
 ## Provider EPG
 
+The "All channels" overview (Live TV with no category selected) has a grid and
+a list, switched in its header like the Stalker overview
+(`xtream-live-overview-view-mode` in local storage). Both show the programme on
+air through `RecentlyAddedLiveEpg`, so they share the throttled queue and the
+one-minute refresh with the channel list; `appVisibleCards` limits the requests
+to the channels on screen.
+
 The Xtream Live TV header, command palette, timeline and list panel, and `G`
 open the shared multi-channel programme guide while a channel is playing.
 On desktop, past programmes in the grid can play from their own channel's

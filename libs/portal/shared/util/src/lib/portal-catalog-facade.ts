@@ -79,7 +79,7 @@ export interface PortalCatalogFacade<
     readonly isPaginatedContentLoading: Signal<boolean>;
     /**
      * Null while no provider category is selected and the catalog lists every
-     * item; the view shows its own translated "All items" title then.
+     * item; the view shows its own translated "All categories" title then.
      */
     readonly selectedCategoryTitle: Signal<string | null>;
     readonly categoryItemCount: Signal<number>;

@@ -235,7 +235,7 @@ describe('WorkspaceContextPanelComponent', () => {
         fixture.detectChanges();
 
         const countPlaceholders = fixture.nativeElement.querySelectorAll(
-            '.item-count--loading'
+            '.category-item .item-count--loading'
         );
         const categoryButtons = Array.from(
             fixture.nativeElement.querySelectorAll('.category-item')
@@ -295,7 +295,7 @@ describe('WorkspaceContextPanelComponent', () => {
         fixture.detectChanges();
 
         const countPlaceholders = fixture.nativeElement.querySelectorAll(
-            '.item-count--loading'
+            '.category-item .item-count--loading'
         );
         const categoryButtons = Array.from(
             fixture.nativeElement.querySelectorAll('.category-item')
@@ -323,7 +323,7 @@ describe('WorkspaceContextPanelComponent', () => {
 
         const countTexts = Array.from(
             (fixture.nativeElement as HTMLElement).querySelectorAll(
-                '.item-count'
+                '.category-item .item-count'
             )
         ).map((element: Element) => element.textContent?.trim());
         const categoryButtons = Array.from(
@@ -348,6 +348,25 @@ describe('WorkspaceContextPanelComponent', () => {
             'vod',
             2,
         ]);
+
+        // The first row stands for "no category": current until one is
+        // picked, it carries the total and clears the selection.
+        const allRow = () =>
+            fixture.nativeElement.querySelector(
+                '.category-all-row'
+            ) as HTMLButtonElement;
+        expect(allRow().getAttribute('aria-current')).toBe('true');
+        expect(allRow().textContent).toContain('All Categories');
+        expect(allRow().querySelector('.item-count')?.textContent).toContain(
+            '3'
+        );
+        xtreamSelectedCategoryId.set(2);
+        fixture.detectChanges();
+        expect(allRow().getAttribute('aria-current')).toBeNull();
+
+        allRow().click();
+
+        expect(xtreamStore.setSelectedCategory).toHaveBeenLastCalledWith(null);
     });
 
     it('keeps xtream categories in server order by default and sorts them from the menu modes', () => {
