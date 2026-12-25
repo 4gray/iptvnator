@@ -52,6 +52,28 @@ export function useFavoritesSync(
     latest.current = { getData, playing, update };
     const lane = useRef(new LatestRequest());
     const running = useRef(false);
+    const pending = useRef(
+        new Map<
+            string,
+            {
+                start: UserData;
+                source: Source;
+                item: Media;
+                member: boolean;
+                signal: AbortSignal;
+            }
+        >()
+    );
+    const [, redrawPending] = useState(0);
+    const pendingFor = (item: Media) => {
+        const intent = pending.current.get(item.id);
+        return intent &&
+            intent.signal === user.viewSignal &&
+            !intent.signal.aborted &&
+            sameFavoriteScope(data, intent.start, intent.source)
+            ? intent
+            : undefined;
+    };
     const current = () => latest.current.getData();
     const owns = (start: UserData, signal: AbortSignal, source?: Source) =>
         user.ownsView() &&
@@ -230,6 +252,16 @@ export function useFavoritesSync(
         )
             return false;
         const abort = { signal: user.viewSignal };
+        if (pendingFor(item)) return true;
+        const intent = {
+            start,
+            source,
+            item,
+            member: !isFavoriteItem(start, item),
+            signal: abort.signal,
+        };
+        pending.current.set(item.id, intent);
+        redrawPending((n) => n + 1);
         try {
             const content = await mediaFavoriteReference(item, source);
             if (!content) return false;
@@ -246,7 +278,7 @@ export function useFavoritesSync(
                           d,
                           source,
                           item,
-                          !isFavoriteItem(d, item),
+                          intent.member,
                           context,
                           content,
                           start.favoritesConsent,
@@ -254,10 +286,23 @@ export function useFavoritesSync(
                       ).data
                     : d
             );
+            if (owns(start, abort.signal, source))
+                user.favoriteNotice?.clearError('Retry saving favorite');
             if (!latest.current.playing) void sync();
         } catch {
-            if (owns(start, abort.signal, source))
+            if (owns(start, abort.signal, source)) {
                 setError('The shared favorite could not be changed.');
+                user.favoriteNotice?.setError(
+                    'Favorite was not saved. Please try again.',
+                    undefined,
+                    'Retry saving favorite'
+                );
+            }
+        } finally {
+            if (pending.current.get(item.id) === intent) {
+                pending.current.delete(item.id);
+                if (!abort.signal.aborted) redrawPending((n) => n + 1);
+            }
         }
         return true;
     }
@@ -376,8 +421,21 @@ export function useFavoritesSync(
             favorite: async (item: Media) => {
                 if (!(await toggle(item))) await user.favorite(item);
             },
-            isFavorite: (item: Media) => isFavoriteItem(data, item),
-            favoriteItems: projection.items,
+            isFavorite: (item: Media) =>
+                pendingFor(item)?.member ?? isFavoriteItem(data, item),
+            favoriteItems: () => {
+                let items = projection.items();
+                for (const intent of Array.from(pending.current.values())) {
+                    if (pendingFor(intent.item) !== intent) continue;
+                    if (!intent.member)
+                        items = items.filter(
+                            (item) => item.id !== intent.item.id
+                        );
+                    else if (!items.some((item) => item.id === intent.item.id))
+                        items = [...items, intent.item];
+                }
+                return items;
+            },
         },
         conflicts: projection.conflicts,
         resolve,

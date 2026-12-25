@@ -151,6 +151,7 @@ export function LiveOverlay({
                         }
                         enabled={tv.data.epg}
                         error={tv.epgError}
+                        loading={tv.epgLoading}
                         close={overlay.close}
                     />
                 ) : (

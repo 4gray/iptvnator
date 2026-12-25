@@ -5,13 +5,13 @@ import {
     LatestRequest,
     loadHomeCatalogues,
     Media,
-    Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
 import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+import { useProgrammeGuide } from './use-programme-guide';
 const EMPTY_HOME: Media[] = [];
 
 async function homeTitles(
@@ -179,7 +179,7 @@ export function useContent(
         selectionKey,
         selectionReady,
     ]);
-    const { epg, epgError } = useProgrammeGuide(
+    const { epg, epgError, epgLoading } = useProgrammeGuide(
         selected,
         provider,
         ready,
@@ -205,50 +205,7 @@ export function useContent(
         episodes,
         epg,
         epgError,
+        epgLoading,
         busy: busy || catalog.catalogBusy,
     };
-}
-
-function useProgrammeGuide(
-    selected: Media | undefined,
-    provider: { current?: ProviderClient },
-    ready: number,
-    epgEnabled: boolean
-) {
-    const [guideState, setGuideState] = useState<{
-        id?: string;
-        programs: Program[];
-    }>({ programs: [] });
-    const epg = guideState.id === selected?.id ? guideState.programs : [];
-    const setEpg = (programs: Program[]) =>
-        setGuideState({ id: selected?.id, programs });
-    const [epgError, setEpgError] = useState('');
-    const guide = useRef(new LatestRequest());
-    useEffect(() => {
-        const lane = guide.current;
-        const job = lane.start();
-        setEpg([]);
-        setEpgError('');
-        if (!epgEnabled || selected?.kind !== 'live' || !provider.current)
-            return;
-        const client = provider.current;
-        const timer = setTimeout(() => {
-            void client
-                .epg(selected, job.signal)
-                .then((programs) => {
-                    if (lane.owns(job)) setEpg(programs);
-                })
-                .catch(() => {
-                    if (lane.owns(job))
-                        setEpgError(
-                            'Programme information is unavailable. Playback remains available.'
-                        );
-                });
-        }, 180);
-        return () => {
-            clearTimeout(timer);
-            lane.cancel();
-        };
-    }, [selected?.id, epgEnabled, ready]);
-    return { epg, epgError };
 }
