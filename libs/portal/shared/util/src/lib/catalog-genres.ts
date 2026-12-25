@@ -65,19 +65,20 @@ export function catalogGenreLabelKey(key: CatalogGenreKey): string {
 
 // No `for` at import time (side-effect-free libs) and no `.flatMap` (the web
 // dev-serve target compiles against a pre-es2019 lib).
-const LOOKUP = new Map<string, CatalogGenreKey>(
-    ([] as (readonly [string, CatalogGenreKey])[]).concat(
-        ...CATALOG_GENRE_KEYS.map((key) =>
+const LOOKUP = new Map<string, number>(
+    ([] as (readonly [string, number])[]).concat(
+        ...CATALOG_GENRE_KEYS.map((key, bit) =>
             CATALOG_GENRE_NAMES[key]
                 .split('|')
-                .map((name) => [normalizeGenreName(name), key] as const)
+                .map((name) => [normalizeGenreName(name), 1 << bit] as const)
         )
     )
 );
 
 const STEMS = CATALOG_GENRE_STEMS.split('|').map((pair) => {
     const [stem, key] = pair.split(':');
-    return [normalizeGenreName(stem), key as CatalogGenreKey] as const;
+    const bit = CATALOG_GENRE_KEYS.indexOf(key as CatalogGenreKey);
+    return [normalizeGenreName(stem), 1 << bit] as const;
 });
 
 /** Names joined in one entry: "Action & Adventure", "Боевик / Комедия". */
@@ -97,9 +98,9 @@ function normalizeGenreName(name: string): string {
         .trim();
 }
 
-function stemKey(word: string): CatalogGenreKey | null {
+function stemMask(word: string): number {
     // "мелодрама" must win over "драм": keep the longest matching stem
-    let best: readonly [string, CatalogGenreKey] | null = null;
+    let best: readonly [string, number] | null = null;
     for (const stem of STEMS) {
         if (
             word.startsWith(stem[0]) &&
@@ -108,36 +109,52 @@ function stemKey(word: string): CatalogGenreKey | null {
             best = stem;
         }
     }
-    return best ? best[1] : null;
+    return best ? best[1] : 0;
 }
 
 /**
- * Genres of one name. A whole known name wins ("Science Fiction"); otherwise
- * each word, or pair of words, counts on its own, so descriptive names such
- * as "Disaster Action Thriller" or "Криминальная драма" still place.
+ * Genres of one name as a bit set (bit N = `CATALOG_GENRE_KEYS[N]`). A whole
+ * known name wins ("Science Fiction"); otherwise each word, or pair of words,
+ * counts on its own, so descriptive names such as "Disaster Action Thriller"
+ * or "Криминальная драма" still place.
  */
-function keysForName(name: string): CatalogGenreKey[] {
+function maskForName(name: string): number {
     const normalized = normalizeGenreName(name);
     const exact = LOOKUP.get(normalized);
-    if (exact) return [exact];
+    if (exact !== undefined) return exact;
 
     const words = normalized.split(' ').filter(Boolean);
-    const keys: CatalogGenreKey[] = [];
+    let mask = 0;
     for (let index = 0; index < words.length; index += 1) {
         const pair = LOOKUP.get(`${words[index]} ${words[index + 1]}`);
-        if (pair) {
-            keys.push(pair);
+        if (pair !== undefined) {
+            mask |= pair;
             index += 1;
             continue;
         }
-        const key = LOOKUP.get(words[index]) ?? stemKey(words[index]);
-        if (key) keys.push(key);
+        mask |= LOOKUP.get(words[index]) ?? stemMask(words[index]);
     }
-    return keys;
+    return mask;
 }
 
-const MAX_CACHED_TEXTS = 20_000;
-const keyCache = new Map<string, readonly CatalogGenreKey[]>();
+/**
+ * A catalog repeats a few hundred names in tens of thousands of
+ * combinations, so both levels are remembered: a name is normalized once and
+ * an entry is split once. Past the caps nothing is forgotten and nothing
+ * new is kept; such an entry is worked out again from the name cache.
+ */
+const MAX_CACHED_NAMES = 20_000;
+const MAX_CACHED_TEXTS = 200_000;
+const nameMasks = new Map<string, number>();
+const textMasks = new Map<string, number>();
+
+function cachedNameMask(name: string): number {
+    const cached = nameMasks.get(name);
+    if (cached !== undefined) return cached;
+    const mask = maskForName(name);
+    if (nameMasks.size < MAX_CACHED_NAMES) nameMasks.set(name, mask);
+    return mask;
+}
 
 function splitGenreText(text: string): string[] {
     return text
@@ -146,30 +163,38 @@ function splitGenreText(text: string): string[] {
         .filter((part) => part.length > 0);
 }
 
-/**
- * The genres one provider entry names, in canonical order, without
- * duplicates. Empty for missing, non-text or unknown input.
- */
-export function catalogGenreKeys(text: unknown): readonly CatalogGenreKey[] {
-    if (typeof text !== 'string' || text.trim() === '') return [];
-    const cached = keyCache.get(text);
-    if (cached) return cached;
-
-    const found = new Set<CatalogGenreKey>();
-    for (const part of splitGenreText(text)) {
-        for (const key of keysForName(part)) found.add(key);
-    }
-    const keys = CATALOG_GENRE_KEYS.filter((key) => found.has(key));
-    if (keyCache.size >= MAX_CACHED_TEXTS) keyCache.clear();
-    keyCache.set(text, keys);
-    return keys;
+/** The genres one provider entry names, as a bit set; 0 for none. */
+function genreMask(text: string): number {
+    const cached = textMasks.get(text);
+    if (cached !== undefined) return cached;
+    let mask = 0;
+    for (const part of splitGenreText(text)) mask |= cachedNameMask(part);
+    if (textMasks.size < MAX_CACHED_TEXTS) textMasks.set(text, mask);
+    return mask;
 }
 
 /** Genre text of a catalog row: the SQLite column or the API field. */
 function catalogItemGenreText(item: unknown): string | null {
     if (!item || typeof item !== 'object') return null;
     const genre = (item as { genre?: unknown }).genre;
-    return typeof genre === 'string' && genre.trim() !== '' ? genre : null;
+    return typeof genre === 'string' && genre !== '' ? genre : null;
+}
+
+function catalogItemGenreMask(item: unknown): number {
+    const text = catalogItemGenreText(item);
+    return text === null ? 0 : genreMask(text);
+}
+
+/**
+ * The genres one provider entry names, in canonical order, without
+ * duplicates. Empty for missing, non-text or unknown input.
+ */
+export function catalogGenreKeys(text: unknown): readonly CatalogGenreKey[] {
+    if (typeof text !== 'string' || text === '') return [];
+    const mask = genreMask(text);
+    return mask === 0
+        ? []
+        : CATALOG_GENRE_KEYS.filter((_, bit) => (mask & (1 << bit)) !== 0);
 }
 
 /**
@@ -179,14 +204,17 @@ function catalogItemGenreText(item: unknown): string | null {
 export function buildCatalogGenreFacets(
     items: readonly unknown[]
 ): CatalogGenreFacet[] {
-    const counts = new Map<CatalogGenreKey, number>();
+    const counts = new Array<number>(CATALOG_GENRE_KEYS.length).fill(0);
     for (const item of items) {
-        for (const key of catalogGenreKeys(catalogItemGenreText(item))) {
-            counts.set(key, (counts.get(key) ?? 0) + 1);
+        let mask = catalogItemGenreMask(item);
+        while (mask !== 0) {
+            const lowest = mask & -mask;
+            counts[31 - Math.clz32(lowest)] += 1;
+            mask ^= lowest;
         }
     }
-    return CATALOG_GENRE_KEYS.filter((key) => counts.has(key))
-        .map((key) => ({ key, count: counts.get(key) ?? 0 }))
+    return CATALOG_GENRE_KEYS.map((key, bit) => ({ key, count: counts[bit] }))
+        .filter((facet) => facet.count > 0)
         .sort((a, b) => b.count - a.count);
 }
 
@@ -196,9 +224,8 @@ export function filterByCatalogGenre<T>(
     genre: CatalogGenreKey | null
 ): T[] {
     if (!genre) return items;
-    return items.filter((item) =>
-        catalogGenreKeys(catalogItemGenreText(item)).includes(genre)
-    );
+    const bit = 1 << CATALOG_GENRE_KEYS.indexOf(genre);
+    return items.filter((item) => (catalogItemGenreMask(item) & bit) !== 0);
 }
 
 /**
@@ -216,9 +243,9 @@ export function summarizeCatalogGenres(
         const text = catalogItemGenreText(item);
         if (!text) continue;
         withGenreText += 1;
-        if (catalogGenreKeys(text).length > 0) withGenre += 1;
+        if (genreMask(text) !== 0) withGenre += 1;
         for (const part of splitGenreText(text)) {
-            if (keysForName(part).length > 0) continue;
+            if (cachedNameMask(part) !== 0) continue;
             const name = normalizeGenreName(part);
             if (name) unmapped.set(name, (unmapped.get(name) ?? 0) + 1);
         }

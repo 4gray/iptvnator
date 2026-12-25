@@ -27,9 +27,10 @@ describe('catalog genres', () => {
         ['Animated Family Fantasy', ['animation', 'family', 'fantasy']],
         ['Cosmic Science Fiction', ['science_fiction']],
         ['Криминальная драма', ['crime', 'drama']],
-        // English names Stalker portals send for their Russian categories
-        ['melodrama, fiction', ['science_fiction', 'romance']],
-        ['nature, science', ['documentary']],
+        ['Melodrama, Fiction', ['science_fiction', 'romance']],
+        ['Nature / Science', ['documentary']],
+        ['Foreign cartoons, Children\'s', ['animation', 'family']],
+        ['Detective, Military, Historical', ['mystery', 'history', 'war']],
         ['Star Wars', []],
     ])('maps %s', (text, keys) => {
         expect(catalogGenreKeys(text)).toEqual(keys);
