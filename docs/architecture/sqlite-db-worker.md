@@ -59,7 +59,9 @@ entire packaged worker from starting, even when no server is connected.
 standalone import with SQLite available only under `app.asar.unpacked`.
 
 `DB_GET_STANDALONE_SOURCES` reads the retained standalone database read-only
-for explicit server import. The worker opens that separate file without
+for explicit server import. Connectivity also passes `countOnly: true` to
+count playlist rows without loading documents or sending credentials to the
+renderer. The worker opens that separate file without
 changing/migrating it, maps historical column names through the shared playlist
 codec, and closes it after the read. The active server-profile connection is
 unaffected. Source projection writes/deletes use the existing worker playlist
@@ -325,7 +327,8 @@ operations:
 - `DB_SEARCH_CONTENT`: `sqlite.search.query`, then `normalize.search-rank`
 - `DB_DELETE_XTREAM_CONTENT`:
   `sqlite.xtream-delete.collect-user-data`, then
-  `sqlite.xtream-delete.write-transactions`
+  `sqlite.xtream-delete.write-transactions` (with `retainRows` the pair is
+  still emitted, with zero items: the rows stay for the saves to merge into)
 - `DB_DELETE_PLAYLIST`: `sqlite.playlist-delete.collect-ids`, then
   `sqlite.playlist-delete.write-transactions`
 
@@ -717,6 +720,20 @@ boundary if a handler becomes heavy enough to block the main process.
 6. `DB_GLOBAL_SEARCH`
 7. `DB_GET_GLOBAL_RECENTLY_ADDED`
 
+`DB_GET_CONTENT` (`content-list.ts`) returns one source's saved rows of a
+content type: live in row order, movies and series newest first, equal
+`added` values newest row first. `content` has no source column, so the
+query names the join order itself: `FROM categories CROSS JOIN content`
+makes the source's categories the outer loop, and the read costs the rows it
+returns. Left to the planner, the join started from
+`idx_content_type_added (type)` and walked that type's rows of every source.
+A 60,000-movie source in a library of 900,000 rows took 878 ms on a 4-core
+Linux VM and takes 229 ms now (20,000 series: 233 ms and 72 ms; 20,000 live
+channels: 57 ms either way). `content-list.sqlite.spec.ts` holds the row
+order and the join order on real SQLite. Restart Electron with
+`IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ=1` for the type-first read;
+remove the switch after 0.28.
+
 `DB_GLOBAL_SEARCH` returns a shared global-search result union rather than an
 Xtream-only row shape:
 
@@ -757,6 +774,18 @@ Xtream-only row shape:
    lazy loading without requiring a separate count query. Candidate selection
    uses a stable max-size pool for every page so score-based in-memory ranking
    cannot shift already-rendered items into later pages.
+   The Xtream pool is the 5,000 best matches by FTS rank, ordered by `rank`
+   alone (`content-search-order.ts`). FTS5 serves that order itself, so the
+   worker joins and filters only the rows the pool needs; with a second order
+   term SQLite joined and sorted every match. A three-letter fragment that
+   matches 88,000 of 900,000 titles took 324 ms through `globalSearch` on a
+   4-core Linux VM and takes 167 ms now, and a search with fewer matches than
+   the pool returns the same rows as before. Above the pool size, rows that
+   tie on rank at the cut are no longer picked by title.
+   `content-search-order.sqlite.spec.ts` holds the query plan and the result
+   order on real SQLite. Restart Electron with
+   `IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL=1` for the previous order;
+   remove the switch after 0.28.
 5. Candidate rows are ranked in the worker after the coarse SQL prefilter.
    Exact and prefix matches sort ahead of word-prefix and substring matches;
    short first tokens such as `tv` stay anchored to the start of the title, so
@@ -861,6 +890,14 @@ SQLite record and generate substantial WAL.
 
 1. `DB_DELETE_XTREAM_CONTENT`
 2. `DB_RESTORE_XTREAM_USER_DATA`
+
+`DB_DELETE_XTREAM_CONTENT` takes an optional fifth argument `retainRows`.
+With it the worker invalidates the listed types and returns the same user
+state, but keeps the rows and arms a merge for each type; the next
+`DB_SAVE_CATEGORIES` and `DB_SAVE_CONTENT` of that type then write only what
+differs from the saved rows. The calls, their order and their phases are the
+same as for a replacement. See
+[Xtream compatibility](./xtream-portal-compatibility.md#runtime-selection-and-ownership).
 
 ### Favorites
 
@@ -985,7 +1022,10 @@ Applied now in both the shared connection path and worker-owned connections:
    switch after 0.27.
 
 The XMLTV writer uses an 8 MiB SQLite page cache and disables memory mapping
-on its own connection. Other connections keep their independent read budgets.
+on its own connection. During publication of at least 100,000 staged programmes
+in the dedicated guide, the default writer budget rises to 32 MiB. Commit
+and rollback both restore 8 MiB. Temporary tables keep their separate 2 MiB
+budget. Other connections keep their independent read budgets.
 `IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
 
 For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former

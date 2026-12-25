@@ -7,9 +7,9 @@ import { liveSidebarStateStorageKey } from './live-sidebar-state';
 
 describe('LivePanelsController', () => {
     const popover = {
-        open: jest.fn(),
-        close: jest.fn(),
-        showCategoriesPanel: jest.fn(),
+        open: vi.fn(),
+        close: vi.fn(),
+        showCategoriesPanel: vi.fn(),
     };
     let showButton: HTMLButtonElement;
     let restoreButton: HTMLButtonElement;
@@ -35,6 +35,10 @@ describe('LivePanelsController', () => {
     }
 
     beforeEach(() => {
+        // Start outside the compact band so only panel actions fold the rail.
+        vi.spyOn(window, 'matchMedia').mockReturnValue(
+            window.matchMedia('not all')
+        );
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
         popover.open.mockClear();
         popover.close.mockClear();

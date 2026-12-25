@@ -418,6 +418,35 @@ describe('withSelection', () => {
         ]);
     });
 
+    it('lists SQLite rows by the position a merging refresh saved, the row ID standing in for a missing one', () => {
+        const items = [
+            { id: 4, title: 'Kept row', catalog_added: 5 },
+            {
+                id: 91,
+                title: 'New last',
+                catalog_added: 5,
+                provider_order: 1029,
+            },
+            {
+                id: 5,
+                title: 'Next kept row',
+                catalog_added: 5,
+                provider_order: null,
+            },
+            {
+                id: 90,
+                title: 'New first',
+                catalog_added: 5,
+                provider_order: -1020,
+            },
+        ];
+        const listed = [items[3], items[0], items[2], items[1]];
+
+        expect(sortByMode(items, 'provider', true)).toEqual(listed);
+        expect(sortByMode(items, 'date-desc', true)).toEqual(listed);
+        expect(sortByMode(items, 'provider')).toEqual(items);
+    });
+
     it('keeps VOD category route search scoped to the selected category', () => {
         store.setSelectedContentType('vod');
         store.setSelectedCategory(10);

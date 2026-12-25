@@ -54,6 +54,7 @@ import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
 import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
 import {
@@ -136,6 +137,7 @@ interface FilteredGroupView {
 export class GroupsViewComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
@@ -272,9 +274,13 @@ export class GroupsViewComponent {
     /** Current outer sidebar width */
     readonly sidebarWidth = input<number | null>(null);
 
+    /** Whether the menu offers "Hide channel": the source keeps that choice. */
+    readonly canHide = input(false);
+
     /** Emits when a channel is selected */
     readonly channelSelected = output<Channel>();
     readonly channelPlaybackRequested = output<Channel>();
+    readonly hideRequested = output<Channel>();
 
     /** Emits when favorite is toggled */
     readonly favoriteToggled = output<{
@@ -368,7 +374,7 @@ export class GroupsViewComponent {
 
             this.previousActiveChannelUrl = activeChannelUrl;
 
-            let nextSelection: string | null = null;
+            let nextSelection: string | null;
 
             if (
                 pendingReveal &&
@@ -873,6 +879,7 @@ export class GroupsViewComponent {
         }
         const dialogRef = this.dialog.open(GroupManagementDialogComponent, {
             data: {
+                playlistId,
                 groups,
                 hiddenGroupTitles: this.hiddenGroupTitles(),
                 ...(lockedGroupTitles ? { lockedGroupTitles } : {}),
@@ -958,6 +965,11 @@ export class GroupsViewComponent {
         this.favoriteToggled.emit({ channel, event });
     }
 
+    requestHideChannel(): void {
+        const channel = this.contextMenuChannel();
+        if (channel) this.hideRequested.emit(channel);
+    }
+
     onChannelContextMenu(channel: Channel, event: MouseEvent): void {
         this.contextMenuChannel.set(channel);
         this.channelContextMenu().open(event);
@@ -979,6 +991,10 @@ export class GroupsViewComponent {
             channelKey,
             channelName: channel.name ?? channelKey,
         });
+    }
+
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(this.contextMenuChannel()?.url);
     }
 
     openChannelDetails(): void {

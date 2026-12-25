@@ -1,0 +1,35 @@
+<header class="editor-column__header">
+    <div class="editor-column__titles">
+        <h2 class="editor-column__name" [attr.title]="column().category.name">
+            {{
+                column().category.name
+                    ? view.displayName(column().category.name)
+                    : ('CHANNELS.UNGROUPED' | translate)
+            }}
+        </h2>
+        <p class="editor-column__count">
+            {{
+                'CHANNEL_VISIBILITY.VISIBLE_OF'
+                    | translate
+                        : { visible: column().visible, total: column().total }
+            }}
+            @if (onlySelected()) {
+                <span class="editor-column__mode">{{
+                    'CHANNEL_VISIBILITY.NEW_CHANNELS_WAIT' | translate
+                }}</span>
+            }
+        </p>
+    </div>
+    <app-editor-category-menu [column]="column()" />
+</header>
+<cdk-virtual-scroll-viewport
+    class="editor-column__rows app-scrollbar"
+    role="presentation"
+    tabindex="-1"
+    [itemSize]="rowHeight"
+>
+    <app-editor-row
+        *cdkVirtualFor="let channel of column().rows; trackBy: trackChannel"
+        [channel]="channel"
+    />
+</cdk-virtual-scroll-viewport>

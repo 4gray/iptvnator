@@ -289,6 +289,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, operationId, ['live'], startupCondition],
     },
     {
+        method: 'dbDeleteXtreamContent',
+        args: [playlistId, operationId, ['movie'], undefined, true],
+        channel: 'DB_DELETE_XTREAM_CONTENT',
+        forwardedArgs: [playlistId, operationId, ['movie'], undefined, true],
+    },
+    {
         method: 'dbRestoreXtreamFavorites',
         args: [playlistId, favorites, 'restore-1'],
         channel: 'DB_RESTORE_XTREAM_FAVORITES',
@@ -767,6 +773,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
         channel: 'DB_SEARCH_STALKER_CATALOG',
         forwardedArgs: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+    },
+    {
+        method: 'dbGetStalkerCatalogItem',
+        args: ['playlist-1', 'vod', '42'],
+        channel: 'DB_GET_STALKER_CATALOG_ITEM',
+        forwardedArgs: ['playlist-1', 'vod', '42'],
     },
 ];
 

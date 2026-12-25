@@ -13,6 +13,8 @@ export interface StreamStatsRow {
     labelKey: string;
     /** Display-ready value; rows without one are never emitted. */
     value: string;
+    /** Set when the value is a phrase to translate, not data to print. */
+    valueKey?: string;
 }
 
 /**
@@ -214,6 +216,11 @@ function joinCodecAndBitrate(
     return parts.length > 0 ? parts.join(' · ') : null;
 }
 
+const DECODER_ROW_KEY = 'EMBEDDED_MPV.PLAYER.STATS_DECODER';
+const SOFTWARE_DECODER_KEY = 'EMBEDDED_MPV.PLAYER.STATS_DECODER_SOFTWARE';
+/** mpv reports `no` as the current hardware decoder when it decodes on the CPU. */
+const SOFTWARE_DECODER = 'no';
+
 export function buildStreamStatsRows(
     stats: PlayerStreamStats | null
 ): StreamStatsRow[] {
@@ -241,6 +248,7 @@ export function buildStreamStatsRows(
             'EMBEDDED_MPV.PLAYER.STATS_VIDEO',
             joinCodecAndBitrate(stats.videoCodec, stats.videoBitrateBps),
         ],
+        [DECODER_ROW_KEY, stats.hardwareDecoder?.trim() || null],
         [
             'EMBEDDED_MPV.PLAYER.STATS_AUDIO',
             joinCodecAndBitrate(stats.audioCodec, stats.audioBitrateBps),
@@ -269,5 +277,9 @@ export function buildStreamStatsRows(
 
     return candidates
         .filter((entry): entry is [string, string] => entry[1] !== null)
-        .map(([labelKey, value]) => ({ labelKey, value }));
+        .map(([labelKey, value]) =>
+            labelKey === DECODER_ROW_KEY && value === SOFTWARE_DECODER
+                ? { labelKey, value, valueKey: SOFTWARE_DECODER_KEY }
+                : { labelKey, value }
+        );
 }

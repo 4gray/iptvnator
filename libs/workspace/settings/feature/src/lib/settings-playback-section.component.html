@@ -356,30 +356,32 @@
 
             @if (isDesktop()) {
                 @if (
-                    frameCopyAvailable() || form().value.embeddedMpvFrameCopy
+                    frameCopyAvailable() || form().value.embeddedMpvNativeView
                 ) {
                     <div
                         class="setting-item"
-                        data-setting-id="embedded-mpv-frame-copy"
-                        data-test-id="embedded-mpv-frame-copy-setting"
+                        data-setting-id="embedded-mpv-native-view"
+                        data-test-id="embedded-mpv-native-view-setting"
                     >
                         <div class="setting-item__meta">
                             <div
                                 class="setting-item__title"
-                                id="embedded-mpv-frame-copy-label"
+                                id="embedded-mpv-native-view-label"
                             >
                                 {{
-                                    'SETTINGS.EMBEDDED_MPV_FRAME_COPY'
+                                    'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW'
                                         | translate
                                 }}
                                 @if (
-                                    form().value.embeddedMpvFrameCopy !==
-                                    frameCopyActive()
+                                    frameCopyAvailable() &&
+                                    isEmbeddedMpvSelected() &&
+                                    !!form().value.embeddedMpvNativeView ===
+                                        frameCopyActive()
                                 ) {
                                     <span
                                         class="settings-chip"
                                         [matTooltip]="
-                                            'SETTINGS.EMBEDDED_MPV_FRAME_COPY_RESTART'
+                                            'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW_RESTART'
                                                 | translate
                                         "
                                         >{{
@@ -390,16 +392,16 @@
                             </div>
                             <p>
                                 {{
-                                    'SETTINGS.EMBEDDED_MPV_FRAME_COPY_DESCRIPTION'
+                                    'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW_DESCRIPTION'
                                         | translate
                                 }}
                             </p>
                         </div>
                         <div class="setting-item__control setting-item__toggle">
                             <mat-slide-toggle
-                                formControlName="embeddedMpvFrameCopy"
-                                aria-labelledby="embedded-mpv-frame-copy-label"
-                                data-test-id="embedded-mpv-frame-copy-toggle"
+                                formControlName="embeddedMpvNativeView"
+                                aria-labelledby="embedded-mpv-native-view-label"
+                                data-test-id="embedded-mpv-native-view-toggle"
                             ></mat-slide-toggle>
                         </div>
                     </div>
@@ -716,6 +718,149 @@
                 </div>
             </div>
 
+            <div class="setting-item" data-setting-id="player-audio-language">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.PLAYER_AUDIO_LANGUAGE' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_AUDIO_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #audioLanguageField="appField"
+                        [label]="'SETTINGS.PLAYER_AUDIO_LANGUAGE' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="playerAudioLanguage"
+                                [aria-labelledby]="audioLanguageField.labelId"
+                                data-test-id="select-player-audio-language"
+                            >
+                                <mat-option value="">{{
+                                    'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
+                                        | translate
+                                }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerAudioLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
+                                @for (
+                                    language of trackLanguages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.label
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div
+                class="setting-item"
+                data-setting-id="player-subtitle-language"
+            >
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.PLAYER_SUBTITLE_LANGUAGE' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_SUBTITLE_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #subtitleLanguageField="appField"
+                        [label]="
+                            'SETTINGS.PLAYER_SUBTITLE_LANGUAGE' | translate
+                        "
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="playerSubtitleLanguage"
+                                [aria-labelledby]="
+                                    subtitleLanguageField.labelId
+                                "
+                                data-test-id="select-player-subtitle-language"
+                            >
+                                <mat-option value="">{{
+                                    'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
+                                        | translate
+                                }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerSubtitleLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
+                                @for (
+                                    language of trackLanguages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.label
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div
+                class="setting-item"
+                data-setting-id="player-remember-track-language"
+            >
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE'
+                                | translate
+                        }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE'
+                                | translate
+                        "
+                        formControlName="playerRememberTrackLanguage"
+                        data-test-id="player-remember-track-language-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+
             <!-- A details-page feature: shown for every player, not only the web ones. -->
             <div
                 class="setting-item"
@@ -817,6 +962,68 @@
                         ></mat-slide-toggle>
                     </div>
                 </div>
+            }
+
+            @if (supportsSkipIntro()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="player-skip-intro"
+                    data-test-id="player-skip-intro-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PLAYER_SKIP_INTRO' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.PLAYER_SKIP_INTRO_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.PLAYER_SKIP_INTRO' | translate
+                            "
+                            formControlName="playerSkipIntro"
+                            data-test-id="player-skip-intro-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+
+                @if (form().value.playerSkipIntro !== false) {
+                    <div
+                        class="setting-item"
+                        data-setting-id="player-auto-skip-intro"
+                        data-test-id="player-auto-skip-intro-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <div class="setting-item__title">
+                                {{
+                                    'SETTINGS.PLAYER_AUTO_SKIP_INTRO'
+                                        | translate
+                                }}
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.PLAYER_AUTO_SKIP_INTRO_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                [aria-label]="
+                                    'SETTINGS.PLAYER_AUTO_SKIP_INTRO'
+                                        | translate
+                                "
+                                formControlName="playerAutoSkipIntro"
+                                data-test-id="player-auto-skip-intro-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
             }
 
             @if (supportsFullscreenChannelPanel()) {

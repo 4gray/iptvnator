@@ -1,3 +1,4 @@
+import { useCatalogueArtwork } from './use-catalogue-artwork';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import {
     Empty,
@@ -9,13 +10,15 @@ import {
 import { Kind, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 export function favoritesFor(tv: TvModel, kind: Kind) {
-    return tv.favoriteItems().filter(
-        (item) =>
-            (tv.data.favoriteScope === 'all' ||
-                item.sourceId === tv.data.activeId) &&
-            (item.kind === kind ||
-                (kind === 'series' && item.kind === 'episode'))
-    );
+    return tv
+        .favoriteItems()
+        .filter(
+            (item) =>
+                (tv.data.favoriteScope === 'all' ||
+                    item.sourceId === tv.data.activeId) &&
+                (item.kind === kind ||
+                    (kind === 'series' && item.kind === 'episode'))
+        );
 }
 const tabs = [
     ['movie', 'Movies'],
@@ -87,6 +90,7 @@ export function Favorites({
 }) {
     const kind = tv.route.kind;
     const items = favoritesFor(tv, kind);
+    const artwork = useCatalogueArtwork(tv, items);
     return (
         <>
             <div class="favorite-types" role="group" aria-label="Favorite type">
@@ -118,13 +122,13 @@ export function Favorites({
                         item={{
                             ...item,
                             poster: storedMediaPoster(
-                                item,
+                                artwork(item),
                                 tv.data.sources.find(
                                     (s) => s.id === item.sourceId
                                 )
                             ),
                         }}
-                        open={actions.open}
+                        open={() => actions.open(item)}
                         sourceName={
                             tv.data.sources.find(
                                 (source) => source.id === item.sourceId

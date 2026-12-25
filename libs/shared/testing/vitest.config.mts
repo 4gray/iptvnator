@@ -9,7 +9,33 @@ if (!project) {
     throw new Error('Run this configuration through pnpm nx test <project>.');
 }
 const src = `${project}/src`;
-const angular = project === 'libs/ui/playback';
+const projectSetup = ['libs/ui/epg', 'libs/ui/playback'].includes(project);
+// These suites use the single-pass JIT transform. The web build checks templates.
+const portalComponents = [
+    'libs/portal/catalog/feature',
+    'libs/portal/downloads/feature',
+    'libs/ui/shared-portals',
+].includes(project);
+const compileComponents =
+    portalComponents ||
+    [
+        'libs/ui/components',
+        'libs/ui/dialog',
+        'libs/ui/epg',
+        'libs/ui/playback',
+        'libs/ui/state',
+        'libs/workspace/profiles/ui',
+        'libs/workspace/release-notes/ui',
+        'libs/workspace/settings/feature',
+    ].includes(project);
+const useTestBed =
+    compileComponents ||
+    [
+        'libs/playlist/shared/util',
+        'libs/portal/shared/util',
+        'libs/shared/server-storage',
+        'libs/shared/tmdb-runtime',
+    ].includes(project);
 
 // Vite's per-file tsconfig lookup misses projects without spec references.
 // Match sub-entrypoints before their parent barrels.
@@ -18,11 +44,12 @@ const paths: Record<string, string[]> = JSON.parse(
 ).compilerOptions.paths;
 
 export default defineConfig({
-    plugins: angular
+    plugins: compileComponents
         ? [
               (await import('@analogjs/vite-plugin-angular')).default({
                   tsconfig: `${project}/tsconfig.spec.json`,
                   jit: true,
+                  fastCompile: portalComponents,
                   inlineStylesExtension: 'scss',
                   // Unimported components also need Angular compilation for coverage.
                   include: [`${src}/**/*.ts`],
@@ -44,15 +71,15 @@ export default defineConfig({
         restoreMocks: true,
         unstubEnvs: true,
         include: [`${src}/**/*.{spec,test}.ts`],
-        environment: angular ? 'jsdom' : 'node',
-        setupFiles: angular
+        environment: useTestBed ? 'jsdom' : 'node',
+        setupFiles: useTestBed
             ? [
                   'libs/shared/testing/angular-test-setup.ts',
-                  `${src}/test-setup.ts`,
+                  ...(projectSetup ? [`${src}/test-setup.ts`] : []),
               ]
             : [],
         // Preserve the workspace ESM timeout for slower CI workers.
-        ...(angular ? { testTimeout: 15_000 } : {}),
+        ...(compileComponents ? { testTimeout: 15_000 } : {}),
         coverage: {
             provider: 'istanbul',
             reportsDirectory: `coverage/${project}`,

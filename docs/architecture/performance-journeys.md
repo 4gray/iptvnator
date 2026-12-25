@@ -989,7 +989,7 @@ sentinel `cancelSourceProbe('__iptvnator-journey-open-source-end__')` and closes
 the observers at the same post-paint cutoff as J1. A portal card opens the
 source's default section, which is VOD (`getPlaylistLink` links to
 `/workspace/xtreams/<id>/vod`): the category list is the movie category list
-and the first page is the "All items" grid. The plan's "live category list"
+and the first page is the "All categories" grid. The plan's "live category list"
 would need a second click and is not measured; the landed section is
 recorded under `evidence.firstPage.section`.
 The seeded portal is already imported, so the click only reads the saved
@@ -2152,7 +2152,7 @@ The standing instruction for an agent on a journey thread:
    optimize what it cannot measure.
 3. **Change.** One PR per cause, sized for review. User-visible changes go
    behind a kill switch: an environment variable such as
-   `IPTVNATOR_DISABLE_COMPILE_CACHE`, or a settings-store key. The switch is
+   `IPTVNATOR_DISABLE_EPG_READ_WORKER`, or a settings-store key. The switch is
    removed within two releases; note the removal date in the PR.
 4. **Validate.** Measure master and the branch side by side: sibling builds
    launched in alternating rounds of one warm-up plus five measured
@@ -2233,6 +2233,25 @@ iteration: about 60 ms until the account check and the three category
 reads are back, then the movie read (`dbGetContent`, 12,000 rows) for
 about 310 ms. The first page shows 50 cards, so that read is the next
 bottleneck (a paged first read, stage 3c of the roadmap).
+
+Source-first catalog read, 2026-12-24 (4-vCPU Linux cloud VM, Electron
+43.10.1, three alternating rounds of `master 5d66e911` and the branch, one
+warm-up and five measured iterations each, load average 1.4 to 2.5):
+
+| Round | `master` `clickToFirstPageMs` P50 / P90 | Source-first read P50 / P90 |
+| ----- | --------------------------------------- | --------------------------- |
+| 1     | 1529.4 / 1763.6                         | 737.0 / 804.5               |
+| 2     | 1506.4 / 1563.3                         | 525.5 / 580.3               |
+| 3     | 1313.7 / 1382.6                         | 636.6 / 662.4               |
+
+`renderer.ipcCallsToFirstPage` stays 14. The movie read is the same call and
+returns the same 12,000 rows; it no longer walks the 1,440,000 movie rows of
+the other 119 portals to find them
+([database worker](sqlite-db-worker.md#content)). The journey launches the
+app with a runtime-only environment, so
+`IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ` does not reach it: compare two
+builds. The first page still shows 50 cards of those 12,000, so the paged
+first read stays the next step.
 
 ## J4 on a large library (opt-in)
 

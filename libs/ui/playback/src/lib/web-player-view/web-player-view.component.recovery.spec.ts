@@ -276,9 +276,6 @@ describe('WebPlayerViewComponent recovery integration', () => {
 
         const banner = query('playback-diagnostic-banner');
         expect(banner?.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
-        expect(banner?.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
         );
         expect(banner?.textContent).not.toContain(

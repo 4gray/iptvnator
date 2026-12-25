@@ -593,6 +593,35 @@ installing main capture. Its result is discarded: this pre-arm only guarantees
 that the exact worker can be profiled and happens before seed or measured
 capture.
 
+Each scenario pins the exact worker requests, phases, IPC calls and their
+order. They follow the app, not the other way round:
+
+- An import saves the opened section first, so a new source loads VOD, then
+  Live, then Series, and `xtream-cancel-import` cancels the VOD write.
+- `xtream-refresh-large` covers the in-place refresh: every section is
+  downloaded (categories and content together), then the saved rows are kept
+  and the new answer is merged into them, and the source is opened once from
+  SQLite. The delete step still collects the user data and reports the rows
+  it looked at, but removes nothing: its write phase reports 0 items. The
+  seed import stores no fingerprint, so this refresh is never skipped as
+  unchanged; the fixture answers with the same catalog, so the merge keeps
+  every row and writes only the positions a first refresh after an import
+  stores once. A run that opens the source twice fails with
+  `xtream-main-settlement-invalid`; that is an app race, not a harness fault.
+- `xtream-background-ui` uses the app during the same refresh. The type filter,
+  the dashboard and the way back to Sources start while sections download; the
+  sort and the search wait for the first save. Every action must finish before
+  the last section is saved, which ends the interaction window. The app does
+  not open a source the user has left, so the journey opens it itself once its
+  row offers another refresh; that opening ends the iteration total. The
+  dashboard adds three list reads and at most one `get_vod_info` for its hero,
+  which is absent when the journey leaves before the hero asks.
+
+A renderer chunk without a source map is accepted only when it contains
+nothing but imports and one re-export; its bytes are still part of the build
+identity. `DEBUG` is allowed only with the app's own proxy-agent suppression
+value.
+
 The renderer heartbeat is sampled on a fixed 50 ms deadline grid. One CDP
 delivery records every elapsed grid point, and successful capture shutdown
 waits for an in-flight delivery before performing one terminal-clipped drain.

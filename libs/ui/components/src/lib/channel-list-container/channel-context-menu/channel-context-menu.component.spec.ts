@@ -106,7 +106,7 @@ describe('ChannelContextMenuComponent', () => {
         ['move', 'MOVE_TITLE'],
     ])('offers the %s folder action', async (action, label) => {
         const menu = render({ favoriteFolderAction: action });
-        const selected = jest.fn();
+        const selected = vi.fn();
         menu.favoriteFolderRequested.subscribe(selected);
 
         await openAt(10, 20);
@@ -123,7 +123,7 @@ describe('ChannelContextMenuComponent', () => {
         const origin = document.createElement('button');
         fixture.nativeElement.appendChild(origin);
         origin.addEventListener('click', (event) => menu.open(event));
-        const focusBeforePicker = jest.fn();
+        const focusBeforePicker = vi.fn();
         menu.favoriteFolderRequested.subscribe(() =>
             focusBeforePicker(document.activeElement)
         );
@@ -178,5 +178,45 @@ describe('ChannelContextMenuComponent', () => {
             'open-in-playlist',
             'remove',
         ]);
+    });
+
+    it('offers Copy stream URL only where a list can give an address', async () => {
+        const component = render({ showCopyStreamUrl: true });
+        const copied = vi.fn();
+        component.copyStreamUrl.subscribe(copied);
+        await openAt(10, 10);
+
+        expect(rowTexts()).toEqual(['content_copy PORTALS.COPY_STREAM_URL']);
+        rows()[0].click();
+
+        expect(copied).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers to hide the channel only where the host asks for it', async () => {
+        const menu = render({ showHide: true });
+        const hide = vi.fn();
+        menu.hide.subscribe(hide);
+
+        await openAt(10, 20);
+
+        expect(rowTexts()).toEqual([
+            'visibility_off CHANNEL_VISIBILITY.HIDE_CHANNEL',
+        ]);
+        rows()[0].click();
+        expect(hide).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the way back for a channel its source hides', async () => {
+        const menu = render({ showUnhide: true });
+        const unhide = vi.fn();
+        menu.unhide.subscribe(unhide);
+
+        await openAt(10, 20);
+
+        expect(rowTexts()).toEqual([
+            'visibility CHANNEL_VISIBILITY.SHOW_CHANNEL',
+        ]);
+        rows()[0].click();
+        expect(unhide).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { DatePipe } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -10,11 +11,11 @@ import { ChannelListItemComponent } from './channel-list-item.component';
 
 describe('ChannelListItemComponent', () => {
     let fixture: ComponentFixture<ChannelListItemComponent>;
-    let programmeDialog: { open: jest.Mock };
+    let programmeDialog: { open: Mock };
 
     beforeEach(async () => {
         programmeDialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         await TestBed.configureTestingModule({
@@ -38,7 +39,7 @@ describe('ChannelListItemComponent', () => {
         fixture.componentRef.setInput('showFavoriteButton', true);
         fixture.componentRef.setInput('canFavorite', false);
         fixture.detectChanges();
-        const toggled = jest.fn();
+        const toggled = vi.fn();
         fixture.componentInstance.favoriteToggled.subscribe(toggled);
         const button = fixture.nativeElement.querySelector(
             'button.favorite-button'
@@ -88,8 +89,8 @@ describe('ChannelListItemComponent', () => {
         );
         expect(primary).not.toBeNull();
         expect(primary?.querySelector('button')).toBeNull();
-        const activated = jest.fn();
-        const clicked = jest.fn();
+        const activated = vi.fn();
+        const clicked = vi.fn();
         fixture.componentInstance.keyboardActivated.subscribe(activated);
         fixture.componentInstance.clicked.subscribe(clicked);
         primary?.click();
@@ -278,6 +279,26 @@ describe('ChannelListItemComponent', () => {
         ]);
     });
 
+    it('marks a channel its source hides, also as text', () => {
+        const badge = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="hidden-badge"]'
+            );
+        fixture.componentRef.setInput('name', 'Hidden Channel');
+        fixture.detectChanges();
+        expect(badge()).toBeNull();
+
+        fixture.componentRef.setInput('hidden', true);
+        fixture.detectChanges();
+
+        expect(badge().textContent).toContain('visibility_off');
+        expect(
+            fixture.nativeElement.querySelector(
+                '.channel-name-row .visually-hidden'
+            ).textContent
+        ).toContain('HIDDEN_IN_SOURCE');
+    });
+
     it('renders the catch-up badge only when catch-up is available', () => {
         fixture.componentRef.setInput('name', 'Archive Channel');
         fixture.detectChanges();
@@ -318,7 +339,7 @@ describe('ChannelListItemComponent', () => {
     });
 
     it('emits clicked on a single click by default', () => {
-        const clicked = jest.fn();
+        const clicked = vi.fn();
         fixture.componentInstance.clicked.subscribe(clicked);
 
         fixture.componentInstance.onClick({ detail: 1 } as MouseEvent);
@@ -327,8 +348,8 @@ describe('ChannelListItemComponent', () => {
     });
 
     it('suppresses the second browser click and emits activation on double click', () => {
-        const clicked = jest.fn();
-        const activated = jest.fn();
+        const clicked = vi.fn();
+        const activated = vi.fn();
         fixture.componentInstance.clicked.subscribe(clicked);
         fixture.componentInstance.activated.subscribe(activated);
 
@@ -345,9 +366,9 @@ describe('ChannelListItemComponent', () => {
         fixture.componentRef.setInput('showDetailsContextMenu', true);
         fixture.detectChanges();
 
-        const preventDefault = jest.fn();
-        const stopPropagation = jest.fn();
-        const contextMenuRequested = jest.fn();
+        const preventDefault = vi.fn();
+        const stopPropagation = vi.fn();
+        const contextMenuRequested = vi.fn();
 
         fixture.componentInstance.contextMenuRequested.subscribe(
             contextMenuRequested
@@ -475,7 +496,7 @@ describe('ChannelListItemComponent with an EPG display offset', () => {
             providers: [
                 {
                     provide: EpgProgrammeDialogService,
-                    useValue: { open: jest.fn() },
+                    useValue: { open: vi.fn() },
                 },
                 {
                     provide: SettingsStore,

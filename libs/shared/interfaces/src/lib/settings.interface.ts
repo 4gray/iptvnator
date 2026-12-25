@@ -168,6 +168,37 @@ export interface Settings {
      */
     playerUpNextCard?: boolean;
     /**
+     * Show the "Skip intro" / "Skip recap" button in the shared player
+     * controls while an episode's opening titles or recap play. The times
+     * come from the file's own chapters (Embedded MPV). On by default;
+     * missing values mean enabled.
+     */
+    playerSkipIntro?: boolean;
+    /**
+     * Jump past the intro / recap automatically, once per episode, and offer
+     * "Undo" instead of the button. Off by default; only applies while
+     * `playerSkipIntro` is on.
+     */
+    playerAutoSkipIntro?: boolean;
+    /**
+     * Preferred audio language as an ISO 639-1 code; '' or missing means
+     * none. When a stream offers an audio track in it, the shared player
+     * controls select that track.
+     */
+    playerAudioLanguage?: string;
+    /**
+     * Preferred subtitle language as an ISO 639-1 code; '' or missing means
+     * none. A video that has subtitles in it opens with them on, whatever
+     * `showCaptions` says. Not applied to live streams.
+     */
+    playerSubtitleLanguage?: string;
+    /**
+     * A track picked in the player updates the two languages above, and
+     * turning subtitles off clears the subtitle language. On by default;
+     * missing values mean enabled.
+     */
+    playerRememberTrackLanguage?: boolean;
+    /**
      * Slide the live channel list over the video in fullscreen — resting the
      * mouse on the left edge, tapping that edge on touch, or pressing `C` —
      * so a channel can be switched without leaving fullscreen. On by
@@ -267,18 +298,20 @@ export interface Settings {
     /** Custom live recording folder path (uses system Downloads folder if not set) */
     recordingFolder?: string;
     /**
-     * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
-     * Applied on the next app start — the engine relaxes the window sandbox
-     * for its preload frame pump, which is fixed at window creation.
+     * Embedded MPV compatibility mode: keep the native-view engine instead
+     * of frame-copy, the default wherever its runtime is usable (macOS Apple
+     * Silicon, Windows, Linux x64). Applied on the next app start —
+     * frame-copy relaxes the window sandbox for its preload frame pump,
+     * which is fixed at window creation.
      */
-    embeddedMpvFrameCopy?: boolean;
+    embeddedMpvNativeView?: boolean;
     /**
      * Extra libmpv options for the embedded engine, one `key=value` per line
      * (no leading `--`), applied on every engine after the built-in options
      * and the network defaults, so a line here overrides them. Keys the
      * embed depends on (`EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS`) are refused by
      * the form and skipped at session creation. Mirrored into the
-     * main-process config like `embeddedMpvFrameCopy`; a change applies to
+     * main-process config like `embeddedMpvNativeView`; a change applies to
      * the next embedded session.
      */
     embeddedMpvExtraOptions?: string;
@@ -345,10 +378,8 @@ export interface Settings {
      */
     preferEpgChannelLogos?: boolean;
     /**
-     * Experimental: play Xtream catch-up (archive) in the browser PWA and the
-     * self-hosted web version. Desktop always offers catch-up; the web build
-     * keeps it off by default until provider archive URLs are verified to
-     * play in the web players. Ignored in Electron.
+     * Legacy: the switch of web catch-up before it became the `webCatchUp`
+     * lab. Only read once, by `labsWithLegacySwitches`.
      */
     webXtreamCatchUp?: boolean;
     /**

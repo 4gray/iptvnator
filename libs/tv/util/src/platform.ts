@@ -17,6 +17,14 @@ export const tvPlatformLabels: Record<TvPlatform, string> = {
 
 export const tvBackCodes = { webos: 461, tizen: 10009 } as const;
 
+/**
+ * A packaged TV app runs from `file:`. TVs may then send `Origin: null`, which
+ * the desktop-hosted server refuses, so phone pairing cannot finish there yet.
+ */
+export function phonePairingAvailable(protocol: string): boolean {
+    return protocol === 'http:' || protocol === 'https:';
+}
+
 /** Editing controls decide locally whether Backspace belongs to text entry. */
 export function isBackKey(event: { key: string; keyCode: number }): boolean {
     return (

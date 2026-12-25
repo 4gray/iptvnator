@@ -48,6 +48,16 @@ export interface ElectronBridgeSportsGuideRequest {
     refresh?: boolean;
     /** App language, for team and league names from the dictionary. */
     locale?: string;
+    /** Optional filters applied before `SPORTS_GUIDE_MAX_MATCHES` truncation. */
+    sport?: string;
+    league?: string;
+    query?: string;
+    /** Keep only live showings or only replays. */
+    air?: 'live' | 'replay';
+    mineOnly?: boolean;
+    follows?: SportsFollows;
+    /** Display EPG offset in ms so pin date keys align with display day. */
+    displayOffsetMs?: number;
 }
 
 /** A playlist channel that carries a showing. */
@@ -196,6 +206,14 @@ export interface SportsGuideResponse {
     totals: Record<SportsWatchCategory, number>;
     /** More matches than `SPORTS_GUIDE_MAX_MATCHES` were found. */
     truncated: boolean;
+    /** Capped or filtered answers only: menu counts across the whole day. */
+    facets?: {
+        scopedCount: number;
+        sports: { sport: string; count: number }[];
+        leagues: { key: string; name: string; count: number }[];
+        /** Behind each side of "All, Live, Replays", whichever is chosen. */
+        air: { all: number; live: number; replay: number };
+    };
     /** Team dictionary in use: its build date and number of teams. */
     dictionary?: { built: string; teams: number };
 }

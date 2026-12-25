@@ -15,13 +15,13 @@ import {
     sameXtreamCatalogConnection,
     XtreamCatalogCommitService,
     XtreamCatalogConnectionChangedError,
-    xtreamStartupRefreshCondition,
 } from './xtream-catalog-commit.service';
 import {
     XtreamPendingRestoreService,
     type XtreamPendingRestoreSnapshot,
 } from './xtream-pending-restore.service';
 import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
+import { xtreamCatalogInvalidation } from './xtream-refresh-merge';
 import {
     beginReplacementHistoryRecovery,
     clearCatalogHistoryRecovery,
@@ -31,7 +31,12 @@ import {
 import {
     XtreamCatalogFetchService,
     type FetchedXtreamCatalog,
+    type XtreamSavedCatalogRefresh,
 } from './xtream-catalog-fetch.service';
+
+const CACHE_CLEANUP_FAILED = 'Could not clear incomplete catalog cache.';
+const INVALIDATION_STARTED = 'Catalog invalidation may have started.';
+const STATUS_RESTORE_FAILED = 'Could not restore catalog status.';
 
 export type XtreamStartupRefreshResult =
     false | { updateDate: number; recoveryFailed?: true };
@@ -67,12 +72,26 @@ export class XtreamSelectedCatalogRefreshService {
         signal<XtreamSelectedCatalogProgress | null>(null);
     readonly progress = this.progressState.asReadonly();
 
+    /**
+     * Fetches every type before anything saved is replaced. With `saved`, a
+     * type the source now returns empty although a copy is saved fails the
+     * whole refresh; the number after it is the activity holds the caller
+     * keeps on the source.
+     */
     async refresh(
         playlist: PlaylistMeta,
         types: XtreamContentType[],
-        beforeReplace?: () => Promise<PlaylistMeta | void>
+        beforeReplace?: () => Promise<PlaylistMeta | void>,
+        ...saved: [XtreamSavedCatalogRefresh?, number?]
     ): Promise<void> {
-        if (types.length) await this.replace(playlist, types, beforeReplace);
+        if (types.length)
+            await this.replace(
+                playlist,
+                types,
+                beforeReplace,
+                void 0,
+                ...saved
+            );
     }
 
     refreshLiveOnStartup(
@@ -93,13 +112,14 @@ export class XtreamSelectedCatalogRefreshService {
         startup?: {
             catalog: FetchedXtreamCatalog;
             readRetainedCategoryIds?: () => Promise<[number, number][]>;
-        }
+        },
+        ...[own, ownHolds]: [XtreamSavedCatalogRefresh?, number?]
     ): Promise<XtreamStartupRefreshResult> {
         const pendingRestore = this.pending.getOrThrow(playlist._id);
         if (startup && pendingRestore) return false;
         if (
             this.progressState() ||
-            this.activity.isBusy(playlist._id) ||
+            this.activity.isBusy(playlist._id, ownHolds) ||
             pendingRestore
         ) {
             throw new Error(
@@ -142,17 +162,9 @@ export class XtreamSelectedCatalogRefreshService {
                 retainedCategoryIds = await startup.readRetainedCategoryIds?.();
             }
             // Fetch before deleting any cache. A provider failure leaves the saved catalog intact.
-            const catalogs = startup ? [startup.catalog] : [];
-            for (const type of startup ? [] : types) {
-                publish(type, 'loading-categories');
-                const categories = await this.fetcher.categories(
-                    playlist,
-                    type
-                );
-                publish(type, 'loading-content');
-                const content = await this.fetcher.content(playlist, type);
-                catalogs.push({ type, categories, content });
-            }
+            const catalogs = startup
+                ? [startup.catalog]
+                : await this.fetcher.all(playlist, types, publish, own);
             publish(null, 'preparing');
             // Park user state BEFORE deletion so storage failure cannot erase history.
             const prepared = await captureCatalogCacheRecoveryState(
@@ -198,12 +210,7 @@ export class XtreamSelectedCatalogRefreshService {
             if (startup) this.activity.invalidateLiveCatalogReads(playlist._id);
             const invalidated = await this.db.deleteXtreamPlaylistContent(
                 playlist._id,
-                {
-                    contentTypes: types,
-                    startupCondition: startup
-                        ? xtreamStartupRefreshCondition(playlist)
-                        : undefined,
-                }
+                xtreamCatalogInvalidation(playlist, types, !!startup)
             );
             if (invalidated.skipped) {
                 replacementStarted = false;
@@ -307,6 +314,7 @@ export class XtreamSelectedCatalogRefreshService {
             if (result === 'consume-failed') throw new Error('Restore failed.');
             return updateDate === false ? false : { updateDate };
         } catch (error) {
+            const cause = { cause: error };
             let rollbackSucceeded = false;
             if (
                 markersStaged &&
@@ -327,9 +335,7 @@ export class XtreamSelectedCatalogRefreshService {
                                 `xtream-import-status:${playlist._id}:${type}`
                             );
                             if (row?.value !== 'importing')
-                                throw new Error(
-                                    'Catalog invalidation may have started.'
-                                );
+                                throw new Error(INVALIDATION_STARTED, cause);
                         }
                     }
                     for (const [type, value] of priorStatuses) {
@@ -337,9 +343,7 @@ export class XtreamSelectedCatalogRefreshService {
                         if (value === 'completed')
                             await this.commit.setState(original, key, value);
                         else if (!(await this.db.setAppState(key, value ?? '')))
-                            throw new Error(
-                                'Could not restore catalog status.'
-                            );
+                            throw new Error(STATUS_RESTORE_FAILED, cause);
                     }
                     rollbackSucceeded = true;
                     incomplete.clear();
@@ -384,7 +388,7 @@ export class XtreamSelectedCatalogRefreshService {
                 if (createdHistoryRecovery)
                     await clearCatalogHistoryRecovery(this.db, playlist._id);
                 if (!this.pending.clear(playlist._id, snapshot.state))
-                    throw new Error('Could not cancel source recovery.');
+                    throw new Error('Could not cancel source recovery.', cause);
             }
             // Native writes commit in chunks. A retry must not reuse a partial
             // catalog and then consume history for content it never imported.
@@ -411,8 +415,7 @@ export class XtreamSelectedCatalogRefreshService {
             if (!cleanupFailed && !connectionChanged && updateDate !== false)
                 return { updateDate, recoveryFailed: true };
             notifyFailedStartup = startup !== undefined && replacementStarted;
-            if (cleanupFailed)
-                throw new Error('Could not clear incomplete catalog cache.');
+            if (cleanupFailed) throw new Error(CACHE_CLEANUP_FAILED, cause);
             if (error === STARTUP_REFRESH_SUPERSEDED) return false;
             throw error;
         } finally {

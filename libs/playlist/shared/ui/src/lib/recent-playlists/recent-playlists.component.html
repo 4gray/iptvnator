@@ -2,7 +2,6 @@
     @if (allPlaylistsLoaded()) {
         <app-empty-state
             [type]="'welcome-sources'"
-            [showElectronOnlyValueProps]="isElectron"
             (addPlaylistClicked)="onAddPlaylist($event)"
             (pasteSubmitted)="pasteSubmitted.emit($event)"
         />
@@ -43,6 +42,7 @@
                 (activated)="open(item)"
                 (refreshRequested)="refresh.refresh(item)"
                 (editRequested)="edit(item)"
+                (channelsRequested)="editChannels(item)"
                 (removeRequested)="remove(item)"
                 (cancelBusyRequested)="cancelBusy(item)"
             />

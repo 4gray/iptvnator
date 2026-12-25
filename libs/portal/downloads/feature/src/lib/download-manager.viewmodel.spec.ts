@@ -84,7 +84,7 @@ describe('normalizeDownloadFilter', () => {
     );
 
     it.each([null, undefined, '', 'unknown', 'MOVIE'])(
-        'normalizes %p to all',
+        'normalizes %o to all',
         (filter) => {
             expect(normalizeDownloadFilter(filter)).toBe('all');
         }

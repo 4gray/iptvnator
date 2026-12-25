@@ -127,7 +127,8 @@ for (const language of ['en', 'ru']) {
                         return { left, right };
                     });
                 });
-                expect(controls).toHaveLength(3);
+                // Title, Start over, Copy URL, Close.
+                expect(controls).toHaveLength(4);
                 for (const box of controls) {
                     expect(box.left).toBeGreaterThanOrEqual(panel.left);
                     expect(box.right).toBeLessThanOrEqual(panel.right);

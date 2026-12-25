@@ -28,12 +28,7 @@
 }
 
 .category-subtitle {
-    @include panel.standard-panel-subtitle(
-        $font-size: var(--app-text-xs),
-        $padding: 2px 8px,
-        $color: var(--mat-sys-on-surface-variant),
-        $background: var(--mat-sys-surface-container)
-    );
+    @include panel.standard-panel-subtitle();
 }
 
 .full-list-progress {

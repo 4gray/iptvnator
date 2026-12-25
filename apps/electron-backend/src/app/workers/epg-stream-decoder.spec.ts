@@ -119,6 +119,35 @@ describe('createDecodedEpgStream', () => {
         }
     );
 
+    it.each(['0', '1'])(
+        'streams large gzip files with fast import disabled=%s',
+        async (disabled) => {
+            const env = jest.replaceProperty(process, 'env', {
+                ...process.env,
+                IPTVNATOR_DISABLE_EPG_FAST_IMPORT: disabled,
+            });
+            try {
+                const input = Buffer.from(
+                    '<tv><!--' + '例'.repeat(150000) + '--></tv>'
+                );
+                const stream = optionalFileStream(
+                    Readable.from([gzipSync(input)])
+                );
+                const chunks: Buffer[] = [];
+                stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+                await finished(stream);
+                expect(Buffer.concat(chunks).equals(input)).toBe(true);
+                expect(chunks.length).toBeGreaterThan(1);
+                const largest = Math.max(
+                    ...chunks.map((chunk) => chunk.length)
+                );
+                expect(largest).toBe(disabled === '1' ? 16 * 1024 : 128 * 1024);
+            } finally {
+                env.restore();
+            }
+        }
+    );
+
     it('does not unwrap an unadvertised file or recursively unwrap file layers', async () => {
         for (const [layers, hint] of [
             [2, false],

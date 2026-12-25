@@ -179,7 +179,8 @@ export function readBaselineAt(rootDir, revision) {
         return JSON.parse(text);
     } catch (error) {
         throw new Error(
-            `${BASELINE_FILE} at ${revision} is not valid JSON: ${error.message}`
+            `${BASELINE_FILE} at ${revision} is not valid JSON: ${error.message}`,
+            { cause: error }
         );
     }
 }

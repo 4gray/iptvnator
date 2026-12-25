@@ -37,18 +37,19 @@ describe('EmptyStateComponent', () => {
         expect(labels('.welcome__add')).toEqual([
             'add WORKSPACE.SOURCES.ADD_SOURCE',
         ]);
-        expect(host.querySelectorAll('.welcome__link')).toHaveLength(3);
-        // Offline downloads is desktop-only.
-        expect(host.querySelectorAll('.feature-card')).toHaveLength(3);
+        // One short button per source type, named by the line before them.
+        expect(labels('.welcome__link')).toEqual([
+            'playlist_play DIALOGS.SOURCE_KIND.M3U',
+            'cloud DIALOGS.SOURCE_KIND.XTREAM',
+            'cast DIALOGS.SOURCE_KIND.STALKER',
+        ]);
+        const types = host.querySelector('.welcome__actions');
+        const label = host.querySelector('.welcome__types-label');
+        expect(label?.textContent?.trim()).toBe('HOME.PLAYLISTS.PASTE_OR_TYPE');
+        expect(types?.getAttribute('aria-labelledby')).toBe(label?.id);
+        // The description says what the app does; no feature list repeats it.
+        expect(host.querySelector('.feature-card')).toBeNull();
         expect(host.querySelector('[data-standby-wire]')).toBeNull();
-    });
-
-    it('lists the desktop-only feature where the host has it', () => {
-        fixture.componentRef.setInput('type', 'welcome-dashboard');
-        fixture.componentRef.setInput('showElectronOnlyValueProps', true);
-        fixture.detectChanges();
-
-        expect(host.querySelectorAll('.feature-card')).toHaveLength(4);
     });
 
     it('names the Sources page and wires one card per source type', () => {

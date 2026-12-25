@@ -1,8 +1,10 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     EMBEDDED_MPV_SUPPORT_RECHECK_MS,
     EmbeddedMpvSupport,
+    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SettingsEmbeddedMpvFacade } from './settings-embedded-mpv.facade';
 
@@ -17,12 +19,14 @@ const INCONCLUSIVE: EmbeddedMpvSupport = {
 
 describe('SettingsEmbeddedMpvFacade', () => {
     const originalElectron = window.electron;
-    let getEmbeddedMpvSupport: jest.Mock;
+    let getEmbeddedMpvSupport: Mock;
     let facade: SettingsEmbeddedMpvFacade;
+    let savedPlayer: VideoPlayer;
 
     beforeEach(() => {
-        jest.useFakeTimers();
-        getEmbeddedMpvSupport = jest.fn();
+        vi.useFakeTimers();
+        savedPlayer = VideoPlayer.EmbeddedMpv;
+        getEmbeddedMpvSupport = vi.fn();
         window.electron = {
             platform: 'linux',
             getEmbeddedMpvSupport,
@@ -34,6 +38,10 @@ describe('SettingsEmbeddedMpvFacade', () => {
                     provide: RuntimeCapabilitiesService,
                     useValue: { isElectron: true },
                 },
+                {
+                    provide: SettingsStore,
+                    useValue: { getSettings: () => ({ player: savedPlayer }) },
+                },
             ],
         });
         facade = TestBed.inject(SettingsEmbeddedMpvFacade);
@@ -42,7 +50,7 @@ describe('SettingsEmbeddedMpvFacade', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         window.electron = originalElectron;
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('offers Embedded MPV once an inconclusive answer turns into supported', async () => {
@@ -54,12 +62,10 @@ describe('SettingsEmbeddedMpvFacade', () => {
         expect(facade.supported()).toBe(false);
 
         // The page stays open; nobody calls load() again.
-        await jest.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS);
+        await vi.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS);
         expect(facade.supported()).toBe(true);
 
-        await jest.advanceTimersByTimeAsync(
-            EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3
-        );
+        await vi.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3);
         expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
     });
 
@@ -68,11 +74,57 @@ describe('SettingsEmbeddedMpvFacade', () => {
         await facade.load();
 
         TestBed.resetTestingModule();
-        await jest.advanceTimersByTimeAsync(
-            EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3
-        );
+        await vi.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3);
 
         expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(1);
+    });
+
+    it.each<[string, VideoPlayer, boolean, string, boolean | undefined]>([
+        ['native-view runs', VideoPlayer.EmbeddedMpv, true, 'native', true],
+        ['frame-copy runs', VideoPlayer.EmbeddedMpv, true, 'frame-copy', false],
+        [
+            'frame-copy is unavailable',
+            VideoPlayer.EmbeddedMpv,
+            false,
+            'native',
+            undefined,
+        ],
+        [
+            'another player is saved',
+            VideoPlayer.VideoJs,
+            true,
+            'native',
+            undefined,
+        ],
+    ])(
+        'running compatibility mode: %s',
+        async (_description, player, frameCopyAvailable, engine, expected) => {
+            savedPlayer = player;
+            getEmbeddedMpvSupport.mockResolvedValue({
+                ...SUPPORTED,
+                engine,
+                frameCopyAvailable,
+            });
+            await facade.load();
+
+            expect(facade.runningNativeView()).toBe(expected);
+        }
+    );
+
+    it('lets the player be picked where only frame-copy can run it', async () => {
+        // Native Wayland: unsupported until the app starts with frame-copy,
+        // which it only does once the player is saved.
+        getEmbeddedMpvSupport.mockResolvedValue({
+            supported: false,
+            platform: 'linux',
+            reason: 'requires X11',
+            frameCopyAvailable: true,
+        });
+        await facade.load();
+
+        expect(facade.supported()).toBe(false);
+        expect(facade.selectable()).toBe(true);
+        expect(facade.runningNativeView()).toBe(true);
     });
 
     it('reports a failed probe as unsupported', async () => {

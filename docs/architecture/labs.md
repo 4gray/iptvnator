@@ -33,6 +33,10 @@ A `LabDefinition` has:
 - `requirements`: what the lab needs. Each has a `check` id, a `level`
   (`required` or `recommended`), a label, a hint and an optional `link` to
   the place where it is set up.
+- `runtime` (optional): `web` for a lab that exists only in the browser and
+  self-hosted web version, because the desktop app has the feature built in.
+  `labsForRuntime()` leaves it off the desktop Labs page, and its search row
+  requires the `web-version` capability.
 
 ### Stored shape
 
@@ -76,8 +80,9 @@ Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
 
 `labsWithLegacySwitches()` carries a switch that used to be an ordinary
 setting into `labs` when settings are loaded: a stored
-`stalkerLocalCatalog: true` turns `labs.stalkerCatalog` on unless the lab
-already has a stored value. Add the next moved setting there.
+`stalkerLocalCatalog: true` turns `labs.stalkerCatalog` on and a stored
+`webXtreamCatchUp: true` turns `labs.webCatchUp` on, unless the lab already
+has a stored value. Add the next moved setting to `LEGACY_LAB_SWITCHES`.
 
 ## Adding a lab
 
@@ -121,6 +126,11 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
+- Catch-up in the web version (`webCatchUp`, web version only, read through
+  `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
+  playback, copy and download from the guide in the browser and self-hosted
+  web version. The desktop app always offers catch-up. While the lab is off,
+  the guide's notice for a channel with an archive points to it.
 
 ## The Explore lab
 
@@ -209,8 +219,16 @@ by spelling rules.
 
 - **Screen.** One toolbar row: yesterday, today or tomorrow; a sport menu
   and a league menu built from what the day contains; "Mine" once the
-  user follows something; "Live only"; a menu with the playlist (when
-  there is more than one) and "Read the guide again". The search by
+  user follows something; a menu with the playlist (when
+  there is more than one) and "Read the guide again". Above the list sits
+  a switch "All, Live, Replays" with a count on each side. Live is `live`
+  and `likelyLive`, Replays is `replay` and `likelyReplay`, judged by the
+  showing the row speaks about; a game the guide cannot tell apart is only
+  under All, and a line under the list says how many those are. The counts
+  follow the day and every other filter but not the switch itself, and a
+  side with nothing in it cannot be chosen. On a day the worker answers in
+  part, the side travels as `air` and the counts come back in
+  `facets.air`. The title carries no "Labs" badge. The search by
   team, league or channel is the workspace header's search box: the
   route kind `sports` is a `local-filter` page, the term travels in `q`
   and the route passes it to the view. While another day, playlist or

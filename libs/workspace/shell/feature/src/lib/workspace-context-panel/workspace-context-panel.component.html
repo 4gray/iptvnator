@@ -42,7 +42,7 @@
             <app-workspace-context-category-view
                 [columnHandoff]="presentation() === 'sidebar'"
                 [items]="filteredXtreamCategories()"
-                [selectedCategoryId]="xtreamSelectedCategoryId()"
+                [selectedCategoryId]="xtreamSelectedCategoryId() ?? '*'"
                 [itemCounts]="xtreamCategoryItemCounts()"
                 [showCounts]="true"
                 [countDisplayMode]="xtreamCountDisplayMode()"

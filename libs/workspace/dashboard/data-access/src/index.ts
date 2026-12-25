@@ -1,5 +1,6 @@
 export * from './lib/dashboard-added-artwork';
 export * from './lib/dashboard-data.service';
+export { getTitleMatchNavigation } from './lib/dashboard-navigation.util';
 export * from './lib/dashboard-portal-live-epg.service';
 export * from './lib/dashboard-portal-live-epg.util';
 export * from './lib/dashboard-recommendations.service';

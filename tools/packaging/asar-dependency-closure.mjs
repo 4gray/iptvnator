@@ -136,7 +136,8 @@ export function listAsarPackageEntries(
         throw new Error(
             `ASAR header JSON is invalid: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
     if (!isRecord(parsedHeader) || !isRecord(parsedHeader.files)) {
@@ -202,12 +203,10 @@ export function listAsarPackageEntries(
                 entries: ownRecordEntries(node.files),
                 parentPath: entryPath,
             });
-        } else if (
-            !(
-                (Number.isSafeInteger(node.size) && node.size >= 0) ||
-                (typeof node.link === 'string' && node.link.length > 0)
-            )
-        ) {
+        } else if (!(
+            (Number.isSafeInteger(node.size) && node.size >= 0) ||
+            (typeof node.link === 'string' && node.link.length > 0)
+        )) {
             throw new Error('ASAR header contains an invalid file node.');
         }
     }
@@ -417,7 +416,7 @@ export function inspectPackagedDependencyClosure(
                 PACKAGE_MANIFEST
         );
 
-        let manifest = null;
+        let manifest;
 
         try {
             manifest = JSON.parse(

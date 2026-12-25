@@ -55,11 +55,20 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             expect(result.outcome).toBe('EPG_ERROR');
             if (scenario !== 'empty')
                 expect(result.progressEvents).toBeGreaterThan(0);
+            if (scenario === 'gzip-corrupt')
+                expect(result.parsedProgrammes).toBeGreaterThanOrEqual(1000);
             expect(isDeepStrictEqual(result.after, result.before)).toBe(true);
             expect(result.newTitles).toEqual({ count: 0 });
         },
         30000
     );
+    it('keeps the live guide when a short gzip fails its checksum', async () => {
+        const result = runScenario('gzip-corrupt', 1);
+        expect(result.outcome).toBe('EPG_ERROR');
+        expect(result.stagedProgrammes).toBeUndefined();
+        expect(isDeepStrictEqual(result.after, result.before)).toBe(true);
+        expect(result.newTitles).toEqual({ count: 0 });
+    }, 30000);
     it('commits a complete feed, retains recent archives and other sources, and updates FTS', () => {
         const result = runScenario('valid');
         expect(result.outcome).toBe('EPG_COMPLETE');

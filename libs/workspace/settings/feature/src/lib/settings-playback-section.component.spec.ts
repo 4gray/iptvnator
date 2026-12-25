@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -133,7 +134,7 @@ describe('SettingsPlaybackSectionComponent', () => {
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: {
-                getExternalPlayerAvailability: jest.fn(
+                getExternalPlayerAvailability: vi.fn(
                     () =>
                         new Promise((resolve) => {
                             resolveProbe = resolve;
@@ -211,11 +212,11 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     describe('availability checks', () => {
         let previous: PropertyDescriptor | undefined;
-        let probe: jest.Mock;
+        let probe: Mock;
 
         beforeEach(() => {
             previous = Object.getOwnPropertyDescriptor(window, 'electron');
-            probe = jest.fn().mockResolvedValue({ mpv: true, vlc: null });
+            probe = vi.fn().mockResolvedValue({ mpv: true, vlc: null });
             Object.defineProperty(window, 'electron', {
                 configurable: true,
                 value: { getExternalPlayerAvailability: probe },
@@ -462,13 +463,19 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     it.each<[string, boolean, boolean, boolean, boolean]>([
         ['shows the available desktop engine', true, true, false, true],
-        ['keeps a stale desktop opt-in clearable', true, false, true, true],
-        ['hides a stale opt-in in the PWA', false, false, true, false],
+        ['keeps a saved compatibility mode clearable', true, false, true, true],
+        [
+            'hides a saved compatibility mode in the PWA',
+            false,
+            false,
+            true,
+            false,
+        ],
     ])(
         '%s',
         (_description, isDesktop, frameCopyAvailable, stored, expected) => {
             const form = createForm();
-            form.controls['embeddedMpvFrameCopy'].setValue(stored);
+            form.controls['embeddedMpvNativeView'].setValue(stored);
             fixture.componentRef.setInput('form', form);
             fixture.componentRef.setInput('isDesktop', isDesktop);
             fixture.componentRef.setInput(
@@ -477,8 +484,83 @@ describe('SettingsPlaybackSectionComponent', () => {
             );
             fixture.detectChanges();
 
-            const setting = queryByTestId('embedded-mpv-frame-copy-setting');
+            const setting = queryByTestId('embedded-mpv-native-view-setting');
             expect(Boolean(setting)).toBe(expected);
+        }
+    );
+
+    it.each<[string, VideoPlayer, boolean, boolean, boolean, boolean]>([
+        [
+            'frame-copy runs and is wanted',
+            VideoPlayer.EmbeddedMpv,
+            true,
+            false,
+            true,
+            false,
+        ],
+        [
+            'compatibility mode is saved',
+            VideoPlayer.EmbeddedMpv,
+            true,
+            true,
+            true,
+            true,
+        ],
+        [
+            'native-view runs and is wanted',
+            VideoPlayer.EmbeddedMpv,
+            true,
+            true,
+            false,
+            false,
+        ],
+        [
+            'frame-copy is wanted',
+            VideoPlayer.EmbeddedMpv,
+            true,
+            false,
+            false,
+            true,
+        ],
+        [
+            'frame-copy is not available',
+            VideoPlayer.EmbeddedMpv,
+            false,
+            true,
+            false,
+            false,
+        ],
+        // The app starts with frame-copy only for Embedded MPV users.
+        [
+            'another player is selected',
+            VideoPlayer.VideoJs,
+            true,
+            false,
+            false,
+            false,
+        ],
+    ])(
+        'restart chip: %s',
+        (_description, player, available, nativeView, active, expected) => {
+            const form = createForm(player);
+            for (const control of [
+                'embeddedMpvExtraOptions',
+                'embeddedMpvScreenResolution',
+                'embeddedMpvAutoReconnect',
+            ]) {
+                form.addControl(control, new FormControl(''));
+            }
+            form.controls['embeddedMpvNativeView'].setValue(nativeView);
+            fixture.componentRef.setInput('form', form);
+            fixture.componentRef.setInput('isDesktop', true);
+            fixture.componentRef.setInput('frameCopyAvailable', available);
+            fixture.componentRef.setInput('frameCopyActive', active);
+            fixture.detectChanges();
+
+            const chip = queryByTestId(
+                'embedded-mpv-native-view-setting'
+            )?.querySelector('.settings-chip');
+            expect(Boolean(chip)).toBe(expected);
         }
     );
 
@@ -686,6 +768,22 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(queryByTestId('player-up-next-card-setting')).not.toBeNull();
     });
 
+    it('offers "Skip intro" only for Embedded MPV frame-copy, with auto-skip under it', () => {
+        const form = createForm(VideoPlayer.EmbeddedMpv);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        expect(queryByTestId('player-skip-intro-setting')).toBeNull();
+
+        fixture.componentRef.setInput('frameCopyActive', true);
+        fixture.detectChanges();
+        expect(queryByTestId('player-skip-intro-setting')).not.toBeNull();
+        expect(queryByTestId('player-auto-skip-intro-setting')).not.toBeNull();
+
+        form.get('playerSkipIntro')?.setValue(false);
+        fixture.detectChanges();
+        expect(queryByTestId('player-auto-skip-intro-setting')).toBeNull();
+    });
+
     it('offers the screen-resolution rendering toggle only under the frame-copy engine', () => {
         const form = createForm(VideoPlayer.EmbeddedMpv);
         form.addControl('embeddedMpvExtraOptions', new FormControl(''));
@@ -737,6 +835,11 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
         playerAmbientMode: new FormControl(false),
+        playerSkipIntro: new FormControl(true),
+        playerAutoSkipIntro: new FormControl(false),
+        playerAudioLanguage: new FormControl(''),
+        playerSubtitleLanguage: new FormControl(''),
+        playerRememberTrackLanguage: new FormControl(true),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),
@@ -746,7 +849,7 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
         openStreamOnDoubleClick: new FormControl(false),
         showExternalPlaybackBar: new FormControl(true),
-        embeddedMpvFrameCopy: new FormControl(false),
+        embeddedMpvNativeView: new FormControl(false),
         mpvPlayerPath: new FormControl(''),
         mpvPlayerArguments: new FormControl(''),
         mpvReuseInstance: new FormControl(false),

@@ -112,7 +112,7 @@ test('home features the title in focus, with remote focus, details and resume', 
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="hero-resume"]')).toBeFocused();
     await expect(heading).toHaveText(titles[1]);
     await page.reload();
@@ -363,22 +363,37 @@ for (const action of ['exit', 'play'] as const) {
             await expect.poll(() => held).toBe(1);
             if (action === 'exit') {
                 await page.locator('[data-focus="hero-resume"]').click();
-                await page
-                    .locator('[data-focus="player-series-details"]')
-                    .click();
+                await expect
+                    .poll(() =>
+                        page
+                            .locator('video')
+                            .evaluate((v: HTMLVideoElement) => v.currentTime)
+                    )
+                    .toBeGreaterThan(0.1);
+                const details = page.locator(
+                    '[data-focus="player-series-details"]'
+                );
+                await details.click();
+                await expect(details).toBeDisabled();
             } else await page.locator('[data-focus="hero"]').click();
-            await expect.poll(() => held).toBe(2);
+            await expect.poll(() => held).toBeGreaterThanOrEqual(2);
             if (action === 'exit') {
+                // One Back cancels the pending details and leaves playback.
                 await page.keyboard.press('Escape');
+                await expect(
+                    page.locator('.native-player.fullscreen')
+                ).toHaveCount(0);
                 await expect(page.locator('[data-focus="hero"]')).toBeEnabled();
             } else {
                 await page.locator('[data-focus="hero-resume"]').click();
                 await expect(page.locator('.player-controls')).toBeVisible();
             }
             release();
-            // Fullscreen also owns a canceled/restarted next-episode sequence lookup.
+            // The fullscreen sequence lookup may start before the exit Back. The
+            // initial Home lookup, explicit details, fullscreen sequence and
+            // returning Home sequence are the four eligible owners.
             await expect.poll(() => released).toBeGreaterThanOrEqual(2);
-            expect(held).toBeLessThanOrEqual(3);
+            expect(held).toBeLessThanOrEqual(action === 'exit' ? 4 : 3);
             await expect
                 .poll(() =>
                     page.evaluate(

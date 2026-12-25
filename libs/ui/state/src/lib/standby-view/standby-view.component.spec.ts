@@ -62,7 +62,7 @@ describe('StandbyViewComponent', () => {
         expect(image()?.getAttribute('src')).toBe(
             'assets/images/mascot/welcome.webp'
         );
-        expect(host.querySelectorAll('.standby__ring')).toHaveLength(7);
+        expect(host.querySelectorAll('.standby__ring')).toHaveLength(5);
         expect(
             host.querySelector('.standby__mascot')?.getAttribute('aria-hidden')
         ).toBe('true');
@@ -131,7 +131,7 @@ describe('StandbyViewComponent', () => {
                     return;
                 }
             } as unknown as typeof ResizeObserver;
-            jest.spyOn(
+            vi.spyOn(
                 HTMLElement.prototype,
                 'getBoundingClientRect'
             ).mockImplementation(function (this: HTMLElement) {
@@ -152,7 +152,7 @@ describe('StandbyViewComponent', () => {
 
         afterEach(() => {
             globalThis.ResizeObserver = original;
-            jest.restoreAllMocks();
+            vi.restoreAllMocks();
         });
 
         const wire = () =>

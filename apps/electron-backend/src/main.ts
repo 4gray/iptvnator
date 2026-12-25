@@ -17,6 +17,16 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import {
+    setManualProxyResolver,
+    setProxyModeProvider,
+} from './app/util/validated-proxy';
+import { readProxyMode, readResolvedProxy } from './app/services/proxy-config';
+import {
+    announceUnreadableProxy,
+    applyProxyToSession,
+    registerProxyLogin,
+} from './app/services/proxy-session.service';
 import { disableDnsHttpsUpgrade } from './app/util/dns-https-upgrade';
 import {
     handleDownloadArtworkProtocol,
@@ -36,7 +46,8 @@ import type {
 } from './app/startup/deferred-events';
 import {
     isFrameCopyRuntimeUsable,
-    shouldPromotePersistedFrameCopyOptIn,
+    isEmbeddedMpvSelectedAtLaunch,
+    shouldUseFrameCopyEngineByDefault,
 } from './app/services/embedded-mpv-frame-copy-platform.util';
 import { isEmbeddedMpvFeatureEnabled } from './app/services/embedded-mpv-runtime-policy.util';
 import { runEmbeddedMpvRuntimeDiagnosticOrContinue } from './app/services/embedded-mpv-runtime-diagnostic';
@@ -48,7 +59,9 @@ import {
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
 import {
-    EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_FRAME_COPY_LEGACY,
+    EMBEDDED_MPV_NATIVE_VIEW,
+    EMBEDDED_MPV_SELECTED,
     HOSTED_SERVER_ENABLED,
     store,
 } from './app/services/store.service';
@@ -79,6 +92,14 @@ applyElectronNetworkDefaults((line) => {
     }
 });
 
+// Route every main-process validated request through the manual proxy when one
+// is configured (issue #153). Worker threads cannot read the store, so they are
+// handed the resolved proxy through their workerData instead.
+setManualProxyResolver(() => readResolvedProxy());
+// And let the request layer tell `off` (ignore env proxies) from `system`
+// (follow env proxies) when no manual proxy applies (issue #153, point 6).
+setProxyModeProvider(() => readProxyMode());
+
 // Keep http:// streams on http:// even when the host publishes a DNS HTTPS
 // record (Cloudflare-fronted panels without HTTPS answer 521, #1959).
 disableDnsHttpsUpgrade(app.commandLine);
@@ -100,13 +121,29 @@ if (
 
 // The frame-copy embedded MPV engine must be decided before the main window
 // exists: it relaxes the window sandbox for the preload frame pump, and
-// webPreferences are fixed at window creation. The Settings toggle persists
-// to the main-process config store; an explicitly set env var (including
-// '0') always wins so dev/CI behavior stays scriptable.
+// webPreferences are fixed at window creation. Frame-copy is the default
+// engine wherever its runtime is usable, but only while Embedded MPV is the
+// saved player (mirrored into the main-process config store), so other users
+// keep the sandbox; the Settings "compatibility mode" toggle keeps
+// native-view. An explicitly set env var (including '0') always wins so
+// dev/CI behavior stays scriptable.
+const embeddedMpvSelected = isEmbeddedMpvSelectedAtLaunch(
+    store.get(EMBEDDED_MPV_SELECTED),
+    store.get(EMBEDDED_MPV_FRAME_COPY_LEGACY)
+);
+// Recorded so the preload argument and the renderer's report start from the
+// same answer; the renderer corrects it if another player is saved.
+if (embeddedMpvSelected && store.get(EMBEDDED_MPV_SELECTED) === undefined) {
+    store.set(EMBEDDED_MPV_SELECTED, true);
+}
 if (
     isEmbeddedMpvFeatureEnabled() &&
-    shouldPromotePersistedFrameCopyOptIn(
-        store.get(EMBEDDED_MPV_FRAME_COPY, false),
+    shouldUseFrameCopyEngineByDefault(
+        {
+            embeddedMpvSelected,
+            nativeViewRequested:
+                store.get(EMBEDDED_MPV_NATIVE_VIEW, false) === true,
+        },
         process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY,
         isFrameCopyRuntimeUsable
     )
@@ -153,6 +190,7 @@ export default class Main {
             App.onMainWindowCreated(listener)
         );
         App.onMainWindowCreated(installApplicationMenu);
+        App.onMainWindowCreated(announceUnreadableProxy);
         registerStaticHeaderShims();
         // Before the renderer loads, so cached artwork never races a 404.
         handleDownloadArtworkProtocol();
@@ -282,6 +320,13 @@ runEmbeddedMpvRuntimeDiagnosticOrContinue(process.argv, () => {
     // Bootstrap app events after Electron app is ready
     app.whenReady().then(async () => {
         traceStartupPhase('app.whenReady');
+        // Apply the saved proxy to the default session and answer its proxy
+        // authentication BEFORE the renderer loads or bootstrap issues its
+        // first request (issue #153): otherwise the first portal/playlist/EPG
+        // fetch and the renderer's own requests would bypass the configured
+        // proxy. Read once here; PROXY_SET re-applies on change.
+        registerProxyLogin(app);
+        await applyProxyToSession();
         await Main.bootstrapAppEvents();
     });
 

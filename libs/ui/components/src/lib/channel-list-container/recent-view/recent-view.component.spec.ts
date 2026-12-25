@@ -1,8 +1,10 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { RecentViewComponent, RecentViewItem } from './recent-view.component';
 
@@ -32,7 +34,7 @@ function createChannel(id: string, name: string, url: string): Channel {
 describe('RecentViewComponent', () => {
     let fixture: ComponentFixture<RecentViewComponent>;
     let component: RecentViewComponent;
-    let dialog: { open: jest.Mock };
+    let dialog: { open: Mock };
 
     const primaryChannel = createChannel(
         'channel-1',
@@ -48,7 +50,7 @@ describe('RecentViewComponent', () => {
 
     beforeEach(async () => {
         dialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         await TestBed.configureTestingModule({
@@ -80,9 +82,9 @@ describe('RecentViewComponent', () => {
     });
 
     it('stores context-menu coordinates and opens channel details for the selected recent channel', async () => {
-        const openMenuSpy = jest
+        const openMenuSpy = vi
             .spyOn(component.channelContextMenu(), 'open')
-            .mockImplementation();
+            .mockImplementation(() => undefined);
 
         component.onChannelContextMenu(primaryChannel, {
             clientX: 104,
@@ -95,6 +97,15 @@ describe('RecentViewComponent', () => {
             expect.objectContaining({ clientX: 104, clientY: 156 })
         );
 
+        const copyStreamUrl = vi
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        component.copyStreamUrl();
+        expect(component.contextMenuChannel()?.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(
+            component.contextMenuChannel()?.url
+        );
+
         component.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -102,15 +113,17 @@ describe('RecentViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });
 
     it('emits the selected channel URL when removing from the context menu', async () => {
-        const removed = jest.fn();
+        const removed = vi.fn();
         component.removeRecent.subscribe(removed);
-        jest.spyOn(component.channelContextMenu(), 'open').mockImplementation();
+        vi.spyOn(component.channelContextMenu(), 'open').mockImplementation(
+            () => undefined
+        );
 
         component.onChannelContextMenu(primaryChannel, {
             clientX: 104,
@@ -121,5 +134,22 @@ describe('RecentViewComponent', () => {
         component.removeContextMenuChannel();
 
         expect(removed).toHaveBeenCalledWith(primaryChannel.url);
+    });
+
+    it('marks hidden channels and offers to show them again', () => {
+        const toggle = vi.fn();
+        Object.assign(component.hiding, { isHidden: () => true, toggle });
+        fixture.componentRef.setInput('playlistId', 'source-1');
+        component.contextMenuChannel.set(primaryChannel);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-test-id="hidden-badge"]')
+        ).not.toBeNull();
+        const menu = component.channelContextMenu();
+        expect([menu.showHide(), menu.showUnhide()]).toEqual([false, true]);
+
+        menu.unhide.emit();
+        expect(toggle).toHaveBeenCalledWith('source-1', primaryChannel);
     });
 });

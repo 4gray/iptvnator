@@ -122,6 +122,15 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     let fixture: ComponentFixture<PlaybackDiagnosticPanelComponent>;
     let component: PlaybackDiagnosticPanelComponent;
 
+    const headline = (): string =>
+        (
+            fixture.nativeElement.querySelector(
+                '.web-player-diagnostic__headline span'
+            ) as HTMLElement
+        ).textContent?.trim() ?? '';
+    const retryButton = (): HTMLButtonElement | null =>
+        fixture.nativeElement.querySelector('[data-test-id="playback-retry"]');
+
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [
@@ -372,9 +381,25 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             '--app-status-danger': '#ff8d9b',
         };
 
+        // jsdom 31 substitutes var() in computed custom properties (as
+        // browsers do); older jsdom kept the reference. Compare resolved
+        // values and pin the references in the stylesheet below.
+        const resolved = (value: string): string =>
+            value.startsWith('var(') ? token(value.slice(4, -1)) : value;
+
         expect(alternatives.classList).toContain('dark-theme');
         for (const [name, value] of Object.entries(expectedTokens)) {
-            expect(token(name)).toBe(value);
+            expect(resolved(token(name))).toBe(resolved(value));
+        }
+        for (const status of ['ok', 'warn', 'bad'] as const) {
+            const hue = { ok: 'success', warn: 'warning', bad: 'danger' }[
+                status
+            ];
+            expect(PANEL_STYLE_SOURCE).toMatch(
+                new RegExp(
+                    `--playback-diagnostic-source-${status}-foreground:\\s*var\\(--app-status-${hue}\\)`
+                )
+            );
         }
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-on-surface:\s*var\(--playback-diagnostic-source-foreground\)/
@@ -600,9 +625,10 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('recommendations', []);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+        expect(headline()).toBe(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.TITLE'
         );
+        expect(retryButton()).not.toBeNull();
         expect(fixture.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
         );
@@ -622,15 +648,31 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('recommendations', []);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+        expect(headline()).toBe(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.TITLE'
         );
+        expect(retryButton()).not.toBeNull();
         expect(fixture.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION'
         );
     });
 
-    it('uses a native headline only when an external player is ranked', () => {
+    it('shows a ranked retry without a reason caption', () => {
+        fixture.componentRef.setInput('recommendations', [
+            recommendation('retry', { priority: 'primary' }),
+        ]);
+        fixture.detectChanges();
+
+        const retries = fixture.nativeElement.querySelectorAll(
+            '[data-test-id="playback-retry"]'
+        );
+        expect(retries).toHaveLength(1);
+        expect(
+            retries[0].querySelector('.web-player-diagnostic__player-hint')
+        ).toBeNull();
+    });
+
+    it('names the problem in the heading and adds no retry beside a ranked player', () => {
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.BrowserAccessError,
@@ -645,15 +687,16 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         ]);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
+        expect(headline()).toBe(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.TITLE'
         );
+        expect(retryButton()).toBeNull();
         expect(fixture.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
         );
     });
 
-    it('uses a neutral headline for untransferable DRM without a ranked external target', () => {
+    it('offers a secondary retry when only another source is ranked', () => {
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.DrmOrEncryption,
@@ -666,12 +709,18 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('alternativeSources', [source(1)]);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_FAILURE_TITLE'
-        );
-        expect(fixture.nativeElement.textContent).not.toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
+        expect(headline()).toBe('PLAYBACK_DIAGNOSTICS.DRM_OR_ENCRYPTION.TITLE');
+        const retry = retryButton();
+        expect(retry).not.toBeNull();
+        expect(
+            retry?.classList.contains(
+                'web-player-diagnostic__player-card--primary'
+            )
+        ).toBe(false);
+        let retried = 0;
+        component.retryRequested.subscribe(() => retried++);
+        retry?.click();
+        expect(retried).toBe(1);
     });
 
     it('shows the temporary hint only for built-in player targets', () => {

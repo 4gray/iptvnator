@@ -31,51 +31,32 @@
             (addClicked)="onAddPlaylist()"
         />
 
-        <ul
-            class="welcome__actions"
-            role="list"
-            [attr.aria-label]="'HOME.PLAYLISTS.PASTE_OR_TYPE' | translate"
-        >
-            @for (card of sourceCards; track card.type) {
-                <li>
-                    <button
-                        mat-flat-button
-                        type="button"
-                        class="welcome__link"
-                        (click)="onAddPlaylist(card.type)"
-                    >
-                        <mat-icon aria-hidden="true">{{ card.icon }}</mat-icon>
-                        {{ card.linkKey | translate }}
-                    </button>
-                </li>
-            }
-        </ul>
-
-        <ul
-            class="welcome__features"
-            role="list"
-            [attr.aria-label]="'HOME.PLAYLISTS.VALUE_PROPS_LABEL' | translate"
-        >
-            @for (card of featureCards; track card.titleKey) {
-                @if (isFeatureCardVisible(card)) {
-                    <li class="welcome__feature feature-card">
-                        <mat-icon
-                            class="welcome__feature-icon"
-                            aria-hidden="true"
-                            >{{ card.icon }}</mat-icon
+        <div class="welcome__types">
+            <span class="welcome__types-label" [id]="typesLabelId">
+                {{ 'HOME.PLAYLISTS.PASTE_OR_TYPE' | translate }}
+            </span>
+            <ul
+                class="welcome__actions"
+                role="list"
+                [attr.aria-labelledby]="typesLabelId"
+            >
+                @for (card of sourceCards; track card.type) {
+                    <li>
+                        <button
+                            mat-flat-button
+                            type="button"
+                            class="welcome__link"
+                            (click)="onAddPlaylist(card.type)"
                         >
-                        <span
-                            class="welcome__feature-title feature-card__title"
-                            >{{ card.titleKey | translate }}</span
-                        >
-                        <span
-                            class="welcome__feature-desc feature-card__desc"
-                            >{{ card.descKey | translate }}</span
-                        >
+                            <mat-icon aria-hidden="true">{{
+                                card.icon
+                            }}</mat-icon>
+                            {{ card.linkKey | translate }}
+                        </button>
                     </li>
                 }
-            }
-        </ul>
+            </ul>
+        </div>
     } @else {
         <app-welcome-paste
             (pasteSubmitted)="onPaste($event)"

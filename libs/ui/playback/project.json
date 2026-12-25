@@ -9,29 +9,7 @@
     "targets": {
         "test": {
             "executor": "nx:run-commands",
-            "cache": true,
-            "metadata": { "technologies": ["vitest"] },
-            "inputs": [
-                "default",
-                "^production",
-                "{workspaceRoot}/tsconfig.base.json",
-                "{workspaceRoot}/libs/shared/testing/vitest.config.mts",
-                "{workspaceRoot}/libs/shared/testing/angular-test-setup.ts",
-                {
-                    "externalDependencies": [
-                        "vitest",
-                        "@vitest/coverage-istanbul",
-                        "@analogjs/vite-plugin-angular",
-                        "vite",
-                        "jsdom"
-                    ]
-                }
-            ],
-            "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-            "options": {
-                "command": "vitest run --config libs/shared/testing/vitest.config.mts",
-                "env": { "IPTVNATOR_TEST_ROOT": "{projectRoot}" }
-            }
+            "metadata": { "technologies": ["vitest"] }
         },
         "lint": {
             "inputs": [

@@ -5,6 +5,7 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { Worker } from 'worker_threads';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
+import { readProxyMode, readResolvedProxy } from '../services/proxy-config';
 
 interface ClearWorkerMessage {
     type: 'CLEAR_EPG' | 'CLEAR_EPG_SOURCE';
@@ -56,6 +57,19 @@ export class EpgWorkerRuntime {
         private readonly fetchTimeoutMs: number
     ) {}
 
+    // A prepared import has already opened its database. Rejoin the same
+    // admission queue before granting it the writer, behind any active clear.
+    withDatabaseAccess(operation: () => void | Promise<void>): Promise<void> {
+        return this.databaseOpen.run(async () => {
+            let shutdown = this.drainTerminations();
+            while (shutdown) {
+                await shutdown;
+                shutdown = this.drainTerminations();
+            }
+            return operation();
+        });
+    }
+
     // A source clear can discard a pending copy. Serialize only the handoff
     // with clears, releasing the slot before network and parsing work starts.
     postDatabaseCommand(
@@ -63,12 +77,7 @@ export class EpgWorkerRuntime {
         message: object,
         armTimeout: () => void
     ): Promise<void> {
-        return this.databaseOpen.run(async () => {
-            let shutdown = this.drainTerminations();
-            while (shutdown) {
-                await shutdown;
-                shutdown = this.drainTerminations();
-            }
+        return this.withDatabaseAccess(() => {
             return new Promise<void>((resolve, reject) => {
                 if (worker.threadId === -1) return resolve();
                 const release = () => {
@@ -252,6 +261,12 @@ export class EpgWorkerRuntime {
             workerData: {
                 nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,
                 ...(cancelSignal ? { cancelSignal } : {}),
+                // The worker cannot reach the proxy store, so hand it the
+                // resolved proxy and the mode at spawn (issue #153). The mode
+                // lets `off` force direct instead of falling through to the
+                // environment proxy, matching the playlist worker (point 6).
+                manualProxy: readResolvedProxy() ?? undefined,
+                proxyMode: readProxyMode(),
             },
         });
     }

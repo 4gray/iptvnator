@@ -9,6 +9,7 @@ import {
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import type { SQL } from 'drizzle-orm';
 import { setParentalLockActive } from '../parental-lock-state';
+import * as categoryMerge from './xtream-category-merge';
 
 function renderSql(query: SQL): string {
     return new SQLiteSyncDialect().sqlToQuery(query).sql;
@@ -180,6 +181,81 @@ describe('category.operations parental lock', () => {
         const select = jest.fn().mockReturnValue({ from });
         return { db: { select } as unknown as AppDatabase, where };
     }
+
+    it('leaves saved categories alone when no refresh kept the rows to merge', async () => {
+        const { db, insert } = createDbMock(2);
+        const merge = jest.spyOn(categoryMerge, 'mergeXtreamCategories');
+
+        await expect(
+            saveCategories(
+                db,
+                'playlist-1',
+                [{ category_name: 'News', category_id: '101' }],
+                'movies'
+            )
+        ).resolves.toEqual({ success: true });
+
+        expect(merge).not.toHaveBeenCalled();
+        expect(insert).not.toHaveBeenCalled();
+        merge.mockRestore();
+    });
+
+    it('merges the answer into saved categories when a refresh kept the rows', async () => {
+        const { db, insert, where } = createDbMock(2);
+        const marker = jest.fn().mockReturnValue({ value: 'armed' });
+        where.mockImplementation(() =>
+            Object.assign(Promise.resolve([{ count: 2 }]), { get: marker })
+        );
+        const merge = jest
+            .spyOn(categoryMerge, 'mergeXtreamCategories')
+            .mockResolvedValue(undefined);
+
+        await expect(
+            saveCategories(
+                db,
+                'playlist-1',
+                [
+                    { category_name: 'News', category_id: '101' },
+                    { category_name: 'Sports', category_id: '102' },
+                ],
+                'movies',
+                [102]
+            )
+        ).resolves.toEqual({ success: true });
+
+        // The marker is read for the content type the section is saved as.
+        expect(marker).toHaveBeenCalledTimes(1);
+        expect(
+            new SQLiteSyncDialect().sqlToQuery(where.mock.calls[1][0] as SQL)
+                .params
+        ).toEqual(['xtream-catalog-merge:playlist-1:movie']);
+        // The provider's order is recorded and no row ID is named: the merge
+        // finds each kept category by its provider ID.
+        expect(merge).toHaveBeenCalledWith(db, 'playlist-1', 'movies', [
+            {
+                id: undefined,
+                providerOrder: 0,
+                playlistId: 'playlist-1',
+                name: 'News',
+                type: 'movies',
+                xtreamId: 101,
+                hidden: false,
+                locked: false,
+            },
+            {
+                id: undefined,
+                providerOrder: 1,
+                playlistId: 'playlist-1',
+                name: 'Sports',
+                type: 'movies',
+                xtreamId: 102,
+                hidden: true,
+                locked: false,
+            },
+        ]);
+        expect(insert).not.toHaveBeenCalled();
+        merge.mockRestore();
+    });
 
     it('adds the locked filter to visible-category reads only while active', async () => {
         const unlocked = createReadDb();

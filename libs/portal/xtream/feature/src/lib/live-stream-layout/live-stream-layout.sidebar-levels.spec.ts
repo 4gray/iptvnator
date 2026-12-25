@@ -1,3 +1,4 @@
+import { LIVE_ROOT_EPG_STUB } from './live-stream-layout-stubs.spec-data';
 import {
     EpgArchiveDownloadService,
     LiveEpgPanelComponent,
@@ -82,6 +83,7 @@ class StubChannelListHiddenStateComponent {
 })
 class StubGridListComponent {
     readonly items = input<unknown[]>([]);
+    readonly showEpg = input(false);
     readonly isLoading = input(false);
     readonly searchTerm = input('');
     readonly variant = input('poster');
@@ -107,12 +109,14 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
     };
     const selectedCategoryId = signal<number | null>(1);
     const emptyList = signal<unknown[]>([]);
+    const rootChannels = signal<unknown[]>([]);
+    const openOnDoubleClick = signal(false);
     const xtreamStore = {
         getCategoriesBySelectedType: signal([
             { category_id: 1, category_name: 'News' },
         ]),
         getCategoryItemCounts: signal(new Map<number, number>([[1, 7]])),
-        getPaginatedContent: emptyList,
+        getPaginatedContent: rootChannels,
         hasMoreContent: signal(false),
         epgItems: emptyList,
         currentEpgItem: signal(null),
@@ -201,7 +205,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        openStreamOnDoubleClick: signal(false),
+                        openStreamOnDoubleClick: openOnDoubleClick,
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
@@ -240,6 +244,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     ],
                 },
             })
+            .overrideProvider(...LIVE_ROOT_EPG_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
@@ -299,6 +304,58 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(
             query('.category-content-header--panels-collapsed')
         ).not.toBeNull();
+    });
+
+    it('switches the "All channels" overview between the grid and the list', () => {
+        localStorage.removeItem('xtream-live-overview-view-mode');
+        selectedCategoryId.set(null);
+        fixture.detectChanges();
+        expect(query('app-grid-list.live-all-items-grid')).not.toBeNull();
+        expect(query('.live-all-items-list')).toBeNull();
+
+        query<HTMLButtonElement>('[data-view-mode="list"] button')?.click();
+        fixture.detectChanges();
+
+        // Nothing to list: the grid keeps the empty and loading states.
+        expect(query('.live-all-items-list')).toBeNull();
+        expect(localStorage.getItem('xtream-live-overview-view-mode')).toBe(
+            'list'
+        );
+
+        rootChannels.set([{ xtream_id: 7, title: 'Aurora News' }]);
+        fixture.detectChanges();
+
+        expect(query('app-grid-list.live-all-items-grid')).toBeNull();
+        expect(
+            query('.live-all-items-list app-channel-list-item')?.getAttribute(
+                'data-catalog-focus-key'
+            )
+        ).toBe('7');
+        rootChannels.set([]);
+        localStorage.removeItem('xtream-live-overview-view-mode');
+    });
+
+    it('waits for the second click on an overview row when streams open on double click', () => {
+        const component = fixture.componentInstance;
+        const playLive = jest
+            .spyOn(component, 'playLive')
+            .mockImplementation(() => undefined);
+        const channel = { xtream_id: 7, title: 'Aurora News' };
+        openOnDoubleClick.set(true);
+
+        component.onLiveRootRowClick(channel);
+        expect(playLive).not.toHaveBeenCalled();
+
+        component.onLiveRootItemClick(channel, true);
+        expect(playLive).toHaveBeenCalledWith(channel, true, expect.any(Array));
+
+        openOnDoubleClick.set(false);
+        component.onLiveRootRowClick(channel);
+        expect(playLive).toHaveBeenLastCalledWith(
+            channel,
+            undefined,
+            expect.any(Array)
+        );
     });
 
     it('keeps the same show-categories button, and its focus, across the loading to ready swap', async () => {

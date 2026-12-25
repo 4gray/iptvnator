@@ -218,6 +218,7 @@ const CREATE_TABLE_STATEMENTS = [
       tv_archive INTEGER,
       tv_archive_duration INTEGER,
       direct_source TEXT,
+      provider_order INTEGER,
       xtream_id INTEGER NOT NULL,
       type TEXT NOT NULL CHECK (type IN ('live', 'movie', 'series')),
       UNIQUE(category_id, type, xtream_id),
@@ -355,6 +356,8 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE content ADD COLUMN catalog_added INTEGER`,
     // Catalog genre bar (#2560): filled by the next catalog import
     `ALTER TABLE content ADD COLUMN genre TEXT`,
+    // Position in the provider's list once a refresh merged into kept rows.
+    `ALTER TABLE content ADD COLUMN provider_order INTEGER`,
     // v1.7.1: Scope XMLTV programs to their source URL for playlist-local EPG lookup
     `ALTER TABLE epg_programs ADD COLUMN source_url TEXT`,
     // Preserve writer order independently of wall-clock precision or changes.

@@ -5,7 +5,7 @@ import { TmdbMetadataClient } from './tmdb-metadata-client';
 
 function fixture() {
     const runtime = {
-        isEnabled: jest.fn(() => true),
+        isEnabled: vi.fn(() => true),
         apiKey: () => 'fixture-key',
         language: () => 'en-US',
         appLanguage: () => 'en',
@@ -13,8 +13,8 @@ function fixture() {
     const api = new TmdbApiClient();
     const cache = new TmdbMemoryCache();
     const resolver = new TmdbIdResolver(runtime, api, cache);
-    const search = jest.spyOn(resolver, 'resolveBySearch');
-    const report = jest.fn();
+    const search = vi.spyOn(resolver, 'resolveBySearch');
+    const report = vi.fn();
     const client = new TmdbMetadataClient(
         runtime,
         api,
@@ -25,7 +25,7 @@ function fixture() {
     return { runtime, client, search, report };
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe.each(['movie', 'tv'] as const)(
     'explicit %s metadata lookup',
@@ -41,7 +41,7 @@ describe.each(['movie', 'tv'] as const)(
                 release_dates: { results: [] },
                 content_ratings: { results: [] },
             };
-            const fetch = jest
+            const fetch = vi
                 .spyOn(globalThis, 'fetch')
                 .mockResolvedValue(Response.json(payload));
             expect(
@@ -66,7 +66,7 @@ describe.each(['movie', 'tv'] as const)(
             'rejects invalid ID %s without a network request',
             async (id) => {
                 const { client, search } = fixture();
-                const fetch = jest.spyOn(globalThis, 'fetch');
+                const fetch = vi.spyOn(globalThis, 'fetch');
                 expect(
                     await client.getDetailsForMatch(mediaType, id)
                 ).toBeNull();
@@ -77,7 +77,7 @@ describe.each(['movie', 'tv'] as const)(
 
         it('reports an unavailable selection without exposing the underlying error or guessing another match', async () => {
             const { client, search, report } = fixture();
-            jest.spyOn(globalThis, 'fetch').mockRejectedValue(
+            vi.spyOn(globalThis, 'fetch').mockRejectedValue(
                 new Error('synthetic private failure detail')
             );
             expect(
@@ -91,7 +91,7 @@ describe.each(['movie', 'tv'] as const)(
 
         it('rethrow passes a failed request on but keeps a 404 as null', async () => {
             const { client } = fixture();
-            jest.spyOn(globalThis, 'fetch')
+            vi.spyOn(globalThis, 'fetch')
                 .mockResolvedValueOnce(new Response('', { status: 503 }))
                 .mockResolvedValueOnce(new Response('', { status: 404 }));
             await expect(

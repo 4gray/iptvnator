@@ -249,20 +249,21 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         expect(liveBadge).not.toBeNull();
         // Named on an element with a role, so the name is announced.
         expect(liveBadge.attributes['role']).toBe('img');
+        // Live has nothing to seek: no ±10 buttons and no seek bar.
         expect(
             fixture.debugElement.query(
                 By.css(
                     'button[aria-label="EMBEDDED_MPV.PLAYER.BACK_10_SECONDS"]'
                 )
-            ).nativeElement.disabled
-        ).toBe(true);
+            )
+        ).toBeNull();
         expect(
             fixture.debugElement.query(
                 By.css(
                     'button[aria-label="EMBEDDED_MPV.PLAYER.FORWARD_10_SECONDS"]'
                 )
-            ).nativeElement.disabled
-        ).toBe(true);
+            )
+        ).toBeNull();
         expect(
             fixture.debugElement.query(By.css('.embedded-mpv-player__slider'))
         ).toBeNull();
@@ -406,6 +407,64 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
             // Back to the session-reported position once the scrub ends.
             expect(player.timelineValue()).toBe(30);
         });
+
+        it.each(['playing', 'paused'] as const)(
+            'starts over with a seek while %s',
+            (status) => {
+                const seekTo = vi
+                    .spyOn(controller, 'seekTo')
+                    .mockResolvedValue(undefined);
+                const retry = vi.spyOn(controller, 'retry');
+                configureReadyController({ status });
+
+                player.startOver();
+
+                expect(seekTo).toHaveBeenCalledWith(0);
+                expect(retry).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each(['error', 'loading', 'ended', 'idle'] as const)(
+            'starts over with a reload from zero after %s, also on later retries',
+            (status) => {
+                const originalElectron = window.electron;
+                window.electron = {} as typeof window.electron;
+                const seekTo = vi.spyOn(controller, 'seekTo');
+                const startSession = vi
+                    .spyOn(controller, 'startSession')
+                    .mockReturnValue(() => undefined);
+                try {
+                    fixture.componentInstance.playback.startTime = 60;
+                    configureReadyController({ status });
+
+                    player.startOver();
+                    fixture.detectChanges();
+                    expect(startSession.mock.lastCall?.[1]).toMatchObject({
+                        startTime: 0,
+                    });
+
+                    player.retry();
+                    fixture.detectChanges();
+                    expect(startSession.mock.lastCall?.[1]).toMatchObject({
+                        startTime: 0,
+                    });
+                    expect(seekTo).not.toHaveBeenCalled();
+
+                    // The next video keeps its own resume point.
+                    fixture.componentInstance.playback = {
+                        ...fixture.componentInstance.playback,
+                        startTime: 30,
+                    };
+                    fixture.changeDetectorRef.markForCheck();
+                    fixture.detectChanges();
+                    expect(startSession.mock.lastCall?.[1]).toMatchObject({
+                        startTime: 30,
+                    });
+                } finally {
+                    window.electron = originalElectron;
+                }
+            }
+        );
     });
 
     describe('viewport click-to-pause', () => {

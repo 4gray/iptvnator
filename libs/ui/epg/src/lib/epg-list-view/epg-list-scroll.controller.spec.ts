@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { EpgListScrollController } from './epg-list-scroll.controller';
 
@@ -20,20 +21,20 @@ function programAt(
 
 describe('EpgListScrollController (channel-select auto-scroll)', () => {
     let controller: EpgListScrollController;
-    let scrollSpy: jest.SpyInstance;
-    let rafSpy: jest.SpyInstance;
-    let hasProgramsToday: jest.Mock;
-    let commitToday: jest.Mock;
+    let scrollSpy: MockInstance;
+    let rafSpy: MockInstance;
+    let hasProgramsToday: Mock;
+    let commitToday: Mock;
 
     beforeEach(() => {
-        rafSpy = jest
+        rafSpy = vi
             .spyOn(window, 'requestAnimationFrame')
             .mockImplementation((cb: FrameRequestCallback) => {
                 cb(0);
                 return 1;
             });
-        hasProgramsToday = jest.fn(() => true);
-        commitToday = jest.fn();
+        hasProgramsToday = vi.fn(() => true);
+        commitToday = vi.fn();
         controller = new EpgListScrollController({
             list: () => undefined,
             isViewToday: () => true,
@@ -41,11 +42,11 @@ describe('EpgListScrollController (channel-select auto-scroll)', () => {
             hasProgramsToday,
             commitToday,
         });
-        scrollSpy = jest
+        scrollSpy = vi
             .spyOn(controller, 'scrollNowIntoView')
             .mockImplementation(() => undefined);
-        jest.spyOn(controller, 'focusNowAfterRender');
-        jest.spyOn(controller, 'updateNowStrip').mockImplementation(
+        vi.spyOn(controller, 'focusNowAfterRender');
+        vi.spyOn(controller, 'updateNowStrip').mockImplementation(
             () => undefined
         );
     });
@@ -193,7 +194,7 @@ describe('EpgListScrollController (scroll target maths)', () => {
         // Regression: the rows have no positioned ancestor inside the list, so
         // offsetTop-based maths measured against a far ancestor (including the
         // player above) and scrolled to a wildly wrong position.
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         const list = {
             scrollTop: 100,
             scrollTo,
@@ -217,7 +218,7 @@ describe('EpgListScrollController (scroll target maths)', () => {
     });
 
     it('glides to now, or jumps when the system asks for less motion', () => {
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         const list = {
             scrollTop: 0,
             scrollTo,
@@ -235,7 +236,7 @@ describe('EpgListScrollController (scroll target maths)', () => {
         });
         const original = window.matchMedia;
         let reduced = false;
-        window.matchMedia = jest.fn(() => ({
+        window.matchMedia = vi.fn(() => ({
             matches: reduced,
         })) as unknown as typeof window.matchMedia;
         try {

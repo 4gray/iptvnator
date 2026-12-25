@@ -29,11 +29,15 @@ describe('WorkspaceShellHeaderService category column', () => {
         isSourceSignalBlocked,
     };
     const xtreamStore = signal<typeof loadedStore | null>(loadedStore);
+    const activePlaylist = signal<{ _id: string } | null>(null);
+    const navigate = jest.fn();
     let service: WorkspaceShellHeaderService;
 
     beforeEach(() => {
         context.set({ provider: 'xtreams', playlistId: 'portal-1' });
         contextPanel.set('category');
+        activePlaylist.set(null);
+        navigate.mockClear();
         refreshPreparation.set(null);
         storePlaylistId.set('portal-1');
         isAwaitingRestoreImport.set(false);
@@ -43,7 +47,7 @@ describe('WorkspaceShellHeaderService category column', () => {
             imports: [TranslateModule.forRoot()],
             providers: [
                 WorkspaceShellHeaderService,
-                { provide: Router, useValue: {} },
+                { provide: Router, useValue: { navigate } },
                 { provide: MatDialog, useValue: {} },
                 { provide: WORKSPACE_SHELL_ACTIONS, useValue: {} },
                 { provide: LiveLayoutSidebarStateService, useValue: {} },
@@ -67,7 +71,7 @@ describe('WorkspaceShellHeaderService category column', () => {
                         currentContext: context,
                         contextPanel,
                         currentSection: signal('vod'),
-                        activePlaylist: signal(null),
+                        activePlaylist,
                     },
                 },
             ],
@@ -121,5 +125,19 @@ describe('WorkspaceShellHeaderService category column', () => {
     it('still hides the column for a source that cannot be reached', () => {
         isSourceSignalBlocked.set(true);
         expect(service.isCategoryColumnHidden()).toBe(true);
+    });
+
+    it('opens the channel editor of the source on screen', () => {
+        service.openChannelEditor();
+        expect(navigate).not.toHaveBeenCalled();
+
+        activePlaylist.set({ _id: 'portal-1' });
+        service.openChannelEditor();
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace',
+            'sources',
+            'portal-1',
+            'channels',
+        ]);
     });
 });

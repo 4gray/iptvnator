@@ -6,8 +6,8 @@ import { of } from 'rxjs';
 import { SettingsTmdbTransferStorage } from './settings-tmdb-transfer-storage';
 
 describe('TMDB key transfer storage', () => {
-    const storage = { backingEngine: 'indexedDB', get: jest.fn() };
-    const saveTransferredTmdbKey = jest.fn();
+    const storage = { backingEngine: 'indexedDB', get: vi.fn() };
+    const saveTransferredTmdbKey = vi.fn();
     let service: SettingsTmdbTransferStorage;
 
     beforeEach(() => {

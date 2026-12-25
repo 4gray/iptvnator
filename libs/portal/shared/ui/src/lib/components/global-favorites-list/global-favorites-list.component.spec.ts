@@ -10,6 +10,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     ChannelDetailsDialogComponent,
     ChannelListItemComponent,
+    ChannelStreamUrlCopier,
 } from '@iptvnator/ui/components';
 import { UnifiedFavoriteChannel } from '@iptvnator/portal/shared/util';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
@@ -601,6 +602,13 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({ clientX: 24, clientY: 32 })
         );
 
+        const copyStreamUrl = jest
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        fixture.componentInstance.copyStreamUrl();
+        expect(channel.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(channel.url);
+
         fixture.componentInstance.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -608,9 +616,31 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({
                 data: channel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
+    });
+
+    it('marks an M3U row its source hides and flips that from the menu', () => {
+        const channel = buildM3uChannel('m3u-hidden', 'Hidden One');
+        const row = buildChannel('m3u-hidden', 'Hidden One', {
+            m3uChannel: channel,
+        });
+        fixture.componentRef.setInput('channels', [row]);
+        const component = fixture.componentInstance;
+        const toggle = jest.fn();
+        Object.assign(component.hiding, { isHidden: () => true, toggle });
+        component.contextMenuChannel.set(component.enrichedChannels()[0]);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-test-id="hidden-badge"]')
+        ).not.toBeNull();
+        const menu = component.channelContextMenu();
+        expect([menu.showHide(), menu.showUnhide()]).toEqual([false, true]);
+
+        menu.unhide.emit();
+        expect(toggle).toHaveBeenCalledWith(row.playlistId, channel);
     });
 
     it('emits recent row removal from the context menu', async () => {

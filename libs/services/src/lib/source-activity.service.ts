@@ -39,6 +39,10 @@ export class SourceActivityService {
     isBusy(id: string, ownHolds = 0): boolean {
         return (this.counts().get(id) ?? 0) > ownHolds;
     }
+    /** How many holds a source has; a holder passes its own to `isBusy`. */
+    holds(id: string): number {
+        return this.counts().get(id) ?? 0;
+    }
     begin(ids: readonly string[]): () => void {
         const unique = [...new Set(ids)];
         this.adjust(unique, 1);

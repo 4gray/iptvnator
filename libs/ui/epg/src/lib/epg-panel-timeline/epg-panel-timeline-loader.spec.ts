@@ -20,17 +20,17 @@ function program(title: string): EpgProgram {
 const range = { fromMs: 0, toMs: 1 };
 
 describe('EpgPanelTimelineLoader', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     const flush = async () => {
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
         await Promise.resolve();
         await Promise.resolve();
     };
 
     it('asks only for the visible rows with an EPG key, once per window', async () => {
-        const load = jest.fn(async (window: EpgGuideWindow) => {
+        const load = vi.fn(async (window: EpgGuideWindow) => {
             return new Map(
                 window.channels.map((c) => [c.id, [program(`p-${c.id}`)]])
             );
@@ -64,7 +64,7 @@ describe('EpgPanelTimelineLoader', () => {
 
     it('asks again for rows the source could not answer yet', async () => {
         let answered = false;
-        const load = jest.fn(
+        const load = vi.fn(
             async (window: EpgGuideWindow) =>
                 new Map(
                     window.channels.map((c) => [
@@ -87,7 +87,7 @@ describe('EpgPanelTimelineLoader', () => {
     });
 
     it('drops a cached answer when its row id comes to name another channel', async () => {
-        const load = jest.fn(
+        const load = vi.fn(
             async (window: EpgGuideWindow) =>
                 new Map(
                     window.channels.map((c) => [
@@ -110,13 +110,12 @@ describe('EpgPanelTimelineLoader', () => {
     });
 
     it('waits for the scroll to settle before asking', async () => {
-        const load = jest.fn<
-            Promise<Map<string, EpgProgram[]>>,
-            [EpgGuideWindow]
+        const load = vi.fn<
+            (range: EpgGuideWindow) => Promise<Map<string, EpgProgram[]>>
         >(async () => new Map());
         const loader = new EpgPanelTimelineLoader();
         loader.ensure([row('a')], range, load, 'w1');
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         loader.ensure([row('b')], range, load, 'w1');
         await flush();
 
@@ -126,7 +125,7 @@ describe('EpgPanelTimelineLoader', () => {
 
     it('starts over for a new window and aborts the old request', async () => {
         let signal: AbortSignal | undefined;
-        const load = jest.fn((window: EpgGuideWindow) => {
+        const load = vi.fn((window: EpgGuideWindow) => {
             signal = window.signal;
             return new Promise<Map<string, EpgProgram[]>>(() => undefined);
         });

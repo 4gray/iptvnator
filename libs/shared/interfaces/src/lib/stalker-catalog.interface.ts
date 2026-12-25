@@ -34,6 +34,13 @@ export interface StalkerCatalogTypeState {
     stored: number;
     /** ISO time the last full pass ended. */
     completedAt: string | null;
+    /** ISO time of the last state change: for `complete`, the last refresh. */
+    checkedAt?: string | null;
+    /**
+     * Stored titles per portal category id, once a full pass has ended;
+     * titles without a category count under `''`.
+     */
+    categoryCounts?: Record<string, number>;
 }
 
 export interface StalkerCatalogItemWrite {
@@ -53,6 +60,32 @@ export interface StalkerCatalogPageWrite {
     nextPage: number;
     total: number | null;
     items: StalkerCatalogItemWrite[];
+    /**
+     * With status `complete`: the pass ended early because it reached titles
+     * the copy already holds, so the titles it did not meet are kept (and
+     * count as met) instead of being removed, and the time of the last full
+     * pass stays.
+     */
+    keepUnseen?: boolean;
+}
+
+export interface StalkerCatalogPageResult {
+    success: boolean;
+    /** How many of the page's titles an earlier pass had already stored. */
+    known?: number;
+}
+
+/** How a listing of the local copy is ordered. */
+type StalkerCatalogListingSort = 'added' | 'name';
+
+/**
+ * A category page read from the local copy instead of a title search: a
+ * blank `term` then lists everything in the category.
+ */
+export interface StalkerCatalogListing {
+    /** `*` is every category. */
+    categoryId: string;
+    sortBy: StalkerCatalogListingSort;
 }
 
 /** A search over the local copy; pages are numbered from 1. */
@@ -61,9 +94,10 @@ export interface StalkerCatalogSearchQuery {
     term: string;
     page: number;
     pageSize?: number;
+    listing?: StalkerCatalogListing;
 }
 
-/** Matching titles as the portal's own rows, newest first. */
+/** Matching titles as the portal's own rows, newest first by default. */
 export interface StalkerCatalogSearchPage {
     items: unknown[];
     /** Every match, not only this page. */

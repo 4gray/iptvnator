@@ -1,3 +1,4 @@
+import { librarySummary, registerLibraryEvents } from './source-library.events';
 import { app, BrowserWindow, ipcMain, powerMonitor } from 'electron';
 import { Agent } from 'node:https';
 import { getCACertificates } from 'node:tls';
@@ -27,7 +28,6 @@ import {
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 import { SourceServerTransport } from './source-server-transport';
 import {
-    getHostedServerAccessCode,
     getHostedServerInstanceId,
     hostedWorkerRequest,
     HOSTED_SERVER_LOCAL_URL,
@@ -99,19 +99,17 @@ export async function sourceServerRequest(
         }
     }
     try {
+        const ca = [
+            ...getCACertificates('default'),
+            ...getCACertificates('system'),
+        ];
         const response = await requestWithValidatedRedirects(
             `${apiUrl}${target.path}`,
             {
                 method: target.method,
                 agentFactory: {
-                    createHttpsAgent: (lookup) =>
-                        new Agent({
-                            lookup,
-                            ca: [
-                                ...getCACertificates('default'),
-                                ...getCACertificates('system'),
-                            ],
-                        }),
+                    targetCa: ca,
+                    createHttpsAgent: (lookup) => new Agent({ lookup, ca }),
                 },
                 timeout: ['get', 'create', 'update'].includes(request.operation)
                     ? 120000
@@ -158,6 +156,7 @@ export function registerSourceSyncEvents(
     prepareRestart: () => void | Promise<void>
 ): void {
     const transport = new SourceServerTransport(sourceServerRequest);
+    registerLibraryEvents(sourceServerRequest, prepareRestart, transport);
     powerMonitor.on('resume', () => {
         for (const window of BrowserWindow.getAllWindows())
             window.webContents.send(SOURCE_SYNC_RESUME);
@@ -174,15 +173,7 @@ export function registerSourceSyncEvents(
     });
     ipcMain.on(SOURCE_SYNC_SAVED_CONNECTION, (event) => {
         const saved = readSavedSourceServerConfig();
-        event.returnValue = saved
-            ? {
-                  apiUrl: saved.apiUrl,
-                  instanceId: saved.instanceId,
-                  hasToken: Boolean(
-                      saved.encryptedToken || getHostedServerAccessCode(saved)
-                  ),
-              }
-            : null;
+        event.returnValue = saved ? librarySummary(saved) : null;
     });
     handleBridgeInvoke(
         ipcMain,

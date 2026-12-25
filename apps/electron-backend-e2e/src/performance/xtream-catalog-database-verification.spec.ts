@@ -81,7 +81,9 @@ describe('Xtream catalog database verification', () => {
         );
         assert.doesNotThrow(() =>
             assertXtreamCatalogDatabaseSnapshot(
-                emptySnapshot(),
+                emptySnapshot({
+                    statuses: { live: null, movie: null, series: null },
+                }),
                 manifest(),
                 XTREAM_SCENARIO_ID.DELETE_LARGE
             )

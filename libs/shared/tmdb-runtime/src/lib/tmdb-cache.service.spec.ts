@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { TmdbCacheEntry } from '@iptvnator/shared/interfaces';
 import { TmdbCacheService } from './tmdb-cache.service';
 
@@ -98,10 +99,10 @@ describe('TmdbCacheService (Electron bridge)', () => {
     });
 
     interface ElectronStub {
-        dbGetTmdbMetadata: jest.Mock;
-        dbSetTmdbMetadata: jest.Mock;
-        dbGetTmdbCacheStats?: jest.Mock;
-        dbClearTmdbMetadata?: jest.Mock;
+        dbGetTmdbMetadata: Mock;
+        dbSetTmdbMetadata: Mock;
+        dbGetTmdbCacheStats?: Mock;
+        dbClearTmdbMetadata?: Mock;
     }
 
     let electron: ElectronStub;
@@ -112,17 +113,17 @@ describe('TmdbCacheService (Electron bridge)', () => {
     beforeEach(() => {
         releaseWrite = () => undefined;
         electron = {
-            dbGetTmdbMetadata: jest.fn().mockResolvedValue(null),
-            dbSetTmdbMetadata: jest.fn(
+            dbGetTmdbMetadata: vi.fn().mockResolvedValue(null),
+            dbSetTmdbMetadata: vi.fn(
                 () =>
                     new Promise<void>((resolve) => {
                         releaseWrite = resolve;
                     })
             ),
-            dbGetTmdbCacheStats: jest
+            dbGetTmdbCacheStats: vi
                 .fn()
                 .mockResolvedValue({ entries: 3, bytes: 90 }),
-            dbClearTmdbMetadata: jest.fn().mockResolvedValue({ deleted: 3 }),
+            dbClearTmdbMetadata: vi.fn().mockResolvedValue({ deleted: 3 }),
         };
         (window as unknown as { electron: unknown }).electron = electron;
     });
@@ -161,7 +162,7 @@ describe('TmdbCacheService (Electron bridge)', () => {
     it('lands a write that starts during the clear after the delete', async () => {
         const service = new TmdbCacheService();
         const order: string[] = [];
-        electron.dbClearTmdbMetadata = jest.fn(async () => {
+        electron.dbClearTmdbMetadata = vi.fn(async () => {
             order.push('clear');
             return { deleted: 3 };
         });
@@ -196,18 +197,18 @@ describe('TmdbCacheService (Electron bridge)', () => {
 describe('TmdbCacheService (Electron bridge failures)', () => {
     const testWindow = window as unknown as { electron?: unknown };
     const originalElectron = testWindow.electron;
-    let warn: jest.SpyInstance;
+    let warn: MockInstance;
 
     beforeEach(() => {
         const reject = () =>
-            jest.fn().mockRejectedValue(new Error('synthetic failure'));
+            vi.fn().mockRejectedValue(new Error('synthetic failure'));
         testWindow.electron = {
             dbGetTmdbMetadata: reject(),
             dbSetTmdbMetadata: reject(),
             dbGetTmdbCacheStats: reject(),
             dbClearTmdbMetadata: reject(),
         };
-        warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
     afterEach(() => {

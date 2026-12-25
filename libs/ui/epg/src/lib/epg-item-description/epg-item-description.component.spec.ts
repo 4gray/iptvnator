@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, signal } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
@@ -11,11 +11,11 @@ describe('EpgItemDescriptionComponent', () => {
     let component: EpgItemDescriptionComponent;
     let fixture: ComponentFixture<EpgItemDescriptionComponent>;
 
-    beforeEach(waitForAsync(() => {
-        TestBed.configureTestingModule({
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
             imports: [EpgItemDescriptionComponent, TranslateModule.forRoot()],
             providers: [
-                { provide: MatDialogRef, useValue: { close: jest.fn() } },
+                { provide: MatDialogRef, useValue: { close: vi.fn() } },
                 {
                     provide: MAT_DIALOG_DATA,
                     useValue: {
@@ -32,7 +32,7 @@ describe('EpgItemDescriptionComponent', () => {
                 },
             ],
         }).compileComponents();
-    }));
+    });
 
     beforeEach(() => {
         fixture = TestBed.createComponent(EpgItemDescriptionComponent);

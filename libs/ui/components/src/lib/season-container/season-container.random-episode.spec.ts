@@ -59,9 +59,9 @@ describe('SeasonContainerComponent random episode', () => {
                         downloads: signal([]),
                     },
                 },
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 SeasonDownloadCoordinator,
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
             ],
         }).compileComponents();
 
@@ -69,7 +69,7 @@ describe('SeasonContainerComponent random episode', () => {
         component = fixture.componentInstance;
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     it('shows shuffle for playable episodes that have no artwork or plot', () => {
         setInputs({ '1': [createEpisode(1), createEpisode(2)] });
@@ -108,7 +108,7 @@ describe('SeasonContainerComponent random episode', () => {
             requestedVersion = component.randomEpisode.requestVersion();
         });
         // Total weight 2 (1 loaded episode + season 2 at the loaded average).
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         shuffleButton()!.click();
         fixture.detectChanges();
 
@@ -129,7 +129,7 @@ describe('SeasonContainerComponent random episode', () => {
         setInputs({ '1': [createEpisode(1)], '2': [] }, ['2']);
         fixture.detectChanges();
 
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
         component.selectSeason('1');
@@ -147,7 +147,7 @@ describe('SeasonContainerComponent random episode', () => {
         setInputs({ '1': [createEpisode(1)], '2': [] }, ['2']);
         fixture.detectChanges();
 
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
         expect(component.selectedSeason()).toBe('2');
@@ -167,7 +167,7 @@ describe('SeasonContainerComponent random episode', () => {
         component.episodeClicked.subscribe((episode) => played.push(episode));
         setInputs({ '1': [createEpisode(1)], '2': [] }, ['2']);
         fixture.detectChanges();
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
 
@@ -185,7 +185,7 @@ describe('SeasonContainerComponent random episode', () => {
         setInputs({ '1': [first], '2': [] }, ['2']);
         fixture.detectChanges();
 
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
         component.selectEpisode(first);
@@ -203,7 +203,7 @@ describe('SeasonContainerComponent random episode', () => {
         setInputs({ '1': [first], '2': [] }, ['2']);
         fixture.detectChanges();
 
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
         // A lookup accepted before Shuffle completes while season 2 loads.
@@ -225,7 +225,7 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.componentRef.setInput('openingEpisodeId', 5);
         fixture.detectChanges();
 
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
         // An external launch completes: opening clears, active takes over.
@@ -247,7 +247,7 @@ describe('SeasonContainerComponent random episode', () => {
         setInputs({ '1': [first], '2': [] }, ['2']);
         fixture.detectChanges();
 
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
         setInputs({ '1': [first], '2': [] }, []);
@@ -265,7 +265,7 @@ describe('SeasonContainerComponent random episode', () => {
         fixture.detectChanges();
         const before = requested.length;
 
-        jest.spyOn(Math, 'random').mockReturnValue(0.9);
+        vi.spyOn(Math, 'random').mockReturnValue(0.9);
         component.randomEpisode.play();
         fixture.detectChanges();
 

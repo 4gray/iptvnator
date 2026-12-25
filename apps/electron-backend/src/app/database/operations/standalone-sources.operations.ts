@@ -10,14 +10,52 @@ import type { Playlist as PlaylistRow } from '@iptvnator/shared/database/schema'
  * Use the worker's resolved constructor: an eager native import here runs
  * before the packaged worker registers its app.asar.unpacked search paths.
  */
-export function readStandaloneSources(Database: typeof BetterSqlite3) {
+export function queryStandaloneSources(
+    Database: typeof BetterSqlite3,
+    payload: unknown
+) {
+    return (payload as { countOnly?: boolean })?.countOnly
+        ? countStandaloneSources(Database)
+        : readStandaloneSources(Database);
+}
+
+export function countStandaloneSources(Database: typeof BetterSqlite3): number {
+    return withStandaloneDatabase(Database, 0, (sqlite) => {
+        if (
+            !sqlite
+                .prepare(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='playlists'"
+                )
+                .get()
+        )
+            return 0;
+        return sqlite
+            .prepare('SELECT COUNT(*) FROM playlists')
+            .pluck()
+            .get() as number;
+    });
+}
+
+function withStandaloneDatabase<T>(
+    Database: typeof BetterSqlite3,
+    empty: T,
+    read: (db: BetterSqlite3.Database) => T
+): T {
     const filename = join(getIptvnatorDataRoot(), 'databases', 'iptvnator.db');
-    if (!existsSync(filename)) return [];
+    if (!existsSync(filename)) return empty;
     const sqlite = new Database(filename, {
         readonly: true,
         fileMustExist: true,
     });
     try {
+        return read(sqlite);
+    } finally {
+        sqlite.close();
+    }
+}
+
+export function readStandaloneSources(Database: typeof BetterSqlite3) {
+    return withStandaloneDatabase(Database, [], (sqlite) => {
         const tables = new Set(
             (
                 sqlite
@@ -65,7 +103,5 @@ export function readStandaloneSources(Database: typeof BetterSqlite3) {
                         : null
                 )
         );
-    } finally {
-        sqlite.close();
-    }
+    });
 }

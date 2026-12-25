@@ -169,6 +169,13 @@ export const routes: Routes = [
                     ),
             },
             {
+                path: 'sources/:sourceId/channels',
+                loadComponent: () =>
+                    import('@iptvnator/portal/channel-editor/feature').then(
+                        (c) => c.ChannelEditorPageComponent
+                    ),
+            },
+            {
                 path: 'playlists/:id',
                 loadChildren: () =>
                     import('@iptvnator/playlist/m3u/feature-player').then((m) =>

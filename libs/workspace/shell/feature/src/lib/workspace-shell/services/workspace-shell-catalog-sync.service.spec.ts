@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import type { CatalogSyncView } from '@iptvnator/ui/components';
+import type { CatalogSyncJob, CatalogSyncView } from '@iptvnator/ui/components';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
@@ -42,6 +42,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
     const activePlaylist = signal(defaultPlaylist);
     const runtime = { supportsXtreamSqliteDataSource: true };
     const stalkerView = signal<CatalogSyncView | null>(null);
+    const backgroundJobs = signal<readonly CatalogSyncJob[]>([]);
     const runStalkerAction = jest.fn();
     const cancelXtreamImport = jest.fn();
     const refreshCurrentPlaylist = jest.fn();
@@ -64,6 +65,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
         context.set({ provider: 'xtreams', playlistId: 'portal-1' });
         runtime.supportsXtreamSqliteDataSource = true;
         stalkerView.set(null);
+        backgroundJobs.set([]);
         runStalkerAction.mockClear();
         cancelXtreamImport.mockClear();
         refreshCurrentPlaylist.mockClear();
@@ -100,6 +102,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
                     provide: WorkspaceShellStalkerCatalogSyncService,
                     useValue: {
                         view: stalkerView,
+                        backgroundJobs,
                         runAction: runStalkerAction,
                     },
                 },
@@ -279,5 +282,59 @@ describe('WorkspaceShellCatalogSyncService', () => {
 
         expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
         expect(cancelXtreamImport).not.toHaveBeenCalled();
+    });
+
+    describe('with copies of other sources running', () => {
+        const job: CatalogSyncJob = {
+            id: 'portal-9',
+            title: 'Demo Stalker',
+            tag: 'Stalker',
+            state: 'running',
+            percent: 30,
+            detail: 'Movies · 30 of 100',
+            stopLabel: 'Stop sync: Demo Stalker',
+        };
+
+        it('adds them under the panel of the open source', () => {
+            backgroundJobs.set([job]);
+
+            expect(service.view()).toMatchObject({
+                state: 'idle',
+                title: 'Demo portal',
+                jobs: [job],
+                activity: { state: 'syncing', percent: 30, count: 1 },
+            });
+        });
+
+        it('keeps the button on pages that have no source', () => {
+            context.set({ provider: 'dashboard', playlistId: '' });
+            expect(service.view()).toBeNull();
+
+            backgroundJobs.set([job]);
+
+            expect(service.view()).toMatchObject({
+                state: 'syncing',
+                rows: [],
+                jobs: [job],
+            });
+        });
+
+        it('passes their actions on and stops the open import with the rest', () => {
+            service.runAction({ job: 'portal-9', do: 'stop' });
+            expect(runStalkerAction).toHaveBeenCalledWith({
+                job: 'portal-9',
+                do: 'stop',
+            });
+            expect(cancelXtreamImport).not.toHaveBeenCalled();
+            expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
+
+            service.runAction('stop-all');
+            expect(cancelXtreamImport).not.toHaveBeenCalled();
+
+            syncingView.set(SYNCING_VIEW);
+            service.runAction('stop-all');
+            expect(runStalkerAction).toHaveBeenLastCalledWith('stop-all');
+            expect(cancelXtreamImport).toHaveBeenCalledTimes(1);
+        });
     });
 });

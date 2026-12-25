@@ -22,6 +22,10 @@ const cacheDirectory = process.env.JEST_CACHE_DIRECTORY
 module.exports = {
     ...nxPreset,
     ...cacheDirectory,
+    // jsdom lacks structuredClone; see the file for why Node's is not reused.
+    setupFiles: [
+        `${__dirname}/libs/shared/testing/src/lib/structured-clone-polyfill.ts`,
+    ],
     coverageReporters,
     collectCoverageFrom,
 };

@@ -1,4 +1,4 @@
-import type { UserData } from '@iptvnator/tv/util';
+import type { Source, UserData } from '@iptvnator/tv/util';
 
 export function createSourceSwitcher(options: {
     stop: () => void;
@@ -32,6 +32,46 @@ export function createSourceSwitcher(options: {
                     'Retry source selection'
                 );
             return false;
+        }
+    };
+}
+
+export function createSourceSaver(options: {
+    owns: () => boolean;
+    backend: {
+        connect(address: string): Promise<boolean>;
+        forget(): Promise<boolean>;
+    };
+    update: (change: (d: UserData) => UserData) => Promise<void>;
+    finished: () => void;
+    setError: (message: string, retry?: () => void, label?: string) => void;
+}) {
+    return async function save(source: Source, address: string) {
+        if (!options.owns()) return;
+        try {
+            if (
+                !(await (address
+                    ? options.backend.connect(address)
+                    : options.backend.forget()))
+            )
+                return;
+            if (!options.owns()) return;
+            await options.update((d) => ({
+                ...d,
+                sources: [
+                    ...d.sources.filter((s) => s.id !== source.id),
+                    source,
+                ],
+                activeId: source.id,
+            }));
+            if (options.owns()) options.finished();
+        } catch {
+            if (options.owns())
+                options.setError(
+                    'Source was not saved. Free TV storage and retry.',
+                    () => void save(source, address),
+                    'Retry saving source'
+                );
         }
     };
 }

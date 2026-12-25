@@ -8,7 +8,7 @@
  *
  * Active in the TV shell only for now (its `tv.js` puts the `tv-shell` class
  * on `<html>` before the app boots), where every D-pad press measures every
- * rendered card. Kill switch: `localStorage['grid-list:windowing'] = 'off'`.
+ * rendered card.
  */
 
 /** Rows rendered beyond each edge of the viewport; the rest are spacers. */
@@ -17,7 +17,6 @@ export const GRID_WINDOW_OVERSCAN_ROWS = 3;
 export const GRID_WINDOW_INITIAL_ITEMS = 60;
 /** Class the TV shell sets on `<html>`; windowing is gated on it. */
 const GRID_WINDOW_SHELL_CLASS = 'tv-shell';
-export const GRID_WINDOW_KILL_SWITCH_KEY = 'grid-list:windowing';
 
 export interface GridGeometry {
     /** Cards per row. */
@@ -42,15 +41,10 @@ export interface GridWindow {
 }
 
 export function isGridWindowingEnabled(doc: Document | null): boolean {
-    if (!doc?.documentElement?.classList.contains(GRID_WINDOW_SHELL_CLASS)) {
-        return false;
-    }
-    try {
-        const storage = doc.defaultView?.localStorage;
-        return storage?.getItem(GRID_WINDOW_KILL_SWITCH_KEY) !== 'off';
-    } catch {
-        return true;
-    }
+    return (
+        doc?.documentElement?.classList.contains(GRID_WINDOW_SHELL_CLASS) ??
+        false
+    );
 }
 
 /**

@@ -1,3 +1,4 @@
+import './legacy-capabilities';
 import { render } from 'preact';
 import { startTvLog } from '@iptvnator/tv/data-access';
 import { TvApp } from '@iptvnator/tv/feature';
@@ -25,3 +26,6 @@ import './settings.css';
 import './dialog.css';
 import './about.css';
 import './focus.css';
+
+import './legacy-layout.css';
+import './profile-picker.css';

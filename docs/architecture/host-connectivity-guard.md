@@ -118,14 +118,14 @@ handled by monotonic admission ids (#1438).
 Being wrong here means refusing to talk to a portal that works, so every rule
 errs towards contacting the host:
 
-|             |                                                                        |
-| ----------- | ---------------------------------------------------------------------- |
-| Trip        | 2 consecutive host-level failures within an inclusive 120 s window     |
-| Open for    | 30 s (`OPEN_DURATION_MS`), matching the repo's other cooldowns         |
-| Half-open   | exactly ONE trial request; the rest keep fast-failing until it settles |
-| Reset       | any HTTP response — 200, 404, even 502; an accepted TCP connection clears the streak but not an open breaker |
-| Key         | `URL.origin` — scheme, host **and** port (see below)                   |
-| Kill switch | `IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (read per call)               |
+|            |                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| Trip       | 2 consecutive host-level failures within an inclusive 120 s window                                             |
+| Open for   | 30 s (`OPEN_DURATION_MS`), matching the repo's other cooldowns                                                 |
+| Half-open  | exactly ONE trial request; the rest keep fast-failing until it settles                                         |
+| Reset      | any HTTP response — 200, 404, even 502; an accepted TCP connection clears the streak but not an open breaker   |
+| Key        | `URL.origin` — scheme, host **and** port (see below)                                                           |
+| Off switch | `IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (read per call); the only one for the self-hosted server, so it stays |
 
 **Host-level failure** means an error with no HTTP response whose code is one of
 `ETIMEDOUT`, `ECONNABORTED`, `ENOTFOUND`, `EAI_AGAIN`, `ECONNREFUSED`,

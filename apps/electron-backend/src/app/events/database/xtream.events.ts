@@ -17,7 +17,8 @@ ipcMain.handle(
         playlistId: string,
         operationId?: string,
         contentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[],
-        startupCondition?: import('@iptvnator/shared/interfaces').XtreamStartupRefreshCondition
+        startupCondition?: import('@iptvnator/shared/interfaces').XtreamStartupRefreshCondition,
+        retainRows?: boolean
     ) => {
         try {
             // Recovery is parked in DOM storage before this destructive IPC.
@@ -33,6 +34,7 @@ ipcMain.handle(
                     ...(startupCondition === undefined
                         ? {}
                         : { startupCondition }),
+                    ...(retainRows === true ? { retainRows } : {}),
                 }
             );
         } catch (error) {

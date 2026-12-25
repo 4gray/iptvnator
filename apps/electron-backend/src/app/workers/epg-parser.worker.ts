@@ -1,9 +1,12 @@
 import { epgLogger } from '../util/epg-logger';
+import { setProxyModeProvider } from '../util/validated-proxy';
 import type BetterSqlite3 from 'better-sqlite3';
 import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
+    RequestProxyMode,
+    ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
 import type { Readable } from 'node:stream';
@@ -66,6 +69,7 @@ interface WorkerMessage {
     type: 'FETCH_EPG' | 'FORCE_FETCH' | 'CLEAR_EPG' | 'CLEAR_EPG_SOURCE';
     url?: string;
     sourceUrl?: string;
+    deferPublication?: boolean;
     options?: ElectronBridgeTrustOptions;
 }
 
@@ -83,6 +87,7 @@ interface WorkerResponse {
     errorCode?: ElectronBridgeSecurityErrorCode;
     errorHost?: string;
     url?: string;
+    canPrepareNext?: boolean;
     committedPrograms?: number;
     stats?: {
         totalChannels: number;
@@ -93,11 +98,49 @@ interface WorkerResponse {
 // Worker threads keep their own Node networking defaults; see the helper.
 applyElectronNetworkDefaults();
 
+// Like the playlist worker, the EPG worker cannot read the proxy store, so the
+// mode is handed over at spawn alongside the resolved proxy. Without it `off`
+// mode with no manual proxy would fall through to the environment proxy here
+// instead of being forced direct (issue #153, point 6).
+setProxyModeProvider(
+    () =>
+        (workerData as { proxyMode?: RequestProxyMode })?.proxyMode ?? 'system'
+);
+
 const loggerLabel = '[EPG Worker]';
 
 // Batch size for database inserts
 const CHANNEL_BATCH_SIZE = 100;
 const PROGRAM_BATCH_SIZE = 1000;
+
+function canPrepareNext(programmes: number): boolean {
+    return (
+        programmes >= 100_000 &&
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1'
+    );
+}
+
+// Both a conditional request and its unconditional retry use one permit.
+function writerPermission(): () => Promise<void> {
+    let permission: Promise<void> | undefined;
+    return () => {
+        if (!permission) {
+            permission = new Promise<void>((resolve, reject) => {
+                if (!parentPort) throw new Error('Missing EPG parent port');
+                parentPort.once(
+                    'message',
+                    (reply: { type?: string } | null) => {
+                        if (reply?.type === 'EPG_WRITER_READY') resolve();
+                        else
+                            reject(new Error('Expected EPG writer permission'));
+                    }
+                );
+                parentPort.postMessage({ type: 'EPG_WAIT_FOR_WRITER' });
+            });
+        }
+        return permission;
+    };
+}
 
 /**
  * Fetches and parses EPG data from URL using streaming
@@ -105,7 +148,8 @@ const PROGRAM_BATCH_SIZE = 1000;
  */
 async function fetchAndParseEpgStreaming(
     url: string,
-    options: ElectronBridgeTrustOptions = {}
+    options: ElectronBridgeTrustOptions = {},
+    deferPublication = false
 ): Promise<void> {
     epgLogger.log(loggerLabel, 'Fetching EPG source');
 
@@ -134,9 +178,16 @@ async function fetchAndParseEpgStreaming(
               ) === EPG_CANCEL_SIGNAL_STATES.Running
             : true;
 
+    const waitForWriter = deferPublication ? writerPermission() : undefined;
     const refresh = async () => {
         const validation = epgDb.revalidation(url);
-        decodedStream = await openEpgSourceStream(url, options, validation);
+        decodedStream = await openEpgSourceStream(
+            url,
+            options,
+            validation,
+            (workerData as { manualProxy?: ResolvedProxy })?.manualProxy,
+            waitForWriter
+        );
         if (!decodedStream) {
             if (!validation) throw new Error('Missing EPG response');
             if (isCancelRequested()) throw new EpgImportCancelledError();
@@ -193,6 +244,7 @@ async function fetchAndParseEpgStreaming(
                 'EPG parse produced 0 channels — feed may be unreachable or unsupported'
             );
         }
+        if (waitForWriter) await waitForWriter();
         if (isCancelRequested()) {
             throw new EpgImportCancelledError();
         }
@@ -209,6 +261,9 @@ async function fetchAndParseEpgStreaming(
             type: 'EPG_COMMIT_START',
             stats: savingStats,
         };
+        // Validation exists only for HTTP sources on the isolated guide.
+        if (validation && canPrepareNext(savingStats.totalPrograms))
+            commitStartResponse.canPrepareNext = true;
         parentPort?.postMessage(commitStartResponse);
         staged.commit(
             (committedPrograms) => {
@@ -353,7 +408,11 @@ if (parentPort) {
                 message.type === 'FETCH_EPG' ||
                 message.type === 'FORCE_FETCH'
             ) {
-                await fetchAndParseEpgStreaming(message.url!, message.options);
+                await fetchAndParseEpgStreaming(
+                    message.url!,
+                    message.options,
+                    message.deferPublication
+                );
             } else if (message.type === 'CLEAR_EPG') {
                 clearAllEpgData();
             } else if (message.type === 'CLEAR_EPG_SOURCE') {

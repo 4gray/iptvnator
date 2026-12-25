@@ -272,7 +272,7 @@ console.log('  after Enter on channel:', st.active);
 check(!!streamUrl, 'stream URL known for the external player: ' + streamUrl);
 
 console.log('5. Back / Menu');
-let handled = await page.evaluate(() => window.__tvShell.back());
+const handled = await page.evaluate(() => window.__tvShell.back());
 await page.waitForTimeout(800);
 console.log('  back →', handled, '| url:', page.url(), '| focused:', await focused());
 await snap('after-back');
@@ -281,7 +281,7 @@ await page.waitForTimeout(700);
 st = await state();
 console.log('  menu → scope:', st.scope, '| focused:', st.active);
 await snap('after-menu');
-handled = await page.evaluate(() => window.__tvShell.back());
+await page.evaluate(() => window.__tvShell.back());
 await page.waitForTimeout(500);
 st = await state();
 check(st.scope === 'document', 'Back closed the context menu (' + st.active + ')');
@@ -919,7 +919,7 @@ await page.evaluate(() => {
 await key('ArrowDown');
 check(await page.locator('#synthetic-card-link').evaluate((link) => document.activeElement === link),
     'a programmatic landing on a structural card enters its actionable child');
-console.log('15. player-loading rollback precedes the first Angular render');
+console.log('15. default startup renders before loading the web-player engines');
 const buildDir = join(dirname(fileURLToPath(import.meta.url)), '../../dist/apps/web');
 const selectors = ['app-art-player', 'app-vjs-player', 'app-html-video-player'];
 const engineChunks = readdirSync(buildDir).filter((name) => {
@@ -928,10 +928,9 @@ const engineChunks = readdirSync(buildDir).filter((name) => {
     return selectors.some((selector) => new RegExp('selectors:\\s*\\[\\[\\s*["\'`]' + selector + '["\'`]').test(code));
 });
 check(engineChunks.length > 0, 'the built PWA contains discoverable web-player engine chunks');
-for (const eager of [false, true]) {
+{
     const startupContext = await browser.newContext({ serviceWorkers: 'block' });
-    await startupContext.addInitScript((eager) => {
-        if (eager) localStorage.setItem('iptvnator.eagerPlayerLoading', '1');
+    await startupContext.addInitScript(() => {
         const observer = new MutationObserver(() => {
             if (document.querySelector('app-root')?.childElementCount) {
                 window.__syntheticFirstRender = performance.now();
@@ -939,15 +938,15 @@ for (const eager of [false, true]) {
             }
         });
         observer.observe(document, { childList: true, subtree: true });
-    }, eager);
+    });
     const startupPage = await startupContext.newPage();
     await startupPage.goto(URL_, { waitUntil: 'networkidle' });
     await startupPage.waitForFunction(() => window.__syntheticFirstRender > 0);
     const loaded = await startupPage.evaluate(() => performance.getEntriesByType('resource')
         .filter((entry) => entry.responseEnd > 0 && entry.responseEnd <= window.__syntheticFirstRender)
         .map((entry) => new URL(entry.name).pathname.split('/').pop()));
-    check(eager ? engineChunks.every((name) => loaded.includes(name)) : engineChunks.every((name) => !loaded.includes(name)),
-        eager ? 'rollback loads every engine before Angular renders' : 'default startup renders before loading the engines');
+    check(engineChunks.every((name) => !loaded.includes(name)),
+        'default startup renders before loading the engines');
     await startupContext.close();
 }
 console.log('16. backup export availability matches the runtime');

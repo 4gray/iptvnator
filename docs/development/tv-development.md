@@ -348,6 +348,15 @@ ship that directory alongside `main.cjs`. Nx serve/test targets also build the
 phone assets. Direct `node --import tsx` launches need the explicit build above.
 For a packaged TV, allow `file://com.iptvnator.tv.prototype-webos` (Stable)
 or `file://com.iptvnator.tv.nightly-webos` (Nightly) in `CLIENT_URL`.
+Desktop-hosted LAN/HTTPS listeners admit these exact webOS origins for API
+requests while retaining Host, network and API authentication checks.
+The packaged TV apps hide Library & sync > Pair with phone for now: a real webOS
+4.5 TV sends `Origin: null`, which these listeners refuse. In a browser, the
+button is available. Pairing uses a revocable device credential, not the
+shared token. If its approval address differs from the API origin, the TV
+checks the public server instance ID and asks the viewer to confirm the
+configured HTTPS origin before displaying a QR code; the ID itself is not
+authentication. Standalone/Docker device pairing is separate.
 
 During first setup (no backend and no sources), Sources automatically looks for
 a backend. Settings and Sources

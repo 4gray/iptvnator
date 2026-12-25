@@ -78,6 +78,7 @@ import {
 } from './settings-section-nav';
 import { SettingsParentalLockSectionComponent } from './settings-parental-section.component';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
+import { SettingsProxySectionComponent } from './settings-proxy-section.component';
 import { SettingsRemoteControlFacade } from './settings-remote-control.facade';
 import { SettingsRemoteControlSectionComponent } from './settings-remote-control-section.component';
 import { SettingsSearchFacade } from './settings-search.facade';
@@ -127,6 +128,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsAppearanceSectionComponent,
         SettingsParentalLockSectionComponent,
         SettingsPlaybackSectionComponent,
+        SettingsProxySectionComponent,
         SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsProfilesSectionComponent,
@@ -217,7 +219,7 @@ export class SettingsComponent
     /** Player options */
     readonly players = computed(() =>
         buildSettingsPlayerOptions({
-            supportsEmbeddedMpv: this.embeddedMpv.supported(),
+            supportsEmbeddedMpv: this.embeddedMpv.selectable(),
             supportsManagedExternalPlayers: this.supportsManagedExternalPlayers,
         })
     );
@@ -270,6 +272,7 @@ export class SettingsComponent
         supportsRemoteControl: this.supportsRemoteControl,
         supportsServerStorage: this.supportsServerStorage,
         supportsAndroidSettings: !!this.androidSettingsControls,
+        supportsDesktop: this.isDesktop,
     }));
     get sectionNav(): SettingsSection[] {
         return this.sectionNavItems().filter((section) => section.visible);
@@ -335,15 +338,17 @@ export class SettingsComponent
             }
             this.settingsCtx.setDirtySections(sections);
         });
-        // The frame-copy opt-in may not be what the engine runs (it was not
-        // available at launch): the restart notice compares against that.
+        // The saved engine choice may not be what the app runs (another
+        // player was saved at launch, frame-copy was not usable, or an env
+        // override decided): the restart notice compares against the running
+        // engine, and skips the control where a restart changes nothing.
         effect(() => {
-            if (this.embeddedMpv.support()) {
-                this.form.setRunningValue(
-                    'embeddedMpvFrameCopy',
-                    this.embeddedMpv.frameCopyActive()
-                );
-            }
+            const mpv = this.embeddedMpv;
+            if (!mpv.support()) return;
+            this.form.setRunningValue(
+                'embeddedMpvNativeView',
+                mpv.runningNativeView()
+            );
         });
         effect(() => {
             const status = this.appUpdate.status()?.status;
@@ -449,18 +454,14 @@ export class SettingsComponent
                 .afterClosed()
         );
 
-        if (choice === 'save') {
-            return this.persistSettings();
-        }
+        if (choice === 'save') return this.persistSettings();
 
-        if (choice === 'discard') {
-            // Also reverts the live theme preview — leaving must not keep a
-            // theme the store never saved.
-            this.discardChanges();
-            return true;
-        }
+        if (choice !== 'discard') return false;
 
-        return false;
+        // Also reverts the live theme preview — leaving must not keep a
+        // theme the store never saved.
+        this.discardChanges();
+        return true;
     }
 
     /** @returns whether saved/applied settings include every current edit */

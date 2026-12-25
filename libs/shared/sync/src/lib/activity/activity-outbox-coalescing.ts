@@ -18,9 +18,9 @@ export const ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY =
 function isActivityOutboxCoalescingEnabled(): boolean {
     try {
         return (
-            globalThis.localStorage?.getItem(
-                ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY
-            ) !== 'off'
+            typeof localStorage === 'undefined' ||
+            localStorage.getItem(ACTIVITY_OUTBOX_COALESCING_KILL_SWITCH_KEY) !==
+                'off'
         );
     } catch {
         return true;

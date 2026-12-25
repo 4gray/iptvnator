@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { HostedDeviceList } from '@iptvnator/shared/interfaces';
@@ -7,9 +8,9 @@ import { SettingsHostedDevicesComponent } from './settings-hosted-devices.compon
 
 describe('hosted device settings', () => {
     const originalElectron = window.electron;
-    const control = jest.fn();
-    const copy = jest.fn(() => true);
-    const confirm = jest.fn();
+    const control = vi.fn();
+    const copy = vi.fn(() => true);
+    const confirm = vi.fn();
     const inviteId = 'a'.repeat(43);
     const inviteUrl = `http://192.168.40.5:4334/pair-device#${inviteId}`;
     const claim = {
@@ -32,10 +33,10 @@ describe('hosted device settings', () => {
     }
 
     beforeEach(() => {
-        jest.resetAllMocks();
+        vi.resetAllMocks();
         copy.mockReturnValue(true);
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2030-01-01T12:00:00.000Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2030-01-01T12:00:00.000Z'));
         snapshot = { pending: [], devices: [] };
         currentInviteUrl = inviteUrl;
         passwordConfigured = false;
@@ -92,15 +93,16 @@ describe('hosted device settings', () => {
     afterEach(() => {
         fixture.destroy();
         window.electron = originalElectron;
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('shows a single-use QR, allows copying it, and requires approval and revocation actions', async () => {
         expect(
-            root.querySelector('[data-test-id="hosted-device-pair"]')?.textContent
+            root.querySelector('[data-test-id="hosted-device-pair"]')
+                ?.textContent
         ).toContain('HOSTED_SERVER.PAIR_DEVICE');
         clickButton('[data-test-id="hosted-device-pair"]');
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(
             root.querySelector('[data-test-id="hosted-device-pair-qr"]')
@@ -108,7 +110,7 @@ describe('hosted device settings', () => {
         clickButton('[data-test-id="hosted-device-copy-link"]');
         expect(copy).toHaveBeenCalledWith(inviteUrl);
         snapshot = { pending: [claim], devices: [] };
-        await jest.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
         expect(
             root.querySelector('[data-test-id="hosted-device-pair-qr"]')
@@ -133,7 +135,7 @@ describe('hosted device settings', () => {
         );
 
         clickButton(approveSelector);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(control).toHaveBeenCalledWith({
             action: 'approve',
@@ -150,7 +152,7 @@ describe('hosted device settings', () => {
             expect.objectContaining({ action: 'revoke' })
         );
         confirm.mock.calls[0][0].onConfirm();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(control).toHaveBeenCalledWith({
             action: 'revoke',
@@ -165,30 +167,35 @@ describe('hosted device settings', () => {
         fixture.componentRef.setInput('cloudflare', true);
         fixture.detectChanges();
         currentInviteUrl = `https://library.example.test/connect-device.html#iptvnator-access=synthetic&invite=${inviteId}`;
-        const qr = () => root.querySelector('[data-test-id="hosted-device-pair-qr"]');
+        const qr = () =>
+            root.querySelector('[data-test-id="hosted-device-pair-qr"]');
         snapshot = { pending: [], devices: [], inviteActive: true };
         clickButton('[data-test-id="hosted-device-pair"]');
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(control).toHaveBeenCalledWith({ action: 'list', inviteId });
         expect(qr()).not.toBeNull();
         // A different invitation was used.
         snapshot = { pending: [], devices: [device], inviteActive: true };
-        await jest.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
         expect(qr()).not.toBeNull();
         snapshot = { ...snapshot, inviteActive: false };
-        await jest.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
         expect(qr()).toBeNull();
-        expect(root.querySelector('[data-test-id="hosted-device-copy-link"]')).toBeNull();
-        expect(root.querySelector('.device-row')?.textContent).toContain(device.name);
+        expect(
+            root.querySelector('[data-test-id="hosted-device-copy-link"]')
+        ).toBeNull();
+        expect(root.querySelector('.device-row')?.textContent).toContain(
+            device.name
+        );
     });
 
     it('shows pairing approval only after the server confirms the device setting', async () => {
         snapshot = { pending: [], devices: [device] };
         clickButton('button[aria-controls="hosted-device-list"]');
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         const selector =
             '[data-test-id="hosted-device-approval"] [role="switch"]';
@@ -199,7 +206,7 @@ describe('hosted device settings', () => {
         clickButton(selector);
         fixture.detectChanges();
         expect(checked()).toBe('false');
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(control).toHaveBeenCalledWith({
             action: 'set-device-approval',
@@ -210,7 +217,7 @@ describe('hosted device settings', () => {
 
         control.mockRejectedValueOnce(new Error('Synthetic write failure'));
         clickButton(selector);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(checked()).toBe('true');
         expect(root.textContent).toContain(
@@ -218,7 +225,7 @@ describe('hosted device settings', () => {
         );
 
         clickButton(selector);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(control).toHaveBeenCalledWith({
             action: 'set-device-approval',
@@ -242,10 +249,13 @@ describe('hosted device settings', () => {
     it('clears a displayed QR when the pairing mode or device address changes', async () => {
         const qr = '[data-test-id="hosted-device-pair-qr"]';
         const pair = '[data-test-id="hosted-device-pair"]';
-        fixture.componentRef.setInput('deviceEndpoint', 'http://192.168.40.5:4334');
+        fixture.componentRef.setInput(
+            'deviceEndpoint',
+            'http://192.168.40.5:4334'
+        );
         fixture.detectChanges();
         clickButton(pair);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(root.querySelector(qr)).not.toBeNull();
 
@@ -253,11 +263,14 @@ describe('hosted device settings', () => {
         fixture.detectChanges();
         expect(root.querySelector(qr)).toBeNull();
         clickButton(pair);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(root.querySelector(qr)).not.toBeNull();
 
-        fixture.componentRef.setInput('deviceEndpoint', 'http://192.168.40.6:4334');
+        fixture.componentRef.setInput(
+            'deviceEndpoint',
+            'http://192.168.40.6:4334'
+        );
         fixture.detectChanges();
         expect(root.querySelector(qr)).toBeNull();
     });
@@ -276,7 +289,7 @@ describe('hosted device settings', () => {
             'https://library.example.test'
         );
         fixture.detectChanges();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(control).toHaveBeenCalledWith({ action: 'browser-settings' });
         expect(root.querySelector(clearSelector)).toBeNull();
@@ -290,10 +303,13 @@ describe('hosted device settings', () => {
         expect(input?.minLength).toBe(12);
         expect(input?.maxLength).toBe(128);
         if (!input?.form) throw new Error('Missing password form');
+        // requestSubmit requires a connected form in jsdom.
         const settingsForm = document.createElement('form');
+        root.before(settingsForm);
         settingsForm.appendChild(root);
-        const saveSettings = jest.fn();
+        const saveSettings = vi.fn();
         settingsForm.addEventListener('submit', saveSettings);
+        onTestFinished(() => settingsForm.remove());
         for (const password of [
             'synthetic-passphrase',
             'updated-synthetic-password',
@@ -302,7 +318,7 @@ describe('hosted device settings', () => {
             input.form.requestSubmit();
             expect(saveSettings).not.toHaveBeenCalled();
             expect(input.value).toBe('');
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             fixture.detectChanges();
             expect(control).toHaveBeenCalledWith({
                 action: 'set-browser-password',
@@ -325,7 +341,7 @@ describe('hosted device settings', () => {
             password: null,
         });
         confirm.mock.calls[0][0].onConfirm();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         expect(control).toHaveBeenCalledWith({
             action: 'set-browser-password',

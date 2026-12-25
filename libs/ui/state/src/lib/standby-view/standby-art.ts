@@ -38,8 +38,8 @@ export const STANDBY_ART: Readonly<Record<StandbyMascot, StandbyArt>> = {
     welcome: {
         src: 'assets/images/mascot/welcome.webp',
         waves: [
-            { x: 663, y: 90, reach: 1980, rings: 4, period: 14 },
-            { x: 220, y: 185, reach: 1010, rings: 3, period: 10 },
+            { x: 663, y: 90, reach: 1120, rings: 3, period: 14 },
+            { x: 220, y: 185, reach: 640, rings: 2, period: 10 },
         ],
         plug: null,
         motif: null,

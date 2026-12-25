@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
     CdkFixedSizeVirtualScroll,
     CdkVirtualScrollViewport,
@@ -10,6 +11,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { GroupManagementDialogComponent } from './group-management-dialog/group-management-dialog.component';
 import { GroupsViewComponent } from './groups-view.component';
@@ -50,12 +52,12 @@ function createChannel(
 describe('GroupsViewComponent', () => {
     let fixture: ComponentFixture<GroupsViewComponent>;
     let component: GroupsViewComponent;
-    let dialog: { open: jest.Mock };
+    let dialog: { open: Mock };
     let parentalLock: {
-        requestUnlock: jest.Mock;
-        ensureLocksReadable: jest.Mock;
-        lockedGroupTitles: jest.Mock;
-        active: jest.Mock;
+        requestUnlock: Mock;
+        ensureLocksReadable: Mock;
+        lockedGroupTitles: Mock;
+        active: Mock;
     };
 
     const sportsCenter = createChannel(
@@ -105,7 +107,7 @@ describe('GroupsViewComponent', () => {
     beforeAll(() => {
         Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
             configurable: true,
-            value: jest.fn(),
+            value: vi.fn(),
             writable: true,
         });
     });
@@ -115,14 +117,14 @@ describe('GroupsViewComponent', () => {
         localStorage.removeItem(GROUP_CHANNEL_SORT_STORAGE_KEY);
 
         parentalLock = {
-            requestUnlock: jest.fn().mockResolvedValue(true),
-            ensureLocksReadable: jest.fn().mockResolvedValue(true),
-            lockedGroupTitles: jest.fn(() => ['News']),
-            active: jest.fn(() => false),
+            requestUnlock: vi.fn().mockResolvedValue(true),
+            ensureLocksReadable: vi.fn().mockResolvedValue(true),
+            lockedGroupTitles: vi.fn(() => ['News']),
+            active: vi.fn(() => false),
         };
 
         dialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         await TestBed.configureTestingModule({
@@ -579,7 +581,7 @@ describe('GroupsViewComponent', () => {
         component = fixture.componentInstance;
         fixture.componentRef.setInput('compact', true);
         setInputs();
-        const sidebarWidthRequested = jest.fn();
+        const sidebarWidthRequested = vi.fn();
         component.sidebarWidthRequested.subscribe(sidebarWidthRequested);
 
         const rail = fixture.nativeElement.querySelector(
@@ -658,7 +660,7 @@ describe('GroupsViewComponent', () => {
     });
 
     it('opens the manage-groups dialog with all groups and emits updated hidden titles on save', async () => {
-        const hiddenGroupTitlesChanged = jest.fn();
+        const hiddenGroupTitlesChanged = vi.fn();
         component.hiddenGroupTitlesChanged.subscribe(hiddenGroupTitlesChanged);
         dialog.open.mockReturnValue({
             afterClosed: () => of({ hiddenGroupTitles: ['News', 'Sports'] }),
@@ -742,8 +744,8 @@ describe('GroupsViewComponent', () => {
     });
 
     it('drops the manage-groups result once another playlist is open', async () => {
-        const hiddenGroupTitlesChanged = jest.fn();
-        const lockedGroupTitlesChanged = jest.fn();
+        const hiddenGroupTitlesChanged = vi.fn();
+        const lockedGroupTitlesChanged = vi.fn();
         component.hiddenGroupTitlesChanged.subscribe(hiddenGroupTitlesChanged);
         component.lockedGroupTitlesChanged.subscribe(lockedGroupTitlesChanged);
         fixture.componentRef.setInput('playlistId', 'playlist-a');
@@ -761,7 +763,7 @@ describe('GroupsViewComponent', () => {
     });
 
     it('emits a single-group toggle from the right-click menu (the host asks for the PIN)', () => {
-        const groupLockToggled = jest.fn();
+        const groupLockToggled = vi.fn();
         component.groupLockToggled.subscribe(groupLockToggled);
         fixture.componentRef.setInput('lockedGroupTitles', ['News']);
         fixture.detectChanges();
@@ -883,8 +885,8 @@ describe('GroupsViewComponent', () => {
     });
 
     it('emits channel and favorite events from the selected group pane', () => {
-        const channelSelected = jest.fn();
-        const favoriteToggled = jest.fn();
+        const channelSelected = vi.fn();
+        const favoriteToggled = vi.fn();
         const clickEvent = new MouseEvent('click');
 
         component.channelSelected.subscribe(channelSelected);
@@ -901,9 +903,9 @@ describe('GroupsViewComponent', () => {
     });
 
     it('positions the context menu at the viewport click and opens channel details from the selected group pane', async () => {
-        const openMenuSpy = jest
+        const openMenuSpy = vi
             .spyOn(component.channelContextMenu(), 'open')
-            .mockImplementation();
+            .mockImplementation(() => undefined);
 
         component.onChannelContextMenu(movieClassic, {
             clientX: 212,
@@ -916,6 +918,15 @@ describe('GroupsViewComponent', () => {
             expect.objectContaining({ clientX: 212, clientY: 264 })
         );
 
+        const copyStreamUrl = vi
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        component.copyStreamUrl();
+        expect(component.contextMenuChannel()?.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(
+            component.contextMenuChannel()?.url
+        );
+
         component.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -923,14 +934,14 @@ describe('GroupsViewComponent', () => {
             expect.objectContaining({
                 data: movieClassic,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });
 
     it('emits total sidebar width requests while resizing the groups rail', () => {
-        const requested = jest.fn();
-        const committed = jest.fn();
+        const requested = vi.fn();
+        const committed = vi.fn();
         let contentWidth = 252;
 
         component.sidebarWidthRequested.subscribe(requested);
@@ -940,7 +951,7 @@ describe('GroupsViewComponent', () => {
             '.groups-content-panel'
         ) as HTMLElement;
 
-        jest.spyOn(contentPanel, 'getBoundingClientRect').mockImplementation(
+        vi.spyOn(contentPanel, 'getBoundingClientRect').mockImplementation(
             () =>
                 ({
                     bottom: 0,
@@ -966,8 +977,8 @@ describe('GroupsViewComponent', () => {
     });
 
     it("keeps the enclosing sidebar's padding and border in the widths it requests (UI-67)", () => {
-        const requested = jest.fn();
-        const committed = jest.fn();
+        const requested = vi.fn();
+        const committed = vi.fn();
         component.sidebarWidthRequested.subscribe(requested);
         component.sidebarWidthRequestEnded.subscribe(committed);
 
@@ -989,11 +1000,11 @@ describe('GroupsViewComponent', () => {
                 y: 0,
                 toJSON: () => ({}),
             }) as DOMRect;
-        jest.spyOn(host, 'getBoundingClientRect').mockImplementation(rect(400));
+        vi.spyOn(host, 'getBoundingClientRect').mockImplementation(rect(400));
         const contentPanel = host.querySelector(
             '.groups-content-panel'
         ) as HTMLElement;
-        jest.spyOn(contentPanel, 'getBoundingClientRect').mockImplementation(
+        vi.spyOn(contentPanel, 'getBoundingClientRect').mockImplementation(
             rect(160)
         );
 
@@ -1008,8 +1019,8 @@ describe('GroupsViewComponent', () => {
     });
 
     it('restores the live sidebar width and commits nothing when the rail edge did not move (UI-67)', () => {
-        const requested = jest.fn();
-        const committed = jest.fn();
+        const requested = vi.fn();
+        const committed = vi.fn();
         component.sidebarWidthRequested.subscribe(requested);
         component.sidebarWidthRequestEnded.subscribe(committed);
         fixture.componentRef.setInput('sidebarWidth', 600);
@@ -1057,8 +1068,8 @@ describe('GroupsViewComponent', () => {
     });
 
     describe('groups rail scrolling', () => {
-        const scrollToMock = (): jest.Mock =>
-            HTMLElement.prototype.scrollTo as unknown as jest.Mock;
+        const scrollToMock = (): Mock =>
+            HTMLElement.prototype.scrollTo as unknown as Mock;
 
         function mockRailGeometry(rowTops: number[]): {
             container: HTMLElement;
@@ -1213,13 +1224,13 @@ describe('GroupsViewComponent', () => {
             component.localGroupSearchTerm.set('Sports');
             fixture.detectChanges();
 
-            const clearSearch = jest.fn();
+            const clearSearch = vi.fn();
             component.clearSearchRequested.subscribe(clearSearch);
 
-            const scrollToIndexSpy = jest
+            const scrollToIndexSpy = vi
                 .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToIndex')
                 .mockImplementation(() => undefined);
-            const scrollToOffsetSpy = jest
+            const scrollToOffsetSpy = vi
                 .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToOffset')
                 .mockImplementation(() => undefined);
 
@@ -1280,7 +1291,7 @@ describe('GroupsViewComponent', () => {
             component.selectGroup('Sports');
             fixture.detectChanges();
 
-            const clearSearch = jest.fn();
+            const clearSearch = vi.fn();
             component.clearSearchRequested.subscribe(clearSearch);
 
             const button = fixture.nativeElement.querySelector(

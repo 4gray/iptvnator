@@ -1,0 +1,136 @@
+@use '../../../../../../ui/styles/focus-ring';
+
+:host {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    box-sizing: border-box;
+    height: 44px;
+    padding: 0 var(--app-space-1) 0 var(--app-space-2);
+    border-radius: var(--app-radius-md);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    cursor: default;
+    user-select: none;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+}
+
+:host(.editor-row--selected) {
+    background: var(--app-selection-surface);
+    color: var(--app-selection-text-color);
+}
+
+.editor-row__logo {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--app-radius-sm);
+    background: var(--app-neutral-tag-surface);
+    color: var(--app-muted-color);
+    cursor: pointer;
+
+    img {
+        width: 26px;
+        height: 26px;
+        object-fit: contain;
+    }
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+}
+
+:host(.editor-row--selected) .editor-row__logo {
+    background: var(--app-selection-color);
+    color: var(--app-selection-on-color);
+}
+
+.editor-row__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-row__new {
+    flex: 0 0 auto;
+    padding: 0 var(--app-space-1-5);
+    border-radius: var(--app-radius-xs);
+    background: var(--app-neutral-tag-surface);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-2xs);
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+.editor-row__visibility {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--app-radius-md);
+    background: transparent;
+    color: var(--app-muted-color);
+    cursor: pointer;
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+
+    &:hover {
+        background: var(--app-hover-overlay);
+        color: var(--app-heading-color);
+    }
+}
+
+// With a pointer the eye waits for the row under it, so what stands out in a
+// column is what is hidden.
+@media (hover: hover) {
+    .editor-row__visibility {
+        opacity: 0;
+    }
+
+    :host(:hover),
+    :host(.editor-row--active),
+    :host(.editor-row--hidden) {
+        .editor-row__visibility {
+            opacity: 1;
+        }
+    }
+}
+
+// A hidden channel steps back: secondary ink, a grey logo and the crossed
+// eye. The name keeps full contrast against the panel, never opacity.
+:host(.editor-row--hidden) {
+    .editor-row__name {
+        color: var(--app-muted-color);
+    }
+
+    img {
+        opacity: 0.45;
+    }
+}
+
+:host(.editor-row--hidden.editor-row--selected) .editor-row__name {
+    color: var(--app-selection-text-color);
+}
+
+// The listbox holds the focus; the ring shows on the row the keys act on.
+:host-context([role='listbox']:focus-visible):host(.editor-row--active) {
+    @include focus-ring.focus-ring-declarations($offset: -2px);
+}

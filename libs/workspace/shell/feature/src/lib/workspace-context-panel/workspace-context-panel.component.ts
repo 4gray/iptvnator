@@ -16,6 +16,8 @@ import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import { WorkspaceShellStalkerCatalogSyncService } from '../workspace-shell/services/workspace-shell-stalker-catalog-sync.service';
+import { stalkerCategoryBadges } from './stalker-catalog-category-counts';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
@@ -43,6 +45,11 @@ import {
     WorkspaceCategoryViewItem,
     WorkspaceContextCategoryViewComponent,
 } from './components/workspace-context-category-view.component';
+import {
+    isAllCategoryRow,
+    withAllCategoryCount,
+    withAllCategoryRow,
+} from './workspace-all-category-row';
 import {
     CategoryLockTarget,
     WorkspaceCategoryLockActionService,
@@ -181,7 +188,13 @@ export class WorkspaceContextPanelComponent {
     );
 
     readonly xtreamCategories = this.xtreamStore.getCategoriesBySelectedType;
-    readonly xtreamCategoryItemCounts = this.xtreamStore.getCategoryItemCounts;
+    readonly xtreamCategoryItemCounts = computed(() =>
+        withAllCategoryCount(
+            this.xtreamCategories(),
+            this.xtreamStore.getCategoryItemCounts(),
+            !this.runtime.supportsXtreamSqliteDataSource
+        )
+    );
     readonly xtreamSelectedCategoryId = this.xtreamStore.selectedCategoryId;
     readonly xtreamSelectedTypeContentState =
         this.xtreamStore.selectedTypeContentState;
@@ -321,21 +334,19 @@ export class WorkspaceContextPanelComponent {
             'WORKSPACE.CONTEXT.LOAD_CATEGORIES_ERROR_HINT'
         );
     });
-    // Category count badges are only available for Stalker Live TV, where the
-    // full channel list is cached — VOD/series/radio still page lazily, so
-    // their per-category totals are unknown.
-    readonly stalkerCategoryItemCounts =
-        this.stalkerStore.itvCategoryItemCounts;
-    readonly stalkerShowCounts = computed(
-        () =>
-            this.isStalkerCategories() &&
-            this.section() === 'itv' &&
-            (this.stalkerStore.itvFullListActive() ||
-                this.stalkerStore.itvFullListLoading())
-    );
-    readonly stalkerCountDisplayMode = computed<'loading' | 'ready'>(() =>
-        this.stalkerStore.itvFullListActive() ? 'ready' : 'loading'
-    );
+    private readonly stalkerBadges = stalkerCategoryBadges({
+        store: this.stalkerStore,
+        catalogTypes: inject(WorkspaceShellStalkerCatalogSyncService, {
+            optional: true,
+        })?.catalogTypes,
+        isStalker: this.isStalkerCategories,
+        section: this.section,
+        categories: this.stalkerCategories,
+        allCategories: this.stalkerStore.getAllCategoriesForSelectedType,
+    });
+    readonly stalkerCategoryItemCounts = this.stalkerBadges.itemCounts;
+    readonly stalkerShowCounts = this.stalkerBadges.showCounts;
+    readonly stalkerCountDisplayMode = this.stalkerBadges.displayMode;
     readonly skeletonRows = Array.from({ length: 14 }, (_, index) => index);
     readonly skeletonLabelWidths = [
         78, 66, 74, 59, 83, 69, 76, 62, 81, 64, 72, 67, 79, 61,
@@ -361,7 +372,7 @@ export class WorkspaceContextPanelComponent {
 
     readonly filteredXtreamCategories = computed(() => {
         this.languageTick();
-        const cats = this.xtreamCategories();
+        const cats = withAllCategoryRow(this.xtreamCategories());
         const term = foldSearchText(this.categorySearchTerm().trim());
         const filtered = term
             ? cats.filter((category) =>
@@ -470,10 +481,7 @@ export class WorkspaceContextPanelComponent {
             section: this.section(),
             item: request.item,
         };
-        if (
-            provider === 'stalker' &&
-            String(request.item.category_id ?? request.item.id) === '*'
-        ) {
+        if (isAllCategoryRow(request.item)) {
             return;
         }
         this.categoryLockTarget = target;
@@ -644,18 +652,22 @@ export class WorkspaceContextPanelComponent {
         if (rawCategoryId === undefined || rawCategoryId === null) {
             return;
         }
-        const numericCategoryId = Number(rawCategoryId);
-        if (Number.isNaN(numericCategoryId)) {
+        const allRow = isAllCategoryRow(category);
+        const categoryId = Number(rawCategoryId);
+        if (Number.isNaN(categoryId) && !allRow) {
             return;
         }
-        const categoryId = numericCategoryId;
         this.contextDrawer?.close();
         this.categorySelected.emit();
 
         const currentSelectedId = this.xtreamSelectedCategoryId();
+        if (allRow && currentSelectedId === null) {
+            return;
+        }
         if (
-            currentSelectedId !== null &&
-            Number(currentSelectedId) === categoryId
+            allRow ||
+            (currentSelectedId !== null &&
+                Number(currentSelectedId) === categoryId)
         ) {
             clearCategoryScope({
                 router: this.router,
@@ -804,6 +816,6 @@ export class WorkspaceContextPanelComponent {
     }
 
     private isAllCategory(category: WorkspaceCategoryLike): boolean {
-        return String(category.category_id ?? category.id) === '*';
+        return isAllCategoryRow(category);
     }
 }

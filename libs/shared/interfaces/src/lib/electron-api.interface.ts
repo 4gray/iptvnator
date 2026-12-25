@@ -12,7 +12,11 @@ import type {
     HostedDeviceCommand,
     HostedDeviceResults,
 } from './hosted-server.interface';
-export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
+export type ElectronBridgeAppMenuAction =
+    | 'settings'
+    | 'check-for-updates'
+    // Not a menu item: sent after a load while `proxy.json` cannot be read.
+    | 'proxy-unreadable';
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
@@ -77,7 +81,10 @@ import {
     ResolvedPortalPlayback,
 } from './portal-playback.interface';
 import { PortalDebugEvent } from './portal-debug.interface';
-import { CatalogTitleMatch } from './catalog-title-match.interface';
+import {
+    CatalogTitleMatch,
+    CatalogTitleMatchOptions,
+} from './catalog-title-match.interface';
 import {
     StreamProbeHeaders,
     VodSourceCandidateRow,
@@ -85,11 +92,18 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
     StalkerCatalogSearchQuery,
+    StalkerCatalogType,
     StalkerCatalogTypeState,
 } from './stalker-catalog.interface';
+import {
+    ProxyConfig,
+    ProxyConfigState,
+    ProxyTestResult,
+} from './proxy-config.interface';
 import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
@@ -811,6 +825,12 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
+    sourceSyncLibraries?: () =>
+        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibrary?: (
+        change: import('./source-sync.interface').SourceLibraryChange
+    ) => Promise<number | null>;
+    sourceSyncLocalCount?: () => Promise<number>;
     sourceSyncConfigure?: (
         url: string,
         token: string,
@@ -843,6 +863,11 @@ export interface ElectronBridgeApi {
     ) => () => void;
     getAppVersion: () => Promise<string>;
     platform: string;
+    /**
+     * Whether the main process had Embedded MPV recorded as the saved player
+     * when this window was created.
+     */
+    embeddedMpvSelectedAtLaunch?: boolean;
     /** Version of the guarded Xtream Live TV startup replacement protocol. */
     xtreamStartupRefreshVersion?: number;
     getAppUpdateStatus: () => Promise<ElectronBridgeAppUpdateStatus>;
@@ -1079,6 +1104,12 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeEpgSearchResult[]>;
 
     updateSettings: (settings: Partial<Settings>) => Promise<void>;
+    /** Read the device-local proxy configuration for the settings form (#153). */
+    getProxyConfig: () => Promise<ProxyConfigState>;
+    /** Persist the proxy configuration and apply it to the renderer session. */
+    setProxyConfig: (config: ProxyConfig) => Promise<ProxyConfigState>;
+    /** Probe reachability through a proxy configuration without saving it. */
+    testProxyConfig: (config: ProxyConfig) => Promise<ProxyTestResult>;
     getAiSettings: () => Promise<ElectronBridgeAiSettings>;
     setMpvPlayerPath: (mpvPlayerPath: string) => Promise<void>;
     getExternalPlayerAvailability?: (paths?: {
@@ -1214,7 +1245,9 @@ export interface ElectronBridgeApi {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('./xtream-content-selection').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        /** Keep the rows: the saves that follow merge into them. */
+        retainRows?: boolean
     ) => Promise<{
         success: boolean;
         skipped?: true;
@@ -1395,7 +1428,10 @@ export interface ElectronBridgeApi {
     storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
     storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
-    dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
+    dbMatchTitles: (
+        titles: string[],
+        options?: CatalogTitleMatchOptions
+    ) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
@@ -1436,7 +1472,7 @@ export interface ElectronBridgeApi {
     dbSaveStalkerCatalogPage: (
         playlistId: string,
         page: StalkerCatalogPageWrite
-    ) => Promise<ElectronBridgeResult>;
+    ) => Promise<StalkerCatalogPageResult>;
     dbClearStalkerCatalog: (
         playlistId: string
     ) => Promise<ElectronBridgeResult>;
@@ -1448,6 +1484,15 @@ export interface ElectronBridgeApi {
         playlistId: string,
         query: StalkerCatalogSearchQuery
     ) => Promise<StalkerCatalogSearchPage | null>;
+    /**
+     * One title of the local copy by its portal id, as the portal listed it;
+     * `null` when the copy does not hold it.
+     */
+    dbGetStalkerCatalogItem: (
+        playlistId: string,
+        type: StalkerCatalogType,
+        providerId: string
+    ) => Promise<unknown>;
     onChannelChange?: (
         callback: (data: { direction: 'up' | 'down' }) => void
     ) => () => void;

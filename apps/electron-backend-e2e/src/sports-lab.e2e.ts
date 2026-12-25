@@ -166,6 +166,20 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
         });
         await expect(matches.filter({ hasText: SHOWN_LATER })).toBeVisible();
 
+        // The switch above the list narrows it to what is live.
+        await expect(page.getByTestId('sports-air-all')).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+        await page.getByTestId('sports-air-live').click();
+        await expect(matches.filter({ hasText: SHOWN })).toBeVisible();
+        await expect(matches.filter({ hasText: SHOWN_LATER })).toHaveCount(0);
+        // The later game carries no live or replay mark: it is only under All.
+        await expect(page.getByTestId('sports-air-unclear')).toBeVisible();
+        await expect(page.getByTestId('sports-air-replay')).toBeDisabled();
+        await page.getByTestId('sports-air-all').click();
+        await expect(matches.filter({ hasText: SHOWN_LATER })).toBeVisible();
+
         // The answer names channels by id only: no stream address.
         const answer = await page.evaluate(async () => {
             const from = new Date();

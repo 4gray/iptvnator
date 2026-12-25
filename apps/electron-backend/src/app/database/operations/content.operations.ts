@@ -1,9 +1,11 @@
 import { selectContentFields } from './content-fields';
+import { globalSearchCandidateOrderSql } from './content-search-order';
 import { setAppState } from './playlist.operations';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 export { getContentByXtreamId } from './content-identity-lookup';
+export { getContent } from './content-list';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { CONTENT_TITLE_FTS_MIGRATION_KEY } from '@iptvnator/shared/database/content-title-fts';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
@@ -17,10 +19,12 @@ import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedEpochSeconds,
+    xtreamCatalogFingerprintKey,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
 import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
 import type { AppDatabase } from '../database.types';
+import { visibleChannelSql } from '../channel-visibility-state';
 import {
     unlockedCategoryCondition,
     unlockedCategorySql,
@@ -50,10 +54,14 @@ import { searchM3uChannels } from './m3u-search-index.operations';
 import type { OperationControl } from './operation-control';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import {
+    disarmXtreamCatalogMerge,
+    isXtreamCatalogMergeArmed,
+} from './xtream-catalog-merge-state';
+import { writeXtreamContent } from './xtream-content-merge';
+import {
     deleteXtreamCacheRows,
     normalizeXtreamContentValues,
     rankSearchCandidates,
-    writeXtreamContentValues,
     type XtreamContentValue,
 } from './xtream-content-operation-steps';
 
@@ -264,6 +272,25 @@ function dedupeXtreamCandidatesById(
     });
 }
 
+/** Leaves out hidden categories and hidden live channels (aliases c, cat). */
+function visibleContentSql(db: AppDatabase): SQL {
+    const channels = visibleChannelSql(db);
+    return channels
+        ? sql`AND cat.hidden = 0 AND ${channels}`
+        : sql`AND cat.hidden = 0`;
+}
+
+function visibleContentConditions(db: AppDatabase): SQL[] {
+    const channels = visibleChannelSql(db, {
+        content: sql`${schema.content}`,
+        categories: sql`${schema.categories}`,
+    });
+    return [
+        eq(schema.categories.hidden, false),
+        ...(channels ? [channels] : []),
+    ];
+}
+
 async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
     db: AppDatabase,
     searchTerm: string,
@@ -301,7 +328,7 @@ async function selectXtreamGlobalSearchCandidatesWithTitleIndex(
         )})
         AND ${enabledXtreamCatalogCondition(sql`cat.playlist_id`, sql`c.type`)}
         AND ${sql.join(titleConditions, sql` AND `)}
-        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
         ORDER BY c.title
         LIMIT ${candidateLimit}
@@ -351,9 +378,9 @@ async function selectXtreamGlobalSearchCandidatesWithFts(
                 ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
                 : sql``
         }
-        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
-        ORDER BY rank, c.title
+        ORDER BY ${globalSearchCandidateOrderSql()}
         LIMIT ${candidateLimit}
     `)) as XtreamGlobalSearchCandidate[];
 }
@@ -375,7 +402,7 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
     ];
 
     if (excludeHidden) {
-        conditions.push(eq(schema.categories.hidden, false));
+        conditions.push(...visibleContentConditions(db));
     }
     const unlockedCondition = unlockedCategoryCondition();
     if (unlockedCondition) {
@@ -462,51 +489,6 @@ export async function hasContent(
         );
 
     return result[0].count > 0;
-}
-
-export async function getContent(
-    db: AppDatabase,
-    playlistId: string,
-    type: 'live' | 'movie' | 'series',
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
-) {
-    const fields = selectContentFields();
-    const baseQuery = db
-        .select(
-            type === 'live'
-                ? fields
-                : {
-                      ...fields,
-                      catalog_added: schema.content.catalogAdded,
-                      genre: schema.content.genre,
-                  }
-        )
-        .from(schema.content)
-        .innerJoin(
-            schema.categories,
-            eq(schema.content.categoryId, schema.categories.id)
-        )
-        .where(
-            and(
-                eq(schema.categories.playlistId, playlistId),
-                eq(schema.content.type, type),
-                enabledXtreamCatalogCondition(),
-                unlockedCategoryCondition()
-            )
-        );
-
-    const query =
-        type === 'live'
-            ? baseQuery.orderBy(asc(schema.content.id))
-            : baseQuery.orderBy(desc(schema.content.added));
-
-    return capturePhase
-        ? capturePhase.captureAsync(
-              XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CONTENT_READ,
-              async () => query,
-              (rows) => ({ itemCount: rows.length })
-          )
-        : query;
 }
 
 export type RecentlyAddedPlaylistType =
@@ -738,7 +720,10 @@ export async function saveContent(
             )
         );
 
-    if ((existingContent[0]?.count ?? 0) > 0) {
+    // Saved rows stay as they are unless a refresh kept them to merge the
+    // new answer into them (see xtream-catalog-merge-state.ts).
+    const merging = isXtreamCatalogMergeArmed(db, playlistId, type);
+    if ((existingContent[0]?.count ?? 0) > 0 && !merging) {
         return { success: true, count: existingContent[0].count };
     }
 
@@ -787,14 +772,19 @@ export async function saveContent(
         `xtream-import-status:${playlistId}:${type}`,
         'importing'
     );
+    // The rows about to be written are not the ones a stored fingerprint
+    // describes; the refresh stores a new one once it has finished.
+    await setAppState(db, xtreamCatalogFingerprintKey(playlistId, type), '');
 
+    const write = () =>
+        writeXtreamContent(db, playlistId, type, values, merging, control);
     return capturePhase
         ? capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS,
-              () => writeXtreamContentValues(db, values, control),
+              write,
               (result) => ({ itemCount: result.count })
           )
-        : writeXtreamContentValues(db, values, control);
+        : write();
 }
 
 export async function clearXtreamImportCache(
@@ -806,6 +796,7 @@ export async function clearXtreamImportCache(
     const dbType =
         type === 'series' ? 'series' : type === 'movie' ? 'movies' : 'live';
 
+    disarmXtreamCatalogMerge(db, playlistId, [type]);
     const categoryRows = await db
         .select({ id: schema.categories.id })
         .from(schema.categories)
@@ -929,7 +920,7 @@ async function selectPlaylistSearchCandidatesWithFts(
                 ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
                 : sql``
         }
-        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
         ORDER BY rank, c.title
         LIMIT ${candidateLimit}
@@ -973,7 +964,7 @@ export async function searchContent(
         ];
 
         if (excludeHidden) {
-            conditions.push(eq(schema.categories.hidden, false));
+            conditions.push(...visibleContentConditions(db));
         }
         const unlockedCondition = unlockedCategoryCondition();
         if (unlockedCondition) {

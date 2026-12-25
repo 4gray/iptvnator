@@ -23,6 +23,13 @@ export interface SportsGuideQuery {
     refresh?: boolean;
     /** App language, for team and league names. */
     locale?: string;
+    /** Optional filters applied in the worker before the match cap. */
+    sport?: string;
+    league?: string;
+    query?: string;
+    air?: 'live' | 'replay';
+    mineOnly?: boolean;
+    follows?: SportsFollows;
 }
 
 const FOLLOWS_KEY = 'sports-follows';
@@ -148,6 +155,17 @@ export class SportsGuideService {
                 remainingOnly: query.remainingOnly,
                 refresh: query.refresh,
                 locale: query.locale,
+                ...(query.sport ? { sport: query.sport } : {}),
+                ...(query.league ? { league: query.league } : {}),
+                ...(query.query?.trim() ? { query: query.query.trim() } : {}),
+                ...(query.air ? { air: query.air } : {}),
+                ...(query.mineOnly
+                    ? {
+                          mineOnly: true,
+                          follows: query.follows,
+                          ...(offsetMs ? { displayOffsetMs: offsetMs } : {}),
+                      }
+                    : {}),
                 ...this.lockScope(query.m3uPlaylistIds ?? []),
             });
             // A reply from before a lock change may name channels now withheld.

@@ -14,10 +14,17 @@ export function MainRail({
     current,
     hidden,
     open,
+    profile,
 }: {
     current: View;
     hidden: boolean;
     open: (view: View) => void;
+    profile?: {
+        name: string;
+        colour?: string;
+        emoji?: string;
+        open: () => void;
+    };
 }) {
     const [opened, setOpened] = useState(false);
     const aside = useRef<HTMLElement>(null);
@@ -25,7 +32,7 @@ export function MainRail({
         const moved = (event: MouseEvent) => {
             // Layout changes replay the last position with no movement.
             if (!event.movementX && !event.movementY) return;
-            // The rail's own box: 120px at rest, its open width while open.
+            // The rail's own box: compact at rest, its open width while open.
             setOpened(
                 (event.target as Element).closest?.('aside') === aside.current
             );
@@ -48,6 +55,30 @@ export function MainRail({
                 ip<span>tv</span>
             </div>
             <nav aria-label="Main navigation">
+                {profile && (
+                    <button
+                        data-focus="nav:profile"
+                        aria-label={`Switch profile: ${profile.name}`}
+                        onClick={() => {
+                            setOpened(false);
+                            profile.open();
+                        }}
+                    >
+                        <span class="nav-icon" aria-hidden="true">
+                            {profile.colour ? (
+                                <span
+                                    class="nav-profile-avatar"
+                                    style={{ backgroundColor: profile.colour }}
+                                >
+                                    {profile.emoji || profile.name.slice(0, 1)}
+                                </span>
+                            ) : (
+                                <TvIcon name="profile" />
+                            )}
+                        </span>
+                        <span class="nav-label">{profile.name}</span>
+                    </button>
+                )}
                 {mainNavigation.map(([view, label]) => (
                     <button
                         data-focus={`nav:${view}`}

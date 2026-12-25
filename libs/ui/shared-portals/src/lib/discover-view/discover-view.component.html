@@ -11,10 +11,26 @@
         </div>
     </header>
 
-    @if (isLoading()) {
+    @if (!tmdbEnabled()) {
+        <app-state-view
+            icon="movie"
+            data-test-id="discover-disabled"
+            [heading]="'XTREAM.DISCOVER_DISABLED' | translate"
+            [actionLabel]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
+            (action)="openTmdbSettings()"
+        />
+    } @else if (isLoading()) {
         <div class="discover-view__loading">
             <mat-spinner diameter="40" />
         </div>
+    } @else if (loadFailed()) {
+        <app-state-view
+            variant="error"
+            data-test-id="discover-error"
+            [retryable]="true"
+            [heading]="'XTREAM.DISCOVER_ERROR' | translate"
+            (retry)="retryRequested.emit()"
+        />
     } @else {
         <app-title-results
             headingKey="XTREAM.DISCOVER_RESULTS"

@@ -26,11 +26,11 @@ const tunnel = {
 
 describe('hosted server settings', () => {
     const originalElectron = window.electron;
-    const control = jest.fn();
-    const connector = jest.fn();
-    const copy = jest.fn();
-    const devices = jest.fn();
-    const getPathForFile = jest.fn();
+    const control = vi.fn();
+    const connector = vi.fn();
+    const copy = vi.fn();
+    const devices = vi.fn();
+    const getPathForFile = vi.fn();
     let fixture: ComponentFixture<SettingsHostedServerComponent>;
     let component: SettingsHostedServerComponent;
     let root: HTMLElement;
@@ -42,8 +42,8 @@ describe('hosted server settings', () => {
     }
 
     beforeEach(async () => {
-        jest.resetAllMocks();
-        jest.useFakeTimers();
+        vi.resetAllMocks();
+        vi.useFakeTimers();
         window.electron = {
             hostedServerControl: control,
             hostedCloudflareControl: connector,
@@ -67,14 +67,14 @@ describe('hosted server settings', () => {
         fixture = TestBed.createComponent(SettingsHostedServerComponent);
         component = fixture.componentInstance;
         root = fixture.nativeElement;
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
     });
 
     afterEach(() => {
         fixture.destroy();
         window.electron = originalElectron;
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('starts Home network with required pairing and leaves the QR closed', async () => {
@@ -134,7 +134,7 @@ describe('hosted server settings', () => {
         fixture.destroy();
         fixture = TestBed.createComponent(SettingsHostedServerComponent);
         component = fixture.componentInstance;
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(component.mode()).toBe('https');
         expect(component.origin()).toBe('https://custom.example.test');
         component.selectMode('cloudflare');
@@ -236,7 +236,7 @@ describe('hosted server settings', () => {
         } satisfies HostedServerStatus);
         fixture = TestBed.createComponent(SettingsHostedServerComponent);
         component = fixture.componentInstance;
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(component.mode()).toBe('https');
         expect(component.origin()).toBe(origin);
         expect(component.address()).toBe(address);
@@ -273,7 +273,7 @@ describe('hosted server settings', () => {
         { state: 'unavailable', secureStorage: true },
         { state: 'stopped', secureStorage: false },
     ] as const)(
-        'can disable a saved managed connector when its requirements are unavailable',
+        'can disable a saved managed connector when its requirements are unavailable ($state)',
         async (capability) => {
             setStatus({
                 state: 'stopped',
@@ -397,7 +397,7 @@ describe('hosted server settings', () => {
             endpoint: lanUrl,
         });
         restart.click();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
 
         expect(control).toHaveBeenCalledWith({
@@ -419,7 +419,7 @@ describe('hosted server settings', () => {
         expect(button).toBeDefined();
         button!.click();
         expect(control).toHaveBeenCalledWith('stop');
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
     });
 
     it('reports address copy failures without exposing details', () => {

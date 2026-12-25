@@ -101,6 +101,62 @@
         "test": [
             {
                 "filter": {
+                    "projects": [
+                        "@iptvnator/pipes",
+                        "components",
+                        "m3u-utils",
+                        "playlist-shared-util",
+                        "portal-catalog-feature",
+                        "portal-downloads-feature",
+                        "portal-shared-util",
+                        "shared-epg",
+                        "shared-host-health",
+                        "shared-interfaces",
+                        "shared-logging",
+                        "shared-portals",
+                        "shared-server-storage",
+                        "shared-tmdb",
+                        "shared-tmdb-runtime",
+                        "ui-breakpoints",
+                        "ui-dialog",
+                        "ui-epg",
+                        "ui-motion",
+                        "ui-playback",
+                        "ui-state",
+                        "workspace-profiles-ui",
+                        "workspace-profiles-util",
+                        "workspace-release-notes-ui",
+                        "workspace-settings-feature"
+                    ]
+                },
+                "cache": true,
+                "inputs": [
+                    "default",
+                    "^production",
+                    "{workspaceRoot}/tsconfig.base.json",
+                    "{workspaceRoot}/libs/shared/testing/vitest.config.mts",
+                    "{workspaceRoot}/libs/shared/testing/angular-test-setup.ts",
+                    {
+                        "externalDependencies": [
+                            "vitest",
+                            "@vitest/coverage-istanbul",
+                            "@analogjs/vite-plugin-angular",
+                            "vite",
+                            "jsdom"
+                        ]
+                    }
+                ],
+                "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+                "options": {
+                    "command": "vitest run --config libs/shared/testing/vitest.config.mts",
+                    "env": { "IPTVNATOR_TEST_ROOT": "{projectRoot}" }
+                },
+                "configurations": {
+                    "ci": { "coverage": true }
+                }
+            },
+            {
+                "filter": {
                     "plugin": "@nx/jest/plugin"
                 },
                 "configurations": {
@@ -147,29 +203,18 @@
                 "libs/playback/data-access/**/*",
                 "libs/playlist/import/feature/**/*",
                 "libs/playlist/shared/ui/**/*",
-                "libs/playlist/shared/util/**/*",
-                "libs/portal/catalog/feature/**/*",
-                "libs/portal/downloads/feature/**/*",
+                "libs/portal/channel-editor/feature/**/*",
                 "libs/portal/shared/data-access/**/*",
                 "libs/portal/shared/ui/**/*",
-                "libs/portal/shared/util/**/*",
                 "libs/portal/stalker/data-access/**/*",
                 "libs/portal/stalker/feature/**/*",
                 "libs/portal/xtream/data-access/**/*",
                 "libs/portal/xtream/feature/**/*",
                 "libs/services/**/*",
                 "libs/shared/database/**/*",
-                "libs/shared/host-health/**/*",
-                "libs/shared/interfaces/**/*",
-                "libs/shared/logging/**/*",
-                "libs/shared/m3u-utils/**/*",
                 "libs/shared/marketing-fixtures/**/*",
-                "libs/shared/server-storage/**/*",
                 "libs/shared/sync/**/*",
-                "libs/shared/tmdb/**/*",
-                "libs/shared/tmdb-runtime/**/*",
                 "libs/ui/remote-control/**/*",
-                "libs/ui/shared-portals/**/*",
                 "libs/workspace/dashboard/data-access/**/*",
                 "libs/workspace/dashboard/feature/**/*",
                 "libs/workspace/shell/feature/**/*",

@@ -191,14 +191,15 @@ describe('sports view model', () => {
             filterSportsMatches(games, filters, '', 50 * MINUTE).map(
                 (item) => item.id
             );
-        const all = { query: '', liveOnly: false } as const;
+        const all = { query: '' } as const;
         expect(ids(all)).toEqual(['a', 'b', 'c']);
         expect(ids({ ...all, query: '  елка  harbour ' })).toEqual(['b']);
         expect(ids({ ...all, query: 'yolka' })).toEqual(['b']);
         expect(ids({ ...all, query: 'arena' })).toEqual(['b']);
         // The user's own channel name finds the match too.
         expect(ids({ ...all, query: 'my sports' })).toEqual(['c']);
-        expect(ids({ ...all, liveOnly: true })).toEqual(['a', 'c']);
+        expect(ids({ ...all, air: 'live' })).toEqual(['a', 'c']);
+        expect(ids({ ...all, air: 'replay' })).toEqual(['b']);
         expect(ids({ ...all, query: 'nobody' })).toEqual([]);
     });
 
@@ -215,11 +216,11 @@ describe('sports view model', () => {
         // The live show is over: tonight's replay is what is left to watch.
         expect(sportsFocus(game, '', 150 * MINUTE).state).toBe('replay');
         expect(sportsFocus(game, '', 500 * MINUTE).state).toBe('replay');
-        // Live only follows the focus, not the match as a whole.
+        // Live follows the focus, not the match as a whole.
         expect(
             filterSportsMatches(
                 [game],
-                { query: '', liveOnly: true },
+                { query: '', air: 'live' },
                 '',
                 150 * MINUTE
             )
@@ -321,7 +322,7 @@ describe('sports view model', () => {
         expect(
             filterSportsMatches(
                 games,
-                { query: '', liveOnly: false, mineOnly: true },
+                { query: '', mineOnly: true },
                 '',
                 0,
                 follows
@@ -330,7 +331,6 @@ describe('sports view model', () => {
         expect(
             filterSportsMatches(games, {
                 query: 'harbour league',
-                liveOnly: false,
             })
         ).toHaveLength(1);
     });
@@ -414,6 +414,68 @@ describe('SportsViewComponent', () => {
     /** Menu items live in an overlay, outside the component's element. */
     const inMenu = (id: string) =>
         document.querySelector<HTMLElement>(`[data-test-id="${id}"]`);
+
+    it('switches the list between all, live and replays', () => {
+        const replay = match(
+            'rerun',
+            [
+                show(200, 300, {
+                    evidence: { state: 'replay', reason: 'title' },
+                }),
+            ],
+            { title: 'East - West', state: 'replay' }
+        );
+        const { fixture, find, all, root } = setup(guide([...games(), replay]));
+        const view = fixture.componentInstance;
+        // The experiment's badge is gone from the title.
+        expect(root.querySelector('.sports__lab')).toBeNull();
+        expect(view.airCounts()).toEqual({ all: 3, live: 1, replay: 1 });
+        expect(find('sports-air-all')?.getAttribute('aria-pressed')).toBe(
+            'true'
+        );
+        expect(find('sports-air-unclear')).toBeNull();
+
+        find('sports-air-replay')?.click();
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(1);
+        expect(root.textContent).toContain('East - West');
+        // The counts do not follow the switch itself.
+        expect(view.airCounts()).toEqual({ all: 3, live: 1, replay: 1 });
+        // A game the guide cannot tell apart is on neither side.
+        expect(view.unclear()).toBe(1);
+        find('sports-air-unclear')?.click();
+        fixture.detectChanges();
+        expect(view.air()).toBe('');
+        expect(all('sports-match')).toHaveLength(3);
+
+        // A side that became empty keeps the switch next to "no results".
+        view.air.set('replay');
+        fixture.componentRef.setInput('guide', guide(games()));
+        fixture.detectChanges();
+        expect(find('sports-no-results')).not.toBeNull();
+        find('sports-air-all')?.click();
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(2);
+
+        // A part of the day is counted by the worker.
+        fixture.componentRef.setInput(
+            'guide',
+            guide(games(), {
+                facets: {
+                    scopedCount: 500,
+                    sports: [],
+                    leagues: [],
+                    air: { all: 500, live: 0, replay: 80 },
+                },
+            })
+        );
+        fixture.detectChanges();
+        expect(find('sports-air-replay')?.textContent).toContain('80');
+        // Nothing live: that side cannot be chosen.
+        expect(
+            (find('sports-air-live') as HTMLButtonElement | null)?.disabled
+        ).toBe(true);
+    });
 
     it('shows a state for each way of having nothing', () => {
         expect(setup(null, 'loading').find('sports-loading')).not.toBeNull();
@@ -585,8 +647,12 @@ describe('SportsViewComponent', () => {
         expect(view.sport()).toBe('tennis');
         expect(all('sports-match')).toHaveLength(1);
 
+        // Nothing live in tennis: that side cannot be clicked.
+        find('sports-air-live')?.click();
+        fixture.detectChanges();
+        expect(view.air()).toBe('');
         // The chosen sport left the data: the filter must not stay stuck.
-        find('sports-live-only')?.click();
+        view.air.set('live');
         fixture.detectChanges();
         expect(view.sport()).toBe('');
         expect(all('sports-match')).toHaveLength(1);

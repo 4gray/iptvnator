@@ -40,6 +40,9 @@ interface StalkerEditorRow extends CategoryEditorRow {
             subtitle="WORKSPACE.SHELL.STALKER_PORTAL"
             [showLocks]="parentalLock.enabled()"
             [showBulkLocks]="true"
+            [editChannelsOf]="
+                data.contentType === 'itv' ? data.playlistId : null
+            "
             [isSaving]="isSaving()"
             (saveRequested)="save()"
             (cancelled)="dialogRef.close(false)"

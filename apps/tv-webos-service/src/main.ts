@@ -17,7 +17,12 @@ const Service = require('webos-service') as new (id: string) => LunaService;
 
 const log = new ServiceLog();
 log.info(`Service started on Node ${process.version}`);
-runLunaService(new Service(name), {
+const service = new Service(name);
+require(join(__dirname, 'native-pairing.cjs')).registerNativePairing(
+    service,
+    name.slice(0, -8)
+);
+runLunaService(service, {
     token: randomBytes(32).toString('hex'),
     createServer: (token) => createProviderService({ token, log }),
     log,

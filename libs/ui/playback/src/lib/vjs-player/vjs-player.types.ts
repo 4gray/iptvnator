@@ -15,6 +15,8 @@ export type VideoPlayerOptions = Record<string, unknown> & {
     /** MPEG-TS catch-up archive that seeks by reopening the stream. */
     archiveSeek?: ArchiveSeekSource;
     reloadToken?: number;
+    /** CORS mode of the media element; set only for a cross-origin retry. */
+    crossOrigin?: 'anonymous';
     sources?: VideoPlayerSource[];
     spatialNavigation?: Record<string, unknown> & {
         enabled?: boolean;

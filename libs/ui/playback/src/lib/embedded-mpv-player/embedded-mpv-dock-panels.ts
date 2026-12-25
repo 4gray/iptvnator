@@ -1,11 +1,13 @@
 import { Signal, computed } from '@angular/core';
 import { EmbeddedMpvAudioTrack } from '@iptvnator/shared/interfaces';
 import type { VideoFitMode } from '../player-controls/video-fit';
+import type { EmbeddedMpvOverflowAction } from './embedded-mpv-dock-layout';
+import type { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-actions';
 import { ASPECT_PRESETS, SPEED_PRESETS } from './embedded-mpv-format.utils';
 import type { EmbeddedMpvMenuState } from './embedded-mpv-ui-state';
 
 export type EmbeddedMpvDockPanelKind =
-    'audio' | 'subtitle' | 'speed' | 'aspect' | 'fit' | 'picture';
+    'audio' | 'subtitle' | 'speed' | 'aspect' | 'fit' | 'picture' | 'more';
 
 const VIDEO_FIT_MODES: readonly VideoFitMode[] = [
     'original',
@@ -13,17 +15,45 @@ const VIDEO_FIT_MODES: readonly VideoFitMode[] = [
     'stretch',
 ];
 
-interface EmbeddedMpvDockChip {
+export interface EmbeddedMpvDockChip {
     readonly id: string;
     readonly label: string;
     readonly selected: boolean;
+    /** Leading icon; set on action chips. */
+    readonly icon?: string;
+    /** Runs an action (menuitem) inside a panel of radio chips. */
+    readonly action?: boolean;
+    /** Tooltip and accessible name when the label is empty or partial. */
+    readonly description?: string;
 }
 
 export interface EmbeddedMpvDockPanelView {
-    readonly kind: EmbeddedMpvDockPanelKind;
+    /** `subtitle-style` replaces the subtitle panel while it is open. */
+    readonly kind: EmbeddedMpvDockPanelKind | 'subtitle-style';
     readonly title: string;
     readonly chips: readonly EmbeddedMpvDockChip[];
+    /** Chips run actions (menuitem) instead of picking a value (radio). */
+    readonly actions?: boolean;
 }
+
+const OVERFLOW_ACTION_VIEW: Record<
+    EmbeddedMpvOverflowAction,
+    { readonly icon: string; readonly labelKey: string }
+> = {
+    audio: { icon: 'graphic_eq', labelKey: 'EMBEDDED_MPV.PLAYER.AUDIO_TRACKS' },
+    subtitle: { icon: 'subtitles', labelKey: 'EMBEDDED_MPV.PLAYER.SUBTITLES' },
+    speed: { icon: 'speed', labelKey: 'EMBEDDED_MPV.PLAYER.PLAYBACK_SPEED' },
+    fit: { icon: 'tune', labelKey: 'PLAYER_VIDEO_FIT.TITLE' },
+    picture: { icon: 'tonality', labelKey: 'PLAYER_PICTURE.TITLE' },
+    aspect: {
+        icon: 'aspect_ratio',
+        labelKey: 'EMBEDDED_MPV.PLAYER.ASPECT_RATIO',
+    },
+    record: {
+        icon: 'fiber_manual_record',
+        labelKey: 'EMBEDDED_MPV.PLAYER.START_RECORDING',
+    },
+};
 
 /** Chip id representing the "subtitles off" (-1) selection. */
 const SUBTITLES_OFF_CHIP_ID = 'off';
@@ -33,6 +63,7 @@ export interface EmbeddedMpvDockPanelDeps {
     readonly audioTracks: Signal<EmbeddedMpvAudioTrack[]>;
     readonly subtitleTracks: Signal<EmbeddedMpvAudioTrack[]>;
     readonly selectedSubtitleTrackId: Signal<number | null>;
+    readonly subtitleActions: EmbeddedMpvDockSubtitleActions;
     readonly playbackSpeed: Signal<number>;
     readonly aspectOverride: Signal<string>;
     readonly videoFitMode: Signal<VideoFitMode>;
@@ -51,6 +82,10 @@ export interface EmbeddedMpvDockPanelDeps {
     readonly selectSpeed: (speed: number) => void;
     readonly selectAspect: (aspect: string) => void;
     readonly selectVideoFit: (mode: VideoFitMode) => void;
+    /** Dock actions folded into the More ribbon at the current width. */
+    readonly overflowActions: () => readonly EmbeddedMpvOverflowAction[];
+    readonly isRecording: Signal<boolean>;
+    readonly toggleRecording: () => void;
     readonly closePanels: () => void;
     readonly playerRoot: () => HTMLElement | null;
     readonly revealControls: () => void;
@@ -77,6 +112,7 @@ export class EmbeddedMpvDockPanelState {
         // has fallen to document.body, so re-toggling a panel with focus still
         // on its button never steals focus.
         this.openerKind = kind;
+        this.deps.subtitleActions.styleOpen.set(false);
         this.deps.menus.toggle(kind);
         this.deps.revealControls();
     }
@@ -91,6 +127,7 @@ export class EmbeddedMpvDockPanelState {
         if (panelOpen) {
             return;
         }
+        this.deps.subtitleActions.styleOpen.set(false);
         const kind = this.openerKind;
         this.openerKind = null;
         if (!kind) {
@@ -109,9 +146,12 @@ export class EmbeddedMpvDockPanelState {
                 this.deps.selectAudioTrack(Number(chipId));
                 return;
             case 'subtitle':
-                this.deps.selectSubtitleTrack(
-                    chipId === SUBTITLES_OFF_CHIP_ID ? -1 : Number(chipId)
-                );
+            case 'subtitle-style':
+                if (!this.deps.subtitleActions.run(chipId)) {
+                    this.deps.selectSubtitleTrack(
+                        chipId === SUBTITLES_OFF_CHIP_ID ? -1 : Number(chipId)
+                    );
+                }
                 return;
             case 'speed':
                 this.deps.selectSpeed(Number(chipId));
@@ -125,7 +165,35 @@ export class EmbeddedMpvDockPanelState {
             case 'picture':
                 // Sliders, not chips: the picture strip renders on its own.
                 return;
+            case 'more':
+                this.runOverflowAction(chipId as EmbeddedMpvOverflowAction);
+                return;
         }
+    }
+
+    /**
+     * A More chip opens its panel in place of the ribbon (focus returns to
+     * the More button when it closes) or, for recording, acts at once.
+     */
+    private runOverflowAction(action: EmbeddedMpvOverflowAction): void {
+        if (action === 'record') {
+            this.deps.toggleRecording();
+            this.deps.closePanels();
+            return;
+        }
+        this.openerKind = 'more';
+        this.deps.menus.open(action);
+        this.deps.revealControls();
+    }
+
+    /** Back leads from the appearance panel to the tracks, then to the dock. */
+    back(): void {
+        const { styleOpen } = this.deps.subtitleActions;
+        if (styleOpen()) {
+            styleOpen.set(false);
+            return;
+        }
+        this.close();
     }
 
     close(): void {
@@ -139,16 +207,23 @@ export class EmbeddedMpvDockPanelState {
         ) {
             return;
         }
-        this.deps
-            .playerRoot()
-            ?.querySelector<HTMLElement>(
+        const root = this.deps.playerRoot();
+        // A widened player drops the More button, so fall back to play.
+        const target =
+            root?.querySelector<HTMLElement>(
                 `[data-embedded-mpv-menu-button="${kind}"]`
-            )
-            ?.focus();
+            ) ??
+            root?.querySelector<HTMLElement>(
+                '.embedded-mpv-player__transport button'
+            );
+        target?.focus();
     }
 
     private buildActivePanel(): EmbeddedMpvDockPanelView | null {
         const { menus } = this.deps;
+        if (menus.moreOpen()) {
+            return this.buildMorePanel();
+        }
         if (menus.audioOpen()) {
             return {
                 kind: 'audio',
@@ -161,6 +236,9 @@ export class EmbeddedMpvDockPanelState {
                     selected: track.selected === true,
                 })),
             };
+        }
+        if (menus.subtitleOpen() && this.deps.subtitleActions.styleOpen()) {
+            return this.deps.subtitleActions.stylePanel();
         }
         if (menus.subtitleOpen()) {
             return {
@@ -176,11 +254,14 @@ export class EmbeddedMpvDockPanelState {
                         ),
                         selected: this.deps.selectedSubtitleTrackId() === null,
                     },
+                    // Ahead of the tracks: a movie can carry dozens of them.
+                    ...this.deps.subtitleActions.styleChips(),
                     ...this.deps.subtitleTracks().map((track, index) => ({
                         id: String(track.id),
                         label: this.deps.subtitleTrackLabel(track, index),
                         selected: track.selected === true,
                     })),
+                    ...this.deps.subtitleActions.trailingChips(),
                 ],
             };
         }
@@ -227,5 +308,28 @@ export class EmbeddedMpvDockPanelState {
             };
         }
         return null;
+    }
+
+    private buildMorePanel(): EmbeddedMpvDockPanelView {
+        const recording = this.deps.isRecording();
+        return {
+            kind: 'more',
+            title: this.deps.translateLabel('SHOW_MORE'),
+            actions: true,
+            chips: this.deps.overflowActions().map((action) => {
+                const view = OVERFLOW_ACTION_VIEW[action];
+                const stop = action === 'record' && recording;
+                return {
+                    id: action,
+                    icon: stop ? 'stop_circle' : view.icon,
+                    label: this.deps.translateLabel(
+                        stop
+                            ? 'EMBEDDED_MPV.PLAYER.STOP_RECORDING'
+                            : view.labelKey
+                    ),
+                    selected: false,
+                };
+            }),
+        };
     }
 }

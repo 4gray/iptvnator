@@ -61,9 +61,27 @@ export function buildXtreamRefreshPreparationPhaseLabel(
             return translate(
                 'WORKSPACE.SHELL.XTREAM_REFRESH_DELETING_CATEGORIES'
             );
+        // An in-place refresh downloads first and replaces afterwards.
+        case 'loading-categories':
+        case 'loading-content':
+            return translate('WORKSPACE.SHELL.XTREAM_IMPORT_LOADING');
+        case 'saving-categories':
+        case 'saving-content':
+            return translate('WORKSPACE.SHELL.XTREAM_IMPORT_SAVING');
+        case 'restoring':
+            return translate('WORKSPACE.SHELL.XTREAM_IMPORT_RESTORING_RECENT');
         default:
             return translate('WORKSPACE.SHELL.XTREAM_REFRESH_COLLECTING_DATA');
     }
+}
+
+/** Whether a refresh phase waits for the source or works on this device. */
+export function buildXtreamRefreshPreparationTone(
+    phase: XtreamRefreshPreparationPhase
+): XtreamImportPhaseTone {
+    return phase === 'loading-categories' || phase === 'loading-content'
+        ? 'remote'
+        : 'local';
 }
 
 export function buildXtreamImportSourceLabel(

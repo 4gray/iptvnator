@@ -35,7 +35,6 @@ import { DialogService } from '@iptvnator/ui/components';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     PlaylistDeleteActionService,
-    RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
@@ -51,6 +50,7 @@ import {
     DashboardTrendingService,
     GlobalRecentItem,
     getRecentLivePlaylistNavigation,
+    getTitleMatchNavigation,
     resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
@@ -135,7 +135,6 @@ export class WorkspaceDashboardRailsComponent {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly sourceExpiry = inject(DashboardSourceExpiryService);
     readonly trendingService = inject(DashboardTrendingService);
@@ -144,7 +143,6 @@ export class WorkspaceDashboardRailsComponent {
     readonly hasPlaylists = computed(() => this.data.playlists().length > 0);
     readonly ready = this.data.dashboardReady;
     readonly xtreamPlaylistCount = this.data.xtreamPlaylistCount;
-    readonly isElectron = this.runtime.isElectron;
 
     readonly skeletonRails = SKELETON_RAILS;
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
@@ -671,16 +669,12 @@ export class WorkspaceDashboardRailsComponent {
             imageUrl: item.posterUrl ?? undefined,
             icon: item.mediaType === 'movie' ? 'movie' : 'video_library',
             contentType: item.mediaType === 'movie' ? 'movie' : 'series',
-            link: item.match
-                ? [
-                      '/workspace/xtreams',
-                      item.match.playlistId,
-                      item.match.type === 'movie' ? 'vod' : 'series',
-                      String(item.match.categoryId),
-                      String(item.match.xtreamId),
-                  ]
-                : ['/workspace/search'],
-            ...(item.match ? {} : { queryParams: { q: item.title } }),
+            ...(item.match
+                ? getTitleMatchNavigation(item.match)
+                : {
+                      link: ['/workspace/search'],
+                      queryParams: { q: item.title },
+                  }),
         };
     }
 
@@ -701,13 +695,7 @@ export class WorkspaceDashboardRailsComponent {
             imageUrl: item.posterUrl ?? undefined,
             icon: item.mediaType === 'movie' ? 'movie' : 'video_library',
             contentType: item.mediaType === 'movie' ? 'movie' : 'series',
-            link: [
-                '/workspace/xtreams',
-                item.match.playlistId,
-                item.match.type === 'movie' ? 'vod' : 'series',
-                String(item.match.categoryId),
-                String(item.match.xtreamId),
-            ],
+            ...getTitleMatchNavigation(item.match),
         };
     }
 

@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { from, of } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
@@ -36,6 +37,8 @@ async function setup(
         forced?: boolean;
         setupPin?: boolean;
         syncs?: { activity: boolean; favorites: boolean; history: boolean };
+        /** The page url, for the picker's `?add=1` hand-over. */
+        url?: string;
     } = {}
 ) {
     localStorage.setItem(
@@ -44,13 +47,14 @@ async function setup(
     );
     await prepareSourceConnection();
     const fake = fakeRuntime(options.profiles);
-    const dialogOpen = jest.fn();
-    const confirmPin = jest.fn(async () => options.parental ?? true);
-    const setupPin = jest.fn(async () => options.setupPin ?? true);
+    const dialogOpen = vi.fn();
+    const navigate = vi.fn(async () => true);
+    const confirmPin = vi.fn(async () => options.parental ?? true);
+    const setupPin = vi.fn(async () => options.setupPin ?? true);
     const syncs = signal(
         options.syncs ?? { activity: true, favorites: true, history: true }
     );
-    const enableAll = jest.fn(async () => {
+    const enableAll = vi.fn(async () => {
         syncs.set({ activity: true, favorites: true, history: true });
         return true;
     });
@@ -58,10 +62,10 @@ async function setup(
         parts: syncs,
         allOn: () => Object.values(syncs()).every(Boolean),
         busy: signal(false),
-        load: jest.fn(async () => null),
+        load: vi.fn(async () => null),
         enableAll,
     };
-    const openConfirmDialog = jest.fn(async (data: { onConfirm: () => void }) =>
+    const openConfirmDialog = vi.fn(async (data: { onConfirm: () => void }) =>
         data.onConfirm()
     );
     TestBed.configureTestingModule({
@@ -83,13 +87,31 @@ async function setup(
                               : 'none',
                     forced: () => options.forced ?? false,
                     setupPin,
-                    setForced: jest.fn(),
+                    setForced: vi.fn(),
                 },
             },
             { provide: ProfileSeparationService, useValue: separation },
             { provide: DialogService, useValue: { openConfirmDialog } },
+            ...(options.url
+                ? [
+                      {
+                          provide: Router,
+                          useValue: {
+                              url: options.url,
+                              parseUrl: (url: string) => ({
+                                  queryParams: Object.fromEntries(
+                                      new URLSearchParams(url.split('?')[1])
+                                  ),
+                              }),
+                              navigate,
+                          },
+                      },
+                  ]
+                : []),
         ],
     });
+    if (options.url)
+        dialogOpen.mockReturnValue({ afterClosed: () => of(undefined) });
     const fixture = TestBed.createComponent(SettingsProfilesSectionComponent);
     const settle = async () => {
         // The runtime arrives through a dynamic import.
@@ -101,9 +123,20 @@ async function setup(
     fixture.detectChanges();
     await settle();
     const el = fixture.nativeElement as HTMLElement;
+    /** In the section, or in a row menu that is open in the overlay. */
     const q = (id: string) =>
-        el.querySelector<HTMLElement>(`[data-test-id="${id}"]`);
+        el.querySelector<HTMLElement>(`[data-test-id="${id}"]`) ??
+        document.querySelector<HTMLElement>(
+            `.cdk-overlay-container [data-test-id="${id}"]`
+        );
+    const openMenu = async (profileId: string) => {
+        q(`profile-menu-${profileId}`)!.click();
+        await settle();
+    };
+    /** Move and delete live in the row's menu: open it first. */
     const click = async (id: string) => {
+        const inMenu = /^profile-(?:move-up|move-down|delete)-(.+)$/.exec(id);
+        if (inMenu && !q(id)) await openMenu(inMenu[1]);
         q(id)!.click();
         await settle();
     };
@@ -137,8 +170,10 @@ async function setup(
         el,
         q,
         click,
+        openMenu,
         answerDialog,
         dialogOpen,
+        navigate,
         confirmPin,
         openConfirmDialog,
         setupPin,
@@ -151,7 +186,7 @@ describe('SettingsProfilesSectionComponent', () => {
     beforeEach(() => localStorage.clear());
 
     it('lists profiles in order with kids and PIN badges, and no delete or reorder for Default', async () => {
-        const { q, el } = await setup();
+        const { q, el, openMenu } = await setup();
         const rows = Array.from(
             el.querySelectorAll('[data-test-id^="profile-row-"]')
         ).map((row) => row.getAttribute('data-test-id'));
@@ -171,11 +206,23 @@ describe('SettingsProfilesSectionComponent', () => {
                 '[data-test-id="profile-badge-pin"]'
             )
         ).toBeTruthy();
-        expect(q(`profile-delete-${DEFAULT_PROFILE_ID}`)).toBeNull();
-        expect(q(`profile-move-up-${DEFAULT_PROFILE_ID}`)).toBeNull();
+        // Default has no menu: it cannot be moved or deleted.
+        expect(q(`profile-menu-${DEFAULT_PROFILE_ID}`)).toBeNull();
+        expect(q(`profile-edit-${DEFAULT_PROFILE_ID}`)).toBeTruthy();
+        expect(q('profile-main-caption')?.textContent).toContain(
+            'SETTINGS.PROFILES.MAIN_PROFILE'
+        );
+        await openMenu(ADULT_ID);
         expect(
             (q(`profile-move-up-${ADULT_ID}`) as HTMLButtonElement).disabled
         ).toBe(true);
+        expect(
+            q(`profile-delete-${ADULT_ID}`)!.classList.contains(
+                'app-menu-item--danger'
+            )
+        ).toBe(true);
+        document.body.click();
+        await openMenu(PIN_ID);
         expect(
             (q(`profile-move-down-${PIN_ID}`) as HTMLButtonElement).disabled
         ).toBe(true);
@@ -190,34 +237,17 @@ describe('SettingsProfilesSectionComponent', () => {
         expect(fake.runtime.refresh).toHaveBeenCalled();
     });
 
-    describe('the note on what is still shared', () => {
-        const note = (q: (id: string) => HTMLElement | null) =>
-            ['favorites', 'history', 'activity'].filter((id) =>
-                q(`profiles-shared-note-${id}`)
-            );
-
-        it('lists every part when all syncs are off', async () => {
-            const { q } = await setup({
-                syncs: { activity: false, favorites: false, history: false },
-            });
-            expect(note(q)).toEqual(['favorites', 'history', 'activity']);
-            expect(q('profiles-shared-note-favorites')?.textContent).toContain(
-                'SETTINGS.PROFILES.SHARED_NOTE_FAVORITES'
-            );
+    it('says once, in the list of parts, what is still shared', async () => {
+        const { q } = await setup({
+            syncs: { activity: true, favorites: false, history: true },
         });
-
-        it('lists only the parts whose sync is off', async () => {
-            const { q } = await setup({
-                syncs: { activity: true, favorites: false, history: true },
-            });
-            expect(note(q)).toEqual(['favorites']);
-        });
-
-        it('is gone when all syncs are on', async () => {
-            const { q } = await setup();
-            expect(q('profiles-shared-note')).toBeNull();
-            expect(note(q)).toEqual([]);
-        });
+        expect(q('profiles-shared-note')).toBeNull();
+        expect(q('profiles-part-favorites')?.textContent).toContain(
+            'SETTINGS.PROFILES.PART_SHARED'
+        );
+        expect(q('profiles-part-history')?.textContent).toContain(
+            'SETTINGS.PROFILES.PART_SEPARATE'
+        );
     });
 
     it('hides the start choice and the consent offer while profiles are off, and keeps the list for setting up', async () => {
@@ -616,13 +646,22 @@ describe('SettingsProfilesSectionComponent', () => {
         ]);
     });
 
+    it("returns focus to the moved profile's menu button", async () => {
+        const { fake, click, q, fixture } = await setup();
+        document.body.appendChild(fixture.nativeElement);
+        fake.client.reorder.mockResolvedValue(ok({}));
+        await click(`profile-move-up-${KIDS_ID}`);
+        expect(document.activeElement).toBe(q(`profile-menu-${KIDS_ID}`));
+        fixture.nativeElement.remove();
+    });
+
     it.each([
         [{ code: 'profile_name_taken' as const }],
         [{ code: 'profile_limit' as const }],
         [{ code: 'offline' as const }],
         [{ code: 'default_profile' as const }],
     ])(
-        'keeps the form open and returns %p when the save fails',
+        'keeps the form open and returns %j when the save fails',
         async (error) => {
             const { fake, click, dialogOpen } = await setup();
             fake.client.create.mockResolvedValue(fail(error));
@@ -667,9 +706,15 @@ describe('SettingsProfilesSectionComponent', () => {
         const last = q('profiles-start-last')!;
         expect(ask.tabIndex).toBe(0);
         expect(last.tabIndex).toBe(-1);
+        // The chosen option is drawn as the kit's selected segment.
+        expect(ask.classList).toContain('theme-switcher__option--selected');
+        expect(last.classList).not.toContain(
+            'theme-switcher__option--selected'
+        );
         ask.dispatchEvent(
             new KeyboardEvent('keydown', {
                 key: 'ArrowRight',
+                bubbles: true,
                 cancelable: true,
             })
         );
@@ -677,10 +722,34 @@ describe('SettingsProfilesSectionComponent', () => {
         expect(last.getAttribute('aria-checked')).toBe('true');
         expect(last.tabIndex).toBe(0);
         expect(document.activeElement).toBe(last);
+        expect(last.classList).toContain('theme-switcher__option--selected');
         last.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true })
+            new KeyboardEvent('keydown', {
+                key: 'ArrowUp',
+                bubbles: true,
+                cancelable: true,
+            })
         );
         fixture.detectChanges();
         expect(ask.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('opens the add form when the picker hands over with ?add=1, once', async () => {
+        const { dialogOpen, navigate } = await setup({
+            url: '/workspace/settings/profiles?add=1',
+        });
+        expect(dialogOpen).toHaveBeenCalledTimes(1);
+        expect(dialogOpen.mock.calls[0][1].data.profile).toBeUndefined();
+        expect(navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({ queryParams: { add: null } })
+        );
+    });
+
+    it('leaves the form closed on a plain visit', async () => {
+        const { dialogOpen } = await setup({
+            url: '/workspace/settings/profiles',
+        });
+        expect(dialogOpen).not.toHaveBeenCalled();
     });
 });

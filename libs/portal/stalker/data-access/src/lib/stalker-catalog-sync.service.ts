@@ -1,9 +1,7 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import { DataService } from '@iptvnator/services';
 import {
-    createPortalRequestError,
-    readPortalRequestFailure,
     STALKER_CATALOG_TYPES,
     type PlaylistMeta,
     type StalkerCatalogPageWrite,
@@ -15,18 +13,18 @@ import {
     crawlStalkerCatalog,
     type StalkerCatalogCrawlOptions,
 } from './stalker-catalog-crawl';
+import { StalkerCatalogChecksService } from './stalker-catalog-checks.service';
 import {
+    fetchStalkerCatalogPage,
     isStalkerCatalogRefusal,
-    parseStalkerCatalogPage,
     stalkerCatalogRowId,
     toStalkerCatalogItem,
-    type StalkerCatalogResponse,
     type StalkerCatalogWireRow,
 } from './stalker-catalog-page';
+import { createStalkerCatalogFastSync } from './stalker-catalog-quick-refresh';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
-import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 import { StalkerSessionService } from './stalker-session.service';
-import { StalkerRequestDeps, executeStalkerRequest } from './stores/utils';
+import type { StalkerRequestDeps } from './stores/utils';
 
 export interface StalkerCatalogSyncSnapshot {
     /** Empty while the source has no local copy. */
@@ -51,6 +49,7 @@ const RESUMABLE: readonly StalkerCatalogStatus[] = ['queued', 'running'];
 export class StalkerCatalogSyncService {
     private readonly logger = createLogger('StalkerCatalogSync');
     private readonly portalRepair = inject(StalkerPortalRepairService);
+    private readonly checks = inject(StalkerCatalogChecksService);
     /**
      * A completed repair is honoured, but the crawl never starts one: a
      * repair probes the portal with several requests, which is the opposite
@@ -87,13 +86,8 @@ export class StalkerCatalogSyncService {
         'delayMs' | 'jitterMs' | 'retryDelayMs' | 'wait'
     > = {};
 
-    /** The source whose catalog is being read, if any. */
-    readonly activePlaylistId = computed(
-        () =>
-            Object.entries(this.snapshots()).find(
-                ([, snapshot]) => snapshot.activeType !== null
-            )?.[0] ?? null
-    );
+    /** Every source whose stored state has been read, by playlist id. */
+    readonly all = this.snapshots.asReadonly();
 
     get isAvailable(): boolean {
         return (
@@ -125,6 +119,9 @@ export class StalkerCatalogSyncService {
             mayResume() &&
             types.some((state) => RESUMABLE.includes(state.status))
         ) {
+            if (types.every((state) => state.completedAt)) {
+                this.checks.begin(playlist._id, true);
+            }
             this.enqueue(playlist);
         }
     }
@@ -170,6 +167,10 @@ export class StalkerCatalogSyncService {
         const isRefresh =
             known.length === STALKER_CATALOG_TYPES.length &&
             known.every((state) => state.status === 'complete');
+        // Any pass over a copy that was finished once reports what it found.
+        if (known.length > 0 && known.every((state) => state.completedAt)) {
+            this.checks.begin(playlistId);
+        }
         for (const type of STALKER_CATALOG_TYPES) {
             const state = known.find((candidate) => candidate.type === type);
             if (state?.status === 'complete' && !isRefresh) {
@@ -194,9 +195,9 @@ export class StalkerCatalogSyncService {
             pending.cancelled = true;
         }
         this.dequeue(playlistId);
-        const wasActive = this.active?.playlistId === playlistId;
-        if (wasActive) {
-            this.active?.controller.abort();
+        this.checks.cancel(playlistId);
+        if (this.active?.playlistId === playlistId) {
+            this.active.controller.abort();
         }
         await this.rest(playlistId);
     }
@@ -220,6 +221,7 @@ export class StalkerCatalogSyncService {
             pending.removed = true;
         }
         this.dequeue(playlistId);
+        this.checks.forget(playlistId);
         if (this.active?.playlistId === playlistId) {
             this.active.controller.abort();
         }
@@ -329,19 +331,22 @@ export class StalkerCatalogSyncService {
         const playlistId = playlist._id;
         const { type, run } = state;
         this.patch(playlistId, { activeType: type });
+        const fast = createStalkerCatalogFastSync(state);
         const result = await crawlStalkerCatalog<StalkerCatalogWireRow>({
+            ...fast.pacing,
             ...this.pacing,
             signal,
             startPage: state.nextPage,
             alreadyLoaded: state.loaded,
             isRefusal: isStalkerCatalogRefusal,
             rowId: stalkerCatalogRowId,
-            fetchPage: (page) => this.fetchPage(playlist, type, page),
+            fetchPage: (page) =>
+                fetchStalkerCatalogPage(this.requestDeps, playlist, type, page),
             onPage: async (rows, progress) => {
                 // A page that arrives after Stop or Remove must not be
                 // written behind the state the user has just chosen.
                 signal.throwIfAborted();
-                await this.save(playlistId, {
+                const known = await this.save(playlistId, {
                     type,
                     status: 'running',
                     run,
@@ -349,12 +354,14 @@ export class StalkerCatalogSyncService {
                     total: progress.total,
                     items: rows.map(toStalkerCatalogItem),
                 });
+                this.checks.found(playlistId, type, rows.length - known);
                 this.patchType(playlistId, type, {
                     status: 'running',
                     nextPage: progress.page + 1,
                     loaded: progress.loaded,
                     total: progress.total ?? state.total,
                 });
+                return fast.afterPage(rows.length, known, progress);
             },
         });
         if (signal.aborted) {
@@ -371,43 +378,23 @@ export class StalkerCatalogSyncService {
             nextPage: status === 'complete' ? 1 : result.nextPage,
             total: result.total,
             items: [],
+            // A refresh that reached the copy has not looked for removals.
+            ...(fast.caughtUp && status === 'complete'
+                ? { keepUnseen: true }
+                : {}),
         });
         await this.reload(playlistId, type);
+        const isLast =
+            type === STALKER_CATALOG_TYPES[STALKER_CATALOG_TYPES.length - 1];
+        this.checks.ended(playlistId, status, isLast);
         return status === 'complete';
     }
 
-    private async fetchPage(
-        playlist: PlaylistMeta,
-        type: StalkerCatalogType,
-        page: number
-    ) {
-        const response = await executeStalkerRequest<StalkerCatalogResponse>(
-            this.requestDeps,
-            playlist,
-            {
-                action: 'get_ordered_list',
-                type,
-                ...(type === 'vod' ? { genre: '0' } : {}),
-                category: '*',
-                sortby: 'added',
-                p: page,
-            },
-            { silent: true }
-        );
-        if (isStalkerAuthorizationFailure(response)) {
-            throw response;
-        }
-        const transportFailure = readPortalRequestFailure(response);
-        if (transportFailure) {
-            throw createPortalRequestError(transportFailure, 'stalker');
-        }
-        return parseStalkerCatalogPage(response);
-    }
-
+    /** Resolves with how many of the page's titles the copy already held. */
     private async save(
         playlistId: string,
         page: StalkerCatalogPageWrite
-    ): Promise<void> {
+    ): Promise<number> {
         const write = window.electron.dbSaveStalkerCatalogPage(
             playlistId,
             page
@@ -421,6 +408,7 @@ export class StalkerCatalogSyncService {
         if (result?.success !== true) {
             throw new Error('The Stalker catalog page was not stored.');
         }
+        return result.known ?? 0;
     }
 
     /** Publishes the stored state, keeping the type that is being read. */

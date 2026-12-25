@@ -2,17 +2,20 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
     output,
 } from '@angular/core';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
+import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access/workspace-back';
 import {
     TitleResultItem,
     TitleResultsComponent,
     TitleResultsScope,
 } from '../title-results/title-results.component';
+import { StateViewComponent } from '@iptvnator/ui/state';
 import { DiscoverRouteParams } from './discover-params';
 
 /**
@@ -24,6 +27,7 @@ import { DiscoverRouteParams } from './discover-params';
     selector: 'app-discover-view',
     imports: [
         MatProgressSpinnerModule,
+        StateViewComponent,
         TranslatePipe,
         TitleResultsComponent,
     ],
@@ -35,6 +39,10 @@ export class DiscoverViewComponent<T extends TitleResultItem> {
     readonly facets = input.required<DiscoverRouteParams>();
     readonly items = input<T[]>([]);
     readonly isLoading = input(false);
+    /** False while TMDB metadata is off: the page explains instead of loading */
+    readonly tmdbEnabled = input(true);
+    /** The TMDB request failed (TMDB is on) */
+    readonly loadFailed = input(false);
     /** Cross-playlist matching in flight (All-portals scope) */
     readonly isMatching = input(false);
     /** Shows the all/in-library filter (portals with a local catalog) */
@@ -47,6 +55,7 @@ export class DiscoverViewComponent<T extends TitleResultItem> {
     /** The workspace header's Back on this page. */
     readonly backClicked = output<void>();
     readonly scopeChanged = output<TitleResultsScope>();
+    readonly retryRequested = output<void>();
 
     readonly mediaTypeLabelKey = computed(() =>
         this.facets().type === 'tv'
@@ -63,6 +72,12 @@ export class DiscoverViewComponent<T extends TitleResultItem> {
             facets.countryLabel ?? facets.countryCode,
         ].filter((label): label is string => label !== null);
     });
+
+    private readonly router = inject(Router);
+
+    openTmdbSettings(): void {
+        void this.router.navigate(['/workspace/settings', 'tmdb']);
+    }
 
     constructor() {
         registerWorkspaceBack({ run: () => this.backClicked.emit() });

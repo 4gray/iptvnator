@@ -40,7 +40,9 @@ async function openFolderDialog(
         name: `${title}…`,
     });
     await expect(menuItem).toBeVisible();
+    // "Hide channel" is the last entry, the folder is right above it.
     await page.keyboard.press('End');
+    await page.keyboard.press('ArrowUp');
     await expect(menuItem).toBeFocused();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: title });

@@ -204,11 +204,7 @@ export class FavoriteChannelFoldersService {
         return this.mutate(async (key) => {
             const digest = await this.prepareDigest();
             const keys = items.map((item) => channelKey(item, digest));
-            if (
-                !keys.length ||
-                keys.some((key) => key === null) ||
-                (options?.add && items.length !== 1)
-            ) {
+            if (!keys.length || keys.some((key) => key === null)) {
                 throw new Error('Missing favorite channel identity');
             }
 
@@ -222,10 +218,15 @@ export class FavoriteChannelFoldersService {
             const favorites = this.injector.get(UnifiedFavoritesDataService);
             const members = await this.membershipKeys(favorites, items, digest);
             fence();
-            const missing = keys.some(
-                (key) => key !== null && !members.has(key)
-            );
-            if (missing && !options?.add) {
+            const missing = items
+                .map((item, index) => ({ item, key: keys[index] }))
+                .filter(
+                    (
+                        entry
+                    ): entry is { item: typeof entry.item; key: string } =>
+                        entry.key !== null && !members.has(entry.key)
+                );
+            if (missing.length > 0 && !options?.add) {
                 throw new Error('A channel is no longer in favorites');
             }
 
@@ -242,30 +243,39 @@ export class FavoriteChannelFoldersService {
                 id = destination;
                 if (id) this.requireFolder(current, id);
             }
-            const assignments = { ...current.assignments };
-            for (const key of keys) {
-                if (key === null) continue;
-                if (id) assignments[key] = id;
-                else delete assignments[key];
-            }
-            const next: FolderDocument = { version: 1, folders, assignments };
+            const file = (
+                document: FolderDocument,
+                filed: readonly (string | null)[]
+            ): FolderDocument => {
+                const assignments = { ...document.assignments };
+                for (const key of filed) {
+                    if (key === null) continue;
+                    if (id) assignments[key] = id;
+                    else delete assignments[key];
+                }
+                return { version: 1, folders, assignments };
+            };
 
-            if (missing) {
+            // Each added favorite is filed before the next one is added, so
+            // a failure halfway leaves no favorite outside its folder.
+            let stored = current;
+            for (const { item, key: added } of missing) {
                 // Check storage before adding membership. A pending marker
                 // never makes the proposed folder or assignment visible.
-                await this.write(key, {
-                    ...current,
-                    pendingAdd: keys[0] ?? undefined,
-                });
+                await this.write(key, { ...stored, pendingAdd: added });
                 try {
                     fence();
-                    await favorites.addFavorite(items[0]);
+                    await favorites.addFavorite(item);
                 } catch (error) {
-                    await this.write(key, current).catch(() => undefined);
+                    await this.write(key, stored).catch(() => undefined);
                     throw error;
                 }
+                stored = file(stored, [added]);
+                await this.commit(key, stored);
             }
-            await this.commit(key, next);
+            if (keys.length > missing.length) {
+                await this.commit(key, file(stored, keys));
+            }
         });
     }
 

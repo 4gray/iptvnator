@@ -1,6 +1,7 @@
+import { signal } from '@angular/core';
 import { FormArray, FormControl } from '@angular/forms';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     Language,
@@ -46,10 +47,10 @@ describe('SettingsComponent form', () => {
     let epgBridge: Partial<EpgRuntimeBridgeService>;
     const originalElectron = window.electron;
 
-    beforeEach(waitForAsync(() => {
+    beforeEach(async () => {
         epgBridge = createEpgBridgeStub();
-        configureSettingsComponentTestBed(epgBridge);
-    }));
+        await configureSettingsComponentTestBed(epgBridge);
+    });
 
     beforeEach(() => {
         window.electron = createElectronStub();
@@ -82,7 +83,7 @@ describe('SettingsComponent form', () => {
             setSettingsSection('appearance');
             fixture.detectChanges();
             const service = TestBed.inject(SettingsService);
-            const changeTheme = jest.spyOn(service, 'changeTheme');
+            const changeTheme = vi.spyOn(service, 'changeTheme');
             const saved = component.settingsForm.value.theme;
             const option = (fixture.nativeElement as HTMLElement).querySelector(
                 `[data-test-id="${value}"]`
@@ -106,7 +107,7 @@ describe('SettingsComponent form', () => {
         setSettingsSection('appearance');
         fixture.detectChanges();
         const service = TestBed.inject(SettingsService);
-        const changeThemeAccent = jest.spyOn(service, 'changeThemeAccent');
+        const changeThemeAccent = vi.spyOn(service, 'changeThemeAccent');
         const root = fixture.nativeElement as HTMLElement;
         const themeSwatch = root.querySelector(
             '[data-test-id="theme-accent-theme"]'
@@ -137,10 +138,10 @@ describe('SettingsComponent form', () => {
 
     it('keeps the staged appearance and its preview through a backup import', () => {
         const service = TestBed.inject(SettingsService);
-        const changeThemeAccent = jest.spyOn(service, 'changeThemeAccent');
-        const changeSystemThemes = jest.spyOn(service, 'changeSystemThemes');
-        const changeTheme = jest.spyOn(service, 'changeTheme');
-        jest.spyOn(component.backup, 'importData').mockImplementation(
+        const changeThemeAccent = vi.spyOn(service, 'changeThemeAccent');
+        const changeSystemThemes = vi.spyOn(service, 'changeSystemThemes');
+        const changeTheme = vi.spyOn(service, 'changeTheme');
+        vi.spyOn(component.backup, 'importData').mockImplementation(
             (onImported) => onImported()
         );
 
@@ -170,7 +171,7 @@ describe('SettingsComponent form', () => {
         setSettingsSection('appearance');
         fixture.detectChanges();
         const service = TestBed.inject(SettingsService);
-        const changeSystemThemes = jest.spyOn(service, 'changeSystemThemes');
+        const changeSystemThemes = vi.spyOn(service, 'changeSystemThemes');
         const root = fixture.nativeElement as HTMLElement;
         expect(component.settingsForm.value.theme).toBe(Theme.SystemTheme);
 
@@ -359,6 +360,10 @@ describe('SettingsComponent form', () => {
         fixture.destroy();
         (window as { electron?: typeof window.electron }).electron = undefined;
         fixture = TestBed.createComponent(SettingsComponent);
+        vi.spyOn(
+            fixture.componentInstance.appUpdate,
+            'checkAppVersion'
+        ).mockImplementation(() => undefined);
         fixture.detectChanges();
         expect(
             (fixture.nativeElement as HTMLElement).querySelector(
@@ -597,7 +602,7 @@ describe('SettingsComponent form', () => {
         });
 
         it('hides again after a successful save', async () => {
-            const save = jest.spyOn(component.form, 'save');
+            const save = vi.spyOn(component.form, 'save');
             component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
             component.settingsForm.markAsDirty();
             fixture.detectChanges();
@@ -622,7 +627,7 @@ describe('SettingsComponent form', () => {
                 if (pendingStep === 'storage') {
                     settingsStore.applyNextUpdateThen(() => pending);
                 } else {
-                    jest.spyOn(
+                    vi.spyOn(
                         window.electron,
                         'updateSettings'
                     ).mockReturnValueOnce(pending);
@@ -632,7 +637,7 @@ describe('SettingsComponent form', () => {
                     startupWindowMode: 'maximized',
                 });
                 component.settingsForm.markAsDirty();
-                const save = jest.spyOn(component.form, 'save');
+                const save = vi.spyOn(component.form, 'save');
                 component.onSubmit();
                 await Promise.resolve();
 
@@ -676,7 +681,7 @@ describe('SettingsComponent form', () => {
             'ignores an older $pendingStep save after a newer save (failed: $failed)',
             async ({ pendingStep, failed }) => {
                 await fixture.whenStable();
-                const changeLanguage = jest
+                const changeLanguage = vi
                     .spyOn(TestBed.inject(AppDateLocaleService), 'use')
                     .mockResolvedValue(undefined);
                 let finishOlderSave!: () => void;
@@ -688,7 +693,7 @@ describe('SettingsComponent form', () => {
                 if (pendingStep === 'storage') {
                     settingsStore.applyNextUpdateThen(() => pending);
                 } else {
-                    jest.spyOn(
+                    vi.spyOn(
                         window.electron,
                         'updateSettings'
                     ).mockReturnValueOnce(pending);
@@ -731,23 +736,23 @@ describe('SettingsComponent form', () => {
 
         it('preserves a newer theme preview while applying only the submitted language', async () => {
             await fixture.whenStable();
-            const changeTheme = jest.spyOn(
+            const changeTheme = vi.spyOn(
                 TestBed.inject(SettingsService),
                 'changeTheme'
             );
-            const changeLanguage = jest
+            const changeLanguage = vi
                 .spyOn(TestBed.inject(AppDateLocaleService), 'use')
                 .mockResolvedValue(undefined);
             let finishUpdate!: () => void;
             const pending = new Promise<void>((resolve) => {
                 finishUpdate = resolve;
             });
-            jest.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
+            vi.spyOn(window.electron, 'updateSettings').mockReturnValueOnce(
                 pending
             );
             component.form.selectTheme(Theme.DarkTheme);
             component.settingsForm.patchValue({ language: Language.GERMAN });
-            const save = jest.spyOn(component.form, 'save');
+            const save = vi.spyOn(component.form, 'save');
             component.onSubmit();
             await Promise.resolve();
 
@@ -773,7 +778,7 @@ describe('SettingsComponent form', () => {
         // the page re-renders without a form subscription; no forced render
         // here, so a regression shows.
         it('hides after a save on a page without a form section', async () => {
-            const save = jest.spyOn(component.form, 'save');
+            const save = vi.spyOn(component.form, 'save');
             setSettingsSection('backup');
             fixture.autoDetectChanges();
             component.settingsForm.get('theme')?.setValue(Theme.DarkTheme);
@@ -983,7 +988,10 @@ describe('SettingsComponent form', () => {
             fixture = TestBed.createComponent(SettingsComponent);
             component = fixture.componentInstance;
             stubSettingsSideEffects(component);
+            const loadSettings = vi.spyOn(component.form, 'loadSettings');
             fixture.detectChanges();
+            // Angular stability can precede the async ngOnInit hydration.
+            await loadSettings.mock.results[0].value;
             await fixture.whenStable();
             expect(component.form.restartPendingControls()).toEqual([
                 'startupWindowMode',
@@ -997,29 +1005,85 @@ describe('SettingsComponent form', () => {
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 
-        it('compares the frame-copy opt-in against the engine the app runs', async () => {
-            // Stored true, but the engine could not honour it at launch.
-            component.form.setRunningValue('embeddedMpvFrameCopy', false);
-            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(true);
+        it('compares the compatibility mode against the engine the app runs', async () => {
+            // The probe answer is withdrawn so the page's own effect does
+            // not overwrite the running values this test sets by hand.
+            component.embeddedMpv.support.set(null);
+            fixture.detectChanges();
+            // Stored true, but the app launched on the other engine.
+            component.form.setRunningValue('embeddedMpvNativeView', false);
+            component.settingsForm.get('embeddedMpvNativeView')?.setValue(true);
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
 
             expect(component.form.restartPendingControls()).toEqual([
-                'embeddedMpvFrameCopy',
+                'embeddedMpvNativeView',
             ]);
 
             // A staged, unsaved edit back to the launch value changes nothing:
             // the saved setting still needs the restart.
-            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(false);
-            component.form.setRunningValue('embeddedMpvFrameCopy', false);
+            component.settingsForm
+                .get('embeddedMpvNativeView')
+                ?.setValue(false);
+            component.form.setRunningValue('embeddedMpvNativeView', false);
             expect(component.form.restartPendingControls()).toEqual([
-                'embeddedMpvFrameCopy',
+                'embeddedMpvNativeView',
             ]);
 
-            // The engine catches up (a later probe reports frame copy): the
+            // The engine catches up (a later probe reports native view): the
             // notice goes without another save.
-            component.form.setRunningValue('embeddedMpvFrameCopy', true);
+            component.form.setRunningValue('embeddedMpvNativeView', true);
+            expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('takes the running engine from the probe where frame-copy is available', async () => {
+            Object.assign(component.embeddedMpv, {
+                frameCopyAvailable: signal(true),
+            });
+            // Frame-copy is usable, yet this launch runs native-view (an env
+            // override, or Embedded MPV was picked after launch): the saved
+            // default needs a restart to apply.
+            settingsStore._setSettings({ player: VideoPlayer.EmbeddedMpv });
+            component.embeddedMpv.support.set({
+                supported: true,
+                platform: 'darwin',
+                engine: 'native',
+                frameCopyAvailable: true,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.form.restartPendingControls()).toEqual([
+                'embeddedMpvNativeView',
+            ]);
+        });
+
+        it('asks for no engine restart while another player is saved', async () => {
+            Object.assign(component.embeddedMpv, {
+                frameCopyAvailable: signal(true),
+            });
+            component.embeddedMpv.support.set({
+                supported: true,
+                platform: 'darwin',
+                engine: 'native',
+                frameCopyAvailable: true,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('asks for no restart when the engine choice cannot change what runs', async () => {
+            // Frame-copy is not available: both values run native-view, so
+            // the page dropped the control from the launch record.
+            component.form.setRunningValue('embeddedMpvNativeView', undefined);
+            component.settingsForm.get('embeddedMpvNativeView')?.setValue(true);
+            component.settingsForm.markAsDirty();
+            component.onSubmit();
+            await fixture.whenStable();
+
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 
@@ -1059,7 +1123,7 @@ describe('SettingsComponent form', () => {
 
     describe('Saving', () => {
         it('shows the save confirmation snackbar at the bottom center with the settings offset class', () => {
-            jest.spyOn(translate, 'instant').mockReturnValue('Settings saved');
+            vi.spyOn(translate, 'instant').mockReturnValue('Settings saved');
 
             component.applyChangedSettings();
 
@@ -1071,10 +1135,7 @@ describe('SettingsComponent form', () => {
         });
 
         it('saves only the staged edits and mirrors the merged settings', async () => {
-            const updateSettings = jest.spyOn(
-                window.electron,
-                'updateSettings'
-            );
+            const updateSettings = vi.spyOn(window.electron, 'updateSettings');
             component.settingsForm.get('showCaptions')?.setValue(true);
             component.settingsForm.markAsDirty();
 
@@ -1109,11 +1170,11 @@ describe('SettingsComponent form', () => {
         });
 
         it('clears external player paths in Electron when saved as empty', async () => {
-            const setMpvPlayerPath = jest.spyOn(
+            const setMpvPlayerPath = vi.spyOn(
                 window.electron,
                 'setMpvPlayerPath'
             );
-            const setVlcPlayerPath = jest.spyOn(
+            const setVlcPlayerPath = vi.spyOn(
                 window.electron,
                 'setVlcPlayerPath'
             );
@@ -1131,10 +1192,7 @@ describe('SettingsComponent form', () => {
         });
 
         it('saves external player command-line arguments with the settings payload', async () => {
-            const updateSettings = jest.spyOn(
-                window.electron,
-                'updateSettings'
-            );
+            const updateSettings = vi.spyOn(window.electron, 'updateSettings');
 
             component.settingsForm.patchValue({
                 mpvPlayerArguments: '--screen=1\n--geometry=1280x720',
@@ -1172,7 +1230,7 @@ describe('SettingsComponent form', () => {
             const webFixture = TestBed.createComponent(SettingsComponent);
             const webComponent = webFixture.componentInstance;
             stubSettingsSideEffects(webComponent);
-            const loadSettings = jest.spyOn(webComponent.form, 'loadSettings');
+            const loadSettings = vi.spyOn(webComponent.form, 'loadSettings');
             webFixture.detectChanges();
             expect(loadSettings).toHaveBeenCalledTimes(1);
             // Await hydration before editing; Zone cannot track native awaits.
@@ -1219,7 +1277,7 @@ describe('SettingsComponent form', () => {
             const pwaFixture = TestBed.createComponent(SettingsComponent);
             const pwaComponent = pwaFixture.componentInstance;
             stubSettingsSideEffects(pwaComponent);
-            const loadSettings = jest.spyOn(pwaComponent.form, 'loadSettings');
+            const loadSettings = vi.spyOn(pwaComponent.form, 'loadSettings');
             pwaFixture.detectChanges();
             expect(loadSettings).toHaveBeenCalledTimes(1);
             await loadSettings.mock.results[0].value;

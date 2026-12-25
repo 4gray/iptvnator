@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
 
 :host {
@@ -56,6 +57,9 @@
 .catalog-sync__panel {
     width: 320px;
     max-width: calc(100vw - 24px);
+    // Many sources at once must not push Stop below the window's edge.
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
     padding: var(--app-space-3) var(--app-space-4);
     border: 1px solid var(--app-widget-border, var(--app-separator));
     border-radius: 14px;
@@ -189,4 +193,245 @@
 .catalog-sync__action--quiet {
     background: transparent;
     color: var(--mat-sys-on-surface-variant);
+}
+
+.catalog-sync__trigger {
+    position: relative;
+}
+
+// Same badge as the downloads button beside it.
+.catalog-sync__badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 var(--app-space-1);
+    border-radius: 999px;
+    background: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+    font-size: var(--app-text-2xs);
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.catalog-sync__section {
+    margin: var(--app-space-3) 0 var(--app-space-1);
+    font-size: var(--app-text-xs, 0.75rem);
+    font-weight: 600;
+    color: color-mix(in srgb, var(--app-on-surface) 70%, transparent);
+}
+
+.catalog-sync__jobs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.catalog-sync__title + .catalog-sync__jobs {
+    margin-top: var(--app-space-2);
+}
+
+.catalog-sync__job {
+    padding: var(--app-space-2) 0;
+    border-top: 1px solid var(--app-separator);
+}
+
+.catalog-sync__job-head {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-height: 28px;
+}
+
+.catalog-sync__job-title {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--app-text-sm, 0.8125rem);
+    font-weight: 600;
+    text-align: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--app-selection-text-color);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
+    }
+}
+
+.catalog-sync__job-tag {
+    flex: none;
+    padding: 0 var(--app-space-1-5);
+    border-radius: 6px;
+    background: var(--app-hover-overlay);
+    font-size: var(--app-text-2xs);
+    font-weight: 600;
+    line-height: 18px;
+    color: color-mix(in srgb, var(--app-on-surface) 70%, transparent);
+}
+
+.catalog-sync__job-stop {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--mat-sys-on-surface-variant);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+        color: var(--app-on-surface);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
+    }
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.catalog-sync__job-detail {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--app-space-3);
+    font-size: var(--app-text-xs, 0.75rem);
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--app-on-surface) 70%, transparent);
+}
+
+.catalog-sync__job-text {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: 0;
+
+    mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        color: var(--app-selection-color);
+    }
+}
+
+.catalog-sync__job-track {
+    display: block;
+    margin-top: var(--app-space-1-5);
+}
+
+.catalog-sync__footer--jobs {
+    margin-top: 0;
+}
+
+// A check that failed while nobody was looking.
+.catalog-sync__attention {
+    position: absolute;
+    top: var(--app-space-1);
+    right: var(--app-space-1);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--app-status-warning);
+}
+
+.catalog-sync__result {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-2);
+    padding: var(--app-space-2) var(--app-space-2-5);
+    border-radius: 8px;
+    background: var(--app-hover-overlay);
+    font-size: var(--app-text-sm, 0.8125rem);
+
+    mat-icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        color: var(--mat-sys-on-surface-variant);
+    }
+
+    &[data-tone='new'] mat-icon {
+        color: var(--app-status-success);
+    }
+
+    &[data-tone='trouble'] mat-icon {
+        color: var(--app-status-warning);
+    }
+}
+
+.catalog-sync__result-body {
+    display: grid;
+    gap: var(--app-space-0-5);
+    min-width: 0;
+    justify-items: start;
+}
+
+.catalog-sync__result-detail,
+.catalog-sync__schedule-label,
+.catalog-sync__schedule-hint {
+    font-size: var(--app-text-xs, 0.75rem);
+    color: color-mix(in srgb, var(--app-on-surface) 70%, transparent);
+}
+
+.catalog-sync__result-action {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--app-selection-color);
+    font: inherit;
+    font-size: var(--app-text-xs, 0.75rem);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
+    }
+}
+
+.catalog-sync__row-delta {
+    color: var(--app-status-success);
+}
+
+.catalog-sync__schedule {
+    display: grid;
+    gap: var(--app-space-1);
+    margin-top: var(--app-space-2-5);
+    padding-top: var(--app-space-2-5);
+    border-top: 1px solid var(--app-separator);
+}
+
+.catalog-sync__schedule-select {
+    @include controls.secondary-button(sm);
+    justify-content: space-between;
+    width: 100%;
+}
+
+.catalog-sync__schedule-chevron {
+    @include controls.trigger-chevron;
 }

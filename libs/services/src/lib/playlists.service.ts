@@ -51,6 +51,8 @@ import {
     PlaylistRecentIdentity,
     PlaylistUpdateState,
     applyStalkerCategoryVisibility,
+    emptyChannelVisibility,
+    type ChannelVisibilityState,
     isFullStalkerPortalPlaylist,
     type StalkerCategoryVisibilityChanges,
     StalkerPortalItem,
@@ -1240,6 +1242,37 @@ export class PlaylistsService {
         });
     }
 
+    /** Edits the state the source has at write time, not the caller's copy. */
+    updateChannelVisibility(
+        playlistId: string,
+        edit: (current: ChannelVisibilityState) => ChannelVisibilityState
+    ): Observable<ChannelVisibilityState> {
+        const apply = (playlist: Playlist) => ({
+            ...playlist,
+            channelVisibility: edit(
+                playlist.channelVisibility ?? emptyChannelVisibility()
+            ),
+        });
+        return this.serializePlaylistWrite(playlistId, async () => {
+            if (this.usesDocumentStore) {
+                const { playlist, save } =
+                    await this.openForMetaWrite(playlistId);
+                if (!playlist) throw new Error('Playlist no longer exists');
+                const next = apply(playlist);
+                await save(next);
+                return next.channelVisibility;
+            }
+            await this.ensureIndexedDbPlaylistMigrations();
+            const saved = await this.transformIndexedDbPlaylistMeta(
+                playlistId,
+                apply
+            );
+            if (!saved?.channelVisibility)
+                throw new Error('Playlist no longer exists');
+            return saved.channelVisibility;
+        });
+    }
+
     updateStalkerCategoryVisibility(
         playlistId: string,
         changes: StalkerCategoryVisibilityChanges
@@ -1444,7 +1477,9 @@ export class PlaylistsService {
             );
         } catch (error) {
             this.notifications.error('HOME.PARSING_ERROR');
-            throw new Error(`Parsing failed, not a valid playlist: ${error}`);
+            throw new Error(`Parsing failed, not a valid playlist: ${error}`, {
+                cause: error,
+            });
         }
     }
 

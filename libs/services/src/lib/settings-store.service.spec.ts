@@ -84,6 +84,17 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.stalkerCatalogLab()).toBe(false);
     });
 
+    it('carries the old web catch-up switch over to its lab', async () => {
+        storedSettings = { webXtreamCatchUp: true };
+        const store = injector.get(SettingsStore);
+        expect(store.webCatchUpLab()).toBe(false);
+
+        await store.loadSettings();
+
+        expect(store.webCatchUpLab()).toBe(true);
+        expect(store.resolvedLabs().webCatchUp).toBe(true);
+    });
+
     it('reflects a committed TMDB transfer without writing settings again', async () => {
         storedSettings = {
             tmdb: { enabled: true, apiKey: 'synthetic-old-key' },
@@ -262,6 +273,64 @@ describe('SettingsStore dashboard rail settings', () => {
             expect(injector.get(EpgPreferencesService).enabled()).toBe(true);
         } finally {
             releaseDisable();
+            window.electron = originalBridge;
+        }
+    });
+
+    it('reports the saved player to the desktop main process on load and on change', async () => {
+        const originalBridge = window.electron;
+        const updateSettings = jest.fn().mockResolvedValue(undefined);
+        window.electron = {
+            ...originalBridge,
+            updateSettings,
+        } as typeof window.electron;
+        try {
+            storedSettings = { player: VideoPlayer.Html5Player };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(updateSettings.mock.calls).toEqual([
+                [{ player: VideoPlayer.Html5Player }],
+            ]);
+
+            // The player also changes outside the settings page.
+            await store.updateSettings({ player: VideoPlayer.ArtPlayer });
+            await store.updateSettings({ showCaptions: true });
+            expect(updateSettings.mock.calls).toEqual([
+                [{ player: VideoPlayer.Html5Player }],
+                [{ player: VideoPlayer.ArtPlayer }],
+            ]);
+
+            // A main process that knew the answer at launch is not told
+            // again on load.
+            for (const [known, calls] of [
+                [false, 0],
+                [true, 1],
+            ] as const) {
+                updateSettings.mockClear();
+                window.electron = {
+                    ...window.electron,
+                    embeddedMpvSelectedAtLaunch: known,
+                } as typeof window.electron;
+                const fresh = Injector.create({
+                    providers: [
+                        EpgPreferencesService,
+                        SettingsStore,
+                        EpgSourceSettingsService,
+                        { provide: StorageMap, useValue: storage },
+                    ],
+                });
+                await fresh.get(SettingsStore).loadSettings();
+                await Promise.resolve();
+                expect(updateSettings).toHaveBeenCalledTimes(calls);
+                fresh.destroy();
+            }
+
+            // A failing bridge must not fail the save.
+            updateSettings.mockRejectedValue(new Error('synthetic failure'));
+            await expect(
+                store.updateSettings({ player: VideoPlayer.VideoJs })
+            ).resolves.toBeUndefined();
+        } finally {
             window.electron = originalBridge;
         }
     });

@@ -126,6 +126,11 @@ export const content = sqliteTable(
         tvArchive: integer('tv_archive'),
         tvArchiveDuration: integer('tv_archive_duration'),
         directSource: text('direct_source'),
+        // Position in the provider's list, written by a refresh that merged
+        // into kept rows. NULL on rows only ever imported: their row IDs
+        // already follow that order, so readers sort by
+        // `coalesce(provider_order, id)`.
+        providerOrder: integer('provider_order'),
         xtreamId: integer('xtream_id').notNull(),
         type: text('type', { enum: ['live', 'movie', 'series'] }).notNull(),
     },

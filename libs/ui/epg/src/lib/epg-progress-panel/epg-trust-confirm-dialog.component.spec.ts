@@ -20,7 +20,7 @@ describe('EpgTrustConfirmDialogComponent', () => {
                         confirmLabel: 'Trust host',
                     },
                 },
-                { provide: MatDialogRef, useValue: { close: jest.fn() } },
+                { provide: MatDialogRef, useValue: { close: vi.fn() } },
             ],
         }).compileComponents();
         const fixture = TestBed.createComponent(EpgTrustConfirmDialogComponent);

@@ -118,6 +118,27 @@ export async function removeXtreamSource(
     return commit;
 }
 
+export async function waitForXtreamRefreshStarted(
+    page: Page,
+    sourceTitle: string
+): Promise<void> {
+    await xtreamSourceRow(page, sourceTitle)
+        .locator('.source-row__refresh mat-spinner')
+        .waitFor({ state: 'visible' });
+}
+
+/** Opens the source as soon as its row offers another refresh. */
+export async function openRefreshedXtreamSource(
+    page: Page,
+    sourceTitle: string
+): Promise<void> {
+    const row = xtreamSourceRow(page, sourceTitle);
+    await row
+        .locator('.source-row__refresh:not(:has(mat-spinner))')
+        .waitFor({ state: 'visible', timeout: 120_000 });
+    await row.locator('.source-row__body').click();
+}
+
 export async function waitForXtreamCatalogTerminal(page: Page): Promise<void> {
     await page.waitForURL(XTREAM_ROUTE);
     await page

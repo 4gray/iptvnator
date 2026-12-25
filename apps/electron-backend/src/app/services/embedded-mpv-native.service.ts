@@ -271,10 +271,10 @@ export class EmbeddedMpvNativeService {
 
     /**
      * Frame-copy engine: helper process + shm ring + renderer canvas.
-     * Experimental, macOS Apple Silicon (owner decision 2026-07-10), Linux
-     * x64 and Windows, opted into with
-     * IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1 on top of the regular
-     * embedded MPV experiment flag.
+     * macOS Apple Silicon (owner decision 2026-07-10), Linux x64 and
+     * Windows. main.ts requests it by default through
+     * IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1 unless the user chose the
+     * native-view compatibility mode.
      */
     private isFrameCopyEngineRequested(): boolean {
         return ['1', 'true', 'yes', 'on'].includes(
@@ -285,7 +285,7 @@ export class EmbeddedMpvNativeService {
     }
 
     private isFrameCopyEngineActive(): boolean {
-        // Requires the helper binary too: a stale opt-in (cleaned native
+        // Requires the helper binary too: a stale request (cleaned native
         // build, bad install) must fall back to the native engine instead
         // of leaving embedded MPV unsupported with no way to recover.
         return this.isFrameCopyEngineRequested() && isFrameCopyRuntimeUsable();
@@ -415,6 +415,7 @@ export class EmbeddedMpvNativeService {
                 externalSubtitles: true,
                 subtitleDelay: true,
                 subtitleStyle: true,
+                subtitlePosition: true,
                 pictureAdjust: true,
             };
         }
@@ -431,6 +432,7 @@ export class EmbeddedMpvNativeService {
             externalSubtitles: typeof addon?.addSubtitle === 'function',
             subtitleDelay: typeof addon?.setSubtitleDelay === 'function',
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
+            subtitlePosition: typeof addon?.setSubtitleStyle === 'function',
             pictureAdjust: typeof addon?.setPictureAdjustments === 'function',
         };
     }
@@ -508,7 +510,7 @@ export class EmbeddedMpvNativeService {
 
         // A requested-but-unavailable frame-copy engine (wrong platform or
         // missing helper) intentionally falls through to the native path so
-        // embedded MPV keeps working and Settings can clear the opt-in.
+        // embedded MPV keeps working on the native engine.
         if (this.isFrameCopyEngineActive()) {
             return {
                 supported: true,
