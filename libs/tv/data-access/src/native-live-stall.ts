@@ -87,6 +87,7 @@ export class NativeLiveStallWatch extends NativeLiveStall {
             owns: () => boolean;
             confirmed: () => boolean;
             changed: () => void;
+            startupRetry?: () => boolean;
             stalled: (
                 reason: NonNullable<ReturnType<NativeLiveStall['sample']>>
             ) => void;
@@ -95,12 +96,15 @@ export class NativeLiveStallWatch extends NativeLiveStall {
         this.cancel();
         if (!enabled) return;
         this.reset(Date.now(), video);
+        const startup = new NativeLiveStartupRetry(callbacks.startupRetry);
         this.timer = setInterval(() => {
             if (!callbacks.owns()) return;
             if (document.hidden) {
+                startup.reset();
                 this.reset(Date.now(), video);
                 return;
             }
+            if (startup.tryRetry(video, callbacks.confirmed())) return;
             const observed = this.motionObserved;
             const evidence = this.hasFrameEvidence;
             const stalled = this.sample(
@@ -117,5 +121,33 @@ export class NativeLiveStallWatch extends NativeLiveStall {
             this.cancel();
             callbacks.stalled(stalled);
         }, 1000);
+    }
+}
+
+/** One bounded retry when a raw native transport has never produced media. */
+class NativeLiveStartupRetry {
+    private started = Date.now();
+    private retired = false;
+    constructor(private retry?: () => boolean) {}
+    reset() {
+        this.started = Date.now();
+    }
+    tryRetry(video: HTMLVideoElement, confirmed: boolean) {
+        if (!this.retry || this.retired) return false;
+        if (confirmed) {
+            this.retired = true;
+            return false;
+        }
+        if (
+            video.seeking ||
+            Date.now() - this.started < 10000 ||
+            video.currentTime !== 0 ||
+            video.readyState >= 2 ||
+            video.videoWidth ||
+            video.videoHeight
+        )
+            return false;
+        this.retired = true;
+        return this.retry();
     }
 }

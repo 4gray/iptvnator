@@ -4,6 +4,7 @@ import {
     setNativeSource,
 } from './native-player-source';
 import { TvMpegTsSession } from './tv-mpegts-session';
+import { tvLog } from './tv-log';
 
 interface SourceEvents {
     nativeError: () => void;
@@ -17,6 +18,10 @@ interface SourceEvents {
 export class NativeSourceSession {
     private revision = 0;
     private triedTs = false;
+    private attachingTs = false;
+    get pendingTsAttach() {
+        return this.attachingTs;
+    }
     private readonly ts = new TvMpegTsSession();
 
     constructor(
@@ -27,6 +32,7 @@ export class NativeSourceSession {
     clear() {
         this.revision++;
         this.triedTs = false;
+        this.attachingTs = false;
         this.ts.stop();
         clearNativeSource(this.video);
     }
@@ -53,11 +59,18 @@ export class NativeSourceSession {
         return true;
     }
     retryTs(url: string | undefined, live: boolean, prepare: () => () => void) {
-        if (!url || this.triedTs || !this.canUseTs(url, live)) return false;
+        if (!url || !this.canRetryTs(url, live)) return false;
+        tvLog().info(
+            'player',
+            'Retrying the exact raw MPEG-TS source using local MSE'
+        );
         this.triedTs = true;
         const revision = ++this.revision;
         const play = prepare();
+        this.attachingTs = true;
         clearNativeSource(this.video);
+        // Retire the native media download before opening the same URL via MSE.
+        this.video.load();
         void this.startTs(url, revision).then((result) => {
             if (revision !== this.revision || result === 'retired') return;
             if (result === 'started') play();
@@ -70,6 +83,10 @@ export class NativeSourceSession {
         return true;
     }
 
+    canRetryTs(url: string | undefined, live: boolean) {
+        return !!url && !this.triedTs && this.canUseTs(url, live);
+    }
+
     private canUseTs(url: string, live: boolean) {
         return (
             live &&
@@ -79,6 +96,7 @@ export class NativeSourceSession {
     }
 
     private async startTs(url: string, revision: number) {
+        this.attachingTs = true;
         const result = await this.ts.start(this.video, url, () => {
             if (revision !== this.revision) return;
             if (this.events.retryAlternative()) return;
@@ -87,6 +105,7 @@ export class NativeSourceSession {
                 'MPEG-TS playback failed: codec or media access is unsupported.'
             );
         });
+        if (revision === this.revision) this.attachingTs = false;
         if (revision !== this.revision || result === 'retired')
             return 'retired';
         if (result === 'failed')

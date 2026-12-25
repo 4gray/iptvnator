@@ -187,10 +187,14 @@ export class NativePlayer {
                 this.changed();
             },
             error: () => {
+                // Native teardown can emit a late error while local MSE attaches.
+                if (this.sourceSession.pendingTsAttach) return;
                 if (!this.item) return;
                 const media = this.video.error;
                 if (
-                    (media?.code === 3 || media?.code === 4) &&
+                    (media?.code === 2 ||
+                        media?.code === 3 ||
+                        media?.code === 4) &&
                     this.retryTsPipeline()
                 )
                     return;
@@ -309,10 +313,15 @@ export class NativePlayer {
             this.watchVodStart(owns)
         );
         if (
-            reason === 'NotSupportedError' &&
             owns() &&
-            (this.retryTsPipeline() || this.retryLiveFormat())
+            !(this.confirmed && !this.video.paused) &&
+            (reason === 'NotSupportedError' ||
+                reason === 'NetworkError' ||
+                reason === 'AbortError') &&
+            this.retryTsPipeline()
         )
+            return;
+        if (reason === 'NotSupportedError' && owns() && this.retryLiveFormat())
             return;
         if (reason && owns() && !(this.confirmed && !this.video.paused)) {
             this.cancelStallWatch();
@@ -342,13 +351,19 @@ export class NativePlayer {
                 generation === this.generation && intent === this.playIntent,
             confirmed: () => this.confirmed,
             changed: () => this.changed(),
+            startupRetry: this.sourceSession.canRetryTs(
+                this.lastPlayback?.url,
+                true
+            )
+                ? () => this.retryTsPipeline()
+                : undefined,
             stalled: (stalled) => {
                 this.cancelStallWatch();
                 tvLog().warn(
                     'player',
                     'Live playback stalled (' + stalled + ')'
                 );
-                if (this.retryLiveFormat()) return;
+                if (this.retryTsPipeline() || this.retryLiveFormat()) return;
                 this.confirmed = false;
                 this.pause();
                 this.failure(

@@ -1,10 +1,55 @@
 import type mpegts from 'mpegts.js';
 import { mediaType } from './native-player-source';
+import { tvLog } from './tv-log';
 
 type EngineModule = typeof mpegts;
 type EngineLoader = () => Promise<EngineModule>;
 
 let enginePromise: Promise<EngineModule> | undefined;
+
+const errorTypes = ['NetworkError', 'MediaError', 'OtherError'];
+const errorDetails = [
+    'Exception',
+    'HttpStatusCodeInvalid',
+    'ConnectingTimeout',
+    'UnrecoverableEarlyEof',
+    'MediaMSEError',
+    'FormatError',
+    'FormatUnsupported',
+    'CodecUnsupported',
+];
+
+/** Only fixed engine categories and an actual HTTP-status detail reach the log.
+ * The library's info.msg may contain a URL; never serialize it. */
+export function mpegTsErrorDiagnostic(
+    type: unknown,
+    detail: unknown,
+    info: unknown
+) {
+    const safeType =
+        typeof type === 'string' && errorTypes.includes(type)
+            ? type
+            : 'Unknown';
+    const safeDetail =
+        typeof detail === 'string' && errorDetails.includes(detail)
+            ? detail
+            : 'Unknown';
+    const code =
+        safeType === 'NetworkError' &&
+        safeDetail === 'HttpStatusCodeInvalid' &&
+        info &&
+        typeof info === 'object'
+            ? (info as { code?: unknown }).code
+            : undefined;
+    const status =
+        typeof code === 'number' &&
+        Number.isInteger(code) &&
+        code >= 100 &&
+        code <= 599
+            ? `, HTTP ${code}`
+            : '';
+    return `MPEG-TS engine error (${safeType}/${safeDetail}${status})`;
+}
 
 /** Packaged file:// TV apps load a classic local script, not a remote URL or
  * module request. No initial catalogue startup needs this decoder. */
@@ -47,7 +92,9 @@ export class TvMpegTsSession {
         private readonly loader: EngineLoader = browserLoader,
         private readonly available = () =>
             typeof MediaSource !== 'undefined' &&
-            typeof MediaSource.isTypeSupported === 'function'
+            typeof MediaSource.isTypeSupported === 'function',
+        private readonly report = (message: string) =>
+            tvLog().warn('player', message)
     ) {}
     async start(
         video: HTMLVideoElement,
@@ -85,9 +132,18 @@ export class TvMpegTsSession {
                 }
             );
             this.engine = engine;
-            engine.on(library.Events.ERROR, () => {
-                if (epoch === this.epoch && this.engine === engine) error();
-            });
+            let reported = false;
+            engine.on(
+                library.Events.ERROR,
+                (type: unknown, detail: unknown, info: unknown) => {
+                    if (epoch !== this.epoch || this.engine !== engine) return;
+                    if (!reported) {
+                        reported = true;
+                        this.report(mpegTsErrorDiagnostic(type, detail, info));
+                    }
+                    error();
+                }
+            );
             engine.attachMediaElement(video);
             engine.load();
             return epoch === this.epoch ? 'started' : 'retired';
