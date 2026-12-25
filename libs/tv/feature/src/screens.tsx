@@ -1,3 +1,4 @@
+import { TvSearchField } from './tv-search-field';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
@@ -212,22 +213,19 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
     return (
         <>
             <div class="catalog-filters">
-                <label class="catalog-search">
-                    <span class="filter-label">Search this source</span>
-                    <input
-                        type="search"
-                        aria-label="Search this source"
-                        placeholder="Search this source"
-                        value={r.query}
-                        onInput={(e) =>
-                            tv.setRoute({
-                                ...r,
-                                query: e.currentTarget.value,
-                                page: 0,
-                            })
-                        }
-                    />
-                </label>
+                <TvSearchField
+                    tv={tv}
+                    label="Search this source"
+                    placeholder={
+                        r.view === 'movies'
+                            ? 'Search movies'
+                            : r.view === 'series'
+                              ? 'Search series'
+                              : 'Search this source'
+                    }
+                    focusKey="catalog-search"
+                    className="catalog-search"
+                />
                 {r.view === 'search' ? (
                     <label>
                         <span class="filter-label">Content</span>

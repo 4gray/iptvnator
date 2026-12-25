@@ -7,8 +7,8 @@ import { identity, type Media } from '@iptvnator/tv/util';
 import {
     createCatalogueArtworkCache,
     useCatalogueArtwork,
-} from '../feature/src/use-catalogue-artwork';
-import type { TvModel } from '../feature/src/use-tv';
+} from '@iptvnator/tv/feature';
+import type { TvModel } from '@iptvnator/tv/feature';
 import { fixture, library, source } from './server-catalog-fixture';
 
 const item = (id: string): Media => ({

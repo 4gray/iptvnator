@@ -1,6 +1,12 @@
 import { isBackKey } from '@iptvnator/tv/util';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { focusKey, restoreFocus } from '@iptvnator/tv/ui';
+import {
+    backspaceEdits,
+    imeOwnsKey,
+    focusKey,
+    restoreFocus,
+    topmostTvModal,
+} from '@iptvnator/tv/ui';
 import { LiveChannels } from './live-channels';
 import { GridGuide } from './grid-guide';
 import { ProgrammeGuide } from './programme-guide';
@@ -10,6 +16,10 @@ import type { useLiveBrowse } from './use-live-browse';
 
 type Browse = ReturnType<typeof useLiveBrowse>;
 type Panel = 'channels' | 'guide' | 'grid' | undefined;
+function ownsLiveOverlay(panel: Panel) {
+    const modal = topmostTvModal();
+    return !panel || !modal || modal.classList.contains('live-overlay-panel');
+}
 /** Overlays own Back before the player, without replacing its video element. */
 export function useLiveOverlay(tv: TvModel, browse: Browse) {
     const [panel, setPanel] = useState<Panel>();
@@ -45,7 +55,9 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
     }, [tv.data.activeId, tv.route.view, tv.fullscreen, tv.ready]);
     useEffect(() => {
         const key = (event: KeyboardEvent) => {
+            if (backspaceEdits(event) || imeOwnsKey(event)) return;
             const current = latest.current;
+            if (!ownsLiveOverlay(current.panel)) return;
             const back = isBackKey(event);
             if (current.panel && back) {
                 event.preventDefault();
