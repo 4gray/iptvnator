@@ -257,6 +257,42 @@ scroll snapshots include it, and a chosen genre keeps the first page read ahead
 of the list (`withCatalogHead`) off the screen. Stalker catalogs are read in
 pages and show no bar.
 
+## Grouped movie versions
+
+`Settings.groupMovieVersions` (Settings > Appearance > Covers, #2577) shows one
+card for the rows of one film (HD, 4K, a second upload) in the movie catalog. It
+is off by default and offered only where the movie page can list the versions
+([VOD multi-source](vod-multi-source.md)), so the PWA has no such setting.
+Nothing is stored in the database.
+
+`catalog-version-groups.util.ts` decides what is one film, with the tags read by
+`catalog-version-tags.util.ts`. A wrong merge hides a film while a missed one
+only leaves two cards, so every doubt keeps rows apart. Rows join when all of
+this holds:
+
+- the normalized name (the one `findTitleSources` compares, so that the movie page
+  finds every grouped row), the bracket text without picture tags and the sound marks
+  (subtitled, dubbed, multi) are equal;
+- the language is equal, read from the title tag or else from the category. An
+  unknown language never joins a known one: on panels whose category names are
+  bare codes that rule would mix languages. "English" as a word in a category is
+  not a language, since the genre shelves next to it name none;
+- a stated year or a poster file name agrees, and no two years differ;
+- the group has at most 12 rows; longer ones are placeholder names.
+
+`createCatalogVersionsState` groups the list after category, search, rating and
+sort and before the genre bar and the watch-status filter; a card carries the
+genres of all its versions. The first row in the list's order is the card, so the first page read ahead of the list stays the
+first page. Row keys are computed once per row. Counts beside the categories
+still count streams; the header counts cards. A card shows the progress of the
+version watched furthest, the watch-status filter uses it, and the card opens
+that version.
+
+Below its title a card lists the formats its versions state in their titles or
+categories (`catalog-version-formats.util.ts`), best first, and the title drops
+its own format. Most catalogs state none, so the "N versions" badge on the cover
+stays unless every version has a format of its own.
+
 ## Cached Catalog Status And Scroll Ownership
 
 When an initialized catalog remains available, Xtream shows one status strip

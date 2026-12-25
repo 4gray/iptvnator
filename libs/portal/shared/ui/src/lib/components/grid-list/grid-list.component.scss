@@ -121,6 +121,20 @@ mat-card {
     }
 }
 
+// Formats behind a grouped card, on a line of their own below the title.
+mat-card-actions:has(.version-formats) {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.version-formats {
+    margin-top: var(--app-space-1);
+    padding: 0 var(--app-space-0-5);
+    color: var(--app-selection-color);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+}
+
 // ─── Rating badge ─────────────────────────────────────────────────────────────
 .visually-hidden {
     position: absolute;
@@ -155,6 +169,24 @@ mat-card {
         height: 15px;
         line-height: 15px;
     }
+}
+
+// Same dark pill as the rating, in the corner no other badge uses.
+.versions-badge {
+    position: absolute;
+    right: 6px;
+    bottom: 10px;
+    max-width: calc(100% - 12px);
+    box-sizing: border-box;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.85);
+    color: rgba(255, 255, 255, 0.88);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .rating {

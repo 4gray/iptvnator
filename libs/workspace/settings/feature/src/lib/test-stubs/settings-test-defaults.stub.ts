@@ -71,6 +71,7 @@ export const DEFAULT_SETTINGS = {
     portalConnectivityGuard: true,
     coverSize: 'medium',
     showCoverTitles: true,
+    groupMovieVersions: false,
     collectionScope: 'switch',
     dashboardRails: DEFAULT_DASHBOARD_RAILS,
     preferUploadedEpgOverXtream: false,

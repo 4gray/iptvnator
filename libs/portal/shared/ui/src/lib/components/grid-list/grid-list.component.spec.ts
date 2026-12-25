@@ -317,6 +317,40 @@ describe('GridListComponent', () => {
         expect(srText.nativeElement.textContent).toContain('CATCHUP_AVAILABLE');
     });
 
+    it('says on a grouped card how many versions it stands for', () => {
+        fixture.componentRef.setInput('items', [
+            { title: 'Red Harbor', versionCount: 3 },
+            { title: 'Blue River' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+        expect(
+            fixture.debugElement.queryAll(
+                By.css('[data-test-id="grid-versions-badge"]')
+            )
+        ).toHaveLength(1);
+    });
+
+    it('lists the formats of a grouped card below its title', () => {
+        fixture.componentRef.setInput('items', [
+            {
+                title: 'Red Harbor',
+                versionCount: 2,
+                versionFormats: ['4K', 'HD'],
+            },
+            { title: 'Blue River', versionCount: 3, versionFormats: ['4K'] },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+        const texts = (id: string) =>
+            fixture.debugElement
+                .queryAll(By.css(`[data-test-id="${id}"]`))
+                .map((element) => element.nativeElement.textContent.trim());
+        expect(texts('grid-version-formats')).toEqual(['4K · HD', '4K']);
+        // Only where the formats do not account for every version.
+        expect(texts('grid-versions-badge')).toHaveLength(1);
+    });
+
     it('hides the catch-up badge for live cards without a playable archive', () => {
         fixture.componentRef.setInput('items', [
             { name: 'Flag Only', tv_archive: 1, tv_archive_duration: 0 },

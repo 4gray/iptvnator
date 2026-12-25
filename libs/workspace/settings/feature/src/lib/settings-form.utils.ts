@@ -146,6 +146,7 @@ export function createSettingsForm(
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
+        groupMovieVersions: false,
         collectionScope: 'switch' as CollectionScopeSetting,
         ...(supportsEpg
             ? {
@@ -360,6 +361,7 @@ export function createSettingsFromFormValue(
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
+        groupMovieVersions: value.groupMovieVersions === true,
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,

@@ -20,6 +20,16 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
+    it('groups movie versions only when switched on', () => {
+        const form = createSettingsForm(formBuilder, true);
+        const saved = () =>
+            createSettingsFromFormValue(form, {} as Settings)
+                .groupMovieVersions;
+        expect(saved()).toBe(false);
+        form.patchValue({ groupMovieVersions: true });
+        expect(saved()).toBe(true);
+    });
+
     it('defaults the form control to false', () => {
         const form = createSettingsForm(formBuilder, true);
 
