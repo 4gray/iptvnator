@@ -1,3 +1,7 @@
+import {
+    activePersonalScope,
+    setActivePersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import {
@@ -125,6 +129,50 @@ describe('PwaXtreamDataSource category visibility', () => {
         expect(
             (await dataSource.getAllCategories('source', 'movies')).length
         ).toBe(3);
+    });
+
+    it('rejects an outstanding lazy search if the active profile changes before selection arrives', async () => {
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'server',
+            apiUrl: 'https://example.test',
+        });
+        readSelection.mockResolvedValue(undefined);
+        apiService.getStreams.mockResolvedValue([
+            { stream_id: 1, name: 'Synthetic title', category_id: '1' },
+        ]);
+        await dataSource.getContent('source', credentials, 'movie');
+        let entered!: () => void;
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+            entered = resolve;
+        });
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        readSelection.mockImplementation(async () => {
+            entered();
+            await held;
+            return undefined;
+        });
+        const original = activePersonalScope();
+        try {
+            const request = dataSource.searchContent(
+                'source',
+                'synthetic',
+                ['movie'],
+                false
+            );
+            const rejected = expect(request).rejects.toThrow(
+                'The profile has changed'
+            );
+            await pending;
+            setActivePersonalScope('profile:synthetic-other');
+            release();
+            await rejected;
+        } finally {
+            release();
+            setActivePersonalScope(original);
+        }
     });
 
     it('distinguishes exact raw provider keys 007 and 7 only for linked selection', async () => {
