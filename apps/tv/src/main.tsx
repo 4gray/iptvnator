@@ -2,7 +2,7 @@ import './legacy-capabilities';
 import { render } from 'preact';
 import { startTvLog } from '@iptvnator/tv/data-access';
 import { TvApp } from '@iptvnator/tv/feature';
-import { currentTvPlatform } from '@iptvnator/tv/ui';
+import { currentTvPlatform, startTvLanguage } from '@iptvnator/tv/ui';
 import { tvPlatformLabels } from '@iptvnator/tv/util';
 import '@fontsource-variable/archivo/wght.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
@@ -20,6 +20,7 @@ startTvLog({
     version: __TV_BUILD_INFO__.version,
     platform: tvPlatformLabels[currentTvPlatform()],
 });
+startTvLanguage();
 render(<TvApp buildInfo={__TV_BUILD_INFO__} />, root);
 
 import './settings.css';
