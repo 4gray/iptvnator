@@ -382,6 +382,8 @@ export class MiniPlayerService {
 
     /** Closed by the user or taken over: nothing may go on playing. */
     close(): void {
+        // Nor may a stream still being looked up open the window again.
+        this.sequence++;
         // A session the window has not picked up yet has no other owner.
         this.handover.endParked();
         this.dismiss();

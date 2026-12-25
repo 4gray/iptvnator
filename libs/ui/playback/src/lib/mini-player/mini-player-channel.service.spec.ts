@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
 import {
+    DatabaseService,
     ParentalLockService,
     PlaylistsService,
     SettingsStore,
@@ -30,6 +31,8 @@ describe('MiniPlayerChannelService', () => {
     function setup(playlist: unknown, player = VideoPlayer.VideoJs) {
         const version = signal(0);
         const withheld = signal(false);
+        const active = signal(false);
+        const getContentByXtreamId = vi.fn(async (): Promise<unknown> => null);
         const locked = vi.fn(() => false);
         const resolvePlayback = vi.fn(async (item: { streamUrl?: string }) => ({
             streamUrl: item.streamUrl ?? 'https://media.test/live/7.m3u8',
@@ -48,9 +51,14 @@ describe('MiniPlayerChannelService', () => {
                     provide: ParentalLockService,
                     useValue: {
                         version,
+                        active,
                         withholdsEverything: withheld,
                         isM3uGroupLocked: locked,
                     },
+                },
+                {
+                    provide: DatabaseService,
+                    useValue: { getContentByXtreamId },
                 },
                 { provide: SettingsStore, useValue: { player: () => player } },
             ],
@@ -58,7 +66,15 @@ describe('MiniPlayerChannelService', () => {
         const service = TestBed.inject(MiniPlayerChannelService);
         const resolve = (itemId: string) =>
             service.resolve({ playlistId: 'm1', itemId, name: 'Arena' });
-        return { resolve, resolvePlayback, version, withheld, locked };
+        return {
+            resolve,
+            resolvePlayback,
+            version,
+            withheld,
+            locked,
+            active,
+            getContentByXtreamId,
+        };
     }
 
     it('finds an M3U channel by its id', async () => {
@@ -91,6 +107,24 @@ describe('MiniPlayerChannelService', () => {
             contentType: 'live',
             xtreamId: 7,
         });
+    });
+
+    it('asks the catalog for an Xtream channel while the lock is on', async () => {
+        const { resolve, resolvePlayback, active, getContentByXtreamId } =
+            setup({ _id: 'm1', serverUrl: 'https://panel.test' });
+        active.set(true);
+        expect(await resolve('7')).toBeNull();
+        expect(resolvePlayback).not.toHaveBeenCalled();
+        expect(getContentByXtreamId).toHaveBeenCalledWith(
+            7,
+            'm1',
+            'live',
+            undefined,
+            undefined,
+            true
+        );
+        getContentByXtreamId.mockResolvedValueOnce({ xtream_id: 7 });
+        expect(await resolve('7')).not.toBeNull();
     });
 
     it('gives nothing that is locked, or was offered before a lock change', async () => {

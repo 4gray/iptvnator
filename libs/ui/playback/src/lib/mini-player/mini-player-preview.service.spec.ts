@@ -130,6 +130,16 @@ describe('MiniPlayerPreviewService', () => {
         expect(preview.playing()).toBeNull();
     });
 
+    it('does not pull the user back to a channel that failed after they left', async () => {
+        const { preview, resolve, go } = setup();
+        let finish: (stream: null) => void = () => undefined;
+        resolve.mockReturnValueOnce(new Promise((done) => (finish = done)));
+        const opened = preview.open(channel('a'), target('a'));
+        await go('/workspace/dashboard');
+        finish(null);
+        expect(await opened).toBe(true);
+    });
+
     it('ends with its page while the lab is off', async () => {
         const { preview, service, go } = setup();
         await preview.open(channel('a'), target('a'));
@@ -167,6 +177,14 @@ describe('MiniPlayerPreviewService', () => {
         await go('/workspace/dashboard');
         left.finish();
         await left.opened;
+        expect(service.session()).toBeNull();
+
+        await go(sports);
+        await preview.open(channel('b'), target('b'));
+        const closed = later();
+        service.close();
+        closed.finish();
+        expect(await closed.opened).toBe(true);
         expect(service.session()).toBeNull();
 
         await preview.open(channel('b'), target('b'));

@@ -67,27 +67,30 @@ export class MiniPlayerPreviewService {
         const ticket = this.miniPlayer.reserve();
         this.opening.set(key);
         this.ticket = ticket;
+        // Nobody waits for the channel once its list was left.
+        const wanted = () =>
+            this.is(ticket) &&
+            pagePath(this.router.url) === pagePath(returnUrl);
         try {
             // External MPV and VLC have a window of their own, native-view
             // Embedded MPV cannot float.
-            if (!(await this.miniPlayer.canFloat())) return !this.is(ticket);
+            if (!(await this.miniPlayer.canFloat())) return !wanted();
             const stream = await (
                 await this.loadChannels()
             )
                 .resolve(channel)
                 .catch(() => null);
-            if (!this.is(ticket)) return true;
+            if (!wanted()) return true;
             if (!stream) return false;
-            if (pagePath(this.router.url) === pagePath(returnUrl))
-                this.miniPlayer.show(ticket, {
-                    playback: stream.playback,
-                    player: stream.player,
-                    isLive: true,
-                    position: 0,
-                    returnUrl,
-                    returnState: null,
-                    preview: { channel: key, target },
-                });
+            this.miniPlayer.show(ticket, {
+                playback: stream.playback,
+                player: stream.player,
+                isLive: true,
+                position: 0,
+                returnUrl,
+                returnState: null,
+                preview: { channel: key, target },
+            });
             return true;
         } finally {
             if (this.is(ticket)) this.opening.set(null);

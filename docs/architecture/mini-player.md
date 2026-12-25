@@ -82,8 +82,8 @@ Sports uses it: Play tries a channel out, the next Play switches the window.
 - It answers `false` when the window cannot play the channel: MPV or VLC is
   the player, Embedded MPV draws in a native view, or the channel is gone.
   The caller then opens `target`, the channel's page. A request overtaken by
-  a later one, a page player, a profile switch or a lock is dropped without
-  a fallback.
+  a later one, a page player, a profile switch, a lock, closing the window or
+  leaving the list is dropped without a fallback.
 - `playing()` is the key of the channel in the window or on its way there;
   a list marks its rows with it. `stop()` closes the window.
 - It does not need the Mini player lab, which is about leaving a page that

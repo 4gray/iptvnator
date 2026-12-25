@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
+    DatabaseService,
     ParentalLockService,
     PlaylistsService,
     SettingsStore,
@@ -35,6 +36,7 @@ export interface PreviewStream {
 export class MiniPlayerChannelService {
     private readonly playlists = inject(PlaylistsService);
     private readonly resolver = inject(StreamResolverService);
+    private readonly database = inject(DatabaseService);
     private readonly locks = inject(ParentalLockService);
     private readonly settings = inject(SettingsStore);
 
@@ -56,6 +58,19 @@ export class MiniPlayerChannelService {
         let item: UnifiedCollectionItem;
         let player: VideoPlayer | null = null;
         if (playlist.serverUrl) {
+            // The id may come from a dialog opened before the lock was on.
+            if (
+                this.locks.active() &&
+                !(await this.database.getContentByXtreamId(
+                    Number(channel.itemId),
+                    channel.playlistId,
+                    'live',
+                    undefined,
+                    undefined,
+                    true
+                ))
+            )
+                return null;
             item = {
                 ...base,
                 sourceType: 'xtream',
