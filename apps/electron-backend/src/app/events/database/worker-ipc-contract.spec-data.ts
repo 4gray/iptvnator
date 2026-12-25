@@ -72,7 +72,6 @@ const tmdbCacheEntry = {
 const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
-    excludePlaylistId: playlistId,
 };
 const stalkerCatalogPage = {
     type: 'vod',

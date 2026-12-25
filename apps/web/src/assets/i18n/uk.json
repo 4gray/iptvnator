@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "Фільтр за джерелом",
             "NO_MATCHES": "Жодне джерело не відповідає фільтру",
             "COPIES": "Копій у цьому джерелі: {{count}}",
+            "VERSIONS": "Версії: {{count}}",
             "MORE_SOURCES": "+{{count}} в списку джерел",
             "FILTER_ALL": "Всі",
             "FILTER_AVAILABLE": "Доступні",

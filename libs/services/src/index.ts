@@ -17,6 +17,7 @@ export * from './lib/parental-lock';
 export * from './lib/playlist-cross-context-lock';
 export * from './lib/playlist-refresh.service';
 export * from './lib/playlists.service';
+export * from './lib/playlist-split-read-store';
 export * from './lib/playlist-storage-backend';
 export * from './lib/portal-status.service';
 export * from './lib/provider-catch-up.service';

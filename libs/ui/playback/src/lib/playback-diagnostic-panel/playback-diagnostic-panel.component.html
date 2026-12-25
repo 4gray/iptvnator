@@ -129,6 +129,7 @@
                         ) {
                             <app-vod-source-row
                                 [source]="source"
+                                [showTitle]="true"
                                 [showPin]="false"
                                 (playRequested)="
                                     alternativeSourceRequested.emit($event)

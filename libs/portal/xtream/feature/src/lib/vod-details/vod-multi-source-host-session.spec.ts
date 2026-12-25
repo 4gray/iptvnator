@@ -125,8 +125,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         expect(discovery.discover).toHaveBeenCalledWith({
             title: 'The Matrix',
             year: 1999,
-            currentPlaylistId: 'playlist-1',
-            keepContentId: null,
         });
 
         movie.set({ ...MOVIE_A });

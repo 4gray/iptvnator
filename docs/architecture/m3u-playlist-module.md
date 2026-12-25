@@ -633,9 +633,14 @@ count.
   `dbGetAppPlaylist` replaced by the two-part read
   (`withSplitPlaylistRead`), so `PlaylistsService`, `SyncedPlaylistStore`
   and every other reader of the document store get it;
-  `StreamResolverService`, which has no store, calls `readAppPlaylist`. A
-  new reader of `window.electron.dbGetAppPlaylist` must use one of the two;
-  a direct call still works and gets the whole object the slow way.
+  `StreamResolverService`, which has no store, wraps the bridge with
+  `withSplitPlaylistRead` itself. A new reader of
+  `window.electron.dbGetAppPlaylist` must go through one of the two; a
+  direct call still works and gets the whole object the slow way.
+- The page-side join (`readAppPlaylist`) is not startup code. The store
+  imports it on demand (`playlist-split-read-join.ts`) with the first
+  playlist read, so it stays out of `launch/renderer.initialBytes`. Do not
+  import `readAppPlaylist` statically from code that loads with the app.
 - `document` and `channels` are `null`, and `playlist` is the whole read,
   for everything the split does not cover: an Xtream or Stalker row (no
   `playlist.items`), a document that is not valid JSON, or one whose

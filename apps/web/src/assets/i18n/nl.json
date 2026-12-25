@@ -2036,6 +2036,7 @@
             "FILTER_PLACEHOLDER": "Filter op bron",
             "NO_MATCHES": "Geen bronnen komen overeen met dit filter",
             "COPIES": "{{count}} kopieën in deze bron",
+            "VERSIONS": "{{count}} versies",
             "MORE_SOURCES": "+{{count}} meer in de bronnenlijst",
             "FILTER_ALL": "Alle",
             "FILTER_AVAILABLE": "Beschikbaar",
