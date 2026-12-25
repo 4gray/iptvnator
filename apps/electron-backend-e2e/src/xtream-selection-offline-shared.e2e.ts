@@ -359,19 +359,19 @@ test('offline disabled catalog bookmarks settle category loading without importi
         });
         // The dialog closes before the source is written, and with no section
         // chosen there is no import to wait for.
-        let id: string | undefined;
+        let id = '';
         await expect
             .poll(async () => {
                 id = await page.evaluate(
                     async (title) =>
                         (await window.electron.dbGetAppPlaylists()).find(
                             (row) => row.title === title
-                        )?._id,
+                        )?._id ?? '',
                     title
                 );
                 return id;
             })
-            .toBeTruthy();
+            .not.toBe('');
         await recorder.close();
         closed = true;
         app = await restartElectronApp(app, dataDir);
