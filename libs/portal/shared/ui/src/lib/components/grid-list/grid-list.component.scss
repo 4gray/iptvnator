@@ -5,16 +5,13 @@
 // ─── Card base ───────────────────────────────────────────────────────────────
 mat-card {
     overflow: hidden;
-    transition:
-        transform 0.18s ease,
-        box-shadow 0.18s ease;
     box-shadow: none;
     background: transparent;
 }
 
-mat-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+// A channel logo stays still: its card changes colour instead.
+mat-card:not(.grid-card--logo) {
+    @include grid.cover-hover('.stream-icon');
 }
 
 mat-card {
@@ -337,8 +334,6 @@ mat-card-actions {
         }
 
         &:hover {
-            transform: none;
-            box-shadow: none;
             background: var(--app-card-hover-bg);
         }
 

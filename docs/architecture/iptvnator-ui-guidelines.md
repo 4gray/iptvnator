@@ -813,6 +813,12 @@ or the version count when they are not all known. Rating, formats and count join
 the hover overlay, which covers that corner, so the badge fades while the
 overlay is open. A visually hidden rating stays in the card's name.
 
+On hover the picture grows to 1.05 and brightens inside its rounded frame
+(`cover-hover` in `libs/ui/styles/_content-grid.scss`, catalog grids and
+`app-content-card`). The card and its text stay still and gain no shadow, since
+a card without padding would draw that edge along the text. Reduced motion keeps
+the brightening only.
+
 ### Posters-only wall
 
 `Settings.showCoverTitles` (Settings > Appearance, default on, only an explicit

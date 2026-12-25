@@ -22,13 +22,32 @@
     cursor: pointer;
     border-radius: var(--app-radius-lg);
     overflow: hidden;
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
+}
 
-    &:hover {
-        transform: translateY(-3px);
-        box-shadow: var(--app-elev-2);
+// Pointer feedback of a poster card. The picture answers inside its own
+// rounded frame; the card and the text under it stay put, so no edge or shadow
+// runs along the text and the card never slides out from under the pointer.
+// Include it on the card and name the image; the image's wrapper clips.
+@mixin cover-hover($image) {
+    #{$image} {
+        transition:
+            transform 180ms ease-out,
+            filter 180ms ease-out;
+    }
+
+    &:hover #{$image} {
+        filter: brightness(1.12);
+        transform: scale(1.05);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        #{$image} {
+            transition: none;
+        }
+
+        &:hover #{$image} {
+            transform: none;
+        }
     }
 }
 
