@@ -7,6 +7,9 @@ export * from './lib/source-health.service';
 export * from './lib/source-health-history.service';
 export * from './lib/source-status.service';
 export * from './lib/source-status-checks';
+export * from './lib/source-choice.service';
+export * from './lib/source-choice-checks';
+export * from './lib/similar-in-sources.state';
 export { sourceStatusBucket } from './lib/source-reachability';
 
 export * from './lib/source-cleanup.service';

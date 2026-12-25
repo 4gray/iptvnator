@@ -1,17 +1,7 @@
-import {
-    Injectable,
-    Signal,
-    computed,
-    effect,
-    inject,
-    signal,
-    untracked,
-} from '@angular/core';
+import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
-} from '@iptvnator/services/cross-portal-similar';
+import { createSimilarInSources } from '@iptvnator/portal/shared/data-access';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
 import {
     SimilarCatalogItem,
@@ -32,7 +22,6 @@ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 @Injectable()
 export class SerialDetailsSimilarService {
     private readonly xtreamStore = inject(XtreamStore);
-    private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
 
     private selectedItem: Signal<XtreamSerieDetailsView | null> = signal(null);
 
@@ -55,8 +44,12 @@ export class SerialDetailsSimilarService {
         );
     });
 
-    /** Recommendations found in the user's OTHER portals (Electron only) */
-    private readonly crossPortalItems = signal<CrossPortalSimilarItem[]>([]);
+    /** Recommendations found in the user's OTHER sources (Electron only). */
+    private readonly inOtherSources = createSimilarInSources({
+        type: 'series',
+        recommendations: () => this.selectedItem()?.info?.tmdb_recommendations,
+        excludePlaylistId: () => this.xtreamStore.currentPlaylist()?.id,
+    });
 
     readonly similarInPortals = computed<CrossPortalSimilarItem[]>(() => {
         const localTitles = new Set(
@@ -64,39 +57,8 @@ export class SerialDetailsSimilarService {
                 (item) => normalizeTitleKeys(item.title).exact
             )
         );
-        // Filtered on read: a relock hides matches cached while unlocked.
-        return this.crossPortalSimilar
-            .visible(this.crossPortalItems())
-            .filter(
-                (item) => !localTitles.has(normalizeTitleKeys(item.title).exact)
-            );
-    });
-
-    private readonly loadCrossPortalSimilar = effect(() => {
-        const recommendations = this.selectedItem()?.info?.tmdb_recommendations;
-        const playlistId = this.xtreamStore.currentPlaylist()?.id;
-        untracked(() => {
-            this.crossPortalItems.set([]);
-            if (
-                !recommendations?.length ||
-                !this.crossPortalSimilar.isAvailable
-            ) {
-                return;
-            }
-            void this.crossPortalSimilar
-                .matchRecommendations(recommendations, 'series', {
-                    excludePlaylistId: playlistId,
-                })
-                .then((items) => {
-                    // Staleness guard: a slow lookup for the previous series
-                    // must not populate the rail of the one now on screen
-                    if (
-                        this.selectedItem()?.info?.tmdb_recommendations ===
-                        recommendations
-                    ) {
-                        this.crossPortalItems.set(items);
-                    }
-                });
-        });
+        return this.inOtherSources().filter(
+            (item) => !localTitles.has(normalizeTitleKeys(item.title).exact)
+        );
     });
 }

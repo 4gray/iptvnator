@@ -296,7 +296,6 @@ describe('StalkerSeriesViewComponent position compatibility', () => {
                     useValue: {
                         isAvailable: false,
                         matchRecommendations: jest.fn(),
-                        buildLink: jest.fn(),
                     },
                 },
                 {

@@ -67,6 +67,7 @@ import {
     createDiscoverFacetNavigation,
     resolveStalkerBackNavigation,
 } from '@iptvnator/portal/shared/util';
+import { createSimilarInSources } from '@iptvnator/portal/shared/data-access';
 import {
     getVodSeasonLoadStates,
     getVodSeriesSeasonKey,
@@ -284,43 +285,21 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         exploreTargetFromMatch(this.tmdbMatch())
     );
     private readonly tmdbSeasons = inject(StalkerSeriesTmdbSeasonsService);
-    private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
 
     /** Maps the status token to its translated label key */
     readonly seriesStatusLabelKey = seriesStatusLabelKey;
 
     /**
-     * TMDB recommendations found in the user's Xtream portals (batched DB
-     * match, Electron only). The detail host supplies current-portal matches.
+     * TMDB recommendations found in the user's other sources (Electron
+     * only). The detail host supplies the matches of the current one.
      */
-    private readonly similarInPortalsMatched = signal<CrossPortalSimilarItem[]>(
-        []
-    );
-    /** Filtered on read: a relock hides matches cached while unlocked. */
-    readonly similarInPortals = computed(() =>
-        this.crossPortalSimilar.visible(this.similarInPortalsMatched())
-    );
-    private readonly loadSimilarInPortals = effect(() => {
-        const recommendations = this.displayItem()?.info?.tmdb_recommendations;
-        untracked(() => {
-            this.similarInPortalsMatched.set([]);
-            if (
-                !recommendations?.length ||
-                !this.crossPortalSimilar.isAvailable
-            ) {
-                return;
-            }
-            void this.crossPortalSimilar
-                .matchRecommendations(recommendations, 'series')
-                .then((items) => {
-                    if (
-                        this.displayItem()?.info?.tmdb_recommendations ===
-                        recommendations
-                    ) {
-                        this.similarInPortalsMatched.set(items);
-                    }
-                });
-        });
+    readonly similarInPortals = createSimilarInSources({
+        type: 'series',
+        recommendations: () => this.displayItem()?.info?.tmdb_recommendations,
+        excludePlaylistId: () =>
+            this.heroPresenter.listsOwnSource
+                ? this.stalkerStore.currentPlaylist()?._id
+                : null,
     });
 
     /**
@@ -439,7 +418,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             quickStart: this.quickStartButton,
             yearLabel: (releaseDate) => this.discover.yearLabel(releaseDate),
             similarInPortals: this.similarInPortals,
-            openSimilarInPortals: (item) => this.openSimilarInPortals(item),
         });
         this.menu.bind({
             quickStart: this.quickStartAction,
@@ -1166,10 +1144,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         if (episode) {
             this.onEpisodeClicked(episode, undefined, player);
         }
-    }
-
-    openSimilarInPortals(item: CrossPortalSimilarItem): void {
-        void this.router.navigate(this.crossPortalSimilar.buildLink(item));
     }
 
     openActor(member: TmdbEnrichedCastMember): void {

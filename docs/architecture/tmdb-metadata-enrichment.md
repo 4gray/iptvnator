@@ -417,15 +417,45 @@ changes (reactive `routeParams` signal) because the router reuses the
 component for detail→detail navigation.
 
 `CrossPortalSimilarService` (`libs/services`) extends the rail across
-portals: recommendations are matched against ALL imported Xtream
-playlists with one batched match (`DB_MATCH_TITLES`, sent in small
+sources: recommendations are matched against ALL imported Xtream
+playlists and, with the Stalker background sync on, the finished local
+Stalker copies, in one batched match (`DB_MATCH_TITLES`, sent in small
 requests, see "Sending a batched match"; Electron only,
 same two-tier + year rule). Stalker and Xtream detail views append these
-matches after matches from the current catalog and remove duplicates.
-The cross-portal cards carry the source playlist name.
+matches after matches from the current catalog and remove duplicates
+(`createSimilarInSources`). Once a rail holds a title of another source,
+every card names where it opens: the source, or "This source".
 
-The Stalker catalog is paginated by the portal. While TMDB is enabled,
-Stalker details search the first page for up to four recommended titles
+#### Which source a title opens in
+
+A title often exists in several sources, and one of them may be dead.
+`SourceChoiceService.rankOf()` (`@iptvnator/portal/shared/data-access`)
+ranks the copies for `pickTitleMatch`: the current source, then sources that
+respond or were never checked (responding first), then those that do not
+respond. The rank's group outweighs the match evidence (the year tier), its
+order inside the group does not. Rails leave a title out when every
+copy is in a source that does not respond, and an expired or disabled
+account is never chosen. The Actor and Discover pages keep a title whose
+only copy does not respond (`allowUnreachable`), because they list what the
+library holds.
+
+- The status is the one the Sources page shows (`SourceStatusService`),
+  including the result kept from the last session. A network failure or a
+  timeout counts only when another source answered in the same round of
+  checks or later: without a connection every source fails, and the rails
+  must not empty.
+- `keepChosenSourcesChecked` checks, in the background, only the sources
+  the shown cards would open, and a failed one again after 15 minutes. A
+  source that fails hands its titles to the next copy, which is then
+  checked. The checks are desktop only and start with the first match.
+- Consumers: the four "Similar" rails, the dashboard's recommendation and
+  trending rails, the Actor and Discover pages. A new consumer of the title
+  match should pass a `rankOf` too.
+
+The Stalker catalog is paginated by the portal. With a finished local copy
+(background sync) `StalkerSimilarService` looks every recommendation up in
+it. While TMDB is enabled, titles the copy does not answer for are searched
+in the portal: Stalker details search the first page for up to four recommended titles
 through the existing portal request flow. Film recommendations search
 VOD films. Series recommendations search the regular series catalog and
 VOD series, keeping the destination's catalog type for episode loading.

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
@@ -43,6 +44,10 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
     function createService(): DashboardRecommendationsService {
         TestBed.configureTestingModule({
             providers: [
+                {
+                    provide: SourceChoiceService,
+                    useValue: { rankOf: () => () => ({ group: 1, order: 0 }) },
+                },
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {

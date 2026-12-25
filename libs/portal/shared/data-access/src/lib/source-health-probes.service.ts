@@ -10,6 +10,7 @@ import {
     PlaylistMeta,
     SourceProbeContext,
     SourceHealthResult,
+    sourceHealthError,
     sourceHealthUnknown,
     sourceHealthType,
     accountHealth,
@@ -97,6 +98,15 @@ export class SourceHealthProbesService {
                                 info.auth === '1'
                         );
                     } catch (error) {
+                        // Two failures open the connectivity guard, and its
+                        // refusal of the next request says nothing about the
+                        // portal: the failure that opened it does.
+                        if (
+                            failure &&
+                            sourceHealthError(error).reason === 'paused'
+                        ) {
+                            break;
+                        }
                         failure = error;
                     }
                 }
