@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Kaynak kare hızı",
             "STATS_STREAM_BITRATE": "Akış bit hızı",
             "STATS_VIDEO": "Video",
+            "STATS_DECODER": "Kod çözücü",
+            "STATS_DECODER_SOFTWARE": "Yazılım",
             "STATS_AUDIO": "Ses",
             "STATS_AUDIO_CHANNELS": "Kanallar",
             "STATS_SAMPLE_RATE": "Örnekleme hızı",

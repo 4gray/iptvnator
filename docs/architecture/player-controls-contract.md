@@ -904,7 +904,8 @@ when available.
 An `info` button in the **top-right corner** of the overlay opens a popover with
 live technical data about the stream: resolution with its derived aspect ratio,
 measured and declared frame rates, aggregate stream bitrate, video codec/bitrate,
-audio codec/bitrate, audio channel
+the active video decoder (Embedded MPV frame-copy only: mpv's `hwdec-current`
+name such as `videotoolbox`, or "Software" for `no`), audio codec/bitrate, audio channel
 layout, audio sample rate, container, buffered-ahead seconds, and dropped
 frames. Rows whose value is unknown are omitted; a popover with no rows at all
 shows a short "no data yet" line.
@@ -934,7 +935,8 @@ calls the source's optional `reset()` before sampling, so a closed interval
 
 Formatting lives in `stream-stats-format.utils.ts` as pure functions:
 `buildStreamStatsRows()` returns `{ labelKey, value }` pairs and the template
-only translates and prints them. Aspect ratios snap to a named ratio (16:9,
+only translates and prints them; a row with a `valueKey` (software decoding)
+has its value translated too. Aspect ratios snap to a named ratio (16:9,
 2.35:1, …) within 1%, fall back to a greatest-common-divisor reduction while
 both terms stay small, and to a decimal ratio otherwise.
 

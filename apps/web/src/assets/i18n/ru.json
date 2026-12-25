@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Заявленная частота",
             "STATS_STREAM_BITRATE": "Общий битрейт",
             "STATS_VIDEO": "Видео",
+            "STATS_DECODER": "Декодер",
+            "STATS_DECODER_SOFTWARE": "Программный",
             "STATS_AUDIO": "Аудио",
             "STATS_AUDIO_CHANNELS": "Каналы",
             "STATS_SAMPLE_RATE": "Частота дискретизации",

@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "A forrás képkockasebessége",
             "STATS_STREAM_BITRATE": "Az adatfolyam bitrátája",
             "STATS_VIDEO": "Videó",
+            "STATS_DECODER": "Dekóder",
+            "STATS_DECODER_SOFTWARE": "Szoftveres",
             "STATS_AUDIO": "Hang",
             "STATS_AUDIO_CHANNELS": "Csatornák",
             "STATS_SAMPLE_RATE": "Mintavételezési frekvencia",

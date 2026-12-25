@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "ソースのフレームレート",
             "STATS_STREAM_BITRATE": "ストリームのビットレート",
             "STATS_VIDEO": "ビデオ",
+            "STATS_DECODER": "デコーダー",
+            "STATS_DECODER_SOFTWARE": "ソフトウェア",
             "STATS_AUDIO": "オーディオ",
             "STATS_AUDIO_CHANNELS": "チャンネル",
             "STATS_SAMPLE_RATE": "サンプリングレート",

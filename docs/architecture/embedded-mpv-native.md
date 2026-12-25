@@ -533,7 +533,7 @@ before and 8.1 ms after; the remainder is the software readback itself.
 
 The helper also observes `hwdec-current`, writes each change to stderr and
 reports it as `streamStats.hardwareDecoder` (`no` means software decoding).
-No UI shows it yet.
+The stream-info popover shows it as the "Decoder" row.
 
 Lifecycle safety: `EmbeddedMpvNativeService` watches the main window for
 `render-process-gone`, `did-navigate` (full reloads) and `destroyed` (window

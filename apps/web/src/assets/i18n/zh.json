@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "源帧率",
             "STATS_STREAM_BITRATE": "流总码率",
             "STATS_VIDEO": "视频",
+            "STATS_DECODER": "解码器",
+            "STATS_DECODER_SOFTWARE": "软件",
             "STATS_AUDIO": "音频",
             "STATS_AUDIO_CHANNELS": "声道",
             "STATS_SAMPLE_RATE": "采样率",

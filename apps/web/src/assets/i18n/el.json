@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Ρυθμός καρέ πηγής",
             "STATS_STREAM_BITRATE": "Ρυθμός bit ροής",
             "STATS_VIDEO": "Βίντεο",
+            "STATS_DECODER": "Αποκωδικοποιητής",
+            "STATS_DECODER_SOFTWARE": "Λογισμικό",
             "STATS_AUDIO": "Ήχος",
             "STATS_AUDIO_CHANNELS": "Κανάλια",
             "STATS_SAMPLE_RATE": "Ρυθμός δειγματοληψίας",

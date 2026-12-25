@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Bronframesnelheid",
             "STATS_STREAM_BITRATE": "Streambitrate",
             "STATS_VIDEO": "Video",
+            "STATS_DECODER": "Decoder",
+            "STATS_DECODER_SOFTWARE": "Softwarematig",
             "STATS_AUDIO": "Audio",
             "STATS_AUDIO_CHANNELS": "Kanalen",
             "STATS_SAMPLE_RATE": "Samplefrequentie",

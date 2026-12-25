@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Заяўленая частата",
             "STATS_STREAM_BITRATE": "Агульны бітрэйт",
             "STATS_VIDEO": "Відэа",
+            "STATS_DECODER": "Дэкодэр",
+            "STATS_DECODER_SOFTWARE": "Праграмны",
             "STATS_AUDIO": "Аўдыё",
             "STATS_AUDIO_CHANNELS": "Каналы",
             "STATS_SAMPLE_RATE": "Частата дыскрэтызацыі",

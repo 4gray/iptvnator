@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Klatkaż źródła",
             "STATS_STREAM_BITRATE": "Przepływność strumienia",
             "STATS_VIDEO": "Wideo",
+            "STATS_DECODER": "Dekoder",
+            "STATS_DECODER_SOFTWARE": "Programowy",
             "STATS_AUDIO": "Dźwięk",
             "STATS_AUDIO_CHANNELS": "Kanały",
             "STATS_SAMPLE_RATE": "Częstotliwość próbkowania",

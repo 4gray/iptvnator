@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Fotogramas de origen",
             "STATS_STREAM_BITRATE": "Tasa de bits del flujo",
             "STATS_VIDEO": "Vídeo",
+            "STATS_DECODER": "Decodificador",
+            "STATS_DECODER_SOFTWARE": "Por software",
             "STATS_AUDIO": "Audio",
             "STATS_AUDIO_CHANNELS": "Canales",
             "STATS_SAMPLE_RATE": "Frecuencia de muestreo",

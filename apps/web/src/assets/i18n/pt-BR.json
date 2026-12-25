@@ -1273,6 +1273,8 @@
             "STATS_NOMINAL_FRAME_RATE": "Taxa de quadros da fonte",
             "STATS_STREAM_BITRATE": "Taxa de bits do fluxo",
             "STATS_VIDEO": "Vídeo",
+            "STATS_DECODER": "Decodificador",
+            "STATS_DECODER_SOFTWARE": "Por software",
             "STATS_AUDIO": "Áudio",
             "STATS_AUDIO_CHANNELS": "Canais",
             "STATS_SAMPLE_RATE": "Taxa de amostragem",
