@@ -15,7 +15,11 @@ import type {
     StalkerCatalogChecksService,
     StalkerCatalogSyncService,
 } from '@iptvnator/portal/stalker/data-access';
-import { injectTranslationTick, SettingsStore } from '@iptvnator/services';
+import {
+    injectTranslationTick,
+    ParentalLockService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { STALKER_CATALOG_NEW_CATEGORY_ID } from '@iptvnator/shared/interfaces';
 import type {
     CatalogSyncAction,
@@ -56,6 +60,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
     private readonly injector = inject(EnvironmentInjector);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
     private readonly settings = inject(SettingsStore);
+    private readonly parentalLock = inject(ParentalLockService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly router = inject(Router);
@@ -320,28 +325,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
         } else if (action === 'stop-all') {
             void this.sync()?.stopAll();
         } else if (action === 'show-new') {
-            const record = routedId && this.checks()?.record(routedId);
-            const withNew = newTitlesListSection(this.catalogTypes());
-            if (routedId && withNew) {
-                void this.router.navigate([
-                    '/workspace',
-                    'stalker',
-                    routedId,
-                    withNew,
-                    STALKER_CATALOG_NEW_CATEGORY_ID,
-                ]);
-            } else if (record) {
-                // New titles lead only a list that is sorted by date: the
-                // catalog page restores this saved order when it opens.
-                localStorage.setItem(STALKER_SORT_STORAGE_KEY, 'date-desc');
-                this.newestFirst?.();
-                void this.router.navigate([
-                    '/workspace',
-                    'stalker',
-                    routedId,
-                    newTitlesSection(record),
-                ]);
-            }
+            void this.showNew(routedId);
         } else if ('schedule' in action) {
             if (routedId) {
                 this.checks()?.setInterval(routedId, Number(action.schedule));
@@ -350,6 +334,45 @@ export class WorkspaceShellStalkerCatalogSyncService {
             void this.sync()?.stop(action.job);
         } else {
             void this.router.navigate(['/workspace', 'stalker', action.job]);
+        }
+    }
+
+    /**
+     * Opens the "New" row of the section with more new titles the user may
+     * see, else the routed section page sorted newest first.
+     */
+    private async showNew(routedId: string | undefined): Promise<void> {
+        const record = routedId && this.checks()?.record(routedId);
+        const playlist = this.playlist();
+        const { resolveStalkerWithheldCategoryIds } =
+            await import('./portal-stores/stalker-catalog-sync-loader');
+        const withNew = newTitlesListSection(this.catalogTypes(), (type) =>
+            resolveStalkerWithheldCategoryIds(
+                this.parentalLock,
+                routedId,
+                type,
+                playlist?.hiddenStalkerCategories?.[type]
+            )
+        );
+        if (routedId && withNew) {
+            void this.router.navigate([
+                '/workspace',
+                'stalker',
+                routedId,
+                withNew,
+                STALKER_CATALOG_NEW_CATEGORY_ID,
+            ]);
+        } else if (record) {
+            // New titles lead only a list that is sorted by date: the
+            // catalog page restores this saved order when it opens.
+            localStorage.setItem(STALKER_SORT_STORAGE_KEY, 'date-desc');
+            this.newestFirst?.();
+            void this.router.navigate([
+                '/workspace',
+                'stalker',
+                routedId,
+                newTitlesSection(record),
+            ]);
         }
     }
 

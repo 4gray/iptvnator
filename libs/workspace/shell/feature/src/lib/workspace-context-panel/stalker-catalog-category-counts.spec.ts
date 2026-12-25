@@ -1,4 +1,7 @@
-import type { StalkerCatalogTypeState } from '@iptvnator/shared/interfaces';
+import {
+    ALL_CATEGORIES_WITHHELD,
+    type StalkerCatalogTypeState,
+} from '@iptvnator/shared/interfaces';
 import {
     stalkerCatalogCategoryCounts,
     stalkerNewTitlesCount,
@@ -93,27 +96,25 @@ describe('the "New" row', () => {
     ];
 
     it('counts the new titles outside hidden or locked categories', () => {
-        const all = [...categories, { category_id: '12' }];
         expect(
             stalkerNewTitlesCount(
                 withNew({ '7': 2, '12': 5, '': 1 }),
                 'vod',
-                categories,
-                all
+                new Set(['12'])
             )
         ).toBe(3);
-        expect(stalkerNewTitlesCount(withNew(), 'vod', categories, all)).toBe(
-            0
-        );
+        expect(stalkerNewTitlesCount(withNew(), 'vod', new Set())).toBe(0);
+        expect(
+            stalkerNewTitlesCount(withNew({ '7': 2 }), 'series', new Set())
+        ).toBe(0);
+        expect(stalkerNewTitlesCount(null, 'vod', new Set())).toBe(0);
         expect(
             stalkerNewTitlesCount(
                 withNew({ '7': 2 }),
-                'series',
-                categories,
-                all
+                'vod',
+                ALL_CATEGORIES_WITHHELD
             )
         ).toBe(0);
-        expect(stalkerNewTitlesCount(null, 'vod', categories, all)).toBe(0);
     });
 
     it('leads the rail while there are new titles and no category search', () => {

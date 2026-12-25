@@ -18,6 +18,12 @@ jest.mock('./portal-stores/stalker-catalog-sync-loader', () => ({
     ...jest.requireMock('@iptvnator/portal/stalker/data-access'),
     ...jest.requireMock('@iptvnator/portal/stalker/data-access/store'),
     runDueStalkerCatalogChecks: (...args: unknown[]) => runDue(...args),
+    // Hidden category 9 of the movies; no lock.
+    resolveStalkerWithheldCategoryIds: (
+        _lock: unknown,
+        _id: string,
+        type: string
+    ) => new Set(type === 'vod' ? ['9'] : []),
 }));
 jest.mock('@iptvnator/portal/stalker/data-access', () => ({
     StalkerCatalogSyncService: class {},
@@ -546,6 +552,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
 
             localStorage.setItem('stalker-category-sort-mode', 'name-asc');
             service.runAction('show-new');
+            await settle();
             // The new titles lead only a list sorted by date.
             expect(setContentSortMode).toHaveBeenCalledWith('date-desc');
             expect(localStorage.getItem('stalker-category-sort-mode')).toBe(
@@ -578,6 +585,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
             await settle();
 
             service.runAction('show-new');
+            await settle();
             expect(router.navigate).toHaveBeenCalledWith([
                 '/workspace',
                 'stalker',

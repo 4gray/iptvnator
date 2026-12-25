@@ -185,15 +185,19 @@ export function newTitlesSection(
 
 /**
  * The section whose "New" row lists more titles (movies on a tie), or
- * `null` when the copy holds no new titles.
+ * `null` when neither lists any; `withheld` gives a section's left-out
+ * category ids, as its page leaves them out.
  */
 export function newTitlesListSection(
-    types: readonly StalkerCatalogTypeState[] | null | undefined
+    types: readonly StalkerCatalogTypeState[] | null | undefined,
+    withheld: (type: 'vod' | 'series') => ReadonlySet<string>
 ): 'vod' | 'series' | null {
-    const total = (type: 'vod' | 'series') =>
-        Object.values(
+    const total = (type: 'vod' | 'series') => {
+        const left = withheld(type);
+        return Object.entries(
             types?.find((state) => state.type === type)?.newCounts ?? {}
-        ).reduce((sum, count) => sum + count, 0);
+        ).reduce((sum, [id, count]) => (left.has(id) ? sum : sum + count), 0);
+    };
     const movies = total('vod');
     const series = total('series');
     if (movies === 0 && series === 0) return null;

@@ -241,6 +241,12 @@ export class CatalogSyncIndicatorComponent {
         }
     }
 
+    /** The focused close button goes with the report: the panel keeps focus. */
+    protected dismissResult(): void {
+        this.panel()?.nativeElement.focus();
+        this.actionRequested.emit('dismiss-result');
+    }
+
     protected showNew(): void {
         this.close();
         this.actionRequested.emit('show-new');

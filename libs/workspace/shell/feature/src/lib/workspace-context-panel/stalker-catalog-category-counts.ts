@@ -55,24 +55,17 @@ export function stalkerCatalogCategoryCounts(
 }
 
 /**
- * How many new titles the section's "New" row lists: those of the copy's
- * new titles that are not in a hidden or locked category (listed in
- * `allCategories` but not in `categories`). 0 without a finished copy.
+ * How many new titles the section's "New" row lists: the copy's new titles
+ * outside the categories the page leaves out (`withheld`: hidden or locked,
+ * also ones the portal no longer lists). 0 without a finished copy.
  */
 export function stalkerNewTitlesCount(
     types: readonly StalkerCatalogTypeState[] | null | undefined,
     section: string,
-    categories: readonly CountedCategory[],
-    allCategories: readonly CountedCategory[]
+    withheld: ReadonlySet<string>
 ): number {
     const counts = types?.find((state) => state.type === section)?.newCounts;
-    // Every category withheld leaves nothing the row could list.
-    if (!counts || categories.length === 0) return 0;
-    const visible = new Set(categories.map(providerIdOf));
-    const withheld = new Set(
-        allCategories.map(providerIdOf).filter((id) => !visible.has(id))
-    );
-    return Object.entries(counts).reduce(
+    return Object.entries(counts ?? {}).reduce(
         (total, [id, count]) => (withheld.has(id) ? total : total + count),
         0
     );
@@ -114,6 +107,8 @@ interface BadgeDeps {
     readonly categories: Signal<readonly CountedCategory[]>;
     /** The section's categories, hidden and locked ones included. */
     readonly allCategories: Signal<readonly CountedCategory[]>;
+    /** Category ids the section's pages leave out (hidden or locked). */
+    readonly withheld: Signal<ReadonlySet<string>>;
 }
 
 /**
@@ -138,8 +133,7 @@ export function stalkerCategoryBadges(deps: BadgeDeps) {
                 ? stalkerNewTitlesCount(
                       deps.catalogTypes?.(),
                       deps.section(),
-                      deps.categories(),
-                      deps.allCategories()
+                      deps.withheld()
                   )
                 : 0
         ),

@@ -15,7 +15,11 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import {
+    asStalkerPortalError,
+    resolveStalkerWithheldCategoryIds,
+    type StalkerContentType,
+} from '@iptvnator/portal/stalker/data-access';
 import { WorkspaceShellStalkerCatalogSyncService } from '../workspace-shell/services/workspace-shell-stalker-catalog-sync.service';
 import {
     stalkerCategoryBadges,
@@ -346,6 +350,17 @@ export class WorkspaceContextPanelComponent {
         section: this.section,
         categories: this.stalkerCategories,
         allCategories: this.stalkerStore.getAllCategoriesForSelectedType,
+        withheld: computed(() => {
+            this.parentalLock.version();
+            const playlist = this.stalkerStore.currentPlaylist();
+            const section = this.section() as StalkerContentType;
+            return resolveStalkerWithheldCategoryIds(
+                this.parentalLock,
+                playlist?._id,
+                section,
+                playlist?.hiddenStalkerCategories?.[section]
+            );
+        }),
     });
     readonly stalkerCategoryItemCounts = this.stalkerBadges.itemCounts;
     readonly stalkerShowCounts = this.stalkerBadges.showCounts;

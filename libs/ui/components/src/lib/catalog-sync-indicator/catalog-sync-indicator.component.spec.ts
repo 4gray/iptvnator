@@ -428,9 +428,12 @@ describe('CatalogSyncIndicatorComponent', () => {
                 '[data-test-id="catalog-sync-result-dismiss"]'
             );
             expect(dismiss?.getAttribute('aria-label')).toBe('Close');
+            dismiss?.focus();
             dismiss?.click();
 
             expect(requested.mock.calls).toEqual([['dismiss-result']]);
+            // The button leaves with the report; focus stays in the panel.
+            expect(document.activeElement).toBe(panel());
         });
 
         it('offers the interval and reports the choice at once', () => {

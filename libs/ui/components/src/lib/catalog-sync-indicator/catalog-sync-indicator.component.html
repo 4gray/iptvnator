@@ -124,7 +124,7 @@
                         data-test-id="catalog-sync-result-dismiss"
                         [attr.aria-label]="dismissLabel"
                         [matTooltip]="dismissLabel"
-                        (click)="actionRequested.emit('dismiss-result')"
+                        (click)="dismissResult()"
                     >
                         <mat-icon aria-hidden="true">close</mat-icon>
                     </button>
