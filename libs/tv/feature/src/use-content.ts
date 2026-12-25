@@ -179,12 +179,7 @@ export function useContent(
         selectionKey,
         selectionReady,
     ]);
-    const { epg, epgError, epgLoading } = useProgrammeGuide(
-        selected,
-        provider,
-        ready,
-        epgEnabled
-    );
+    const guide = useProgrammeGuide(selected, provider, ready, epgEnabled);
     const catalog = useCatalog(
         route,
         provider,
@@ -203,9 +198,7 @@ export function useContent(
         cancelBrowse: () => browse.current.cancel(),
         home,
         episodes,
-        epg,
-        epgError,
-        epgLoading,
+        ...guide,
         busy: busy || catalog.catalogBusy,
     };
 }

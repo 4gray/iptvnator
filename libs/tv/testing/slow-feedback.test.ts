@@ -6,7 +6,12 @@ import { act } from 'preact/test-utils';
 import { useProgrammeGuide } from '../feature/src/use-programme-guide';
 import { useFavoritesSync } from '@iptvnator/tv/feature';
 import { FavoritesError, ServerFavorites } from '@iptvnator/tv/data-access';
-import type { Media, Program, ProviderClient } from '@iptvnator/tv/util';
+import type {
+    Media,
+    Program,
+    ProviderClient,
+    UserData,
+} from '@iptvnator/tv/util';
 import { context, liveItem, sharedData } from './favorites-fixture';
 
 function dom(t: TestContext) {
@@ -27,7 +32,8 @@ function dom(t: TestContext) {
     });
     return root;
 }
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const delay = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms));
 const deferred = <T>() => {
     let resolve!: (value: T) => void;
     let reject!: (error: Error) => void;
@@ -65,7 +71,7 @@ test('selected guide marks pending, ignores late cancelled channel and reuses ex
     await act(() => delay(220));
     await act(async () => a.resolve([{ title: 'old', start: 1, end: 2 }]));
     assert.equal(result.epgLoading, true);
-    assert.deepEqual(result.epg, []);
+    assert.equal(result.epg.length, 0);
     await act(async () => {
         b.resolve([{ title: 'new', start: 2, end: 3 }]);
         await delay(10);
@@ -111,7 +117,7 @@ for (const rejected of [false, true])
                     namedProfile: false,
                     viewSignal,
                     ownsView: () => true,
-                    update: async (change) => {
+                    update: async (change: (data: UserData) => UserData) => {
                         data = change(data);
                         render(h(View, {}), root);
                     },
@@ -123,7 +129,7 @@ for (const rejected of [false, true])
                             notice = '';
                         },
                     },
-                } as Parameters<typeof useFavoritesSync>[0],
+                } as unknown as Parameters<typeof useFavoritesSync>[0],
                 true
             );
             return null;

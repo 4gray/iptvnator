@@ -42,7 +42,7 @@ const fixture = (scope: CategorySelectionSnapshot['address']['scope']) => {
         key: 'pref-1',
         ready: true,
         saving: false,
-        refreshing: false,
+        refreshing: false as boolean,
         projections: {},
         sectionOf: () => 'live',
         reload: () => undefined,
