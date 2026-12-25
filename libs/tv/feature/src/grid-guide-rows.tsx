@@ -107,19 +107,11 @@ export function GridGuideRows({
                                     onClick={inspect}
                                 >
                                     <ChannelLogo src={item.poster} />
-                                    <span>
-                                        <strong>
-                                            {tvDisplayTitle(item.title)}
-                                        </strong>
-                                        <small>
-                                            {playingId === item.id
-                                                ? '● Playing'
-                                                : String(row + 1).padStart(
-                                                      2,
-                                                      '0'
-                                                  )}
-                                        </small>
-                                    </span>
+                                    <ChannelRowLabel
+                                        item={item}
+                                        playing={playingId === item.id}
+                                        row={row}
+                                    />
                                 </button>
                                 <div class="grid-program-track">
                                     {nowLeft !== null ? (
@@ -212,5 +204,24 @@ export function GridGuideRows({
                 ) : null}
             </div>
         </>
+    );
+}
+
+function ChannelRowLabel({
+    item,
+    playing,
+    row,
+}: {
+    item: Media;
+    playing: boolean;
+    row: number;
+}) {
+    return (
+        <span>
+            <strong>{tvDisplayTitle(item.title)}</strong>
+            <small>
+                {playing ? '● Playing' : String(row + 1).padStart(2, '0')}
+            </small>
+        </span>
     );
 }

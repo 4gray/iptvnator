@@ -12,7 +12,7 @@ import { Favorites } from './favorites';
 import { History } from './history';
 import { playerNeedsAttention, usePlayerControls } from './player-controls';
 import { useEffect, useRef } from 'preact/hooks';
-import { useTv } from './use-tv';
+import { useTv, type TvModel } from './use-tv';
 import { MainRail } from './main-rail';
 import { Sources } from './forms';
 import { Settings } from './settings';
@@ -122,7 +122,6 @@ export function TvApp({
         homeActions.leave();
         tv.navigate('sources');
     };
-    const loading = tv.busy && !tv.catalogRetaining;
     return (
         <div class={`tv-app ${tv.data.layout}`} onMouseMove={pointerMoved}>
             <MainRail
@@ -163,7 +162,7 @@ export function TvApp({
                 {tv.reconnectStatus ? (
                     <p role="status">{tv.reconnectStatus}</p>
                 ) : null}
-                {r.view !== 'detail' && <SourceLoading busy={loading} />}
+                {r.view !== 'detail' && <SourceLoading tv={tv} />}
                 {r.view === 'home' ? (
                     <Home
                         tv={display}
@@ -220,7 +219,7 @@ export function TvApp({
                             selectSeason={detailSeason.select}
                         />
                         <TitleMetadataNotice metadata={metadata} />
-                        <SourceLoading busy={tv.busy} detail />
+                        <SourceLoading tv={tv} detail />
                     </>
                 ) : (
                     <CatalogScreen tv={tv} />
@@ -285,17 +284,17 @@ function TitleMetadataNotice({
     ) : null;
 }
 function SourceLoading({
-    busy,
+    tv,
     detail = false,
 }: {
-    busy: boolean;
+    tv: Pick<TvModel, 'busy' | 'catalogRetaining'>;
     detail?: boolean;
 }) {
-    return busy ? (
+    return tv.busy && (detail || !tv.catalogRetaining) ? (
         <div class="loading" role="status">
             {detail
                 ? 'Loading title information.'
-                : 'Connecting to your source�'}
+                : 'Connecting to your source...'}
         </div>
     ) : null;
 }

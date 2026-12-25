@@ -160,14 +160,10 @@ export function NativePlayerView({
                         previousChannel={previousChannel}
                     />
                     <div class="player-bottom">
-                        <PlayerEyebrow item={current} />
-                        <h1>
-                            {current && tvDisplayTitle(mediaTitle(current))}
-                        </h1>
-                        <p class="player-source-name">{sourceName}</p>
-                        {current?.kind === 'episode' ? (
-                            <p>{tvDisplayTitle(current.title)}</p>
-                        ) : null}
+                        <PlayerTitle
+                            current={current}
+                            sourceName={sourceName}
+                        />
                         {element?.ended && current?.kind === 'episode' ? (
                             <p role="status">
                                 Episode finished.{' '}
@@ -305,6 +301,25 @@ export function NativePlayerView({
                 </div>
             ) : null}
         </div>
+    );
+}
+
+function PlayerTitle({
+    current,
+    sourceName,
+}: {
+    current?: Media;
+    sourceName: string;
+}) {
+    return (
+        <>
+            <PlayerEyebrow item={current} />
+            <h1>{current && tvDisplayTitle(mediaTitle(current))}</h1>
+            <p class="player-source-name">{sourceName}</p>
+            {current?.kind === 'episode' ? (
+                <p>{tvDisplayTitle(current.title)}</p>
+            ) : null}
+        </>
     );
 }
 
