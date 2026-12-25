@@ -8,6 +8,7 @@ function runContentListScenario(): {
     movies: number[];
     series: number[];
     live: number[];
+    moviePositions: (number | null)[];
     otherSource: number[];
     typeFirstMovies: number[];
     typeFirstLive: number[];
@@ -47,7 +48,7 @@ function runContentListScenario(): {
             { id: 11, categoryId: 3, xtreamId: 2, title: 'Synthetic Film 2', type: 'movie', added: '1700000100' },
             { id: 20, categoryId: 5, xtreamId: 1, title: 'Synthetic Other Film 1', type: 'movie', added: '1700000300' },
             { id: 12, categoryId: 3, xtreamId: 3, title: 'Synthetic Film 3', type: 'movie', added: '1700000300' },
-            { id: 13, categoryId: 2, xtreamId: 4, title: 'Synthetic Film 4', type: 'movie', added: null },
+            { id: 13, categoryId: 2, xtreamId: 4, title: 'Synthetic Film 4', type: 'movie', added: null, providerOrder: 3 },
             { id: 21, categoryId: 5, xtreamId: 2, title: 'Synthetic Other Film 2', type: 'movie', added: '1700000400' },
             { id: 14, categoryId: 2, xtreamId: 5, title: 'Synthetic Film 5', type: 'movie', added: '1700000200' },
             { id: 15, categoryId: 2, xtreamId: 6, title: 'Synthetic Film 6', type: 'movie', added: '1700000100' },
@@ -56,6 +57,9 @@ function runContentListScenario(): {
             { id: 42, categoryId: 1, xtreamId: 9, title: 'Synthetic Channel 2', type: 'live', added: '1700000900' },
             { id: 50, categoryId: 6, xtreamId: 9, title: 'Synthetic Other Channel', type: 'live', added: '1700000100' },
             { id: 41, categoryId: 1, xtreamId: 10, title: 'Synthetic Channel 1', type: 'live', added: '1700000100' },
+            // A refresh that kept the rows placed these two channels itself.
+            { id: 43, categoryId: 1, xtreamId: 11, title: 'Synthetic Channel 3', type: 'live', added: '1700000100', providerOrder: 7 },
+            { id: 44, categoryId: 1, xtreamId: 12, title: 'Synthetic Channel 4', type: 'live', added: '1700000100', providerOrder: 41 },
         ]).run();
         const ids = async (source, type) => (await getContent(db, source, type)).map((row) => row.id);
         const planOf = (type) => {
@@ -68,6 +72,7 @@ function runContentListScenario(): {
             movies: await ids('synthetic-a', 'movie'),
             series: await ids('synthetic-a', 'series'),
             live: await ids('synthetic-a', 'live'),
+            moviePositions: (await getContent(db, 'synthetic-a', 'movie')).map((row) => row.provider_order),
             otherSource: await ids('synthetic-b', 'movie'),
             plan: planOf('movie'),
         };
@@ -112,8 +117,21 @@ describe('catalog list read on SQLite', () => {
         expect(result.otherSource).toEqual([21, 20]);
     });
 
-    it('returns live channels in row order', () => {
-        expect(result.live).toEqual([41, 42]);
+    it('returns live channels by saved position, the row ID standing in for a missing one', () => {
+        // 43 was placed at 7; 41 and 44 share position 41 and fall back to
+        // the row ID; 42 has no position of its own.
+        expect(result.live).toEqual([43, 41, 44, 42]);
+    });
+
+    it('hands movies their saved position for the provider-order sort', () => {
+        expect(result.moviePositions).toEqual([
+            null,
+            null,
+            null,
+            null,
+            null,
+            3,
+        ]);
     });
 
     it('starts from the categories of the source, not from every row of the type', () => {

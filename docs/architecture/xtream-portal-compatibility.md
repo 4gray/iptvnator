@@ -85,11 +85,67 @@ refresh compares after downloading: when every selected type matches, its
 import status is `completed` and its rows exist, `XtreamCatalogFetchService`
 throws `XtreamCatalogUnchangedError` before anything is replaced and the flow
 reports an ordinary success. One changed type replaces all selected types.
-The database worker clears the fingerprint in `saveXtreamContent`, the only
-writer of catalog rows, so a present value always describes the saved rows;
+The database worker clears the fingerprint in `saveXtreamContent`, which
+writes the catalog rows of an import and of a merge (below), so a present
+value always describes the saved rows;
 a missing value, a failed read or no WebCrypto counts as changed. Bump
 `FINGERPRINT_VERSION` when the rows written from one answer change. Kill
 switch: `localStorage['iptvnator.xtreamRefreshSkipUnchanged'] = 'off'`.
+
+A refresh that does replace the saved rows merges the downloaded answer into
+them instead of deleting and importing them again. The flow passes
+`retainRows` to `DB_DELETE_XTREAM_CONTENT` (`xtreamCatalogInvalidation`). The
+worker then invalidates as before (import statuses back to `idle`, favorites
+detached to their provider identity, user state collected and returned) but
+keeps the rows and arms one marker per content type in `app_state`
+(`xtream-catalog-merge-state.ts`). While a marker is armed,
+`saveXtreamCategories` and `saveXtreamContent` of that type no longer return
+early because rows exist:
+
+- Categories are matched by provider ID. A kept one keeps its row ID and its
+  content and takes the new name, order and flags; a dropped one goes with
+  its content, in row-budgeted commits between which the worker serves
+  queued requests. An empty category answer leaves the saved ones alone and
+  the streams are merged under them, where deleting and importing again
+  left the section without rows.
+- Content is matched by category and provider ID, the key the import
+  deduplicates on (`xtream-content-merge-plan.ts`). A row the provider still
+  lists keeps its row ID, so favorites, Recently viewed and resolved TMDB
+  metadata stay attached. A row whose title changed loses the resolved
+  metadata, as it did when the row was replaced. An item that moved to
+  another category is a new row.
+- Up to 5,000 removed, changed and added rows of a type are read and written
+  in one transaction: a reader sees the old list or the new one and a failure
+  leaves the old one. A larger difference is written in several commits with
+  a cancellation checkpoint between them; the type's `importing` status
+  covers the partly written list as it does for an import.
+
+`saveXtreamContent` consumes the marker; `clearXtreamImportCache` and an
+invalidation without `retainRows` drop it. A marker left behind by a refresh
+that stopped after the invalidation only means that the next save of that type
+merges into the complete old catalog. The startup live refresh never merges:
+it keeps its retained category IDs and its superseding fence. For an answer
+that lists categories the result is the catalog a first import of the same
+answer writes, in the same order (`xtream-merge-refresh.sqlite.spec.ts`).
+Kill switch:
+`localStorage['iptvnator.xtreamRefreshMerge'] = 'off'` deletes and imports
+again; remove after 0.28.
+
+Measured through the worker functions on a library of 900,000 rows, one
+source of 100,000 rows, 4-vCPU Linux VM (each percentage is removed, changed
+and added, so 1% touches 3,000 rows):
+
+| Answer compared with the saved rows | Delete and import | Merge          |
+| ----------------------------------- | ----------------- | -------------- |
+| Same rows                           | 20.9 to 23.2 s    | 0.83 to 0.91 s |
+| 0.1%                                | 20.6 s            | 0.96 s         |
+| 1%, new items listed first          | 21.5 to 23.2 s    | 1.4 to 1.7 s   |
+| 1%, new items at scattered places   | 20.4 s            | 1.4 to 2.0 s   |
+| 10%                                 | 20.1 s            | 6.3 s          |
+| 30%                                 | 19.9 s            | 19.3 s         |
+
+At 1% the merge spends about a quarter each on reading the saved rows,
+comparing, writing and committing.
 `XtreamCatalogFetchService.all` asks for the categories and the content of one
 type together and takes the types in turn, because panels limit the
 connections of an account; `localStorage['iptvnator.xtreamParallelCatalogFetch']
@@ -1599,6 +1655,20 @@ and default to Date added (latest first). The API-backed catalogs keep response
 order. The desktop SQLite importer writes rows in that order, so the desktop
 catalog can recover it from local row IDs even when the cache is read by date.
 Titles with the same date keep the provider order.
+
+A refresh that merges into the saved rows keeps their row IDs, so it stores
+the order in nullable `content.provider_order`. Every reader orders by
+`coalesce(provider_order, id)`: live lists in the worker (`content-list.ts`),
+Provider order and equal dates of movies and series in the store
+(`compareImportOrder`). Most providers list new titles first or by category,
+not last, so the positions are sparse: new items take free positions before,
+between or after the rows that stay (step 1,024), and a list is renumbered
+only when two neighbours have no room left between them or the provider
+reordered rows that stay. A list imported before positions existed has
+consecutive row IDs as its positions; its first merge with a new item between
+two rows renumbers it once, about 0.3 s per 100,000 rows because the title
+index trigger ignores that column (see the
+[database README](../../libs/shared/database/README.md#upgrade-compatibility-and-migrations)).
 
 The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
 and falls back to `last_modified` for series without a usable `added` value.

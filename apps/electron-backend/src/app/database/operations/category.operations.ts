@@ -9,6 +9,8 @@ import {
 } from './category-visibility';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import { chunkValues } from './operation-control';
+import { isXtreamCatalogMergeArmed } from './xtream-catalog-merge-state';
+import { mergeXtreamCategories } from './xtream-category-merge';
 
 type XtreamCategoryInput = {
     category_name: string;
@@ -178,9 +180,26 @@ export async function saveCategories(
             )
         );
 
-    if ((existingCategories[0]?.count ?? 0) > 0) {
+    // Saved categories stay as they are unless a refresh kept the rows to
+    // merge the new answer into them (see xtream-catalog-merge-state.ts).
+    const saved = (existingCategories[0]?.count ?? 0) > 0;
+    const merging =
+        saved &&
+        isXtreamCatalogMergeArmed(
+            db,
+            playlistId,
+            type === 'movies' ? 'movie' : type
+        );
+    if (saved && !merging) {
         return { success: true };
     }
+    // An empty list records the provider's order without naming row IDs:
+    // the merge finds each kept category by its provider ID.
+    if (merging) retainedCategoryIds = [];
+    const write = (rows: XtreamCategoryValue[]) =>
+        merging
+            ? mergeXtreamCategories(db, playlistId, type, rows)
+            : insertXtreamCategories(db, rows);
 
     const values = capturePhase
         ? capturePhase.captureSync(
@@ -212,11 +231,11 @@ export async function saveCategories(
     if (capturePhase) {
         await capturePhase.captureAsync(
             XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CATEGORIES_WRITE_TRANSACTIONS,
-            () => insertXtreamCategories(db, values),
+            () => write(values),
             () => ({ itemCount: values.length })
         );
     } else {
-        await insertXtreamCategories(db, values);
+        await write(values);
     }
 
     return { success: true };

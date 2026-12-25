@@ -302,7 +302,8 @@ function expectedItemCounts(
               ];
     }
     if (operation === 'DB_DELETE_XTREAM_CONTENT') {
-        return [[100_100, 100_100]];
+        // Collected for the user data, then kept: the refresh merges.
+        return [[100_100, 0]];
     }
     if (operation === 'DB_DELETE_PLAYLIST') {
         return [[100_100, 100_101]];

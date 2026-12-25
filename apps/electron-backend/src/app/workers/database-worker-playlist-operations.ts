@@ -275,6 +275,7 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
             operationId?: string;
             contentTypes?: XtreamContentType[];
             startupCondition?: XtreamStartupRefreshCondition;
+            retainRows?: boolean;
         };
         const capturePhase =
             createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -298,7 +299,8 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
                     controller.control,
                     capturePhase,
                     payload.contentTypes,
-                    payload.startupCondition
+                    payload.startupCondition,
+                    payload.retainRows === true
                 );
 
                 controller.emitCompleted({

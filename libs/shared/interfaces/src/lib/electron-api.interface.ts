@@ -1245,7 +1245,9 @@ export interface ElectronBridgeApi {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('./xtream-content-selection').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        /** Keep the rows: the saves that follow merge into them. */
+        retainRows?: boolean
     ) => Promise<{
         success: boolean;
         skipped?: true;

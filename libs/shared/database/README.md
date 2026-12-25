@@ -146,6 +146,21 @@ Xtream startup refresh records the latest server order in nullable
 The additive migration leaves existing rows with NULL and reads them in
 insertion order.
 
+An Xtream refresh that merges into the saved rows records their order in
+nullable `content.provider_order` (0.27). The additive migration leaves every
+existing row with NULL, and readers order by `coalesce(provider_order, id)`,
+so an upgraded catalog lists as before until its first merge. The same
+release narrows the title index update triggers from `AFTER UPDATE ON content`
+to `AFTER UPDATE OF id, title ON content`: a position write then costs one
+integer on the row instead of a delete and an insert in the index (0.3 s
+instead of 5.5 s per 100,000 rows). `prepareContentTitleFts()` replaces a
+stored trigger without the column list at every startup, each in its own
+transaction, including the trigger of an index build that an older version
+started and this one resumes. An older build opened on such a database
+ignores the column and lists by row ID, so items a merge added appear last
+until that build refreshes the source, which replaces the rows; it keeps the
+narrow triggers, which are correct for its writes too.
+
 M3U automatic EPG import uses nullable `playlists.auto_import_epg`: NULL keeps
 the historical default-on behavior, and 0 records an import opt-out. It is
 projected by metadata reads without loading the playlist payload. The additive

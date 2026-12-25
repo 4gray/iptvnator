@@ -108,6 +108,7 @@ export interface XtreamSelectionItem {
     readonly category_id?: string | number;
     readonly episodes?: unknown;
     readonly id?: string | number;
+    readonly provider_order?: number | null;
     readonly info?:
         | {
               readonly actors?: string;

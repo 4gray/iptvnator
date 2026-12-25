@@ -289,6 +289,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, operationId, ['live'], startupCondition],
     },
     {
+        method: 'dbDeleteXtreamContent',
+        args: [playlistId, operationId, ['movie'], undefined, true],
+        channel: 'DB_DELETE_XTREAM_CONTENT',
+        forwardedArgs: [playlistId, operationId, ['movie'], undefined, true],
+    },
+    {
         method: 'dbRestoreXtreamFavorites',
         args: [playlistId, favorites, 'restore-1'],
         channel: 'DB_RESTORE_XTREAM_FAVORITES',

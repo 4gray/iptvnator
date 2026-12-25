@@ -297,6 +297,22 @@ describe('DatabaseService operation lifecycle', () => {
         expect(unsubscribe[0]).toHaveBeenCalledTimes(1);
     });
 
+    it('asks the worker to keep the rows of a refresh that merges', async () => {
+        bridge.dbDeleteXtreamContent.mockResolvedValue({ success: true });
+        await service.deleteXtreamPlaylistContent('one', {
+            operationId: 'refresh-one',
+            contentTypes: ['movie'],
+            retainRows: true,
+        });
+        expect(bridge.dbDeleteXtreamContent).toHaveBeenCalledWith(
+            'one',
+            'refresh-one',
+            ['movie'],
+            undefined,
+            true
+        );
+    });
+
     it('preserves the restore payload and propagates failure without leaking its subscription', async () => {
         const favorites = [{ xtreamId: 7, contentType: 'movie' as const }];
         const recentlyViewed = [

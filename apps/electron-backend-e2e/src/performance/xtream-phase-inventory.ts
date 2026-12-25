@@ -183,7 +183,9 @@ export function expectedXtreamPhases(
     addFullContent(add);
     if (inPlaceRefresh) {
         add(PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA, 1, [100_100]);
-        add(PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS, 1, [100_100]);
+        // A manual refresh keeps the saved rows and merges the new answer
+        // into them, so its delete step removes nothing.
+        add(PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS, 1, [0]);
         add(PHASE.SQLITE_CONTENT_READ, 3, [20_000, 60_000, 20_000]);
     }
     add(PHASE.STORE_PUBLISH_CATEGORIES, 1, [100]);

@@ -30,8 +30,9 @@ describe('catalog list query', () => {
             );
             expect(crossJoin).toHaveBeenCalledTimes(1);
             expect(innerJoin).not.toHaveBeenCalled();
-            // Movies and series name the tiebreaker the index walk supplied.
-            expect(orderBy.mock.calls[0]).toHaveLength(type === 'live' ? 1 : 2);
+            // Every read names its tiebreaker: live the row behind an equal
+            // position, movies and series the one the index walk supplied.
+            expect(orderBy.mock.calls[0]).toHaveLength(2);
         }
     );
 
@@ -46,7 +47,7 @@ describe('catalog list query', () => {
             );
             expect(innerJoin).toHaveBeenCalledTimes(1);
             expect(crossJoin).not.toHaveBeenCalled();
-            expect(orderBy.mock.calls[0]).toHaveLength(1);
+            expect(orderBy.mock.calls[0]).toHaveLength(type === 'live' ? 2 : 1);
         }
     );
 });

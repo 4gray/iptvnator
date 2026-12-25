@@ -231,6 +231,7 @@ describe('edit-time Xtream catalog refresh', () => {
                 password: playlist.password,
                 previousUpdateDate: 100,
             },
+            retainRows: false,
         });
         const fence = jest.mocked(
             TestBed.inject(SourceActivityService).invalidateLiveCatalogReads
@@ -375,6 +376,7 @@ describe('edit-time Xtream catalog refresh', () => {
         ).toEqual(['get_vod_categories', 'get_vod_streams']);
         expect(db.deleteXtreamPlaylistContent).toHaveBeenCalledWith('p', {
             contentTypes: ['movie'],
+            retainRows: true,
         });
         expect(pending['set']).toHaveBeenCalledWith(
             'p',
@@ -1076,6 +1078,20 @@ describe('edit-time Xtream catalog refresh', () => {
         );
         expect(db.deleteXtreamPlaylistContent).toHaveBeenCalledWith('p', {
             contentTypes: ['movie', 'live'],
+            retainRows: true,
+        });
+    });
+
+    it('deletes the saved rows before saving when the merge kill switch is off', async () => {
+        localStorage.setItem('iptvnator.xtreamRefreshMerge', 'off');
+        try {
+            await service.refresh(playlist, ['movie']);
+        } finally {
+            localStorage.removeItem('iptvnator.xtreamRefreshMerge');
+        }
+        expect(db.deleteXtreamPlaylistContent).toHaveBeenCalledWith('p', {
+            contentTypes: ['movie'],
+            retainRows: false,
         });
     });
 

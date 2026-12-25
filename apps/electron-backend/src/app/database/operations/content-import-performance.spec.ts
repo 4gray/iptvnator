@@ -10,6 +10,11 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
 jest.mock('./playlist.operations', () => ({
     setAppState: jest.fn().mockResolvedValue({ success: true }),
 }));
+jest.mock('./xtream-catalog-merge-state', () => ({
+    armXtreamCatalogMerge: jest.fn(),
+    disarmXtreamCatalogMerge: jest.fn(),
+    isXtreamCatalogMergeArmed: jest.fn(() => false),
+}));
 
 function createContentDb(streamCount: number, timeline: string[]) {
     const existingWhere = jest.fn().mockResolvedValue([{ count: 0 }]);

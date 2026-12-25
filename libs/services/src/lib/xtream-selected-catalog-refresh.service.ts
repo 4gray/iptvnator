@@ -15,13 +15,13 @@ import {
     sameXtreamCatalogConnection,
     XtreamCatalogCommitService,
     XtreamCatalogConnectionChangedError,
-    xtreamStartupRefreshCondition,
 } from './xtream-catalog-commit.service';
 import {
     XtreamPendingRestoreService,
     type XtreamPendingRestoreSnapshot,
 } from './xtream-pending-restore.service';
 import { XtreamDeferredCatalogRestoreService } from './xtream-deferred-catalog-restore.service';
+import { xtreamCatalogInvalidation } from './xtream-refresh-merge';
 import {
     beginReplacementHistoryRecovery,
     clearCatalogHistoryRecovery,
@@ -210,12 +210,7 @@ export class XtreamSelectedCatalogRefreshService {
             if (startup) this.activity.invalidateLiveCatalogReads(playlist._id);
             const invalidated = await this.db.deleteXtreamPlaylistContent(
                 playlist._id,
-                {
-                    contentTypes: types,
-                    startupCondition: startup
-                        ? xtreamStartupRefreshCondition(playlist)
-                        : undefined,
-                }
+                xtreamCatalogInvalidation(playlist, types, !!startup)
             );
             if (invalidated.skipped) {
                 replacementStarted = false;
