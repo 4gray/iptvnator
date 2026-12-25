@@ -31,8 +31,12 @@
             {{ 'CHANNELS.ALL_CHANNELS' | translate }}
         </h1>
         @if (!loading() && filteredChannels().length > 0) {
+            @let channelCount = filteredChannels().length;
             <span class="category-subtitle">{{
-                filteredChannels().length
+                (channelCount === 1
+                    ? 'WORKSPACE.CONTEXT.ITEM_COUNT_ONE'
+                    : 'WORKSPACE.CONTEXT.ITEM_COUNT_OTHER'
+                ) | translate: { count: channelCount }
             }}</span>
         }
     </div>
@@ -125,7 +129,11 @@
                             : ''
                     "
                     [showProgramInfoButton]="false"
+                    [showDetailsContextMenu]="true"
                     (clicked)="onChannelClicked(channel)"
+                    (contextMenuRequested)="
+                        channelContextMenu.emit({ channel, event: $event })
+                    "
                     (activated)="channelActivated.emit(channel)"
                     (keyboardActivated)="channelActivated.emit(channel)"
                 />

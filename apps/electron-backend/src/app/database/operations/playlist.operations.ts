@@ -6,6 +6,7 @@ import {
 } from './xtream-history-recovery';
 import { eq, sql } from 'drizzle-orm';
 import {
+    isChannelVisibilityState,
     isHiddenStalkerCategories,
     normalizeXtreamContentTypes,
     parseXtreamHistoryRecovery,
@@ -289,6 +290,10 @@ export async function getAppPlaylistMetas(db: AppDatabase) {
             hiddenStalkerCategories: sql<
                 string | null
             >`CASE WHEN ${schema.playlists.type} = 'stalker' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN CASE WHEN json_type(${schema.playlists.payload}, '$.hiddenStalkerCategories') = 'object' THEN json_extract(${schema.playlists.payload}, '$.hiddenStalkerCategories') END END END`,
+            // M3U documents are large and kept elsewhere: opening one reads it.
+            channelVisibility: sql<
+                string | null
+            >`CASE WHEN ${schema.playlists.type} IN ('xtream', 'stalker') AND json_valid(${schema.playlists.payload}) THEN json_extract(${schema.playlists.payload}, '$.channelVisibility') END`,
             stalkerConnection: sql<
                 string | null
             >`CASE WHEN ${schema.playlists.type} = 'stalker' THEN CASE WHEN json_valid(${schema.playlists.payload}) THEN json_object('isFullStalkerPortal', json_type(${schema.playlists.payload}, '$.isFullStalkerPortal'), 'stalkerSerialNumber', json_extract(${schema.playlists.payload}, '$.stalkerSerialNumber'), 'stalkerDeviceId1', json_extract(${schema.playlists.payload}, '$.stalkerDeviceId1'), 'stalkerDeviceId2', json_extract(${schema.playlists.payload}, '$.stalkerDeviceId2'), 'stalkerSignature1', json_extract(${schema.playlists.payload}, '$.stalkerSignature1'), 'stalkerSignature2', json_extract(${schema.playlists.payload}, '$.stalkerSignature2')) END END`,
@@ -303,8 +308,15 @@ export async function getAppPlaylistMetas(db: AppDatabase) {
             row.hiddenStalkerCategories,
             null
         );
+        const channelVisibility = parseJsonValue<unknown>(
+            row.channelVisibility,
+            null
+        );
         return {
             ...parseAppPlaylist({ ...row, payload: null } as schema.Playlist),
+            ...(isChannelVisibilityState(channelVisibility)
+                ? { channelVisibility }
+                : {}),
             ...(isHiddenStalkerCategories(hidden)
                 ? { hiddenStalkerCategories: hidden }
                 : {}),

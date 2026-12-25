@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -29,9 +30,9 @@ const STALKER_PLAYLIST = {
     macAddress: '00:1A:79:12:34:56',
 } satisfies Playlist;
 
-type RouterFake = jest.Mocked<Pick<Router, 'navigate'>>;
-type DatabaseFake = jest.Mocked<Pick<DatabaseService, 'getContentByXtreamId'>>;
-type PlaylistsFake = jest.Mocked<
+type RouterFake = Mocked<Pick<Router, 'navigate'>>;
+type DatabaseFake = Mocked<Pick<DatabaseService, 'getContentByXtreamId'>>;
+type PlaylistsFake = Mocked<
     Pick<PlaylistsService, 'getPlaylistById' | 'getPortalRecentlyViewed'>
 >;
 
@@ -58,14 +59,14 @@ describe('DownloadLibraryNavigationService', () => {
 
     beforeEach(() => {
         router = {
-            navigate: jest.fn().mockResolvedValue(true),
+            navigate: vi.fn().mockResolvedValue(true),
         };
         db = {
-            getContentByXtreamId: jest.fn().mockResolvedValue(null),
+            getContentByXtreamId: vi.fn().mockResolvedValue(null),
         };
         playlists = {
-            getPlaylistById: jest.fn().mockReturnValue(of(XTREAM_PLAYLIST)),
-            getPortalRecentlyViewed: jest.fn().mockReturnValue(of([])),
+            getPlaylistById: vi.fn().mockReturnValue(of(XTREAM_PLAYLIST)),
+            getPortalRecentlyViewed: vi.fn().mockReturnValue(of([])),
         };
 
         TestBed.configureTestingModule({

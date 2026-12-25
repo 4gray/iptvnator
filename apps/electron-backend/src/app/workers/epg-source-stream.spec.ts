@@ -121,6 +121,46 @@ describe('openEpgSourceStream', () => {
         ).rejects.toThrow();
     });
 
+    it('rechecks shared channels after the preceding publication before accepting a 304', async () => {
+        const url = 'https://epg.example.org/guide.xml';
+        const validation = {
+            canReuse: jest.fn(() => false),
+            receive: jest.fn(),
+        };
+        requestWithValidatedRedirects
+            .mockResolvedValueOnce({
+                status: 304,
+                data: Readable.from([]),
+                finalUrl: url,
+                headers: {},
+            })
+            .mockResolvedValueOnce({
+                config: { url },
+                status: 200,
+                data: Readable.from([xmltv]),
+                finalUrl: url,
+                headers: {},
+            });
+        let release!: () => void;
+        const wait = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        const opening = openEpgSourceStream(
+            url,
+            {},
+            validation as unknown as import('./epg-revalidation').EpgRevalidation,
+            undefined,
+            () => wait
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(validation.canReuse).not.toHaveBeenCalled();
+        release();
+        const stream = await opening;
+        expect(validation.canReuse).toHaveBeenCalledTimes(1);
+        expect(requestWithValidatedRedirects).toHaveBeenCalledTimes(2);
+        expect(await readAll(stream!)).toBe(xmltv);
+    });
+
     it('routes remote links through the validated HTTP client', async () => {
         requestWithValidatedRedirects.mockResolvedValue({
             config: { url: 'https://epg.example.org/guide.xml' },

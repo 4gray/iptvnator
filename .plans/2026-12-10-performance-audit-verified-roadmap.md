@@ -20,7 +20,7 @@ line; all of it is in `master @ 089eb2f3a`:
 | 1. M3U document reads for the dashboard | Launch path closed by a re-measurement (see stage 1); the favorite-click path is done in #2510 | closed |
 | 2a. Document outside the `playlists` row | Done: #2477 (`playlist_payloads`, WAL 50 MB to 4 KB, kill switch `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE`) | closed |
 | 2b. M3U search | Done: #2512 (index next to the documents) on top of #2511 (metadata writes without the channels); full normalization stays a maintainer decision | closed |
-| 3. J2: opening a cached Xtream source | 3b in review on branch `claude/xtream-open-active-section`; 3a waits for the maintainer's answer (section 7); 3c is the measured next bottleneck (see stage 3) | audit thread |
+| 3. J2: opening a cached Xtream source | 3b done (#2557); 3a in review on branch `claude/xtream-cached-before-account-check`; 3c is the measured next bottleneck and waits for #2567 (see stage 3) | audit thread |
 | 4, 5, 6, 7 | Not started | separate tasks from this plan |
 
 #2510, #2511 and #2512 are merged and the M3U thread has no open branches.
@@ -201,10 +201,16 @@ Goal: `clickToFirstPageMs`. J2's counters are "guard only" and there is no SQL
 counter, so the thread runs on wall-clock; add a counter of rows crossing IPC
 before the first page if needed.
 
-- 3a. Do not wait for `getAccountInfo` when the source has a cache: show the
-  cache and check the status in the background. UX question for the
-  maintainer: what a user with an expired account sees in the first seconds.
-- 3b. **In review.** Load the active section before the first page, the
+- 3a. **In review.** Do not wait for `getAccountInfo` when the source has a
+  cache. The catalog initialization starts ahead of the account check and
+  reads saved rows at once; clearing an unfinished import and asking the
+  provider wait for the answer. An expired or unreachable account sees what
+  it saw before (the saved catalog with the offline notice, or the block
+  screen when nothing is saved), the notice just arrives with the answer.
+  Kill switch `localStorage['xtream-open:cached-first'] = 'off'`. Measured on
+  `open-source-large` with the account check held back by 0 / 150 / 400 ms:
+  `clickToFirstPageMs` 458 / 569 / 840 ms to 418 / 417 / 405 ms.
+- 3b. **Done (#2557).** Load the active section before the first page, the
   other two after. The gate no longer waits; the wait was the serial
   live, movies, series read order in `fetchAllContent`. Measured with the
   opt-in `open-source-large` journey (20,000 items): `clickToFirstPageMs`
@@ -213,7 +219,9 @@ before the first page if needed.
   is what remains: that is 3c.
 - 3c. SQL pagination of the first page (`LIMIT 25`). It touches sorting,
   filters and search in `with-content.feature.ts`, which work on an in-memory
-  array today. Decide after measuring 3a and 3b; it may no longer be needed.
+  array today. Measured after 3a and 3b: it is all that is left, about
+  410 ms of local read at any portal latency (12,000 movies for 50 cards).
+  Wait for the genre bar PR (#2567), which edits the same files.
 - Expectation: 3a removes the network round trip (the main share on a real
   portal), 3b about two thirds of the read and clone. Together 3-10x, not 26x.
 
@@ -281,7 +289,8 @@ Measure real counts on a large profile first.
 
 ## 7. Questions for the maintainer before each stage
 
-1. Stage 3a: may a cached Xtream source be shown before the account check
-   answers?
+1. Stage 3a: answered by the existing behavior. An expired or unreachable
+   account already opens its saved catalog with a notice, so reading it
+   before the answer changes only when the notice appears.
 2. Stage 5: is `enableStashBuffer: false` worth checking on real streams, or
    only the safe options?

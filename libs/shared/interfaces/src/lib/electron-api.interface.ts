@@ -21,6 +21,7 @@ import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
 import type { XtreamConnectionFailure } from './xtream-connection-test';
+import type { XtreamContentRead } from './xtream-content-text-read';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
@@ -93,6 +94,7 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
     StalkerCatalogSearchQuery,
@@ -825,6 +827,12 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
+    sourceSyncLibraries?: () =>
+        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibrary?: (
+        change: import('./source-sync.interface').SourceLibraryChange
+    ) => Promise<number | null>;
+    sourceSyncLocalCount?: () => Promise<number>;
     sourceSyncConfigure?: (
         url: string,
         token: string,
@@ -1228,6 +1236,13 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeCountResult>;
     dbGetAppPlaylists: () => Promise<Playlist[]>;
     dbGetAppPlaylistMetas: () => Promise<Playlist[]>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbGetAppPlaylist` also answers in two parts
+     * when given `APP_PLAYLIST_SPLIT_READ` as its third argument; callers
+     * use `readAppPlaylist` instead of passing it themselves.
+     */
+    splitPlaylistReadEnabled?: boolean;
     dbGetAppPlaylist: (
         playlistId: string,
         /**
@@ -1252,7 +1267,9 @@ export interface ElectronBridgeApi {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('./xtream-content-selection').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        /** Keep the rows: the saves that follow merge into them. */
+        retainRows?: boolean
     ) => Promise<{
         success: boolean;
         skipped?: true;
@@ -1312,9 +1329,23 @@ export interface ElectronBridgeApi {
         lockedXtreamIds: number[]
     ) => Promise<ElectronBridgeResult>;
     dbHasContent: (playlistId: string, type: string) => Promise<boolean>;
-    dbGetContent: (
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbGetContent` answers with the rows as text
+     * (`XtreamContentTextRead`) when given `XTREAM_CONTENT_TEXT_READ` as its
+     * third argument; callers use `readXtreamContent` instead of passing it
+     * themselves.
+     */
+    xtreamContentTextReadEnabled?: boolean;
+    dbGetContent: XtreamContentRead<ElectronBridgeXtreamContent>;
+    /**
+     * The first rows of a saved movie or series list in the catalog view's
+     * default order; empty while the type's import has not completed.
+     */
+    dbGetContentHead: (
         playlistId: string,
-        type: string
+        type: 'movie' | 'series',
+        limit: number
     ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,
@@ -1437,13 +1468,10 @@ export interface ElectronBridgeApi {
         titles: string[],
         options?: CatalogTitleMatchOptions
     ) => Promise<CatalogTitleMatch[]>;
-    /** VOD multi-source: the same movie in the user's other Xtream playlists */
+    /** VOD multi-source: every copy of a movie in the user's Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
         year?: number | null;
-        excludePlaylistId?: string | null;
-        /** A stream id inside the excluded playlist to keep anyway (a pin). */
-        keepContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
@@ -1477,7 +1505,7 @@ export interface ElectronBridgeApi {
     dbSaveStalkerCatalogPage: (
         playlistId: string,
         page: StalkerCatalogPageWrite
-    ) => Promise<ElectronBridgeResult>;
+    ) => Promise<StalkerCatalogPageResult>;
     dbClearStalkerCatalog: (
         playlistId: string
     ) => Promise<ElectronBridgeResult>;

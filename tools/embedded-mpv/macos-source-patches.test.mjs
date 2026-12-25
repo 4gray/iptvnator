@@ -71,7 +71,7 @@ test('pins every mpv patch by SHA-256 and upstream commit or issue', () => {
     const mpvPatches = MACOS_SOURCE_PATCHES.filter(
         (patch) => patch.packageId === 'mpv'
     );
-    assert.equal(mpvPatches.length, 3);
+    assert.equal(mpvPatches.length, 4);
     for (const patch of mpvPatches) {
         const patchPath = path.join(workspaceRoot, patch.path);
         assert.equal(fs.existsSync(patchPath), true, patch.path);
@@ -106,6 +106,10 @@ test('limits each mpv patch to the files it is meant to touch', () => {
         ],
         [
             '0003-meson-build-utils-mac-for-apple-audio-outputs.patch',
+            ['meson.build'],
+        ],
+        [
+            '0004-meson-videotoolbox-gl-interop-with-plain-gl.patch',
             ['meson.build'],
         ],
     ]);

@@ -5,8 +5,9 @@ import BetterSqlite3 from 'better-sqlite3';
 import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import { EpgDatabase } from './epg-database';
+import { prepareEpgDelta } from './epg-import-delta';
 import { EpgImportStaging } from './epg-import-staging';
-import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
+import type { ParsedChannel, ParsedProgram } from '@iptvnator/shared/epg-parser';
 
 const databases: BetterSqlite3.Database[] = [];
 
@@ -356,6 +357,150 @@ describe('batched XMLTV publication', () => {
         );
     });
 
+    it('keeps large staging pages private and pages tied starts without copying every interval', () => {
+        const db = stagingDatabase();
+        const mainPageSize = db.pragma('main.page_size', { simple: true });
+        const exec = jest.spyOn(db, 'exec');
+        const staging = new EpgImportStaging(
+            db,
+            () => undefined,
+            () => undefined,
+            () => undefined
+        );
+        // The last title in index order supplies the longest end, on page two.
+        const tied = Array.from({ length: 1001 }, (_, i) => ({
+            ...slot(1, i === 0 ? 5 : 2),
+            title: [{ lang: '', value: i === 0 ? 'Z' : 'A' + i }],
+        }));
+        staging.insertPrograms([...tied, slot(5), slot(7)]);
+        staging.commit();
+        expect(
+            db
+                .prepare(
+                    'SELECT start_at, stop_at FROM temp.epg_import_coverage ORDER BY start_at'
+                )
+                .raw()
+                .all()
+        ).toEqual([
+            [Date.parse(stamp(1)) / 1000, Date.parse(stamp(6)) / 1000],
+            [Date.parse(stamp(7)) / 1000, Date.parse(stamp(8)) / 1000],
+        ]);
+        expect(db.pragma('main.page_size', { simple: true })).toBe(
+            mainPageSize
+        );
+        expect(db.pragma('temp.cache_size', { simple: true })).toBe(-2048);
+        expect(db.pragma('temp.page_size', { simple: true })).toBe(16384);
+        expect(
+            exec.mock.calls.some(([sql]) =>
+                sql.includes('epg_import_intervals')
+            )
+        ).toBe(false);
+    });
+
+    it('seeks past the full index key on long single-channel schedules', () => {
+        const db = stagingDatabase();
+        const staging = new EpgImportStaging(
+            db,
+            () => undefined,
+            () => undefined,
+            () => undefined
+        );
+        staging.insertPrograms(Array.from({ length: 2001 }, (_, i) => slot(i)));
+        const prepare = jest.spyOn(db, 'prepare');
+        staging.commit();
+        const query = prepare.mock.calls.find(([sql]) =>
+            sql.includes('(channel_id, start_at, title) >')
+        )?.[0];
+        expect(query).toBeDefined();
+        // A row-value subquery looks equivalent, but seeks only by channel
+        // and scans from its first listing again on every page.
+        const plan = db
+            .prepare<unknown[], { detail: string }>(
+                'EXPLAIN QUERY PLAN ' + query
+            )
+            .all('ch-1', Date.parse(stamp(999)) / 1000, 'Show 999');
+        expect(
+            plan.some(({ detail }) =>
+                detail.includes('(channel_id,start_at,title)>(?,?,?)')
+            )
+        ).toBe(true);
+    });
+
+    it('filters mixed full batches and merges equivalent fractional instants like single inserts', () => {
+        const rows = Array.from({ length: 500 }, (_, i) => slot(i));
+        rows[0] = { ...slot(0), start: '2099-01-01T01:00:00.125+01:00' };
+        rows[249] = { ...slot(249), stop: 'invalid' };
+        rows[250] = { ...slot(0), start: '2099-01-01T00:00:00.125Z', stop: '' };
+        rows[251] = { ...slot(251), start: 'invalid' };
+        rows[252] = slot(252, 251);
+        rows[253] = { ...slot(253), stop: '' };
+        const fast = stage(rows, true);
+        const legacy = stage(rows, false);
+        expect(fast.programmes).toHaveLength(496);
+        expect(fast.programmes).toEqual(legacy.programmes);
+        expect(fast.intervals).toEqual(legacy.intervals);
+    });
+
+    it('skips matches by staging sequence across byte and batch boundaries and rebuilds them on retry', () => {
+        const db = stagingDatabase();
+        __databaseConnectionTestHooks.createTables(db);
+        db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_epg_programs_dedup_v2
+                 ON epg_programs(channel_id,start,title,source_url)`);
+        const epg = new EpgDatabase(
+            jest.fn(() => db) as unknown as typeof BetterSqlite3
+        );
+        const source = 'https://guide.example/replay.xml';
+        const rows = Array.from({ length: 1009 }, (_, i) => slot(i));
+        epg.insertChannels([channel], source);
+        epg.insertPrograms([...rows].reverse(), source, true);
+        const staging = epg.createImport(source);
+        staging.insertChannels([channel]);
+        staging.insertPrograms(rows);
+        const edits = [0, 7, 8, 999, 1000, 1008];
+        staging.insertPrograms(
+            edits.map((i) => ({
+                ...slot(i),
+                desc: [{ lang: '', value: 'Edited' }],
+            }))
+        );
+        staging.insertPrograms([slot(1009)]);
+        expect(() =>
+            staging.commit(undefined, { onBeforeCommit: () => false })
+        ).toThrow('EPG import cancelled');
+        db.prepare(
+            "UPDATE epg_programs SET description = 'Changed' WHERE title = ?"
+        ).run('Show 3');
+        staging.commit();
+        expect(
+            db
+                .prepare(
+                    "SELECT COUNT(*) FROM epg_programs WHERE description = 'Changed'"
+                )
+                .pluck()
+                .get()
+        ).toBe(0);
+        expect(
+            db
+                .prepare(
+                    'SELECT title FROM epg_programs WHERE description IS NOT NULL ORDER BY start'
+                )
+                .pluck()
+                .all()
+        ).toEqual(edits.map((i) => 'Show ' + i));
+        // AUTOINCREMENT advances for edits and the intervening change only.
+        expect(
+            db.prepare('SELECT MAX(id) FROM epg_programs').pluck().get()
+        ).toBe(rows.length + edits.length + 2);
+        expect(
+            db
+                .prepare(
+                    "SELECT COUNT(*) FROM temp.epg_import_decisions WHERE action = 'same'"
+                )
+                .pluck()
+                .get()
+        ).toBe(0);
+    });
+
     it('discards partial coverage on cancellation and can retry the same import', () => {
         const db = stagingDatabase();
         const publish = jest.fn();
@@ -568,9 +713,53 @@ describe('batched XMLTV publication', () => {
         }
     );
 
-    it.each([false, true])(
-        'skips unchanged programme writes only with a current snapshot (concurrent change %s)',
-        (changed) => {
+    it.each([8_388_608, 8_388_609])(
+        'finds the last staged match at sequence %i on either side of the bitmap limit',
+        (total) => {
+            const db = stagingDatabase();
+            __databaseConnectionTestHooks.createTables(db);
+            const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
+            const epg = new EpgDatabase(open);
+            const source = 'https://guide.example/large.xml';
+            epg.insertChannels([channel], source);
+            epg.insertPrograms([slot(1)], source, true);
+            const staging = epg.createImport(source);
+            staging.insertChannels([channel]);
+            staging.insertPrograms([slot(1), slot(2)]);
+            // Exercise the boundary without manufacturing millions of rows.
+            db.prepare(
+                'UPDATE temp.epg_import_programmes SET sequence=? WHERE sequence=1'
+            ).run(total);
+            const delta = prepareEpgDelta(db, source, stamp(0), total);
+            expect(delta?.unchanged).toBe(1);
+            expect(
+                db
+                    .prepare(
+                        `SELECT sequence FROM temp.epg_import_programmes
+                    WHERE 1 ${delta?.excludeUnchanged}`
+                    )
+                    .pluck()
+                    .all()
+            ).toEqual([2]);
+            expect(
+                db
+                    .prepare(
+                        "SELECT COUNT(*) FROM temp.epg_import_decisions WHERE action='same'"
+                    )
+                    .pluck()
+                    .get()
+            ).toBe(total > 8_388_608 ? 1 : 0);
+        }
+    );
+
+    it.each([
+        { total: 1, changed: false },
+        { total: 1, changed: true },
+        { total: 1001, changed: false },
+        { total: 1001, changed: true },
+    ])(
+        'checks the snapshot before skipping $total matches (concurrent change $changed)',
+        ({ total, changed }) => {
             const directory = mkdtempSync(join(tmpdir(), 'epg-version-'));
             const env = jest.replaceProperty(process, 'env', {
                 ...process.env,
@@ -591,7 +780,10 @@ describe('batched XMLTV publication', () => {
                 ) as unknown as typeof BetterSqlite3;
                 const epg = new EpgDatabase(open);
                 epg.insertChannels([channel], source);
-                epg.insertPrograms([slot(1)], source, true);
+                const rows = Array.from({ length: total }, (_, i) =>
+                    slot(i + 1)
+                );
+                epg.insertPrograms(rows, source, true);
                 const staging = epg.createImport(source);
                 staging.insertChannels([
                     {
@@ -599,7 +791,7 @@ describe('batched XMLTV publication', () => {
                         displayName: [{ lang: '', value: 'Renamed' }],
                     },
                 ]);
-                staging.insertPrograms([slot(1)]);
+                staging.insertPrograms(rows);
                 const prepare = jest.spyOn(db, 'prepare');
                 let checked = false;
                 staging.commit(undefined, {
@@ -620,11 +812,11 @@ describe('batched XMLTV publication', () => {
                                     )
                                     .pluck()
                                     .get()
-                            ).toBe(1);
+                            ).toBe(total === 1 ? 1 : 0);
                             checked = true;
                             if (changed)
                                 other.exec(
-                                    "UPDATE epg_programs SET description='Intervening change', stop='2099-01-01T00:07:00.000Z'"
+                                    "UPDATE epg_programs SET description='Intervening change', stop='2099-01-01T00:07:00.000Z' WHERE id=1"
                                 );
                         }
                         return false;
@@ -632,7 +824,10 @@ describe('batched XMLTV publication', () => {
                 });
                 expect(checked).toBe(true);
                 expect(
-                    db.prepare('SELECT stop FROM epg_programs').pluck().get()
+                    db
+                        .prepare('SELECT stop FROM epg_programs WHERE id=1')
+                        .pluck()
+                        .get()
                 ).toBe(stamp(2));
                 expect(
                     prepare.mock.calls.some(([sql]) =>
@@ -644,7 +839,7 @@ describe('batched XMLTV publication', () => {
                         .prepare('SELECT description FROM epg_programs')
                         .pluck()
                         .all()
-                ).toEqual([null]);
+                ).toEqual(Array(total).fill(null));
                 expect(
                     db
                         .prepare('SELECT display_name FROM epg_channels')

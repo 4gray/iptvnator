@@ -97,6 +97,7 @@ export class SourceRowComponent {
     readonly activated = output<void>();
     readonly refreshRequested = output<void>();
     readonly editRequested = output<void>();
+    readonly channelsRequested = output<void>();
     readonly removeRequested = output<void>();
     readonly cancelBusyRequested = output<void>();
     readonly playlistInfoRequested = output<void>();

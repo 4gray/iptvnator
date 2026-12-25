@@ -14,8 +14,9 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 
 type CatalogSyncRowState = 'queued' | 'running' | 'done';
@@ -29,6 +30,25 @@ export interface CatalogSyncRow {
     percent: number | null;
     /** Already localized: a count, "Queued" or "Done". */
     detail: string;
+    /** What the last check added to this row, e.g. "+14". */
+    delta?: string;
+}
+
+/** How the last check of a resting source ended, in one sentence. */
+export interface CatalogSyncResult {
+    tone: 'new' | 'none' | 'trouble';
+    text: string;
+    detail?: string;
+    /** A link under the text, e.g. to what is new. */
+    actionLabel?: string;
+}
+
+/** How often the source is checked by itself; the choice is saved at once. */
+export interface CatalogSyncSchedule {
+    label: string;
+    hint: string;
+    value: string;
+    options: readonly { value: string; label: string }[];
 }
 
 /**
@@ -52,9 +72,53 @@ export interface CatalogSyncView {
     actionDisabled?: boolean;
     /** A quieter second action, e.g. removing what the first one made. */
     secondaryActionLabel?: string;
+    /** Syncs of sources other than the one this view is about. */
+    jobs?: readonly CatalogSyncJob[];
+    /** Heading above the jobs; left out when the panel holds nothing else. */
+    jobsTitle?: string;
+    stopAllLabel?: string;
+    /**
+     * What the button itself shows when the jobs differ from `state`: a
+     * resting source keeps its panel while another source is being read.
+     */
+    activity?: CatalogSyncActivity;
+    result?: CatalogSyncResult;
+    schedule?: CatalogSyncSchedule;
+    /** A dot on the button: a check failed and nobody has looked yet. */
+    attention?: boolean;
 }
 
-export type CatalogSyncAction = 'primary' | 'secondary';
+/** One background sync of another source, a single line in the panel. */
+export interface CatalogSyncJob {
+    id: string;
+    title: string;
+    /** The kind of source, e.g. "Stalker". */
+    tag: string;
+    /** `done` and `trouble` ended while their source was not on screen. */
+    state: 'running' | 'queued' | 'done' | 'trouble';
+    percent: number | null;
+    /** Already localized. */
+    detail: string;
+    /** Names the Stop button; without it the job cannot be stopped here. */
+    stopLabel?: string;
+}
+
+export interface CatalogSyncActivity {
+    state: 'idle' | 'syncing' | 'done';
+    percent: number | null;
+    /** Running and waiting syncs; shown as a badge from two up. */
+    count: number;
+}
+
+export type CatalogSyncAction =
+    | 'primary'
+    | 'secondary'
+    | 'stop-all'
+    /** The panel closed: what it reported as ended has been seen. */
+    | 'seen'
+    | 'show-new'
+    | { schedule: string }
+    | { job: string; do: 'stop' | 'open' };
 
 const RING_RADIUS = 9;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -72,7 +136,11 @@ const UNKNOWN_PROGRESS_PERCENT = 12;
         CdkOverlayOrigin,
         CdkTrapFocus,
         MatIcon,
+        MatButton,
         MatIconButton,
+        MatMenu,
+        MatMenuItem,
+        MatMenuTrigger,
         MatTooltip,
     ],
     templateUrl: './catalog-sync-indicator.component.html',
@@ -91,13 +159,39 @@ export class CatalogSyncIndicatorComponent {
 
     protected readonly isOpen = signal(false);
     protected readonly state = computed(() => this.view().state ?? 'syncing');
+    protected readonly glyph = computed(
+        () => this.view().activity?.state ?? this.state()
+    );
+    protected readonly scheduleLabel = computed(() => {
+        const schedule = this.view().schedule;
+        return (
+            schedule?.options.find((option) => option.value === schedule.value)
+                ?.label ?? ''
+        );
+    });
+    protected readonly badge = computed(() => {
+        const count = this.view().activity?.count ?? 0;
+        return count > 1 ? count : null;
+    });
     protected readonly ringRadius = RING_RADIUS;
     protected readonly ringCircumference = RING_CIRCUMFERENCE;
     protected readonly ringOffset = computed(() => {
-        const percent = this.view().percent ?? UNKNOWN_PROGRESS_PERCENT;
+        const view = this.view();
+        const percent =
+            (view.activity ? view.activity.percent : view.percent) ??
+            UNKNOWN_PROGRESS_PERCENT;
         const clamped = Math.min(100, Math.max(0, percent));
         return RING_CIRCUMFERENCE * (1 - clamped / 100);
     });
+    /**
+     * `catalog-sync-backdrop` takes the backdrop out of the window's drag
+     * region: over the header a click would otherwise move the window and
+     * never reach the backdrop, leaving the panel open.
+     */
+    protected readonly backdropClasses = [
+        'cdk-overlay-transparent-backdrop',
+        'catalog-sync-backdrop',
+    ];
     protected readonly overlayPositions: ConnectedPosition[] = [
         {
             originX: 'end',
@@ -116,7 +210,11 @@ export class CatalogSyncIndicatorComponent {
     ];
 
     protected toggle(): void {
-        this.isOpen.update((open) => !open);
+        if (this.isOpen()) {
+            this.close();
+        } else {
+            this.isOpen.set(true);
+        }
     }
 
     /** Moves keyboard focus into the dialog once the overlay attaches. */
@@ -133,9 +231,20 @@ export class CatalogSyncIndicatorComponent {
             document.activeElement
         );
         this.isOpen.set(false);
+        this.actionRequested.emit('seen');
         if (hadFocus) {
             this.triggerButton().nativeElement.focus();
         }
+    }
+
+    protected showNew(): void {
+        this.close();
+        this.actionRequested.emit('show-new');
+    }
+
+    protected openJob(job: string): void {
+        this.close();
+        this.actionRequested.emit({ job, do: 'open' });
     }
 
     protected onOverlayKeydown(event: KeyboardEvent): void {

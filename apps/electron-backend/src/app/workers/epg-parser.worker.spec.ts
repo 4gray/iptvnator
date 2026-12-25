@@ -1,17 +1,27 @@
 import { Readable } from 'stream';
-import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
+import type { ParsedChannel, ParsedProgram } from '@iptvnator/shared/epg-parser';
 
 const postMessage = jest.fn();
 const insertChannels = jest.fn();
 const insertPrograms = jest.fn();
 const closeDatabase = jest.fn();
 const commitImport = jest.fn();
+const revalidation = jest.fn();
+const countProgrammes = jest.fn(() => storedPrograms().length);
 const openEpgSourceStream = jest.fn();
-let handleMessage: (message: { type: string; url: string }) => Promise<void>;
+let grant: (reply: { type: string }) => void;
+let handleMessage: (message: {
+    type: string;
+    url: string;
+    deferPublication?: boolean;
+}) => Promise<void>;
 
 jest.mock('worker_threads', () => ({
     workerData: {},
     parentPort: {
+        once: (_event: string, listener: typeof grant) => {
+            grant = listener;
+        },
         on: (_event: string, listener: typeof handleMessage) => {
             handleMessage = listener;
         },
@@ -26,11 +36,11 @@ jest.mock('./worker-runtime-paths', () => ({
 }));
 jest.mock('./epg-database', () => ({
     EpgDatabase: jest.fn().mockImplementation(() => ({
-        revalidation: jest.fn(),
+        revalidation,
         createImport: () => ({
             insertChannels,
             insertPrograms,
-            countProgrammes: () => storedPrograms().length,
+            countProgrammes,
             commit: commitImport,
         }),
         close: closeDatabase,
@@ -133,6 +143,57 @@ describe('EPG worker UTF-8 input', () => {
         expect(commitImport).not.toHaveBeenCalled();
         expect(insertChannels).not.toHaveBeenCalled();
         expect(closeDatabase).toHaveBeenCalled();
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each([
+        [1, true, '0', false],
+        [99_999, true, '0', false],
+        [100_000, true, '0', true],
+        [100_000, false, '0', false],
+        [100_000, true, '1', false],
+    ] as const)(
+        'limits overlap to large remote cache imports (%i, remote %s, disabled %s)',
+        async (total, remote, disabled, eligible) => {
+            jest.replaceProperty(process, 'env', {
+                ...process.env,
+                IPTVNATOR_DISABLE_EPG_FAST_IMPORT: disabled,
+            });
+            openEpgSourceStream.mockResolvedValue(
+                Readable.from([Buffer.from(xml)])
+            );
+            countProgrammes.mockReturnValueOnce(total);
+            revalidation.mockReturnValueOnce(
+                remote ? { save: jest.fn() } : undefined
+            );
+            await handleMessage({ type: 'FETCH_EPG', url: sourceUrl });
+            const event = postMessage.mock.calls.find(
+                ([m]) => m.type === 'EPG_COMMIT_START'
+            )?.[0];
+            expect(event.stats.totalPrograms).toBe(total);
+            expect(!!event.canPrepareNext).toBe(eligible);
+        }
+    );
+
+    it('stages simple XML but waits for writer permission before committing', async () => {
+        openEpgSourceStream.mockResolvedValue(
+            Readable.from([Buffer.from(xml)])
+        );
+        const pending = handleMessage({
+            type: 'FETCH_EPG',
+            url: sourceUrl,
+            deferPublication: true,
+        });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(storedPrograms()).toHaveLength(1);
+        expect(postMessage).toHaveBeenCalledWith({
+            type: 'EPG_WAIT_FOR_WRITER',
+        });
+        expect(commitImport).not.toHaveBeenCalled();
+        grant({ type: 'EPG_WRITER_READY' });
+        await pending;
+        expect(commitImport).toHaveBeenCalledTimes(1);
     });
 
     it('posts EPG_COMMIT_PROGRESS heartbeats during staged commit', async () => {

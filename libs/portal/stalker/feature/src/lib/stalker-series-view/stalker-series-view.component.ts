@@ -93,6 +93,7 @@ import {
     getSeriesPlaybackNavigation,
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
+    PortalInlineSkipEpisodeDirective,
     type SeriesPlaybackEpisodeState,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
@@ -167,6 +168,7 @@ interface StalkerSeriesPlaybackRequestContext {
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,
+        PortalInlineSkipEpisodeDirective,
         TranslatePipe,
         SeasonContainerComponent,
     ],

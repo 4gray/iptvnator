@@ -83,6 +83,7 @@ type XtreamDatabasePlaylistUpdate = {
     userAgent?: string;
     serverUrl?: string;
     lastUpdated?: string;
+    updateDate?: number;
     autoRefresh?: boolean;
     xtreamContentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
 };
@@ -317,6 +318,11 @@ export class DatabaseService {
         options?: DbOperationOptions & {
             contentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
             startupCondition?: XtreamStartupRefreshCondition;
+            /**
+             * Invalidate the catalog but keep its rows, so that the saves
+             * that follow write only what the provider changed.
+             */
+            retainRows?: boolean;
         }
     ): Promise<{
         success: boolean;
@@ -329,14 +335,22 @@ export class DatabaseService {
             'db-delete-xtream-content',
             'delete-xtream-content',
             (operationId) =>
-                window.electron.dbDeleteXtreamContent(
-                    playlistId,
-                    operationId,
-                    options?.contentTypes,
-                    ...(options?.startupCondition === undefined
-                        ? []
-                        : ([options.startupCondition] as const))
-                ),
+                options?.retainRows
+                    ? window.electron.dbDeleteXtreamContent(
+                          playlistId,
+                          operationId,
+                          options.contentTypes,
+                          options.startupCondition,
+                          true
+                      )
+                    : window.electron.dbDeleteXtreamContent(
+                          playlistId,
+                          operationId,
+                          options?.contentTypes,
+                          ...(options?.startupCondition === undefined
+                              ? []
+                              : ([options.startupCondition] as const))
+                      ),
             options
         );
     }
@@ -463,10 +477,12 @@ export class DatabaseService {
                 updates.autoRefresh = playlist.autoRefresh;
             if (playlist.xtreamContentTypes !== undefined)
                 updates.xtreamContentTypes = playlist.xtreamContentTypes;
-            if (playlist.updateDate !== undefined)
+            if (playlist.updateDate !== undefined) {
+                updates.updateDate = playlist.updateDate;
                 updates.lastUpdated = new Date(
                     playlist.updateDate
                 ).toISOString();
+            }
 
             await window.electron.dbUpdatePlaylist(playlist.id, updates);
             return true;
@@ -622,7 +638,25 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        return await window.electron.dbGetContent(playlistId, type);
+        // Loaded with the first list read: startup does not need it.
+        const { readXtreamContent } = await import('./xtream-content-read-join');
+        return await readXtreamContent(window.electron, playlistId, type);
+    }
+
+    /**
+     * The first rows of a saved movie or series list, in the order the
+     * catalog view shows when nothing else is chosen. Empty while the type's
+     * import has not completed, and on a bridge without the read.
+     */
+    async getXtreamContentHead(
+        playlistId: string,
+        type: 'movie' | 'series',
+        limit: number
+    ): Promise<XtreamContent[]> {
+        if (typeof window.electron?.dbGetContentHead !== 'function') {
+            return [];
+        }
+        return await window.electron.dbGetContentHead(playlistId, type, limit);
     }
 
     /**

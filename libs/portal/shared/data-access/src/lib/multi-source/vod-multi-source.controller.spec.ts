@@ -124,6 +124,20 @@ describe('VodMultiSourceController', () => {
             expect(controller.pickFailoverTarget()!.id).toBe('c');
         });
 
+        it('leaves a failing playlist before trying its other versions', () => {
+            const controller = controllerWith('a', 'b', 'c');
+            const [a, b, c] = controller.sources();
+            controller.setSources(
+                [a, { ...b, playlistId: a.playlistId }, c],
+                'title-year'
+            );
+            controller.markPlaying('a');
+
+            expect(controller.pickFailoverTarget()?.id).toBe('c');
+            controller.markTried('c');
+            expect(controller.pickFailoverTarget()?.id).toBe('b');
+        });
+
         it('avoids a source probed as failing', () => {
             const controller = controllerWith('a', 'b', 'c');
             controller.setActiveSource('a');

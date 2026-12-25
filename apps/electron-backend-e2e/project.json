@@ -158,6 +158,18 @@
                 "command": "playwright test --config=playwright.compositing.config.ts"
             }
         },
+        "packaged-native-view-smoke": {
+            "executor": "nx:run-commands",
+            "cache": false,
+            "outputs": [
+                "{workspaceRoot}/dist/playwright-report/electron-backend-e2e/packaged-native-view-smoke",
+                "{workspaceRoot}/dist/test-results/electron-backend-e2e/packaged-native-view-smoke"
+            ],
+            "options": {
+                "cwd": "apps/electron-backend-e2e",
+                "command": "playwright test --config=playwright.packaged-native-view.config.ts"
+            }
+        },
         "packaged-frame-copy-smoke": {
             "dependsOn": ["test-packaged-frame-copy-fixtures"],
             "executor": "nx:run-commands",

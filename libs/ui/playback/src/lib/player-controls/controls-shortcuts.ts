@@ -34,6 +34,18 @@ export interface ControlsShortcutHandlers {
     seekBy: (deltaSeconds: number) => void;
     adjustVolume: (delta: number) => void;
     toggleMute: () => void;
+    /**
+     * The "Skip intro" offer, when the controls mount one. `S` activates it
+     * (skips, or undoes the last skip) and Escape dismisses it once
+     * `onEscape` had nothing to close. Both report false when there was
+     * nothing to do, so the key stays free.
+     */
+    skipOffer?: () => ControlsSkipOffer | undefined;
+}
+
+interface ControlsSkipOffer {
+    activate(): boolean;
+    dismiss(): boolean;
 }
 
 export const PLAYER_SHORTCUTS_SUSPENDED_SELECTOR = `[inert], [${PLAYER_SUSPENDED_ATTRIBUTE}]`;
@@ -60,6 +72,15 @@ const INTERACTIVE_SELECTOR = [
     '[role="switch"]',
     '[role="textbox"]',
 ].join(',');
+
+const SEEK_KEY_SECONDS: Readonly<Record<string, number>> = {
+    ArrowLeft: -5,
+    ArrowRight: 5,
+};
+const VOLUME_KEY_STEP: Readonly<Record<string, number>> = {
+    ArrowUp: 0.05,
+    ArrowDown: -0.05,
+};
 
 export function targetsInteractivePlayerControl(event: KeyboardEvent): boolean {
     const path =
@@ -212,7 +233,7 @@ export class ControlsShortcuts {
         }
 
         if (event.key === 'Escape') {
-            if (handlers.onEscape() === true) {
+            if (this.handleEscape(handlers)) {
                 event.preventDefault();
             }
             return;
@@ -244,32 +265,24 @@ export class ControlsShortcuts {
                 handlers.toggleFullscreen();
                 return;
             case 'ArrowLeft':
-                if (!handlers.canSeek()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.seekBy(-5);
-                return;
             case 'ArrowRight':
                 if (!handlers.canSeek()) {
                     return;
                 }
                 event.preventDefault();
-                handlers.seekBy(5);
+                handlers.seekBy(SEEK_KEY_SECONDS[event.key]);
                 return;
             case 'ArrowUp':
-                if (!handlers.canAdjustVolume()) {
-                    return;
-                }
-                event.preventDefault();
-                handlers.adjustVolume(0.05);
-                return;
             case 'ArrowDown':
                 if (!handlers.canAdjustVolume()) {
                     return;
                 }
                 event.preventDefault();
-                handlers.adjustVolume(-0.05);
+                handlers.adjustVolume(VOLUME_KEY_STEP[event.key]);
+                return;
+            case 's':
+            case 'S':
+                this.handleSkipKey(event, handlers);
                 return;
             case 'm':
             case 'M':
@@ -298,6 +311,24 @@ export class ControlsShortcuts {
         }
         event.preventDefault();
         handlers.seekBy(event.detail.seconds);
+    }
+
+    /** `S` is claimed only when a segment was skipped or a skip undone. */
+    private handleSkipKey(
+        event: KeyboardEvent,
+        handlers: ControlsShortcutHandlers
+    ): void {
+        if (!event.shiftKey && handlers.skipOffer?.()?.activate()) {
+            event.preventDefault();
+        }
+    }
+
+    /** Popovers and the Up next card first, then the skip offer. */
+    private handleEscape(handlers: ControlsShortcutHandlers): boolean {
+        return (
+            handlers.onEscape() === true ||
+            handlers.skipOffer?.()?.dismiss() === true
+        );
     }
 
     /**

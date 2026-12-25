@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { EventEmitter, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -32,6 +33,7 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
     let fixture: ComponentFixture<StalkerLiveStreamLayoutComponent>;
     const originalElectron = window.electron;
 
+    const channelVisibility = { hideChannel: jest.fn() };
     const itvChannels = signal([
         {
             id: '10001',
@@ -80,6 +82,7 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
     const stalkerStore = {
         getSelectedCategoryLabel: signal({ name: 'News', labelKey: null }),
         itvChannels,
+        visibleItvChannels: itvChannels,
         radioChannels,
         searchPhrase: signal(''),
         hasMoreChannels: signal(false),
@@ -169,6 +172,10 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
         await TestBed.configureTestingModule({
             imports: [StalkerLiveStreamLayoutComponent, NoopAnimationsModule],
             providers: [
+                {
+                    provide: ChannelVisibilityService,
+                    useValue: channelVisibility,
+                },
                 { provide: StalkerStore, useValue: stalkerStore },
                 {
                     provide: RuntimeCapabilitiesService,

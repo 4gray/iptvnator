@@ -94,6 +94,11 @@ export class StalkerItvAllItemsComponent {
     );
 
     readonly channelActivated = output<StalkerItvChannel>();
+    /** A right-click on a row: the layout owns the one channel menu. */
+    readonly channelContextMenu = output<{
+        channel: StalkerItvChannel;
+        event: MouseEvent;
+    }>();
     readonly restorePanels = output<void>();
     readonly showCategories = output<void>();
     readonly visibleChannelsChanged = output<StalkerItvChannel[]>();

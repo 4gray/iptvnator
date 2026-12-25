@@ -188,7 +188,8 @@ describe('StalkerItvAllItemsComponent', () => {
             fixture.nativeElement
                 .querySelector('.category-subtitle')
                 ?.textContent?.trim()
-        ).toContain('120');
+        ).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+        expect(component.filteredChannels()).toHaveLength(120);
     });
 
     it('grows the render window with loadMore until everything is visible', () => {
@@ -229,6 +230,34 @@ describe('StalkerItvAllItemsComponent', () => {
         const [item] = component.visibleGridItems();
         expect(item['stream_icon']).toBe('logo-0.png');
         expect('is_series' in item).toBe(false);
+    });
+
+    it('hands a right-click on a list row to the layout, which owns the channel menu', () => {
+        const requested = jest.fn();
+        fixture.componentRef.setInput('channels', buildChannels(3));
+        fixture.componentInstance.channelContextMenu.subscribe(requested);
+        fixture.detectChanges();
+        (
+            fixture.nativeElement.querySelector(
+                '[data-view-mode="list"] button'
+            ) as HTMLButtonElement
+        ).click();
+        fixture.detectChanges();
+
+        const event = new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+        });
+        (
+            fixture.nativeElement.querySelector('app-channel-list-item')
+                .firstElementChild as HTMLElement
+        ).dispatchEvent(event);
+
+        expect(requested).toHaveBeenCalledWith({
+            channel: expect.objectContaining({ id: 'ch-0' }),
+            event,
+        });
+        localStorage.removeItem('stalker-itv-overview-view');
     });
 
     it('emits channelActivated when a card is clicked', () => {

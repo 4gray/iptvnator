@@ -3,7 +3,7 @@ import type { Progress } from '@iptvnator/tv/util';
 /** A playback session captures its viewing-state destination before starting. */
 export interface PlayerSaveScope {
     owns(): boolean;
-    save(progress: Progress): Promise<void>;
+    save(progress: Progress, afterLocal?: () => Promise<void>): Promise<void>;
 }
 
 export function savePlaybackCheckpoint(
@@ -17,7 +17,13 @@ export function savePlaybackCheckpoint(
     ) => void
 ) {
     if (scope && !scope.owns()) return;
-    const save = () => (scope ? scope.save(progress) : fallback(progress));
+    // This is a confirmed native capture, not an old manual decision. Keep
+    // the original time through asynchronous saves, retries and retirement.
+    const checkpoint = {
+        ...progress,
+        activityLocalModifiedAt: progress.updated,
+    };
+    const save = () => (scope ? scope.save(checkpoint) : fallback(checkpoint));
     save().catch(() => {
         if (scope && !scope.owns()) return;
         report(
@@ -26,7 +32,7 @@ export function savePlaybackCheckpoint(
                 scope && !scope.owns()
                     ? Promise.reject(new Error('Playback profile changed.'))
                     : save(),
-            progress
+            checkpoint
         );
     });
 }

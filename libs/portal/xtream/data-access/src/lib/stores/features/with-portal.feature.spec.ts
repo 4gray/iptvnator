@@ -214,6 +214,26 @@ describe('withPortal', () => {
         expect(store.portalStatus()).toBe('active');
     });
 
+    it('knows the status only once the current playlist was answered for', async () => {
+        store.setCurrentPlaylist(PLAYLIST);
+        const answer = deferred<unknown>();
+        apiService.getAccountInfo.mockReturnValue(answer.promise);
+
+        const check = store.checkPortalStatus();
+        expect(store.isPortalStatusKnown()).toBe(false);
+        answer.resolve({ user_info: { auth: 1, status: 'Active' } });
+        await check;
+        expect(store.isPortalStatusKnown()).toBe(true);
+
+        store.resetPortal();
+        expect(store.isPortalStatusKnown()).toBe(false);
+
+        store.setCurrentPlaylist(PLAYLIST);
+        apiService.getAccountInfo.mockRejectedValue(new Error('offline'));
+        await expect(store.checkPortalStatus()).resolves.toBe('unavailable');
+        expect(store.isPortalStatusKnown()).toBe(true);
+    });
+
     it('keeps the expiry date of an expired account for the off-air screen', async () => {
         apiService.getAccountInfo.mockResolvedValue({
             user_info: {

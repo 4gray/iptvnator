@@ -83,7 +83,7 @@ export function restoreFocus(
         const target =
             elements.find((e) => e.dataset.focus === key) ??
             elements.find((e) => e.dataset.focus === fallback) ??
-            elements[0];
+            firstFocus(elements);
         target?.focus();
         if (scroll !== undefined) {
             const main = pageScroller();
@@ -94,6 +94,78 @@ export function restoreFocus(
         }
     });
 }
+/** A profile at the top of the rail is not the default entry point. */
+function firstFocus(elements: HTMLElement[]) {
+    return elements[0]?.dataset.focus === 'nav:profile'
+        ? (elements.find((element) => element.dataset.focus === 'nav:home') ??
+              elements[0])
+        : elements[0];
+}
+
+function directionalTarget(
+    from: HTMLElement,
+    candidates: HTMLElement[],
+    direction: string,
+    horizontal: boolean
+) {
+    const home = candidates.find((item) => item.dataset.focus === 'nav:home');
+    const profile = candidates.find(
+        (item) => item.dataset.focus === 'nav:profile'
+    );
+    if (from.dataset.focus === 'nav:home' && direction === 'ArrowUp' && profile)
+        return profile;
+    if (
+        from.dataset.focus === 'nav:profile' &&
+        direction === 'ArrowDown' &&
+        home
+    )
+        return home;
+
+    const target = nearestTarget(
+        from,
+        candidates.filter((item) => item !== profile),
+        direction,
+        horizontal
+    );
+    // Entering the menu from content selects Home; Up deliberately reaches
+    // the profile. Without a selectable profile the existing rail is unchanged.
+    if (
+        profile &&
+        home &&
+        direction === 'ArrowLeft' &&
+        !from.closest('aside') &&
+        target?.closest('aside')
+    )
+        return home;
+    return target;
+}
+
+function nearestTarget(
+    from: HTMLElement,
+    candidates: HTMLElement[],
+    direction: string,
+    horizontal: boolean
+) {
+    const rect = from.getBoundingClientRect();
+    const sign = /Left|Up/.test(direction) ? -1 : 1;
+    let score = Infinity;
+    let target: HTMLElement | undefined;
+    for (const element of candidates) {
+        const r = element.getBoundingClientRect();
+        const x = r.left + r.width / 2 - rect.left - rect.width / 2;
+        const y = r.top + r.height / 2 - rect.top - rect.height / 2;
+        const primary = horizontal ? x : y;
+        const secondary = horizontal ? y : x;
+        if (primary * sign <= 3) continue;
+        const distance = Math.abs(primary) + Math.abs(secondary) * 3;
+        if (distance < score) {
+            score = distance;
+            target = element;
+        }
+    }
+    return target;
+}
+
 export function installRemote(
     back: () => void,
     fullscreen: () => boolean,
@@ -174,26 +246,15 @@ export function installRemote(
                 !e.closest('[hidden]')
         );
         if (!from || from === document.body || !from.offsetWidth) {
-            candidates[0]?.focus();
+            firstFocus(candidates)?.focus();
             return;
         }
-        const rect = from.getBoundingClientRect();
-        const sign = /Left|Up/.test(direction) ? -1 : 1;
-        let score = Infinity;
-        let target: HTMLElement | undefined;
-        for (const element of candidates) {
-            const r = element.getBoundingClientRect();
-            const x = r.left + r.width / 2 - rect.left - rect.width / 2;
-            const y = r.top + r.height / 2 - rect.top - rect.height / 2;
-            const primary = horizontal ? x : y;
-            const secondary = horizontal ? y : x;
-            if (primary * sign <= 3) continue;
-            const distance = Math.abs(primary) + Math.abs(secondary) * 3;
-            if (distance < score) {
-                score = distance;
-                target = element;
-            }
-        }
+        const target = directionalTarget(
+            from,
+            candidates,
+            direction,
+            horizontal
+        );
         target?.focus();
         target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };

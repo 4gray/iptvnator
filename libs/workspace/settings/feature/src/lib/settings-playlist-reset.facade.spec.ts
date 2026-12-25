@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { MatDialog } from '@angular/material/dialog';
@@ -62,22 +63,20 @@ describe('SettingsPlaylistResetFacade', () => {
             providers: [
                 SettingsPlaylistResetFacade,
                 SettingsSnackbarService,
-                MockProvider(MatDialog, { open: jest.fn() }),
+                MockProvider(MatDialog, { open: vi.fn() }),
                 { provide: LazySnackBar, useClass: LazySnackBarStub },
                 MockProvider(DatabaseService, {
-                    createOperationId: jest
-                        .fn()
-                        .mockReturnValue('delete-all-op'),
-                    deleteAllPlaylists: jest.fn().mockResolvedValue(true),
+                    createOperationId: vi.fn().mockReturnValue('delete-all-op'),
+                    deleteAllPlaylists: vi.fn().mockResolvedValue(true),
                 }),
                 MockProvider(PlaylistsService, {
-                    removeAll: jest.fn().mockReturnValue(of(undefined)),
+                    removeAll: vi.fn().mockReturnValue(of(undefined)),
                 }),
                 MockProvider(ParentalLockService, {
-                    clearAllLocks: jest.fn().mockResolvedValue(true),
+                    clearAllLocks: vi.fn().mockResolvedValue(true),
                 }),
                 MockProvider(PlaylistStorageBackend, {
-                    kind: jest.fn().mockReturnValue('indexeddb'),
+                    kind: vi.fn().mockReturnValue('indexeddb'),
                 }),
                 provideMockStore({
                     selectors: [
@@ -97,7 +96,7 @@ describe('SettingsPlaylistResetFacade', () => {
         mockStore = TestBed.inject(MockStore);
         snackBar = TestBed.inject(LazySnackBar) as unknown as LazySnackBarStub;
         translate = TestBed.inject(TranslateService);
-        jest.spyOn(translate, 'instant').mockImplementation(
+        vi.spyOn(translate, 'instant').mockImplementation(
             (key: string | string[], params?: Record<string, number>) =>
                 key === 'SETTINGS.REMOVE_ALL_PROGRESS'
                     ? `${params?.['current']}/${params?.['total']}`
@@ -110,7 +109,7 @@ describe('SettingsPlaylistResetFacade', () => {
     });
 
     it('rewords the removal progress after a language switch mid-run', () => {
-        (translate.instant as jest.Mock).mockRestore();
+        (translate.instant as Mock).mockRestore();
         translate.setTranslation('en', {
             SETTINGS: { REMOVE_ALL_IN_PROGRESS: 'Removing playlists…' },
         });
@@ -150,7 +149,7 @@ describe('SettingsPlaylistResetFacade', () => {
                 macAddress: '00:11:22:33:44:55',
             }),
         ]);
-        const openSpy = jest
+        const openSpy = vi
             .spyOn(matDialog, 'open')
             .mockReturnValue(createDialogRef(false));
 
@@ -185,11 +184,11 @@ describe('SettingsPlaylistResetFacade', () => {
                 serverUrl: 'http://xtream.example',
             }),
         ]);
-        const dispatchSpy = jest.spyOn(store, 'dispatch');
-        jest.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
+        const dispatchSpy = vi.spyOn(store, 'dispatch');
+        vi.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
 
         let resolveDelete: (value: boolean) => void = () => undefined;
-        (databaseService.deleteAllPlaylists as jest.Mock).mockImplementation(
+        (databaseService.deleteAllPlaylists as Mock).mockImplementation(
             ({
                 onEvent,
             }: {
@@ -243,8 +242,8 @@ describe('SettingsPlaylistResetFacade', () => {
     it('falls back to PlaylistsService.removeAll outside Electron', async () => {
         window.electron = undefined as unknown as typeof window.electron;
         setPlaylists([createPlaylistMeta({ _id: 'browser-m3u' })]);
-        const dispatchSpy = jest.spyOn(store, 'dispatch');
-        jest.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
+        const dispatchSpy = vi.spyOn(store, 'dispatch');
+        vi.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
 
         facade.confirmAndRemoveAll(noWait);
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -260,12 +259,12 @@ describe('SettingsPlaylistResetFacade', () => {
     });
 
     it('leaves shared-source lock cleanup to the conditional source deletions', async () => {
-        jest.spyOn(
+        vi.spyOn(
             TestBed.inject(PlaylistStorageBackend),
             'kind'
         ).mockReturnValue('server');
         setPlaylists([createPlaylistMeta({ _id: 'shared-source' })]);
-        jest.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
+        vi.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
 
         facade.confirmAndRemoveAll(noWait);
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -278,11 +277,9 @@ describe('SettingsPlaylistResetFacade', () => {
 
     it('surfaces a failure snackbar when the wipe reports no success', async () => {
         setPlaylists([createPlaylistMeta({ _id: 'm3u-1' })]);
-        (databaseService.deleteAllPlaylists as jest.Mock).mockResolvedValue(
-            false
-        );
-        jest.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
-        jest.spyOn(console, 'error').mockImplementation();
+        (databaseService.deleteAllPlaylists as Mock).mockResolvedValue(false);
+        vi.spyOn(matDialog, 'open').mockReturnValue(createDialogRef(true));
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
         facade.confirmAndRemoveAll(noWait);
         await new Promise<void>((resolve) => setTimeout(resolve, 0));

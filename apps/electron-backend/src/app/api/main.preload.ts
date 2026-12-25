@@ -1,5 +1,6 @@
 import { createAppMenuListener } from './app-menu-listener';
 import type {
+    AppPlaylistSplitReadOptions,
     XtreamCatalogStateCondition,
     XtreamStartupRefreshCondition,
     ProxyConfig,
@@ -19,6 +20,8 @@ import {
     WINDOW_GET_ZOOM_LEVEL,
     WINDOW_ZOOM_LEVEL_APPLIED,
     SOURCE_SYNC_CONNECTION,
+    SOURCE_SYNC_LIBRARIES,
+    SOURCE_SYNC_LOCAL_SOURCES,
     SOURCE_SYNC_SAVED_CONNECTION,
     SOURCE_SYNC_RESUME,
 } from '@iptvnator/shared/interfaces/ipc-commands';
@@ -299,6 +302,9 @@ const electronApi: ElectronBridgeApi = {
     },
     sourceSyncSavedConnection: () =>
         ipcRenderer.sendSync(SOURCE_SYNC_SAVED_CONNECTION),
+    sourceSyncLibraries: () => ipcRenderer.sendSync(SOURCE_SYNC_LIBRARIES),
+    sourceSyncLocalCount: () =>
+        ipcRenderer.invoke(SOURCE_SYNC_LOCAL_SOURCES, true),
     onSourceSyncResume: (callback) => {
         const handler = () => callback();
         ipcRenderer.on(SOURCE_SYNC_RESUME, handler);
@@ -835,8 +841,20 @@ const electronApi: ElectronBridgeApi = {
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_METADATA'] !== '1',
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
-    dbGetAppPlaylist: (playlistId: string, _operationId?: string) =>
-        ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
+    splitPlaylistReadEnabled:
+        process.env['IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ'] !== '1',
+    xtreamContentTextReadEnabled:
+        process.env['IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ'] !== '1',
+    dbGetAppPlaylist: (
+        playlistId: string,
+        _operationId?: string,
+        options?: AppPlaylistSplitReadOptions
+    ) =>
+        options?.split === true
+            ? ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId, {
+                  split: true,
+              })
+            : ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
     dbUpdatePlaylist: (
         playlistId: string,
         updates: Partial<Playlist> | ElectronBridgePlaylistInput,
@@ -852,16 +870,24 @@ const electronApi: ElectronBridgeApi = {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        retainRows?: boolean
     ) =>
         ipcRenderer.invoke(
             'DB_DELETE_XTREAM_CONTENT',
             playlistId,
             operationId,
-            ...(contentTypes === undefined && startupCondition === undefined
-                ? []
-                : [contentTypes]),
-            ...(startupCondition === undefined ? [] : [startupCondition])
+            ...(retainRows
+                ? [contentTypes, startupCondition, true]
+                : [
+                      ...(contentTypes === undefined &&
+                      startupCondition === undefined
+                          ? []
+                          : [contentTypes]),
+                      ...(startupCondition === undefined
+                          ? []
+                          : [startupCondition]),
+                  ])
         ),
     dbSaveCategories: (
         playlistId: string,

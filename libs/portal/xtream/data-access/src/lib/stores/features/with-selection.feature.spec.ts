@@ -141,6 +141,7 @@ const TestSelectionStore = signalStore(
                 category_id: '30',
                 id: 203,
                 title: 'Stargate SG-1',
+                genre: 'Sci-Fi & Fantasy, Drama',
                 added: '10',
             },
             {
@@ -148,6 +149,7 @@ const TestSelectionStore = signalStore(
                 category_id: '30',
                 id: 201,
                 title: 'The Expanse',
+                genre: 'Драма, Фантастика',
                 added: '9',
             },
             {
@@ -155,6 +157,7 @@ const TestSelectionStore = signalStore(
                 category_id: '40',
                 id: 204,
                 title: 'Stargate Atlantis',
+                genre: 'Sci-Fi & Fantasy',
                 added: '8',
             },
             {
@@ -162,6 +165,7 @@ const TestSelectionStore = signalStore(
                 category_id: '40',
                 id: 202,
                 title: 'The Wire',
+                genre: 'Crime, Drama',
                 added: '7',
             },
         ],
@@ -414,6 +418,35 @@ describe('withSelection', () => {
         ]);
     });
 
+    it('lists SQLite rows by the position a merging refresh saved, the row ID standing in for a missing one', () => {
+        const items = [
+            { id: 4, title: 'Kept row', catalog_added: 5 },
+            {
+                id: 91,
+                title: 'New last',
+                catalog_added: 5,
+                provider_order: 1029,
+            },
+            {
+                id: 5,
+                title: 'Next kept row',
+                catalog_added: 5,
+                provider_order: null,
+            },
+            {
+                id: 90,
+                title: 'New first',
+                catalog_added: 5,
+                provider_order: -1020,
+            },
+        ];
+        const listed = [items[3], items[0], items[2], items[1]];
+
+        expect(sortByMode(items, 'provider', true)).toEqual(listed);
+        expect(sortByMode(items, 'date-desc', true)).toEqual(listed);
+        expect(sortByMode(items, 'provider')).toEqual(items);
+    });
+
     it('keeps VOD category route search scoped to the selected category', () => {
         store.setSelectedContentType('vod');
         store.setSelectedCategory(10);
@@ -477,5 +510,78 @@ describe('withSelection', () => {
         store.setSelectedCategory(10);
 
         expect(store.minRating()).toBe(7);
+    });
+
+    describe('genre bar', () => {
+        beforeEach(() => store.setSelectedContentType('series'));
+
+        it('counts the genres of the current list, most frequent first', () => {
+            expect(store.genreFacets()).toEqual([
+                { key: 'drama', count: 3 },
+                { key: 'science_fiction', count: 3 },
+                { key: 'fantasy', count: 2 },
+                { key: 'crime', count: 1 },
+            ]);
+
+            store.setSelectedCategory(40);
+
+            expect(store.genreFacets()).toEqual([
+                { key: 'crime', count: 1 },
+                { key: 'drama', count: 1 },
+                { key: 'fantasy', count: 1 },
+                { key: 'science_fiction', count: 1 },
+            ]);
+        });
+
+        it('filters by genre without changing the counts', () => {
+            store.setGenreFilter('drama');
+
+            expect(
+                store
+                    .selectItemsFromSelectedCategory()
+                    .map((item) => item.title)
+            ).toEqual(['Stargate SG-1', 'The Expanse', 'The Wire']);
+            expect(store.genreFacets()[0]).toEqual({
+                key: 'drama',
+                count: 3,
+            });
+        });
+
+        it('combines with search', () => {
+            store.setGenreFilter('science_fiction');
+            store.setCategorySearchTerm('stargate');
+
+            expect(
+                store
+                    .selectItemsFromSelectedCategory()
+                    .map((item) => item.title)
+            ).toEqual(['Stargate SG-1', 'Stargate Atlantis']);
+        });
+
+        it('keeps the genre across categories and ignores it where absent', () => {
+            store.setGenreFilter('crime');
+            store.setSelectedCategory(30);
+            expect(store.activeGenre()).toBeNull();
+            expect(store.selectItemsFromSelectedCategory()).toHaveLength(2);
+
+            store.setSelectedCategory(null);
+            expect(store.activeGenre()).toBe('crime');
+            expect(
+                store
+                    .selectItemsFromSelectedCategory()
+                    .map((item) => item.title)
+            ).toEqual(['The Wire']);
+        });
+
+        it('clears the genre on a content type change', () => {
+            store.setGenreFilter('crime');
+            store.setSelectedContentType('vod');
+            expect(store.genreFilter()).toBeNull();
+        });
+
+        it('has no genres for live channels', () => {
+            store.setSelectedContentType('live');
+            expect(store.genreFacets()).toEqual([]);
+        });
     });
 });

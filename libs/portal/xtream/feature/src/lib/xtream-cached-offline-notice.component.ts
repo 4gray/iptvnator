@@ -83,6 +83,9 @@ export class XtreamCachedOfflineNoticeComponent {
         const status = this.xtreamStore.portalStatus();
         if (
             status === 'active' ||
+            // The saved catalog can be on screen before the account check
+            // has answered; until then there is nothing to report.
+            !this.xtreamStore.isPortalStatusKnown() ||
             !this.xtreamStore.isContentInitialized() ||
             this.xtreamStore.contentInitBlockReason()
         ) {

@@ -60,8 +60,96 @@ PWA loaders normalize API responses into their session caches. Tests load PWA
 catalogs through those same API-backed readers instead of seeding a second
 public write path.
 
-Destructive refresh belongs to `XtreamRefreshFlowService`; the data-source
-contract has no separate clear-and-snapshot entry point. Browser backup tests
+Manual refresh belongs to `XtreamRefreshFlowService`; the data-source
+contract has no separate clear-and-snapshot entry point. Refresh source
+downloads first: the flow hands the source to
+`XtreamSelectedCatalogRefreshService.refresh`, which fetches categories
+and content of every selected type and only then replaces the saved rows, so a
+source that does not answer keeps its catalog. A type that answers with an
+empty list while rows are saved fails the whole refresh
+(`XtreamCatalogEmptiedError`): panels answer an expired or blocked account
+that way. Afterwards the flow writes a new `updateDate` (open views reload
+from it) and opens the source only when the user is still where the refresh
+started and not already inside that source. A failure before the replacement
+changes nothing; a failure during it leaves the type incomplete and the next
+import of the opened source finishes it. The flow that clears first remains
+for Clear catalog, for a source with no section selected, for a source whose
+restore is still pending (its catalog is already gone or incomplete) and behind the kill switch
+`localStorage['iptvnator.xtreamRefreshInPlace'] = 'off'`.
+
+Refresh source leaves the saved rows alone when the source returned the
+catalog they were written from. After a finished in-place refresh the flow
+stores a SHA-256 of each downloaded answer (categories and content as sent) in
+`app_state` under `xtreamCatalogFingerprintKey(playlistId, type)`. The next
+refresh compares after downloading: when every selected type matches, its
+import status is `completed` and its rows exist, `XtreamCatalogFetchService`
+throws `XtreamCatalogUnchangedError` before anything is replaced and the flow
+reports an ordinary success. One changed type replaces all selected types.
+The database worker clears the fingerprint in `saveXtreamContent`, which
+writes the catalog rows of an import and of a merge (below), so a present
+value always describes the saved rows;
+a missing value, a failed read or no WebCrypto counts as changed. Bump
+`FINGERPRINT_VERSION` when the rows written from one answer change. Kill
+switch: `localStorage['iptvnator.xtreamRefreshSkipUnchanged'] = 'off'`.
+
+A refresh that does replace the saved rows merges the downloaded answer into
+them instead of deleting and importing them again. The flow passes
+`retainRows` to `DB_DELETE_XTREAM_CONTENT` (`xtreamCatalogInvalidation`). The
+worker then invalidates as before (import statuses back to `idle`, favorites
+detached to their provider identity, user state collected and returned) but
+keeps the rows and arms one marker per content type in `app_state`
+(`xtream-catalog-merge-state.ts`). While a marker is armed,
+`saveXtreamCategories` and `saveXtreamContent` of that type no longer return
+early because rows exist:
+
+- Categories are matched by provider ID. A kept one keeps its row ID and its
+  content and takes the new name, order and flags; a dropped one goes with
+  its content, in row-budgeted commits between which the worker serves
+  queued requests. An empty category answer leaves the saved ones alone and
+  the streams are merged under them, where deleting and importing again
+  left the section without rows.
+- Content is matched by category and provider ID, the key the import
+  deduplicates on (`xtream-content-merge-plan.ts`). A row the provider still
+  lists keeps its row ID, so favorites, Recently viewed and resolved TMDB
+  metadata stay attached. A row whose title changed loses the resolved
+  metadata, as it did when the row was replaced. An item that moved to
+  another category is a new row.
+- Up to 5,000 removed, changed and added rows of a type are read and written
+  in one transaction: a reader sees the old list or the new one and a failure
+  leaves the old one. A larger difference is written in several commits with
+  a cancellation checkpoint between them; the type's `importing` status
+  covers the partly written list as it does for an import.
+
+`saveXtreamContent` consumes the marker; `clearXtreamImportCache` and an
+invalidation without `retainRows` drop it. A marker left behind by a refresh
+that stopped after the invalidation only means that the next save of that type
+merges into the complete old catalog. The startup live refresh never merges:
+it keeps its retained category IDs and its superseding fence. For an answer
+that lists categories the result is the catalog a first import of the same
+answer writes, in the same order (`xtream-merge-refresh.sqlite.spec.ts`).
+Kill switch:
+`localStorage['iptvnator.xtreamRefreshMerge'] = 'off'` deletes and imports
+again; remove after 0.28.
+
+Measured through the worker functions on a library of 900,000 rows, one
+source of 100,000 rows, 4-vCPU Linux VM (each percentage is removed, changed
+and added, so 1% touches 3,000 rows):
+
+| Answer compared with the saved rows | Delete and import | Merge          |
+| ----------------------------------- | ----------------- | -------------- |
+| Same rows                           | 20.9 to 23.2 s    | 0.83 to 0.91 s |
+| 0.1%                                | 20.6 s            | 0.96 s         |
+| 1%, new items listed first          | 21.5 to 23.2 s    | 1.4 to 1.7 s   |
+| 1%, new items at scattered places   | 20.4 s            | 1.4 to 2.0 s   |
+| 10%                                 | 20.1 s            | 6.3 s          |
+| 30%                                 | 19.9 s            | 19.3 s         |
+
+At 1% the merge spends about a quarter each on reading the saved rows,
+comparing, writing and committing.
+`XtreamCatalogFetchService.all` asks for the categories and the content of one
+type together and takes the types in turn, because panels limit the
+connections of an account; `localStorage['iptvnator.xtreamParallelCatalogFetch']
+= 'off'` restores one request at a time. Browser backup tests
 use `PwaXtreamBackupStorage` export/restore to preserve typed collection identity,
 saved snapshots and artwork. Manage Categories writes explicit SQLite choices
 through `DatabaseService` on desktop. The browser stores changed provider IDs
@@ -87,6 +175,18 @@ publishing rows or starting the next type. Publication retains its distinct
 state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
+
+On a playlist bootstrap the route session starts that initialization ahead of
+the account check (`initializeContent(firstType, accountActive)`), so a saved
+catalog shows without waiting for the portal. The promise becomes the
+`beforeRemote` option of every data-source read of that initialization: the
+Electron data source awaits it before clearing an unfinished import and
+before asking the provider, and a refusal (`XtreamAccountNotActiveError`)
+leaves the saved rows untouched and ends the initialization with the block
+reason of the answered status. The route session then decides between the
+cached-offline view and the block screen exactly as before. Runtimes without
+a saved catalog wait for the answer before starting. Kill switch:
+`localStorage['xtream-open:cached-first'] = 'off'` (remove by 0.29.0).
 
 While a session imports, the workspace shell blocks only what waits for it.
 A Live TV, Movies or Series section is covered until its own entry in
@@ -127,6 +227,71 @@ Catalog category titles accept the desktop `name`/`title` fields and the raw
 PWA `category_name` field in `XtreamCatalogFacadeService`. The all-items title
 remains a view-owned localized fallback when no category is selected; the
 shared catalog header does not normalize provider payloads itself.
+
+## Movie and series genre bar
+
+Movies and Series catalogs show a genre bar (#2560) above the grid when the
+current list names at least two genres. Genres come from the provider's free
+text `genre` field of `get_series` and, where a panel sends it, of
+`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
+verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
+series rows only); the PWA keeps the API field on its session rows. Rows saved
+before the column existed stay NULL until the source is refreshed once: the
+merge (`xtream-content-merge.ts`) sets the genres of otherwise unchanged rows in
+bulk, and fingerprint `v2` keeps that first refresh from being skipped as
+unchanged.
+
+`catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
+fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
+names by prefix, "&", "/" and "and" splitting combined names. Unknown names are
+ignored by the bar; development builds log, once per source and type, how many
+rows carry genre text and the most frequent unmapped names.
+
+The selection store counts genres over the category, search and rating result
+before the genre filter, so counts never shrink to the chosen genre. The filter
+narrows that result before the render window and the watch-status filter. The
+choice survives category changes and detail round trips (opening an item from
+All items routes through its category); a list that does not name the genre
+shows every item and the bar shows All. A content-type change clears it;
+scroll snapshots include it, and a chosen genre keeps the first page read ahead
+of the list (`withCatalogHead`) off the screen. Stalker catalogs are read in
+pages and show no bar.
+
+## Grouped movie versions
+
+`Settings.groupMovieVersions` (Settings > Appearance > Covers, #2577) shows one
+card for the rows of one film (HD, 4K, a second upload) in the movie catalog. It
+is off by default and offered only where the movie page can list the versions
+([VOD multi-source](vod-multi-source.md)), so the PWA has no such setting.
+Nothing is stored in the database.
+
+`catalog-version-groups.util.ts` decides what is one film, with the tags read by
+`catalog-version-tags.util.ts`. A wrong merge hides a film while a missed one
+only leaves two cards, so every doubt keeps rows apart. Rows join when all of
+this holds:
+
+- the normalized name (the one `findTitleSources` compares, so that the movie page
+  finds every grouped row), the bracket text without picture tags and the sound marks
+  (subtitled, dubbed, multi) are equal;
+- the language is equal, read from the title tag or else from the category. An
+  unknown language never joins a known one: on panels whose category names are
+  bare codes that rule would mix languages. "English" as a word in a category is
+  not a language, since the genre shelves next to it name none;
+- a stated year or a poster file name agrees, and no two years differ;
+- the group has at most 12 rows; longer ones are placeholder names.
+
+`createCatalogVersionsState` groups the list after category, search, rating and
+sort and before the genre bar and the watch-status filter; a card carries the
+genres of all its versions. The first row in the list's order is the card, so the first page read ahead of the list stays the
+first page. Row keys are computed once per row. Counts beside the categories
+still count streams; the header counts cards. A card shows the progress of the
+version watched furthest, the watch-status filter uses it, and the card opens
+that version.
+
+Below its title a card lists the formats its versions state in their titles or
+categories (`catalog-version-formats.util.ts`), best first, and the title drops
+its own format. Most catalogs state none, so the "N versions" badge on the cover
+stays unless every version has a format of its own.
 
 ## Cached Catalog Status And Scroll Ownership
 
@@ -901,6 +1066,13 @@ and private-network checks.
 
 ## Provider EPG
 
+The "All channels" overview (Live TV with no category selected) has a grid and
+a list, switched in its header like the Stalker overview
+(`xtream-live-overview-view-mode` in local storage). Both show the programme on
+air through `RecentlyAddedLiveEpg`, so they share the throttled queue and the
+one-minute refresh with the channel list; `appVisibleCards` limits the requests
+to the channels on screen.
+
 The Xtream Live TV header, command palette, timeline and list panel, and `G`
 open the shared multi-channel programme guide while a channel is playing.
 On desktop, past programmes in the grid can play from their own channel's
@@ -1508,6 +1680,43 @@ and the facade maps page 0 to the skeleton and later pages to the tail
 spinner. These catalog/search surfaces use incremental loading instead of
 page buttons.
 
+First page before the list (desktop): the store holds each saved movie and
+series list whole, and reading a long list and passing it through two
+processes takes the same time whether the grid shows 50 cards or all of
+them. During an initialization the store therefore first asks the worker
+for the first `CATALOG_INITIAL_WINDOW` rows of each movie and series list
+(`getContentHead`, `DB_GET_CONTENT_HEAD`, see the
+[database worker](sqlite-db-worker.md#content)), publishes them as
+`catalogHead` (`with-content.catalog-head.ts`) and starts the list read after
+one painted frame. `catalogHeadItems` (`with-catalog-head.feature.ts`) gives
+that page to `XtreamCatalogFacadeService` only while the type is loading and
+only where it is the first page the whole list will give: the section root
+without a category, Date added (latest first), no search term, no rating or
+watch-status filter and no saved scroll position for the selection.
+Everywhere else it is `null` and the grid keeps its skeleton. While the page
+is shown the header says that the saved catalog is loading where the count
+will stand, the tail spinner stands for the rest of the list, and the
+shell's import overlay leaves that section uncovered
+(`WorkspaceShellXtreamImportService`). The list replaces the page in the same
+grid window, so the scroll position stays. The worker answers only for a
+list whose import status is `completed`: a first, cancelled or failed import
+never shows a partial list as the first page. Live channels, the offline
+cached view (it hydrates the open section without an account check before
+it) and the PWA do not use the page. Kill switch:
+`localStorage['iptvnator.xtreamCatalogHead'] = 'off'` shows the skeleton
+until the list is read; remove after 0.28. Measurements:
+[J2 on a large library](performance-journeys.md#j2-on-a-large-library-opt-in).
+
+List as text (desktop): the whole list behind that page reaches the window
+as one JSON text instead of as row objects, which are copied row by row at
+every process boundary. `DatabaseService.getXtreamContent` reads through
+`readXtreamContent`, which asks `DB_GET_CONTENT` for the text, parses it in
+the page and falls back to the rows as objects when the text does not fit
+its row count. The store, the data source and the views get the same rows
+either way. Contract, numbers and the kill switch
+(`IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ=1`, remove in 0.29.0):
+[database worker](sqlite-db-worker.md#content).
+
 A failed initial search is distinct from a successful empty result. The search
 store exposes an error state to the shared search layout; Retry retains the
 query, content-type filters and hidden-category choice. New searches clear the
@@ -1560,6 +1769,20 @@ and default to Date added (latest first). The API-backed catalogs keep response
 order. The desktop SQLite importer writes rows in that order, so the desktop
 catalog can recover it from local row IDs even when the cache is read by date.
 Titles with the same date keep the provider order.
+
+A refresh that merges into the saved rows keeps their row IDs, so it stores
+the order in nullable `content.provider_order`. Every reader orders by
+`coalesce(provider_order, id)`: live lists in the worker (`content-list.ts`),
+Provider order and equal dates of movies and series in the store
+(`compareImportOrder`). Most providers list new titles first or by category,
+not last, so the positions are sparse: new items take free positions before,
+between or after the rows that stay (step 1,024), and a list is renumbered
+only when two neighbours have no room left between them or the provider
+reordered rows that stay. A list imported before positions existed has
+consecutive row IDs as its positions; its first merge with a new item between
+two rows renumbers it once, about 0.3 s per 100,000 rows because the title
+index trigger ignores that column (see the
+[database README](../../libs/shared/database/README.md#upgrade-compatibility-and-migrations)).
 
 The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
 and falls back to `last_modified` for series without a usable `added` value.

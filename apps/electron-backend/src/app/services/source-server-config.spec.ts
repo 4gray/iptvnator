@@ -17,6 +17,8 @@ import {
     readSourceServerConfig,
     saveSourceServerConfig,
     sourceServerToken,
+    storedLibraries,
+    removeLibrary,
 } from './source-server-config';
 
 jest.mock('electron', () => ({
@@ -77,6 +79,31 @@ describe('source-server connection persistence', () => {
         activateSourceServerProfile();
         expect(process.env.IPTVNATOR_SOURCE_PROFILE).not.toBe(original);
     });
+    it('keeps each encrypted token bound to its library and removes only the requested record', () => {
+        const second = {
+            apiUrl: 'https://second.test/api',
+            instanceId: 'two',
+            name: 'Office',
+        };
+        saveSourceServerConfig(connection, 'first-secret');
+        saveSourceServerConfig(second, 'second-secret', undefined, false);
+        expect(readSourceServerConfig()).toMatchObject(connection);
+        expect(sourceServerToken(storedLibraries()[1])).toBe('second-secret');
+        saveSourceServerConfig(second, 'second-secret', second);
+        expect(sourceServerToken(storedLibraries()[1])).toBe('first-secret');
+        expect(
+            readFileSync(join(directory, 'source-server.json'), 'utf8')
+        ).not.toContain('-secret');
+        removeLibrary(second);
+        expect(readSourceServerConfig()).toBeNull();
+        expect(storedLibraries()).toEqual([
+            expect.objectContaining({ ...connection, disconnected: true }),
+        ]);
+        expect(sourceServerToken(storedLibraries()[0])).toBe('first-secret');
+        removeLibrary(connection);
+        expect(storedLibraries()).toEqual([]);
+    });
+
     it('retains a process-only token when protected storage is unavailable', () => {
         (safeStorage.isEncryptionAvailable as jest.Mock).mockReturnValue(false);
         expect(saveSourceServerConfig(connection, 'session-only')).toBe(false);
@@ -87,6 +114,23 @@ describe('source-server connection persistence', () => {
             'session-only'
         );
     });
+    it('can reconnect a disconnected library without writing an unprotected token', () => {
+        (safeStorage.isEncryptionAvailable as jest.Mock).mockReturnValue(false);
+        saveSourceServerConfig(connection, '');
+        disconnectSourceServerConfig();
+        saveSourceServerConfig(connection, 'session-only', connection, false);
+        const saved = storedLibraries()[0];
+        expect(sourceServerToken(saved)).toBe('session-only');
+        expect(sourceServerToken({ ...saved, instanceId: 'replacement' })).toBe(
+            ''
+        );
+        expect(
+            readFileSync(join(directory, 'source-server.json'), 'utf8')
+        ).not.toContain('session-only');
+        removeLibrary(saved);
+        expect(sourceServerToken(saved)).toBe('');
+    });
+
     it('clears an inherited server profile when startup has no connection', () => {
         process.env.IPTVNATOR_SOURCE_PROFILE = 'inherited-server-profile';
         activateSourceServerProfile();

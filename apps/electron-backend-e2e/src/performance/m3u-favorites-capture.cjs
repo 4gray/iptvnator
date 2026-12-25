@@ -12,6 +12,11 @@ const isFavoriteWrite = (channel) =>
 function fullPlaylists(value) {
     if (!value || typeof value !== 'object') return [];
     if (Array.isArray(value)) return value.flatMap(fullPlaylists);
+    // A playlist read in two parts: the channels cross as text, with their
+    // count beside it.
+    if (typeof value.document === 'string') {
+        return [{ id: value.playlist?._id, items: value.channels }];
+    }
     const items = value.playlist?.items ?? value.items;
     if (Array.isArray(items)) {
         return [{ id: value._id ?? value.id, items: items.length }];

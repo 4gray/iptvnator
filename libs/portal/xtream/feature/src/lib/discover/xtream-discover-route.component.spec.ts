@@ -95,7 +95,7 @@ describe('XtreamDiscoverRouteComponent — catalog readiness', () => {
                 },
                 {
                     provide: TmdbEnrichmentService,
-                    useValue: { discoverTitles },
+                    useValue: { discoverTitles, isEnabled: () => true },
                 },
                 {
                     provide: CatalogTitleMatchService,

@@ -35,6 +35,12 @@ export interface XtreamBenchmarkBuildIdentity {
 
 const BACKEND_ROOT = 'dist/apps/electron-backend';
 const RENDERER_ROOT = 'dist/apps/web';
+/**
+ * A chunk that only forwards names from sibling chunks. The bundler emits no
+ * source map for it, because none of its code comes from a source file.
+ */
+const RE_EXPORT_ONLY_CHUNK =
+    /^(?:import(?:\{[^{}"]*\}from)?"\.\/[\w.-]+\.js";)+export\{[^{}"]*\};?\s*$/u;
 const ELECTRON_PATHS = {
     databaseWorker: `${BACKEND_ROOT}/workers/database.worker.js`,
     // main.app.js loads this chunk once the window starts loading; most IPC
@@ -139,7 +145,13 @@ async function readRenderer(
     assertRendererPairing(namesBefore);
     const relativePaths = namesBefore.map((name) => `${RENDERER_ROOT}/${name}`);
     const files = await Promise.all(
-        relativePaths.map((path) => readIdentity(workspaceRoot, path))
+        relativePaths.map((path) =>
+            readIdentity(
+                workspaceRoot,
+                path,
+                path.endsWith('.js') && !relativePaths.includes(`${path}.map`)
+            )
+        )
     );
     const namesAfter = await readRendererNames(rendererDirectory);
     if (
@@ -187,11 +199,9 @@ function assertRendererPairing(names: readonly string[]): void {
     const javascript = names.filter((name) => name.endsWith('.js'));
     const sourceMaps = names.filter((name) => name.endsWith('.js.map'));
     const javascriptSet = new Set(javascript);
-    const sourceMapSet = new Set(sourceMaps);
     if (
         javascript.length === 0 ||
-        javascript.length !== sourceMaps.length ||
-        javascript.some((name) => !sourceMapSet.has(`${name}.map`)) ||
+        sourceMaps.length === 0 ||
         sourceMaps.some((name) => !javascriptSet.has(name.slice(0, -4)))
     ) {
         invalid();
@@ -200,11 +210,18 @@ function assertRendererPairing(names: readonly string[]): void {
 
 async function readIdentity(
     workspaceRoot: string,
-    relativePath: string
+    relativePath: string,
+    withoutSourceMap = false
 ): Promise<XtreamBuildFileIdentity> {
     const { content } = await readXtreamSafeRegularFile(
         join(workspaceRoot, relativePath)
     );
+    if (
+        withoutSourceMap &&
+        !RE_EXPORT_ONLY_CHUNK.test(content.toString('utf8'))
+    ) {
+        invalid();
+    }
     return Object.freeze({
         bytes: content.byteLength,
         path: relativePath,

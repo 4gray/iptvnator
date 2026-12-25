@@ -45,6 +45,7 @@ import {
     buildUpNextRailItems,
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
+    PortalInlineSkipEpisodeDirective,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
 import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
@@ -108,6 +109,7 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
         EpisodeSkeletonComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
+        PortalInlineSkipEpisodeDirective,
         SeasonContainerComponent,
         SimilarRailComponent,
         TranslatePipe,

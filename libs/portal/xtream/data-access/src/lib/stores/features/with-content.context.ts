@@ -81,6 +81,11 @@ export interface XtreamContentRuntime {
     deferredPublishGuard: () => boolean;
     /** The section on screen when content initialization was asked for. */
     firstType: ContentType | undefined;
+    /**
+     * Set while an initialization runs ahead of the account check: saved
+     * rows are read at once, anything remote waits for the answer.
+     */
+    beforeRemote: (() => Promise<void>) | undefined;
     activeInitializationPromise: Promise<void> | null;
     activeImportAbortController: AbortController | null;
     // Types that actually contacted the provider (or saved remote
@@ -115,6 +120,7 @@ export function createXtreamContentRuntime(
         reloadAfterInitialization: false,
         deferredPublishGuard: () => true,
         firstType: undefined,
+        beforeRemote: undefined,
         activeInitializationPromise: null,
         activeImportAbortController: null,
         sessionRemoteWorkTypes: new Set<ContentType>(),
@@ -232,6 +238,7 @@ export function markContentScopeLoading(
                 ? state.isContentInitialized
                 : false,
             contentInitBlockReason: null,
+            catalogHead: null,
             contentLoadStateByType: nextLoadStates,
         };
     });

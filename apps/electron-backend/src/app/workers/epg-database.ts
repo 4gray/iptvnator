@@ -5,7 +5,7 @@ import {
     epgProgrammeTitle,
     type ParsedChannel,
     type ParsedProgram,
-} from './epg-streaming-parser';
+} from '@iptvnator/shared/epg-parser';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 import { resolveEpgArchiveRetentionDays } from './epg-archive-retention';
 import {
@@ -17,7 +17,6 @@ import {
     RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
 } from './epg-import-coverage';
 import {
-    EXCLUDE_UNCHANGED,
     EXPIRE_BY_ID,
     REMOVE_OVERLAPS_BY_ID,
     applySparseReschedules,
@@ -370,7 +369,7 @@ export class EpgDatabase {
                     FROM temp.epg_import_programmes NOT INDEXED
                     WHERE sequence BETWEEN @first AND @last
                       ${checkpointSql}
-                      ${delta && prepared?.unchanged ? EXCLUDE_UNCHANGED : ''}
+                      ${delta && prepared?.unchanged ? prepared.excludeUnchanged : ''}
                       AND channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
                     ORDER BY sequence`,
                     updateStop
@@ -378,7 +377,7 @@ export class EpgDatabase {
             },
             // Scanning playlist/catalog payloads can take time on large
             // libraries; resolve the cutoff before the writer lock begins.
-            () => {
+            (total) => {
                 cutoff = validation?.cutoff ?? this.cutoff(sourceUrl);
                 prepared =
                     process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1' &&
@@ -386,7 +385,8 @@ export class EpgDatabase {
                         ? prepareEpgDelta(
                               this.db,
                               sourceUrl,
-                              new Date(cutoff * 1000).toISOString()
+                              new Date(cutoff * 1000).toISOString(),
+                              total
                           )
                         : undefined;
             }

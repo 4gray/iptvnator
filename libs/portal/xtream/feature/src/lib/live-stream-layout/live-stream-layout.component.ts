@@ -28,11 +28,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+    ChannelListItemComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
     ResizableDirective,
@@ -123,6 +125,9 @@ import {
     XtreamLiveChannelNavigationService,
     type XtreamLiveChannelItem,
 } from './xtream-live-channel-navigation.service';
+import { RecentlyAddedLiveEpg } from '../recently-added/recently-added-live-epg';
+import { VisibleCardsDirective } from './visible-cards.directive';
+import { XtreamLiveRootOverview } from './xtream-live-root-overview.service';
 
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 import { XtreamLiveGuideService } from './xtream-live-guide.service';
@@ -160,6 +165,8 @@ interface LiveTune {
         { provide: EPG_GUIDE_SOURCE, useExisting: XtreamEpgGuideSourceService },
         LiveStreamAutoOpenStateService,
         XtreamLiveChannelNavigationService,
+        RecentlyAddedLiveEpg,
+        XtreamLiveRootOverview,
         // The fullscreen channel panel inside the player renders this
         // category's channel list (see the `fullscreenChannelPanel` template).
         {
@@ -182,6 +189,9 @@ interface LiveTune {
         NgTemplateOutlet,
         GridListComponent,
         InfiniteScrollDirective,
+        ChannelListItemComponent,
+        MatButtonToggleModule,
+        VisibleCardsDirective,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
         StandbyPanelComponent,
@@ -471,6 +481,10 @@ export class LiveStreamLayoutComponent
                 string,
                 unknown
             >[]
+    );
+    readonly rootOverview = inject(XtreamLiveRootOverview);
+    readonly liveRootChannels = computed(() =>
+        this.rootOverview.withPrograms(this.liveRootItems())
     );
     readonly liveRootItemCount = computed(
         () => this.xtreamStore.selectItemsFromSelectedCategory().length
@@ -1243,12 +1257,23 @@ export class LiveStreamLayoutComponent
         this.xtreamStore.loadMoreContent();
     }
 
-    onLiveRootItemClick(item: unknown): void {
+    /**
+     * A click follows the double-click setting; a double click or Enter on a
+     * row always starts playback, as in the channel list.
+     */
+    onLiveRootItemClick(item: unknown, explicit = false): void {
         this.playLive(
             item as XtreamLiveChannelItem,
-            undefined,
+            explicit ? true : undefined,
             this.liveRootItems() as unknown as XtreamLiveChannelItem[]
         );
+    }
+
+    /** A single click on a row waits for the second one when the setting asks. */
+    onLiveRootRowClick(item: unknown): void {
+        if (!this.settingsStore.openStreamOnDoubleClick()) {
+            this.onLiveRootItemClick(item);
+        }
     }
 
     @HostListener('document:keydown', ['$event'])

@@ -12,9 +12,10 @@ import {
     type M3uPlaylistSearchRow,
 } from './m3u-global-search';
 import {
-    asStringArray,
     buildScoredM3uGlobalSearchResults,
+    m3uChannelHiddenTest,
     toM3uGlobalSearchResult,
+    type M3uHiddenFields,
     type ScoredM3uGlobalSearchResult,
 } from './m3u-search-channels';
 import {
@@ -42,13 +43,15 @@ const TYPES = M3U_PLAYLIST_TYPES.map((type) => `'${type}'`).join(', ');
 const FIELDS = ['name', 'tvg_name', 'group_title'] as const;
 const MIN_TRIGRAM_TOKEN_LENGTH = 3;
 /**
- * The hidden groups saved in `playlist_document_meta`, as the JSON object
- * the document scan reads them from; NULL without a saved row. Only this
- * field: the row also holds favorites and history, which can be large.
+ * The hidden groups and channels saved in `playlist_document_meta`, as the JSON object
+ * the document scan reads them from; NULL without a saved row. Only these
+ * fields: the row also holds favorites and history, which can be large.
  */
-const SAVED_HIDDEN_GROUPS = `CASE WHEN m.meta IS NOT NULL THEN json_object(
+const SAVED_HIDDEN = `CASE WHEN m.meta IS NOT NULL THEN json_object(
     'hiddenGroupTitles',
-    json(COALESCE(json_extract(m.meta, '$.hiddenGroupTitles'), '[]'))) END`;
+    json(COALESCE(json_extract(m.meta, '$.hiddenGroupTitles'), '[]')),
+    'channelVisibility',
+    json(json_extract(m.meta, '$.channelVisibility'))) END`;
 const INDEXED = `pl.payload IS NULL AND EXISTS (
     SELECT 1 FROM m3u_search_index i
     WHERE i.playlist_id = pl.id AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready})`;
@@ -64,7 +67,6 @@ interface SearchRow {
     name: string;
     position: number | null;
     data: string | null;
-    hidden: string | null;
     meta: string | null;
     /** Rank of an indexed playlist in (name, id) order. */
     ord: number;
@@ -127,21 +129,43 @@ function scoreIndexedRow(row: SearchRow, searchTerm: string): number | null {
     return scores.length > 0 ? Math.min(...scores) : null;
 }
 
-/** `hidden` is the saved fields' object or the array copied at build time. */
-function hiddenGroupsOf(row: SearchRow): Set<string> {
+/**
+ * What each indexed playlist hides, by playlist id: the saved fields' object
+ * or the copy made at build time. Read apart from the matches, which would
+ * otherwise carry it on every row.
+ */
+function readHiddenTests(
+    db: AppDatabase
+): Map<string, (channel: Channel) => boolean> {
+    const rows = clientOf(db)
+        .prepare(
+            `SELECT pl.id, COALESCE(${SAVED_HIDDEN}, i.hidden_groups) AS hidden
+             FROM playlists pl
+             JOIN m3u_search_index i ON i.playlist_id = pl.id
+             LEFT JOIN playlist_document_meta m ON m.playlist_id = pl.id`
+        )
+        .all() as { id: string; hidden: string | null }[];
+    return new Map(
+        rows.map(({ id, hidden }) => [
+            id,
+            m3uChannelHiddenTest(parseHiddenFields(hidden)),
+        ])
+    );
+}
+
+function parseHiddenFields(hidden: string | null): M3uHiddenFields | null {
     try {
-        const parsed = JSON.parse(row.hidden ?? '[]') as unknown;
-        return new Set(
-            asStringArray(
-                Array.isArray(parsed)
-                    ? parsed
-                    : (parsed as { hiddenGroupTitles?: unknown })
-                          ?.hiddenGroupTitles
-            )
-        );
+        const parsed = JSON.parse(hidden ?? 'null') as unknown;
+        return Array.isArray(parsed)
+            ? { hiddenGroupTitles: parsed }
+            : (parsed as M3uHiddenFields | null);
     } catch {
-        return new Set();
+        return null;
     }
+}
+
+function clientOf(db: AppDatabase): BetterSqlite3.Database {
+    return (db as unknown as { $client: BetterSqlite3.Database }).$client;
 }
 
 /** One statement for both parts: documents of unindexed playlists, then index rows. */
@@ -151,8 +175,7 @@ function iterateSearchRows(
     searchText: string,
     useIndex: boolean
 ): IterableIterator<SearchRow> {
-    const sqlite = (db as unknown as { $client: BetterSqlite3.Database })
-        .$client;
+    const sqlite = clientOf(db);
     const document = 'COALESCE(pl.payload, pp.payload)';
     const prefilter = buildM3uPayloadSearchSql(searchTerm, document);
     const index = buildIndexCondition(searchText);
@@ -164,8 +187,7 @@ function iterateSearchRows(
     // in its place is flattened by SQLite and loses the order.
     const documents = `SELECT 1 AS kind, pl.id, pl.name, NULL AS position,
                 CASE WHEN ${prefilter.text} THEN ${document} END AS data,
-                NULL AS hidden,
-                CASE WHEN pl.payload IS NULL THEN ${SAVED_HIDDEN_GROUPS} END
+                CASE WHEN pl.payload IS NULL THEN ${SAVED_HIDDEN} END
                     AS meta,
                 0 AS ord, NULL AS field_name, NULL AS field_tvg_name,
                 NULL AS field_group_title
@@ -178,19 +200,16 @@ function iterateSearchRows(
             ? `${documents} AND NOT (${INDEXED})
          UNION ALL
          SELECT 0, j.value ->> 0, j.value ->> 1, f.rowid, f.channel,
-                j.value ->> 4, NULL, j.key,
+                NULL, j.key,
                 f.name, f.tvg_name, f.group_title
          FROM json_each((
                 SELECT json_group_array(
                            json_array(pl.id, pl.name, i.first_rowid,
-                                      i.last_rowid,
-                                      COALESCE(${SAVED_HIDDEN_GROUPS},
-                                               i.hidden_groups))
+                                      i.last_rowid)
                            ORDER BY pl.name, pl.id)
                 FROM playlists pl
                 JOIN m3u_search_index i ON i.playlist_id = pl.id
                      AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready}
-                LEFT JOIN playlist_document_meta m ON m.playlist_id = pl.id
                 WHERE pl.type IN (${TYPES}) AND pl.payload IS NULL)) j
          CROSS JOIN m3u_search_fts f
          WHERE ${index.text}
@@ -226,11 +245,10 @@ interface CollectedMatches {
 function collectSearchRows(
     rows: IterableIterator<SearchRow>,
     searchTerm: string,
-    excludeHidden: boolean,
+    hiddenTests: ReadonlyMap<string, (channel: Channel) => boolean>,
     limit: number
 ): CollectedMatches {
     const playlists = new Map<string, PlaylistMatches>();
-    const hidden = new Map<string, Set<string>>();
     let indexedMatches = 0;
     let indexedInOrder = true;
     let previous: RowPosition | null = null;
@@ -242,15 +260,6 @@ function collectSearchRows(
             playlists.set(row.id, group);
         }
         return group;
-    };
-
-    const isHidden = (row: SearchRow, channel: Channel): boolean => {
-        let groups = hidden.get(row.id);
-        if (!groups) {
-            groups = hiddenGroupsOf(row);
-            hidden.set(row.id, groups);
-        }
-        return groups.has(channel.group.title);
     };
 
     for (const row of rows) {
@@ -277,7 +286,7 @@ function collectSearchRows(
             continue;
         }
         const channel = JSON.parse(row.data ?? 'null') as Channel | null;
-        if (!channel || (excludeHidden && isHidden(row, channel))) {
+        if (!channel || hiddenTests.get(row.id)?.(channel)) {
             continue;
         }
         groupOf(row).matches.push([
@@ -308,7 +317,7 @@ export function searchM3uChannels(
     const { playlists, indexedInOrder, unindexed } = collectSearchRows(
         iterateSearchRows(db, searchTerm, searchText, useIndex),
         searchTerm,
-        excludeHidden,
+        excludeHidden && useIndex ? readHiddenTests(db) : new Map(),
         limit
     );
     if (unindexed && useIndex) {

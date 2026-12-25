@@ -139,7 +139,8 @@ export class SettingsProfilesFacade {
                 'SETTINGS.PROFILES.DELETE_TITLE',
                 'SETTINGS.PROFILES.DELETE_PIN_DESCRIPTION',
                 'SETTINGS.PROFILES.DELETE',
-                (pin) => this.runtime.client().remove(profile.id, pin)
+                (pin) => this.runtime.client().remove(profile.id, pin),
+                'destructive'
             );
             if (done) await this.settle();
             return;
@@ -234,13 +235,15 @@ export class SettingsProfilesFacade {
         titleKey: string,
         descriptionKey: string,
         submitKey: string,
-        send: (pin: string) => Promise<ProfilesResult<unknown>>
+        send: (pin: string) => Promise<ProfilesResult<unknown>>,
+        tone: 'default' | 'destructive' = 'default'
     ): Promise<boolean> {
         const ref = ProfilePinDialogComponent.open(this.dialog, {
             titleKey,
             titleParams: { name: profile.name },
             descriptionKey,
             submitKey,
+            tone,
             submit: async (pin) => {
                 await this.verified();
                 const result = await send(pin);

@@ -63,10 +63,14 @@ export const filterByMinRating = (
 const getItemDate = (item: XtreamSelectionItem): number =>
     item.catalog_added ?? (Number.parseInt(item.added ?? '', 10) || 0) * 1000;
 
+/** A refresh that merged into kept rows stores the position; else the row ID carries it. */
+const importOrder = (item: XtreamSelectionItem): number =>
+    Number(item.provider_order ?? item.id);
+
 const compareImportOrder = (
     a: XtreamSelectionItem,
     b: XtreamSelectionItem
-): number => Number(a.id) - Number(b.id);
+): number => importOrder(a) - importOrder(b) || Number(a.id) - Number(b.id);
 
 export const sortByMode = (
     items: XtreamSelectionItem[],
@@ -74,8 +78,9 @@ export const sortByMode = (
     sqliteCatalog = false
 ): XtreamSelectionItem[] => {
     if (sortMode === 'provider') {
-        // SQLite imports assign local IDs in response order. The usual cache
-        // query orders by date, while API-backed catalogs retain array order.
+        // SQLite imports assign local IDs in response order and a merging
+        // refresh stores the position. The usual cache query orders by
+        // date, while API-backed catalogs retain array order.
         return sqliteCatalog ? [...items].sort(compareImportOrder) : items;
     }
 
@@ -115,7 +120,7 @@ export const sortByMode = (
     });
 };
 
-export const filterBySearchTerm = (
+const filterBySearchTerm = (
     items: XtreamSelectionItem[],
     searchTerm: string
 ): XtreamSelectionItem[] => {
@@ -142,3 +147,49 @@ export const buildCountMap = (
     }
     return countMap;
 };
+
+export interface CatalogRefinement {
+    readonly categoryType: 'live' | 'vod' | 'series';
+    readonly categoryId: number | null;
+    readonly searchTerm: string;
+    readonly sortMode: XtreamCategorySortMode;
+    readonly minRating: number | null;
+    readonly persistentCatalog: boolean;
+    /** Items of visible categories of the selected type */
+    readonly visible: () => XtreamSelectionItem[];
+    /** `visible` in the selected order, memoized by the caller */
+    readonly sorted: () => XtreamSelectionItem[];
+}
+
+/**
+ * The selected category's items after search, rating and sort. The genre bar
+ * counts this list, then filters it by the selected genre.
+ */
+export function refineCatalogContent(
+    refinement: CatalogRefinement
+): XtreamSelectionItem[] {
+    const { categoryId, categoryType, searchTerm } = refinement;
+    const inCategory = () =>
+        refinement
+            .visible()
+            .filter((item) => Number(item.category_id) === categoryId);
+
+    if (categoryType === 'live') {
+        return filterBySearchTerm(
+            categoryId ? inCategory() : refinement.sorted(),
+            searchTerm
+        );
+    }
+
+    const { minRating, sortMode } = refinement;
+    const filtered = filterByMinRating(
+        filterBySearchTerm(
+            categoryId ? inCategory() : refinement.sorted(),
+            searchTerm
+        ),
+        minRating
+    );
+    return categoryId || searchTerm || minRating
+        ? sortByMode(filtered, sortMode, refinement.persistentCatalog)
+        : filtered;
+}

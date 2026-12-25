@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { AgeRatingPresentationService } from '@iptvnator/services/age-rating';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
@@ -16,8 +17,8 @@ const CACHE_ERROR_LABEL = 'Could not read the cache';
 
 describe('SettingsTmdbSectionComponent', () => {
     let fixture: ComponentFixture<SettingsTmdbSectionComponent>;
-    let getStats: jest.Mock;
-    let clear: jest.Mock;
+    let getStats: Mock;
+    let clear: Mock;
 
     const createForm = () =>
         new FormGroup({
@@ -54,8 +55,8 @@ describe('SettingsTmdbSectionComponent', () => {
     };
 
     beforeEach(async () => {
-        getStats = jest.fn().mockResolvedValue({ entries: 42, bytes: 2048 });
-        clear = jest.fn().mockResolvedValue(42);
+        getStats = vi.fn().mockResolvedValue({ entries: 42, bytes: 2048 });
+        clear = vi.fn().mockResolvedValue(42);
 
         await TestBed.configureTestingModule({
             imports: [
@@ -81,7 +82,7 @@ describe('SettingsTmdbSectionComponent', () => {
                 },
                 {
                     provide: TmdbApiService,
-                    useValue: { validateApiKey: jest.fn() },
+                    useValue: { validateApiKey: vi.fn() },
                 },
             ],
         }).compileComponents();
@@ -109,12 +110,12 @@ describe('SettingsTmdbSectionComponent', () => {
             ({
                 afterClosed: () => of(saved),
             }) as unknown as MatDialogRef<unknown>;
-        const open = jest
+        const open = vi
             .spyOn(TestBed.inject(MatDialog), 'open')
             .mockReturnValueOnce(closed(false))
             .mockReturnValueOnce(closed(true));
         const component = fixture.componentInstance;
-        const transferred = jest.fn();
+        const transferred = vi.fn();
         component.transferSaved.subscribe(transferred);
         component.keyTestState.set('success');
         component.form().markAsDirty();

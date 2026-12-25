@@ -88,11 +88,11 @@ export const DEFAULT_APP_UPDATE_STATUS: ElectronBridgeAppUpdateStatus = {
 };
 
 export class LazySnackBarStub {
-    open = jest.fn().mockResolvedValue(null);
+    open = vi.fn().mockResolvedValue(null);
 }
 
 export class MockRouter {
-    navigate = jest.fn().mockResolvedValue(true);
+    navigate = vi.fn().mockResolvedValue(true);
 
     navigateByUrl(url: string): string {
         return url;
@@ -166,19 +166,18 @@ export class MockSettingsStore {
             ).trustedInsecureTlsHosts ?? [],
     });
 
-    loadSettings = jest.fn().mockResolvedValue(undefined);
+    loadSettings = vi.fn().mockResolvedValue(undefined);
 
     /**
      * Applies the patch like the real store: in memory first (merging the
      * TMDB group), so Save mirrors and re-reads the merged settings.
      */
-    updateSettings = jest.fn<
-        Promise<void>,
-        [
+    updateSettings = vi.fn<
+        (
             patch: Record<string, unknown>,
             options?: SettingsUpdateOptions,
-            onPersisted?: () => void,
-        ]
+            onPersisted?: () => void
+        ) => Promise<void>
     >(async (patch, _options, onPersisted) => {
         this.applyPatch(patch);
         onPersisted?.();
@@ -214,19 +213,19 @@ export class MockSettingsStore {
 }
 
 export class MockSettingsService {
-    changeTheme = jest.fn();
-    changeThemeAccent = jest.fn();
-    changeSystemThemes = jest.fn();
+    changeTheme = vi.fn();
+    changeThemeAccent = vi.fn();
+    changeSystemThemes = vi.fn();
     appliedThemePresetId = signal('light');
 }
 
 export function createEpgBridgeStub(): Partial<EpgRuntimeBridgeService> {
     return {
         clearRevision: signal(0).asReadonly(),
-        clearEpgData: jest.fn().mockResolvedValue({ success: true }),
-        clearEpgDataForSource: jest.fn().mockResolvedValue({ success: true }),
-        forceFetchEpg: jest.fn().mockResolvedValue({ success: true }),
-        pickEpgFile: jest.fn().mockResolvedValue(null),
+        clearEpgData: vi.fn().mockResolvedValue({ success: true }),
+        clearEpgDataForSource: vi.fn().mockResolvedValue({ success: true }),
+        forceFetchEpg: vi.fn().mockResolvedValue({ success: true }),
+        pickEpgFile: vi.fn().mockResolvedValue(null),
         supportsDataManagement: true,
         supportsFilePicker: true,
         supportsImport: true,
@@ -236,48 +235,48 @@ export function createEpgBridgeStub(): Partial<EpgRuntimeBridgeService> {
 /** The full desktop bridge the settings page expects to be present */
 export function createElectronStub(): typeof window.electron {
     return {
-        resetHostConnectivityGuard: jest
+        resetHostConnectivityGuard: vi
             .fn()
             .mockResolvedValue({ success: true }),
-        checkEpgFreshness: jest.fn().mockResolvedValue({
+        checkEpgFreshness: vi.fn().mockResolvedValue({
             freshUrls: [],
             staleUrls: [],
         }),
-        clearEpgData: jest.fn().mockResolvedValue({ success: true }),
-        clearEpgDataForSource: jest.fn().mockResolvedValue({ success: true }),
-        fetchEpg: jest.fn().mockResolvedValue({ success: true }),
-        forceFetchEpg: jest.fn().mockResolvedValue({ success: true }),
-        getAppVersion: jest.fn().mockResolvedValue('1.0.0'),
-        getAppUpdateStatus: jest
+        clearEpgData: vi.fn().mockResolvedValue({ success: true }),
+        clearEpgDataForSource: vi.fn().mockResolvedValue({ success: true }),
+        fetchEpg: vi.fn().mockResolvedValue({ success: true }),
+        forceFetchEpg: vi.fn().mockResolvedValue({ success: true }),
+        getAppVersion: vi.fn().mockResolvedValue('1.0.0'),
+        getAppUpdateStatus: vi
             .fn()
             .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
-        getChannelPrograms: jest.fn().mockResolvedValue([]),
-        getEpgProgramsForChannels: jest.fn().mockResolvedValue({}),
-        getEpgProgramCoverage: jest.fn().mockResolvedValue([]),
-        getLocalIpAddresses: jest.fn().mockResolvedValue([]),
-        checkForAppUpdate: jest
+        getChannelPrograms: vi.fn().mockResolvedValue([]),
+        getEpgProgramsForChannels: vi.fn().mockResolvedValue({}),
+        getEpgProgramCoverage: vi.fn().mockResolvedValue([]),
+        getLocalIpAddresses: vi.fn().mockResolvedValue([]),
+        checkForAppUpdate: vi
             .fn()
             .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
-        downloadAppUpdate: jest
+        downloadAppUpdate: vi
             .fn()
             .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
-        installAppUpdate: jest
+        installAppUpdate: vi
             .fn()
             .mockResolvedValue(DEFAULT_APP_UPDATE_STATUS),
-        onAppUpdateStatusChange: jest.fn(() => jest.fn()),
-        onWindowCloseRequested: jest.fn(() => jest.fn()),
-        setWindowCloseGuard: jest.fn().mockResolvedValue(undefined),
-        confirmWindowClose: jest.fn().mockResolvedValue(undefined),
-        cancelWindowClose: jest.fn().mockResolvedValue(undefined),
-        openInMpv: jest.fn(),
-        openInVlc: jest.fn(),
+        onAppUpdateStatusChange: vi.fn(() => vi.fn()),
+        onWindowCloseRequested: vi.fn(() => vi.fn()),
+        setWindowCloseGuard: vi.fn().mockResolvedValue(undefined),
+        confirmWindowClose: vi.fn().mockResolvedValue(undefined),
+        cancelWindowClose: vi.fn().mockResolvedValue(undefined),
+        openInMpv: vi.fn(),
+        openInVlc: vi.fn(),
         platform: 'linux',
-        searchEpgPrograms: jest.fn().mockResolvedValue([]),
-        saveFileDialog: jest.fn().mockResolvedValue('/tmp/backup.json'),
-        setMpvPlayerPath: jest.fn().mockResolvedValue(undefined),
-        setVlcPlayerPath: jest.fn().mockResolvedValue(undefined),
-        updateSettings: jest.fn().mockResolvedValue(undefined),
-        writeFile: jest.fn().mockResolvedValue({ success: true }),
+        searchEpgPrograms: vi.fn().mockResolvedValue([]),
+        saveFileDialog: vi.fn().mockResolvedValue('/tmp/backup.json'),
+        setMpvPlayerPath: vi.fn().mockResolvedValue(undefined),
+        setVlcPlayerPath: vi.fn().mockResolvedValue(undefined),
+        updateSettings: vi.fn().mockResolvedValue(undefined),
+        writeFile: vi.fn().mockResolvedValue({ success: true }),
     } as unknown as typeof window.electron;
 }
 
@@ -320,7 +319,7 @@ export const BACKUP_EXPORT_RESULT = {
 /** Settings reads the build through APP_BUILD_INFO; specs flip the PWA case here. */
 export const settingsTestBuildInfo = {
     commit: '',
-    serviceWorkerEnabled: jest.fn(() => false),
+    serviceWorkerEnabled: vi.fn(() => false),
 };
 
 export function settingsTestProviders(
@@ -329,10 +328,10 @@ export function settingsTestProviders(
     return [
         UntypedFormBuilder,
         { provide: SettingsStore, useClass: MockSettingsStore },
-        MockProvider(EpgService, { fetchEpg: jest.fn() }),
+        MockProvider(EpgService, { fetchEpg: vi.fn() }),
         { provide: EpgRuntimeBridgeService, useValue: epgBridge },
-        MockProvider(DialogService, { openConfirmDialog: jest.fn() }),
-        MockProvider(MatDialog, { open: jest.fn() }),
+        MockProvider(DialogService, { openConfirmDialog: vi.fn() }),
+        MockProvider(MatDialog, { open: vi.fn() }),
         { provide: SettingsService, useClass: MockSettingsService },
         { provide: LazySnackBar, useClass: LazySnackBarStub },
         { provide: DataService, useClass: ElectronServiceStub },
@@ -348,16 +347,16 @@ export function settingsTestProviders(
         }),
         { provide: NgxIndexedDBService, useValue: {} },
         MockProvider(PlaylistsService, {
-            getAllData: jest.fn().mockReturnValue(of([])),
-            removeAll: jest.fn(),
+            getAllData: vi.fn().mockReturnValue(of([])),
+            removeAll: vi.fn(),
         }),
         MockProvider(DatabaseService, {
-            createOperationId: jest.fn().mockReturnValue('delete-all-op'),
-            deleteAllPlaylists: jest.fn().mockResolvedValue(true),
+            createOperationId: vi.fn().mockReturnValue('delete-all-op'),
+            deleteAllPlaylists: vi.fn().mockResolvedValue(true),
         }),
         MockProvider(PlaylistBackupService, {
-            exportBackup: jest.fn().mockResolvedValue(BACKUP_EXPORT_RESULT),
-            importBackup: jest.fn().mockResolvedValue({
+            exportBackup: vi.fn().mockResolvedValue(BACKUP_EXPORT_RESULT),
+            importBackup: vi.fn().mockResolvedValue({
                 imported: 0,
                 merged: 0,
                 skipped: 0,
@@ -371,8 +370,8 @@ export function settingsTestProviders(
 /** TestBed setup for specs that render the whole settings page */
 export function configureSettingsComponentTestBed(
     epgBridge: Partial<EpgRuntimeBridgeService>
-): void {
-    TestBed.configureTestingModule({
+): Promise<void> {
+    return TestBed.configureTestingModule({
         providers: settingsTestProviders(epgBridge),
         imports: [
             SettingsComponent,
@@ -400,11 +399,11 @@ export function configureSettingsComponentTestBed(
 export function stubSettingsSideEffects(
     settingsComponent: SettingsComponent
 ): void {
-    jest.spyOn(
+    vi.spyOn(
         settingsComponent.appUpdate,
         'checkAppVersion'
-    ).mockImplementation();
-    jest.spyOn(
+    ).mockImplementation(() => undefined);
+    vi.spyOn(
         settingsComponent.remoteControl,
         'fetchLocalIpAddresses'
     ).mockResolvedValue(undefined);

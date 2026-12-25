@@ -10,7 +10,11 @@ import type { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
  * copies inside one portal must not read as three portals.
  */
 export interface VodSourceCounts {
-    /** Every source except the one in use. */
+    /**
+     * Every source except the one in use, other playlists first: the error
+     * screen shows only the first few, and a portal that is down takes its
+     * other versions with it.
+     */
     alternatives: Signal<VodSourceDescriptor[]>;
     /** The chip appears only when there is genuinely somewhere else to go. */
     hasAlternatives: Signal<boolean>;
@@ -21,9 +25,16 @@ export interface VodSourceCounts {
 export function createVodSourceCounts(
     sources: Signal<VodSourceDescriptor[]>
 ): VodSourceCounts {
-    const alternatives = computed(() =>
-        sources().filter((source) => !source.isActive)
-    );
+    const alternatives = computed(() => {
+        const activePlaylistId = sources().find(
+            (source) => source.isActive
+        )?.playlistId;
+        const others = sources().filter((source) => !source.isActive);
+        return [
+            ...others.filter((s) => s.playlistId !== activePlaylistId),
+            ...others.filter((s) => s.playlistId === activePlaylistId),
+        ];
+    });
 
     return {
         alternatives,

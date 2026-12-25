@@ -5,7 +5,6 @@ import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
  * between the frontend and the electron backend.
  */
 
-import axios from 'axios';
 import { ipcMain } from 'electron';
 import {
     classifyStalkerAuthFailureBody,
@@ -28,6 +27,7 @@ import {
     requestWithValidatedRedirects,
     ValidatedAxiosRequestConfig,
 } from '../util/validated-axios';
+import { loadAxios } from '../util/lazy-axios';
 import {
     HostConnectivityGuardError,
     HostRequestToken,
@@ -271,7 +271,7 @@ ipcMain.handle(
             }
 
             // Format error response
-            if (axios.isAxiosError(error) && error.response) {
+            if (loadAxios().isAxiosError(error) && error.response) {
                 // A real HTTP response (5xx lands here via validateStatus).
                 // Same parseable message shape as the 4xx branch: only the
                 // message crosses ipcRenderer.invoke, and the renderer's
@@ -282,7 +282,7 @@ ipcMain.handle(
                 ) as Error & { status: number };
                 httpError.status = error.response.status;
                 throw httpError;
-            } else if (axios.isAxiosError(error)) {
+            } else if (loadAxios().isAxiosError(error)) {
                 // A real Error, not a plain object: Electron serializes
                 // handler rejections via toString(), so a plain object
                 // reaches the renderer as "[object Object]" and its

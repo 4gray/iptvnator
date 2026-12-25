@@ -38,6 +38,26 @@ export {
     sportsPinKey,
 };
 
+/** Names one channel of one playlist, as the owner of the player does. */
+export function sportsChannelKey(option: SportsGuideChannelOption): string {
+    return JSON.stringify([option.playlistId, option.itemId ?? '']);
+}
+
+/** The channel of a row on now that is playing in the window, if any. */
+export function sportsPlaying(
+    row: SportsMatchRow,
+    playing: string | null
+): SportsGuideChannelOption | undefined {
+    if (!playing || !row.playable) return undefined;
+    for (const show of row.focus.shows) {
+        const option = (show.options ?? []).find(
+            (item) => isExactOption(item) && sportsChannelKey(item) === playing
+        );
+        if (option) return option;
+    }
+    return undefined;
+}
+
 /** A section of the list: the viewer's own matches, then by the clock. */
 export type SportsSectionKind = 'mine' | SportsTiming;
 

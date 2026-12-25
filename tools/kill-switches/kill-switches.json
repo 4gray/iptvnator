@@ -2,6 +2,18 @@
     "$comment": "Every kill switch in production code, with the release it must be gone by. Rule: AGENTS.md, remove within two releases. `removeIn` is the first version that must not contain it; `null` marks a switch that stays on purpose (`reason` says why). Checked by tools/kill-switches/check-kill-switches.mjs.",
     "switches": [
         {
+            "name": "iptvnator.tv.disableDiagnosticsFormatterCache",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
+            "name": "iptvnator.tv.disableXtreamCatalogOrderCache",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
             "name": "iptvnator.tv.useSixtyTitlePages",
             "kind": "localStorage",
             "added": "0.26.0",
@@ -123,6 +135,42 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.sportsInstantReturn",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "IPTVNATOR_DISABLE_EXTERNAL_MPV_HWDEC",
             "kind": "env",
             "added": "0.27.0",
@@ -165,7 +213,79 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "iptvnator.tv.disableFavoritesProjection",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
             "name": "IPTVNATOR_DISABLE_EPG_FAST_IMPORT",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "xtream-open:cached-first",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.stalkerCatalogFastSync",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.xtreamRefreshInPlace",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.xtreamRefreshSkipUnchanged",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.xtreamParallelCatalogFetch",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.xtreamRefreshMerge",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.xtreamCatalogHead",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_DB_WORKER_PREWARM",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_LAZY_MAIN_MODULES",
             "kind": "env",
             "added": "0.27.0",
             "removeIn": "0.29.0"

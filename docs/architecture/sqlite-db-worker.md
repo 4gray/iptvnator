@@ -48,6 +48,7 @@ These files own worker lifecycle and IPC bridging:
 4. `apps/electron-backend/src/app/events/database/playlist.events.ts`
 5. `apps/electron-backend/src/app/events/database/xtream.events.ts`
 6. `apps/electron-backend/src/main.ts`
+7. `apps/electron-backend/src/app/startup/database-worker-prewarm.ts`
 
 ### Worker runtime
 
@@ -59,7 +60,9 @@ entire packaged worker from starting, even when no server is connected.
 standalone import with SQLite available only under `app.asar.unpacked`.
 
 `DB_GET_STANDALONE_SOURCES` reads the retained standalone database read-only
-for explicit server import. The worker opens that separate file without
+for explicit server import. Connectivity also passes `countOnly: true` to
+count playlist rows without loading documents or sending credentials to the
+renderer. The worker opens that separate file without
 changing/migrating it, maps historical column names through the shared playlist
 codec, and closes it after the read. The active server-profile connection is
 unaffected. Source projection writes/deletes use the existing worker playlist
@@ -114,8 +117,10 @@ Worker operations use the shared table contract in
    `apps/electron-backend/src/app/events/database/`.
 3. `ipcMain.handle(...)` builds a payload and delegates to
    `DatabaseWorkerClient`.
-4. `DatabaseWorkerClient` lazily starts one long-lived `worker_threads` worker
-   and correlates requests with a generated `requestId`.
+4. `DatabaseWorkerClient` owns one long-lived `worker_threads` worker and
+   correlates requests with a generated `requestId`. The worker is started
+   ahead of the first request (see [Startup prewarm](#startup-prewarm)); a
+   request that finds none starts one.
 5. The protocol reaches the worker dispatcher, which obtains the worker
    connection and delegates SQL work to an operation module using the shared
    schema.
@@ -134,6 +139,31 @@ Worker operations use the shared table contract in
 2. A renderer supplies an `operationId` for tracked long-running work. Progress
    events and cooperative cancellation use that stable identity across the
    renderer, preload, main process, and worker.
+
+### Startup prewarm
+
+`bootstrapDeferredEvents()` ends with `prewarmDatabaseWorker()`
+(`app/startup/database-worker-prewarm.ts`), which calls
+`DatabaseWorkerClient.prewarm()` on the writable worker. The thread then
+starts and evaluates its bundle while the renderer loads, instead of inside
+the renderer's first read. Rules that keep this a pure timing change:
+
+- The worker opens SQLite on its first request only
+  (`getWorkerDatabase()`), and every request still waits for the main-process
+  schema in `handleWorkerRequest()`. A prewarmed worker therefore holds no
+  file handle while `initDatabase()` or a startup recovery runs.
+- A worker takes the parental lock state of the moment it is created, so the
+  call stays after `bootstrapParentalLockEvents()`, which sets the state a
+  renderer that has not announced itself must get.
+- `prewarm()` never throws and reports nothing: a start that fails is
+  attempted again by the first request, which carries the error as before.
+- Only the writable worker is prewarmed. The EPG search and "now playing"
+  workers need the open database's file path and still start with their first
+  request.
+
+`IPTVNATOR_DISABLE_DB_WORKER_PREWARM=1` starts the worker with the first
+request again (kill switch, remove in 0.29). Numbers:
+[startup work before the first card](performance-journeys.md#startup-work-before-the-first-card).
 
 ### Why one long-lived writer
 
@@ -300,6 +330,8 @@ Initial M3U import profiling requires exact operation-specific phase pairs:
 - `DB_GET_APP_PLAYLIST`: `sqlite.read`, then `deserialize.playlist`. The first
   covers the awaited single-row SQLite select; the second covers
   `parseAppPlaylist`, including JSON parsing and persisted-field hydration.
+  The two-part read (below) reports the same pair: its select also cuts the
+  channels out of the document, and its `parseAppPlaylist` sees the rest.
 
 Missing, partial, reordered, or cross-operation phase sequences fail closed.
 Markers carry item counts only and do not scan or copy the payload to compute
@@ -325,7 +357,8 @@ operations:
 - `DB_SEARCH_CONTENT`: `sqlite.search.query`, then `normalize.search-rank`
 - `DB_DELETE_XTREAM_CONTENT`:
   `sqlite.xtream-delete.collect-user-data`, then
-  `sqlite.xtream-delete.write-transactions`
+  `sqlite.xtream-delete.write-transactions` (with `retainRows` the pair is
+  still emitted, with zero items: the rows stay for the saves to merge into)
 - `DB_DELETE_PLAYLIST`: `sqlite.playlist-delete.collect-ids`, then
   `sqlite.playlist-delete.write-transactions`
 
@@ -711,11 +744,107 @@ boundary if a handler becomes heavy enough to block the main process.
 
 1. `DB_HAS_CONTENT`
 2. `DB_GET_CONTENT`
-3. `DB_SAVE_CONTENT`
-4. `DB_GET_CONTENT_BY_XTREAM_ID`
-5. `DB_SEARCH_CONTENT`
-6. `DB_GLOBAL_SEARCH`
-7. `DB_GET_GLOBAL_RECENTLY_ADDED`
+3. `DB_GET_CONTENT_HEAD`
+4. `DB_SAVE_CONTENT`
+5. `DB_GET_CONTENT_BY_XTREAM_ID`
+6. `DB_SEARCH_CONTENT`
+7. `DB_GLOBAL_SEARCH`
+8. `DB_GET_GLOBAL_RECENTLY_ADDED`
+
+`DB_GET_CONTENT` (`content-list.ts`) returns one source's saved rows of a
+content type: live in row order, movies and series newest first, equal
+`added` values newest row first. `content` has no source column, so the
+query names the join order itself: `FROM categories CROSS JOIN content`
+makes the source's categories the outer loop, and the read costs the rows it
+returns. Left to the planner, the join started from
+`idx_content_type_added (type)` and walked that type's rows of every source.
+A 60,000-movie source in a library of 900,000 rows took 878 ms on a 4-core
+Linux VM and takes 229 ms now (20,000 series: 233 ms and 72 ms; 20,000 live
+channels: 57 ms either way). `content-list.sqlite.spec.ts` holds the row
+order and the join order on real SQLite. Restart Electron with
+`IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ=1` for the type-first read;
+remove the switch after 0.28.
+
+`DB_GET_CONTENT` takes an optional `{ text: true }` from the renderer and
+then answers `{ rowsText, count }` (`XtreamContentTextRead`,
+`libs/shared/interfaces/src/lib/xtream-content-text-read.ts`): the same rows
+as one JSON array, built in the worker with `JSON.stringify`
+(`contentRowsAsText`), and how many there are. A list of row objects is
+copied row by row three times on its way to the page: by the structured
+clone from the worker to the main process, by the one from the main process
+to the window, and by the context bridge between the preload and the page.
+For 60,000 movies those copies took about 0.55 s of a 1.06 s read; the same
+rows as 22 MB of text cross in about 0.05 s and the page parses them in
+0.045 s.
+
+- Same bridge method, IPC channel and worker operation with one more
+  argument (`dbGetContent(id, type, { text: true })`), so traces, the preload
+  performance markers and the Xtream benchmark inventories keyed on those
+  names cover both forms, and the worker reports the same
+  `sqlite.content.read` phase with the same row count. The main process
+  forwards the flag only when it is exactly `true`.
+- Callers do not pass the argument themselves: `readXtreamContent` asks for
+  text when the bridge sets `xtreamContentTextReadEnabled`, parses it and
+  compares the row count with `count`. `DatabaseService.getXtreamContent`,
+  the only reader of the list in the app, goes through it and imports it on
+  demand (`xtream-content-read-join.ts`), so the helper loads with the first
+  list read and stays out of `launch/renderer.initialBytes`. A direct
+  `window.electron.dbGetContent(id, type)` still answers with the rows. The
+  bridge type (`XtreamContentRead`) keeps the two forms apart: a call
+  without the argument is typed as rows, a call with it as text or rows.
+- The helper keeps an answer that already is a list of rows, so a handler
+  that drops the third argument (some E2E wrap the handler that way) keeps
+  working. If the text does not parse, is not a list or has another row
+  count, the helper reads the rows as objects.
+- The rows hold numbers, strings and `null` only, so the parse gives the same
+  objects with the same keys in the same order;
+  `database-worker-content-text-read.spec.ts` holds that on real SQLite and
+  `xtream-list-text-read.e2e.ts` in the app.
+- A debug trace reports `rowsText` by its length only (`summarizeForTrace`).
+  The first rows of a list of objects are summarized field by field; the
+  head of the text would be cut at an arbitrary place.
+- The first page (`DB_GET_CONTENT_HEAD`), the write path
+  (`DB_SAVE_CONTENT`), the self-hosted server and the PWA are unchanged.
+
+`dbGetContent` called from the page to rows the page can use, both forms in
+alternating rounds of one build (cloud VM, median of ten rounds from two
+runs; the VM is four to five times slower than an Apple Silicon Mac; one
+source of a 900,000-row library):
+
+| List | Rows as objects | Rows as text | Text size |
+| --- | --- | --- | --- |
+| 60,000 movies | 1,060 ms | 598 ms | 22.6 MB |
+| 20,000 series | 300 ms | 186 ms | 7.3 MB |
+| 20,000 live channels | 274 ms | 150 ms | 5.8 MB |
+
+What is left for 60,000 movies is the read itself: about 0.46 s in the
+worker for the query and its row objects, 0.045 s to build the text, 0.05 s
+to hand it over and 0.045 s to parse it. Transport is no longer where the
+time goes; a further gain has to come from the query or from not reading
+the whole list at once.
+
+`IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ=1` at Electron launch makes the
+preload stop offering the text read (`xtreamContentTextReadEnabled` is
+`false`) and the rows cross as objects again. Temporary kill switch,
+registered in `tools/kill-switches/kill-switches.json`; remove it with the
+flag in 0.29.0.
+
+`DB_GET_CONTENT_HEAD` (`getContentHead` in `content-list.ts`) returns the
+first rows of a saved movie or series list, at most 200, in the order the
+catalog screen shows by default: `catalog_added`, or `added` in milliseconds
+for a row from before that column, newest first, then
+`coalesce(provider_order, id)`. It leaves out hidden and locked categories
+and turned-off content types, as the screen does, and answers with no rows
+for live channels and for a list whose import status is not `completed`.
+The Xtream store shows these rows while `DB_GET_CONTENT` reads the list
+([first page before the list](xtream-portal-compatibility.md#store-composition-and-catalog-windowing)).
+The query is the list query with a limit: SQLite still sorts the source's
+rows of that type, but only the page is turned into objects and crosses the
+two process boundaries. For 60,000 movies in a library of 900,000 rows the
+list query limited to 60 rows took 31 ms where the whole list takes 310 ms
+in the worker and 138 ms per boundary (4-core Linux VM).
+`content-list-head.sqlite.spec.ts` compares the page with the first page the
+renderer's own sort gives for the same rows, on real SQLite.
 
 `DB_GLOBAL_SEARCH` returns a shared global-search result union rather than an
 Xtream-only row shape:
@@ -757,6 +886,18 @@ Xtream-only row shape:
    lazy loading without requiring a separate count query. Candidate selection
    uses a stable max-size pool for every page so score-based in-memory ranking
    cannot shift already-rendered items into later pages.
+   The Xtream pool is the 5,000 best matches by FTS rank, ordered by `rank`
+   alone (`content-search-order.ts`). FTS5 serves that order itself, so the
+   worker joins and filters only the rows the pool needs; with a second order
+   term SQLite joined and sorted every match. A three-letter fragment that
+   matches 88,000 of 900,000 titles took 324 ms through `globalSearch` on a
+   4-core Linux VM and takes 167 ms now, and a search with fewer matches than
+   the pool returns the same rows as before. Above the pool size, rows that
+   tie on rank at the cut are no longer picked by title.
+   `content-search-order.sqlite.spec.ts` holds the query plan and the result
+   order on real SQLite. Restart Electron with
+   `IPTVNATOR_DISABLE_FTS_RANKED_SEARCH_POOL=1` for the previous order;
+   remove the switch after 0.28.
 5. Candidate rows are ranked in the worker after the coarse SQL prefilter.
    Exact and prefix matches sort ahead of word-prefix and substring matches;
    short first tokens such as `tv` stay anchored to the start of the title, so
@@ -821,6 +962,15 @@ contain full parsed M3U channel lists. Full playlist reads must continue using
 `DB_GET_APP_PLAYLIST` for one playlist or `DB_GET_APP_PLAYLISTS` for legacy
 full-data workflows.
 
+`DB_GET_APP_PLAYLIST` takes an optional `{ split: true }` from the renderer
+and then answers `{ playlist, document }`: the playlist without its channels
+and the stored document as text, which the page parses itself. An object of
+100,000 channels is copied three times on its way to the page and a string
+is not, so this is how the window reads an M3U playlist; contract, fallbacks
+and numbers are in the
+[M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron).
+The main process forwards the flag only when it is exactly `true`.
+
 `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS` is a dashboard-oriented M3U fast path.
 It resolves a playlist's favorite IDs to matching channel payloads inside the
 DB worker and returns only the matched channels plus favorite order metadata.
@@ -861,6 +1011,14 @@ SQLite record and generate substantial WAL.
 
 1. `DB_DELETE_XTREAM_CONTENT`
 2. `DB_RESTORE_XTREAM_USER_DATA`
+
+`DB_DELETE_XTREAM_CONTENT` takes an optional fifth argument `retainRows`.
+With it the worker invalidates the listed types and returns the same user
+state, but keeps the rows and arms a merge for each type; the next
+`DB_SAVE_CATEGORIES` and `DB_SAVE_CONTENT` of that type then write only what
+differs from the saved rows. The calls, their order and their phases are the
+same as for a replacement. See
+[Xtream compatibility](./xtream-portal-compatibility.md#runtime-selection-and-ownership).
 
 ### Favorites
 
@@ -985,7 +1143,10 @@ Applied now in both the shared connection path and worker-owned connections:
    switch after 0.27.
 
 The XMLTV writer uses an 8 MiB SQLite page cache and disables memory mapping
-on its own connection. Other connections keep their independent read budgets.
+on its own connection. During publication of at least 100,000 staged programmes
+in the dedicated guide, the default writer budget rises to 32 MiB. Commit
+and rollback both restore 8 MiB. Temporary tables keep their separate 2 MiB
+budget. Other connections keep their independent read budgets.
 `IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
 
 For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
@@ -1133,6 +1294,21 @@ renderer can actually paint the loading state instead of freezing.
 3. `apps/electron-backend/src/app/workers/playlist-refresh.worker.ts` →
    `dist/apps/electron-backend/workers/playlist-refresh.worker.js`
 
+It also writes `workers/sports-team-dictionary.js`, the Sports team
+dictionary (`sports/team-dictionary.data.ts`, 3.7 MB of source). An esbuild
+plugin (`build-worker.sports-dictionary.js`) keeps that module out of the
+worker bundles and points its `require` at the sibling file, which
+`sports/match.ts` loads on the first sports guide request. Inside
+`database.worker.js` (6.5 MB with it, 0.5 MB without) every start of the
+writable worker and of the two EPG read workers read it and kept it in
+memory: the main process held 24 MB more on a small profile and 41 MB more
+on the large-library profile (Linux, resident set seven seconds after
+launch). It changes no launch time once the worker is prewarmed.
+`extraResources` packages the whole `workers` directory, so the file ships
+next to the worker without a packaging rule, and
+`sports-team-dictionary-bundle.spec.ts` builds the worker with the same
+plugin and starts it without the file.
+
 The worker build also aliases:
 
 1. `@iptvnator/shared/database/schema`
@@ -1163,6 +1339,7 @@ The verifier's `workerFiles` list currently checks:
 
 1. `epg-parser.worker.js`
 2. `database.worker.js`
+3. `sports-team-dictionary.js`, which the database worker requires at run time
 
 The playlist refresh bundle is produced by the worker build, but is not yet a
 third explicit `workerFiles` check. The verifier also checks:

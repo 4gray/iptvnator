@@ -20,6 +20,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     SportsGuideService,
+    SportsVisitMemory,
     sportsDayWindow,
     type SportsGuideResult,
 } from '@iptvnator/services';
@@ -27,6 +28,7 @@ import {
     epgOffsetMs,
     playlistDisplayLabel,
     type SportsGuideResponse,
+    type SportsViewFilters,
     type SportsSelection,
 } from '@iptvnator/shared/interfaces';
 import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
@@ -37,6 +39,10 @@ import {
     type SportsViewState,
     type SportsWatchRequest,
 } from '@iptvnator/ui/shared-portals';
+import {
+    MiniPlayerPreviewService,
+    previewChannelKey,
+} from '@iptvnator/ui/playback/mini-player-preview';
 
 const CLOCK_TICK_MS = 30_000;
 const MINUTE_MS = 60_000;
@@ -65,6 +71,8 @@ const SEARCH_DEBOUNCE_MS = 250;
             [nowMs]="nowMs()"
             [follows]="sports.follows()"
             [query]="query()"
+            [memory]="viewMemory"
+            [playing]="preview.playing()"
             (queryCleared)="clearQuery()"
             (filtersChanged)="setFilters($event)"
             (followsChanged)="sports.setFollows($event)"
@@ -72,7 +80,7 @@ const SEARCH_DEBOUNCE_MS = 250;
             (playlistChanged)="playlistId.set($event)"
             (selectionChanged)="selection.set($event)"
             (refresh)="reload(true)"
-            (watch)="watch($event)"
+            (watch)="toggle($event)"
             (programme)="showProgramme($event)"
             (settingsRequested)="openEpgSettings()"
         />
@@ -82,6 +90,7 @@ const SEARCH_DEBOUNCE_MS = 250;
 })
 export class SportsRouteComponent {
     protected readonly sports = inject(SportsGuideService);
+    protected readonly preview = inject(MiniPlayerPreviewService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
@@ -96,18 +105,24 @@ export class SportsRouteComponent {
         ),
         { initialValue: '' }
     );
-    readonly day = signal(0);
-    readonly playlistId = signal('');
-    readonly selection = signal<SportsSelection>('confirmed');
+    private readonly memory = inject(SportsVisitMemory);
+    /** The last visit of the same calendar day, if any. */
+    private readonly visit = this.memory.visitOn(new Date().toDateString());
+    protected readonly viewMemory = this.memory.view();
+    readonly day = signal(this.visit?.day ?? 0);
+    readonly playlistId = signal(this.visit?.playlistId ?? '');
+    readonly selection = signal<SportsSelection>(
+        this.visit?.selection ?? 'confirmed'
+    );
     readonly state = signal<SportsViewState>('loading');
     readonly guide = signal<SportsGuideResponse | null>(null);
     readonly refreshing = signal(false);
     /** Ticks so "on now" and Watch follow the clock without a rescan. */
     readonly nowMs = signal(Date.now());
-    private readonly viewFilters = signal({
+    private readonly viewFilters = signal<SportsViewFilters>({
         sport: '',
         league: '',
-        liveOnly: false,
+        air: '',
         mineOnly: false,
     });
     /** The search as the worker gets it: typing does not ask per key. */
@@ -122,14 +137,22 @@ export class SportsRouteComponent {
     /** A capped or worker-filtered day: filters keep going to the worker. */
     private readonly overCap = computed(() => !!this.guide()?.facets);
     /**
-     * "Live only" follows the clock: the worker's answer and its menu counts
-     * are asked again each minute, from the scan it still holds.
+     * Live and replay follow the clock, and so do their counts: a partial
+     * answer is asked again each minute, from the scan the worker still holds.
      */
-    private readonly liveMinute = computed(() =>
-        this.overCap() && this.viewFilters().liveOnly
-            ? Math.floor(this.nowMs() / MINUTE_MS)
-            : 0
-    );
+    private readonly liveMinute = computed(() => {
+        const minute = Math.floor(this.nowMs() / MINUTE_MS);
+        const capped = this.overCap();
+        // Counts minutes that pass on a partial answer only, so that
+        // getting such an answer, or leaving it, asks nothing by itself.
+        if (capped && this.cappedMinute && minute !== this.cappedMinute) {
+            this.cappedTicks += 1;
+        }
+        this.cappedMinute = capped ? minute : 0;
+        return this.cappedTicks;
+    });
+    private cappedMinute = 0;
+    private cappedTicks = 0;
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
@@ -206,6 +229,13 @@ export class SportsRouteComponent {
             this.forced();
             untracked(() => void this.run(query, this.takeRefresh()));
         });
+        effect(() =>
+            this.memory.saveVisit(this.today(), {
+                day: this.day(),
+                playlistId: this.playlistId(),
+                selection: this.selection(),
+            })
+        );
     }
 
     /**
@@ -216,13 +246,13 @@ export class SportsRouteComponent {
     private readonly workerFilters = computed(
         () => {
             if (!this.overCap()) return {};
-            const { sport, league, liveOnly, mineOnly } = this.viewFilters();
+            const { sport, league, air, mineOnly } = this.viewFilters();
             const query = this.workerQuery();
             return {
                 ...(sport ? { sport } : {}),
                 ...(league ? { league } : {}),
                 ...(query ? { query } : {}),
-                ...(liveOnly ? { liveOnly: true } : {}),
+                ...(air ? { air } : {}),
                 ...(mineOnly
                     ? { mineOnly: true, follows: this.sports.follows() }
                     : {}),
@@ -231,12 +261,7 @@ export class SportsRouteComponent {
         { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
     );
 
-    setFilters(filters: {
-        sport: string;
-        league: string;
-        liveOnly: boolean;
-        mineOnly: boolean;
-    }): void {
+    setFilters(filters: SportsViewFilters): void {
         this.viewFilters.set(filters);
     }
 
@@ -245,7 +270,18 @@ export class SportsRouteComponent {
         this.forced.update((count) => count + 1);
     }
 
-    watch({ option, title }: SportsWatchRequest): void {
+    /** Play on a channel, or on the one already playing to stop it. */
+    toggle(request: SportsWatchRequest): void {
+        if (previewChannelKey(request.option) === this.preview.playing())
+            this.preview.stop();
+        else void this.watch(request);
+    }
+
+    /**
+     * Tries the channel out in the mini player's window, so the list stays
+     * for the next one; where the window cannot play it, opens its page.
+     */
+    async watch({ option, title }: SportsWatchRequest): Promise<void> {
         const type = this.guide()?.playlists.find(
             (list) => list.id === option.playlistId
         )?.type;
@@ -263,8 +299,22 @@ export class SportsRouteComponent {
                         option.itemId ?? ''
                     )
                   : null;
-        if (target)
-            void this.router.navigate(target.link, { state: target.state });
+        if (!target) return;
+        const url = this.router.createUrlTree(target.link);
+        const shown = await this.preview.open(
+            {
+                playlistId: option.playlistId,
+                itemId: option.itemId ?? '',
+                name: option.name || title,
+            },
+            {
+                url: this.router.serializeUrl(url),
+                state: target.state,
+                resume: false,
+            }
+        );
+        if (!shown)
+            await this.router.navigate(target.link, { state: target.state });
     }
 
     /**
@@ -286,7 +336,9 @@ export class SportsRouteComponent {
                 primaryAction: option ? 'live' : null,
             })
             .subscribe((action) => {
-                if (action === 'live' && option) this.watch({ option, title });
+                if (action !== 'live' || !option) return;
+                if (previewChannelKey(option) !== this.preview.playing())
+                    void this.watch({ option, title });
             });
     }
 
@@ -317,10 +369,20 @@ export class SportsRouteComponent {
         refresh: boolean
     ): Promise<void> {
         const request = ++this.request;
+        const key = JSON.stringify(query);
+        const filtered = Object.keys(this.workerFilters()).length > 0;
+        // What the last visit showed for the same question stays on screen
+        // while the worker is asked again.
+        const known = refresh ? null : this.memory.recall(key);
         // An answer the worker still has cached comes back at once: only a
         // reload that takes longer swaps the screen for placeholders.
         clearTimeout(this.busyTimer);
-        if (this.guide())
+        if (known) {
+            this.guide.set(known);
+            this.state.set('ready');
+            // The question before this one may have left placeholders.
+            this.refreshing.set(false);
+        } else if (this.guide())
             this.busyTimer = setTimeout(
                 () => this.refreshing.set(true),
                 BUSY_DELAY_MS
@@ -330,6 +392,8 @@ export class SportsRouteComponent {
         if (request !== this.request) return;
         clearTimeout(this.busyTimer);
         this.refreshing.set(false);
+        if (result.status === 'ok')
+            this.memory.remember(key, result.guide, filtered);
         this.apply(result);
     }
 

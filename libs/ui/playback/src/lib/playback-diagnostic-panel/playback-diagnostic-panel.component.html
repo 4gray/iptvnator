@@ -13,22 +13,28 @@
                 <h2>{{ getDiagnosticTitleKey(issue) | translate }}</h2>
             </header>
         } @else {
-            <div class="web-player-diagnostic__badge">
+            <h2 class="web-player-diagnostic__headline">
                 <mat-icon aria-hidden="true">warning</mat-icon>
                 <span>{{ getDiagnosticTitleKey(issue) | translate }}</span>
-            </div>
-
-            <h2 class="web-player-diagnostic__headline">
-                {{ diagnosticHeadlineKey() | translate }}
             </h2>
 
             <div class="web-player-diagnostic__description">
                 {{ getDiagnosticDescriptionKey(issue) | translate }}
             </div>
 
-            @if (getDiagnosticMeta(issue); as meta) {
-                <div class="web-player-diagnostic__meta">
-                    {{ meta }}
+            @let facts = getDiagnosticFacts(issue);
+            @if (facts.length > 0) {
+                <div class="web-player-diagnostic__facts">
+                    @for (fact of facts; track fact.labelKey ?? fact.value) {
+                        <span class="web-player-diagnostic__fact">
+                            @if (fact.labelKey) {
+                                <span>{{ fact.labelKey | translate }}:</span>
+                            }
+                            <span class="web-player-diagnostic__meta">{{
+                                fact.value
+                            }}</span>
+                        </span>
+                    }
                 </div>
             }
 
@@ -123,6 +129,7 @@
                         ) {
                             <app-vod-source-row
                                 [source]="source"
+                                [showTitle]="true"
                                 [showPin]="false"
                                 (playRequested)="
                                     alternativeSourceRequested.emit($event)
@@ -197,13 +204,17 @@
                                               )
                                 }}
                             </span>
-                            <span class="web-player-diagnostic__player-hint">
-                                {{
-                                    getRecommendationReasonKey(
-                                        recommendation.reason
-                                    ) | translate
-                                }}
-                            </span>
+                            @if (recommendation.action !== 'retry') {
+                                <span
+                                    class="web-player-diagnostic__player-hint"
+                                >
+                                    {{
+                                        getRecommendationReasonKey(
+                                            recommendation.reason
+                                        ) | translate
+                                    }}
+                                </span>
+                            }
                             @if (
                                 getExternalStatusKey(recommendation);
                                 as statusKey
@@ -230,6 +241,26 @@
                         </span>
                     </button>
                 }
+            }
+            @if (showFallbackRetry()) {
+                <button
+                    type="button"
+                    class="web-player-diagnostic__player-card"
+                    [class.web-player-diagnostic__player-card--primary]="
+                        !hasPrimaryRecommendation()
+                    "
+                    [class.web-player-diagnostic__player-card--disabled]="
+                        pending()
+                    "
+                    [disabled]="pending()"
+                    data-test-id="playback-retry"
+                    (click)="retryRequested.emit()"
+                >
+                    <mat-icon aria-hidden="true">refresh</mat-icon>
+                    <span class="web-player-diagnostic__player-label">
+                        {{ 'PLAYBACK_DIAGNOSTICS.ACTION_RETRY' | translate }}
+                    </span>
+                </button>
             }
         </div>
 

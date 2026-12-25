@@ -1082,6 +1082,27 @@ test('dedicated packaged x64 smoke cannot silently skip', () => {
     assert.doesNotMatch(hardwareDiagnostic, /LIBGL_ALWAYS_SOFTWARE/);
 });
 
+test('macOS builds play a clip with the packaged native-view runtime', () => {
+    const smoke = workflowStep('Run packaged macOS native-view smoke');
+    assert.match(smoke, /if: matrix\.os == 'macos'\n/);
+    assert.match(
+        smoke,
+        /executables\/\$\{\{ matrix\.arch == 'x64' && 'mac' \|\| 'mac-arm64' \}\}\/IPTVnator\.app/
+    );
+    assert.match(
+        smoke,
+        /IPTVNATOR_E2E_PACKAGED_EXECUTABLE="\$\{APP_BUNDLE\}\/Contents\/MacOS\/IPTVnator"/
+    );
+    // Only PR packages are unsigned: never replace a release signature.
+    assert.match(
+        smoke,
+        /if \[ "\$\{GITHUB_EVENT_NAME\}" = pull_request \]; then\n\s+codesign --force --deep --sign - /
+    );
+    assert.match(smoke, /electron-backend-e2e:packaged-native-view-smoke/);
+    // A package whose native view cannot play must not become a nightly.
+    assert.doesNotMatch(smoke, /continue-on-error/);
+});
+
 test('draft release consumes split Linux artifacts and source compliance', () => {
     for (const artifactName of [
         'linux-system-artifacts',

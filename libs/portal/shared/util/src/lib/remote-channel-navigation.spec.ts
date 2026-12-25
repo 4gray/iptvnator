@@ -12,18 +12,18 @@ function fakeBridge() {
         ((data: { direction: RemoteChannelDirection }) => void) | undefined;
     let commandListener:
         ((command: ElectronBridgeRemoteControlCommand) => void) | undefined;
-    const offChannel = jest.fn();
-    const offCommand = jest.fn();
+    const offChannel = vi.fn();
+    const offCommand = vi.fn();
     const bridge = {
-        onChannelChange: jest.fn((listener) => {
+        onChannelChange: vi.fn((listener) => {
             channelListener = listener;
             return offChannel;
         }),
-        onRemoteControlCommand: jest.fn((listener) => {
+        onRemoteControlCommand: vi.fn((listener) => {
             commandListener = listener;
             return offCommand;
         }),
-        updateRemoteControlStatus: jest.fn(),
+        updateRemoteControlStatus: vi.fn(),
     } satisfies RemoteControlBridge;
     return {
         bridge,
@@ -39,8 +39,8 @@ function fakeBridge() {
 describe('connectRemoteControl', () => {
     it('forwards channel changes and commands to the live surface', () => {
         const remote = fakeBridge();
-        const channelChange = jest.fn();
-        const command = jest.fn();
+        const channelChange = vi.fn();
+        const command = vi.fn();
 
         connectRemoteControl(remote.bridge, { channelChange, command });
         remote.channel('down');
@@ -57,8 +57,8 @@ describe('connectRemoteControl', () => {
         const remote = fakeBridge();
 
         connectRemoteControl(remote.bridge, {
-            channelChange: jest.fn(),
-            command: jest.fn(),
+            channelChange: vi.fn(),
+            command: vi.fn(),
         })();
 
         expect(remote.offChannel).toHaveBeenCalledTimes(1);
@@ -75,8 +75,8 @@ describe('connectRemoteControl', () => {
 
         expect(() =>
             connectRemoteControl(bridge, {
-                channelChange: jest.fn(),
-                command: jest.fn(),
+                channelChange: vi.fn(),
+                command: vi.fn(),
             })()
         ).not.toThrow();
     });
@@ -84,8 +84,8 @@ describe('connectRemoteControl', () => {
     it('connects nothing without a bridge', () => {
         expect(() =>
             connectRemoteControl(undefined, {
-                channelChange: jest.fn(),
-                command: jest.fn(),
+                channelChange: vi.fn(),
+                command: vi.fn(),
             })()
         ).not.toThrow();
     });

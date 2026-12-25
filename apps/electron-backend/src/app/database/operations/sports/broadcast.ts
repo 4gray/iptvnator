@@ -10,6 +10,7 @@ import { findLast, groupBy } from './compat';
 // Classify scheduled showings after matching. These signals must not change
 // event identity, group membership, schedule comparison or saved reviews.
 import { detect, liveHint, resolveUnknownSports } from './match';
+import { startWindowSql, startWindowValues } from './start-window';
 import { gridRelation, hasDifferentGrid } from './measure';
 import { refineGroup } from './patterns';
 
@@ -115,9 +116,6 @@ function sameListing(a, b) {
 // Sports and match channels provide schedule context. Also look for explicit
 // live titles elsewhere, e.g. a one-off match on a general-interest channel.
 // Keep all these starts out of the selected window's counts and grid index.
-/** String prefilter slack; the exact window is checked per row. */
-const SLACK_MS = 48 * 3600000;
-
 interface ContextState {
     channels: Map<number, SportsGuideChannel>;
     refs: Set<number>;
@@ -249,7 +247,7 @@ export function contextRows(
         FROM epg_channel_sources c JOIN epg_programs p
           ON p.channel_id=c.channel_id AND p.source_url=c.source_url
         WHERE (c.rowid IN (SELECT value FROM json_each(?)) OR sports_live_title(p.title))
-        AND p.start>=? AND p.start<?`);
+        AND ${startWindowSql('p.start')}`);
     const state: ContextState = {
         channels,
         refs,
@@ -269,8 +267,7 @@ export function contextRows(
     for (const [begin, end, refsToRead] of windows) {
         for (const r of lookup.iterate(
             JSON.stringify([...refsToRead]),
-            new Date(begin - SLACK_MS).toISOString(),
-            new Date(end + SLACK_MS).toISOString()
+            ...startWindowValues(begin, end)
         ) as Iterable<SportsProgrammeRow>) {
             const row = contextProgramme(state, r, begin, end);
             if (!row) continue;

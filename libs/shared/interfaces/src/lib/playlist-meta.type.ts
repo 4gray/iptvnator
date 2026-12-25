@@ -27,6 +27,7 @@ export type PlaylistMeta = Pick<
     | 'password'
     | 'macAddress'
     | 'hiddenGroupTitles'
+    | 'channelVisibility'
     | 'hiddenStalkerCategories'
     | 'portalUrl'
     | 'recentlyViewed'

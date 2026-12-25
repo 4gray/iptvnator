@@ -1,340 +1,66 @@
 @use '../../../../../styles/app-controls' as controls;
-@use '../../../../../styles/breakpoints' as bp;
+
 :host {
     display: block;
     color: var(--app-body-color, var(--mat-sys-on-surface));
 }
 
-// ─── Hero header ────────────────────────────────────────────────────────────
-// The hero band runs edge to edge under the shell's header: it cancels the
-// body's 20px padding on three sides.
-.channel-dialog__hero {
-    margin: -20px -20px var(--app-space-5);
-    padding: var(--app-space-5) var(--app-space-5) 18px;
-    display: grid;
-    gap: 18px;
-    background:
-        var(--app-accent-gradient),
-        var(--app-widget-header-bg, var(--mat-sys-surface-container-high));
-    border-bottom: 1px solid
-        var(--app-widget-header-border, rgba(255, 255, 255, 0.05));
-}
-
-.channel-dialog__hero-copy {
-    display: grid;
-    gap: var(--app-space-2-5);
-}
-
-.channel-dialog__eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--app-space-2);
-    margin: 0;
-    color: var(--app-eyebrow-color, var(--mat-sys-on-surface-variant));
-    font-size: var(--app-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-.channel-dialog__eyebrow-mark {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--mat-sys-primary);
-    box-shadow: 0 0 0 4px
-        color-mix(in srgb, var(--mat-sys-primary) 14%, transparent);
-}
-
-.channel-dialog__logo {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    object-fit: contain;
-    background: var(--mat-sys-surface-container);
-    border: 1px solid var(--app-separator);
-    flex-shrink: 0;
-}
-
-// ─── Status pills ───────────────────────────────────────────────────────────
-.channel-dialog__status-cluster {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--app-space-1-5);
-    flex-shrink: 0;
-}
-
-.channel-dialog__status-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 26px;
-    padding: 0 var(--app-space-2-5);
-    border-radius: 999px;
-    border: 1px solid var(--app-separator);
-    background: var(--mat-sys-surface-container);
-    color: var(--app-body-color, var(--mat-sys-on-surface));
-    font-size: var(--app-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.channel-dialog__status-pill--active {
-    border-color: color-mix(in srgb, #34d399 30%, transparent);
-    background: color-mix(in srgb, #34d399 12%, transparent);
-    color: #2db36f;
-}
-
-.channel-dialog__status-pill--radio {
-    border-color: color-mix(in srgb, var(--mat-sys-tertiary) 30%, transparent);
-    background: color-mix(in srgb, var(--mat-sys-tertiary) 12%, transparent);
-    color: var(--mat-sys-tertiary);
-}
-
-.channel-dialog__status-pill--playback {
-    border-color: color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
-    background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
-    color: var(--mat-sys-primary);
-}
-
-// ─── Hero stat cards ────────────────────────────────────────────────────────
-.channel-dialog__hero-stats {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--app-space-2-5);
-}
-
-.channel-stat {
-    display: grid;
-    gap: var(--app-space-1);
-    padding: var(--app-space-3) 14px;
-    border-radius: 12px;
-    border: 1px solid var(--app-widget-border, transparent);
-    background: var(--app-widget-bg, var(--mat-sys-surface-container));
-    box-shadow: var(--app-widget-shadow, none);
-    outline: 1px solid rgba(255, 255, 255, 0.04);
-    outline-offset: -1px;
-}
-
-.channel-stat__icon {
-    width: 32px;
-    height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
-    color: var(--mat-sys-primary);
-
-    mat-icon {
-        font-size: 18px;
-        width: 18px;
-        height: 18px;
-    }
-}
-
-.channel-stat__label {
-    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
-    font-size: var(--app-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-.channel-stat__value {
-    font-size: var(--app-text-xl);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: var(--app-heading-color, var(--mat-sys-on-surface));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    &--mono {
-        font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
-        font-size: var(--app-text-lg);
-        // JetBrains Mono is bundled up to 500; the value's 600 would be faked.
-        font-weight: 500;
-    }
-
-    &--empty {
-        color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
-        font-style: italic;
-        font-weight: 500;
-        font-size: var(--app-text-md);
-    }
-}
-
-// ─── Content area ───────────────────────────────────────────────────────────
-.channel-dialog__content {
+// One list of what the playlist says about the channel. Rows that the
+// playlist leaves out are named once below the list.
+.channel-details {
     margin: 0;
 }
 
-.channel-dialog__grid {
+.channel-details__row {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-}
-
-// ─── URL block ──────────────────────────────────────────────────────────────
-.channel-dialog__url-block {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--app-space-2);
-    padding: var(--app-space-2-5) var(--app-space-2-5) var(--app-space-2-5) 14px;
-    border-radius: 10px;
-    border: 1px solid var(--app-separator);
-    background: var(--mat-sys-surface-container);
-
-    code {
-        flex: 1;
-        min-width: 0;
-        font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
-        font-size: var(--app-text-sm);
-        line-height: 1.5;
-        color: var(--app-body-color, var(--mat-sys-on-surface));
-        overflow-wrap: anywhere;
-        word-break: break-word;
-    }
-}
-
-.channel-dialog__copy-btn {
-    flex-shrink: 0;
-    @include controls.ghost-icon-button(32px, 18px);
-}
-
-// ─── Detail panels ──────────────────────────────────────────────────────────
-.channel-panel {
-    display: grid;
-    gap: 14px;
-    padding: var(--app-space-4);
-    border-radius: 16px;
-    border: 1px solid var(--app-widget-border, transparent);
-    background: var(--app-widget-bg, var(--mat-sys-surface-container-low));
-    box-shadow: var(--app-widget-shadow, none);
-    outline: 1px solid rgba(255, 255, 255, 0.04);
-    outline-offset: -1px;
-    align-content: start;
-}
-
-.channel-panel__header {
-    display: grid;
-    gap: var(--app-space-1);
-}
-
-.channel-panel__header h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--app-heading-color, var(--mat-sys-on-surface));
-}
-
-.channel-panel__eyebrow {
-    margin: 0;
-    color: var(--app-eyebrow-color, var(--mat-sys-on-surface-variant));
-    font-size: var(--app-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-// ─── Detail rows ────────────────────────────────────────────────────────────
-.channel-detail-list {
-    display: grid;
-    gap: 0;
-    margin: 0;
-}
-
-.channel-detail-row {
-    display: grid;
-    grid-template-columns: minmax(100px, 130px) minmax(0, 1fr);
+    grid-template-columns: minmax(96px, 132px) minmax(0, 1fr);
     gap: var(--app-space-3);
-    align-items: baseline;
+    align-items: start;
     padding: var(--app-space-2) 0;
     border-bottom: 1px solid var(--app-separator);
 }
 
-.channel-detail-row:last-child {
+.channel-details__row:last-child {
     border-bottom: 0;
-    padding-bottom: 0;
 }
 
-.channel-detail-row dt {
+.channel-details__row dt {
     margin: 0;
+    padding-top: 6px;
     color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
-    font-size: var(--app-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-
-.channel-detail-row dd {
-    margin: 0;
-    color: var(--app-body-color, var(--mat-sys-on-surface));
-    font-size: var(--app-text-md);
-    font-weight: 500;
-    word-break: break-word;
-    overflow-wrap: anywhere;
-}
-
-.channel-detail-row__value--mono {
-    font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
     font-size: var(--app-text-sm);
 }
 
-.channel-detail-row__value--empty {
-    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
-    font-style: italic;
-}
-
-// ─── Chip sections (sub-group headers) ──────────────────────────────────────
-.channel-chip-section {
-    display: grid;
-    gap: var(--app-space-2-5);
-    padding-top: var(--app-space-1);
-}
-
-.channel-chip-section__label {
+.channel-details__row dd {
     margin: 0;
-    color: var(--app-eyebrow-color, var(--mat-sys-on-surface-variant));
-    font-size: var(--app-text-xs);
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding-top: var(--app-space-1);
-    border-top: 1px solid var(--app-separator);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    min-height: 32px;
+    font-size: var(--app-text-md);
 }
 
-// ─── Footer actions ─────────────────────────────────────────────────────────
-
-// ─── Responsive breakpoints ─────────────────────────────────────────────────
-@include bp.width-below(compact) {
-    // Only the pills re-align: the hero is a grid whose column must keep
-    // stretching to the band, or its stats size to their content.
-    .channel-dialog__status-cluster {
-        justify-content: flex-start;
-    }
-
-    .channel-dialog__hero-stats,
-    .channel-dialog__grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .channel-detail-row {
-        grid-template-columns: 1fr;
-        gap: var(--app-space-1);
-    }
+.channel-details__value {
+    flex: 1;
+    min-width: 0;
+    padding-top: 5px;
+    overflow-wrap: anywhere;
+    user-select: text;
 }
 
-@include bp.width-below(phone-sm) {
-    .channel-dialog__hero-stats {
-        grid-template-columns: 1fr;
-    }
+.channel-details__value--mono .channel-details__value {
+    font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}
 
-    .channel-dialog__grid {
-        grid-template-columns: 1fr;
-    }
+.channel-details__copy {
+    flex-shrink: 0;
+    @include controls.ghost-icon-button(32px, 18px);
+}
+
+.channel-details__missing {
+    margin: var(--app-space-3) 0 0;
+    color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+    font-size: var(--app-text-sm);
 }

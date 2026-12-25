@@ -415,6 +415,7 @@ export class EmbeddedMpvNativeService {
                 externalSubtitles: true,
                 subtitleDelay: true,
                 subtitleStyle: true,
+                subtitlePosition: true,
                 pictureAdjust: true,
             };
         }
@@ -431,6 +432,7 @@ export class EmbeddedMpvNativeService {
             externalSubtitles: typeof addon?.addSubtitle === 'function',
             subtitleDelay: typeof addon?.setSubtitleDelay === 'function',
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
+            subtitlePosition: typeof addon?.setSubtitleStyle === 'function',
             pictureAdjust: typeof addon?.setPictureAdjustments === 'function',
         };
     }

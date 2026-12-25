@@ -47,7 +47,9 @@ export function forgetSavedBrowserSourceConnection(): void {
     localStorage.setItem(DISABLED_KEY, '1');
 }
 
-function removeBrowserSourceToken(connection: SourceServerConnection): void {
+export function removeBrowserSourceToken(
+    connection: SourceServerConnection
+): void {
     const pairedKey = pairedBrowserTokenKey(connection);
     if (pairedKey) localStorage.removeItem(pairedKey);
     try {

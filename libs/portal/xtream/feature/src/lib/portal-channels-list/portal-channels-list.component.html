@@ -50,7 +50,9 @@
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
                 [showProgramInfoButton]="true"
-                [showDetailsContextMenu]="supportsEpgMapping"
+                [showDetailsContextMenu]="
+                    supportsEpgMapping || getContentTypeForItem(item) === 'live'
+                "
                 [showContextMenuButton]="
                     showFavoriteFolderMenu() &&
                     getContentTypeForItem(item) === 'live'
@@ -67,8 +69,14 @@
 
         <app-channel-context-menu
             [showMapEpg]="supportsEpgMapping"
+            [showDetails]="contextMenuIsLive()"
+            [showCopyStreamUrl]="contextMenuIsLive()"
             [favoriteFolderAction]="favoriteFolderMenuAction()"
+            [showHide]="canHideChannel()"
             (mapEpg)="openEpgMapping()"
+            (details)="openChannelDetails()"
+            (copyStreamUrl)="copyStreamUrl()"
+            (hide)="hideChannel()"
             (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
         />
     } @else if (searchTermInput() && searchClearable()) {

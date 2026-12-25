@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
     createPortalDebugErrorEvent,
     createPortalDebugRequestContext,
@@ -14,17 +15,17 @@ describe('portal debug logger', () => {
 
     beforeEach(() => {
         globalWithNgDevMode.ngDevMode = true;
-        jest.spyOn(console, 'groupCollapsed').mockImplementation(
+        vi.spyOn(console, 'groupCollapsed').mockImplementation(
             () => undefined
         );
-        jest.spyOn(console, 'groupEnd').mockImplementation(() => undefined);
-        jest.spyOn(console, 'log').mockImplementation(() => undefined);
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'groupEnd').mockImplementation(() => undefined);
+        vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
         globalWithNgDevMode.ngDevMode = originalNgDevMode;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('does not log when production is enabled', () => {
@@ -47,7 +48,7 @@ describe('portal debug logger', () => {
     });
 
     it('includes request id and duration in success events', () => {
-        const nowSpy = jest
+        const nowSpy = vi
             .spyOn(performance, 'now')
             .mockReturnValueOnce(10)
             .mockReturnValueOnce(18);
@@ -69,7 +70,7 @@ describe('portal debug logger', () => {
     });
 
     it('includes request id and duration in error events', () => {
-        const nowSpy = jest
+        const nowSpy = vi
             .spyOn(performance, 'now')
             .mockReturnValueOnce(100)
             .mockReturnValueOnce(112.5);
@@ -118,8 +119,8 @@ describe('portal debug logger', () => {
         );
 
         const output = JSON.stringify([
-            ...(console.log as jest.Mock).mock.calls,
-            ...(console.error as jest.Mock).mock.calls,
+            ...(console.log as Mock).mock.calls,
+            ...(console.error as Mock).mock.calls,
         ]);
         for (const secret of Object.values(secrets)) {
             expect(output).not.toContain(secret);

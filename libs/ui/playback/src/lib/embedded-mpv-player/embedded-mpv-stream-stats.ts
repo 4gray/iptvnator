@@ -33,6 +33,7 @@ export function toPlayerStreamStats(
         audioBitrateBps: finiteOrNull(stats?.audioBitrateBps),
         videoCodec: nonEmptyOrNull(stats?.videoCodec),
         audioCodec: nonEmptyOrNull(stats?.audioCodec),
+        hardwareDecoder: nonEmptyOrNull(stats?.hardwareDecoder),
         audioChannels: nonEmptyOrNull(stats?.audioChannels),
         audioSampleRateHz: finiteOrNull(stats?.audioSampleRateHz),
         container: nonEmptyOrNull(stats?.container),

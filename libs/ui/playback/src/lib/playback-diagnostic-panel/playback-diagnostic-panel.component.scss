@@ -47,45 +47,29 @@
     margin-block: auto;
 }
 
-.web-player-diagnostic__badge {
-    display: inline-flex;
-    max-width: 100%;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 11px;
-    border: 1px solid rgb(255 174 66 / 42%);
-    border-radius: 6px;
-    background: rgb(255 148 35 / 15%);
-    color: #ffb24c;
-    font-size: var(--app-text-xs);
-    font-weight: 700;
-    letter-spacing: 0;
-    line-height: 1.1;
-    text-transform: uppercase;
-}
-
-.web-player-diagnostic__badge mat-icon {
-    width: 16px;
-    height: 16px;
-    flex: 0 0 16px;
-    font-size: 16px;
-}
-
-.web-player-diagnostic__badge span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .web-player-diagnostic__headline {
+    display: grid;
     max-width: 660px;
-    margin: 20px 0 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    margin: 0;
     color: #fff;
     font-size: 1.65rem;
     font-weight: 700;
     letter-spacing: 0;
-    line-height: 1.05;
+    line-height: 1.15;
+    text-wrap: balance;
+}
+
+.web-player-diagnostic__headline mat-icon {
+    width: 1em;
+    /* As tall as one line of the title, so the glyph centres on the first
+     * line of a title that wraps. */
+    height: 1lh;
+    color: #ffb24c;
+    font-size: inherit;
+    line-height: inherit;
 }
 
 .web-player-diagnostic__description {
@@ -96,12 +80,26 @@
     line-height: 1.48;
 }
 
-.web-player-diagnostic__meta {
+.web-player-diagnostic__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1) var(--app-space-4);
     margin-top: 9px;
     color: rgb(255 255 255 / 48%);
-    font-family: var(--app-font-mono, monospace);
     font-size: var(--app-text-sm);
     line-height: 1.35;
+}
+
+.web-player-diagnostic__fact {
+    display: inline-flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: var(--app-space-1);
+}
+
+.web-player-diagnostic__meta {
+    color: rgb(255 255 255 / 73%);
+    font-family: var(--app-font-mono, monospace);
     overflow-wrap: anywhere;
 }
 
@@ -149,20 +147,15 @@
     --app-status-success: #4ade80;
     --app-status-warning: #fbbf24;
     --app-status-danger: #ff8d9b;
-    --playback-diagnostic-source-ok-foreground: var(--app-status-success);
-    --playback-diagnostic-source-ok-surface: #173928;
-    --playback-diagnostic-source-warn-foreground: var(--app-status-warning);
-    --playback-diagnostic-source-warn-surface: #422e1d;
-    --playback-diagnostic-source-bad-foreground: var(--app-status-danger);
-    --playback-diagnostic-source-bad-surface: #451f27;
     --app-on-surface: var(--playback-diagnostic-source-foreground);
-    --app-eyebrow-color: var(--playback-diagnostic-source-muted);
+    --app-heading-color: var(--playback-diagnostic-source-foreground);
+    --app-body-color: var(--playback-diagnostic-source-muted);
     --app-card-hover-bg: var(--playback-diagnostic-source-hover);
     --app-selection-color: var(--playback-diagnostic-source-accent);
-    --app-selection-surface: var(--playback-diagnostic-source-selected);
+    --app-selection-on-color: var(--playback-diagnostic-source-on-accent);
+    --app-list-selected-bg: var(--playback-diagnostic-source-selected);
     --app-widget-bg: var(--playback-diagnostic-source-surface);
     --app-widget-border: var(--playback-diagnostic-source-border);
-    --mat-sys-on-primary: var(--playback-diagnostic-source-on-accent);
     width: min(420px, 100%);
     min-width: 0;
     grid-column: 1 / -1;
@@ -174,17 +167,6 @@
     text-align: left;
     max-height: min(46cqb, 320px);
     overflow-y: auto;
-}
-
-/* VodSourceRow defines status variables on its own host. This more-specific,
- * panel-owned mapping keeps those tags on the same dark-overlay contract. */
-.web-player-diagnostic__alternatives app-vod-source-row {
-    --vod-source-ok-fg: var(--playback-diagnostic-source-ok-foreground);
-    --vod-source-ok-bg: var(--playback-diagnostic-source-ok-surface);
-    --vod-source-warn-fg: var(--playback-diagnostic-source-warn-foreground);
-    --vod-source-warn-bg: var(--playback-diagnostic-source-warn-surface);
-    --vod-source-bad-fg: var(--playback-diagnostic-source-bad-foreground);
-    --vod-source-bad-bg: var(--playback-diagnostic-source-bad-surface);
 }
 
 .web-player-diagnostic__alternatives--primary {
@@ -435,13 +417,7 @@
         margin-block: 0;
     }
 
-    .web-player-diagnostic__badge,
-    .web-player-diagnostic__badge span {
-        white-space: normal;
-    }
-
     .web-player-diagnostic__headline {
-        margin-top: 16px;
         font-size: 1.48rem;
     }
 
@@ -475,9 +451,7 @@
     }
 
     .web-player-diagnostic__headline {
-        margin-top: 14px;
         font-size: var(--app-text-2xl);
-        line-height: 1.08;
     }
 
     .web-player-diagnostic__description {
@@ -486,7 +460,7 @@
         line-height: 1.38;
     }
 
-    .web-player-diagnostic__meta {
+    .web-player-diagnostic__facts {
         margin-top: 6px;
     }
 
@@ -518,21 +492,8 @@
         width: 100%;
     }
 
-    .web-player-diagnostic__badge {
-        gap: 6px;
-        padding: 4px 8px;
-        font-size: var(--app-text-2xs);
-        white-space: normal;
-    }
-
-    .web-player-diagnostic__badge span {
-        white-space: nowrap;
-    }
-
     .web-player-diagnostic__headline {
-        margin-top: 14px;
         font-size: var(--app-text-2xl);
-        line-height: 1.08;
     }
 
     .web-player-diagnostic__description {
@@ -541,7 +502,7 @@
         line-height: 1.38;
     }
 
-    .web-player-diagnostic__meta {
+    .web-player-diagnostic__facts {
         margin-top: 8px;
         font-size: var(--app-text-xs);
     }
@@ -682,13 +643,17 @@
     text-wrap: wrap;
 }
 
-.web-player-diagnostic__android-action:not(.web-player-diagnostic__player-card--primary) {
+.web-player-diagnostic__android-action:not(
+    .web-player-diagnostic__player-card--primary
+) {
     border-color: var(--app-separator);
     background: transparent;
     color: var(--app-on-surface);
 }
 
-.web-player-diagnostic__android-action:not(.web-player-diagnostic__player-card--primary):hover {
+.web-player-diagnostic__android-action:not(
+        .web-player-diagnostic__player-card--primary
+    ):hover {
     background: var(--app-card-hover-bg);
 }
 
@@ -724,7 +689,10 @@
 }
 
 .web-player-diagnostic--android .web-player-diagnostic__utility-button mat-icon,
-.web-player-diagnostic--android .web-player-diagnostic__details summary mat-icon {
+.web-player-diagnostic--android
+    .web-player-diagnostic__details
+    summary
+    mat-icon {
     flex: 0 0 16px;
 }
 
@@ -732,7 +700,10 @@
     flex-basis: 100%;
 }
 
-.web-player-diagnostic--android .web-player-diagnostic__details[open] summary mat-icon {
+.web-player-diagnostic--android
+    .web-player-diagnostic__details[open]
+    summary
+    mat-icon {
     transform: rotate(180deg);
 }
 
@@ -748,9 +719,13 @@
     color: var(--app-eyebrow-color);
 }
 
-.web-player-diagnostic--android .web-player-diagnostic__player-card:focus-visible,
-.web-player-diagnostic--android .web-player-diagnostic__utility-button:focus-visible,
-.web-player-diagnostic--android .web-player-diagnostic__details summary:focus-visible {
+.web-player-diagnostic--android
+    .web-player-diagnostic__player-card:focus-visible,
+.web-player-diagnostic--android
+    .web-player-diagnostic__utility-button:focus-visible,
+.web-player-diagnostic--android
+    .web-player-diagnostic__details
+    summary:focus-visible {
     outline-color: var(--app-focus-ring);
 }
 

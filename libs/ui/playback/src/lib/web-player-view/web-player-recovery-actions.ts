@@ -1,8 +1,8 @@
 import { computed, linkedSignal, type Signal } from '@angular/core';
-import type {
+import {
     InlinePlaybackPlayer,
-    PlaybackDiagnostic,
-    PlaybackRecommendationTarget,
+    type PlaybackDiagnostic,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import type {
     ResolvedPortalPlayback,
@@ -86,6 +86,16 @@ export class WebPlayerRecoveryActions {
             switchPlayer();
     };
 
+    /** Continues this video in the HTML5 player; the saved player stays. */
+    readonly switchToHlsJs = (binding: PlaybackBinding): void => {
+        const { android, ownsBinding, recovery } = this.options;
+        if (android().suspended() || !ownsBinding(binding)) return;
+        if (!recovery().canSwitchToHlsJs()) return;
+        const switchPlayer = () => recovery().switchToHlsJs(binding);
+        if (!this.refreshWebLink(switchPlayer, InlinePlaybackPlayer.Html5))
+            switchPlayer();
+    };
+
     readonly returnToWeb = (): void => {
         if (!this.refreshWebLink()) this.options.android().returnToWeb();
     };
@@ -103,6 +113,17 @@ export class WebPlayerRecoveryActions {
         // Its wait notice is a fresh user action, not a duplicate old callback.
         if (binding) this.options.session.settle(binding);
         recovery.retryPlayback();
+    };
+
+    readonly startOver = (): void => {
+        if (this.options.android().suspended()) return;
+        this.options
+            .recovery()
+            .startOver(() =>
+                this.retryPlayback(
+                    this.options.session.activeBinding() ?? undefined
+                )
+            );
     };
 
     refreshWebLink(

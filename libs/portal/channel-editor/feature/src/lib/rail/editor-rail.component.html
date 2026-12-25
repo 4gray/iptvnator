@@ -1,0 +1,105 @@
+<app-category-rail-header
+    heading="WORKSPACE.CONTEXT.CATEGORIES"
+    [showSort]="false"
+    [(searchTerm)]="search"
+/>
+<div class="editor-rail__bulk">
+    <button
+        type="button"
+        mat-button
+        data-test-id="channel-editor-show-categories"
+        [disabled]="!canShowAll()"
+        (click)="setAllHidden(false)"
+    >
+        {{ 'CHANNEL_VISIBILITY.SHOW_ALL_CATEGORIES' | translate }}
+    </button>
+    <button
+        type="button"
+        mat-button
+        data-test-id="channel-editor-hide-categories"
+        [disabled]="!canHideAll()"
+        (click)="setAllHidden(true)"
+    >
+        {{ 'CHANNEL_VISIBILITY.HIDE_ALL_CATEGORIES' | translate }}
+    </button>
+</div>
+<cdk-virtual-scroll-viewport
+    class="editor-rail__list app-scrollbar"
+    role="list"
+    [itemSize]="36"
+>
+    <div
+        *cdkVirtualFor="let row of rows(); trackBy: trackRow"
+        class="editor-rail__row"
+        role="listitem"
+        data-test-id="channel-editor-category"
+        [class.editor-rail__row--hidden]="row.hidden"
+    >
+        <mat-checkbox
+            [checked]="!row.hidden"
+            [aria-label]="
+                row.category.name || ('CHANNELS.UNGROUPED' | translate)
+            "
+            (click)="toggle(row, $event)"
+        />
+        <button
+            type="button"
+            class="editor-rail__name"
+            [disabled]="row.hidden"
+            [attr.title]="row.category.name"
+            (click)="categoryOpened.emit(row.category.key)"
+        >
+            {{
+                row.category.name
+                    ? view.displayName(row.category.name)
+                    : ('CHANNELS.UNGROUPED' | translate)
+            }}
+        </button>
+        <span class="editor-rail__count">{{
+            view.isNarrowed() ? row.rows.length : row.visible
+        }}</span>
+    </div>
+</cdk-virtual-scroll-viewport>
+<div class="editor-rail__source">
+    <mat-slide-toggle
+        class="editor-rail__switch"
+        labelPosition="before"
+        hideIcon
+        data-test-id="channel-editor-hide-new-categories"
+        [checked]="store.hidesNewCategories()"
+        (change)="store.setHidesNewCategories($event.checked)"
+    >
+        {{ 'CHANNEL_VISIBILITY.HIDE_NEW_CATEGORIES' | translate }}
+    </mat-slide-toggle>
+    <h3 class="editor-rail__heading">
+        {{ 'CHANNEL_VISIBILITY.RULES' | translate }}
+    </h3>
+    @for (rule of store.rules(); track rule.id) {
+        <div class="editor-rail__rule" data-test-id="channel-editor-rule">
+            <button
+                type="button"
+                class="editor-rail__pattern"
+                [attr.title]="'CHANNEL_VISIBILITY.RULE_FIND' | translate"
+                (click)="view.search(rule.pattern)"
+            >
+                {{ rule.pattern }}
+            </button>
+            <button
+                type="button"
+                mat-icon-button
+                class="editor-rail__remove"
+                [attr.aria-label]="
+                    'CHANNEL_VISIBILITY.RULE_REMOVE'
+                        | translate: { pattern: rule.pattern }
+                "
+                (click)="store.removeRule(rule.id)"
+            >
+                <mat-icon>close</mat-icon>
+            </button>
+        </div>
+    } @empty {
+        <p class="editor-rail__hint">
+            {{ 'CHANNEL_VISIBILITY.RULES_HINT' | translate }}
+        </p>
+    }
+</div>

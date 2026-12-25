@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access/workspace-back';
 import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
     type DiscoverTitle,
@@ -26,9 +27,10 @@ describe('createDiscoverRouteState', () => {
         type: 'movie',
         year: '2001',
     });
-    const back = jest.fn();
+    const back = vi.fn();
     const pending: ((value: DiscoverTitle[] | null) => void)[] = [];
-    let discoverTitles: jest.Mock;
+    let discoverTitles: Mock;
+    const tmdbOn = signal(true);
 
     function create(catalogReady = signal(true)) {
         const state = TestBed.runInInjectionContext(() =>
@@ -51,8 +53,9 @@ describe('createDiscoverRouteState', () => {
     beforeEach(() => {
         queryParams.next({ type: 'movie', year: '2001' });
         back.mockReset();
+        tmdbOn.set(true);
         pending.length = 0;
-        discoverTitles = jest.fn(
+        discoverTitles = vi.fn(
             () =>
                 new Promise<DiscoverTitle[] | null>((resolve) =>
                     pending.push(resolve)
@@ -60,7 +63,7 @@ describe('createDiscoverRouteState', () => {
         );
         TestBed.configureTestingModule({
             providers: [
-                { provide: Router, useValue: { navigate: jest.fn() } },
+                { provide: Router, useValue: { navigate: vi.fn() } },
                 {
                     provide: ActivatedRoute,
                     useValue: {
@@ -74,13 +77,13 @@ describe('createDiscoverRouteState', () => {
                 { provide: WorkspaceBackNavigationService, useValue: { back } },
                 {
                     provide: TmdbEnrichmentService,
-                    useValue: { discoverTitles },
+                    useValue: { discoverTitles, isEnabled: () => tmdbOn() },
                 },
                 {
                     provide: CatalogTitleMatchService,
                     useValue: {
                         isAvailable: false,
-                        matchTitles: jest.fn(),
+                        matchTitles: vi.fn(),
                         visibleMatches: (matches: unknown[]) => matches,
                     },
                 },
@@ -102,6 +105,43 @@ describe('createDiscoverRouteState', () => {
 
         expect(state.isLoading()).toBe(false);
         expect(state.items().map((item) => item.title)).toEqual(['Heat']);
+    });
+
+    it('reports a failed request and loads again on retry', async () => {
+        const state = create();
+        pending[0](null);
+        await settle();
+
+        expect(state.loadFailed()).toBe(true);
+        expect(state.items()).toEqual([]);
+
+        state.retry();
+        expect(state.loadFailed()).toBe(false);
+        expect(state.isLoading()).toBe(true);
+        pending[1]([title(1, 'Heat')]);
+        await settle();
+
+        expect(state.loadFailed()).toBe(false);
+        expect(state.items().map((item) => item.title)).toEqual(['Heat']);
+    });
+
+    it('reports TMDB being off instead of a failure and loads once it is on', async () => {
+        tmdbOn.set(false);
+        const state = create();
+        pending[0](null);
+        await settle();
+
+        expect(state.tmdbEnabled()).toBe(false);
+        expect(state.loadFailed()).toBe(false);
+
+        tmdbOn.set(true);
+        TestBed.tick();
+        expect(discoverTitles).toHaveBeenCalledTimes(2);
+        pending[1]([title(2, 'Ronin')]);
+        await settle();
+
+        expect(state.tmdbEnabled()).toBe(true);
+        expect(state.items().map((item) => item.title)).toEqual(['Ronin']);
     });
 
     it('treats a failed request as an empty list', async () => {

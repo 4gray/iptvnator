@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { getElectronUserDataPath } from '@iptvnator/shared/database';
+import { getElectronUserDataPath } from '@iptvnator/shared/database/path-utils';
 import { selectLegacyProfile } from './legacy-profile';
 import { activateSourceServerProfile } from './source-server-config';
 

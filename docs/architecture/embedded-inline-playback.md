@@ -285,7 +285,7 @@ centered, so the leftover is always the stage's own black background — never
 a stray strip of app surface. This is the YouTube-style letterbox and is the
 default behavior for every inline engine.
 
-The title and the actions (sources, copy stream URL, close) are one
+The title and the actions (sources, start over, copy stream URL, close) are one
 `.player-shell__header` with two placements, chosen by `overlayChrome()`:
 
 - Web players with shared controls (HTML5, Video.js, ArtPlayer): the header
@@ -1059,6 +1059,25 @@ a notice aborted during that load never opens.
 `apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
 E-AC-3 and with Opus audio and checks that only the first raises the notice.
 
+## HEVC In HLS Segments
+
+VHS repackages MPEG-TS segments with mux.js, which knows only H.264 video. It
+drops an HEVC track without an error, so Video.js would play the sound under a
+black picture (#2601). hls.js and mpegts.js repackage HEVC, and VHS plays it
+from fMP4 segments, so only HLS with MPEG-TS segments in Video.js is affected.
+
+`watchVjsHevcSegments` reads the program map of the segments VHS downloads
+(`readMpegTsVideoCodec`, no extra request) and stops at the first one that
+names a video codec. For HEVC without H.264, `WebPlayerRecoveryActions.switchToHlsJs`
+continues the playback in the HTML5 player as a recovery switch does: the
+saved player stays, the switch ends with the playback session key, and a
+single-use link is renewed first. Video.js counts as attempted, so a later
+hls.js failure does not offer it back, and once HTML5 has been attempted there
+is no further automatic switch. On a machine without an HEVC decoder hls.js
+fails and the diagnostic panel replaces the black picture. Segments encrypted
+as a whole (AES-128) cannot be read this way and keep the old behavior.
+`apps/web-e2e/src/videojs-hevc-hls.e2e.ts` covers the switch.
+
 ## Recovery Recommendation Policy
 
 Recommendations change playback paths only when structured evidence supports
@@ -1109,6 +1128,34 @@ payload is non-transferable and suppresses both external targets; the policy
 does not infer transferability from a message or URL. Eligible Electron portal
 fallback requests keep using the original `ResolvedPortalPlayback`, so the
 existing host path can forward its required headers and playback metadata.
+
+## Cross-Origin Retry For Redirected Movies
+
+Some providers answer every request for a movie with a redirect to a different
+delivery host. A renderer loaded from `file://` sends each new byte range to
+the provider again, and Chromium does not join ranges from two origins in a
+media element without CORS: a seek, a resume or the next range ends in
+`MediaError` code 2, or code 4 before the first frame. With
+`crossorigin="anonymous"` Chromium stays on the first delivery host.
+
+`WebPlayerCrossOriginRetry` therefore restarts a failed movie or episode once
+with that attribute, in the same engine and from the failed position, before
+any diagnostic is shown. The first attempt never uses it, because a host
+without CORS headers would stop playing. The retry runs after engine sniffing
+and applies per playback session, stream URL and engine. It covers native
+containers only and skips live streams, DRM, single-use links, decode errors
+and HTTP errors. It needs the Electron request scope, which adds a missing CORS
+header to the selected URL and its redirects (see
+[Electron security](electron-security.md#playback-cors-compatibility)); the PWA
+keeps its previous behavior. A delivery host that sends no CORS header of its
+own can still fail on later ranges, and then the diagnostic appears.
+
+**Start over** in the player header restarts a movie or episode from zero, also
+from the error screen. Web engines are remounted with a zero resume point.
+Embedded MPV seeks while it plays or is paused and reloads the file from zero
+otherwise, because a failed session cannot seek. The first played position
+after a restart is sent as a `checkpoint`, so progress writers still waiting for
+the old resume point save it.
 
 ## Recovery Session Lifecycle And Privacy
 

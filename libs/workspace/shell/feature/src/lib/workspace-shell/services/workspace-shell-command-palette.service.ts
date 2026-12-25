@@ -147,6 +147,13 @@ export class WorkspaceShellCommandPaletteService {
                 query: initialQuery,
                 recentIds,
                 searchSettings: settings.search,
+                searchLabel: (commandId, query) =>
+                    ctx.translate(
+                        commandId === 'global-search'
+                            ? 'WORKSPACE.COMMAND_PALETTE.SEARCH_ALL_SOURCES'
+                            : 'WORKSPACE.COMMAND_PALETTE.SEARCH_THIS_SOURCE',
+                        { query }
+                    ),
             },
         });
         this.commandPaletteRef = dialogRef;

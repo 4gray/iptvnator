@@ -47,6 +47,7 @@ function supported(
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
         },
         ...overrides,
     };
@@ -252,6 +253,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
             qualityLevels: false,
             playbackSpeed: true,
             aspectRatio: true,
@@ -285,6 +287,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: false,
             subtitleDelay: false,
             subtitleStyle: false,
+            subtitlePosition: false,
             qualityLevels: false,
             playbackSpeed: false,
             aspectRatio: false,
@@ -451,11 +454,12 @@ describe('EmbeddedMpvControlsAdapter', () => {
                 id: 1,
                 label: 'English · Default',
                 selected: true,
+                title: 'English',
             },
             { id: 2, label: 'Audio 2', selected: false },
         ]);
         expect(adapter.state().subtitleTracks).toEqual([
-            { id: 3, label: 'de', selected: true },
+            { id: 3, label: 'de', selected: true, language: 'de' },
             { id: 4, label: 'Subtitle 2', selected: false },
         ]);
     });

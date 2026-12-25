@@ -7,8 +7,11 @@ import {
 } from './profile-pin-dialog.component';
 import { fail, ok } from '@iptvnator/workspace/runtime/data-access/testing';
 
-function setup(submit: ProfilePinDialogData['submit']) {
-    const close = jest.fn();
+function setup(
+    submit: ProfilePinDialogData['submit'],
+    tone?: ProfilePinDialogData['tone']
+) {
+    const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [TranslateModule.forRoot(), ProfilePinDialogComponent],
         providers: [
@@ -18,6 +21,7 @@ function setup(submit: ProfilePinDialogData['submit']) {
                     titleKey: 'T',
                     descriptionKey: 'D',
                     submitKey: 'S',
+                    tone,
                     submit,
                 } satisfies ProfilePinDialogData,
             },
@@ -49,10 +53,10 @@ function setup(submit: ProfilePinDialogData['submit']) {
 }
 
 describe('ProfilePinDialogComponent', () => {
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('closes with true once the server accepted the PIN', async () => {
-        const send = jest.fn(async () => ok(undefined));
+        const send = vi.fn(async () => ok(undefined));
         const { type, submit, close } = setup(send);
         await type('1234');
         await submit();
@@ -61,7 +65,7 @@ describe('ProfilePinDialogComponent', () => {
     });
 
     it('refuses a malformed PIN without asking the server', async () => {
-        const send = jest.fn();
+        const send = vi.fn();
         const { type, submit, error, close } = setup(send);
         await type('12');
         await submit();
@@ -82,7 +86,7 @@ describe('ProfilePinDialogComponent', () => {
     });
 
     it('locks the field and counts down from retryAfter, then frees it', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { type, submit, fixture, el } = setup(async () =>
             fail({ code: 'pin_locked', retryAfter: 3 })
         );
@@ -99,11 +103,11 @@ describe('ProfilePinDialogComponent', () => {
                 '[data-test-id="profile-pin-input"]'
             )!.disabled
         ).toBe(true);
-        jest.advanceTimersByTime(2000);
+        vi.advanceTimersByTime(2000);
         expect(fixture.componentInstance.message()?.params).toEqual({
             seconds: 1,
         });
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         fixture.detectChanges();
         expect(fixture.componentInstance.locked()).toBe(false);
         expect(fixture.componentInstance.message()).toBeNull();
@@ -111,20 +115,20 @@ describe('ProfilePinDialogComponent', () => {
     });
 
     it('counts from the clock when the timer runs late', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { type, submit, fixture } = setup(async () =>
             fail({ code: 'pin_locked', retryAfter: 30 })
         );
         await type('1234');
         await submit();
         // One throttled tick after 31 s: a tick counter would still show 29.
-        jest.setSystemTime(Date.now() + 31_000);
-        jest.advanceTimersByTime(1000);
+        vi.setSystemTime(Date.now() + 31_000);
+        vi.advanceTimersByTime(1000);
         expect(fixture.componentInstance.locked()).toBe(false);
     });
 
     it('shows the rate limit with its countdown', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const { type, submit, fixture } = setup(async () =>
             fail({ code: 'pin_rate_limited', retryAfter: 20 })
         );
@@ -138,7 +142,7 @@ describe('ProfilePinDialogComponent', () => {
 
     it('never puts the PIN in the page, the logs or an error', async () => {
         const spies = (['log', 'warn', 'error', 'info'] as const).map((name) =>
-            jest.spyOn(console, name).mockImplementation(() => undefined)
+            vi.spyOn(console, name).mockImplementation(() => undefined)
         );
         const { type, submit, el } = setup(async () =>
             fail({ code: 'wrong_pin' })
@@ -152,8 +156,33 @@ describe('ProfilePinDialogComponent', () => {
         });
     });
 
+    it('marks the field invalid and reads the message as its error', async () => {
+        const { type, submit, el } = setup(async () =>
+            fail({ code: 'wrong_pin' })
+        );
+        await type('1234');
+        await submit();
+        const input = el.querySelector('[data-test-id="profile-pin-input"]')!;
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            el.querySelector(`#${input.getAttribute('aria-describedby')}`)
+        ).toBe(el.querySelector('[data-test-id="profile-pin-error"]'));
+    });
+
+    it('draws the action as destructive only when asked to', () => {
+        const submitButton = (el: HTMLElement) =>
+            el.querySelector('[data-test-id="profile-pin-submit"]')!;
+        expect(submitButton(setup(vi.fn()).el).classList).not.toContain(
+            'app-destructive-button'
+        );
+        TestBed.resetTestingModule();
+        expect(
+            submitButton(setup(vi.fn(), 'destructive').el).classList
+        ).toContain('app-destructive-button');
+    });
+
     it('closes without a result on cancel', () => {
-        const { fixture, close } = setup(jest.fn());
+        const { fixture, close } = setup(vi.fn());
         fixture.componentInstance.cancel();
         expect(close).toHaveBeenCalledWith(undefined);
     });

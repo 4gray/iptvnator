@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
@@ -21,27 +22,25 @@ describe('TMDB key transfer dialog', () => {
     let fixture: ComponentFixture<SettingsTmdbTransferDialogComponent>;
     let dialog: SettingsTmdbTransferDialogComponent;
     let closeEvents: Subject<void>;
-    let close: jest.Mock;
-    let sendRequest: jest.Mock;
-    let currentConnection: jest.Mock;
+    let close: Mock;
+    let sendRequest: Mock<(request: SourceServerRequest) => Promise<unknown>>;
+    let currentConnection: Mock;
     let storage: {
-        readSavedTmdbKey: jest.Mock;
-        saveTransferredTmdbKey: jest.Mock;
+        readSavedTmdbKey: Mock;
+        saveTransferredTmdbKey: Mock;
     };
     let originalBridge: PropertyDescriptor | undefined;
 
     const actions = () =>
-        sendRequest.mock.calls.map(
-            ([arg]: [SourceServerRequest]) => arg.tmdbTransfer?.request
-        );
-    const poll = () => jest.advanceTimersByTimeAsync(1500);
+        sendRequest.mock.calls.map(([arg]) => arg.tmdbTransfer?.request);
+    const poll = () => vi.advanceTimersByTimeAsync(1500);
 
     beforeEach(async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         closeEvents = new Subject<void>();
-        close = jest.fn(() => closeEvents.next());
-        sendRequest = jest.fn();
-        currentConnection = jest.fn().mockReturnValue(connection);
+        close = vi.fn(() => closeEvents.next());
+        sendRequest = vi.fn();
+        currentConnection = vi.fn().mockReturnValue(connection);
         originalBridge = Object.getOwnPropertyDescriptor(window, 'electron');
         Object.defineProperty(window, 'electron', {
             configurable: true,
@@ -53,8 +52,8 @@ describe('TMDB key transfer dialog', () => {
         await prepareSourceConnection();
 
         storage = {
-            readSavedTmdbKey: jest.fn().mockResolvedValue(''),
-            saveTransferredTmdbKey: jest.fn().mockResolvedValue(true),
+            readSavedTmdbKey: vi.fn().mockResolvedValue(''),
+            saveTransferredTmdbKey: vi.fn().mockResolvedValue(true),
         };
         TestBed.configureTestingModule({
             imports: [
@@ -85,7 +84,7 @@ describe('TMDB key transfer dialog', () => {
             Object.defineProperty(window, 'electron', originalBridge);
         else Reflect.deleteProperty(window, 'electron');
         await prepareSourceConnection();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('waits for confirmation, then retries a failed local write without reclaiming the key', async () => {
@@ -147,7 +146,7 @@ describe('TMDB key transfer dialog', () => {
             .mockResolvedValue(ok({}));
         await dialog.start();
         closeEvents.next();
-        await jest.advanceTimersByTimeAsync(session.expiresInMs);
+        await vi.advanceTimersByTimeAsync(session.expiresInMs);
         expect(actions()).toEqual([
             { action: 'start', codeFormat: 'short' },
             { action: 'cancel', transferToken: receiverToken },
@@ -160,7 +159,7 @@ describe('TMDB key transfer dialog', () => {
             .mockResolvedValueOnce(ok({ ...session, expiresInMs: 1000 }))
             .mockResolvedValue(ok({}));
         await dialog.start();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await dialog.save();
         expect(dialog.stage()).toBe('closed');
         expect(dialog.error()).toBe('CLOSED');
@@ -339,7 +338,7 @@ describe('TMDB key transfer dialog', () => {
             )
             .mockResolvedValue(ok({}));
         const opening = dialog.start();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         await dialog.start();
         expect(sendRequest).toHaveBeenCalledTimes(1);
         reply(ok(session));

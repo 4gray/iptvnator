@@ -17,7 +17,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslateModule } from '@ngx-translate/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { getAndroidSettingsControls } from '@iptvnator/services';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
@@ -32,8 +33,13 @@ import {
 } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { SettingsPlayerOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
+import {
+    type TrackLanguageOption,
+    trackLanguageOptions,
+    unlistedTrackLanguageOption,
+} from './settings-track-languages';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
-import { merge } from 'rxjs';
+import { map, merge } from 'rxjs';
 import {
     FieldComponent,
     FieldControlDirective,
@@ -84,6 +90,29 @@ export class SettingsPlaybackSectionComponent {
     ].join('\n');
 
     readonly form = input.required<FormGroup>();
+    private readonly translate = inject(TranslateService);
+    private readonly uiLanguage = toSignal(
+        this.translate.onLangChange.pipe(map((event) => event.lang)),
+        { initialValue: this.translate.currentLang || 'en' }
+    );
+    /** Options of the audio and subtitle language selects. */
+    readonly trackLanguages = computed(() =>
+        trackLanguageOptions(this.uiLanguage())
+    );
+
+    /**
+     * A saved language outside the offered list (one the player remembered
+     * from a stream), so its select can still show it. Read on every render:
+     * the form can receive its saved values after the section first draws.
+     */
+    unlistedTrackLanguage(
+        control: 'playerAudioLanguage' | 'playerSubtitleLanguage'
+    ): TrackLanguageOption | null {
+        const code: unknown = this.form().get(control)?.value;
+        return typeof code === 'string'
+            ? unlistedTrackLanguageOption(this.uiLanguage(), code)
+            : null;
+    }
 
     readonly players = input.required<SettingsPlayerOption[]>();
     readonly streamFormatEnum = input.required<typeof StreamFormat>();
@@ -218,6 +247,22 @@ export class SettingsPlaybackSectionComponent {
                 value.webPlayerSharedControls !== false) ||
             (value.player === VideoPlayer.EmbeddedMpv && this.frameCopyActive())
         );
+    }
+
+    /**
+     * "Skip intro" lives in the shared player controls: it reads the file's
+     * chapters (Embedded MPV frame-copy) or times looked up online (any
+     * engine with those controls). Elsewhere the rows would control nothing.
+     */
+    supportsSkipIntro(): boolean {
+        return this.supportsUpNextCard();
+    }
+
+    /** The online lookup switch: `ask` (not yet answered) shows as off. */
+    setSkipIntroOnline(enabled: boolean): void {
+        const control = this.form().get('playerSkipIntroOnline');
+        control?.setValue(enabled ? 'on' : 'off');
+        control?.markAsDirty();
     }
 
     isExternalPlayerSelected(): boolean {

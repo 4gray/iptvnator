@@ -16,6 +16,7 @@ import {
     getPortalPlaybackProgressPercent,
     isPortalPlaybackInProgress,
     isPortalPlaybackWatched,
+    streamQualityLabel,
 } from '@iptvnator/portal/shared/util';
 import {
     PlaybackPositionData,
@@ -117,6 +118,11 @@ export class EpisodeItemComponent {
     );
     readonly timeLabel = computed(() =>
         episodeTimeLabel(this.info(), this.position())
+    );
+
+    /** "4K · HEVC", only when the provider states the picture size. */
+    readonly qualityLabel = computed(() =>
+        streamQualityLabel(this.info()?.video)
     );
 
     readonly displayNumber = computed(

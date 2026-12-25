@@ -15,12 +15,6 @@ export function sharedFavoriteSetting(options: {
 }) {
     return async (shared: boolean, upload = false) => {
         if (!options.owns()) return;
-        if (options.named) {
-            options.error(
-                'Shared favorites are not available for named TV profiles yet.'
-            );
-            return;
-        }
         try {
             if (!shared) {
                 options.cancel();
@@ -41,6 +35,14 @@ export function sharedFavoriteSetting(options: {
                     'Connect the server library before sharing favorites.'
                 );
                 return;
+            }
+            // The device identity is global; named consent is a separate atomic record.
+            if (options.named && !options.current().favoritesDeviceId) {
+                await options.update((d) => ({
+                    ...d,
+                    favoritesDeviceId: d.favoritesDeviceId || createRandomId(),
+                }));
+                if (!options.owns()) return;
             }
             await options.update((d) => ({
                 ...d,

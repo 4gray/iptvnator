@@ -11,7 +11,7 @@ import {
     EpgFetchOutcome,
     runEpgFetch,
 } from './epg-fetch-operation';
-import { EpgFetchQueue } from './epg-fetch-queue';
+import { EpgFetchQueue, type EpgImportSlot } from './epg-fetch-queue';
 import {
     DENY_ALL_EPG_LOCAL_SOURCES,
     EPG_LOCAL_SOURCE_REFUSED_MESSAGE,
@@ -170,6 +170,9 @@ export class EpgWorkerService {
     }
     clearQueuedImport(url: string, importId: number | undefined): void {
         this.cancelCoordinator.clearQueuedImport(url, importId);
+    }
+    preparationWindow(url: string): Promise<void> | undefined {
+        return this.fetchQueue.preparationWindow(url);
     }
     getLastFetchOutcome(url: string): EpgFetchOutcome | undefined {
         return this.lastFetchOutcomes.get(url.trim());
@@ -345,15 +348,18 @@ export class EpgWorkerService {
             }
             workerOptions = { ...trustOptions, allowLocalFile: true };
         }
-        return this.fetchQueue.run(() =>
-            this.startWorkerFetch(
-                url,
-                workerOptions,
-                generation,
-                force,
-                importId,
-                onWorkerStart
-            )
+        return this.fetchQueue.run(
+            (slot) =>
+                this.startWorkerFetch(
+                    url,
+                    workerOptions,
+                    generation,
+                    force,
+                    importId,
+                    onWorkerStart,
+                    slot
+                ),
+            url
         );
     }
 
@@ -363,7 +369,8 @@ export class EpgWorkerService {
         generation: number,
         force: boolean,
         importId: number,
-        onWorkerStart: () => void
+        onWorkerStart: () => void,
+        slot: EpgImportSlot
     ): Promise<EpgFetchOutcome> {
         if (this.cancelIfRetired(url, generation, importId)) return 'cancelled';
         let shutdown = this.runtime.drainTerminations();
@@ -387,6 +394,7 @@ export class EpgWorkerService {
         onWorkerStart();
         const activeFetch = runEpgFetch(url, workerOptions, {
             importId,
+            slot,
             runtime: this.runtime,
             workers: this.workers,
             fetchedUrls: this.fetchedUrls,

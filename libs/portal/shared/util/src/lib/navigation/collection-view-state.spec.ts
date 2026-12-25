@@ -58,14 +58,14 @@ describe('collection view state validation', () => {
     });
 
     it.each(malformedRecords.map((value) => [value]))(
-        'ignores a malformed history record: %p',
+        'ignores a malformed history record: %o',
         (state) => {
             expect(getCollectionViewState(state)).toBeNull();
         }
     );
 
     it.each(malformedRecords.map((value) => [value]))(
-        'ignores a malformed nested view: %p',
+        'ignores a malformed nested view: %o',
         (view) => {
             expect(getCollectionViewState({ [stateKey]: view })).toBeNull();
         }

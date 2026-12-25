@@ -183,6 +183,12 @@ test('ordinary refresh retry retains recovery ownership before later history rem
         ).toBeNull();
         await setReplayFault(app, dataDir, id, true);
         recorder.actions.length = 0;
+        // This case is about recovery after the catalog was cleared and its
+        // import failed. Refresh source no longer clears first, so the flow
+        // that does is selected through its kill switch.
+        await page.evaluate(() =>
+            localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off')
+        );
         releaseContent = recorder.hold('get_vod_streams');
         await refreshSource(page, title, { confirm: true });
         await expect

@@ -6,7 +6,7 @@ import { finished } from 'stream/promises';
 import { brotliCompressSync, deflateSync, gzipSync } from 'zlib';
 import { createOptionalEpgGunzip } from './epg-optional-gunzip';
 import { createDecodedEpgStream } from './epg-stream-decoder';
-import { StreamingEpgParser } from './epg-streaming-parser';
+import { StreamingEpgParser } from '@iptvnator/shared/epg-parser';
 
 const xmltvFixture =
     '<?xml version="1.0" encoding="utf-8" ?>' +
@@ -116,6 +116,35 @@ describe('createDecodedEpgStream', () => {
             );
             expect(decodedText).toBe(xmltvFixture);
             expect(parseChannelCount(decodedText)).toBe(1);
+        }
+    );
+
+    it.each(['0', '1'])(
+        'streams large gzip files with fast import disabled=%s',
+        async (disabled) => {
+            const env = jest.replaceProperty(process, 'env', {
+                ...process.env,
+                IPTVNATOR_DISABLE_EPG_FAST_IMPORT: disabled,
+            });
+            try {
+                const input = Buffer.from(
+                    '<tv><!--' + '例'.repeat(150000) + '--></tv>'
+                );
+                const stream = optionalFileStream(
+                    Readable.from([gzipSync(input)])
+                );
+                const chunks: Buffer[] = [];
+                stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+                await finished(stream);
+                expect(Buffer.concat(chunks).equals(input)).toBe(true);
+                expect(chunks.length).toBeGreaterThan(1);
+                const largest = Math.max(
+                    ...chunks.map((chunk) => chunk.length)
+                );
+                expect(largest).toBe(disabled === '1' ? 16 * 1024 : 128 * 1024);
+            } finally {
+                env.restore();
+            }
         }
     );
 

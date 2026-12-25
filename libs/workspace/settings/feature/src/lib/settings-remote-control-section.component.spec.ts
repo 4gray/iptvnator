@@ -51,7 +51,7 @@ describe('SettingsRemoteControlSectionComponent', () => {
         ['', 'SETTINGS.PORT_REQUIRED'],
         [0, 'SETTINGS.PORT_MIN'],
         [70000, 'SETTINGS.PORT_MAX'],
-    ])('shows one message for the edited port %p', (value, message) => {
+    ])('shows one message for the edited port %j', (value, message) => {
         const { fixture, form, root, port } = setup();
         const control = form.controls.remoteControlPort;
         control.setValue(value);

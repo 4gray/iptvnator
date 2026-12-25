@@ -197,6 +197,27 @@ describe('main preload DB IPC contract', () => {
             'SOURCE_SYNC:SAVED_CONNECTION'
         );
 
+        mockIpcRenderer.sendSync.mockReturnValueOnce([saved]);
+        expect(api.sourceSyncLibraries?.()).toEqual([saved]);
+        expect(mockIpcRenderer.sendSync).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:LIBRARIES'
+        );
+        const change = {
+            action: 'inspect' as const,
+            apiUrl: saved.apiUrl,
+            previous: saved,
+        };
+        await api.sourceSyncLibrary?.(change);
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:LIBRARY',
+            change
+        );
+        await api.sourceSyncLocalCount?.();
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DB_GET_STANDALONE_SOURCES',
+            true
+        );
+
         await api.sourceSyncConfigure?.(
             saved.apiUrl,
             '',
@@ -267,6 +288,44 @@ describe('main preload DB IPC contract', () => {
             else process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'] = previous;
         }
     });
+
+    it.each(['0', '1'])(
+        'advertises the two-part playlist read according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().splitPlaylistReadEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
+
+    it.each(['0', '1'])(
+        'advertises the Xtream list read as text according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().xtreamContentTextReadEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
 
     it('advertises the guarded Xtream startup refresh protocol', () => {
         expect(getExposedApi().xtreamStartupRefreshVersion).toBe(1);

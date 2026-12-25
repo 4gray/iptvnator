@@ -118,6 +118,7 @@
             [fullscreenTarget]="fullscreenTarget()"
             [mediaTitle]="mediaTitle()"
             [upNext]="upNext()"
+            [skipSegments]="skipSegments()"
             [timelineSegments]="controlsTimelineSegments()"
             [showControls]="showControls()"
             [canOpenMultiview]="canOpenMultiview()"
@@ -168,7 +169,7 @@
                     [panel]="dockPanel"
                     [backLabel]="dockPanelBackLabel()"
                     (chipSelected)="dockPanels.select($event)"
-                    (closed)="dockPanels.close()"
+                    (closed)="dockPanels.back()"
                 />
             } @else {
                 <div class="embedded-mpv-player__transport">
@@ -459,9 +460,7 @@
                     }
 
                     @if (
-                        capabilities().subtitles &&
-                        hasSubtitleTracks() &&
-                        !dockLayout.isFolded('subtitle')
+                        canChooseSubtitles() && !dockLayout.isFolded('subtitle')
                     ) {
                         <button
                             mat-icon-button

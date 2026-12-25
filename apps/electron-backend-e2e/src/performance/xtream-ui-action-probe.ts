@@ -2,7 +2,10 @@ import type { Page } from '@playwright/test';
 
 import type { NumericDistribution } from './xtream-benchmark-contract';
 import { summarizeNumbers } from './performance-statistics';
-import { assertXtreamBackgroundRefreshActive } from './xtream-renderer-probe';
+import {
+    assertXtreamBackgroundRefreshActive,
+    waitForXtreamRefreshSaving,
+} from './xtream-renderer-probe';
 
 export const XTREAM_BACKGROUND_WINDOW = 'refresh-lifecycle';
 export const XTREAM_UI_ACTION_ORDER = Object.freeze([
@@ -12,6 +15,12 @@ export const XTREAM_UI_ACTION_ORDER = Object.freeze([
     'name-a-z',
     'global-search',
 ] as const);
+
+/** The actions that wait for the refresh to start saving. */
+export const XTREAM_SAVING_ACTIONS: ReadonlySet<string> = new Set([
+    'name-a-z',
+    'global-search',
+]);
 
 export type XtreamUiActionKind = (typeof XTREAM_UI_ACTION_ORDER)[number];
 export type XtreamUiActionCategory = 'action' | 'navigation' | 'search';
@@ -38,8 +47,6 @@ export interface XtreamUiActionProbeResult extends XtreamUiActionSummary {
 }
 
 export interface XtreamUiActionProbeOptions {
-    readonly operationId: string;
-    readonly playlistId: string;
     readonly searchTerm: string;
 }
 
@@ -49,57 +56,111 @@ export async function runXtreamBackgroundUiActions(
 ): Promise<XtreamUiActionProbeResult> {
     const samples: XtreamUiActionSample[] = [];
     samples.push(
-        await measureAction(
-            page,
-            options,
-            'type-filter',
-            'action',
-            async () => {
-                const start = await clickTextOption(
-                    page,
-                    'app-workspace-sources-filters-panel .option-row',
-                    '.option-label',
-                    'Xtream'
+        await measureAction(page, 'type-filter', 'action', async () => {
+            const start = await clickTextOption(
+                page,
+                'app-workspace-sources-filters-panel .option-row',
+                '.option-label',
+                'Xtream'
+            );
+            await page.waitForFunction(() => {
+                const rows = Array.from(
+                    document.querySelectorAll(
+                        'app-workspace-sources-filters-panel .option-row[aria-pressed="true"]'
+                    )
                 );
-                await page.waitForFunction(() => {
-                    const rows = Array.from(
-                        document.querySelectorAll(
-                            'app-workspace-sources-filters-panel .option-row.selected'
-                        )
-                    );
-                    return rows.some(
-                        (row) =>
-                            row
-                                .querySelector('.option-label')
-                                ?.textContent?.trim() === 'Xtream'
-                    );
-                });
-                return start;
-            }
-        )
+                return rows.some(
+                    (row) =>
+                        row
+                            .querySelector('.option-label')
+                            ?.textContent?.trim() === 'Xtream'
+                );
+            });
+            return start;
+        })
     );
     samples.push(
-        await measureAction(
-            page,
-            options,
-            'dashboard',
-            'navigation',
-            async () => {
-                const start = await clickSelector(
-                    page,
-                    'app-workspace-shell-rail a[href$="/workspace/dashboard"]'
+        await measureAction(page, 'dashboard', 'navigation', async () => {
+            const start = await clickSelector(
+                page,
+                'app-workspace-shell-rail a[href$="/workspace/dashboard"]'
+            );
+            await page.waitForFunction(() => {
+                const overlay = document.querySelector(
+                    '.workspace-loading-overlay'
                 );
-                await page.waitForFunction(() => {
-                    const overlay = document.querySelector(
-                        '.workspace-loading-overlay'
-                    );
-                    const dashboard = document.querySelector(
-                        'lib-workspace-dashboard-rails'
-                    );
+                const dashboard = document.querySelector(
+                    'lib-workspace-dashboard-rails'
+                );
+                return (
+                    location.pathname.endsWith('/workspace/dashboard') &&
+                    visible(dashboard) &&
+                    !visible(overlay)
+                );
+                function visible(element: Element | null): boolean {
                     return (
-                        location.pathname.endsWith('/workspace/dashboard') &&
-                        visible(dashboard) &&
-                        !visible(overlay)
+                        element instanceof HTMLElement &&
+                        element.getClientRects().length > 0
+                    );
+                }
+            });
+            return start;
+        })
+    );
+    samples.push(
+        await measureAction(page, 'sources', 'navigation', async () => {
+            const start = await clickSelector(
+                page,
+                'a[href$="/workspace/sources"]'
+            );
+            await page.waitForFunction(
+                () =>
+                    location.pathname.endsWith('/workspace/sources') &&
+                    document.querySelector('app-workspace-sources') !== null
+            );
+            return start;
+        })
+    );
+    await waitForXtreamRefreshSaving(page);
+    samples.push(await measureNameSort(page));
+    samples.push(
+        await measureAction(page, 'global-search', 'search', async () => {
+            const start = await setSearchInput(page, options.searchTerm);
+            await page.waitForFunction(
+                ({ searchTerm }) => {
+                    const input = document.querySelector(
+                        'app-workspace-shell-header .search-field input[type="search"]'
+                    );
+                    const normalizedSearchTerm = searchTerm
+                        .trim()
+                        .toLowerCase();
+                    const searchParams = new URLSearchParams(location.search);
+                    const resultRows = Array.from(
+                        document.querySelectorAll(
+                            'app-workspace-sources app-source-row'
+                        )
+                    );
+                    const resultPainted =
+                        resultRows.length > 0
+                            ? resultRows.every((row) =>
+                                  (
+                                      row.querySelector('.source-row__name')
+                                          ?.textContent ?? ''
+                                  )
+                                      .trim()
+                                      .toLowerCase()
+                                      .includes(normalizedSearchTerm)
+                              )
+                            : visible(
+                                  document.querySelector(
+                                      'app-workspace-sources .no-results-state'
+                                  )
+                              );
+                    return (
+                        input instanceof HTMLInputElement &&
+                        input.value === searchTerm &&
+                        searchParams.get('q') === searchTerm.trim() &&
+                        resultPainted
                     );
                     function visible(element: Element | null): boolean {
                         return (
@@ -107,90 +168,11 @@ export async function runXtreamBackgroundUiActions(
                             element.getClientRects().length > 0
                         );
                     }
-                });
-                return start;
-            }
-        )
-    );
-    samples.push(
-        await measureAction(
-            page,
-            options,
-            'sources',
-            'navigation',
-            async () => {
-                const start = await clickSelector(
-                    page,
-                    'a[href$="/workspace/sources"]'
-                );
-                await page.waitForFunction(
-                    () =>
-                        location.pathname.endsWith('/workspace/sources') &&
-                        document.querySelector('app-workspace-sources') !== null
-                );
-                return start;
-            }
-        )
-    );
-    samples.push(await measureNameSort(page, options));
-    samples.push(
-        await measureAction(
-            page,
-            options,
-            'global-search',
-            'search',
-            async () => {
-                const start = await setSearchInput(page, options.searchTerm);
-                await page.waitForFunction(
-                    ({ searchTerm }) => {
-                        const input = document.querySelector(
-                            'app-workspace-shell-header .search-field input[type="search"]'
-                        );
-                        const normalizedSearchTerm = searchTerm
-                            .trim()
-                            .toLowerCase();
-                        const searchParams = new URLSearchParams(
-                            location.search
-                        );
-                        const resultRows = Array.from(
-                            document.querySelectorAll(
-                                'app-workspace-sources app-source-row'
-                            )
-                        );
-                        const resultPainted =
-                            resultRows.length > 0
-                                ? resultRows.every((row) =>
-                                      (
-                                          row.querySelector('.source-row__name')
-                                              ?.textContent ?? ''
-                                      )
-                                          .trim()
-                                          .toLowerCase()
-                                          .includes(normalizedSearchTerm)
-                                  )
-                                : visible(
-                                      document.querySelector(
-                                          'app-workspace-sources .no-results-state'
-                                      )
-                                  );
-                        return (
-                            input instanceof HTMLInputElement &&
-                            input.value === searchTerm &&
-                            searchParams.get('q') === searchTerm.trim() &&
-                            resultPainted
-                        );
-                        function visible(element: Element | null): boolean {
-                            return (
-                                element instanceof HTMLElement &&
-                                element.getClientRects().length > 0
-                            );
-                        }
-                    },
-                    { searchTerm: options.searchTerm }
-                );
-                return start;
-            }
-        )
+                },
+                { searchTerm: options.searchTerm }
+            );
+            return start;
+        })
     );
     assertExactActionOrder(samples);
     const summary = summarizeXtreamUiActionSamples(samples);
@@ -220,16 +202,15 @@ export function summarizeXtreamUiActionSamples(
 
 async function measureAction(
     page: Page,
-    options: Pick<XtreamUiActionProbeOptions, 'operationId' | 'playlistId'>,
     kind: XtreamUiActionKind,
     category: XtreamUiActionCategory,
     triggerAndWait: () => Promise<number>
 ): Promise<XtreamUiActionSample> {
-    await assertXtreamBackgroundRefreshActive(page, options);
+    await assertXtreamBackgroundRefreshActive(page);
     const activeBefore = true as const;
     const startEpochMs = await triggerAndWait();
     const endEpochMs = await waitForTwoRenderedFrames(page);
-    await assertXtreamBackgroundRefreshActive(page, options);
+    await assertXtreamBackgroundRefreshActive(page);
     const activeAfter = true as const;
     if (
         !Number.isFinite(startEpochMs) ||
@@ -249,11 +230,8 @@ async function measureAction(
     });
 }
 
-async function measureNameSort(
-    page: Page,
-    options: Pick<XtreamUiActionProbeOptions, 'operationId' | 'playlistId'>
-): Promise<XtreamUiActionSample> {
-    return measureAction(page, options, 'name-a-z', 'action', async () => {
+async function measureNameSort(page: Page): Promise<XtreamUiActionSample> {
+    return measureAction(page, 'name-a-z', 'action', async () => {
         const start = await clickSelector(
             page,
             'app-workspace-sources .sort-trigger'
@@ -261,17 +239,16 @@ async function measureNameSort(
         await page
             .getByRole('menuitemradio', { name: 'Name (A-Z)' })
             .waitFor({ state: 'visible' });
-        await clickTextOption(
+        await clickSelector(
             page,
-            '[role="menuitemradio"]',
-            'span',
-            'Name (A-Z)'
+            '[role="menuitemradio"][aria-label="Name (A-Z)"]'
         );
         await page.waitForFunction(
             () =>
                 document
-                    .querySelector('app-workspace-sources .sort-trigger__label')
-                    ?.textContent?.trim() === 'Name (A-Z)'
+                    .querySelector('app-workspace-sources .sort-trigger')
+                    ?.getAttribute('aria-label')
+                    ?.endsWith(': Name (A-Z)') === true
         );
         return start;
     });

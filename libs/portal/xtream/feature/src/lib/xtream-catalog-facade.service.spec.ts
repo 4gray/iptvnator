@@ -4,6 +4,8 @@ import {
     PortalCatalogSortMode,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
+import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
+import { SettingsStore } from '@iptvnator/services';
 import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
@@ -42,6 +44,13 @@ describe('XtreamCatalogFacadeService', () => {
         { xtream_id: 2, title: 'B' },
     ]);
     const selectedItem = signal<Record<string, unknown> | null>(null);
+    const catalogHeadItems = signal<Record<string, unknown>[] | null>(null);
+    const groupVersions = signal(false);
+    const groupMovieVersions = signal(false);
+    const catalogVersions = signal(
+        new Map<number, Record<string, unknown>[]>()
+    );
+    const discovery = { isAvailable: true };
     const hasMoreContent = signal(false);
     const isPaginatedContentLoading = signal(false);
     const contentSortMode = signal<PortalCatalogSortMode>('date-desc');
@@ -58,6 +67,16 @@ describe('XtreamCatalogFacadeService', () => {
         getSelectedCategory: selectedCategory,
         selectedCategoryId,
         getPaginatedContent: paginatedContent,
+        catalogHeadItems,
+        groupVersions,
+        catalogVersions,
+        vodCategories: signal([]),
+        selectedTypeContentReady: signal(false),
+        groupedCatalogCards: signal((rows: unknown[]) => ({
+            cards: rows,
+            versions: new Map([[9, rows]]),
+        })),
+        setGroupVersions: jest.fn((value: boolean) => groupVersions.set(value)),
         selectItemsFromSelectedCategory: selectedCategoryItems,
         selectedItem,
         hasMoreContent,
@@ -88,12 +107,16 @@ describe('XtreamCatalogFacadeService', () => {
         setMinRating: jest.fn((value: number | null) => {
             minRating.set(value);
         }),
+        setGenreFilter: jest.fn(),
         hasSeriesProgress: jest.fn().mockReturnValue(false),
         getProgressPercent: jest.fn().mockReturnValue(40),
     };
 
     beforeEach(() => {
         localStorage.removeItem('xtream-category-sort-mode');
+        groupMovieVersions.set(false);
+        groupVersions.set(false);
+        catalogVersions.set(new Map());
         contentType.set('vod');
         watchStateFilter.set(null);
         positionsLoadState.set('idle');
@@ -107,6 +130,7 @@ describe('XtreamCatalogFacadeService', () => {
             { xtream_id: 2, title: 'B' },
         ]);
         selectedItem.set(null);
+        catalogHeadItems.set(null);
         hasMoreContent.set(false);
         isPaginatedContentLoading.set(false);
         contentSortMode.set('date-desc');
@@ -122,6 +146,7 @@ describe('XtreamCatalogFacadeService', () => {
         xtreamStore.consumeCatalogScrollState.mockClear();
         xtreamStore.setContentSortMode.mockClear();
         xtreamStore.setMinRating.mockClear();
+        xtreamStore.setGenreFilter.mockClear();
         xtreamStore.hasSeriesProgress.mockClear();
         xtreamStore.getProgressPercent.mockClear();
 
@@ -132,6 +157,8 @@ describe('XtreamCatalogFacadeService', () => {
                     provide: XtreamStore,
                     useValue: xtreamStore,
                 },
+                { provide: VodSourceDiscoveryService, useValue: discovery },
+                { provide: SettingsStore, useValue: { groupMovieVersions } },
             ],
         });
 
@@ -204,6 +231,50 @@ describe('XtreamCatalogFacadeService', () => {
         ]);
         expect(service.hasMore()).toBe(true);
         expect(service.categoryItemCount()).toBe(3);
+    });
+
+    it('shows the first page read ahead of a list that is still loading', () => {
+        const firstPage = Array.from({ length: 50 }, (_, index) => ({
+            xtream_id: index + 1,
+            title: `Synthetic Film ${index + 1}`,
+        }));
+        isPaginatedContentLoading.set(true);
+        paginatedContent.set([]);
+        selectedCategoryItems.set([]);
+        catalogHeadItems.set(firstPage);
+
+        expect(service.paginatedContent()).toEqual(firstPage);
+        expect(service.isPaginatedContentLoading()).toBe(false);
+        // A full page: the rest is on its way, and the total is not known.
+        expect(service.hasMore()).toBe(true);
+        expect(service.isAppending()).toBe(true);
+        expect(service.isItemCountPending()).toBe(true);
+        expect(service.categoryItemCount()).toBe(50);
+
+        // A page that is not full is the whole list.
+        catalogHeadItems.set(firstPage.slice(0, 7));
+        expect(service.hasMore()).toBe(false);
+        expect(service.isAppending()).toBe(false);
+        expect(service.isItemCountPending()).toBe(true);
+
+        // The list is here: the store's own selectors answer again.
+        catalogHeadItems.set(null);
+        isPaginatedContentLoading.set(false);
+        paginatedContent.set(firstPage);
+        selectedCategoryItems.set([...firstPage, { xtream_id: 51 }]);
+        hasMoreContent.set(true);
+        expect(service.paginatedContent()).toEqual(firstPage);
+        expect(service.hasMore()).toBe(true);
+        expect(service.isAppending()).toBe(false);
+        expect(service.isItemCountPending()).toBe(false);
+        expect(service.categoryItemCount()).toBe(51);
+    });
+
+    it('keeps the loading state of a list that has no first page', () => {
+        isPaginatedContentLoading.set(true);
+
+        expect(service.isPaginatedContentLoading()).toBe(true);
+        expect(service.isItemCountPending()).toBe(false);
     });
 
     it('delegates loadMore and the scroll-position handoff to the store', () => {
@@ -384,6 +455,15 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.contentSortMode()).toBe('date-desc');
     });
 
+    it('takes a genre choice for movies and series, not for live content', () => {
+        service.setGenreFilter('drama');
+        expect(xtreamStore.setGenreFilter).toHaveBeenCalledWith('drama');
+
+        contentType.set('live');
+        service.setGenreFilter('comedy');
+        expect(xtreamStore.setGenreFilter).toHaveBeenCalledTimes(1);
+    });
+
     it('exposes rating refinements only for VOD and series content', () => {
         minRating.set(8);
 
@@ -439,6 +519,75 @@ describe('XtreamCatalogFacadeService', () => {
         xtreamStore.hasSeriesProgress.mockReturnValue(false);
         expect(service.getItemProgress({ series_id: 7 })).toEqual({
             watchState: 'unwatched',
+        });
+    });
+
+    describe('grouped versions', () => {
+        const versions = [
+            { xtream_id: 1, category_id: 11, title: 'A HD' },
+            { xtream_id: 2, category_id: 12, title: 'A 4K' },
+        ];
+        const progressOfSecond = (percent: number) =>
+            xtreamStore.getProgressPercent.mockImplementation((id: number) =>
+                id === 2 ? percent : 0
+            );
+
+        it('follows the setting', () => {
+            TestBed.tick();
+            expect(groupVersions()).toBe(false);
+            groupMovieVersions.set(true);
+            TestBed.tick();
+            expect(groupVersions()).toBe(true);
+        });
+
+        it('stays off where the movie page cannot offer the versions', () => {
+            groupMovieVersions.set(true);
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    XtreamCatalogFacadeService,
+                    { provide: XtreamStore, useValue: xtreamStore },
+                    {
+                        provide: SettingsStore,
+                        useValue: { groupMovieVersions },
+                    },
+                    {
+                        provide: VodSourceDiscoveryService,
+                        useValue: { isAvailable: false },
+                    },
+                ],
+            });
+            TestBed.inject(XtreamCatalogFacadeService);
+            TestBed.tick();
+            expect(groupVersions()).toBe(false);
+        });
+
+        it('knows the versions of a page read ahead of the list', () => {
+            progressOfSecond(60);
+            catalogHeadItems.set([{ xtream_id: 9 }, { xtream_id: 2 }]);
+            expect(service.getItemProgress({ xtream_id: 9 })).toEqual({
+                progress: 60,
+                watchState: 'in-progress',
+                versionCount: 2,
+                versionFormats: [],
+            });
+        });
+
+        it('shows and opens the version that was watched', () => {
+            catalogVersions.set(new Map([[1, versions]]));
+            progressOfSecond(60);
+            expect(service.getItemProgress(versions[0])).toEqual({
+                progress: 60,
+                watchState: 'in-progress',
+                versionCount: 2,
+                versionFormats: ['4K', 'HD'],
+                title: 'A',
+            });
+            selectedCategoryId.set(null);
+            expect(service.selectItem(versions[0])).toEqual(['12', '2']);
+
+            progressOfSecond(0);
+            expect(service.selectItem(versions[0])).toEqual(['11', '1']);
         });
     });
 });

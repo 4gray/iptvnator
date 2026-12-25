@@ -6,6 +6,7 @@ import {
 
 /** What a switch tells the user. Lives with the code that builds it. */
 export interface VodMultiSourceSwitchNotice {
+    /** Where playback went: a playlist, or a version inside the same one. */
     playlistName: string;
     resumeSeconds: number;
     /** Both sides state an audio track AS FACT and those facts differ. */
@@ -31,10 +32,15 @@ export function buildSwitchNotice(
         // Safe by construction, not by call site: users routinely name a
         // playlist after the URL they pasted, credentials and all, and this
         // string goes into a toast that sits over the video.
-        playlistName: playlistDisplayLabel(
-            candidate.playlistName,
-            candidate.playlistId
-        ),
+        // Between two versions in one playlist its name says nothing, so the
+        // provider's stream title stands in.
+        playlistName:
+            candidate.playlistId === previous?.playlistId && candidate.rawTitle
+                ? candidate.rawTitle
+                : playlistDisplayLabel(
+                      candidate.playlistName,
+                      candidate.playlistId
+                  ),
         resumeSeconds,
         audioMayDiffer: audioDiffersFactually(previous, resolved),
         quality: resolved.quality?.value,

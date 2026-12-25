@@ -2,7 +2,7 @@ import {
     HOSTED_BROWSER_TOKEN_PREFIX,
     SOURCE_SERVER_CONNECTION_KEY as CONNECTION_KEY,
     SOURCE_SERVER_DISABLED_KEY as DISABLED_KEY,
-    SOURCE_SYNC_CAPABILITY,
+    assertSourceInstance,
     type SourceServerConnection,
     type ServerInstanceInfo,
 } from '@iptvnator/shared/interfaces';
@@ -72,22 +72,7 @@ export function parseSourceConnection(raw: string): SourceServerConnection {
     };
 }
 
-export function assertSourceInstance(
-    value: unknown
-): asserts value is ServerInstanceInfo & { instanceId: string } {
-    const info = value as ServerInstanceInfo;
-    if (
-        info?.service !== 'iptvnator' ||
-        info.apiVersion !== 1 ||
-        info.storage !== 'server' ||
-        typeof info.instanceId !== 'string' ||
-        !info.instanceId ||
-        !Array.isArray(info.capabilities) ||
-        !info.capabilities.includes(SOURCE_SYNC_CAPABILITY)
-    ) {
-        throw new Error(INCOMPATIBLE);
-    }
-}
+export { assertSourceInstance };
 
 /** A verified native library is the default until the user selects another source API or disconnects source sync. */
 function prefersBrowserSourceSelection(): boolean {

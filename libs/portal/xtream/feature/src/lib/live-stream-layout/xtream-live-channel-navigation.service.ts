@@ -147,8 +147,10 @@ export class XtreamLiveChannelNavigationService {
                 )
                 .map((category) => Number(category.category_id ?? category.id))
         );
-        return (this.store.liveStreams() as XtreamLiveChannelItem[]).filter(
-            (item) => categories.has(Number(item.category_id))
+        const streams =
+            this.store.visibleLiveStreams?.() ?? this.store.liveStreams();
+        return (streams as XtreamLiveChannelItem[]).filter((item) =>
+            categories.has(Number(item.category_id))
         );
     });
     readonly remoteChannels = computed(() => {

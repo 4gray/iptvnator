@@ -26,7 +26,7 @@ import { epgQueryService, readGuide } from '../events/epg-query.main';
 import { getCurrentEpgPrograms } from '../database/operations/epg-current-programs.operations';
 import { EpgRevalidation } from './epg-revalidation';
 import { ensureEpgCache } from './epg-cache-migration';
-import type { ParsedProgram } from './epg-streaming-parser';
+import type { ParsedProgram } from '@iptvnator/shared/epg-parser';
 import {
     EpgDatabase,
     EpgDatabaseClearOperation,
@@ -636,7 +636,7 @@ describe('profile-local XMLTV cache', () => {
         ).toEqual(['shared']);
     });
 
-    it('restores all indexes after both a cancelled and a successful large first load', async () => {
+    it('rolls back all indexes on cancellation and builds only the needed indexes on first load', async () => {
         await initDatabase();
         const inspect = new Database(ensureEpgCache(Database, file));
         const indexes = () =>
@@ -678,7 +678,13 @@ describe('profile-local XMLTV cache', () => {
             ).toBeUndefined();
             run(false);
             expect(indexes()).toEqual(
-                [...before, 'idx_epg_programs_dedup_v2'].sort()
+                [...before, 'idx_epg_programs_dedup_v2']
+                    .filter(
+                        (name) =>
+                            name !== 'idx_epg_programs_channel' &&
+                            name !== 'idx_epg_programs_source'
+                    )
+                    .sort()
             );
             expect(inspect.pragma('integrity_check', { simple: true })).toBe(
                 'ok'

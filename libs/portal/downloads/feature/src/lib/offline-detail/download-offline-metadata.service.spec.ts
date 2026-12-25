@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import {
@@ -40,12 +41,12 @@ const STALKER_PLAYLIST = {
     macAddress: '00:1A:79:12:34:56',
 } satisfies Playlist;
 
-type DatabaseFake = jest.Mocked<Pick<DatabaseService, 'getContentByXtreamId'>>;
-type DownloadsFake = jest.Mocked<Pick<DownloadsService, 'updateMetadata'>>;
-type PlaylistsFake = jest.Mocked<
+type DatabaseFake = Mocked<Pick<DatabaseService, 'getContentByXtreamId'>>;
+type DownloadsFake = Mocked<Pick<DownloadsService, 'updateMetadata'>>;
+type PlaylistsFake = Mocked<
     Pick<PlaylistsService, 'getPlaylistById' | 'getPortalRecentlyViewed'>
 >;
-type TmdbFake = jest.Mocked<
+type TmdbFake = Mocked<
     Pick<TmdbEnrichmentService, 'isEnabled' | 'enrichMovie' | 'enrichTv'>
 >;
 
@@ -191,19 +192,19 @@ describe('DownloadOfflineMetadataService', () => {
 
     beforeEach(() => {
         db = {
-            getContentByXtreamId: jest.fn().mockResolvedValue(null),
+            getContentByXtreamId: vi.fn().mockResolvedValue(null),
         };
         downloads = {
-            updateMetadata: jest.fn().mockResolvedValue({ success: true }),
+            updateMetadata: vi.fn().mockResolvedValue({ success: true }),
         };
         playlists = {
-            getPlaylistById: jest.fn().mockReturnValue(of(XTREAM_PLAYLIST)),
-            getPortalRecentlyViewed: jest.fn().mockReturnValue(of([])),
+            getPlaylistById: vi.fn().mockReturnValue(of(XTREAM_PLAYLIST)),
+            getPortalRecentlyViewed: vi.fn().mockReturnValue(of([])),
         };
         tmdb = {
-            isEnabled: jest.fn().mockReturnValue(false),
-            enrichMovie: jest.fn().mockResolvedValue(null),
-            enrichTv: jest.fn().mockResolvedValue(null),
+            isEnabled: vi.fn().mockReturnValue(false),
+            enrichMovie: vi.fn().mockResolvedValue(null),
+            enrichTv: vi.fn().mockResolvedValue(null),
         };
         currentLanguage = 'en';
 
@@ -517,8 +518,8 @@ describe('DownloadOfflineMetadataService', () => {
     });
 
     it('persists a materially identical successful TMDB refresh once', async () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(NOW));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(NOW));
         try {
             tmdb.isEnabled.mockReturnValue(true);
             tmdb.enrichMovie.mockResolvedValue({ id: 603 });
@@ -542,13 +543,13 @@ describe('DownloadOfflineMetadataService', () => {
             expect(tmdb.enrichMovie).toHaveBeenCalledTimes(1);
             expect(downloads.updateMetadata).toHaveBeenCalledTimes(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('throttles a successful sparse provider refresh per language during reload', async () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(NOW));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(NOW));
         try {
             db.getContentByXtreamId.mockResolvedValue({
                 ...providerContent('Local title', 41),
@@ -584,13 +585,13 @@ describe('DownloadOfflineMetadataService', () => {
             expect(db.getContentByXtreamId).toHaveBeenCalledTimes(2);
             expect(downloads.updateMetadata).toHaveBeenCalledTimes(2);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('throttles a successful sparse materially identical TMDB refresh', async () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(NOW));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(NOW));
         try {
             tmdb.isEnabled.mockReturnValue(true);
             tmdb.enrichMovie.mockResolvedValue({ id: 603 });
@@ -609,7 +610,7 @@ describe('DownloadOfflineMetadataService', () => {
             expect(tmdb.enrichMovie).toHaveBeenCalledTimes(1);
             expect(downloads.updateMetadata).toHaveBeenCalledTimes(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -631,8 +632,8 @@ describe('DownloadOfflineMetadataService', () => {
     });
 
     it('expires a completed sparse refresh throttle with the TMDB TTL', async () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(NOW));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(NOW));
         try {
             db.getContentByXtreamId.mockResolvedValue({
                 ...providerContent('Local title', 41),
@@ -648,19 +649,19 @@ describe('DownloadOfflineMetadataService', () => {
 
             const refreshed = await service.resolve(movieDetail({}, local));
             await service.resolve(movieDetail({}, refreshed));
-            jest.advanceTimersByTime(TMDB_DETAILS_CACHE_TTL_MS + 1);
+            vi.advanceTimersByTime(TMDB_DETAILS_CACHE_TTL_MS + 1);
             await service.resolve(movieDetail({}, refreshed));
 
             expect(db.getContentByXtreamId).toHaveBeenCalledTimes(2);
             expect(downloads.updateMetadata).toHaveBeenCalledTimes(2);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('persists provider metadata without marking a failed TMDB refresh current', async () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(NOW));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(NOW));
         try {
             currentLanguage = 'de';
             tmdb.isEnabled.mockReturnValue(true);
@@ -686,13 +687,13 @@ describe('DownloadOfflineMetadataService', () => {
 
             expect(tmdb.enrichMovie).toHaveBeenCalledTimes(2);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('marks a successful provider-only refresh fresh when TMDB is disabled', async () => {
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date(NOW));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(NOW));
         try {
             db.getContentByXtreamId.mockResolvedValue({
                 ...providerContent('Local title', 41),
@@ -717,7 +718,7 @@ describe('DownloadOfflineMetadataService', () => {
             expect(db.getContentByXtreamId).toHaveBeenCalledTimes(1);
             expect(downloads.updateMetadata).toHaveBeenCalledTimes(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 

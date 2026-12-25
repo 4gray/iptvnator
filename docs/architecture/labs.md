@@ -219,8 +219,16 @@ by spelling rules.
 
 - **Screen.** One toolbar row: yesterday, today or tomorrow; a sport menu
   and a league menu built from what the day contains; "Mine" once the
-  user follows something; "Live only"; a menu with the playlist (when
-  there is more than one) and "Read the guide again". The search by
+  user follows something; a menu with the playlist (when
+  there is more than one) and "Read the guide again". Above the list sits
+  a switch "All, Live, Replays" with a count on each side. Live is `live`
+  and `likelyLive`, Replays is `replay` and `likelyReplay`, judged by the
+  showing the row speaks about; a game the guide cannot tell apart is only
+  under All, and a line under the list says how many those are. The counts
+  follow the day and every other filter but not the switch itself, and a
+  side with nothing in it cannot be chosen. On a day the worker answers in
+  part, the side travels as `air` and the counts come back in
+  `facets.air`. The title carries no "Labs" badge. The search by
   team, league or channel is the workspace header's search box: the
   route kind `sports` is a `local-filter` page, the term travels in `q`
   and the route passes it to the view. While another day, playlist or
@@ -286,6 +294,12 @@ the diff and commit the result. Only teams with a name in a non-Latin
 app language are kept, since Latin spellings already meet through the
 rules. The app never contacts Wikidata.
 
+The snapshot is 3.7 MB of source, so it is not part of the database worker
+bundle: `build-worker.js` writes it to `workers/sports-team-dictionary.js`
+and `match.ts` requires it on the first sports guide request
+([worker bundling](sqlite-db-worker.md#worker-bundling)). A worker that
+never serves the guide never reads it.
+
 - `team-dictionary.ts` indexes every name by the engine's own folded
   spelling, with and without club affixes ("FC", founding years).
 - `detect` (`match.ts`) asks the index for both sides. When both resolve,
@@ -316,12 +330,27 @@ rules. The app never contacts Wikidata.
    validates the request and adds the parental-lock state of the main
    process.
 4. `DB_FIND_SPORTS_GUIDE` runs on the read-only EPG search worker
-   (`database/operations/sports-guide.operations.ts`). One scan per window
-   and catalog scope is cached for five minutes and keyed by the newest
-   programme row and by SQLite's `data_version` for both the guide and the
-   attached catalogue, so a guide refresh and
-   any commit of another connection (a category lock, a channel edit, a
-   manual guide binding) invalidate it; Refresh bypasses it.
+   (`database/operations/sports-guide.operations.ts`). It keeps the scans of
+   the last four windows, each until nobody asked for it for 15 minutes, so
+   going back and forth between days reads no programme twice. A scan is
+   keyed by the newest programme row and the guide's `data_version`: a guide
+   refresh drops it, and Refresh bypasses it. The user's channels are a
+   separate step. Any commit to the attached catalogue moves its
+   `data_version`, also the history entry of a channel that was just
+   watched, so a moved counter or a changed lock scope only binds the
+   channels again (`rematchSportsCatalog`) and keeps the scan.
+   `start-window.ts` cuts the programme window exactly inside SQLite for the
+   UTC form imports store; any other spelling is checked per row.
+   Between visits `SportsVisitMemory` (`libs/services/src/lib/sports/`)
+   holds the last answers, the toolbar choice, the filters, the chosen match
+   and the list position in memory. Coming back shows that answer at once
+   and replaces it when the worker replies. It is given back only while the
+   lock state, the lab, the EPG switch and the time correction are what they
+   were, and it is dropped on a profile switch.
+   Kill switches: `IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE=1` (the worker holds
+   one window and any commit drops it) and
+   `localStorage['iptvnator.sportsInstantReturn'] = 'off'` (the screen
+   starts afresh on every visit).
 5. The engine is `database/operations/sports/`: `scan` (programmes to
    two-sided games), `match`, `team-dictionary` and `team-names` (sides,
    sport, qualifiers),
@@ -341,6 +370,10 @@ rules. The app never contacts Wikidata.
 - A channel is offered for watching only when it is bound exactly: by
   `tvg-id` / `epg_channel_id`, or by the user's manual EPG mapping. A name
   match is shown as a hint and never starts playback.
+- Play tries the channel out in the mini player's window while the schedule
+  stays; the route hands over ids and opens the channel's page only where
+  the window cannot play it (see
+  [mini player](mini-player.md#started-from-a-list)).
 - Channels in locked Xtream categories and locked M3U groups are left out
   while the parental lock is active; while the lock withholds everything
   no channel list is read at all.

@@ -12,6 +12,7 @@ import {
     test,
     waitForM3uCatalog,
 } from './electron-test-fixtures';
+import { routePlayableStreams } from './playable-stream-fixture';
 
 // Synthetic channels, teams and programmes only.
 const MINUTE = 60_000;
@@ -122,7 +123,7 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
             {
                 name: 'Arena One HD',
                 tvgId: 'arena.one',
-                url: 'https://media.example.test/arena-one.m3u8',
+                url: 'https://streams.example.test/arena-one.m3u8',
             },
             {
                 name: 'Arena Two HD',
@@ -139,6 +140,7 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
     const app = await launchElectronApp(dataDir);
     try {
         const page = app.mainWindow;
+        await routePlayableStreams(page);
         await importM3uPlaylistFromUrl(page, playlist.resourceUrl);
         await waitForM3uCatalog(page);
         for (const server of servers) {
@@ -166,6 +168,20 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
         });
         await expect(matches.filter({ hasText: SHOWN_LATER })).toBeVisible();
 
+        // The switch above the list narrows it to what is live.
+        await expect(page.getByTestId('sports-air-all')).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+        await page.getByTestId('sports-air-live').click();
+        await expect(matches.filter({ hasText: SHOWN })).toBeVisible();
+        await expect(matches.filter({ hasText: SHOWN_LATER })).toHaveCount(0);
+        // The later game carries no live or replay mark: it is only under All.
+        await expect(page.getByTestId('sports-air-unclear')).toBeVisible();
+        await expect(page.getByTestId('sports-air-replay')).toBeDisabled();
+        await page.getByTestId('sports-air-all').click();
+        await expect(matches.filter({ hasText: SHOWN_LATER })).toBeVisible();
+
         // The answer names channels by id only: no stream address.
         const answer = await page.evaluate(async () => {
             const from = new Date();
@@ -180,7 +196,7 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
             );
         });
         expect(answer).toContain('North City');
-        expect(answer).not.toContain('media.example.test');
+        expect(answer).not.toContain('example.test');
         expect(answer).not.toContain('127.0.0.1');
 
         await matches.filter({ hasText: SHOWN }).click();
@@ -244,12 +260,88 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
         await expect(matches).not.toHaveCount(1);
         await matches.filter({ hasText: SHOWN }).click();
 
-        await detail.getByTestId('sports-watch-show').click();
+        // A list short enough to scroll, to see its position come back.
+        await page.addStyleTag({
+            content: '.sports__list { max-height: 120px !important; }',
+        });
+        const list = page.getByTestId('sports-list');
+        await page.getByTestId('sports-air-live').click();
+        await expect(matches).toHaveCount(1);
+        await list.evaluate((element) => element.scrollTo({ top: 40 }));
+        await expect
+            .poll(() => list.evaluate((element) => element.scrollTop))
+            .toBe(40);
+        // Play opens the channel in the small window; the list stays, and
+        // the channel shows that it is the one playing.
+        const watch = detail.getByTestId('sports-watch-show');
+        const mini = page.getByTestId('mini-player');
+        const picture = mini.locator('video');
+        await watch.click();
+        await expect(mini).toContainText('Arena One HD', { timeout: 20_000 });
+        await expect
+            .poll(() =>
+                picture.evaluate(
+                    (video) => (video as HTMLVideoElement).currentTime
+                )
+            )
+            .toBeGreaterThan(0);
+        expect(page.url()).toMatch(/\/workspace\/sports/);
+        await expect(watch).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.getByTestId('sports-watch-row')).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+
+        // Another channel takes the window over, whether it plays or not.
+        await page.getByTestId('sports-air-all').click();
+        await matches.filter({ hasText: SHOWN_LATER }).click();
+        const early = detail.getByTestId('sports-open-channel');
+        await early.click();
+        await expect(mini).toContainText('Arena Two HD');
+        await expect(early).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.getByTestId('sports-watch-row')).toHaveAttribute(
+            'aria-pressed',
+            'false'
+        );
+        // The same button stops it.
+        await early.click();
+        await expect(mini).toHaveCount(0);
+
+        await page.getByTestId('sports-air-live').click();
+        await matches.filter({ hasText: SHOWN }).click();
+        await list.evaluate((element) => element.scrollTo({ top: 40 }));
+        await watch.click();
+        await expect(mini).toContainText('Arena One HD');
+        // The window leads to the channel's page, which takes playback over.
+        await mini.hover();
+        await mini.getByTestId('mini-player-expand').click();
         await page.waitForURL(/\/workspace\/playlists\/.+\/all$/);
         await expect(channelItemByTitle(page, 'Arena One HD')).toHaveClass(
             /active/,
             { timeout: 20_000 }
         );
+        await expect(mini).toHaveCount(0);
+
+        // Back from the channel: the same match, side and list position.
+        await page.goBack();
+        await page.waitForURL(/\/workspace\/sports/);
+        await expect(page.getByTestId('sports-air-live')).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+        await expect(matches).toHaveCount(1);
+        await expect(detail.getByTestId('sports-detail-title')).toContainText(
+            SHOWN
+        );
+        await expect
+            .poll(() => list.evaluate((element) => element.scrollTop))
+            .toBe(40);
+
+        // The Mini player lab is off: the window ends with the screen.
+        await watch.click();
+        await expect(mini).toBeVisible();
+        await openSettings(page);
+        await expect(mini).toHaveCount(0);
     } finally {
         await closeElectronApp(app);
         await playlist.close();

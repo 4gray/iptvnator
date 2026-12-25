@@ -15,6 +15,8 @@ export type VideoPlayerOptions = Record<string, unknown> & {
     /** MPEG-TS catch-up archive that seeks by reopening the stream. */
     archiveSeek?: ArchiveSeekSource;
     reloadToken?: number;
+    /** CORS mode of the media element; set only for a cross-origin retry. */
+    crossOrigin?: 'anonymous';
     sources?: VideoPlayerSource[];
     spatialNavigation?: Record<string, unknown> & {
         enabled?: boolean;
@@ -70,9 +72,16 @@ export type VideoJsQualityLevelList = VideoJsTrackList<VideoJsQualityLevel> & {
     selectedIndex?: number;
 };
 
+/** Called for every VHS request before VHS reads the response itself. */
+export type VhsResponseHook = (request: { response?: unknown }) => void;
+
 type VideoJsTech = {
     el?: () => Element | null;
     vhs?: {
+        xhr?: {
+            onResponse?: (hook: VhsResponseHook) => void;
+            offResponse?: (hook: VhsResponseHook) => void;
+        };
         representations?: () => {
             codecs?: { audio?: unknown; video?: unknown };
         }[];

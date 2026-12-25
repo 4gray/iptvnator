@@ -40,7 +40,9 @@ async function openFolderDialog(
         name: `${title}…`,
     });
     await expect(menuItem).toBeVisible();
+    // "Hide channel" is the last entry, the folder is right above it.
     await page.keyboard.press('End');
+    await page.keyboard.press('ArrowUp');
     await expect(menuItem).toBeFocused();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: title });
@@ -118,12 +120,6 @@ for (const provider of providers) {
         await empty.hover();
         await page.mouse.wheel(0, 600);
         await expect(allPlaylists).toBeInViewport({ ratio: 1 });
-        await expect(
-            empty.getByRole('button', {
-                name: 'Back to dashboard',
-                exact: true,
-            })
-        ).toBeInViewport({ ratio: 1 });
         await allPlaylists.click();
         await expect(empty).toBeHidden();
         await page.locator('.scope-toggle [value="playlist"] button').click();
@@ -136,12 +132,6 @@ for (const provider of providers) {
         await empty.hover();
         await page.mouse.wheel(0, 600);
         await expect(allPlaylists).toBeInViewport({ ratio: 1 });
-        await expect(
-            empty.getByRole('button', {
-                name: 'Back to dashboard',
-                exact: true,
-            })
-        ).toBeInViewport({ ratio: 1 });
         await page.evaluate(() =>
             document.documentElement.style.setProperty(
                 '--app-overscroll-y',

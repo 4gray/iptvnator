@@ -17,6 +17,7 @@ jest.mock('child_process', () => ({
 }));
 
 import type { EmbeddedMpvFrameCopyAdapter } from './embedded-mpv-frame-copy.adapter';
+import { frameCopyHwdecArgs } from './embedded-mpv-frame-copy-spawn';
 import { EmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
 import {
     createFrameCopyAdapter,
@@ -106,6 +107,47 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             expect(
                 spawnMock.mock.calls[0][1].includes('--render-at-video-size')
             ).toBe(expected);
+        }
+    );
+
+    it.each([
+        [undefined, false],
+        ['1', true],
+        ['0', false],
+    ] as const)(
+        'deferred publish env %s -> flag %s',
+        (value, expected) => {
+            const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
+            if (value === undefined) {
+                delete process.env[key];
+            } else {
+                process.env[key] = value;
+            }
+            try {
+                createSession();
+            } finally {
+                delete process.env[key];
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--deferred-publish')
+            ).toBe(expected);
+        }
+    );
+
+    it.each([
+        ['darwin', '1', ['--hwdec', 'videotoolbox-copy']],
+        ['darwin', undefined, []],
+        ['darwin', '0', []],
+        ['linux', '1', []],
+        ['win32', '1', []],
+    ] as const)(
+        'zero-copy kill switch on %s with env %s -> %j',
+        (platform, value, expected) => {
+            expect(
+                frameCopyHwdecArgs(platform, {
+                    IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING: value,
+                })
+            ).toEqual(expected);
         }
     );
 
@@ -401,16 +443,19 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         adapter.setSubtitleStyle(sessionId, {
             sizePercent: 150,
             color: '#ffe94f',
+            raisePercent: 20,
         });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1.5\n',
+            'sub-pos\tvalue=80\n',
             'sub-color\tvalue=#ffe94f\n',
         ]);
 
-        // A null color resets mpv's default so a previous pick cannot linger.
+        // Defaults are sent too, so a previous pick cannot linger.
         adapter.setSubtitleStyle(sessionId, { sizePercent: 100, color: null });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1\n',
+            'sub-pos\tvalue=100\n',
             'sub-color\tvalue=#FFFFFF\n',
         ]);
     });

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import {
     SERVER_STORAGE_API_VERSION,
     SOURCE_SYNC_CAPABILITY,
+    XTREAM_CATALOGUE_CAPABILITY,
     type ServerInstanceInfo,
     type ServerStorageStatusResponse,
 } from '@iptvnator/shared/interfaces';
@@ -15,6 +16,7 @@ import { PROFILES_CAPABILITY } from '@iptvnator/shared/interfaces/profiles';
 
 export function createInstanceRouter(deps: {
     readonly storage: ServerStorage | null;
+    readonly catalogue?: boolean;
     readonly accessTokenRequired: boolean;
     readonly cloudflareAccess?: import('../cloudflare-access').CloudflareAccessCheck;
     readonly cloudflareDeviceRegistration?: boolean;
@@ -31,11 +33,18 @@ export function createInstanceRouter(deps: {
                 ? {
                       capabilities: [
                           SOURCE_SYNC_CAPABILITY,
+                          ...(deps.catalogue
+                              ? [XTREAM_CATALOGUE_CAPABILITY]
+                              : []),
                           ACTIVITY_SYNC_CAPABILITY,
                           FAVORITES_SYNC_CAPABILITY,
                           HISTORY_SYNC_CAPABILITY,
-                          ...(deps.browserPairing ? ['browser-pairing-v1'] : []),
-                          ...(deps.cloudflareDeviceRegistration ? ['cloudflare-device-v1'] : []),
+                          ...(deps.browserPairing
+                              ? ['browser-pairing-v1']
+                              : []),
+                          ...(deps.cloudflareDeviceRegistration
+                              ? ['cloudflare-device-v1']
+                              : []),
                           PROFILES_CAPABILITY,
                       ],
                   }

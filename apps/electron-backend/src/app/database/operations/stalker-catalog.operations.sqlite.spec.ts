@@ -69,6 +69,7 @@ describe('Stalker catalog copy against SQLite', () => {
                 loaded: 2,
                 stored: 2,
                 completedAt: null,
+                checkedAt: expect.any(String),
             },
         ]);
         expect(await getStalkerCatalogState(db, 'other')).toEqual([]);
@@ -122,6 +123,106 @@ describe('Stalker catalog copy against SQLite', () => {
             stored: 1,
         });
         expect(state.completedAt).not.toBeNull();
+    });
+
+    it('counts titles per category once a full pass has ended', async () => {
+        const inCategory = (id: string, categoryId: string | null) => ({
+            ...item(id),
+            categoryId,
+        });
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ items: [inCategory('1', '7'), inCategory('2', '7')] })
+        );
+        // An unfinished copy has no counts: they would be too low.
+        expect(
+            (await getStalkerCatalogState(db, 'portal'))[0].categoryCounts
+        ).toBeUndefined();
+
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({
+                status: 'complete',
+                nextPage: 1,
+                items: [inCategory('3', '9'), inCategory('4', null)],
+            })
+        );
+
+        expect(
+            (await getStalkerCatalogState(db, 'portal'))[0].categoryCounts
+        ).toEqual({ '7': 2, '9': 1, '': 1 });
+    });
+
+    it('tells how many titles of a page an earlier pass had stored', async () => {
+        expect(await saveStalkerCatalogPage(db, 'portal', page())).toEqual({
+            success: true,
+            known: 0,
+        });
+        // The same pass serving a row again has not met an earlier copy
+        expect((await saveStalkerCatalogPage(db, 'portal', page())).known).toBe(
+            0
+        );
+
+        const refresh = await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ run: 2, items: [item('9'), item('2'), item('1')] })
+        );
+        expect(refresh.known).toBe(2);
+        // Another source's or section's rows are not this copy's
+        expect(
+            (
+                await saveStalkerCatalogPage(
+                    db,
+                    'portal',
+                    page({ type: 'series', run: 2 })
+                )
+            ).known
+        ).toBe(0);
+    });
+
+    it('keeps the titles a pass that ended early did not meet', async () => {
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ status: 'complete', nextPage: 1 })
+        );
+        sqlite.exec(
+            `UPDATE stalker_catalog_state SET completed_at = '2026-01-01T00:00:00.000Z'`
+        );
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ run: 2, items: [item('3')] })
+        );
+
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({
+                run: 2,
+                status: 'complete',
+                nextPage: 1,
+                items: [],
+                keepUnseen: true,
+            })
+        );
+
+        // Kept, and part of the pass: the next full pass can still drop them
+        expect((await getStalkerCatalogState(db, 'portal'))[0]).toMatchObject({
+            status: 'complete',
+            run: 2,
+            loaded: 3,
+            stored: 3,
+            // Still the time of the last full pass; the refresh has its own
+            completedAt: '2026-01-01T00:00:00.000Z',
+        });
+        const [state] = await getStalkerCatalogState(db, 'portal');
+        expect(Date.parse(state.checkedAt ?? '')).toBeGreaterThan(
+            Date.parse('2026-06-01T00:00:00.000Z')
+        );
     });
 
     it('keeps the last known total and completion time on a bare status write', async () => {

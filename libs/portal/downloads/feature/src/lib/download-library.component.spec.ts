@@ -155,8 +155,8 @@ describe('DownloadLibraryComponent', () => {
             },
         ]);
         await fixture.whenStable();
-        const actions = jest.fn(),
-            open = jest.fn();
+        const actions = vi.fn(),
+            open = vi.fn();
         component.itemAction.subscribe(actions);
         component.openRequested.subscribe(open);
         fixture.nativeElement

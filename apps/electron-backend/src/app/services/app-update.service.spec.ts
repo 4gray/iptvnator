@@ -211,6 +211,34 @@ describe('AppUpdateService', () => {
         expect(updaterFactory).not.toHaveBeenCalled();
     });
 
+    it('creates and configures the updater with the first check, not at construction', async () => {
+        const updater = new FakeUpdater();
+        const updaterFactory = jest.fn(() => updater);
+        const service = new AppUpdateService({
+            app: { getVersion: () => '0.22.0', isPackaged: true },
+            getMainWindow: () => createWindow(),
+            platform: 'darwin',
+            processEnv: {},
+            updater: updaterFactory,
+        });
+
+        expect(service.getStatus().supportedSelfUpdate).toBe(true);
+        expect(updaterFactory).not.toHaveBeenCalled();
+
+        await service.checkForUpdates();
+        await service.checkForUpdates();
+
+        expect(updaterFactory).toHaveBeenCalledTimes(1);
+        expect(updater.autoDownload).toBe(false);
+        expect(updater.autoInstallOnAppQuit).toBe(false);
+        expect(updater.listenerCount('update-available')).toBe(1);
+
+        updater.emit('update-available', { version: '0.23.0' });
+        expect(service.getStatus().status).toBe(
+            ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Available
+        );
+    });
+
     it('uses the build app version instead of the Electron runtime version', () => {
         const service = new AppUpdateService({
             app: {
@@ -611,9 +639,11 @@ describe('AppUpdateService', () => {
         expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
     });
 
-    it('ignores a second install while quitting and accepts a retry after failure', () => {
+    it('ignores a second install while quitting and accepts a retry after failure', async () => {
         const { service, updater } = createService();
         const update = { version: '0.24.0' };
+        // The updater exists, and reports, only once it was asked to check.
+        await service.checkForUpdates();
         updater.emit('update-downloaded', update);
 
         service.installUpdate();

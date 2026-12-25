@@ -18,6 +18,7 @@ import {
     buildXtreamImportSourceLabel,
     buildXtreamImportTypeLabel,
     buildXtreamRefreshPreparationPhaseLabel,
+    buildXtreamRefreshPreparationTone,
     buildXtreamRefreshPreparationProgressLabel,
     formatLocalizedNumber,
 } from './helpers/workspace-shell-import-labels';
@@ -136,10 +137,16 @@ export class WorkspaceShellXtreamImportService {
         // added read every type, so they wait for the whole import.
         // The store may still hold the source that was open before: its
         // import keeps publishing types while the routed source waits.
+        // A section that already shows the first page of its saved list has
+        // something to look at: the rest arrives under it, not behind a pane.
         const store = this.xtreamStore();
         const sectionType = toCatalogSyncType(section);
         return sectionType && store?.playlistId() === context.playlistId
-            ? store.contentLoadStateByType()[sectionType] !== 'ready'
+            ? store.contentLoadStateByType()[sectionType] !== 'ready' &&
+                  !(
+                      store.selectedContentType() === sectionType &&
+                      store.catalogHeadItems()
+                  )
             : true;
     });
 
@@ -260,8 +267,9 @@ export class WorkspaceShellXtreamImportService {
     });
 
     readonly xtreamImportPhaseTone = computed<XtreamImportPhaseTone>(() => {
-        if (this.activeRefreshPreparation()) {
-            return 'local';
+        const preparation = this.activeRefreshPreparation();
+        if (preparation) {
+            return buildXtreamRefreshPreparationTone(preparation.phase);
         }
 
         return buildXtreamImportPhaseTone(this.xtreamImportPhase());
@@ -296,7 +304,9 @@ export class WorkspaceShellXtreamImportService {
         this.languageTick();
         if (this.activeRefreshPreparation()) {
             return this.translateText(
-                'WORKSPACE.SHELL.XTREAM_REFRESH_DETAIL_LOCAL'
+                this.xtreamImportPhaseTone() === 'remote'
+                    ? 'WORKSPACE.SHELL.XTREAM_IMPORT_DETAIL_REMOTE'
+                    : 'WORKSPACE.SHELL.XTREAM_REFRESH_DETAIL_LOCAL'
             );
         }
 

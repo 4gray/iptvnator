@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import type { ProxyConfigState } from '@iptvnator/shared/interfaces';
+import { SettingsProxyFacade } from './settings-proxy.facade';
 import { SettingsProxySectionComponent } from './settings-proxy-section.component';
 
 describe('SettingsProxySectionComponent', () => {
@@ -13,7 +14,7 @@ describe('SettingsProxySectionComponent', () => {
 
     it('locks the form until the saved settings are loaded', async () => {
         let finish!: (state: ProxyConfigState) => void;
-        const setProxyConfig = jest.fn();
+        const setProxyConfig = vi.fn();
         window.electron = {
             getProxyConfig: () =>
                 new Promise<ProxyConfigState>((resolve) => {
@@ -28,6 +29,7 @@ describe('SettingsProxySectionComponent', () => {
                 TranslateModule.forRoot(),
             ],
         });
+        const load = vi.spyOn(TestBed.inject(SettingsProxyFacade), 'load');
         const fixture = TestBed.createComponent(SettingsProxySectionComponent);
         const query = <T extends Element>(id: string) =>
             fixture.nativeElement.querySelector(
@@ -46,6 +48,8 @@ describe('SettingsProxySectionComponent', () => {
             config: { mode: 'manual', url: 'http://proxy.example:8080' },
             passwordSet: false,
         });
+        // The native bridge promise is outside Angular's stability tracking.
+        await load.mock.results[0].value;
         await fixture.whenStable();
         fixture.detectChanges();
 

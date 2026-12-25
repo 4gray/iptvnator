@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import {
@@ -38,13 +39,13 @@ describe('SettingsBackupFacade', () => {
                 SettingsSnackbarService,
                 { provide: LazySnackBar, useClass: LazySnackBarStub },
                 MockProvider(PlaylistBackupService, {
-                    exportBackup: jest
+                    exportBackup: vi
                         .fn()
                         .mockResolvedValue(BACKUP_EXPORT_RESULT),
-                    importBackup: jest.fn(),
+                    importBackup: vi.fn(),
                 }),
                 MockProvider(XtreamStore, {
-                    reconcilePendingRestoreBlock: jest.fn(),
+                    reconcilePendingRestoreBlock: vi.fn(),
                 }),
                 provideMockStore({
                     selectors: [
@@ -74,7 +75,7 @@ describe('SettingsBackupFacade', () => {
         try {
             configure();
             expect(facade.supportsExport).toBe(false);
-            const notice = jest.spyOn(
+            const notice = vi.spyOn(
                 TestBed.inject(SettingsSnackbarService),
                 'success'
             );
@@ -89,7 +90,7 @@ describe('SettingsBackupFacade', () => {
     });
 
     it('keeps Android Touch backups import-only before TV styling is applied', async () => {
-        Reflect.set(window, 'TvShell', { postMessage: jest.fn() });
+        Reflect.set(window, 'TvShell', { postMessage: vi.fn() });
         try {
             configure();
             expect(facade.supportsExport).toBe(false);
@@ -104,7 +105,7 @@ describe('SettingsBackupFacade', () => {
         configure();
         let resolveExport: (value: typeof BACKUP_EXPORT_RESULT) => void = () =>
             undefined;
-        (playlistBackupService.exportBackup as jest.Mock).mockReturnValueOnce(
+        (playlistBackupService.exportBackup as Mock).mockReturnValueOnce(
             new Promise((resolve) => {
                 resolveExport = resolve;
             })
@@ -136,17 +137,17 @@ describe('SettingsBackupFacade', () => {
     it('blocks import while the save dialog is open and treats cancellation as a no-op', async () => {
         configure();
         let cancelSave!: (path: string | null) => void;
-        jest.spyOn(window.electron, 'saveFileDialog').mockImplementation(
+        vi.spyOn(window.electron, 'saveFileDialog').mockImplementation(
             () =>
                 new Promise((resolve) => {
                     cancelSave = resolve;
                 })
         );
-        const create = jest.spyOn(document, 'createElement');
+        const create = vi.spyOn(document, 'createElement');
         const running = facade.exportData(noWait);
         // Wait for the asynchronous backup read to reach the native dialog.
         while (!cancelSave) await Promise.resolve();
-        facade.importData(jest.fn());
+        facade.importData(vi.fn());
         expect(create).not.toHaveBeenCalled();
         cancelSave(null);
         await running;
@@ -159,15 +160,15 @@ describe('SettingsBackupFacade', () => {
     });
 
     it('falls back to browser backup download when desktop file-save preload is incomplete', async () => {
-        const saveFileDialog = jest.fn().mockResolvedValue('/tmp/backup.json');
+        const saveFileDialog = vi.fn().mockResolvedValue('/tmp/backup.json');
         window.electron = {
             platform: 'linux',
             saveFileDialog,
         } as unknown as typeof window.electron;
         configure();
 
-        const createObjectURL = jest.fn().mockReturnValue('blob:backup');
-        const revokeObjectURL = jest.fn();
+        const createObjectURL = vi.fn().mockReturnValue('blob:backup');
+        const revokeObjectURL = vi.fn();
         const originalCreateObjectURL = window.URL.createObjectURL;
         const originalRevokeObjectURL = window.URL.revokeObjectURL;
         Object.defineProperty(window.URL, 'createObjectURL', {
@@ -178,9 +179,9 @@ describe('SettingsBackupFacade', () => {
             configurable: true,
             value: revokeObjectURL,
         });
-        const clickSpy = jest
+        const clickSpy = vi
             .spyOn(HTMLAnchorElement.prototype, 'click')
-            .mockImplementation();
+            .mockImplementation(() => undefined);
 
         try {
             await facade.exportData(noWait);
@@ -204,10 +205,10 @@ describe('SettingsBackupFacade', () => {
 
     it('reports a failed export and clears the busy state', async () => {
         configure();
-        (playlistBackupService.exportBackup as jest.Mock).mockRejectedValueOnce(
+        (playlistBackupService.exportBackup as Mock).mockRejectedValueOnce(
             new Error('disk full')
         );
-        jest.spyOn(console, 'error').mockImplementation();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const snackBar = TestBed.inject(
             LazySnackBar
         ) as unknown as LazySnackBarStub;
@@ -226,14 +227,14 @@ describe('SettingsBackupFacade', () => {
         configure();
         const input = document.createElement('input');
         const file = {
-            text: jest.fn().mockResolvedValue('{}'),
+            text: vi.fn().mockResolvedValue('{}'),
         } as unknown as File;
         Object.defineProperty(input, 'files', { value: [file] });
-        const addEventListener = jest.spyOn(input, 'addEventListener');
-        const createElement = jest
+        const addEventListener = vi.spyOn(input, 'addEventListener');
+        const createElement = vi
             .spyOn(document, 'createElement')
             .mockReturnValue(input);
-        jest.spyOn(input, 'click').mockImplementation();
+        vi.spyOn(input, 'click').mockImplementation(() => undefined);
         const summary = {
             imported: 0,
             merged: 0,
@@ -241,10 +242,8 @@ describe('SettingsBackupFacade', () => {
             failed: 1,
             errors: ['pending restore state could not be consumed'],
         };
-        (playlistBackupService.importBackup as jest.Mock).mockResolvedValue(
-            summary
-        );
-        const onImported = jest.fn();
+        (playlistBackupService.importBackup as Mock).mockResolvedValue(summary);
+        const onImported = vi.fn();
         const xtreamStore = TestBed.inject(XtreamStore);
 
         facade.importData(onImported);
@@ -259,7 +258,7 @@ describe('SettingsBackupFacade', () => {
         );
         expect(onImported).toHaveBeenCalledTimes(1);
         expect(
-            (xtreamStore.reconcilePendingRestoreBlock as jest.Mock).mock
+            (xtreamStore.reconcilePendingRestoreBlock as Mock).mock
                 .invocationCallOrder[0]
         ).toBeLessThan(onImported.mock.invocationCallOrder[0]);
         createElement.mockRestore();
@@ -275,12 +274,12 @@ describe('SettingsBackupFacade', () => {
                 }),
         };
         Object.defineProperty(input, 'files', { value: [file] });
-        const listeners = jest.spyOn(input, 'addEventListener');
-        const create = jest
+        const listeners = vi.spyOn(input, 'addEventListener');
+        const create = vi
             .spyOn(document, 'createElement')
             .mockReturnValue(input);
-        jest.spyOn(input, 'click').mockImplementation();
-        (playlistBackupService.importBackup as jest.Mock).mockResolvedValue({
+        vi.spyOn(input, 'click').mockImplementation(() => undefined);
+        (playlistBackupService.importBackup as Mock).mockResolvedValue({
             imported: 1,
             merged: 0,
             skipped: 0,
@@ -288,12 +287,12 @@ describe('SettingsBackupFacade', () => {
             errors: [],
         });
         try {
-            facade.importData(jest.fn());
+            facade.importData(vi.fn());
             const change = listeners.mock.calls.find(
                 ([name]) => name === 'change'
             )?.[1] as (event: Event) => Promise<void>;
             const running = change({ target: input } as unknown as Event);
-            facade.importData(jest.fn());
+            facade.importData(vi.fn());
             await facade.exportData(noWait);
             expect(create).toHaveBeenCalledTimes(1);
             expect(playlistBackupService.exportBackup).not.toHaveBeenCalled();
@@ -331,16 +330,20 @@ describe('SettingsBackupFacade', () => {
             Object.defineProperty(input, 'files', {
                 value: [{ text: () => Promise.resolve('{}') }],
             });
-            const listeners = jest.spyOn(input, 'addEventListener');
-            const create = jest
+            const listeners = vi.spyOn(input, 'addEventListener');
+            const create = vi
                 .spyOn(document, 'createElement')
                 .mockReturnValue(input);
-            jest.spyOn(input, 'click').mockImplementation();
-            (playlistBackupService.importBackup as jest.Mock).mockResolvedValue(
-                { imported: 1, merged: 0, skipped: 0, failed: 0, errors: [] }
-            );
+            vi.spyOn(input, 'click').mockImplementation(() => undefined);
+            (playlistBackupService.importBackup as Mock).mockResolvedValue({
+                imported: 1,
+                merged: 0,
+                skipped: 0,
+                failed: 0,
+                errors: [],
+            });
             try {
-                facade.importData(jest.fn());
+                facade.importData(vi.fn());
                 trigger.disabled = true;
                 other.focus();
                 other.blur();
@@ -377,14 +380,16 @@ describe('SettingsBackupFacade', () => {
                 },
             ],
         });
-        const listeners = jest.spyOn(input, 'addEventListener');
-        const create = jest
+        const listeners = vi.spyOn(input, 'addEventListener');
+        const create = vi
             .spyOn(document, 'createElement')
             .mockReturnValue(input);
-        jest.spyOn(input, 'click').mockImplementation();
-        const log = jest.spyOn(console, 'error').mockImplementation();
+        vi.spyOn(input, 'click').mockImplementation(() => undefined);
+        const log = vi
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
         try {
-            facade.importData(jest.fn());
+            facade.importData(vi.fn());
             const change = listeners.mock.calls.find(
                 ([name]) => name === 'change'
             )?.[1] as (event: Event) => Promise<void>;

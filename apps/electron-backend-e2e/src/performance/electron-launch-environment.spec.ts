@@ -123,6 +123,35 @@ describe('Electron launch environment isolation', () => {
             );
         }
     });
+
+    it("allows DEBUG only with the app's own proxy-agent suppression", async () => {
+        const suppression =
+            '-https-proxy-agent,-http-proxy-agent,-socks-proxy-agent,-agent-base';
+        const inherited = process.env;
+        const app = {
+            electronApp: {
+                evaluate: async (
+                    read: (electron: unknown, value: string) => string[],
+                    value: string
+                ) => read(undefined, value),
+            },
+        } as never;
+        try {
+            process.env = { DEBUG: suppression, PATH: '/usr/bin' };
+            await assert.doesNotReject(
+                assertXtreamBenchmarkEnvironmentIsolated(app)
+            );
+            for (const value of ['*', `app:portal,${suppression}`]) {
+                process.env = { DEBUG: value, PATH: '/usr/bin' };
+                await assert.rejects(
+                    assertXtreamBenchmarkEnvironmentIsolated(app),
+                    /xtream-benchmark-environment-reached-electron/
+                );
+            }
+        } finally {
+            process.env = inherited;
+        }
+    });
 });
 
 function fakeApp(keys: readonly string[]) {

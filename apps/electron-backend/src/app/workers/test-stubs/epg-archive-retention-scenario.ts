@@ -5,7 +5,7 @@ import BetterSqlite3 from 'better-sqlite3';
 import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import { EpgDatabase } from '../epg-database';
-import { StreamingEpgParser } from '../epg-streaming-parser';
+import { StreamingEpgParser } from '@iptvnator/shared/epg-parser';
 
 export interface EpgArchiveRetentionResult {
     xtreamTitles: string[];

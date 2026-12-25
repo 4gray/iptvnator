@@ -154,6 +154,10 @@ const mpvMesonFlags = [
     '-Dmacos-cocoa-cb=disabled',
     '-Dswift-build=disabled',
     '-Dplain-gl=enabled',
+    // Zero-copy VideoToolbox decoding into the embedder's GL context; mpv
+    // patch 0004 allows it without the Cocoa backend. Without it every
+    // decoded frame is copied through system memory (videotoolbox-copy).
+    '-Dvideotoolbox-gl=enabled',
     // mpv defaults to b_lundef=false, which links unresolved symbols as
     // flat-namespace lookups that resolve to NULL at run time (#2487).
     '-Db_lundef=true',

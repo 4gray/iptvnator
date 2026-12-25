@@ -70,6 +70,8 @@ describe('WorkspaceShellXtreamImportService', () => {
             xtreamContentTypes?: string[];
         } | null>(null);
         const currentSection = signal('vod');
+        const selectedContentType = signal('vod');
+        const catalogHeadItems = signal<unknown[] | null>(null);
         const storePlaylistId = signal<string | null>('portal-1');
         const runtime = { isElectron: true };
         let service: WorkspaceShellXtreamImportService;
@@ -91,6 +93,8 @@ describe('WorkspaceShellXtreamImportService', () => {
             isCancellingImport.set(false);
             currentPlaylist.set(null);
             currentSection.set('vod');
+            selectedContentType.set('vod');
+            catalogHeadItems.set(null);
             storePlaylistId.set('portal-1');
             TestBed.configureTestingModule({
                 imports: [TranslateModule.forRoot()],
@@ -110,6 +114,8 @@ describe('WorkspaceShellXtreamImportService', () => {
                             isCancellingImport,
                             currentPlaylist,
                             playlistId: storePlaylistId,
+                            selectedContentType,
+                            catalogHeadItems,
                         },
                     },
                     {
@@ -189,6 +195,27 @@ describe('WorkspaceShellXtreamImportService', () => {
             activeImportSessionId.set(null);
             advance(0);
             expect(service.showXtreamImportOverlay()).toBe(false);
+        });
+
+        it('leaves a section uncovered that shows the first page of its saved list', () => {
+            activeImportSessionId.set('session-1');
+            catalogHeadItems.set([{ id: 1 }]);
+            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS * 3);
+            expect(service.showXtreamImportOverlay()).toBe(false);
+
+            // The page belongs to the selected section only.
+            selectedContentType.set('series');
+            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+            expect(service.showXtreamImportOverlay()).toBe(true);
+
+            selectedContentType.set('vod');
+            advance(0);
+            expect(service.showXtreamImportOverlay()).toBe(false);
+
+            // The view stopped showing it (another order was chosen).
+            catalogHeadItems.set(null);
+            advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+            expect(service.showXtreamImportOverlay()).toBe(true);
         });
 
         it('restarts the delay for the next load', () => {

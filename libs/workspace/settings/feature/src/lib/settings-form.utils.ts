@@ -27,6 +27,8 @@ import {
     normalizeStartupWindowMode,
     normalizeSystemTheme,
     normalizeThemeAccent,
+    type OnlineSkipLookupConsent,
+    onlineSkipLookupConsent,
     Settings,
     CollectionScopeSetting,
     StartupBehavior,
@@ -77,6 +79,12 @@ export function createSettingsForm(
         seriesAutoplay: true,
         playerUpNextRail: true,
         playerUpNextCard: true,
+        playerSkipIntro: true,
+        playerAutoSkipIntro: false,
+        playerSkipIntroOnline: 'ask' as OnlineSkipLookupConsent,
+        playerAudioLanguage: '',
+        playerSubtitleLanguage: '',
+        playerRememberTrackLanguage: true,
         fullscreenChannelPanel: true,
         vodAutoFailover: false,
         m3uVodDetails: true,
@@ -149,6 +157,7 @@ export function createSettingsForm(
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
+        groupMovieVersions: false,
         collectionScope: 'switch' as CollectionScopeSetting,
         ...(supportsEpg
             ? {
@@ -296,6 +305,27 @@ function couchSettings(
     };
 }
 
+/**
+ * The audio and subtitle language rows ('' means no preference) and the
+ * answer about looking intro times up online.
+ */
+function trackLanguageSettings(value: {
+    playerAudioLanguage?: string | null;
+    playerSubtitleLanguage?: string | null;
+    playerRememberTrackLanguage?: boolean | null;
+    playerSkipIntroOnline?: string | null;
+}): Partial<Settings> {
+    return {
+        playerSkipIntroOnline: onlineSkipLookupConsent(
+            value.playerSkipIntroOnline
+        ),
+        playerAudioLanguage: value.playerAudioLanguage ?? '',
+        playerSubtitleLanguage: value.playerSubtitleLanguage ?? '',
+        playerRememberTrackLanguage:
+            value.playerRememberTrackLanguage !== false,
+    };
+}
+
 export function createSettingsFromFormValue(
     settingsForm: SettingsForm,
     currentSettings: Settings
@@ -313,6 +343,9 @@ export function createSettingsFromFormValue(
         seriesAutoplay: value.seriesAutoplay !== false,
         playerUpNextRail: value.playerUpNextRail ?? true,
         playerUpNextCard: value.playerUpNextCard ?? true,
+        playerSkipIntro: value.playerSkipIntro !== false,
+        playerAutoSkipIntro: value.playerAutoSkipIntro === true,
+        ...trackLanguageSettings(value),
         fullscreenChannelPanel: value.fullscreenChannelPanel ?? true,
         vodAutoFailover: value.vodAutoFailover ?? false,
         m3uVodDetails: value.m3uVodDetails ?? true,
@@ -357,6 +390,7 @@ export function createSettingsFromFormValue(
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
+        groupMovieVersions: value.groupMovieVersions === true,
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,

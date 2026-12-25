@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -133,7 +134,7 @@ describe('SettingsPlaybackSectionComponent', () => {
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: {
-                getExternalPlayerAvailability: jest.fn(
+                getExternalPlayerAvailability: vi.fn(
                     () =>
                         new Promise((resolve) => {
                             resolveProbe = resolve;
@@ -211,11 +212,11 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     describe('availability checks', () => {
         let previous: PropertyDescriptor | undefined;
-        let probe: jest.Mock;
+        let probe: Mock;
 
         beforeEach(() => {
             previous = Object.getOwnPropertyDescriptor(window, 'electron');
-            probe = jest.fn().mockResolvedValue({ mpv: true, vlc: null });
+            probe = vi.fn().mockResolvedValue({ mpv: true, vlc: null });
             Object.defineProperty(window, 'electron', {
                 configurable: true,
                 value: { getExternalPlayerAvailability: probe },
@@ -767,6 +768,52 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(queryByTestId('player-up-next-card-setting')).not.toBeNull();
     });
 
+    it('offers "Skip intro" wherever the shared controls run, with auto-skip under it', () => {
+        const form = createForm(VideoPlayer.EmbeddedMpv);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        expect(queryByTestId('player-skip-intro-setting')).toBeNull();
+
+        fixture.componentRef.setInput('frameCopyActive', true);
+        fixture.detectChanges();
+        expect(queryByTestId('player-skip-intro-setting')).not.toBeNull();
+        expect(queryByTestId('player-auto-skip-intro-setting')).not.toBeNull();
+
+        form.get('playerSkipIntro')?.setValue(false);
+        fixture.detectChanges();
+        expect(queryByTestId('player-auto-skip-intro-setting')).toBeNull();
+        expect(queryByTestId('player-skip-intro-online-setting')).toBeNull();
+
+        const web = createForm(VideoPlayer.VideoJs);
+        web.get('webPlayerSharedControls')?.setValue(true);
+        fixture.componentRef.setInput('form', web);
+        fixture.detectChanges();
+        expect(queryByTestId('player-skip-intro-setting')).not.toBeNull();
+    });
+
+    it('shows the online intro lookup as off until answered and saves the switch', () => {
+        const form = createForm(VideoPlayer.VideoJs);
+        form.get('webPlayerSharedControls')?.setValue(true);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        const toggle = () =>
+            queryByTestId('player-skip-intro-online-toggle')?.querySelector(
+                '[role="switch"]'
+            ) as HTMLButtonElement;
+
+        expect(toggle().getAttribute('aria-checked')).toBe('false');
+        expect(form.get('playerSkipIntroOnline')?.value).toBe('ask');
+
+        toggle().click();
+        fixture.detectChanges();
+        expect(form.get('playerSkipIntroOnline')?.value).toBe('on');
+        expect(form.get('playerSkipIntroOnline')?.dirty).toBe(true);
+
+        toggle().click();
+        fixture.detectChanges();
+        expect(form.get('playerSkipIntroOnline')?.value).toBe('off');
+    });
+
     it('offers the screen-resolution rendering toggle only under the frame-copy engine', () => {
         const form = createForm(VideoPlayer.EmbeddedMpv);
         form.addControl('embeddedMpvExtraOptions', new FormControl(''));
@@ -818,6 +865,12 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
         playerAmbientMode: new FormControl(false),
+        playerSkipIntro: new FormControl(true),
+        playerAutoSkipIntro: new FormControl(false),
+        playerAudioLanguage: new FormControl(''),
+        playerSubtitleLanguage: new FormControl(''),
+        playerRememberTrackLanguage: new FormControl(true),
+        playerSkipIntroOnline: new FormControl('ask'),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         playerUpNextRail: new FormControl(true),

@@ -14,6 +14,7 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
+    withSplitPlaylistRead,
 } from '@iptvnator/services';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
@@ -176,10 +177,16 @@ export class StreamResolverService {
             return undefined;
         }
 
+        const bridge = window.electron;
+        if (!bridge?.dbGetAppPlaylist) {
+            return undefined;
+        }
+
         try {
             return (
-                (await window.electron?.dbGetAppPlaylist?.(playlistId)) ??
-                undefined
+                (await withSplitPlaylistRead(bridge).dbGetAppPlaylist(
+                    playlistId
+                )) ?? undefined
             );
         } catch {
             return undefined;

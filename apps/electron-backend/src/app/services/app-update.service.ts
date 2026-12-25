@@ -166,7 +166,7 @@ export class AppUpdateService {
     private readonly isPackaged: boolean;
     private readonly supportedSelfUpdate: boolean;
     private readonly catalogs: AppUpdateReleaseCatalogs;
-    private readonly updater: AppUpdaterAdapter | null = null;
+    private resolvedUpdater: AppUpdaterAdapter | null = null;
     private channel: AppUpdateChannel;
     private checkForUpdatesPromise: Promise<ElectronBridgeAppUpdateStatus> | null =
         null;
@@ -209,13 +209,23 @@ export class AppUpdateService {
             channel: this.channel,
             installedChannel: appVersionChannel(this.currentVersion),
         };
+    }
 
-        if (this.supportedSelfUpdate) {
-            this.updater = this.resolveUpdater(options.updater);
-            this.updater.autoDownload = false;
-            this.updater.autoInstallOnAppQuit = false;
-            this.attachUpdaterEvents(this.updater);
+    /**
+     * The self-updater, created by the first check, download or install.
+     * Resolving the adapter evaluates electron-updater, which costs tens of
+     * milliseconds of main-thread time: a launch needs it once it checks for
+     * updates, not while the window is still loading.
+     */
+    private get updater(): AppUpdaterAdapter | null {
+        if (this.supportedSelfUpdate && !this.resolvedUpdater) {
+            const updater = this.resolveUpdater(this.options.updater);
+            updater.autoDownload = false;
+            updater.autoInstallOnAppQuit = false;
+            this.attachUpdaterEvents(updater);
+            this.resolvedUpdater = updater;
         }
+        return this.resolvedUpdater;
     }
 
     getStatus(): ElectronBridgeAppUpdateStatus {

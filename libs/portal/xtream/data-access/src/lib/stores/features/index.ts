@@ -1,3 +1,4 @@
+export * from './with-catalog-head.feature';
 export * from './with-content.feature';
 export * from './with-epg.feature';
 export * from './with-playback-positions.feature';

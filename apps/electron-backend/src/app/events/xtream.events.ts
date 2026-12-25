@@ -5,7 +5,6 @@ import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
  * between the frontend and the electron backend.
  */
 
-import axios from 'axios';
 import { ipcMain } from 'electron';
 import {
     PortalDebugEvent,
@@ -28,6 +27,7 @@ import {
     requestWithValidatedRedirects,
     ValidatedAxiosRequestConfig,
 } from '../util/validated-axios';
+import { loadAxios } from '../util/lazy-axios';
 import {
     HostConnectivityGuardError,
     HostRequestToken,
@@ -141,7 +141,7 @@ ipcMain.handle(
                 config.transformResponse =
                     createXtreamMeasuredTransformResponse(
                         performanceCapture,
-                        axios.defaults.transformResponse
+                        loadAxios().defaults.transformResponse
                     );
             }
 
@@ -310,7 +310,7 @@ ipcMain.handle(
             }
 
             // Format error response
-            if (axios.isAxiosError(error)) {
+            if (loadAxios().isAxiosError(error)) {
                 if (payload.probe) {
                     const message =
                         typeof error.response?.status === 'number'

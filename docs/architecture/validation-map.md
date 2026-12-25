@@ -88,6 +88,7 @@ images.
 | Electron main process entry points | `pnpm run typecheck:backend`        |
 | Unit specs and performance harness | `pnpm run typecheck:spec`           |
 | Full unit suite (all projects)     | `pnpm run test:unit:ci`             |
+| Streaming XMLTV parser             | `pnpm nx test shared-epg-parser`      |
 | EPG data access                    | `pnpm nx test epg-data-access`      |
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
 | Shared SQLite schema/connection    | `pnpm nx test database`             |
@@ -486,9 +487,10 @@ checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
 by spec file because the suite is sequential). Ubuntu always runs the whole
-suite in three shards.
+suite in four shards (Playwright balances them by test count, not by time, so
+a fourth keeps the slowest one short).
 On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
-the three Ubuntu shards
+the four Ubuntu shards
 and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual
 dispatches add macOS and Windows and summarize all three operating systems.
 There, macOS and Windows run the **platform subset** in one shard each:
@@ -596,7 +598,7 @@ pnpm nx test performance-tools
 pnpm run perf:journeys              # J1 launch, J2 open-source and J3 playback journeys, one dist/performance/journeys/<timestamp>/summary.json
 pnpm nx run electron-backend-e2e:journeys-large-library   # J1 on the large-library profile (launch-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_LARGE_LIBRARY=1
 pnpm nx run electron-backend-e2e:journeys-search-large    # J4 on the large-library profile (search-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_SEARCH_LARGE=1
-pnpm nx run electron-backend-e2e:journeys-open-source-large # J2 on the large-library profile (open-source-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_OPEN_SOURCE_LARGE=1
+pnpm nx run electron-backend-e2e:journeys-open-source-large # J2 on the large-library profile (open-source-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_OPEN_SOURCE_LARGE=1; IPTVNATOR_JOURNEY_ACCOUNT_CHECK_DELAY_MS=<ms> adds portal latency to the account check
 pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-m3u-favorites # opt-in M3U add/remove baseline; 1k/10k/50k/100k; not default CI
 pnpm nx run electron-backend-e2e:large-library-profile    # build or find that profile (cached by content hash under node_modules/.cache)
 pnpm run perf:compositing           # tile memory and composited layers per route, dist/performance/compositing/<timestamp>/summary.json

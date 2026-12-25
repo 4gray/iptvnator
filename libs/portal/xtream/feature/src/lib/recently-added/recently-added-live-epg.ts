@@ -127,6 +127,13 @@ export class RecentlyAddedLiveEpg {
         };
     }
 
+    /** The programme shown for `item`, for views that render it themselves. */
+    program(item: RecentlyAddedItem): EpgProgram | null {
+        const id = recentlyAddedStreamId(item);
+        if (!this.enabled() || id === null) return null;
+        return this.programs().get(id) ?? null;
+    }
+
     /** The channel cards now on screen; asks for the ones not answered. */
     setVisible(channels: readonly RecentlyAddedItem[]): void {
         this.visible = channels;

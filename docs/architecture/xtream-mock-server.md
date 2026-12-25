@@ -434,6 +434,7 @@ sometimes only respond to that misspelled action.
 | `tzoffset:tzoffset`       | 6006  | live:2, vod:1, series:1    | 3         | active         |
 | `emptyvod:emptyvod`       | 7007  | 2 each                     | 5         | active         |
 | `marketing:marketing`     | 8020  | live:4, vod:4, series:4    | curated   | active         |
+| `versions:versions`       | 8020  | marketing, one movie as 4K, FHD and HD | curated | active |
 | `streamdrop:streamdrop`   | 8181  | series:1                   | 1         | active         |
 | `expired:expired`         | 4004  | 4 each                     | 10        | Expired        |
 | `inactive:inactive`       | 5005  | 4 each                     | 10        | Disabled       |
@@ -592,6 +593,38 @@ read-only `window.electron.dbGetAppPlaylists()` preload call immediately after
 installing main capture. Its result is discarded: this pre-arm only guarantees
 that the exact worker can be profiled and happens before seed or measured
 capture.
+
+Each scenario pins the exact worker requests, phases, IPC calls and their
+order. They follow the app, not the other way round:
+
+- An import saves the opened section first, so a new source loads VOD, then
+  Live, then Series, and `xtream-cancel-import` cancels the VOD write.
+- Before the VOD list and the Series list are read, the window asks for their
+  first page (`DB_GET_CONTENT_HEAD`, no worker phase): two requests in an
+  import or a refresh, one in `xtream-cancel-import`, which stops at VOD.
+- `xtream-refresh-large` covers the in-place refresh: every section is
+  downloaded (categories and content together), then the saved rows are kept
+  and the new answer is merged into them, and the source is opened once from
+  SQLite. The delete step still collects the user data and reports the rows
+  it looked at, but removes nothing: its write phase reports 0 items. The
+  seed import stores no fingerprint, so this refresh is never skipped as
+  unchanged; the fixture answers with the same catalog, so the merge keeps
+  every row and writes only the positions a first refresh after an import
+  stores once. A run that opens the source twice fails with
+  `xtream-main-settlement-invalid`; that is an app race, not a harness fault.
+- `xtream-background-ui` uses the app during the same refresh. The type filter,
+  the dashboard and the way back to Sources start while sections download; the
+  sort and the search wait for the first save. Every action must finish before
+  the last section is saved, which ends the interaction window. The app does
+  not open a source the user has left, so the journey opens it itself once its
+  row offers another refresh; that opening ends the iteration total. The
+  dashboard adds three list reads and at most one `get_vod_info` for its hero,
+  which is absent when the journey leaves before the hero asks.
+
+A renderer chunk without a source map is accepted only when it contains
+nothing but imports and one re-export; its bytes are still part of the build
+identity. `DEBUG` is allowed only with the app's own proxy-agent suppression
+value.
 
 The renderer heartbeat is sampled on a fixed 50 ms deadline grid. One CDP
 delivery records every elapsed grid point, and successful capture shutdown

@@ -437,6 +437,12 @@ not acquire an invented series hierarchy. XMLTV and DRM are excluded.
 
 Settings › Diagnostics shows what the TV did recently, newest first, so a tester
 can read or photograph it on the screen; there is no other log collection.
+Each rendered log lazily reuses a localized clock and short-date formatter,
+capturing the day boundary once per render. A refresh uses the device's current
+locale and timezone; unavailable formatters fall back to native Date formatting.
+The temporary local-storage rollback
+`iptvnator.tv.disableDiagnosticsFormatterCache` (set to `1`) uses the former
+per-entry formatting path.
 `tvLog()` (`libs/tv/data-access/src/tv-log.ts`) keeps the newest 400 entries
 and saves them in local storage (`iptvnator.tv.log`) two seconds after a change
 and when the app is hidden, so they survive a restart. Clear log empties it and
@@ -719,6 +725,14 @@ record fails closed rather than replacing it. Foreign favorite addresses or
 outbox generations cannot be committed. Writes recover from quota aborts using
 the existing list-eviction policy, never clearing profile data to make space.
 
+When a playback checkpoint still encounters a quota refusal, the TV may commit
+a compact per-profile IndexedDB journal rather than rewriting the full record.
+It coalesces the latest revisions by item, verifies the current source account,
+and is bounded to 512 KiB per profile. A normal successful save folds and removes
+the journal in the same transaction; a failed journal write is never considered
+saved or queued for server delivery. Full user data and credentials are never
+copied into alternate localStorage recovery snapshots.
+
 This storage layer does not select or activate profiles. Existing clients still
 read only the historical Default record, and cannot confuse named records with
 it. Callers must use a verified adult server choice and enforce selection
@@ -742,13 +756,13 @@ through a different active profile.
 The same generation identity fences stale Default favorites work after returning
 to Default. Scope ownership is not persisted alongside user data.
 
-The named runtime exposes only local favorites, history and positions. Its
-retained shared favorite membership, outbox and consent stay inactive and are
-not overwritten by local edits. Enabling or mutating shared favorites in this
-named session is refused, as are library replacement and mixed personal/global
-edits until their atomic runtime routing exists. A global-only change keeps
-Default personal state unchanged. Returning to Default is explicit and does
-not overwrite named records.
+The named runtime exposes the selected profile's local and shared favorites,
+history and positions. Its retained membership, outbox and consent are restored
+only after verified adult selection. Library replacement and mixed
+personal/global edits are still refused. A global-only change keeps Default
+personal state unchanged, including when initializing the global favorites
+device ID before committing named consent separately. Returning to Default is
+explicit and does not overwrite named records.
 
 A keyed TV profile session now owns the existing view hooks while the durable
 repository and library stay mounted. After saved data loads, the TV makes a
@@ -784,16 +798,138 @@ once the switch succeeds, cancelling its route,
 catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the
-selected scope. Named shared-favorites settings remain explicitly unavailable and
-their retained outbox is neither shown nor delivered; scoped remote sync and
-kids' parental enforcement remain separate work.
+selected scope. Named shared favorites and server viewing progress are optional
+per profile. Recently viewed history also has separate read or share consent;
+kids' parental enforcement remains separate work.
+
+## Optional server viewing progress
+
+Library & sync offers "Read from server" for linked Xtream sources. Consent is
+specific to the selected verified adult profile, normalized library URL and
+instance, independently of favorites. Older servers without activity-v1
+cannot enable this mode. The TV verifies the live library instance, provider
+account and independently tracked activity source incarnation; every named page
+has the exact scope, and malformed or foreign address/state, cursor loops,
+empty continuation pages, more than 201 pages or 10,000 entries, replacement and
+cancellation are rejected. The Default list keeps its
+historical unscoped route. Read from server never uploads activity.
+
+The validated activity snapshot is transient and owned by the current view and
+consent generation. It overlays resume/watched state in detail, episode and
+Home Continue watching displays and playback resume, but never rewrites the
+locally persisted positions or recently viewed history. Unknown episode IDs use
+the exact provider series response, not the displayed season number. At most 40
+series detail lookups run per refresh, two at a time, newest first per source;
+verified mappings may be reused for five minutes in the same view, source and
+incarnation. Verified groups project as they complete; the periodic refresh does
+not replace a read already in progress. Unavailable or ambiguous episodes
+remain unprojected. Local playback/manual
+edits newer than the server state or made during the read take precedence,
+including manual edits whose history timestamp is unchanged. A confirmed native
+checkpoint carries its capture time as the local activity-intent clock, so a
+later server reset or resume can supersede an earlier completed playback.
+Legacy manual records without an intent clock remain protected. Disabling,
+changing the library or profile, or a failed refresh removes the remote
+projection; local data remains available.
+
+"Share with server" is a separate explicit opt-in. It uses the existing shared
+activity client, local mutation barrier, session begin/checkpoint generation
+and ordering, coalescing, idempotency receipts, leases and conflict resolution.
+A confirmed native playback creates one session; each accepted local checkpoint
+also commits its shared intent before the profile checkpoint barrier allows
+retirement. Network delivery is secondary to both durable saves. A previously
+verified exact Xtream source incarnation remains usable for offline enqueue;
+without one, playback stays local and the TV reports that limitation. The
+global activity device identity is independent of favorites. Each outbox uses
+a separate IndexedDB namespace bound to canonical URL, server instance, exact
+personal scope and write-consent generation; previous opt-out queues cannot
+become active under new consent. Obsolete namespaces are retained pending a
+safe storage cleanup policy, not erased silently; they do not replay and can
+consume storage if consent is changed repeatedly. No local archive is
+implicitly uploaded.
+Switching profiles revokes the old transport and releases delivery leases;
+returning to the same verified profile/consent retries its durable queue.
+Mark watched and explicit Reset progress use the upstream operations; Mark
+unwatched remains local because the upstream protocol cannot unset watched
+while preserving resume. Conflict choices concern the server copy and do not
+erase the locally saved positions/history. Receiving or writing activity for
+Stalker/M3U viewing progress remains separate work.
+
+## Optional server recently viewed
+
+Library & sync offers “Read from server” independently of favorites or viewing
+progress. Only the exact selected adult profile and verified library identity,
+linked Xtream provider account and current history/favorites source incarnation
+are eligible. Every named request carries the personal scope; a Default response
+or foreign source is rejected. A read snapshot augments the History screen only,
+without inventing episode resume or becoming local history. Server removals and
+clear revisions hide remote entries; the TV's existing local history is retained
+and newer local viewing takes precedence. A failed/disabled read or profile,
+library or consent change drops the associated remote projection. Read mode never
+uploads recently viewed entries or affects viewing progress.
+
+“Share with server” separately enables newly confirmed playback history, using the
+shared history engine's atomic record/outbox, idempotent operation receipts and
+clear/removal revision barrier. A confirmed playback session queues one touch
+(movie, channel or episode's verified series parent) after its local checkpoint;
+no old TV history is uploaded. The TV physically partitions the history database
+by normalized library URL, instance, personal scope and consent generation. The
+legacy web database name is unchanged. Prior generations cannot replay; their
+storage is retained until an explicit safe cleanup policy exists. Previously
+verified source incarnations are remembered before enqueue for offline retry;
+otherwise viewing history remains local. The server projection uses only the
+acknowledged base, never the shared engine's rejected local archive, so a stale
+touch rejected after a clear cannot resurrect a server entry. Explicit remove
+and per-source clear confirmations affect the selected scope on the server only;
+local history and viewing progress stay intact. Closing the title removal
+confirmation restores card focus and scroll; if removal drops that card, lost
+focus falls back to the current History navigation button. Old view/consent requests are
+fenced, and delivery remains retryable after restart.
+
+## Optional server search and browsing
+
+In Default's Library & sync settings, a verified linked Xtream source on a
+compatible library can opt into Use my server. Use this TV is the default.
+The server catalogue route verifies its instance and linked account before
+and after bounded 40-title page requests; only the stored source ID, filters
+and paging parameters cross the route. A cancelled or failed request never
+falls back to downloading the local list. Revision changes restart the
+grid's page sequence. Live channels always retain provider order in both browsing
+modes, including Home and refresh; movie/series sort preferences are unchanged.
+Update now explicitly rebuilds the current kind on the
+server, at most one refresh per kind and two catalogue requests per provider.
+A successful refresh reloads page one of the visible query without requesting
+another rebuild; a failed rebuild retains the displayed page. When the server's
+index expired and the provider is down, browsing keeps showing the server's last
+list. In this mode,
+details, episodes and EPG reuse the existing authenticated library provider
+gateway when no separate backend is configured. Each request verifies the
+stored provider account and library revision before and after use; a replaced
+source is not accepted and there is no silent fallback. An explicitly configured
+backend still wins. Playback media URLs remain handled by the selected TV player,
+not proxied by the new mode. The original local list cache and direct/device
+provider paths remain usable after an explicit switch back.
+
+Saved Favorites and History covers without artwork can request exact provider
+IDs from the verified stored Xtream catalogue in sequential bounded batches.
+Only the selected TV view owns the temporary cover projection; source changes,
+profile changes and consent changes discard it. No personal record or provider
+credential is published or persisted by this lookup. Older servers and direct
+browsing retain their existing cover fallback.
+
 ## Optional shared favorites
 
-Library settings can opt into the existing `favorites-v1` API for the server’s
-Default profile. Connecting sources alone never enables sharing. Enabling offers
+Library settings can opt into the existing `favorites-v1` API for the selected
+verified adult profile. Default keeps the existing unscoped list requests for
+older servers. Named profiles send their exact scope on every list page and
+operation address and reject missing or foreign scope replies without falling
+back to Default. Context caching includes the profile scope; legacy context
+keys already confined to a verified named record are normalized in its
+projection. Connecting sources alone never enables sharing. Enabling offers
 an explicit local import; declining keeps the archive untouched. Linked Xtream,
 Stalker and M3U favorites use the shared typed references, while episodes and
-unlinked sources stay local. History and resume positions are not synchronized.
+unlinked sources stay local. Favorites consent is independent from viewing
+progress and does not enable any activity or history request.
 
 The TV stores membership and its outbox together in its existing IndexedDB record.
 Current shared membership, including removals, projects over matching local rows;
@@ -802,6 +938,13 @@ server decisions, including concurrent removals, and never replace a newer local
 removal or an existing shared decision. Conflicting ordinary edits wait
 for “Use server choice” or “Keep TV choice”; a fresh operation ID accompanies the
 latter. Later queued actions survive acknowledgements of earlier actions.
+The rendered favorites view (including status counts and conflicts) is reused only
+for the identical committed repository snapshot and view signal. Its membership
+and linked-source lookups are indexed for linear projection work; the first active
+record still overrides a local row, and retired sources and foreign scopes stay inert.
+New profile selections and committed edits always produce a fresh projection.
+Set localStorage `iptvnator.tv.disableFavoritesProjection` to `1` for the
+original uncached scans as a temporary rollback; remove this switch by 0.28.0.
 
 Startup, foreground return, manual refresh and a 60-second foreground timer refresh
 favorites outside playback. Contexts are revalidated before delivery, are scoped by
@@ -1117,16 +1260,21 @@ list of row references per list type in each provider instance, so Home's
 three rails do not discard each other's order. Adopting a refreshed list drops
 the order built from the list it replaced, so that list can be freed even
 before its grid is opened again. Each page uses the latest category
-labels and maps only its own rows to media items. Large Xtream matching scans
-yield every 1024 rows so remote input and cancellation can run; an aborted
-scan never publishes or caches its order. TV providers expose pages of at most
+labels and maps only its own rows to media items. Direct Xtream matching scans
+check elapsed work every 128 rows, yielding near 12 ms or at most 1024 rows
+so remote input and cancellation can run. Normalized titles are memoized for
+one successfully searched list (30,000 entries, 1.5 million UTF-16 code units
+and 512 units per string). A cancelled or superseded scan does not publish
+its staged memo, and a refreshed/cleared list drops its previous memo. Literal
+matching, normalization fallback and provider sorting remain unchanged. TV providers expose pages of at most
 40 titles (or fewer if a Stalker portal page is smaller), without skipping
 rows. This bounds client materialization, not the size of an Xtream whole-list
 download or a Stalker server response. The temporary browser storage key
 `iptvnator.tv.useSixtyTitlePages` set to `1` restores 60-title client pages on
 reload; remove the key and reload to restore the default. The temporary browser storage
-key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables reuse on
-reload. Remove the key and reload to enable reuse. Retire the switch within two
+key `iptvnator.tv.disableXtreamCatalogOrderCache` set to `1` disables order
+and title memo reuse and restores the original 1024-row yield cadence on
+reload. Remove the key and reload to enable reuse and adaptive yielding. Retire the switch within two
 TV releases. The framework-free `xtreamCatalogTimestamp` uses the shared epoch
 validity policy, accepts provider ISO dates and falls back from missing series
 `added` to `last_modified`, with an on-screen explanation. Release year is never
@@ -1314,8 +1462,12 @@ whose source is no longer available remains visible with an unavailable-source
 label and a recovery message, without borrowing another source's provider.
 Explicit local source removal still removes that source's viewing data. A queued
 progress save or retry checks that the source still exists before writing.
-Global history is local TV activity, without cross-device synchronization or
-parallel connections to every provider.
+Global history defaults to local TV activity, without parallel connections to
+every provider. For opted-in server history, a verified named-history HTTP 409
+profile_missing refusal clears only that profile's pending history queues. A
+profiles_disabled refusal, outage, or unknown response retains pending intents
+for retry; only the recognized refusal code, never arbitrary server diagnostics,
+reaches the history sync engine.
 Playback-resolution retries retain the full originating control and scroll,
 including when source activation has reset the visible Home position.
 New Home actions, Cancel and Back also retire an unfinished series-details

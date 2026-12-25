@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
     Component,
     ElementRef,
@@ -23,7 +24,7 @@ import { EMPTY, ReplaySubject, of } from 'rxjs';
 import {
     GridListComponent,
     InfiniteScrollDirective,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/portal/shared/ui/catalog-grid';
 import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -36,6 +37,8 @@ import {
     PortalCatalogHideWatched,
 } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from './category-content-view.component';
+import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
+import { registerGenreBarCases } from './testing/category-genre-bar.cases';
 import { registerHideWatchedCases } from './testing/category-hide-watched.cases';
 import { registerInfiniteScrollSnapshotCases } from '../../../testing/category-infinite-scroll-snapshot.cases';
 
@@ -80,9 +83,14 @@ class MockDetailComponent {
     readonly providerOnly = input(false);
 }
 
+const translated = (key: string) =>
+    key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
+        ? 'Fetching playlist data from source...'
+        : key;
+
 describe('CategoryContentViewComponent', () => {
     let fixture: ComponentFixture<CategoryContentViewComponent>;
-    let router: { navigate: jest.Mock };
+    let router: { navigate: Mock };
     const paramMap$ = new ReplaySubject(1);
     const queryParamMap$ = new ReplaySubject(1);
     const isPaginatedContentLoading = signal(true);
@@ -113,7 +121,7 @@ describe('CategoryContentViewComponent', () => {
         isAppending,
         appendError,
         contentError,
-        retryContent: jest.fn(),
+        retryContent: vi.fn(),
         contentSortMode,
         supportsRatingSort: true,
         sortModes: undefined as readonly PortalCatalogSortMode[] | undefined,
@@ -122,23 +130,23 @@ describe('CategoryContentViewComponent', () => {
         supportsWatchStateFilter: false,
         watchStateFilter,
         watchFilterLoadState,
-        setWatchStateFilter: jest.fn(),
-        retryWatchFilterPositions: jest.fn(),
+        setWatchStateFilter: vi.fn(),
+        retryWatchFilterPositions: vi.fn(),
         minRating,
         playlist,
         isPaginatedContentLoading,
-        initialize: jest.fn(),
-        setSearchQuery: jest.fn(),
-        clearSelectedItem: jest.fn(),
-        loadMore: jest.fn(),
-        retryAppend: jest.fn(),
-        saveScrollPosition: jest.fn(),
-        consumeSavedScrollPosition: jest.fn().mockReturnValue(null),
-        setContentSortMode: jest.fn(),
-        setMinRating: jest.fn(),
-        selectItem: jest.fn().mockReturnValue(null),
-        refreshSnapshotSelection: jest.fn(),
-        getItemProgress: jest.fn().mockReturnValue({}),
+        initialize: vi.fn(),
+        setSearchQuery: vi.fn(),
+        clearSelectedItem: vi.fn(),
+        loadMore: vi.fn(),
+        retryAppend: vi.fn(),
+        saveScrollPosition: vi.fn(),
+        consumeSavedScrollPosition: vi.fn().mockReturnValue(null),
+        setContentSortMode: vi.fn(),
+        setMinRating: vi.fn(),
+        selectItem: vi.fn().mockReturnValue(null),
+        refreshSnapshotSelection: vi.fn(),
+        getItemProgress: vi.fn().mockReturnValue({}),
     };
 
     /** Opens the rating thresholds from the open refine menu. */
@@ -190,7 +198,7 @@ describe('CategoryContentViewComponent', () => {
         catalog.selectItem.mockReturnValue(null);
         catalog.refreshSnapshotSelection.mockClear();
         router = {
-            navigate: jest.fn().mockResolvedValue(true),
+            navigate: vi.fn().mockResolvedValue(true),
         };
         paramMap$.next(convertToParamMap({}));
         queryParamMap$.next(convertToParamMap({}));
@@ -201,22 +209,9 @@ describe('CategoryContentViewComponent', () => {
                 {
                     provide: TranslateService,
                     useValue: {
-                        instant: (key: string) =>
-                            key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
-                                ? 'Fetching playlist data from source...'
-                                : key,
-                        get: (key: string) =>
-                            of(
-                                key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
-                                    ? 'Fetching playlist data from source...'
-                                    : key
-                            ),
-                        stream: (key: string) =>
-                            of(
-                                key === 'WORKSPACE.SHELL.XTREAM_IMPORT_LOADING'
-                                    ? 'Fetching playlist data from source...'
-                                    : key
-                            ),
+                        instant: translated,
+                        get: (key: string) => of(translated(key)),
+                        stream: (key: string) => of(translated(key)),
                         onLangChange: EMPTY,
                         onTranslationChange: EMPTY,
                         onDefaultLangChange: EMPTY,
@@ -253,6 +248,7 @@ describe('CategoryContentViewComponent', () => {
                     imports: [
                         NgComponentOutlet,
                         InfiniteScrollDirective,
+                        CatalogGenreBarComponent,
                         MockGridListComponent,
                         StateViewComponent,
                         MatIcon,
@@ -321,7 +317,7 @@ describe('CategoryContentViewComponent', () => {
             '.category-title'
         ) as HTMLElement | null;
 
-        expect(title?.textContent?.trim()).toBe('PORTALS.ALL_ITEMS');
+        expect(title?.textContent?.trim()).toBe('PORTALS.ALL_CATEGORIES');
     });
 
     it('names the page h1 after the category, or as unnamed when blank', () => {
@@ -1177,7 +1173,7 @@ describe('CategoryContentViewComponent', () => {
             categoryItemCount.set(2);
             fixture.detectChanges();
             const grid = fixture.nativeElement.querySelector('app-grid-list');
-            const scrollTo = jest.fn();
+            const scrollTo = vi.fn();
             Object.defineProperty(grid, 'scrollTo', { value: scrollTo });
             watchStateFilter.set('in-progress');
             fixture.detectChanges();
@@ -1212,19 +1208,19 @@ describe('CategoryContentViewComponent', () => {
 
         beforeEach(() => {
             rafCallbacks = [];
-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+            vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
                 (callback: FrameRequestCallback) => {
                     rafCallbacks.push(callback);
                     return rafCallbacks.length;
                 }
             );
-            jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(
+            vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(
                 () => undefined
             );
         });
 
         afterEach(() => {
-            jest.restoreAllMocks();
+            vi.restoreAllMocks();
         });
 
         function createInfiniteFixture(): ComponentFixture<CategoryContentViewComponent> {
@@ -1302,7 +1298,7 @@ describe('CategoryContentViewComponent', () => {
             const grid = infiniteFixture.nativeElement.querySelector(
                 'app-grid-list'
             ) as HTMLElement;
-            const scrollTo = jest.fn();
+            const scrollTo = vi.fn();
             Object.defineProperty(grid, 'scrollTo', {
                 configurable: true,
                 value: scrollTo,
@@ -1314,6 +1310,9 @@ describe('CategoryContentViewComponent', () => {
             expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
         });
     });
+
+    registerGenreBarCases({ getFixture: () => fixture, catalog });
+
     registerHideWatchedCases({
         getFixture: () => fixture,
         catalog,
