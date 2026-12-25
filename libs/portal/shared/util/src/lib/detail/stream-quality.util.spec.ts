@@ -1,4 +1,8 @@
-import { readStreamInfo } from './vod-source-resolver.service';
+import {
+    formatStreamQuality,
+    readStreamInfo,
+    streamQualityLabel,
+} from './stream-quality.util';
 
 /**
  * Xtream panels disagree about the shape of `info.video` / `info.audio`.
@@ -62,5 +66,39 @@ describe('readStreamInfo', () => {
         expect(readStreamInfo(undefined)).toBeUndefined();
         expect(readStreamInfo(null)).toBeUndefined();
         expect(readStreamInfo('H.264')).toBeUndefined();
+    });
+});
+
+describe('streamQualityLabel', () => {
+    it.each([
+        [{ codec_name: 'hevc', width: 3840, height: 2160 }, '4K · HEVC'],
+        [{ codec_name: 'h264', width: 1920, height: 800 }, '1080p · H.264'],
+        [{ width: 1280, height: 720 }, '720p'],
+        // Some panels send the pixel sizes as strings.
+        [
+            { codec_name: 'h264', width: '1920', height: '1080' },
+            '1080p · H.264',
+        ],
+    ])('names the resolution and codec of %j', (video, label) => {
+        expect(streamQualityLabel(video)).toBe(label);
+    });
+
+    it.each([
+        [['H.264']],
+        [{ codec_name: 'hevc' }],
+        [{ codec_name: 'hevc', width: 0, height: 0 }],
+        [{ codec_name: 'hevc', width: 'n/a', height: '' }],
+        [[]],
+        [null],
+        [undefined],
+    ])('says nothing without pixel sizes: %j', (video) => {
+        expect(streamQualityLabel(video)).toBeNull();
+    });
+});
+
+describe('formatStreamQuality', () => {
+    it('never shows a codec without a resolution', () => {
+        expect(formatStreamQuality(undefined, 'HEVC')).toBeNull();
+        expect(formatStreamQuality('2160p', undefined)).toBe('4K');
     });
 });

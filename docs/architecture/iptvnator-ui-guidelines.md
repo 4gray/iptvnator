@@ -456,6 +456,12 @@ TMDB enrichment adds a moment later fills the compact hero instead of
 growing it. The pane is a size container (`detail`); the poster hides below
 760px of pane width.
 
+An Xtream movie's chips end their facts with the resolution and codec
+("4K · HEVC"). They come from the pixel sizes in `get_vod_info`, never from a
+title or category, and describe the copy the primary button starts: a pinned
+copy's stated facts, or no chip while they are unknown. A codec without a
+resolution is not shown (`streamQualityLabel` in `@iptvnator/portal/shared/util`).
+
 The detail shell owns vertical scrolling and follows the app's overscroll
 policy so dragging past the content cannot expose a gap beneath the workspace
 header in standalone apps.
@@ -1388,7 +1394,8 @@ Episodes render through `app-episode-item` as a flat list row or grid card,
 never a bordered box. A row is a number column, a 168px 16:9 thumbnail (with
 a light hairline border so its edge survives the light theme), the title with
 a "46 min · 12 Jan" meta line (time left once started, "Resume at 12:34" when
-no runtime is known) and the plot clamped to
+no runtime is known, "4K · HEVC" last when the provider states the picture
+size) and the plot clamped to
 two lines at 74ch, and a 112px action slot. Rows are separated by a hairline
 that gives way around a hovered, focused or highlighted row. Watched episodes
 carry a check badge on the thumbnail and muted text, and never a bar; a

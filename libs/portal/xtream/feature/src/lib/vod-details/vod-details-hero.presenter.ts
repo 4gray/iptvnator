@@ -3,13 +3,16 @@ import { TranslateService } from '@ngx-translate/core';
 import {
     formatDurationLabel,
     formatRemainingLabel,
+    formatStreamQuality,
     parseDurationSeconds,
     playbackProgressPercent,
     type ExternalPlaybackButtonLabel,
     shortCountryList,
     shortCountryName,
+    streamQualityLabel,
     type RemainingTimeLabel,
 } from '@iptvnator/portal/shared/util';
+import { factualOnly } from '@iptvnator/portal/shared/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     youtubeEmbedUrl,
@@ -17,6 +20,7 @@ import {
     type TmdbCountryFacet,
     type TmdbEnrichedCastMember,
     type TmdbGenreFacet,
+    type VodSourceDescriptor,
     type XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
@@ -51,6 +55,8 @@ interface VodDetailsHeroBindings {
     readonly info: Signal<XtreamVodInfo | null>;
     readonly position: Signal<PlaybackPositionData | null>;
     readonly hasPlaybackPosition: Signal<boolean>;
+    /** The pinned copy the primary button starts instead of the route's. */
+    readonly pinnedCopy: Signal<VodSourceDescriptor | null>;
     readonly isOfflinePrimary: Signal<boolean>;
     readonly externalLabel: Signal<ExternalPlaybackButtonLabel | null>;
     readonly externalIcon: Signal<string>;
@@ -101,6 +107,19 @@ export class VodDetailsHeroPresenter {
     readonly durationLabel = computed(() => {
         this.languageTick();
         return this.label(formatDurationLabel(this.durationSeconds()));
+    });
+
+    /**
+     * "4K · HEVC" for the copy the primary button starts. Provider facts
+     * only: a resolution guessed from a title stays in the sources panel.
+     */
+    readonly qualityLabel = computed(() => {
+        const pinned = this.bindings()?.pinnedCopy();
+        if (!pinned) {
+            return streamQualityLabel(this.info()?.video);
+        }
+        const { quality, codec } = factualOnly(pinned);
+        return formatStreamQuality(quality?.value, codec?.value);
     });
 
     /** One chip per TMDB genre facet, else the provider's list split up. */

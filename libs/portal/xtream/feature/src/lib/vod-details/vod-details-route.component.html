@@ -281,6 +281,11 @@
             @if (hero.durationLabel(); as duration) {
                 <app-meta-chip>{{ duration }}</app-meta-chip>
             }
+            @if (hero.qualityLabel(); as quality) {
+                <app-meta-chip data-testid="vod-quality">{{
+                    quality
+                }}</app-meta-chip>
+            }
             <app-age-rating-chip [certifications]="certifications()" />
             @if (hero.genreChips().length) {
                 <app-meta-chip>
