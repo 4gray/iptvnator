@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
-import { addSource, nav, start } from './helpers';
+import { addSource, fillTvField, nav, start } from './helpers';
 
 async function catalog(
     page: Page,
@@ -142,6 +142,7 @@ for (const viewport of [
                 });
 
                 await nav(page, 'Search');
+                await fillTvField(page.getByLabel('Search this source'), 'the');
                 await expect(
                     page.locator('.poster-card .poster-art small').first()
                 ).toBeVisible();
