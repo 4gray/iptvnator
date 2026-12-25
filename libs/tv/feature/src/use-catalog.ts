@@ -49,7 +49,7 @@ export function useCatalog(
         undefined,
     selection?: CategoryProjection
 ) {
-    const active = ['movies', 'series', 'search', 'live'].includes(route.view);
+    const active = activeCatalogue(route);
     const key = queryKey(source, route, sort, ready, selection);
     const [state, setState] = useState({
         key: '',
@@ -204,11 +204,9 @@ export function useCatalog(
         };
     }, [key, active]);
     return {
-        catalog: state.key === key ? state.catalog : EMPTY_VISIBLE,
-        catalogBusy: active && state.busy,
-        catalogError: state.key === key ? state.error : '',
-        hasMore: state.key === key && state.more,
+        ...visibleGrid(route, state, key, active),
         loadMore: () => {
+            if (!latest.current.active) return;
             const append = snapshot.current.catalog.items.length > 0;
             // Only Retry loading asks again while an error shows: after a
             // size refusal it lets the list be downloaded once more, in one
@@ -239,6 +237,38 @@ export function useCatalog(
             void load(false);
         },
         catalogKey: key,
+    };
+}
+
+function blankSearch(route: Route) {
+    return route.view === 'search' && !route.query.trim();
+}
+
+function activeCatalogue(route: Route) {
+    return (
+        !blankSearch(route) &&
+        ['movies', 'series', 'search', 'live'].includes(route.view)
+    );
+}
+
+function visibleGrid(
+    route: Route,
+    state: {
+        key: string;
+        catalog: Catalog;
+        busy: boolean;
+        error: string;
+        more: boolean;
+    },
+    key: string,
+    active: boolean
+) {
+    const visible = !blankSearch(route) && state.key === key;
+    return {
+        catalog: visible ? state.catalog : EMPTY_VISIBLE,
+        catalogBusy: active && state.busy,
+        catalogError: visible ? state.error : '',
+        hasMore: visible && state.more,
     };
 }
 

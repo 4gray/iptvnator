@@ -291,7 +291,9 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             />
             {!tv.busy && !list.length ? (
                 <Empty>
-                    No titles in this category. Try another category or search.
+                    {r.view === 'search' && !r.query.trim()
+                        ? 'Enter a title to search.'
+                        : 'No titles in this category. Try another category or search.'}
                 </Empty>
             ) : null}
         </>
