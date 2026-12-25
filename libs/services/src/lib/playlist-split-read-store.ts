@@ -10,7 +10,9 @@ const stores = new WeakMap<PlaylistDocumentStore, PlaylistDocumentStore>();
  * The Electron bridge as a document store whose playlist read goes through
  * the two-part read (`readAppPlaylist`) where the bridge offers it, so
  * every reader of the local store gets it without knowing. The bridge
- * object is frozen, so the store inherits everything else from it; one
+ * object is frozen, so the store is a frozen copy of it with that one
+ * method replaced. It is a plain object with its own properties like the
+ * bridge, because source sync copies the local store with a spread. One
  * store is kept per bridge object.
  */
 export function withSplitPlaylistRead(
@@ -21,12 +23,11 @@ export function withSplitPlaylistRead(
     }
     let store = stores.get(bridge);
     if (!store) {
-        store = Object.create(bridge, {
-            dbGetAppPlaylist: {
-                value: (playlistId: string, operationId?: string) =>
-                    readAppPlaylist(bridge, playlistId, operationId),
-            },
-        }) as PlaylistDocumentStore;
+        store = Object.freeze({
+            ...bridge,
+            dbGetAppPlaylist: (playlistId: string, operationId?: string) =>
+                readAppPlaylist(bridge, playlistId, operationId),
+        });
         stores.set(bridge, store);
     }
     return store;

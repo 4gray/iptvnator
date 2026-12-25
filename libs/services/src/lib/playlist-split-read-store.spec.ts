@@ -61,6 +61,24 @@ describe('local store with the two-part playlist read', () => {
         expect('dbMutateAppPlaylist' in store).toBe(false);
     });
 
+    it('keeps the bridge methods and the two-part read in a copy of the store', async () => {
+        // Source sync copies the local store before it guards a method.
+        const api = bridge(true);
+        const copy = { ...withSplitPlaylistRead(api) };
+
+        expect(Object.keys(copy).sort()).toEqual(Object.keys(api).sort());
+        expect(typeof copy.dbGetAppState?.bind(copy)).toBe('function');
+        await expect(copy.dbGetAppPlaylist('list')).resolves.toEqual({
+            _id: 'list',
+            playlist: { items: channels },
+        });
+        expect(api.dbGetAppPlaylist).toHaveBeenCalledWith(
+            'list',
+            undefined,
+            APP_PLAYLIST_SPLIT_READ
+        );
+    });
+
     it('builds one store per bridge', () => {
         const api = bridge(true);
 
