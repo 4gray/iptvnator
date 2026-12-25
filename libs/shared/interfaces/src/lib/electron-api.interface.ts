@@ -1311,6 +1311,15 @@ export interface ElectronBridgeApi {
         playlistId: string,
         type: string
     ) => Promise<ElectronBridgeXtreamContent[]>;
+    /**
+     * The first rows of a saved movie or series list in the catalog view's
+     * default order; empty while the type's import has not completed.
+     */
+    dbGetContentHead: (
+        playlistId: string,
+        type: 'movie' | 'series',
+        limit: number
+    ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,
         streams: ElectronBridgeXtreamContentStream[],

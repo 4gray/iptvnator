@@ -8,6 +8,7 @@ import { RENDERER_PERFORMANCE_PHASE } from '@iptvnator/shared/logging';
 import {
     DbCategoryType,
     XtreamCategoryFromDb,
+    XtreamContentItem,
 } from '../../data-sources/xtream-data-source.interface';
 import {
     ContentType,
@@ -59,6 +60,16 @@ export const clearCancelledPlaylistInitializationLock = (
 };
 
 /**
+ * The first page of a saved movie or series list, read ahead of the list
+ * itself. The catalog view shows it until the list has arrived.
+ */
+interface XtreamCatalogHead {
+    readonly playlistId: string;
+    readonly type: Exclude<ContentType, 'live'>;
+    readonly items: readonly XtreamContentItem[];
+}
+
+/**
  * Content state for managing categories and streams
  */
 export interface ContentState {
@@ -70,6 +81,7 @@ export interface ContentState {
     vodStreams: XtreamVodStream[];
     vodStreamsPlaylistId: string | null;
     serialStreams: XtreamSerieItem[];
+    catalogHead: XtreamCatalogHead | null;
     isLoadingCategories: boolean;
     areCategoriesWithheld: boolean;
     isLoadingContent: boolean;
@@ -107,6 +119,7 @@ export const initialContentState: ContentState = {
     vodStreams: [],
     vodStreamsPlaylistId: null,
     serialStreams: [],
+    catalogHead: null,
     isLoadingCategories: false,
     areCategoriesWithheld: false,
     isLoadingContent: false,

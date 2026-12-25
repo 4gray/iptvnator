@@ -307,6 +307,7 @@ const WORKER_REQUEST_INVENTORY: Readonly<
         request('DB_GET_CATEGORIES', 6, PHASES.categoriesRead),
         request('DB_SAVE_CATEGORIES', 3, PHASES.categoriesWrite),
         request('DB_GET_CONTENT', 1, PHASES.contentRead),
+        request('DB_GET_CONTENT_HEAD', 1),
         request('DB_SAVE_CONTENT', 1, PHASES.contentWrite, false),
         request('DB_SET_APP_STATE', 3),
         request('DB_CLEAR_XTREAM_IMPORT_CACHE', 3, PHASES.xtreamCacheClear)
@@ -332,6 +333,9 @@ function fullImportRequests(
         request('DB_GET_CATEGORIES', reads.categories, PHASES.categoriesRead),
         request('DB_SAVE_CATEGORIES', 3, PHASES.categoriesWrite),
         request('DB_GET_CONTENT', reads.content, PHASES.contentRead),
+        // The first page of the movie list and of the series list, asked
+        // for once before each list is read.
+        request('DB_GET_CONTENT_HEAD', 2),
         request('DB_SAVE_CONTENT', 3, PHASES.contentWrite),
         request('DB_SET_APP_STATE', reads.setAppState)
     );

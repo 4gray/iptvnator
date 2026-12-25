@@ -42,6 +42,7 @@ describe('XtreamCatalogFacadeService', () => {
         { xtream_id: 2, title: 'B' },
     ]);
     const selectedItem = signal<Record<string, unknown> | null>(null);
+    const catalogHeadItems = signal<Record<string, unknown>[] | null>(null);
     const hasMoreContent = signal(false);
     const isPaginatedContentLoading = signal(false);
     const contentSortMode = signal<PortalCatalogSortMode>('date-desc');
@@ -58,6 +59,7 @@ describe('XtreamCatalogFacadeService', () => {
         getSelectedCategory: selectedCategory,
         selectedCategoryId,
         getPaginatedContent: paginatedContent,
+        catalogHeadItems,
         selectItemsFromSelectedCategory: selectedCategoryItems,
         selectedItem,
         hasMoreContent,
@@ -107,6 +109,7 @@ describe('XtreamCatalogFacadeService', () => {
             { xtream_id: 2, title: 'B' },
         ]);
         selectedItem.set(null);
+        catalogHeadItems.set(null);
         hasMoreContent.set(false);
         isPaginatedContentLoading.set(false);
         contentSortMode.set('date-desc');
@@ -204,6 +207,50 @@ describe('XtreamCatalogFacadeService', () => {
         ]);
         expect(service.hasMore()).toBe(true);
         expect(service.categoryItemCount()).toBe(3);
+    });
+
+    it('shows the first page read ahead of a list that is still loading', () => {
+        const firstPage = Array.from({ length: 50 }, (_, index) => ({
+            xtream_id: index + 1,
+            title: `Synthetic Film ${index + 1}`,
+        }));
+        isPaginatedContentLoading.set(true);
+        paginatedContent.set([]);
+        selectedCategoryItems.set([]);
+        catalogHeadItems.set(firstPage);
+
+        expect(service.paginatedContent()).toEqual(firstPage);
+        expect(service.isPaginatedContentLoading()).toBe(false);
+        // A full page: the rest is on its way, and the total is not known.
+        expect(service.hasMore()).toBe(true);
+        expect(service.isAppending()).toBe(true);
+        expect(service.isItemCountPending()).toBe(true);
+        expect(service.categoryItemCount()).toBe(50);
+
+        // A page that is not full is the whole list.
+        catalogHeadItems.set(firstPage.slice(0, 7));
+        expect(service.hasMore()).toBe(false);
+        expect(service.isAppending()).toBe(false);
+        expect(service.isItemCountPending()).toBe(true);
+
+        // The list is here: the store's own selectors answer again.
+        catalogHeadItems.set(null);
+        isPaginatedContentLoading.set(false);
+        paginatedContent.set(firstPage);
+        selectedCategoryItems.set([...firstPage, { xtream_id: 51 }]);
+        hasMoreContent.set(true);
+        expect(service.paginatedContent()).toEqual(firstPage);
+        expect(service.hasMore()).toBe(true);
+        expect(service.isAppending()).toBe(false);
+        expect(service.isItemCountPending()).toBe(false);
+        expect(service.categoryItemCount()).toBe(51);
+    });
+
+    it('keeps the loading state of a list that has no first page', () => {
+        isPaginatedContentLoading.set(true);
+
+        expect(service.isPaginatedContentLoading()).toBe(true);
+        expect(service.isItemCountPending()).toBe(false);
     });
 
     it('delegates loadMore and the scroll-position handoff to the store', () => {
