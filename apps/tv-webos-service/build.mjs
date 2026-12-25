@@ -64,6 +64,7 @@ for (const file of [
     'native-library-http.cjs',
     'native-library-replies.cjs',
     'native-access.cjs',
+    'native-linked-provider.cjs',
     'isrg-root-x2.pem',
 ]) {
     copyFileSync('apps/tv-webos-service/' + file, out + '/' + file);
@@ -114,6 +115,7 @@ writeFileSync(
                         { name: 'secureRequest', public: false },
                         { name: 'secureReply', public: false },
                         { name: 'pkce', public: false },
+                        { name: 'linkedProviderMeta', public: false },
                     ],
                 },
             ],

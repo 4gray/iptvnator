@@ -176,6 +176,17 @@ export interface Progress {
     /** In-memory remote overlay only, never persisted as local playback. */
     activityRemote?: boolean;
 }
+/** Renewable private TV Access credential, bound to exactly one HTTPS instance. */
+export interface TvAccessSession {
+    origin: string;
+    instanceId: string;
+    deviceKey: string;
+    provider: string;
+    clientId: string;
+    accessToken: string;
+    refreshToken: string;
+    expiresAt: number;
+}
 export interface LibrarySettings {
     url: string;
     token: string;
@@ -183,6 +194,7 @@ export interface LibrarySettings {
     lastSync: number;
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
+    access?: TvAccessSession;
 }
 /** Read-only server activity consent is bound to the exact library and personal scope. */
 export interface ActivityReadConsent {

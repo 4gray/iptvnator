@@ -178,6 +178,7 @@ function validIdentity(text, expected) {
 }
 function registerNativeLibrary(service, appId, transport) {
     var store=createReplies(service,appId);
+    require('./native-linked-provider.cjs').registerLinkedProvider(service,appId,store);
 
 
     service.register('libraryRequest',function(message){

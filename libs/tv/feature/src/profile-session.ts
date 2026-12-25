@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     NativePlayer,
+    subscribeAccessRenewal,
     ProfileRuntime,
     UserDataRepository,
     UserDataStorage,
@@ -117,6 +118,13 @@ export function useProfileSession(serverClientOwner?: string) {
     useEffect(() => {
         applyTvTheme(data.theme, document.documentElement.style);
     }, [data.theme]);
+    useEffect(
+        () =>
+            subscribeAccessRenewal((previous, next) =>
+                repo.current!.renewCloudflare(previous, next)
+            ),
+        []
+    );
     useProfileDiscovery({
         storageReady,
         library: data.library,

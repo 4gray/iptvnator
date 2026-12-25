@@ -32,6 +32,7 @@ for (const file of [
     'native-library-http.cjs',
     'native-library-replies.cjs',
     'native-access.cjs',
+    'native-linked-provider.cjs',
     'isrg-root-x2.pem',
 ])
     assert(

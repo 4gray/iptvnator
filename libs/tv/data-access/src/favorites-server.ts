@@ -1,5 +1,6 @@
 import { libraryFetch } from './native-library-fetch';
-import type { Source } from '@iptvnator/tv/util';
+import { accessFor } from './cloudflare-access-session';
+import type { Source, TvAccessSession } from '@iptvnator/tv/util';
 import { librarySource, sameLibrarySource } from './library-sources';
 import {
     assertFavoriteState,
@@ -27,7 +28,8 @@ export class ServerFavorites {
         url: string,
         private token: string,
         private instanceId: string,
-        scope: PersonalScope = DEFAULT_PERSONAL_SCOPE
+        scope: PersonalScope = DEFAULT_PERSONAL_SCOPE,
+        private access?: TvAccessSession
     ) {
         this.url = backendUrl(url);
         this.scope = parsePersonalScope(scope);
@@ -39,6 +41,23 @@ export class ServerFavorites {
     ) {
         if (signal.aborted)
             throw new FavoritesError('Shared favorite request cancelled.');
+        if (this.access)
+            this.access = await accessFor(
+                this.access,
+                this.url,
+                this.instanceId,
+                signal
+            );
+        const headers =
+            init.headers === undefined
+                ? new Headers()
+                : new Headers(init.headers);
+        if (this.access) {
+            headers.set('authorization', 'Bearer ' + this.access.accessToken);
+            headers.set('x-iptvnator-device-key', this.access.deviceKey);
+        } else if (this.token)
+            headers.set('authorization', 'Bearer ' + this.token);
+        headers.set('x-iptvnator-instance-id', this.instanceId);
         const response = await libraryFetch(
             this.url,
             '/v1' + path,
@@ -49,13 +68,7 @@ export class ServerFavorites {
                 credentials: 'omit',
                 cache: 'no-store',
                 redirect: 'error',
-                headers: {
-                    ...(this.token
-                        ? { Authorization: `Bearer ${this.token}` }
-                        : {}),
-                    'x-iptvnator-instance-id': this.instanceId,
-                    ...init.headers,
-                },
+                headers,
             }
         );
         if (!response.ok)
