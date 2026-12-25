@@ -1,3 +1,4 @@
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 /**
  * Content IPC event handlers
  * Operations for managing and searching content (streams, movies, series)
@@ -10,6 +11,7 @@ import {
     requestWorkerWithEvents,
 } from './worker-events.utils';
 import type {
+    CategorySearchPolicy,
     ContentMetadataPatch,
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
@@ -29,9 +31,14 @@ handleBridgeWorkerRequest(
 
 handleBridgeWorkerRequest(
     'DB_GET_CONTENT',
-    (playlistId: string, type: 'live' | 'movie' | 'series') => ({
+    (
+        playlistId: string,
+        type: 'live' | 'movie' | 'series',
+        categorySelection?: CategorySelectionSnapshot
+    ) => ({
         playlistId,
         type,
+        ...(categorySelection === undefined ? {} : { categorySelection }),
     })
 );
 
@@ -127,12 +134,14 @@ handleBridgeWorkerRequest(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden = false
+        excludeHidden = false,
+        categoryPolicy?: CategorySearchPolicy
     ) => ({
         playlistId,
         searchTerm,
         types,
         excludeHidden,
+        ...(categoryPolicy === undefined ? {} : { categoryPolicy }),
     })
 );
 

@@ -149,6 +149,56 @@ describe('M3U channel search index', () => {
         }
     }
 
+    it('filters exact groups before the 5,000 match cap in both document and indexed paths', async () => {
+        const fixture = playlist(
+            'category-fixture',
+            'Category fixture',
+            Array.from({ length: 5101 }, () => 'Aurora match')
+        );
+        fixture.playlist.items.forEach((item, i) => {
+            item.group.title = i === 5100 ? 'Chosen Group' : 'Hidden Group';
+        });
+        await upsertAppPlaylist(db, fixture);
+        const options = {
+            categorySelections: [
+                {
+                    version: 1 as const,
+                    address: {
+                        instanceId: 'instance',
+                        sourceId: 'category-fixture',
+                        sourceIncarnation: 'inc',
+                        provider: 'm3u' as const,
+                        section: 'live' as const,
+                        scope: 'shared' as const,
+                    },
+                    baseline: {
+                        revision: 1,
+                        defaultEnabled: false,
+                        choices: [
+                            { categoryId: 'Chosen Group', enabled: true },
+                        ],
+                    },
+                    overrides: null,
+                    etag: '"revision1"',
+                },
+            ],
+        };
+        const run = () =>
+            globalSearch(db, 'aurora', ['live'], false, ['m3u'], options);
+        expect((await fromDocuments(run)).map((row) => row.id)).toEqual([
+            'category-fixture::category-fixture-5100',
+        ]);
+        build(200);
+        expect((await run()).map((row) => row.id)).toEqual([
+            'category-fixture::category-fixture-5100',
+        ]);
+        expect(
+            await globalSearch(db, 'aurora', ['live'], false, ['m3u'], {
+                categorySelections: [],
+            })
+        ).toEqual([]);
+    });
+
     const state = () =>
         sqlite
             .prepare(

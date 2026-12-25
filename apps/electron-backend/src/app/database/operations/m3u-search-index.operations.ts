@@ -1,6 +1,7 @@
+import type { compileSearchCategoryPolicy } from './search-category-selection';
 import type BetterSqlite3 from 'better-sqlite3';
 import { M3U_SEARCH_INDEX_STATE } from '@iptvnator/shared/database';
-import type { Channel } from '@iptvnator/shared/interfaces';
+import { M3U_EXACT_GROUP_IDENTITY_READY } from './m3u-search-index-build.operations';
 import type { AppDatabase } from '../database.types';
 import {
     normalizeSearchMatchText,
@@ -12,8 +13,9 @@ import {
     type M3uPlaylistSearchRow,
 } from './m3u-global-search';
 import {
+    type IndexedM3uChannel,
     buildScoredM3uGlobalSearchResults,
-    m3uChannelHiddenTest,
+    m3uVisibilityTests,
     toM3uGlobalSearchResult,
     type M3uHiddenFields,
     type ScoredM3uGlobalSearchResult,
@@ -52,9 +54,10 @@ const SAVED_HIDDEN = `CASE WHEN m.meta IS NOT NULL THEN json_object(
     json(COALESCE(json_extract(m.meta, '$.hiddenGroupTitles'), '[]')),
     'channelVisibility',
     json(json_extract(m.meta, '$.channelVisibility'))) END`;
-const INDEXED = `pl.payload IS NULL AND EXISTS (
+const indexedCondition = (exactGroup: boolean) => `pl.payload IS NULL AND EXISTS (
     SELECT 1 FROM m3u_search_index i
-    WHERE i.playlist_id = pl.id AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready})`;
+    WHERE i.playlist_id = pl.id AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready}
+    ${exactGroup ? `AND ${M3U_EXACT_GROUP_IDENTITY_READY}` : ''})`;
 
 interface IndexCondition {
     text: string;
@@ -136,7 +139,7 @@ function scoreIndexedRow(row: SearchRow, searchTerm: string): number | null {
  */
 function readHiddenTests(
     db: AppDatabase
-): Map<string, (channel: Channel) => boolean> {
+): Map<string, ReturnType<typeof m3uVisibilityTests>> {
     const rows = clientOf(db)
         .prepare(
             `SELECT pl.id, COALESCE(${SAVED_HIDDEN}, i.hidden_groups) AS hidden
@@ -148,7 +151,7 @@ function readHiddenTests(
     return new Map(
         rows.map(({ id, hidden }) => [
             id,
-            m3uChannelHiddenTest(parseHiddenFields(hidden)),
+            m3uVisibilityTests(parseHiddenFields(hidden)),
         ])
     );
 }
@@ -173,7 +176,8 @@ function iterateSearchRows(
     db: AppDatabase,
     searchTerm: string,
     searchText: string,
-    useIndex: boolean
+    useIndex: boolean,
+    exactGroup = false
 ): IterableIterator<SearchRow> {
     const sqlite = clientOf(db);
     const document = 'COALESCE(pl.payload, pp.payload)';
@@ -197,7 +201,7 @@ function iterateSearchRows(
          WHERE pl.type IN (${TYPES}) AND ${document} IS NOT NULL`;
     const statement = sqlite.prepare(
         useIndex
-            ? `${documents} AND NOT (${INDEXED})
+            ? `${documents} AND NOT (${indexedCondition(exactGroup)})
          UNION ALL
          SELECT 0, j.value ->> 0, j.value ->> 1, f.rowid, f.channel,
                 NULL, j.key,
@@ -210,6 +214,7 @@ function iterateSearchRows(
                 FROM playlists pl
                 JOIN m3u_search_index i ON i.playlist_id = pl.id
                      AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready}
+                     ${exactGroup ? `AND ${M3U_EXACT_GROUP_IDENTITY_READY}` : ''}
                 WHERE pl.type IN (${TYPES}) AND pl.payload IS NULL)) j
          CROSS JOIN m3u_search_fts f
          WHERE ${index.text}
@@ -245,8 +250,10 @@ interface CollectedMatches {
 function collectSearchRows(
     rows: IterableIterator<SearchRow>,
     searchTerm: string,
-    hiddenTests: ReadonlyMap<string, (channel: Channel) => boolean>,
-    limit: number
+    hiddenTests: ReadonlyMap<string, ReturnType<typeof m3uVisibilityTests>>,
+    excludeHidden: boolean,
+    limit: number,
+    selection?: ReturnType<typeof compileSearchCategoryPolicy>
 ): CollectedMatches {
     const playlists = new Map<string, PlaylistMatches>();
     let indexedMatches = 0;
@@ -281,17 +288,43 @@ function collectSearchRows(
             indexedInOrder = false;
         }
         previous = current;
-        const score = scoreIndexedRow(row, searchTerm);
-        if (score === null) {
+        const legacyScore = selection
+            ? undefined
+            : scoreIndexedRow(row, searchTerm);
+        if (legacyScore === null) continue;
+        const channel = JSON.parse(
+            row.data ?? 'null'
+        ) as IndexedM3uChannel | null;
+        const visibility = hiddenTests.get(row.id);
+        if (
+            !channel ||
+            (excludeHidden && visibility?.channelHidden(channel)) ||
+            (selection
+                ? !selection(
+                      row.id,
+                      'm3u',
+                      'live',
+                      channel.categoryGroupId ?? undefined,
+                      (visibility?.groupHidden(channel) ?? false)
+                  )
+                : excludeHidden && (visibility?.groupHidden(channel) ?? false))
+        ) {
             continue;
         }
-        const channel = JSON.parse(row.data ?? 'null') as Channel | null;
-        if (!channel || hiddenTests.get(row.id)?.(channel)) {
+        const score = legacyScore ?? scoreIndexedRow(row, searchTerm);
+        if (score === null) {
             continue;
         }
         groupOf(row).matches.push([
             position,
-            { result: toM3uGlobalSearchResult(row, channel), score },
+            {
+                result: toM3uGlobalSearchResult(
+                    row,
+                    channel,
+                    Boolean(selection)
+                ),
+                score,
+            },
         ]);
         indexedMatches += 1;
         // Later rows belong to later channels, so none of them can be
@@ -307,7 +340,8 @@ export function searchM3uChannels(
     db: AppDatabase,
     searchTerm: string,
     excludeHidden: boolean,
-    limit: number
+    limit: number,
+    selection?: ReturnType<typeof compileSearchCategoryPolicy>
 ): ScoredM3uGlobalSearchResult[] {
     const searchText = normalizeSearchMatchText(searchTerm);
     if (!searchText || limit <= 0) {
@@ -315,10 +349,18 @@ export function searchM3uChannels(
     }
     const useIndex = isM3uSearchIndexEnabled();
     const { playlists, indexedInOrder, unindexed } = collectSearchRows(
-        iterateSearchRows(db, searchTerm, searchText, useIndex),
+        iterateSearchRows(
+            db,
+            searchTerm,
+            searchText,
+            useIndex,
+            Boolean(selection)
+        ),
         searchTerm,
-        excludeHidden && useIndex ? readHiddenTests(db) : new Map(),
-        limit
+        (excludeHidden || selection) && useIndex ? readHiddenTests(db) : new Map(),
+        excludeHidden,
+        limit,
+        selection
     );
     if (unindexed && useIndex) {
         signalM3uSearchIndexWork();
@@ -339,7 +381,8 @@ export function searchM3uChannels(
                     [playlist.document],
                     searchTerm,
                     excludeHidden,
-                    limit - results.length
+                    limit - results.length,
+                    selection
                 )
             );
             if (results.length >= limit) {
