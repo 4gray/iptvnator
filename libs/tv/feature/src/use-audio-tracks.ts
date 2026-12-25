@@ -53,9 +53,17 @@ export function useAudioTracks(element: HTMLVideoElement | null) {
         loaded();
         element.addEventListener('loadeddata', loaded);
         element.addEventListener('emptied', refresh);
+        // Some streams announce further tracks after playback has started.
+        const tracks = tracksOf(element);
+        tracks?.addEventListener?.('addtrack', loaded);
+        tracks?.addEventListener?.('removetrack', refresh);
+        tracks?.addEventListener?.('change', refresh);
         return () => {
             element.removeEventListener('loadeddata', loaded);
             element.removeEventListener('emptied', refresh);
+            tracks?.removeEventListener?.('addtrack', loaded);
+            tracks?.removeEventListener?.('removetrack', refresh);
+            tracks?.removeEventListener?.('change', refresh);
         };
     }, [element]);
     const next = () => {

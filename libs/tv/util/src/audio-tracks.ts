@@ -6,6 +6,8 @@ export interface TvAudioTrack {
 export interface TvAudioTrackList {
     readonly length: number;
     [index: number]: TvAudioTrack;
+    addEventListener?(type: string, listener: () => void): void;
+    removeEventListener?(type: string, listener: () => void): void;
 }
 /**
  * Streams tag languages with ISO 639-1 or 639-2 codes, and Tizen 5.0 cuts the

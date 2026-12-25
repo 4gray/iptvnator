@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { episodeCode, type Media } from '@iptvnator/tv/util';
+import { episodeCode, mediaKeyAction, type Media } from '@iptvnator/tv/util';
 import { useSeekScrub } from './use-seek-scrub';
 
 const paths = {
@@ -115,9 +115,15 @@ export function PlayerSeek({
     const shown = scrub.preview ?? position;
     const share = max ? Math.min(100, (shown / max) * 100) : 0;
     const keydown = (event: KeyboardEvent) => {
-        const left = arrow(event, 'ArrowLeft', 37);
+        // While a preview is pending, Rewind and Fast Forward adjust it too.
+        const media =
+            scrub.preview === undefined
+                ? undefined
+                : mediaKeyAction(event.keyCode);
+        const left = arrow(event, 'ArrowLeft', 37) || media === 'rewind';
+        const right = arrow(event, 'ArrowRight', 39) || media === 'forward';
         const enter = arrow(event, 'Enter', 13);
-        if (!left && !enter && !arrow(event, 'ArrowRight', 39)) return;
+        if (!left && !enter && !right) return;
         event.preventDefault();
         event.stopPropagation();
         if (!enter) scrub.move(left ? -1 : 1);
@@ -145,6 +151,8 @@ export function PlayerSeek({
                         backgroundImage: `linear-gradient(to right, var(--tv-accent) ${share}%, rgba(var(--tv-focus-rgb), 0.28) ${share}%)`,
                     }}
                     onKeyDown={keydown}
+                    // Other controls seek from the position shown here.
+                    onBlur={() => scrub.commit()}
                     onInput={(e) => {
                         const seconds = Number(e.currentTarget.value);
                         scrub.cancel();

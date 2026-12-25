@@ -84,6 +84,61 @@ test('TV seek bar previews arrow presses and seeks once', async ({ page }) => {
     await expect(video).toHaveAttribute('data-seeks', '1');
     await expect(page.locator('.seek output')).toHaveCount(0);
 
+    // Rewind joins a pending preview instead of being overridden by it.
+    const before = Number(await slider.inputValue());
+    await page.keyboard.press('ArrowRight');
+    await slider.evaluate((element) => {
+        const event = new KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+        });
+        Object.defineProperty(event, 'keyCode', { value: 412 });
+        element.dispatchEvent(event);
+    });
+    await expect(video).toHaveAttribute('data-seeks', '2');
+    expect(
+        await video.evaluate((v: HTMLVideoElement) => v.currentTime)
+    ).toBeLessThan(before + 1);
+
+    // Leaving the slider seeks at once.
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowDown');
     await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
+    await expect(video).toHaveAttribute('data-seeks', '3');
+    await page.waitForTimeout(900);
+    await expect(video).toHaveAttribute('data-seeks', '3');
+});
+
+test('TV audio button follows tracks announced during playback', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        // Desktop Chromium has no audioTracks.
+        const tracks = Object.assign(new EventTarget(), {
+            length: 1,
+            0: { language: 'eng', label: '', enabled: true },
+        });
+        Object.defineProperty(HTMLMediaElement.prototype, 'audioTracks', {
+            configurable: true,
+            get: () => tracks,
+        });
+        window.localStorage.setItem('iptvnator-tv-audio-language', 'de');
+    });
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.locator('[data-focus="detail-play"]').click();
+    await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
+    const audio = page.locator('[data-focus="player-audio"]');
+    await expect(audio).toHaveCount(0);
+    await page.locator('.native-player video').evaluate((video) => {
+        const { audioTracks } = video as unknown as {
+            audioTracks: EventTarget & Record<string | number, unknown>;
+        };
+        audioTracks[1] = { language: 'deu', label: '', enabled: false };
+        audioTracks['length'] = 2;
+        audioTracks.dispatchEvent(new Event('addtrack'));
+    });
+    await expect(audio).toHaveAccessibleName('Audio · Deutsch');
 });
