@@ -1,4 +1,6 @@
-import { computed } from '@angular/core';
+import { computed, inject, Injector } from '@angular/core';
+import { categorySelectionClientFor } from '@iptvnator/services';
+import { toStreamType } from './with-content.state';
 import { signalStoreFeature, type, withComputed } from '@ngrx/signals';
 import type { ContentState } from './with-content.state';
 import {
@@ -35,7 +37,7 @@ export function withCatalogHead() {
                     > & { currentPlaylist: { id: string } | null }
             >(),
         },
-        withComputed((store) => ({
+        withComputed((store, injector = inject(Injector)) => ({
             catalogHeadItems: computed(
                 (): readonly XtreamSelectionItem[] | null => {
                     const head = store.catalogHead();
@@ -49,6 +51,21 @@ export function withCatalogHead() {
                     ) {
                         return null;
                     }
+
+                    const client = categorySelectionClientFor(injector);
+                    client?.observe();
+                    const linked = client?.supports(head.playlistId) === true;
+                    if (linked) {
+                        const stamp = client!.catalogHeadStamp({
+                            sourceId: head.playlistId,
+                            provider: 'xtream',
+                            section: toStreamType(head.type) as
+                                'movie' | 'series',
+                        });
+                        if (!stamp || stamp !== head.categorySelectionStamp)
+                            return null;
+                    } else if (head.categorySelectionStamp !== undefined)
+                        return null;
 
                     const selection = {
                         contentType,

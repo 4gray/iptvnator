@@ -192,12 +192,16 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
             playlistId: string;
             type: string;
             limit: number;
+            categorySelection?: CategorySelectionSnapshot;
         };
         return getContentHead(
             db,
             payload.playlistId,
             payload.type,
-            payload.limit
+            payload.limit,
+            ...(payload.categorySelection === undefined
+                ? []
+                : [payload.categorySelection])
         );
     },
     DB_GET_GLOBAL_RECENTLY_ADDED: ({ db, message }) => {

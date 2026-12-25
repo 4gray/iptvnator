@@ -14,6 +14,7 @@ import { inject, Injectable, Injector } from '@angular/core';
 import {
     categorySelectionClientFor,
     categorySelectionSearchPolicy,
+    categorySelectionUsesServer,
     linkedCategorySelection,
     type CategorySelectionSearchTarget,
 } from './category-selection/category-selection.service';
@@ -698,7 +699,39 @@ export class DatabaseService {
         if (typeof window.electron?.dbGetContentHead !== 'function') {
             return [];
         }
-        return await window.electron.dbGetContentHead(playlistId, type, limit);
+        const requireScope = capturePersonalScopeGuard();
+        const target = {
+            sourceId: playlistId,
+            provider: 'xtream' as const,
+            section: type,
+        };
+        const client = categorySelectionClientFor(this.injector);
+        const linked = client?.supports(playlistId) === true;
+        const selection = linked ? await client!.read(target) : undefined;
+        const stamp = linked ? client!.catalogHeadStamp(target) : undefined;
+        requireScope();
+        if (linked && (!selection || !stamp)) return [];
+        const rows =
+            selection && categorySelectionUsesServer(selection)
+                ? await window.electron.dbGetContentHead(
+                      playlistId,
+                      type,
+                      limit,
+                      selection
+                  )
+                : await window.electron.dbGetContentHead(
+                      playlistId,
+                      type,
+                      limit
+                  );
+        requireScope();
+        const current = categorySelectionClientFor(this.injector);
+        if (
+            (current?.supports(playlistId) === true) !== linked ||
+            (linked && current?.catalogHeadStamp(target) !== stamp)
+        )
+            return [];
+        return rows;
     }
 
     /**

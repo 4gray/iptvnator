@@ -14,7 +14,13 @@ import {
     getAllCategories,
     saveCategories,
 } from './category.operations';
-import { getContent, globalSearch, searchContent } from './content.operations';
+import {
+    getContent,
+    getContentHead,
+    globalSearch,
+    searchContent,
+} from './content.operations';
+import { mergeXtreamCategories } from './xtream-category-merge';
 
 const snapshot = (
     sourceId = 'a',
@@ -194,6 +200,214 @@ describe('category selection before local search candidate limits', () => {
                 )
             ).map((x) => x.title)
         ).toEqual(['TV Aurora Z 1', 'TV Aurora Z 2']);
+    });
+    it('filters the provisional movie page before limits with exact linked policy and independent locks', async () => {
+        db.insert(schema.categories)
+            .values([
+                {
+                    id: 10,
+                    playlistId: 'a',
+                    type: 'movies',
+                    xtreamId: 7,
+                    rawCategoryId: '007',
+                    name: 'Exact',
+                    hidden: true,
+                },
+                {
+                    id: 11,
+                    playlistId: 'a',
+                    type: 'movies',
+                    xtreamId: 8,
+                    rawCategoryId: '8',
+                    name: 'Unselected',
+                },
+                {
+                    id: 12,
+                    playlistId: 'a',
+                    type: 'movies',
+                    xtreamId: 9,
+                    rawCategoryId: '',
+                    name: 'Ambiguous',
+                },
+                {
+                    id: 13,
+                    playlistId: 'a',
+                    type: 'movies',
+                    xtreamId: 10,
+                    rawCategoryId: '10',
+                    name: 'Locked',
+                    locked: true,
+                },
+                {
+                    id: 14,
+                    playlistId: 'b',
+                    type: 'movies',
+                    xtreamId: 7,
+                    rawCategoryId: '007',
+                    name: 'Other source',
+                },
+            ])
+            .run();
+        db.insert(schema.content)
+            .values([
+                {
+                    id: 10001,
+                    categoryId: 10,
+                    xtreamId: 1,
+                    title: 'Selected',
+                    type: 'movie',
+                    added: '10',
+                },
+                {
+                    id: 10002,
+                    categoryId: 11,
+                    xtreamId: 2,
+                    title: 'Unselected',
+                    type: 'movie',
+                    added: '20',
+                },
+                {
+                    id: 10003,
+                    categoryId: 12,
+                    xtreamId: 3,
+                    title: 'Ambiguous',
+                    type: 'movie',
+                    added: '30',
+                },
+                {
+                    id: 10004,
+                    categoryId: 13,
+                    xtreamId: 4,
+                    title: 'Locked',
+                    type: 'movie',
+                    added: '40',
+                },
+                {
+                    id: 10005,
+                    categoryId: 14,
+                    xtreamId: 5,
+                    title: 'Other',
+                    type: 'movie',
+                    added: '50',
+                },
+            ])
+            .run();
+        sqlite
+            .prepare('INSERT INTO app_state(key,value) VALUES (?,?)')
+            .run('xtream-import-status:a:movie', 'completed');
+        sqlite
+            .prepare('INSERT INTO app_state(key,value) VALUES (?,?)')
+            .run('xtream-import-status:b:movie', 'completed');
+        const selected: CategorySelectionSnapshot = {
+            ...snapshot(),
+            address: { ...snapshot().address, section: 'movie' },
+            baseline: {
+                revision: 2,
+                defaultEnabled: false,
+                choices: [
+                    { categoryId: '007', enabled: true },
+                    { categoryId: '10', enabled: true },
+                ],
+            },
+        };
+        expect(
+            (await getContentHead(db, 'a', 'movie', 1, selected)).map(
+                (r) => r.title
+            )
+        ).toEqual(['Selected']);
+        expect(
+            (await getContent(db, 'a', 'movie', undefined, selected)).map(
+                (r) => r.title
+            )
+        ).toEqual(['Selected']);
+        expect(await getContentHead(db, 'b', 'movie', 5, selected)).toEqual([]);
+        expect(await getContentHead(db, 'a', 'movie', 5, snapshot())).toEqual(
+            []
+        );
+        const numeric = {
+            ...selected,
+            baseline: {
+                ...selected.baseline,
+                choices: [{ categoryId: '7', enabled: true }],
+            },
+        };
+        expect(await getContentHead(db, 'a', 'movie', 5, numeric)).toEqual([]);
+        sqlite
+            .prepare('UPDATE app_state SET value=? WHERE key=?')
+            .run('idle', 'xtream-import-status:a:movie');
+        expect(await getContentHead(db, 'a', 'movie', 5, selected)).toEqual([]);
+    });
+    it('preserves retained rows while invalidating changed or ambiguous raw identity during refresh', async () => {
+        const rowsBefore = sqlite
+            .prepare(
+                'SELECT id,category_id,xtream_id,title FROM content ORDER BY id'
+            )
+            .all();
+        await mergeXtreamCategories(db, 'a', 'live', [
+            {
+                playlistId: 'a',
+                type: 'live',
+                xtreamId: 10,
+                rawCategoryId: '010',
+                name: 'Suppressed',
+                providerOrder: 2,
+                hidden: false,
+                locked: false,
+            },
+            {
+                playlistId: 'a',
+                type: 'live',
+                xtreamId: 20,
+                rawCategoryId: '20',
+                name: 'Selected',
+                providerOrder: 1,
+                hidden: true,
+                locked: false,
+            },
+            {
+                playlistId: 'a',
+                type: 'live',
+                xtreamId: 30,
+                rawCategoryId: '',
+                name: 'Locked',
+                providerOrder: 3,
+                hidden: false,
+                locked: true,
+            },
+            {
+                playlistId: 'a',
+                type: 'live',
+                xtreamId: 40,
+                rawCategoryId: '040',
+                name: 'New',
+                providerOrder: 4,
+                hidden: false,
+                locked: false,
+            },
+        ]);
+        const rows = await getAllCategories(db, 'a', 'live');
+        expect(rows.find((r) => r.xtream_id === 10)).toMatchObject({
+            id: 1,
+            rawCategoryId: '',
+        });
+        expect(rows.find((r) => r.xtream_id === 20)).toMatchObject({
+            id: 2,
+            rawCategoryId: '20',
+            hidden: true,
+        });
+        expect(rows.find((r) => r.xtream_id === 30)).toMatchObject({
+            id: 3,
+            rawCategoryId: '',
+            locked: true,
+        });
+        expect(rows.find((r) => r.xtream_id === 40)?.rawCategoryId).toBe('040');
+        expect(
+            sqlite
+                .prepare(
+                    'SELECT id,category_id,xtream_id,title FROM content ORDER BY id'
+                )
+                .all()
+        ).toEqual(rowsBefore);
     });
     it('refuses duplicate and mixed-incarnation policy fragments', async () => {
         const second = snapshot();

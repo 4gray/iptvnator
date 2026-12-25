@@ -44,10 +44,16 @@ handleBridgeWorkerRequest(
 
 handleBridgeWorkerRequest(
     'DB_GET_CONTENT_HEAD',
-    (playlistId: string, type: 'movie' | 'series', limit: number) => ({
+    (
+        playlistId: string,
+        type: 'movie' | 'series',
+        limit: number,
+        categorySelection?: CategorySelectionSnapshot
+    ) => ({
         playlistId,
         type,
         limit,
+        ...(categorySelection === undefined ? {} : { categorySelection }),
     })
 );
 

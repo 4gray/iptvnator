@@ -70,6 +70,8 @@ describe('linked category selection', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         setActivePersonalScope('shared');
+        source.lastSync.set(0);
+        source.state.set('connected');
         (sourceConnection as jest.Mock).mockReturnValue({
             instanceId: 'server-a',
             apiUrl: 'https://example.test',
@@ -137,6 +139,36 @@ describe('linked category selection', () => {
                 overrides: { revision: 0, choices: [] },
             })
         ).toBe(true);
+    });
+
+    it('retires provisional catalogue stamps on inventory, revision and profile changes', async () => {
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        request
+            .mockResolvedValueOnce(context)
+            .mockResolvedValueOnce(reply(fresh));
+        await client.read(target);
+        const first = client.catalogHeadStamp(target);
+        expect(first).not.toBeNull();
+        source.lastSync.set(1);
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        const updated = {
+            ...fresh,
+            baseline: { ...fresh.baseline, revision: 1 },
+            etag: '"updated"',
+        };
+        request
+            .mockResolvedValueOnce(context)
+            .mockResolvedValueOnce(reply(updated));
+        await client.read(target);
+        expect(client.catalogHeadStamp(target)).not.toBeNull();
+        expect(client.catalogHeadStamp(target)).not.toBe(first);
+        source.state.set('offline');
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        source.state.set('connected');
+        setActivePersonalScope('profile:00000000-0000-4000-8000-000000000001');
+        expect(client.catalogHeadStamp(target)).toBeNull();
+        setActivePersonalScope('shared');
+        expect(client.catalogHeadStamp(target)).toBeNull();
     });
 
     it('rejects a category response from a replaced source', async () => {

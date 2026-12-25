@@ -221,6 +221,33 @@ export class CategorySelectionService {
             : undefined;
     }
 
+    /** A first-page projection is valid only for the current verified inventory,
+     * scope generation and revision. Unlike peek(), stale cached choices cannot
+     * authorize a provisional fast catalogue page. */
+    catalogHeadStamp(target: CategorySelectionTarget): string | null {
+        const scope = this.observe();
+        if (
+            !this.supports(target.sourceId) ||
+            this.source.state() !== 'connected'
+        )
+            return null;
+        const entry = this.cache.get(this.key(target, scope));
+        if (
+            !entry ||
+            entry.inventoryStamp !== this.source.lastSync() ||
+            entry.scopeGeneration !== personalScopeGeneration() ||
+            entry.verificationEpoch !== sourceVerificationEpoch()
+        )
+            return null;
+        return JSON.stringify([
+            entry.snapshot.address,
+            entry.snapshot.etag,
+            entry.scopeGeneration,
+            entry.verificationEpoch,
+            entry.inventoryStamp,
+        ]);
+    }
+
     async read(
         target: CategorySelectionTarget,
         fresh = false

@@ -822,8 +822,7 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
-    sourceSyncLibraries?: () =>
-        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibraries?: () => import('./source-sync.interface').SavedSourceServerConnection[];
     sourceSyncLibrary?: (
         change: import('./source-sync.interface').SourceLibraryChange
     ) => Promise<number | null>;
@@ -1332,7 +1331,8 @@ export interface ElectronBridgeApi {
     dbGetContentHead: (
         playlistId: string,
         type: 'movie' | 'series',
-        limit: number
+        limit: number,
+        categorySelection?: CategorySelectionSnapshot
     ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,

@@ -1,6 +1,9 @@
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
-import { selectedXtreamCategoryCondition, singleCategoryPolicy } from './search-category-selection';
+import {
+    selectedXtreamCategoryCondition,
+    singleCategoryPolicy,
+} from './search-category-selection';
 import * as schema from '@iptvnator/shared/database/schema';
 import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
@@ -67,7 +70,10 @@ export function buildContentListQuery(
     type: ContentListType,
     selected?: SQL
 ) {
-    const conditions = [...contentListConditions(playlistId, type), ...(selected ? [selected] : [])];
+    const conditions = [
+        ...contentListConditions(playlistId, type),
+        ...(selected ? [selected] : []),
+    ];
 
     if (!isSourceFirstCatalogReadEnabled()) {
         const typeFirst = db
@@ -122,7 +128,8 @@ export async function getContentHead(
     db: AppDatabase,
     playlistId: string,
     type: string,
-    limit: number
+    limit: number,
+    snapshot?: CategorySelectionSnapshot
 ) {
     const rows = Math.trunc(Number(limit));
     if (
@@ -131,6 +138,17 @@ export async function getContentHead(
     ) {
         return [];
     }
+    // Resolve selection before checking the completed import, so an in-flight
+    // refresh cannot publish a first page from partly merged rows.
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.();
     const status = db
         .select({ value: schema.appState.value })
         .from(schema.appState)
@@ -151,7 +169,7 @@ export async function getContentHead(
             and(
                 eq(schema.content.categoryId, schema.categories.id),
                 ...contentListConditions(playlistId, type),
-                sql`coalesce(${schema.categories.hidden}, 0) = 0`
+                selected ?? sql`coalesce(${schema.categories.hidden}, 0) = 0`
             )
         )
         .orderBy(
@@ -168,7 +186,15 @@ export async function getContent(
     capturePhase?: DatabaseOperationPerformancePhaseCapture,
     snapshot?: CategorySelectionSnapshot
 ) {
-    const selected = snapshot === undefined ? undefined : (await selectedXtreamCategoryCondition(db, singleCategoryPolicy(snapshot)))?.();
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.();
     const query = buildContentListQuery(db, playlistId, type, selected);
 
     return capturePhase

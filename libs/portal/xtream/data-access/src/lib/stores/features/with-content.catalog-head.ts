@@ -1,4 +1,6 @@
 import { patchState } from '@ngrx/signals';
+import { categorySelectionClientFor } from '@iptvnator/services';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { ContentType } from '../../xtream-state';
 import { getPortalStore, XtreamContentRuntime } from './with-content.context';
 import { toStreamType } from './with-content.state';
@@ -19,6 +21,36 @@ function readsCatalogHead(): boolean {
     } catch {
         return true;
     }
+}
+
+/** The provisional read and its publication use one captured policy owner. */
+async function prepareCatalogHeadPolicy(
+    runtime: XtreamContentRuntime,
+    playlistId: string,
+    section: 'movie' | 'series'
+) {
+    const target = {
+        sourceId: playlistId,
+        provider: 'xtream' as const,
+        section,
+    };
+    const requireScope = capturePersonalScopeGuard();
+    const client = categorySelectionClientFor(runtime.injector);
+    const linked = client?.supports(playlistId) === true;
+    if (linked) await client!.read(target);
+    const stamp = linked
+        ? (client!.catalogHeadStamp(target) ?? undefined)
+        : undefined;
+    if (linked && !stamp) return undefined;
+    const isCurrent = () => {
+        requireScope();
+        const current = categorySelectionClientFor(runtime.injector);
+        return (
+            (current?.supports(playlistId) === true) === linked &&
+            (!linked || current?.catalogHeadStamp(target) === stamp)
+        );
+    };
+    return { stamp, isCurrent };
 }
 
 /**
@@ -51,13 +83,23 @@ export async function publishCatalogHead(
         return false;
     }
 
+    let categorySelectionStamp: string | undefined;
     let items: Awaited<ReturnType<typeof dataSource.getContentHead>>;
     try {
+        const section = toStreamType(type) as 'movie' | 'series';
+        const policy = await prepareCatalogHeadPolicy(
+            runtime,
+            playlistId,
+            section
+        );
+        if (!policy?.isCurrent()) return false;
+        categorySelectionStamp = policy.stamp;
         items = await dataSource.getContentHead(
             playlistId,
-            toStreamType(type) as 'movie' | 'series',
+            section,
             CATALOG_INITIAL_WINDOW
         );
+        if (!policy.isCurrent()) return false;
     } catch (error) {
         runtime.logger.warn('Catalog first page was not read', error);
         return false;
@@ -71,7 +113,14 @@ export async function publishCatalogHead(
     ) {
         return false;
     }
-    patchState(store, { catalogHead: { playlistId, type, items } });
+    patchState(store, {
+        catalogHead: {
+            playlistId,
+            type,
+            items,
+            ...(categorySelectionStamp ? { categorySelectionStamp } : {}),
+        },
+    });
     return true;
 }
 
