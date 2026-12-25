@@ -48,6 +48,7 @@ These files own worker lifecycle and IPC bridging:
 4. `apps/electron-backend/src/app/events/database/playlist.events.ts`
 5. `apps/electron-backend/src/app/events/database/xtream.events.ts`
 6. `apps/electron-backend/src/main.ts`
+7. `apps/electron-backend/src/app/startup/database-worker-prewarm.ts`
 
 ### Worker runtime
 
@@ -116,8 +117,10 @@ Worker operations use the shared table contract in
    `apps/electron-backend/src/app/events/database/`.
 3. `ipcMain.handle(...)` builds a payload and delegates to
    `DatabaseWorkerClient`.
-4. `DatabaseWorkerClient` lazily starts one long-lived `worker_threads` worker
-   and correlates requests with a generated `requestId`.
+4. `DatabaseWorkerClient` owns one long-lived `worker_threads` worker and
+   correlates requests with a generated `requestId`. The worker is started
+   ahead of the first request (see [Startup prewarm](#startup-prewarm)); a
+   request that finds none starts one.
 5. The protocol reaches the worker dispatcher, which obtains the worker
    connection and delegates SQL work to an operation module using the shared
    schema.
@@ -136,6 +139,31 @@ Worker operations use the shared table contract in
 2. A renderer supplies an `operationId` for tracked long-running work. Progress
    events and cooperative cancellation use that stable identity across the
    renderer, preload, main process, and worker.
+
+### Startup prewarm
+
+`bootstrapDeferredEvents()` ends with `prewarmDatabaseWorker()`
+(`app/startup/database-worker-prewarm.ts`), which calls
+`DatabaseWorkerClient.prewarm()` on the writable worker. The thread then
+starts and evaluates its bundle while the renderer loads, instead of inside
+the renderer's first read. Rules that keep this a pure timing change:
+
+- The worker opens SQLite on its first request only
+  (`getWorkerDatabase()`), and every request still waits for the main-process
+  schema in `handleWorkerRequest()`. A prewarmed worker therefore holds no
+  file handle while `initDatabase()` or a startup recovery runs.
+- A worker takes the parental lock state of the moment it is created, so the
+  call stays after `bootstrapParentalLockEvents()`, which sets the state a
+  renderer that has not announced itself must get.
+- `prewarm()` never throws and reports nothing: a start that fails is
+  attempted again by the first request, which carries the error as before.
+- Only the writable worker is prewarmed. The EPG search and "now playing"
+  workers need the open database's file path and still start with their first
+  request.
+
+`IPTVNATOR_DISABLE_DB_WORKER_PREWARM=1` starts the worker with the first
+request again (kill switch, remove in 0.29). Numbers:
+[startup work before the first card](performance-journeys.md#startup-work-before-the-first-card).
 
 ### Why one long-lived writer
 

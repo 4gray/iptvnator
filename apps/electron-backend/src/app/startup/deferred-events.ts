@@ -52,6 +52,7 @@ import {
 } from '../services/database-worker-client';
 import { epgReadWorkerClient } from '../services/epg-read-worker-client';
 import type { bootstrapWindowCloseGuard } from '../services/window-close-guard.service';
+import { prewarmDatabaseWorker } from './database-worker-prewarm';
 import { finishStartupAfterFirstLoad } from './finish-startup';
 import { scheduleDeferredFixPath } from './login-shell-path';
 import { stopHostedServerForRestart } from '../services/hosted-server.service';
@@ -109,6 +110,9 @@ export function bootstrapDeferredEvents(
     DatabaseEvents.bootstrapDatabaseEvents();
     EpgEvents.bootstrapEpgEvents();
     RemoteControlEvents.bootstrapRemoteControlEvents();
+    // Last, and after bootstrapParentalLockEvents() in particular: a worker
+    // is seeded with the parental lock state of the moment it is created.
+    prewarmDatabaseWorker(databaseWorkerClient);
 
     // Keep the downloads broadcaster bound to the live window. macOS can
     // rebuild the window while the process runs, and a stale reference

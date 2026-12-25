@@ -139,6 +139,19 @@ export class DatabaseWorkerClient {
     }
 
     /**
+     * Starts the worker thread ahead of the first request, so that request
+     * does not wait for the thread to start and evaluate its bundle. The
+     * worker opens SQLite on its first request only, so the schema wait at
+     * the request choke point (`worker-events.utils.ts`) still holds. Like
+     * any start it seeds the worker with the current parental lock state.
+     * Never throws: a start that fails here is attempted again by the first
+     * request, which reports the failure.
+     */
+    prewarm(): void {
+        void this.ensureWorker().then(noop, noop);
+    }
+
+    /**
      * Flips the worker's parental lock filter. Awaits readiness so the
      * message is never lost to a worker that has not started, and is posted
      * on the request port so later reads observe it in order.
