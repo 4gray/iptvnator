@@ -324,11 +324,11 @@ test('Stalker restrictive preference never returns raw unfiltered provider page'
                 '',
                 signal,
                 'title',
-                choose('"none"')
+                choose('"restrict"', '7')
             ),
-            /Selected categories are not supported/
+            /cannot safely combine/
         );
-        assert.equal(transport.calls, 0);
+        assert.equal(transport.calls, 2);
         const legacy = await client.catalog('movie', '', 0, '', signal);
         assert.equal(legacy.total, 1);
     } finally {

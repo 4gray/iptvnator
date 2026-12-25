@@ -26,10 +26,9 @@ export function CategorySelectionSettings(props: Props) {
     if (!selection.supported)
         return (
             <p>
-                Category selection for Stalker will be available in a later
-                update. Existing unrestricted browsing is unchanged. If
-                selections are restrictive, manage or reset them on your
-                desktop.
+                Stalker category editing is not available yet. For existing
+                selections, browsing requires verifiable portal category data.
+                Try a single category or change the sort if unavailable.
             </p>
         );
     if (selection.status === 'legacy')
