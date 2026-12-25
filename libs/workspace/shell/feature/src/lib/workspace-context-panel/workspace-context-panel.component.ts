@@ -35,8 +35,8 @@ import {
     ParentalLockService,
     RuntimeCapabilitiesService,
     SourceActivityService,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     toParentalLockStalkerCategoryType,
     toParentalLockXtreamCategoryType,

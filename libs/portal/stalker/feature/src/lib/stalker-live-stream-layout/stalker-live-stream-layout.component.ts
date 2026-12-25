@@ -52,11 +52,11 @@ import {
     EpgPreferencesService,
     ParentalLockService,
     PlaylistsService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { isStalkerPlaybackRequestLockCurrent } from './stalker-live-lock-guard';
 import {
     foldSearchText,

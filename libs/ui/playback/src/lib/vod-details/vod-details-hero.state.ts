@@ -5,7 +5,7 @@ import {
     playbackProgressPercent,
     type ExternalPlaybackButtonLabel,
 } from '@iptvnator/portal/shared/util';
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import {
     VideoPlayer,
     type ExternalPlayerName,

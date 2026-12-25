@@ -15,11 +15,8 @@ import type {
     StalkerCatalogChecksService,
     StalkerCatalogSyncService,
 } from '@iptvnator/portal/stalker/data-access';
-import {
-    injectTranslationTick,
-    ParentalLockService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { STALKER_CATALOG_NEW_CATEGORY_ID } from '@iptvnator/shared/interfaces';
 import type {
     CatalogSyncAction,

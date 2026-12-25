@@ -4,10 +4,8 @@ import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import {
-    CrossPortalSimilarService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { CrossPortalSimilarService } from '@iptvnator/services/cross-portal-similar';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     injectXtreamDetailNavigation,

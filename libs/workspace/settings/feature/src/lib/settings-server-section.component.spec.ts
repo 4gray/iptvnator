@@ -12,7 +12,7 @@ import {
     saveBrowserSourceConnection,
 } from '@iptvnator/services/source-sync';
 import { SettingsServerSectionComponent } from './settings-server-section.component';
-import type { AndroidLibraryControls } from '@iptvnator/services';
+import type { AndroidLibraryControls } from '@iptvnator/services/android-shell-controls';
 
 const readLocalSourcesForImport = vi.fn();
 const requestSourceServer = vi.fn();

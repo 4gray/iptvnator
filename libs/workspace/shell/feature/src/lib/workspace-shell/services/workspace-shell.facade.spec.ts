@@ -21,11 +21,8 @@ import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
 import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
-import {
-    DownloadsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     WorkspaceShellContextDrawerService,

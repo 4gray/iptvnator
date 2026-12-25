@@ -124,10 +124,10 @@ import {
     DataService,
     ParentalLockService,
     PlaylistsService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {

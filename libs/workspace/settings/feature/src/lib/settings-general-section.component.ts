@@ -13,7 +13,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { getAndroidShellControls } from '@iptvnator/services';
+import { getAndroidShellControls } from '@iptvnator/services/android-shell-controls';
 import { Language } from '@iptvnator/shared/interfaces';
 import {
     StartupBehaviorOption,

@@ -6,7 +6,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import { SeasonDownloadCoordinator } from '@iptvnator/portal/shared/data-access';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { SeasonContainerComponent } from './season-container.component';
 
 // Coverage for the default-season fallback (issue #1441): earliest season

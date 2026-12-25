@@ -11,7 +11,7 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/cross-portal-similar';
 import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
 import {
     SimilarCatalogItem,

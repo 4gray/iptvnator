@@ -7,7 +7,7 @@ import {
     WorkspaceBackParent,
 } from '@iptvnator/portal/shared/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { CatalogTitleMatchService } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import {
     DiscoverTitle,
     TmdbEnrichmentService,
