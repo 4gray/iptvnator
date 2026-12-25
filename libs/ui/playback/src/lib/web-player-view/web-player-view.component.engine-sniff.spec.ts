@@ -236,6 +236,46 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
         expect(sniffReader).toHaveBeenCalledTimes(1);
     });
 
+    it('continues HLS with HEVC video in HTML5 and never offers Video.js back', async () => {
+        await render();
+
+        vjs().hevcSegmentsFound.emit();
+        await render();
+
+        const html5 = fixture.debugElement.query(
+            By.directive(StubHtmlVideoPlayerComponent)
+        ).componentInstance as StubHtmlVideoPlayerComponent;
+        expect(query('stub-vjs-player')).toBeNull();
+        expect(query('playback-diagnostic-banner')).toBeNull();
+        expect(storedSettings.player).toBe(VideoPlayer.VideoJs);
+
+        html5.playbackIssue.emit(mediaIssue('html5'));
+        await render();
+        expect(query('playback-fallback-mpv')).not.toBeNull();
+        expect(query('playback-recommendation-videojs')).toBeNull();
+    });
+
+    it('stays in Video.js when HTML5 has already failed for this video', async () => {
+        fixture.componentRef.setInput(
+            'playerOverride',
+            VideoPlayer.Html5Player
+        );
+        await render();
+        (
+            fixture.debugElement.query(
+                By.directive(StubHtmlVideoPlayerComponent)
+            ).componentInstance as StubHtmlVideoPlayerComponent
+        ).playbackIssue.emit(mediaIssue('html5'));
+        await render();
+        query('playback-recommendation-videojs')?.click();
+        await render();
+
+        const player = vjs();
+        player.hevcSegmentsFound.emit();
+        await render();
+        expect(vjs()).toBe(player);
+    });
+
     async function render(): Promise<void> {
         fixture.detectChanges();
         await fixture.whenStable();
