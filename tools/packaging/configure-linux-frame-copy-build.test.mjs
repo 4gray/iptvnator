@@ -1099,6 +1099,8 @@ test('macOS builds play a clip with the packaged native-view runtime', () => {
         /if \[ "\$\{GITHUB_EVENT_NAME\}" = pull_request \]; then\n\s+codesign --force --deep --sign - /
     );
     assert.match(smoke, /electron-backend-e2e:packaged-native-view-smoke/);
+    // A package whose native view cannot play must not become a nightly.
+    assert.doesNotMatch(smoke, /continue-on-error/);
 });
 
 test('draft release consumes split Linux artifacts and source compliance', () => {

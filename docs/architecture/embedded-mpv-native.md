@@ -1797,8 +1797,9 @@ packaged app of both architectures in `build-and-make.yaml` with native-view
 forced and plays a synthetic H.264 clip until the addon has drawn 120 frames.
 It logs which renderer (`gl` or `sw`) and decoder the runner used but accepts
 either, because a CI machine may lack OpenGL or VideoToolbox. The step fails
-the job on pull requests and only reports on master and tag builds until it
-has passed there on signed packages. Run it against any
+the job on pull requests, master and tag builds alike; it passed on the signed
+master packages of both architectures before it became blocking there. Run it
+against any
 packaged app by setting `IPTVNATOR_E2E_PACKAGED_EXECUTABLE` to
 `IPTVnator.app/Contents/MacOS/IPTVnator`; add
 `IPTVNATOR_EMBEDDED_MPV_RENDERER=sw` to cover the software fallback.
