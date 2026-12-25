@@ -709,8 +709,16 @@ mapped/deduped by `mapDiscoverResults` (`tmdb-discover.ts`). Results are
 deliberately session-cached in memory only (FIFO-bounded Map keyed by
 mediaType|facets|language) and never persisted to `tmdb_metadata` —
 popularity rankings are volatile. Any failure returns `null` (not
-cached); the page shows its empty state, which also covers deep links
-with enrichment disabled.
+cached). `createDiscoverRouteState` tells the two `null` cases apart: with
+TMDB off (`tmdbEnabled`) the page shows `app-state-view` with an action that opens
+`/workspace/settings/tmdb` and loads once TMDB is turned on; with TMDB on
+it reports `loadFailed` and the page shows the retryable error state. An empty list means
+TMDB answered with no titles for the selection.
+
+**Surface.** The page sits on the workspace content surface and maps the
+names `app-title-results` expects (`--text-primary`, `--chip-bg`, …) to app
+tokens; it defines no palette of its own. The selected filter chip uses the
+selection tokens.
 
 **Route containers.** `XtreamDiscoverRouteComponent`
 (`libs/portal/xtream/feature/src/lib/discover/`) and

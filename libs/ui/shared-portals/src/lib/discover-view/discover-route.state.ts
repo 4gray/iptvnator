@@ -56,6 +56,8 @@ export function createDiscoverRouteState(deps: DiscoverRouteStateDeps) {
 
     const results = signal<DiscoverTitle[]>([]);
     const isLoadingResults = signal(true);
+    const loadFailed = signal(false);
+    const tmdbEnabled = computed(() => tmdbEnrichment.isEnabled());
     const catalogReady = deps.catalogReady ?? signal(true);
     const discoverRequest = createLatestRequestGuard();
 
@@ -80,6 +82,7 @@ export function createDiscoverRouteState(deps: DiscoverRouteStateDeps) {
         // commit: otherwise the older one's failure blanks valid results
         const token = discoverRequest.start();
         isLoadingResults.set(true);
+        loadFailed.set(false);
         titleScope.resetMatches();
         if (!hasDiscoverFacet(current)) {
             results.set([]);
@@ -95,12 +98,17 @@ export function createDiscoverRouteState(deps: DiscoverRouteStateDeps) {
             return;
         }
         results.set(titles ?? []);
+        // `null` with TMDB on is a failed request; with TMDB off it is the
+        // gate, which the page reports on its own.
+        loadFailed.set(titles === null && tmdbEnrichment.isEnabled());
         isLoadingResults.set(false);
         titleScope.titlesLoaded();
     };
 
     effect(() => {
         facetKey();
+        // Turning TMDB on in the settings loads the page on return.
+        tmdbEnabled();
         void loadDiscover();
     });
 
@@ -108,6 +116,9 @@ export function createDiscoverRouteState(deps: DiscoverRouteStateDeps) {
         ...titleScope,
         facets,
         isLoading: computed(() => isLoadingResults() || !catalogReady()),
+        tmdbEnabled,
+        loadFailed: loadFailed.asReadonly(),
+        retry: (): void => void loadDiscover(),
 
         /**
          * History Back; the catalog section this page lists when it opened

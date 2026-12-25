@@ -39,7 +39,10 @@ describe('Stalker workspace Back parents', () => {
                 { provide: WorkspaceBackNavigationService, useValue: { back } },
                 {
                     provide: TmdbEnrichmentService,
-                    useValue: { discoverTitles: jest.fn() },
+                    useValue: {
+                        discoverTitles: jest.fn(),
+                        isEnabled: () => true,
+                    },
                 },
                 {
                     provide: CatalogTitleMatchService,

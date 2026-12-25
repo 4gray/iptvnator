@@ -17,6 +17,8 @@ import { portalIdFromRoute } from './stalker-route-portal-id';
         [facets]="facets()"
         [items]="items()"
         [isLoading]="isLoading()"
+        [tmdbEnabled]="tmdbEnabled()"
+        [loadFailed]="loadFailed()"
         [isMatching]="isMatchingGlobal()"
         [showAvailabilityFilter]="showAvailabilityFilter()"
         [showScopeToggle]="showScopeToggle"
@@ -24,6 +26,7 @@ import { portalIdFromRoute } from './stalker-route-portal-id';
         (scopeChanged)="onScopeChanged($event)"
         (itemClicked)="openItem($event)"
         (backClicked)="goBack()"
+        (retryRequested)="retry()"
     />`,
     styles: [':host { display: block; height: 100%; min-height: 0; }'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +43,9 @@ export class StalkerDiscoverRouteComponent {
     readonly facets = this.state.facets;
     readonly items = this.state.items;
     readonly isLoading = this.state.isLoading;
+    readonly tmdbEnabled = this.state.tmdbEnabled;
+    readonly loadFailed = this.state.loadFailed;
+    readonly retry = this.state.retry;
     readonly isMatchingGlobal = this.state.isMatchingGlobal;
     readonly showAvailabilityFilter = this.state.showAvailabilityFilter;
     readonly showScopeToggle = this.state.showScopeToggle;

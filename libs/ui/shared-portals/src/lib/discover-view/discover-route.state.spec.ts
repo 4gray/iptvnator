@@ -30,6 +30,7 @@ describe('createDiscoverRouteState', () => {
     const back = vi.fn();
     const pending: ((value: DiscoverTitle[] | null) => void)[] = [];
     let discoverTitles: Mock;
+    const tmdbOn = signal(true);
 
     function create(catalogReady = signal(true)) {
         const state = TestBed.runInInjectionContext(() =>
@@ -52,6 +53,7 @@ describe('createDiscoverRouteState', () => {
     beforeEach(() => {
         queryParams.next({ type: 'movie', year: '2001' });
         back.mockReset();
+        tmdbOn.set(true);
         pending.length = 0;
         discoverTitles = vi.fn(
             () =>
@@ -75,7 +77,7 @@ describe('createDiscoverRouteState', () => {
                 { provide: WorkspaceBackNavigationService, useValue: { back } },
                 {
                     provide: TmdbEnrichmentService,
-                    useValue: { discoverTitles },
+                    useValue: { discoverTitles, isEnabled: () => tmdbOn() },
                 },
                 {
                     provide: CatalogTitleMatchService,
@@ -103,6 +105,43 @@ describe('createDiscoverRouteState', () => {
 
         expect(state.isLoading()).toBe(false);
         expect(state.items().map((item) => item.title)).toEqual(['Heat']);
+    });
+
+    it('reports a failed request and loads again on retry', async () => {
+        const state = create();
+        pending[0](null);
+        await settle();
+
+        expect(state.loadFailed()).toBe(true);
+        expect(state.items()).toEqual([]);
+
+        state.retry();
+        expect(state.loadFailed()).toBe(false);
+        expect(state.isLoading()).toBe(true);
+        pending[1]([title(1, 'Heat')]);
+        await settle();
+
+        expect(state.loadFailed()).toBe(false);
+        expect(state.items().map((item) => item.title)).toEqual(['Heat']);
+    });
+
+    it('reports TMDB being off instead of a failure and loads once it is on', async () => {
+        tmdbOn.set(false);
+        const state = create();
+        pending[0](null);
+        await settle();
+
+        expect(state.tmdbEnabled()).toBe(false);
+        expect(state.loadFailed()).toBe(false);
+
+        tmdbOn.set(true);
+        TestBed.tick();
+        expect(discoverTitles).toHaveBeenCalledTimes(2);
+        pending[1]([title(2, 'Ronin')]);
+        await settle();
+
+        expect(state.tmdbEnabled()).toBe(true);
+        expect(state.items().map((item) => item.title)).toEqual(['Ronin']);
     });
 
     it('treats a failed request as an empty list', async () => {
