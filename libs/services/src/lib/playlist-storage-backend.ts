@@ -4,6 +4,7 @@ import type {
     ElectronBridgeResult,
     Playlist,
 } from '@iptvnator/shared/interfaces';
+import { withSplitPlaylistRead } from './playlist-split-read-store';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 import {
     sourceConnection,
@@ -149,6 +150,7 @@ export class PlaylistStorageBackend {
         if (!this.runtime.supportsSqlite || typeof window === 'undefined') {
             return null;
         }
-        return (window.electron as PlaylistDocumentStore | undefined) ?? null;
+        const bridge = window.electron as PlaylistDocumentStore | undefined;
+        return bridge ? withSplitPlaylistRead(bridge) : null;
     }
 }

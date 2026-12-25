@@ -289,6 +289,25 @@ describe('main preload DB IPC contract', () => {
         }
     });
 
+    it.each(['0', '1'])(
+        'advertises the two-part playlist read according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().splitPlaylistReadEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
+
     it('advertises the guarded Xtream startup refresh protocol', () => {
         expect(getExposedApi().xtreamStartupRefreshVersion).toBe(1);
     });

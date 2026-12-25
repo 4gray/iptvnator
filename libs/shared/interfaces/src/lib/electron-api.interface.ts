@@ -1221,6 +1221,13 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeCountResult>;
     dbGetAppPlaylists: () => Promise<Playlist[]>;
     dbGetAppPlaylistMetas: () => Promise<Playlist[]>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbGetAppPlaylist` also answers in two parts
+     * when given `APP_PLAYLIST_SPLIT_READ` as its third argument; callers
+     * use `readAppPlaylist` instead of passing it themselves.
+     */
+    splitPlaylistReadEnabled?: boolean;
     dbGetAppPlaylist: (
         playlistId: string,
         /**

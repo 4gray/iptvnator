@@ -330,6 +330,8 @@ Initial M3U import profiling requires exact operation-specific phase pairs:
 - `DB_GET_APP_PLAYLIST`: `sqlite.read`, then `deserialize.playlist`. The first
   covers the awaited single-row SQLite select; the second covers
   `parseAppPlaylist`, including JSON parsing and persisted-field hydration.
+  The two-part read (below) reports the same pair: its select also cuts the
+  channels out of the document, and its `parseAppPlaylist` sees the rest.
 
 Missing, partial, reordered, or cross-operation phase sequences fail closed.
 Markers carry item counts only and do not scan or copy the payload to compute
@@ -895,6 +897,15 @@ columns only and deliberately skips the large `payload` column, which can
 contain full parsed M3U channel lists. Full playlist reads must continue using
 `DB_GET_APP_PLAYLIST` for one playlist or `DB_GET_APP_PLAYLISTS` for legacy
 full-data workflows.
+
+`DB_GET_APP_PLAYLIST` takes an optional `{ split: true }` from the renderer
+and then answers `{ playlist, document }`: the playlist without its channels
+and the stored document as text, which the page parses itself. An object of
+100,000 channels is copied three times on its way to the page and a string
+is not, so this is how the window reads an M3U playlist; contract, fallbacks
+and numbers are in the
+[M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron).
+The main process forwards the flag only when it is exactly `true`.
 
 `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS` is a dashboard-oriented M3U fast path.
 It resolves a playlist's favorite IDs to matching channel payloads inside the

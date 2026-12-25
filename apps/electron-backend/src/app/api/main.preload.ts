@@ -1,5 +1,6 @@
 import { createAppMenuListener } from './app-menu-listener';
 import type {
+    AppPlaylistSplitReadOptions,
     XtreamCatalogStateCondition,
     XtreamStartupRefreshCondition,
     ProxyConfig,
@@ -819,8 +820,18 @@ const electronApi: ElectronBridgeApi = {
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_METADATA'] !== '1',
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
-    dbGetAppPlaylist: (playlistId: string, _operationId?: string) =>
-        ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
+    splitPlaylistReadEnabled:
+        process.env['IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ'] !== '1',
+    dbGetAppPlaylist: (
+        playlistId: string,
+        _operationId?: string,
+        options?: AppPlaylistSplitReadOptions
+    ) =>
+        options?.split === true
+            ? ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId, {
+                  split: true,
+              })
+            : ipcRenderer.invoke('DB_GET_APP_PLAYLIST', playlistId),
     dbUpdatePlaylist: (
         playlistId: string,
         updates: Partial<Playlist> | ElectronBridgePlaylistInput,

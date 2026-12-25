@@ -93,6 +93,10 @@ describe('worker performance integration order', () => {
         expect(getCase).toContain('captureWorkerPerformancePhase');
         expect(getCase).toContain('performanceCapture');
         expect(getCase).toContain('getAppPlaylist');
+        // The two-part read reports the same phases through the same capture.
+        expect(getCase).toContain(
+            'getAppPlaylistSplit(db, payload.playlistId, capturePhase)'
+        );
     });
 
     it('preserves success and business errors when the finish seam throws once', async () => {
