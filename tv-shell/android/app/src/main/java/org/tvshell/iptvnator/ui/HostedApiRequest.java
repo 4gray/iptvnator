@@ -106,6 +106,8 @@ final class HostedApiRequest {
             }
             return true;
         }
+        if (path.matches("/api/v1/playlists/[^/]+/category-selection"))
+            return method.matches("GET|PATCH");
         if (path.equals("/api/v1/instance")) return method.equals("GET") || method.equals("HEAD");
         if (path.startsWith("/api/v1/profiles")) return HostedProfileRoutes.allowed(path, method);
         if (path.matches("/api/v1/(sources|playlists|activity|favorites|history|user-state|app-state)(/[^/?]+)*")) return true;
@@ -118,6 +120,8 @@ final class HostedApiRequest {
         boolean read = method.equals("GET") || method.equals("HEAD");
         if (path.matches("/api/v1/sources/[^/]+"))
             return read || method.matches("PUT|PATCH|DELETE");
+        if (path.matches("/api/v1/playlists/[^/]+/category-selection"))
+            return method.matches("GET|PATCH");
         if (path.matches("/api/v1/playlists/[^/]+"))
             return read || method.matches("PUT|DELETE");
         if (path.matches("/api/v1/(activity|favorites)/sources/[^/]+(/items)?")

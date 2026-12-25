@@ -110,8 +110,9 @@ export function isProfilePinRefusal(
     );
 }
 
-function validateProfileRequest(request: SourceServerRequest): void {
+function validateProfileRequestShape(request: SourceServerRequest): void {
     if (
+        request.categorySelection !== undefined ||
         request.source !== undefined ||
         request.history !== undefined ||
         request.favorite !== undefined ||
@@ -122,6 +123,10 @@ function validateProfileRequest(request: SourceServerRequest): void {
     ) {
         invalidRequest();
     }
+}
+
+function validateProfileRequest(request: SourceServerRequest): void {
+    validateProfileRequestShape(request);
     const needsId = [
         'profile-update',
         'profile-delete',
