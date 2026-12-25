@@ -97,6 +97,7 @@ final class HostedApiRequest {
             return true;
         }
         if (path.equals("/api/v1/instance")) return method.equals("GET") || method.equals("HEAD");
+        if (path.startsWith("/api/v1/profiles")) return HostedProfileRoutes.allowed(path, method);
         if (path.matches("/api/v1/(sources|playlists|activity|favorites|history|user-state|app-state)(/[^/?]+)*")) return true;
         if (path.matches("/api/(parse|parse-xml|xtream|stalker)")) return method.equals("GET");
         return path.matches("/api/(provider-targets|connectivity-guard/reset|v1/tmdb-transfer|v1/device-pairing/cloudflare-invite)") && method.equals("POST");

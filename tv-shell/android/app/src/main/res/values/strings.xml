@@ -62,9 +62,9 @@
     <string name="connection_certificate">The HTTPS certificate could not be verified. Check the server certificate and address.</string>
     <string name="connection_nas_token">Access token (leave blank to reuse a saved token)</string>
     <string name="connection_auth">The server requires authentication before it can be verified.</string>
-    <string name="connection_access">This address redirects to Cloudflare Access sign-in. Browser sign-in cannot connect this native app yet.</string>
+    <string name="connection_access">This server is protected by Cloudflare Access. Scan its invitation QR code to sign in.</string>
     <string name="connection_access_title">Connect with Cloudflare Access</string>
-    <string name="connection_access_qr">On the computer hosting IPTVnator, choose Cloudflare Tunnel and click Pair a device. In Android, scan that QR code from Connectivity.</string>
+    <string name="connection_access_qr">On the computer hosting IPTVnator, open Connectivity, choose Cloudflare Tunnel and click Pair a device. Scan the invitation shown there, then sign in through Cloudflare Access. A server URL by itself cannot pair an Access-protected library.</string>
     <string name="connection_no_browser">No browser is available. Install a browser to open the web player.</string>
     <string name="connection_incompatible">This address does not identify an IPTVnator server.</string>
     <string name="hosted_webview_upgrade">Update Android System WebView to use a hosted library safely.</string>
