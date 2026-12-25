@@ -24,11 +24,16 @@ export class PortalInlineSkipEpisodeDirective {
     readonly seriesTmdbId = input<string | number | null>(null);
     readonly episodeMetadata = input<SeriesEpisodeMetadata | null>(null);
 
-    readonly episode = computed(() =>
-        onlineSkipEpisode(
-            this.seriesTmdbId(),
-            this.episodeMetadata()?.seasonNumber,
-            this.episodeMetadata()?.episodeNumber
-        )
-    );
+    readonly episode = computed(() => {
+        const metadata = this.episodeMetadata();
+        // An unknown season carries a made-up number: asking with it would
+        // fetch the times of some other episode.
+        return metadata?.seasonUnknown
+            ? null
+            : onlineSkipEpisode(
+                  this.seriesTmdbId(),
+                  metadata?.seasonNumber,
+                  metadata?.episodeNumber
+              );
+    });
 }
