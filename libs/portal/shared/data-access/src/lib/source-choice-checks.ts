@@ -1,9 +1,11 @@
 import {
+    DestroyRef,
     Injector,
     computed,
     effect,
     inject,
     runInInjectionContext,
+    signal,
     untracked,
 } from '@angular/core';
 import type {
@@ -15,6 +17,8 @@ import { keepSourcesChecked } from './source-status-checks';
 
 /** A failed source is asked again after this long, so that it can return. */
 const FAILURE_RECHECK_MS = 15 * 60_000;
+/** How often an open page looks for failures that have become that old. */
+const FAILURE_AGE_POLL_MS = 5 * 60_000;
 
 /**
  * Checks, in the background, the sources that a list of titles would open
@@ -41,12 +45,20 @@ export function keepChosenSourcesChecked(titles: {
     const choice = inject(SourceChoiceService);
     const injector = inject(Injector);
     let control: string | null = null;
+    /** Time alone changes no signal, and a page can stay open for hours. */
+    const elapsed = signal(0);
 
     const wanted = computed<PlaylistMeta[]>(() => {
+        elapsed();
         const sources = choice.sources();
         const ids = new Set(titles.chosen().map((match) => match.playlistId));
+        const answers = [...ids].some(
+            (id) => sources.get(id)?.status.reachability === 'ok'
+        );
+        let failed = false;
         for (const { playlistId } of titles.candidates()) {
             const status = sources.get(playlistId)?.status;
+            failed ||= status?.reachability === 'bad';
             if (
                 (status?.reachability === 'bad' ||
                     status?.reachability === 'expired') &&
@@ -55,10 +67,8 @@ export function keepChosenSourcesChecked(titles: {
                 ids.add(playlistId);
             }
         }
-        const states = [...ids].map(
-            (id) => sources.get(id)?.status.reachability
-        );
-        if (states.includes('bad') && !states.includes('ok')) {
+        // The candidates count too: a failed source may have lost its titles.
+        if (failed && !answers) {
             // Chosen once: offline, every source would take its turn.
             control ??= latestAnswering(sources);
         }
@@ -77,7 +87,14 @@ export function keepChosenSourcesChecked(titles: {
         }
         start.destroy();
         untracked(() =>
-            runInInjectionContext(injector, () => keepSourcesChecked(wanted))
+            runInInjectionContext(injector, () => {
+                const timer = setInterval(
+                    () => elapsed.update((n) => n + 1),
+                    FAILURE_AGE_POLL_MS
+                );
+                inject(DestroyRef).onDestroy(() => clearInterval(timer));
+                keepSourcesChecked(wanted);
+            })
         );
     });
 }

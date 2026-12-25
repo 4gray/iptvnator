@@ -194,5 +194,49 @@ describe('source choice', () => {
             TestBed.tick();
             expect(checked()).toEqual(['a', 'latest']);
         });
+
+        it('asks the last answering source when a failure left no chosen title', () => {
+            statuses.set({
+                a: { reachability: 'bad', reason: 'network', checkedAt: NOW },
+                latest: { reachability: 'ok', checkedAt: NOW - MINUTE },
+            });
+            candidates.set([match('a')]);
+            start();
+            TestBed.tick();
+            expect(checked()).toEqual(['latest']);
+
+            // It fails too: the connection is down, so the title returns.
+            statuses.update((all) => ({
+                ...all,
+                latest: {
+                    reachability: 'bad',
+                    reason: 'network',
+                    checkedAt: NOW,
+                },
+            }));
+            expect(order(['a'])).toEqual(['a']);
+        });
+
+        it('asks a failed source again on a page that stays open', () => {
+            jest.useFakeTimers({ now: NOW });
+            try {
+                statuses.set({
+                    chosen: { reachability: 'ok', checkedAt: NOW },
+                    failed: { reachability: 'bad', checkedAt: NOW },
+                });
+                candidates.set([match('chosen'), match('failed')]);
+                chosen.set([match('chosen')]);
+                start();
+                TestBed.tick();
+                expect(checked()).toEqual(['chosen']);
+
+                jest.spyOn(Date, 'now').mockReturnValue(NOW + 20 * MINUTE);
+                jest.advanceTimersByTime(20 * MINUTE);
+                TestBed.tick();
+                expect(checked()).toEqual(['chosen', 'failed']);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
     });
 });

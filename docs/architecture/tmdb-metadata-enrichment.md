@@ -445,7 +445,9 @@ library holds.
   checks or later: without a connection every source fails, and the rails
   must not empty.
 - `keepChosenSourcesChecked` checks, in the background, only the sources
-  the shown cards would open, and a failed one again after 15 minutes. A
+  the shown cards would open, and a failed one again after 15 minutes, also
+  while the page stays open. When everything on the page fails, one source
+  that last answered is asked too, which tells a dead connection apart. A
   source that fails hands its titles to the next copy, which is then
   checked. The checks are desktop only and start with the first match.
 - Consumers: the four "Similar" rails, the dashboard's recommendation and
