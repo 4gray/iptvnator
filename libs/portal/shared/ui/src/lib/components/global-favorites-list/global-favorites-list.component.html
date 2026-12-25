@@ -1,8 +1,10 @@
 @if (folderView(); as folders) {
-    <app-favorite-folders-toolbar
-        [view]="folders"
-        (keydown.escape)="onSelectionEscape($event)"
-    />
+    @if (folders.folders().length || folders.selectionMode()) {
+        <app-favorite-folders-toolbar
+            [view]="folders"
+            (keydown.escape)="onSelectionEscape($event)"
+        />
+    }
 }
 <div
     appChannelScrollFocus

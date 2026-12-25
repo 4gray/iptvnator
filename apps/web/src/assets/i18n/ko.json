@@ -2313,7 +2313,7 @@
             "DONE": "완료",
             "FOLDER_ACTIONS": "폴더 작업",
             "MOVE_SELECTED": "폴더로 이동…",
-            "SELECT": "선택",
+            "SELECT": "채널 선택",
             "SELECT_ALL": "표시된 채널 모두 선택",
             "EMPTY_FOLDER": "이 폴더는 비어 있습니다",
             "FILTERED_FOLDER_HINT": "검색 조건이나 재생목록 범위를 변경해 보세요.",

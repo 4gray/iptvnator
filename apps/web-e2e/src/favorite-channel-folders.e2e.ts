@@ -566,15 +566,15 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
         'true'
     );
 
-    const folderActions = page.locator(
-        '[data-test-id="favorite-folder-actions"]'
-    );
+    // "Without folder" has nothing to rename or delete; selecting sits in the
+    // page menu, with or without folders.
     await expect(
-        list(page).getByRole('button', { name: 'Select', exact: true })
+        page.locator('[data-test-id="favorite-folder-actions"]')
     ).toHaveCount(0);
-    await folderActions.press('Enter');
+    const pageMenu = page.locator('[data-test-id="collection-more-actions"]');
+    await pageMenu.press('Enter');
     await page
-        .getByRole('menuitem', { name: 'Select', exact: true })
+        .getByRole('menuitem', { name: 'Select channels', exact: true })
         .press('Enter');
     const selectAll = list(page).getByRole('checkbox', {
         name: 'Select all shown',
@@ -602,7 +602,7 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
         .getByRole('button', { name: 'Move', exact: true })
         .click();
     await expect(titles(page)).toHaveText(['Synthetic duplicate URL']);
-    await expect(folderActions).toBeFocused();
+    await expect(pageMenu).toBeFocused();
 
     await folder(page, 'Synthetic folder').click();
     await expect(titles(page)).toHaveText([
