@@ -6,7 +6,35 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { ServerLibrary } from './library';
 
+export const LINKED_PROVIDER_META_CAPABILITY = 'xtream-linked-provider-meta-v1';
 export class ServerCatalogueLibrary extends ServerLibrary {
+    supportsProviderMetadata(signal: AbortSignal) {
+        return this.supports(LINKED_PROVIDER_META_CAPABILITY, signal);
+    }
+    async providerMetadata(
+        sourceId: string,
+        action: string,
+        mediaId: string | undefined,
+        etag: string,
+        signal: AbortSignal
+    ) {
+        const query = new URLSearchParams({ action });
+        if (mediaId !== undefined) query.set('mediaId', mediaId);
+        const result = (await this.profileRequest(
+            '/playlists/' +
+                encodeURIComponent(sourceId) +
+                '/provider-meta?' +
+                query,
+            signal,
+            { headers: { 'If-Match': etag } },
+            false,
+            35000
+        )) as { action?: unknown; payload?: unknown };
+        if (!result || result.action !== action || !('payload' in result))
+            throw new Error('Invalid provider metadata response.');
+        return result.payload;
+    }
+
     supportsCatalogue(signal: AbortSignal) {
         return this.supports(XTREAM_CATALOGUE_CAPABILITY, signal);
     }

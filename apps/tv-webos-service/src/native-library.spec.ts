@@ -149,3 +149,21 @@ test('native Default PIN is allowed only at the exact unlock route', () => {
         decodeOperation({ ...pin, body: '{"pin":"1234","bypass":true}' })
     );
 });
+
+test('native metadata allows only the advertised bounded source-fenced operation and exact ETag', () => {
+    const req = {
+        ...base,
+        path: '/v1/playlists/source/provider-meta?action=get_series_info&mediaId=42',
+        ifMatch: '"revision"',
+    };
+    assert.equal(decodeOperation(req).headers['If-Match'], '"revision"');
+    for (const patch of [
+        { ifMatch: undefined },
+        { path: req.path + '&password=secret' },
+        { path: '/v1/playlists/source/provider-meta?action=get_account_info' },
+        {
+            path: '/v1/playlists/source/provider-meta?action=get_short_epg&mediaId=42&limit=999',
+        },
+    ])
+        assert.throws(() => decodeOperation({ ...req, ...patch }));
+});

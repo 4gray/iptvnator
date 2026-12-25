@@ -1,5 +1,6 @@
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { Router } from 'express';
+import { LINKED_PROVIDER_META_CAPABILITY } from './linked-provider-meta-router';
 import {
     SERVER_STORAGE_API_VERSION,
     SOURCE_SYNC_CAPABILITY,
@@ -17,6 +18,7 @@ import { PROFILES_CAPABILITY } from '@iptvnator/shared/interfaces/profiles';
 export function createInstanceRouter(deps: {
     readonly storage: ServerStorage | null;
     readonly catalogue?: boolean;
+    readonly linkedMeta?: boolean;
     readonly accessTokenRequired: boolean;
     readonly cloudflareAccess?: import('../cloudflare-access').CloudflareAccessCheck;
     readonly cloudflareDeviceRegistration?: boolean;
@@ -35,6 +37,9 @@ export function createInstanceRouter(deps: {
                           SOURCE_SYNC_CAPABILITY,
                           ...(deps.catalogue
                               ? [XTREAM_CATALOGUE_CAPABILITY]
+                              : []),
+                          ...(deps.linkedMeta
+                              ? [LINKED_PROVIDER_META_CAPABILITY]
                               : []),
                           ACTIVITY_SYNC_CAPABILITY,
                           FAVORITES_SYNC_CAPABILITY,
