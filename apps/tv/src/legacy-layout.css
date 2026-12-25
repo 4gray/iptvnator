@@ -143,6 +143,15 @@
 .tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within nav button::before,
 .tv-legacy-focus.tv-pointer aside.rail-open nav button::before {
     width: calc(var(--tv-rail-open) - 2 * var(--tv-rail-inset));
+    top: var(--tv-rail-open-plate-inset);
+    bottom: var(--tv-rail-open-plate-inset);
+    background-clip: border-box;
+}
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within nav button,
+.tv-legacy-focus.tv-pointer aside.rail-open nav button {
+    padding-top: var(--tv-rail-open-plate-inset);
+    padding-bottom: var(--tv-rail-open-plate-inset);
+    background-clip: content-box;
 }
 .tv-legacy-focus .check.tv-focus-within {
     background: var(--tv-focus-bg);

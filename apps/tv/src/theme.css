@@ -154,7 +154,7 @@ aside::before {
     left: 0;
     top: 0;
     bottom: 0;
-    width: calc(var(--tv-rail-open) + 12px);
+    width: calc(var(--tv-rail-open) + 8px);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.18s;
@@ -238,6 +238,17 @@ nav button::before {
 aside:focus-within nav button::before,
 .tv-pointer aside.rail-open nav button::before {
     width: calc(var(--tv-rail-open) - 2 * var(--tv-rail-inset));
+    top: var(--tv-rail-open-plate-inset);
+    bottom: var(--tv-rail-open-plate-inset);
+    background-clip: border-box;
+}
+/* Compact the visible open plate, not its hit target: pointer/remote
+ * entry must never move an existing row underneath the cursor. */
+.tv-app aside:focus-within nav button,
+.tv-pointer aside.rail-open nav button {
+    padding-top: var(--tv-rail-open-plate-inset);
+    padding-bottom: var(--tv-rail-open-plate-inset);
+    background-clip: content-box;
 }
 /* Sources and Settings sit apart, at the bottom of the rail. */
 nav button[data-focus='nav:sources'] {
@@ -258,10 +269,10 @@ nav button[aria-current='page'] {
 }
 .nav-label {
     flex-shrink: 0;
-    margin-left: 8px;
+    margin-left: 6px;
     max-width: calc(
         var(--tv-rail-open) - 2 * var(--tv-rail-inset) - var(--tv-nav-inset) -
-            var(--tv-nav-icon) - 12px
+            var(--tv-nav-icon) - 10px
     );
     overflow: hidden;
     text-overflow: ellipsis;
@@ -290,6 +301,13 @@ nav button[aria-current='page'] {
 }
 .tv-pointer aside:not(.rail-open) nav button::before {
     width: 100%;
+    top: 0;
+    bottom: 0;
+}
+.tv-pointer aside:not(.rail-open) nav button {
+    padding-top: 0;
+    padding-bottom: 0;
+    background-clip: border-box;
 }
 .tv-pointer aside:not(.rail-open)::before,
 .tv-pointer aside:not(.rail-open) .wordmark::after,
@@ -1332,6 +1350,9 @@ main.live-page {
     pointer-events: none;
 }
 @media (max-height: 800px) {
+    :root {
+        --tv-rail-open-plate-inset: 2px;
+    }
     .wordmark {
         height: 52px;
         line-height: 52px;
