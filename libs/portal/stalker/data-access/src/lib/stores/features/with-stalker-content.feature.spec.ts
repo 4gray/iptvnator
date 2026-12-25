@@ -327,6 +327,12 @@ describe('withStalkerContent failure states', () => {
             labelKey: null,
         });
 
+        store.setSelectedCategory('@new');
+        expect(store.getSelectedCategoryLabel()).toEqual({
+            name: '',
+            labelKey: 'PORTALS.NEW_TITLES_HEADING',
+        });
+
         store.setSelectedCategory(null);
         expect(store.getSelectedCategoryLabel()).toEqual({
             name: '',

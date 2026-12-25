@@ -48,4 +48,16 @@ describe('stalkerNewTitleCaptions', () => {
         expect(noDate.caption).toBe('Comedy');
         expect(nothing.caption).toBe('');
     });
+
+    it('takes a category without a name or a row without one as unknown', () => {
+        const [unnamed, uncategorised] = stalkerNewTitleCaptions(
+            [row('5'), { id: 'x' }],
+            [{ category_id: '5' }],
+            'en',
+            now
+        ) as Array<{ caption?: string }>;
+
+        expect(unnamed.caption).toBe('');
+        expect(uncategorised.caption).toBe('');
+    });
 });
