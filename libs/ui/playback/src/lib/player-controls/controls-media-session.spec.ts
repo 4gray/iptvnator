@@ -198,6 +198,58 @@ describe('ControlsMediaSession', () => {
         second.mediaSession.release();
     });
 
+    it('is not taken back by an older player that is merely still playing', () => {
+        const { session } = createSession();
+        const first = createPlayer(session);
+        const second = createPlayer(session);
+        first.mediaSession.sync({ primary: 'First' });
+        second.mediaSession.sync({ primary: 'Second' });
+
+        first.set({ positionSeconds: 31 });
+        first.mediaSession.sync({ primary: 'First' });
+        second.set({ status: 'paused' });
+        second.mediaSession.sync({ primary: 'Second' });
+        first.set({ positionSeconds: 32 });
+        first.mediaSession.sync({ primary: 'First' });
+
+        expect(session.metadata).toMatchObject({ title: 'Second' });
+        expect(session.playbackState).toBe('paused');
+        second.mediaSession.release();
+        first.mediaSession.release();
+    });
+
+    it('hands the actions over with the session', () => {
+        const { session, handlers } = createSession();
+        const film = createPlayer(session);
+        const live = createPlayer(session, {
+            status: 'paused',
+            isLive: true,
+            durationSeconds: null,
+            canNextEpisode: false,
+        });
+        film.mediaSession.sync({ primary: 'Film' });
+        live.set({ status: 'playing' });
+        live.mediaSession.sync({ primary: 'Channel' });
+
+        expect(handlers.seekto).toBeNull();
+        expect(handlers.nexttrack).toBeNull();
+        handlers.pause?.({ action: 'pause' });
+        expect(live.commands.togglePlay).toHaveBeenCalledTimes(1);
+        expect(film.commands.togglePlay).not.toHaveBeenCalled();
+
+        film.set({ status: 'paused' });
+        film.mediaSession.sync({ primary: 'Film' });
+        film.set({ status: 'playing' });
+        film.mediaSession.sync({ primary: 'Film' });
+        handlers.pause?.({ action: 'pause' });
+        handlers.seekto?.({ action: 'seekto', seekTime: 60 });
+
+        expect(film.commands.togglePlay).toHaveBeenCalledTimes(1);
+        expect(film.commands.seekTo).toHaveBeenCalledWith(60);
+        film.mediaSession.release();
+        live.mediaSession.release();
+    });
+
     it('survives a browser that rejects an action or a position', () => {
         const { session } = createSession();
         session.setActionHandler = () => {

@@ -41,7 +41,7 @@ export interface ControlsMediaSessionDeps {
  * playing last, and a player that goes away clears it only if it is still
  * the owner.
  */
-let owner: object | null = null;
+let owner: { drop(): void } | null = null;
 
 /** What the system shows for a title: name, second line, poster. */
 export function mediaSessionMetadata(
@@ -69,7 +69,9 @@ export function mediaSessionMetadata(
  * web engines; Embedded MPV decodes outside the page and is not covered.
  */
 export class ControlsMediaSession {
-    private readonly token = {};
+    /** What the next owner calls so that none of these handlers stay bound. */
+    private readonly token = { drop: () => this.unbindAll() };
+    private wasPlaying = false;
     private readonly handled = new Set<HandledAction>();
 
     constructor(private readonly deps: ControlsMediaSessionDeps) {}
@@ -78,9 +80,16 @@ export class ControlsMediaSession {
     sync(title: PlayerMediaTitle | null): void {
         const state = this.deps.state();
         const active = state.status === 'playing' || state.status === 'paused';
-        if (state.status === 'playing' || (active && !owner)) {
-            owner = this.token;
+        const playing = state.status === 'playing';
+        // Starting to play takes the session over; merely still playing
+        // does not take it back from a player that started later.
+        if ((playing && !this.wasPlaying) || (active && !owner)) {
+            if (owner !== this.token) {
+                owner?.drop();
+                owner = this.token;
+            }
         }
+        this.wasPlaying = playing;
         if (owner !== this.token) {
             return;
         }
@@ -104,12 +113,16 @@ export class ControlsMediaSession {
             return;
         }
         owner = null;
+        this.unbindAll();
+        this.deps.session.metadata = null;
+        this.deps.session.playbackState = 'none';
+    }
+
+    private unbindAll(): void {
         for (const action of this.handled) {
             this.setHandler(action, null);
         }
         this.handled.clear();
-        this.deps.session.metadata = null;
-        this.deps.session.playbackState = 'none';
     }
 
     private syncActions(state: PlayerControlsState): void {
