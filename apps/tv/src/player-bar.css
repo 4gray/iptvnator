@@ -164,3 +164,37 @@
     background: var(--tv-focus-bg);
     color: var(--tv-on-focus);
 }
+
+/* Samsung draws the picture behind this element instead of in the video. */
+.avplay-view {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
+.avplay-view[hidden],
+.native-player video.avplay-active {
+    display: none;
+}
+.player-subtitles {
+    position: absolute;
+    right: 10%;
+    bottom: 70px;
+    left: 10%;
+    margin: 0;
+    color: #fff;
+    font-size: 52px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    text-shadow:
+        0 0 6px #000,
+        0 2px 4px #000,
+        0 0 14px #000;
+    white-space: pre-line;
+    pointer-events: none;
+}
+.player-subtitles.raised {
+    bottom: 400px;
+}

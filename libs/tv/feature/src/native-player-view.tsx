@@ -8,6 +8,7 @@ import type { useLiveOverlay } from './live-overlay';
 import type { useSeriesDetails } from './use-series-details';
 import { PlayerButton, playerVerticalFocus } from './player-bar';
 import { PlayerTransport } from './player-transport';
+import { SubtitleText } from './player-subtitles';
 import { UpNextCard, useUpNext } from './up-next-card';
 import type { usePlayerControls } from './player-controls';
 import {
@@ -27,6 +28,15 @@ function PlayerEyebrow({ item }: { item?: Media }) {
         <span class="eyebrow player-live">LIVE</span>
     ) : null;
 }
+/** Providers often repeat "Series - S01E01 - " in front of the episode name. */
+function episodeTitle(item?: Media) {
+    return item?.kind === 'episode'
+        ? item.title.replace(/^.*\bS\d+\s*E\d+\b[\s\-–:.]*/i, '')
+        : '';
+}
+const sourceTitle = (tv: TvModel, item?: Media) =>
+    tv.data.sources.find((source) => source.id === item?.sourceId)?.name ??
+    'Source unavailable';
 export function NativePlayerView({
     tv,
     video,
@@ -78,14 +88,8 @@ export function NativePlayerView({
             owns = false;
         };
     }, [element?.ended, vod.next?.id, tv.fullscreen]);
-    const sourceName =
-        tv.data.sources.find((source) => source.id === current?.sourceId)
-            ?.name ?? 'Source unavailable';
-    // Providers often repeat "Series - S01E01 - " in front of the episode name.
-    const episodeName =
-        current?.kind === 'episode'
-            ? current.title.replace(/^.*\bS\d+\s*E\d+\b[\s\-–:.]*/i, '')
-            : '';
+    const sourceName = sourceTitle(tv, current);
+    const episodeName = episodeTitle(current);
     // Same action as the Play/Pause button: an ended title starts over.
     const togglePlayback = () =>
         element?.ended && current && current.kind !== 'live'
@@ -110,6 +114,11 @@ export function NativePlayerView({
             onClick={clickPicture}
         >
             <video ref={video} playsInline preload="metadata" />
+            <SubtitleText
+                element={element}
+                raised={controls.visible}
+                shown={tv.fullscreen}
+            />
             {tv.fullscreen && upNext.card ? (
                 <UpNextCard
                     buttonRef={upNext.buttonRef}

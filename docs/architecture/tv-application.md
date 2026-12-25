@@ -1613,6 +1613,20 @@ navigates normally and the save completes with its actual result. Cancelled
 source attempts cannot publish a late ready or failed state and offer manual
 Retry connection. Periodic backend health checks are not treated as explicit setup.
 
+## Subtitles on Samsung TVs
+
+HTML video on Tizen reports no text tracks for MKV or MP4 files. Where
+`webapis.avplay` exists, `installAvplay` (`libs/tv/data-access/src/avplay-video.ts`, `avplay-session.ts`)
+plays those files through AVPlay behind the app's `<video>`: it overrides the
+media properties and methods on that one element, so `NativePlayer` and the
+controls stay unchanged. Live channels, HLS and other file types use HTML video,
+and so does a file AVPlay cannot open. The resume position is applied before the
+first frame, and AVPlay is suspended while the app is hidden.
+
+AVPlay delivers each line as text; `SubtitleText` draws it. The Subtitles button
+appears only when the file has text tracks. The chosen language is kept on the TV
+and turned on again for the next title; subtitles are off until one is chosen.
+
 ## Horizontal navigation
 
 Home rails, combined credits, provider-version choices and programme dates use

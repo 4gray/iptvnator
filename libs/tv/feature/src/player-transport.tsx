@@ -1,5 +1,6 @@
 import { PlayerButton, PlayerEpisodes, PlayerSeek } from './player-bar';
 import { useAudioTracks } from './use-audio-tracks';
+import { SubtitleButton } from './player-subtitles';
 import type { TvModel } from './use-tv';
 import type { VodSequence } from './use-vod-sequence';
 
@@ -76,6 +77,7 @@ export function PlayerTransport({
                             onClick={audio.next}
                         />
                     ) : null}
+                    <SubtitleButton element={element} reveal={reveal} />
                     <PlayerButton
                         icon="heart"
                         label={saved ? 'Saved' : 'Save'}

@@ -1047,7 +1047,7 @@
     },
     "libs/tv/feature/src/native-player-view.tsx": {
         "complexity": {
-            "Function 'NativePlayerView'": [40]
+            "Function 'NativePlayerView'": [36]
         },
         "max-lines-per-function": {
             "Function 'NativePlayerView'": [208]
