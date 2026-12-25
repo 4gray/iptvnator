@@ -8,6 +8,14 @@ const itemIndex = (element: HTMLElement) =>
     element.dataset.virtualIndex ??
     element.closest<HTMLElement>('[data-episode-index]')?.dataset.episodeIndex;
 
+/** Keep the existing 60-poster DOM budget even with a seven-column grid. */
+function windowRows(layout: VirtualLayout, columns: number) {
+    if (layout === 'channels') return 20;
+    return layout === 'posters'
+        ? Math.max(1, Math.min(10, Math.floor(60 / columns)))
+        : 10;
+}
+
 function useVisibleWindow(
     count: number,
     windowed: { row: number; columns: number },
@@ -81,7 +89,7 @@ export function VirtualCollection<T extends { id: string }>({
     const reflowScroll = useRef<{ root: HTMLElement; top: number }>();
     const latest = useRef({ items, more, busy, error, loadMore, windowed });
     latest.current = { items, more, busy, error, loadMore, windowed };
-    const rows = layout === 'channels' ? 20 : 10;
+    const rows = windowRows(layout, windowed.columns);
     const { start, end } = useVisibleWindow(
         items.length,
         windowed,
@@ -107,6 +115,7 @@ export function VirtualCollection<T extends { id: string }>({
             const metrics = measureVirtualGrid(grid.current, layout);
             if (!metrics || !element.offsetWidth || !root.clientHeight) return;
             const { columns, step } = metrics;
+            const measuredRows = windowRows(layout, columns);
             if (restoreChannel) {
                 const index = current.items.findIndex(
                     (item) => item.id === restoreKey
@@ -146,11 +155,17 @@ export function VirtualCollection<T extends { id: string }>({
             let row = Math.max(0, Math.floor(relative / step) - 2);
             row = Math.min(
                 row,
-                Math.max(0, Math.ceil(current.items.length / columns) - rows)
+                Math.max(
+                    0,
+                    Math.ceil(current.items.length / columns) - measuredRows
+                )
             );
             if (activeIndex !== undefined) {
                 const index = Number(activeIndex);
-                if (index < row * columns || index >= (row + rows) * columns)
+                if (
+                    index < row * columns ||
+                    index >= (row + measuredRows) * columns
+                )
                     focusAfterRender.current = Math.min(
                         current.items.length - 1,
                         (row + 2) * columns + (index % columns)
