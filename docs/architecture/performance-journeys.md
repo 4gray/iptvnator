@@ -497,6 +497,18 @@ process before the first card.
   (`startup/lazy-main-modules.ts`) evaluates axios and electron-updater with
   the bootstrap again; the narrower imports have none. No counter sees this
   either: the wall-clock entry is `spawnToDidFinishLoadMs`.
+- The main process reads its dependencies from its own two files. The
+  build hook compiles the plain-JavaScript dependencies into `main.app.js`
+  and `deferred-events.js`
+  ([main-process ownership](../development/electron-debugging.md#main-process-ownership)).
+  Before, a launch resolved and read 326 files of 60 packages from
+  `node_modules`; now it reads 50 files of 18 packages (better-sqlite3, and
+  shell-path with its helpers after the load). With the files in the page
+  cache that moved the window by about 20 ms on the cloud VM (598 to 576 ms);
+  with the page cache dropped before each launch the window was shown at
+  1,360 against 1,714 ms and the first card at 1,788 against 2,150 ms
+  (medians of 9 alternating launches, 2026-12-25). This is a build setting,
+  so it has no kill switch.
 
 Prewarm preview (Linux cloud VM, 4 vCPU, Xvfb, 2026-12-25, `master` at
 `789c6f70` against the prewarm build as sibling performance builds, in
