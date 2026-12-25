@@ -67,7 +67,8 @@ export function useCategorySelection(
     scope: PersonalScope,
     connectionKey: string,
     owns: () => boolean,
-    playing: boolean
+    playing: boolean,
+    browseView = ''
 ) {
     const linked = !!source?.libraryId && !!library;
     const key = useSelectionKey(source, library, scope, connectionKey);
@@ -119,7 +120,8 @@ export function useCategorySelection(
         key,
         linked,
         () => !current.current.playing && !saveRequest.current,
-        reload
+        reload,
+        browseView
     );
     useEffect(() => {
         setSaving(false);
@@ -220,14 +222,21 @@ async function readSelections(
     const before = previouslyVerified
         ? undefined
         : await server.verifySource(source, signal);
+    // At most the three independent section snapshots. All still share the
+    // validated source-incarnation and exact personal scope before publication.
+    const entries = (
+        await Promise.all(
+            sections(source).map(
+                async (section) =>
+                    [
+                        section,
+                        await server.selection(source, section, scope, signal),
+                    ] as const
+            )
+        )
+    );
     const snapshots: Snapshots = {};
-    for (const section of sections(source))
-        snapshots[section] = await server.selection(
-            source,
-            section,
-            scope,
-            signal
-        );
+    for (const [section, snapshot] of entries) snapshots[section] = snapshot;
     const incarnations = new Set(
         Object.values(snapshots).map((s) => s.address.sourceIncarnation)
     );
@@ -267,10 +276,35 @@ function useSelectionRefresh(
     key: string,
     linked: boolean,
     allowed: () => boolean,
-    reload: () => void
+    reload: () => void,
+    browseView: string
 ) {
     const callbacks = useRef({ allowed, reload });
     callbacks.current = { allowed, reload };
+    const previous = useRef({ key, browseView, at: Date.now() });
+    useEffect(() => {
+        const old = previous.current;
+        const at = Date.now();
+        if (old.key !== key) {
+            previous.current = { key, browseView, at };
+            return;
+        }
+        if (browseView !== old.browseView) {
+            previous.current = { ...old, browseView };
+            if (
+                linked &&
+                ['home', 'movies', 'series', 'live', 'settings'].includes(
+                    browseView
+                ) &&
+                at - old.at >= 15000 &&
+                callbacks.current.allowed() &&
+                document.visibilityState !== 'hidden'
+            ) {
+                previous.current.at = at;
+                callbacks.current.reload();
+            }
+        }
+    }, [key, linked, browseView]);
     useEffect(() => {
         if (!linked) return;
         const refresh = () => {

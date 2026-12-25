@@ -30,7 +30,8 @@ export function useViewCategorySelection(
         scope ?? DEFAULT_PERSONAL_SCOPE,
         connectionKey,
         owns,
-        playing
+        playing,
+        route.view
     );
     useEffect(() => {
         if (categorySelection.status === 'blocked')

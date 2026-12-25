@@ -210,3 +210,32 @@
 .settings-workspace details[open] > summary::before {
     transform: rotate(90deg);
 }
+
+/* Category choices are a bounded expandable checklist, not an always-open catalogue. */
+.category-editor-choices {
+    padding-top: 12px;
+}
+.category-choice-row {
+    display: flex;
+    align-items: center;
+}
+.category-choice-row > button:first-child {
+    flex: 1;
+    text-align: left;
+}
+.category-choice-check {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    vertical-align: middle;
+    margin-right: 12px;
+}
+.category-choice-check[data-checked='true'] {
+    background-color: currentColor;
+}
+.category-choice-row > button + button {
+    margin-left: 10px;
+}
