@@ -112,9 +112,13 @@ export class VodDetailsHeroPresenter {
     /**
      * "4K · HEVC" for the copy the primary button starts. Provider facts
      * only: a resolution guessed from a title stays in the sources panel.
+     * A download is the route's own copy and plays ahead of any pin.
      */
     readonly qualityLabel = computed(() => {
-        const pinned = this.bindings()?.pinnedCopy();
+        const bindings = this.bindings();
+        const pinned = bindings?.isOfflinePrimary()
+            ? null
+            : bindings?.pinnedCopy();
         if (!pinned) {
             return streamQualityLabel(this.info()?.video);
         }

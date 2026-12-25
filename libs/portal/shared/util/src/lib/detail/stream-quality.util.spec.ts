@@ -83,6 +83,13 @@ describe('streamQualityLabel', () => {
         expect(streamQualityLabel(video)).toBe(label);
     });
 
+    it('reads string sizes as numbers for every caller', () => {
+        expect(readStreamInfo({ width: '1920', height: '1080' })).toEqual({
+            width: 1920,
+            height: 1080,
+        });
+    });
+
     it.each([
         [['H.264']],
         [{ codec_name: 'hevc' }],

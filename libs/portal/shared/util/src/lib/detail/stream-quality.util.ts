@@ -160,6 +160,12 @@ export function qualityFromDimensions(
     return standard ? standard[1] : null;
 }
 
+/** Panels send pixel sizes as numbers, some of them as numeric strings. */
+function toPixels(value: unknown): number | undefined {
+    const pixels = typeof value === 'string' ? Number(value) : value;
+    return typeof pixels === 'number' ? pixels : undefined;
+}
+
 /**
  * Xtream panels disagree about `info.video` / `info.audio`.
  *
@@ -186,15 +192,15 @@ export function readStreamInfo(value: unknown):
         return codec ? { codec_name: codec.trim() } : undefined;
     }
 
-    return typeof value === 'object' && value !== null
-        ? (value as { codec_name?: string; width?: number; height?: number })
-        : undefined;
-}
-
-/** Panels send pixel sizes as numbers, some of them as numeric strings. */
-function toPixels(value: unknown): number | null {
-    const pixels = typeof value === 'string' ? Number(value) : value;
-    return typeof pixels === 'number' ? pixels : null;
+    if (typeof value !== 'object' || value === null) {
+        return undefined;
+    }
+    const stream = value as { width?: unknown; height?: unknown };
+    return {
+        ...stream,
+        width: toPixels(stream.width),
+        height: toPixels(stream.height),
+    };
 }
 
 /** "4K · HEVC": the chip form of a resolution and an optional codec. */
@@ -218,10 +224,7 @@ export function formatStreamQuality(
 export function streamQualityLabel(video: unknown): string | null {
     const stream = readStreamInfo(video);
     return formatStreamQuality(
-        qualityFromDimensions(
-            toPixels(stream?.width),
-            toPixels(stream?.height)
-        ),
+        qualityFromDimensions(stream?.width, stream?.height),
         normalizeCodecName(stream?.codec_name)
     );
 }

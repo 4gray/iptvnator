@@ -25,9 +25,12 @@ describe('VodDetailsHeroPresenter', () => {
             video: { codec_name: 'h264', width: 1920, height: 1080 },
         });
         const presenter = TestBed.inject(VodDetailsHeroPresenter);
-        presenter.bind({ info, pinnedCopy } as unknown as Parameters<
-            VodDetailsHeroPresenter['bind']
-        >[0]);
+        const isOfflinePrimary = signal(false);
+        presenter.bind({
+            info,
+            pinnedCopy,
+            isOfflinePrimary,
+        } as unknown as Parameters<VodDetailsHeroPresenter['bind']>[0]);
 
         expect(presenter.qualityLabel()).toBe('1080p · H.264');
 
@@ -36,6 +39,11 @@ describe('VodDetailsHeroPresenter', () => {
             codec: { value: 'HEVC', provenance: 'api' },
         });
         expect(presenter.qualityLabel()).toBe('4K · HEVC');
+
+        // Play starts the downloaded file, which is the route's own copy.
+        isOfflinePrimary.set(true);
+        expect(presenter.qualityLabel()).toBe('1080p · H.264');
+        isOfflinePrimary.set(false);
 
         // A guess from the title is not a fact about the stream.
         pinnedCopy.set({ quality: { value: '2160p', provenance: 'parsed' } });
