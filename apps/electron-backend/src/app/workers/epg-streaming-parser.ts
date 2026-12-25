@@ -198,9 +198,10 @@ export class StreamingEpgParser {
             }
         });
 
-        this.parser.on('text', (text: string) => {
-            this.currentTextContent += text;
-        });
+        const appendText = (text: string) => (this.currentTextContent += text);
+        this.parser.on('text', appendText);
+        // SAX reports CDATA sections separately from other text.
+        this.parser.on('cdata', appendText);
 
         this.parser.on('closetag', (tag: SaxesTagPlain) => {
             const text = this.currentTextContent.trim();
