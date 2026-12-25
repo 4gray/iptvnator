@@ -1812,6 +1812,7 @@
             "RETRY": "Retry now"
         },
         "ALL_CATEGORIES": "All categories",
+        "NEW_TITLES_HEADING": "New in the last 7 days",
         "UNNAMED_CATEGORY": "Unnamed category",
         "NO_CATEGORIES": "No categories available",
         "UNTITLED": "Untitled",
@@ -2665,6 +2666,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Categories",
+            "NEW_TITLES": "New",
             "MOVIE_CATEGORIES": "Movie categories",
             "SERIES_CATEGORIES": "Series categories",
             "LIVE_CATEGORIES": "Live categories",

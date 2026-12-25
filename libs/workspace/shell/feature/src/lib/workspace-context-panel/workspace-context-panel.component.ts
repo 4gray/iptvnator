@@ -17,7 +17,10 @@ import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
 import { WorkspaceShellStalkerCatalogSyncService } from '../workspace-shell/services/workspace-shell-stalker-catalog-sync.service';
-import { stalkerCategoryBadges } from './stalker-catalog-category-counts';
+import {
+    stalkerCategoryBadges,
+    withNewTitlesRow,
+} from './stalker-catalog-category-counts';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
@@ -347,6 +350,13 @@ export class WorkspaceContextPanelComponent {
     readonly stalkerCategoryItemCounts = this.stalkerBadges.itemCounts;
     readonly stalkerShowCounts = this.stalkerBadges.showCounts;
     readonly stalkerCountDisplayMode = this.stalkerBadges.displayMode;
+    readonly stalkerRailCategories = computed(() =>
+        withNewTitlesRow(
+            this.filteredStalkerCategories(),
+            this.stalkerBadges.newTitles(),
+            this.categorySearchTerm()
+        )
+    );
     readonly skeletonRows = Array.from({ length: 14 }, (_, index) => index);
     readonly skeletonLabelWidths = [
         78, 66, 74, 59, 83, 69, 76, 62, 81, 64, 72, 67, 79, 61,
@@ -481,7 +491,7 @@ export class WorkspaceContextPanelComponent {
             section: this.section(),
             item: request.item,
         };
-        if (isAllCategoryRow(request.item)) {
+        if (isAllCategoryRow(request.item) || request.item.appRow) {
             return;
         }
         this.categoryLockTarget = target;

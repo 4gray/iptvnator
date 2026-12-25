@@ -2,6 +2,7 @@ import { computed, type Signal } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
 import {
     getStalkerLiveRowGenre,
+    STALKER_CATALOG_NEW_CATEGORY_ID,
     type ChannelVisibilityState,
 } from '@iptvnator/shared/interfaces';
 import type { StalkerCategoryLabel } from '../../stalker-category-label';
@@ -251,6 +252,8 @@ export function stalkerCatalogComputed({
          * `stalkerCategoryLabelText`. Empty while none is selected.
          */
         getSelectedCategoryLabel: computed<StalkerCategoryLabel>(() => {
+            if (store.selectedCategoryId() === STALKER_CATALOG_NEW_CATEGORY_ID)
+                return { name: '', labelKey: 'PORTALS.NEW_TITLES_HEADING' };
             const category = selectedListedCategory();
             return {
                 name: category?.category_name ?? '',

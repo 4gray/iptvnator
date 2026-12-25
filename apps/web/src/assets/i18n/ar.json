@@ -1812,6 +1812,7 @@
             "RETRY": "إعادة المحاولة الآن"
         },
         "ALL_CATEGORIES": "جميع الفئات",
+        "NEW_TITLES_HEADING": "الجديد في آخر 7 أيام",
         "UNNAMED_CATEGORY": "فئة بدون اسم",
         "NO_CATEGORIES": "لا توجد فئات متاحة",
         "UNTITLED": "بدون عنوان",
@@ -2665,6 +2666,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "الفئات",
+            "NEW_TITLES": "جديد",
             "MOVIE_CATEGORIES": "فئات الأفلام",
             "SERIES_CATEGORIES": "فئات المسلسلات",
             "LIVE_CATEGORIES": "فئات البث المباشر",

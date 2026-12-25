@@ -529,6 +529,35 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
             ]);
         });
 
+        it('opens the "New" row of the section with more new titles', async () => {
+            const snapshot = finished();
+            snapshots.set({
+                'portal-1': {
+                    ...snapshot,
+                    types: snapshot.types.map((state) => ({
+                        ...state,
+                        newCounts:
+                            state.type === 'vod'
+                                ? { '7': 1 }
+                                : { '3': 2, '': 1 },
+                    })),
+                },
+            });
+            records.set({ 'portal-1': result({ added: { vod: 1 } }) });
+            create();
+            await settle();
+
+            service.runAction('show-new');
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/workspace',
+                'stalker',
+                'portal-1',
+                'series',
+                '@new',
+            ]);
+            expect(setContentSortMode).not.toHaveBeenCalled();
+        });
+
         it('marks a background check only when it found something', async () => {
             snapshots.set({
                 'portal-1': finished('running'),

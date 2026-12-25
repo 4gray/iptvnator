@@ -16,6 +16,7 @@ import type {
     StalkerCatalogSyncService,
 } from '@iptvnator/portal/stalker/data-access';
 import { injectTranslationTick, SettingsStore } from '@iptvnator/services';
+import { STALKER_CATALOG_NEW_CATEGORY_ID } from '@iptvnator/shared/interfaces';
 import type {
     CatalogSyncAction,
     CatalogSyncJob,
@@ -30,6 +31,7 @@ import {
 import { formatLocalizedNumber } from './helpers/workspace-shell-import-labels';
 import {
     currentStalkerCheckResult,
+    newTitlesListSection,
     newTitlesSection,
     withStalkerCatalogCheck,
 } from './helpers/workspace-shell-stalker-catalog-checks';
@@ -315,7 +317,16 @@ export class WorkspaceShellStalkerCatalogSyncService {
             void this.sync()?.stopAll();
         } else if (action === 'show-new') {
             const record = routedId && this.checks()?.record(routedId);
-            if (record) {
+            const withNew = newTitlesListSection(this.catalogTypes());
+            if (routedId && withNew) {
+                void this.router.navigate([
+                    '/workspace',
+                    'stalker',
+                    routedId,
+                    withNew,
+                    STALKER_CATALOG_NEW_CATEGORY_ID,
+                ]);
+            } else if (record) {
                 // New titles lead only a list that is sorted by date: the
                 // catalog page restores this saved order when it opens.
                 localStorage.setItem(STALKER_SORT_STORAGE_KEY, 'date-desc');

@@ -177,3 +177,20 @@ export function newTitlesSection(
         ? 'series'
         : 'vod';
 }
+
+/**
+ * The section whose "New" row lists more titles (movies on a tie), or
+ * `null` when the copy holds no new titles.
+ */
+export function newTitlesListSection(
+    types: readonly StalkerCatalogTypeState[] | null | undefined
+): 'vod' | 'series' | null {
+    const total = (type: 'vod' | 'series') =>
+        Object.values(
+            types?.find((state) => state.type === type)?.newCounts ?? {}
+        ).reduce((sum, count) => sum + count, 0);
+    const movies = total('vod');
+    const series = total('series');
+    if (movies === 0 && series === 0) return null;
+    return series > movies ? 'series' : 'vod';
+}

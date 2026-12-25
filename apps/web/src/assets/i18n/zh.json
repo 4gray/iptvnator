@@ -1812,6 +1812,7 @@
             "RETRY": "立即重试"
         },
         "ALL_CATEGORIES": "所有分类",
+        "NEW_TITLES_HEADING": "最近 7 天新上架",
         "UNNAMED_CATEGORY": "未命名分类",
         "NO_CATEGORIES": "没有可用的分类",
         "UNTITLED": "未命名",
@@ -2665,6 +2666,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "分类",
+            "NEW_TITLES": "新上架",
             "MOVIE_CATEGORIES": "电影分类",
             "SERIES_CATEGORIES": "剧集分类",
             "LIVE_CATEGORIES": "直播分类",

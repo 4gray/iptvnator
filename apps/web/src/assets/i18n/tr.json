@@ -1812,6 +1812,7 @@
             "RETRY": "Şimdi yeniden dene"
         },
         "ALL_CATEGORIES": "Tüm kategoriler",
+        "NEW_TITLES_HEADING": "Son 7 günde eklenenler",
         "UNNAMED_CATEGORY": "İsimsiz kategori",
         "NO_CATEGORIES": "Kategori mevcut değil",
         "UNTITLED": "Adsız",
@@ -2665,6 +2666,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Kategoriler",
+            "NEW_TITLES": "Yeni",
             "MOVIE_CATEGORIES": "Film kategorileri",
             "SERIES_CATEGORIES": "Dizi kategorileri",
             "LIVE_CATEGORIES": "Canlı kategoriler",

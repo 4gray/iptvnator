@@ -14,6 +14,7 @@
                 class="nav-item"
                 [class.category-item]="!item.appRow"
                 [class.category-all-row]="item.appRow"
+                [class.category-new-row]="item.accent === 'new'"
                 (keydown)="onCategoryKeydown($event)"
                 [attr.data-category-id]="
                     $any(item).category_id ?? $any(item).xtream_id ?? item.id
@@ -38,7 +39,11 @@
                         }}
                     }
                 </span>
-                @if (showCounts()) {
+                @if (item.ownCount !== undefined) {
+                    <div class="item-count app-count-badge">
+                        {{ item.ownCount }}
+                    </div>
+                } @else if (showCounts()) {
                     @if (countDisplayMode() === 'loading') {
                         <div
                             class="item-count item-count--loading"

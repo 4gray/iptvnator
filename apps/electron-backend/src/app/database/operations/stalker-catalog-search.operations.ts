@@ -1,6 +1,9 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
+    STALKER_CATALOG_FIRST_SEEN_FIELD,
+    STALKER_CATALOG_NEW_CATEGORY_ID,
     STALKER_CATALOG_TYPES,
+    stalkerCatalogNewSince,
     type StalkerCatalogListing,
     type StalkerCatalogSearchPage,
     type StalkerCatalogSearchQuery,
@@ -77,6 +80,32 @@ function parsePayload(payload: string): unknown {
 
 const DEFAULT_ORDER = sql`added DESC, title, provider_id`;
 
+const isNewListing = (listing: StalkerCatalogListing | undefined) =>
+    listing?.categoryId === STALKER_CATALOG_NEW_CATEGORY_ID;
+
+/** The new titles outside the left-out categories, latest first met first. */
+function newTitlesScope(listing: StalkerCatalogListing): {
+    filter: SQL;
+    order: SQL;
+} {
+    const excluded = (
+        Array.isArray(listing.excludeCategoryIds)
+            ? listing.excludeCategoryIds
+            : []
+    ).filter((id): id is string => typeof id === 'string');
+    return {
+        filter: sql`first_seen >= ${stalkerCatalogNewSince()} ${
+            excluded.length > 0
+                ? sql`AND COALESCE(category_id, '') NOT IN (${sql.join(
+                      excluded.map((id) => sql`${id}`),
+                      sql`, `
+                  )})`
+                : sql``
+        }`,
+        order: sql`first_seen DESC, ${DEFAULT_ORDER}`,
+    };
+}
+
 /**
  * A category page: the rows of one category (`*` is all of them), by date
  * added or by title. `undefined` for a listing this copy cannot answer.
@@ -84,6 +113,7 @@ const DEFAULT_ORDER = sql`added DESC, title, provider_id`;
 function listingScope(
     listing: StalkerCatalogListing
 ): { filter: SQL; order: SQL } | undefined {
+    if (isNewListing(listing)) return newTitlesScope(listing);
     const { categoryId, sortBy } = listing ?? {};
     if (
         typeof categoryId !== 'string' ||
@@ -124,7 +154,8 @@ async function readPage(
     db: AppDatabase,
     scope: SQL,
     order: SQL,
-    query: StalkerCatalogSearchQuery
+    query: StalkerCatalogSearchQuery,
+    withFirstSeen: boolean
 ): Promise<StalkerCatalogSearchPage> {
     const pageSize = boundedInt(
         query.pageSize,
@@ -136,14 +167,22 @@ async function readPage(
         sql`SELECT COUNT(*) AS total FROM stalker_catalog_items WHERE ${scope}`
     )) as Array<{ total: number }>;
     const rows = (await db.all(sql`
-        SELECT payload FROM stalker_catalog_items
+        SELECT payload, first_seen FROM stalker_catalog_items
         WHERE ${scope}
         ORDER BY ${order}
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
-    `)) as Array<{ payload: string }>;
+    `)) as Array<{ payload: string; first_seen: string | null }>;
     return {
         items: rows
-            .map((row) => parsePayload(row.payload))
+            .map((row) => {
+                const item = parsePayload(row.payload);
+                return withFirstSeen && item && typeof item === 'object'
+                    ? {
+                          ...item,
+                          [STALKER_CATALOG_FIRST_SEEN_FIELD]: row.first_seen,
+                      }
+                    : item;
+            })
             .filter((item) => item !== null),
         total: count?.total ?? 0,
     };
@@ -182,7 +221,9 @@ export async function searchStalkerCatalog(
     const source = sql`playlist_id = ${playlistId} AND type = ${type}`;
     // A portal that sends no dates lists "by date added" in an order of
     // its own, which the copy does not keep: let the portal answer.
+    const newTitles = isNewListing(query.listing);
     if (
+        !newTitles &&
         query.listing?.sortBy === 'added' &&
         !(await hasRows(
             db,
@@ -195,7 +236,8 @@ export async function searchStalkerCatalog(
         db,
         sql`${source} AND ${listing?.filter ?? sql`1`} AND ${term ?? sql`1`}`,
         listing?.order ?? DEFAULT_ORDER,
-        query
+        query,
+        newTitles
     );
     // A category the copy knows nothing of is more likely a portal whose
     // rows carry another category id than an empty category: let the portal
@@ -203,6 +245,7 @@ export async function searchStalkerCatalog(
     // nothing matches the phrase stays a real, empty answer.
     if (
         listing &&
+        !newTitles &&
         result.total === 0 &&
         query.listing?.categoryId !== '*' &&
         !(await hasRows(db, sql`${source} AND ${listing.filter}`))

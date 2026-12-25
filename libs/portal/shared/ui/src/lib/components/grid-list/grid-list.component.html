@@ -145,6 +145,9 @@
                 @if (!postersOnly()) {
                     <mat-card-actions>
                         <div class="title">{{ title }}</div>
+                        @if (i.caption !== undefined) {
+                            <div class="caption">{{ i.caption }}</div>
+                        }
                         @if (variant() === 'logo' && showEpg()) {
                             <div class="grid-epg">
                                 @if (i.epgProgram; as program) {

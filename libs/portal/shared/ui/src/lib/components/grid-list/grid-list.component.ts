@@ -54,6 +54,8 @@ interface GridListItem {
     watchState?: PortalWatchState;
     tv_archive?: number | string | null;
     tv_archive_duration?: number | string | null;
+    /** One line under the title, e.g. a new title's category and day. */
+    caption?: string;
     [key: string]: unknown;
 }
 

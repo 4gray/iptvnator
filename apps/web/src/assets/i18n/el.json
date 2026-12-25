@@ -1812,6 +1812,7 @@
             "RETRY": "Νέα προσπάθεια τώρα"
         },
         "ALL_CATEGORIES": "Όλες οι κατηγορίες",
+        "NEW_TITLES_HEADING": "Νέα των τελευταίων 7 ημερών",
         "UNNAMED_CATEGORY": "Κατηγορία χωρίς όνομα",
         "NO_CATEGORIES": "Δεν υπάρχουν διαθέσιμες κατηγορίες",
         "UNTITLED": "Χωρίς τίτλο",
@@ -2665,6 +2666,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Κατηγορίες",
+            "NEW_TITLES": "Νέα",
             "MOVIE_CATEGORIES": "Κατηγορίες ταινιών",
             "SERIES_CATEGORIES": "Κατηγορίες σειρών",
             "LIVE_CATEGORIES": "Κατηγορίες ζωντανής TV",

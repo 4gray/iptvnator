@@ -1812,6 +1812,7 @@
             "RETRY": "Újrapróbálkozás most"
         },
         "ALL_CATEGORIES": "Összes kategória",
+        "NEW_TITLES_HEADING": "Újdonságok az elmúlt 7 napban",
         "UNNAMED_CATEGORY": "Névtelen kategória",
         "NO_CATEGORIES": "Nincs elérhető kategória",
         "UNTITLED": "Névtelen",
@@ -2665,6 +2666,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Kategóriák",
+            "NEW_TITLES": "Új",
             "MOVIE_CATEGORIES": "Filmkategóriák",
             "SERIES_CATEGORIES": "Sorozatkategóriák",
             "LIVE_CATEGORIES": "Élő csatornák kategóriái",

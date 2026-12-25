@@ -14,6 +14,8 @@ import {
     M3U_SEARCH_INDEX_TRIGGERS_SQL,
 } from './m3u-search-index-table';
 import {
+    STALKER_CATALOG_FIRST_SEEN_COLUMN_SQL,
+    STALKER_CATALOG_FIRST_SEEN_INDEX_SQL,
     STALKER_CATALOG_ITEMS_TABLE_SQL,
     STALKER_CATALOG_STATE_TABLE_SQL,
 } from './stalker-catalog-table';
@@ -365,6 +367,8 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE downloads ADD COLUMN metadata_snapshot TEXT`,
     // Series queue: scope coordinate compatibility across provider series modes
     `ALTER TABLE downloads ADD COLUMN episode_identity_scope TEXT`,
+    // Stalker local copy: when a refresh first met a title.
+    STALKER_CATALOG_FIRST_SEEN_COLUMN_SQL,
 ];
 
 const INDEX_MIGRATION_STATEMENTS = [
@@ -386,6 +390,7 @@ const INDEX_MIGRATION_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS favorites_playlist_position_idx ON favorites(playlist_id, position, added_at DESC)`,
     // v1.7.1 -> v1.7.2: Query playlist-scoped EPG by source URL and channel/time
     ...EPG_CACHE_SOURCE_INDEXES,
+    STALKER_CATALOG_FIRST_SEEN_INDEX_SQL,
 ];
 
 export const __databaseConnectionTestHooks = {

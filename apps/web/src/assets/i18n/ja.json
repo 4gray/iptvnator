@@ -1812,6 +1812,7 @@
             "RETRY": "今すぐ再試行"
         },
         "ALL_CATEGORIES": "すべてのカテゴリー",
+        "NEW_TITLES_HEADING": "過去7日間の新着",
         "UNNAMED_CATEGORY": "名前のないカテゴリー",
         "NO_CATEGORIES": "利用可能なカテゴリーはありません",
         "UNTITLED": "無題",
@@ -2665,6 +2666,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "カテゴリー",
+            "NEW_TITLES": "新着",
             "MOVIE_CATEGORIES": "映画カテゴリー",
             "SERIES_CATEGORIES": "シリーズカテゴリー",
             "LIVE_CATEGORIES": "ライブカテゴリー",

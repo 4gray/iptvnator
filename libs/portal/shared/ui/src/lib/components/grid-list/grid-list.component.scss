@@ -118,6 +118,24 @@ mat-card {
             line-height: 1.35;
             color: var(--app-body-color, var(--mat-sys-on-surface-variant));
         }
+
+        // The caption goes under the title, not beside it.
+        mat-card-actions:has(.caption) {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .caption {
+            min-height: 1lh;
+            padding: 0 var(--app-space-0-5);
+            overflow: hidden;
+            text-align: center;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: var(--app-text-xs);
+            line-height: 1.35;
+            color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+        }
     }
 }
 
