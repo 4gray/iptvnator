@@ -5,6 +5,7 @@ import {
     type TvMediaAction,
 } from '@iptvnator/tv/util';
 import { registerTvKeys } from './platform';
+import { focusInView, focusWithoutScroll, revealFocus } from './focus-scroll';
 import { editingImeField, imeOwnsKey } from './ime-guard';
 
 const selectors =
@@ -70,7 +71,7 @@ export function pointerMoved(event: MouseEvent) {
         !button.hasAttribute('data-tv-pointer-only') &&
         button !== document.activeElement
     )
-        button.focus({ preventScroll: true });
+        focusWithoutScroll(button);
 }
 
 /** The element that scrolls the page: Home scrolls its rows, not `main`. */
@@ -107,14 +108,14 @@ export function restoreFocus(
             elements.find((e) => e.dataset.focus === key) ??
             elements.find((e) => e.dataset.focus === fallback) ??
             firstFocus(elements);
-        target?.focus();
+        focusWithoutScroll(target);
         if (scroll !== undefined) {
             const main = pageScroller();
             if (main) main.scrollTop = scroll;
             // Virtual spacers are measured after this frame; retain their saved offset.
             if (!target?.hasAttribute('data-virtual-index'))
-                target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        }
+                revealFocus(target);
+        } else revealFocus(target);
     });
 }
 /** A profile at the top of the rail is not the default entry point. */
@@ -161,8 +162,7 @@ function contentLeft(from: HTMLElement, candidates: HTMLElement[]) {
 }
 
 function focusTarget(target?: HTMLElement) {
-    target?.focus();
-    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    focusInView(target);
 }
 
 /** Rows own their order, but the first item must never trap the Left key. */
@@ -189,12 +189,125 @@ function moveHorizontalRow(
     return true;
 }
 
+/** Vertical navigation is a same-region move, never a sideways exit to the rail. */
+function pageVerticalTarget(
+    from: HTMLElement,
+    candidates: HTMLElement[],
+    direction: string,
+    region: Element
+) {
+    const local = candidates.filter((item) => region.contains(item));
+    if (region.matches('aside'))
+        return nearestTarget(from, local, direction, false);
+    const adjacent = adjacentHomeRail(from, local, direction);
+    if (adjacent) return adjacent.target;
+    const origin = from.getBoundingClientRect();
+    const down = direction === 'ArrowDown';
+    const ranked: { item: HTMLElement; gap: number; alignment: number }[] = [];
+    for (const item of local) {
+        if (
+            !verticalAvailable(item) ||
+            item.contains(from) ||
+            from.contains(item)
+        )
+            continue;
+        const rect = item.getBoundingClientRect();
+        const centerDelta =
+            (rect.top + rect.bottom - origin.top - origin.bottom) / 2;
+        const overlap =
+            Math.min(origin.bottom, rect.bottom) -
+            Math.max(origin.top, rect.top);
+        // Differently sized controls in one row are not a vertical destination.
+        if (
+            centerDelta * (down ? 1 : -1) <= 3 ||
+            overlap >= Math.min(rect.height, origin.height) / 2
+        )
+            continue;
+        const gap = Math.max(
+            0,
+            down ? rect.top - origin.bottom : origin.top - rect.bottom
+        );
+        const lateralGap = Math.max(
+            0,
+            origin.left - rect.right,
+            rect.left - origin.right
+        );
+        const centerGap = Math.abs(
+            (rect.left + rect.right - origin.left - origin.right) / 2
+        );
+        ranked.push({ item, gap, alignment: lateralGap * 3 + centerGap });
+    }
+    const nearest = ranked.reduce(
+        (gap, item) => Math.min(gap, item.gap),
+        Infinity
+    );
+    // First reach the nearest row, then its closest column. A small tolerance
+    // keeps unevenly sized controls together, including focused card transforms.
+    return ranked
+        .filter((item) => item.gap <= nearest + 12)
+        .reduce<(typeof ranked)[number] | undefined>(
+            (best, item) =>
+                !best || item.alignment < best.alignment ? item : best,
+            undefined
+        )?.item;
+}
+/** Home's rail order is semantic: its earlier row may be scrolled behind
+ * the fixed hero, so raw bounding boxes cannot identify the previous row. */
+function adjacentHomeRail(
+    from: HTMLElement,
+    candidates: HTMLElement[],
+    direction: string
+) {
+    const rail = from.closest('.home-rows .rail');
+    if (!rail) return undefined;
+    const rails = Array.from(
+        rail.closest('.home-rows')!.querySelectorAll('.rail')
+    );
+    const next =
+        rails[rails.indexOf(rail) + (direction === 'ArrowDown' ? 1 : -1)];
+    if (!next)
+        return direction === 'ArrowDown' ? { target: undefined } : undefined;
+    const origin = from.getBoundingClientRect();
+    let target: HTMLElement | undefined;
+    let distance = Infinity;
+    for (const item of candidates) {
+        if (!next.contains(item) || !verticalAvailable(item)) continue;
+        const rect = item.getBoundingClientRect();
+        const gap = Math.abs(
+            (rect.left + rect.right - origin.left - origin.right) / 2
+        );
+        if (gap < distance) {
+            distance = gap;
+            target = item;
+        }
+    }
+    return { target };
+}
+
+function verticalAvailable(item: HTMLElement) {
+    if (
+        !item.getClientRects().length ||
+        item.ownerDocument.defaultView?.getComputedStyle(item).visibility !==
+            'visible'
+    )
+        return false;
+    // Closed details can report a nonzero box without accepting focus.
+    for (
+        let closed = item.closest('details:not([open])');
+        closed;
+        closed = closed.parentElement?.closest('details:not([open])') ?? null
+    )
+        if (!closed.querySelector('summary')?.contains(item)) return false;
+    return true;
+}
+
 function directionalTarget(
     from: HTMLElement,
     candidates: HTMLElement[],
     direction: string,
     horizontal: boolean,
-    rail?: HTMLElement
+    rail?: HTMLElement,
+    page = false
 ) {
     if (direction === 'ArrowLeft' && rail)
         return (
@@ -218,6 +331,14 @@ function directionalTarget(
     )
         return home;
 
+    const region = page && !horizontal ? from.closest('main,aside') : null;
+    if (region)
+        return pageVerticalTarget(
+            from,
+            candidates.filter((item) => item !== profile),
+            direction,
+            region
+        );
     const target = nearestTarget(
         from,
         candidates.filter((item) => item !== profile),
@@ -272,12 +393,50 @@ function remoteDirection(event: KeyboardEvent) {
     };
     return directions[event.keyCode] ?? event.key ?? '';
 }
+/** If a refreshed row removed its focused button, a vertical key recovers
+ * inside the last owning region instead of treating the page as rail entry. */
+function rememberPageRegion() {
+    let region = document.activeElement?.closest('main,aside')?.tagName;
+    const remember = (event: FocusEvent) => {
+        const target = (event.target as Element | null)?.closest?.(
+            'main,aside'
+        );
+        if (target) region = target.tagName;
+    };
+    document.addEventListener('focusin', remember);
+    return {
+        candidates: (items: HTMLElement[]) =>
+            region
+                ? items.filter(
+                      (item) =>
+                          item.closest(region!.toLowerCase()) &&
+                          verticalAvailable(item)
+                  )
+                : items,
+        dispose: () => document.removeEventListener('focusin', remember),
+    };
+}
+
+function recoverPageFocus(
+    candidates: HTMLElement[],
+    pageFocus: ReturnType<typeof rememberPageRegion>,
+    horizontal: boolean,
+    root: ParentNode | null
+) {
+    firstFocus(
+        !horizontal && root === document
+            ? pageFocus.candidates(candidates)
+            : candidates
+    )?.focus();
+}
+
 export function installRemote(
     back: () => void,
     fullscreen: () => boolean,
     playerKey: (action: TvMediaAction) => void
 ) {
     registerTvKeys();
+    const pageFocus = rememberPageRegion();
     let lastMove = 0;
     let spaceHandled = false;
     const handler = (event: KeyboardEvent) => {
@@ -337,7 +496,7 @@ export function installRemote(
                 !e.closest('[hidden]')
         );
         if (!from || from === document.body || !from.offsetWidth) {
-            firstFocus(candidates)?.focus();
+            recoverPageFocus(candidates, pageFocus, horizontal, root);
             return;
         }
         const target = directionalTarget(
@@ -345,7 +504,8 @@ export function installRemote(
             candidates,
             direction,
             horizontal,
-            rail
+            rail,
+            root === document
         );
         focusTarget(target);
     };
@@ -374,6 +534,7 @@ export function installRemote(
     document.addEventListener('keydown', handler);
     document.addEventListener('keyup', keyup);
     return () => {
+        pageFocus.dispose();
         document.removeEventListener('keydown', captureRemote, true);
         document.removeEventListener('keydown', handler);
         document.removeEventListener('keyup', keyup);

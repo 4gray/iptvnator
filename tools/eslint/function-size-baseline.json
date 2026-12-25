@@ -1133,7 +1133,7 @@
     },
     "libs/tv/ui/src/focus.ts": {
         "complexity": {
-            "Arrow function": [29]
+            "Arrow function": [28]
         }
     },
     "libs/tv/ui/src/hero.tsx": {
@@ -1151,7 +1151,7 @@
             "Arrow function": [24, 21]
         },
         "max-lines-per-function": {
-            "Function 'VirtualCollection'": [272]
+            "Function 'VirtualCollection'": [269]
         }
     },
     "libs/tv/util/src/detail-metadata.ts": {
