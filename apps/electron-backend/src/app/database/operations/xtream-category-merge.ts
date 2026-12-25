@@ -7,10 +7,19 @@ import {
     deleteContentByCategoryGroups,
 } from './catalog-deletion';
 import { applyExplicitCategoryVisibility } from './category-visibility';
-import { chunkValues } from './operation-control';
+import { chunkValues, type OperationControl } from './operation-control';
 
 type CategoryType = 'live' | 'movies' | 'series';
 type CategoryValue = typeof schema.categories.$inferInsert;
+
+/**
+ * A category save is not a tracked operation, so no controller pauses its
+ * commits. Dropped categories can hold many rows: between their commits the
+ * worker gets to serve the requests that queued up, as it does in a delete.
+ */
+const BETWEEN_COMMITS: OperationControl = {
+    checkpoint: () => new Promise<void>((resolve) => setImmediate(resolve)),
+};
 
 /**
  * Brings the saved categories of one type in line with the provider's new
@@ -47,7 +56,7 @@ export async function mergeXtreamCategories(
         await deleteContentByCategoryGroups(
             db,
             await countContentRowsByCategory(db, byId),
-            { phase: 'deleting-content' }
+            { phase: 'deleting-content', control: BETWEEN_COMMITS }
         );
         await deleteCategoriesWhere(db, byId);
     }

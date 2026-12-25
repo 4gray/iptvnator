@@ -90,7 +90,7 @@ describe('mergeXtreamCategories', () => {
         expect(deleteContentByCategoryGroups).toHaveBeenCalledWith(
             db,
             [{ categoryId: 7, rowCount: 2 }],
-            { phase: 'deleting-content' }
+            { phase: 'deleting-content', control: expect.anything() }
         );
         expect(
             jest.mocked(deleteContentByCategoryGroups).mock
@@ -98,6 +98,25 @@ describe('mergeXtreamCategories', () => {
         ).toBeLessThan(
             jest.mocked(deleteCategoriesWhere).mock.invocationCallOrder[0]
         );
+    });
+
+    it('lets the worker serve queued requests between the delete commits', async () => {
+        const { db } = createDb([7]);
+
+        await mergeXtreamCategories(db, 'playlist-1', 'movies', [category(1)]);
+
+        const control = jest.mocked(deleteContentByCategoryGroups).mock
+            .calls[0][2].control;
+        let resumed = false;
+        const paused = Promise.resolve(control?.checkpoint?.()).then(() => {
+            resumed = true;
+        });
+        // A resolved promise would resume here, before any queued message.
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(resumed).toBe(false);
+        await paused;
+        expect(resumed).toBe(true);
     });
 
     it('keeps the row IDs of the categories that stay', async () => {

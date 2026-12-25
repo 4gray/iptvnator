@@ -104,7 +104,10 @@ early because rows exist:
 
 - Categories are matched by provider ID. A kept one keeps its row ID and its
   content and takes the new name, order and flags; a dropped one goes with
-  its content; an empty category answer leaves the saved ones alone.
+  its content, in row-budgeted commits between which the worker serves
+  queued requests. An empty category answer leaves the saved ones alone and
+  the streams are merged under them, where deleting and importing again
+  left the section without rows.
 - Content is matched by category and provider ID, the key the import
   deduplicates on (`xtream-content-merge-plan.ts`). A row the provider still
   lists keeps its row ID, so favorites, Recently viewed and resolved TMDB
@@ -121,9 +124,10 @@ early because rows exist:
 invalidation without `retainRows` drop it. A marker left behind by a refresh
 that stopped after the invalidation only means that the next save of that type
 merges into the complete old catalog. The startup live refresh never merges:
-it keeps its retained category IDs and its superseding fence. The result is
-the catalog a first import of the same answer writes, in the same order
-(`xtream-merge-refresh.sqlite.spec.ts`). Kill switch:
+it keeps its retained category IDs and its superseding fence. For an answer
+that lists categories the result is the catalog a first import of the same
+answer writes, in the same order (`xtream-merge-refresh.sqlite.spec.ts`).
+Kill switch:
 `localStorage['iptvnator.xtreamRefreshMerge'] = 'off'` deletes and imports
 again; remove after 0.28.
 
