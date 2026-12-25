@@ -5,7 +5,10 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     resetMockServers,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
@@ -222,7 +225,7 @@ test.describe('VOD multi-source', () => {
         }
     });
 
-    test('shows one card for the versions of a movie on request', async ({
+    test('shows one card for the versions of a movie when the setting is on', async ({
         dataDir,
         request,
     }) => {
@@ -248,15 +251,23 @@ test.describe('VOD multi-source', () => {
                 .filter({ hasText: film });
             await expect(cards).toHaveCount(3);
 
-            const toggle = page.locator(
-                '[data-test-id="refine-group-versions"]'
-            );
-            await page.locator('.refine-action').click();
-            await toggle.click();
+            const setGrouping = async (on: boolean) => {
+                await openSettings(page);
+                await openSettingsSection(page, 'appearance');
+                const toggle = page
+                    .getByTestId('group-versions-toggle')
+                    .getByRole('switch');
+                await expect(toggle).toBeChecked({ checked: !on });
+                await toggle.click();
+                await saveSettings(page);
+                await page.getByTestId('workspace-header-back').click();
+            };
+            await setGrouping(true);
             await expect(cards).toHaveCount(1);
             await expect(
-                cards.locator('[data-test-id="grid-versions-badge"]')
-            ).toHaveText('3 versions');
+                cards.locator('[data-test-id="grid-version-formats"]')
+            ).toHaveText('4K · FHD · HD');
+            await expect(cards.locator('.title')).toHaveText(film);
 
             // The card leads to the page that offers every version.
             await cards.click();
@@ -264,14 +275,11 @@ test.describe('VOD multi-source', () => {
                 page.locator('[data-testid="vod-versions"] button')
             ).toContainText('3 versions', { timeout: 20000 });
 
-            // The choice stays for the next visit; off lists them again.
             await page
                 .getByRole('link', { name: 'Movies', exact: true })
                 .click();
             await clickCategoryByNameExact(page, vodFixture.categoryName);
-            await expect(cards).toHaveCount(1);
-            await page.locator('.refine-action').click();
-            await toggle.click();
+            await setGrouping(false);
             await expect(cards).toHaveCount(3);
         } finally {
             await closeElectronApp(app);

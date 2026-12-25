@@ -118,7 +118,12 @@
                             }}</span>
                         </div>
                     }
-                    @if (i.versionCount > 1) {
+                    <!-- A format for every version already says how many. -->
+                    @if (
+                        i.versionCount > 1 &&
+                        (postersOnly() ||
+                            i.versionFormats?.length !== i.versionCount)
+                    ) {
                         <span
                             class="versions-badge"
                             data-test-id="grid-versions-badge"
@@ -155,6 +160,14 @@
                 @if (!postersOnly()) {
                     <mat-card-actions>
                         <div class="title">{{ title }}</div>
+                        @if (i.versionFormats?.length) {
+                            <div
+                                class="version-formats"
+                                data-test-id="grid-version-formats"
+                            >
+                                {{ i.versionFormats.join(' · ') }}
+                            </div>
+                        }
                         @if (variant() === 'logo' && showEpg()) {
                             <div class="grid-epg">
                                 @if (i.epgProgram; as program) {

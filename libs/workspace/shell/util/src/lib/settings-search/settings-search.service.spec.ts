@@ -246,6 +246,7 @@ describe('SettingsSearchService', () => {
         expect(entries).toContain('mpv-player-path');
         expect(entries).toContain('hide-window-controls');
         expect(entries).not.toContain('vod-auto-failover');
+        expect(entries).not.toContain('group-versions');
         // Embedded MPV rows wait for the support probe.
         expect(entries).not.toContain('embedded-mpv-extra-options');
         expect(entries).not.toContain('embedded-mpv-native-view');
@@ -255,7 +256,7 @@ describe('SettingsSearchService', () => {
         expect(entries).toContain('storage-usage');
         // The three Profiles rows stay out until profiles are available, and
         // the two Explore option rows until that lab is on.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 13);
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 14);
     });
 
     it('offers the Explore options page only while that lab is on', () => {

@@ -259,11 +259,11 @@ pages and show no bar.
 
 ## Grouped movie versions
 
-"Group versions" in the Refine menu of the movie catalog (#2577) shows one card
-for the rows of one film (HD, 4K, a second upload). It is off by default, kept in
-`localStorage['xtream-group-movie-versions']`, and offered only where the movie
-page can list the versions ([VOD multi-source](vod-multi-source.md)), so the PWA
-has no switch. Nothing is stored in the database.
+`Settings.groupMovieVersions` (Settings > Appearance > Covers, #2577) shows one
+card for the rows of one film (HD, 4K, a second upload) in the movie catalog. It
+is off by default and offered only where the movie page can list the versions
+([VOD multi-source](vod-multi-source.md)), so the PWA has no such setting.
+Nothing is stored in the database.
 
 `catalog-version-groups.util.ts` decides what is one film, with the tags read by
 `catalog-version-tags.util.ts`. A wrong merge hides a film while a missed one
@@ -287,6 +287,11 @@ first page. Row keys are computed once per row. Counts beside the categories
 still count streams; the header counts cards. A card shows the progress of the
 version watched furthest, the watch-status filter uses it, and the card opens
 that version.
+
+Below its title a card lists the formats its versions state in their titles or
+categories (`catalog-version-formats.util.ts`), best first, and the title drops
+its own format. Most catalogs state none, so the "N versions" badge on the cover
+stays unless every version has a format of its own.
 
 ## Cached Catalog Status And Scroll Ownership
 

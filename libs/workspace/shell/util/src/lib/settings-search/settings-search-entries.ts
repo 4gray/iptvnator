@@ -151,6 +151,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['poster', 'cover', 'title', 'caption'],
     },
     {
+        id: 'group-versions',
+        section: 'appearance',
+        labelKey: 'SETTINGS.GROUP_MOVIE_VERSIONS',
+        descriptionKey: 'SETTINGS.GROUP_MOVIE_VERSIONS_DESCRIPTION',
+        keywords: ['duplicates', 'versions', '4k', 'hd', 'quality', 'movies'],
+        requires: ['vod-multi-source'],
+    },
+    {
         id: 'android-external-player',
         section: 'playback',
         labelKey: 'SETTINGS.ANDROID_EXTERNAL_PLAYER',

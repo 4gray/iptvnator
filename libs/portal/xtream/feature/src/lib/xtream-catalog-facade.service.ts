@@ -1,27 +1,30 @@
-import { Provider, Injectable, computed, inject } from '@angular/core';
+import { Provider, Injectable, computed, effect, inject } from '@angular/core';
 import {
     CatalogGenreKey,
     PortalCatalogFacade,
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
     PortalCatalogSortMode,
-    PortalCatalogVersionGrouping,
     PortalWatchStateFilter,
     PORTAL_CATALOG_FACADE,
     resolvePortalSeriesWatchState,
     watchStateFromProgressPercent,
 } from '@iptvnator/portal/shared/util';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
+import { SettingsStore } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     CATALOG_INITIAL_WINDOW,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    catalogVersionFormats,
+    withoutTrailingFormat,
+} from './catalog-version-formats.util';
 import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostics';
 import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
-const GROUP_VERSIONS_STORAGE_KEY = 'xtream-group-movie-versions';
 
 const isValidSortMode = (mode: string | null): mode is PortalCatalogSortMode =>
     mode === 'date-desc' ||
@@ -43,6 +46,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
 > {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly sortOverride = inject(XtreamCatalogSortOverride);
+    private readonly settings = inject(SettingsStore);
     private readonly logger = createLogger('XtreamCatalogFacade');
 
     /**
@@ -138,16 +142,17 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         return this.xtreamStore.positionsLoadState();
     });
 
-    readonly versionGrouping: PortalCatalogVersionGrouping = {
-        supported: computed(
-            () => this.canPickVersion && this.contentType() === 'vod'
-        ),
-        enabled: this.xtreamStore.groupVersions,
-        setEnabled: (value) => {
-            this.xtreamStore.setGroupVersions(value && this.canPickVersion);
-            localStorage.setItem(GROUP_VERSIONS_STORAGE_KEY, String(value));
-        },
-    };
+    private readonly vodCategoryNames = computed(() => {
+        const categories: Record<string, unknown>[] = this.xtreamStore
+            .vodCategories()
+            .map((category) => ({ ...category }));
+        return new Map(
+            categories.map((category) => [
+                Number(category['category_id'] ?? category['id']),
+                String(category['name'] ?? category['category_name'] ?? ''),
+            ])
+        );
+    });
 
     readonly minRating = computed(() =>
         this.supportsRatingSort ? this.xtreamStore.minRating() : null
@@ -170,6 +175,15 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         };
     });
 
+    constructor() {
+        effect(() =>
+            this.xtreamStore.setGroupVersions(
+                this.canPickVersion &&
+                    this.settings.groupMovieVersions?.() === true
+            )
+        );
+    }
+
     initialize(categoryId?: string | null): void {
         // A one-off order for this entry wins over the saved one, unsaved.
         const requested = this.sortOverride.consume();
@@ -179,11 +193,6 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         } else if (isValidSortMode(savedSortMode)) {
             this.setContentSortMode(savedSortMode);
         }
-
-        this.xtreamStore.setGroupVersions(
-            this.canPickVersion &&
-                localStorage.getItem(GROUP_VERSIONS_STORAGE_KEY) === 'true'
-        );
 
         // Every genuine catalog entry (including Back from inline playback)
         // refreshes persisted progress. Filtering and append remain memory-only.
@@ -315,7 +324,27 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         return {
             progress,
             watchState: watchStateFromProgressPercent(progress),
-            ...(versions ? { versionCount: versions.count } : {}),
+            ...(versions ? this.versionInfo(versions.all) : {}),
+        };
+    }
+
+    /** What a grouped card says about the versions behind it. */
+    private versionInfo(versions: readonly Record<string, unknown>[]) {
+        const categories = this.vodCategoryNames();
+        const titleOf = (item: Record<string, unknown>) =>
+            String(item['title'] ?? item['name'] ?? '');
+        const versionFormats = catalogVersionFormats(
+            versions.map((item) => ({
+                title: titleOf(item),
+                category: categories.get(Number(item['category_id'])) ?? '',
+            }))
+        );
+        return {
+            versionCount: versions.length,
+            versionFormats,
+            ...(versionFormats.length
+                ? { title: withoutTrailingFormat(titleOf(versions[0])) }
+                : {}),
         };
     }
 
@@ -333,7 +362,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             ),
         }));
         return {
-            count: versions.length,
+            all: versions,
             ...watched.reduce((best, next) =>
                 next.progress > best.progress ? next : best
             ),

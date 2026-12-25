@@ -5,6 +5,7 @@ import {
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
+import { SettingsStore } from '@iptvnator/services';
 import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
@@ -45,6 +46,7 @@ describe('XtreamCatalogFacadeService', () => {
     const selectedItem = signal<Record<string, unknown> | null>(null);
     const catalogHeadItems = signal<Record<string, unknown>[] | null>(null);
     const groupVersions = signal(false);
+    const groupMovieVersions = signal(false);
     const catalogVersions = signal(
         new Map<number, Record<string, unknown>[]>()
     );
@@ -68,6 +70,8 @@ describe('XtreamCatalogFacadeService', () => {
         catalogHeadItems,
         groupVersions,
         catalogVersions,
+        vodCategories: signal([]),
+        selectedTypeContentReady: signal(false),
         groupedCatalogCards: signal((rows: unknown[]) => ({
             cards: rows,
             versions: new Map([[9, rows]]),
@@ -110,7 +114,7 @@ describe('XtreamCatalogFacadeService', () => {
 
     beforeEach(() => {
         localStorage.removeItem('xtream-category-sort-mode');
-        localStorage.removeItem('xtream-group-movie-versions');
+        groupMovieVersions.set(false);
         groupVersions.set(false);
         catalogVersions.set(new Map());
         contentType.set('vod');
@@ -154,6 +158,7 @@ describe('XtreamCatalogFacadeService', () => {
                     useValue: xtreamStore,
                 },
                 { provide: VodSourceDiscoveryService, useValue: discovery },
+                { provide: SettingsStore, useValue: { groupMovieVersions } },
             ],
         });
 
@@ -527,35 +532,33 @@ describe('XtreamCatalogFacadeService', () => {
                 id === 2 ? percent : 0
             );
 
-        it('remembers the switch for movies', () => {
-            expect(service.versionGrouping.supported()).toBe(true);
-            service.versionGrouping.setEnabled(true);
-            expect(service.versionGrouping.enabled()).toBe(true);
-
-            groupVersions.set(false);
-            service.initialize('11');
-            expect(service.versionGrouping.enabled()).toBe(true);
-
-            contentType.set('series');
-            expect(service.versionGrouping.supported()).toBe(false);
+        it('follows the setting', () => {
+            TestBed.tick();
+            expect(groupVersions()).toBe(false);
+            groupMovieVersions.set(true);
+            TestBed.tick();
+            expect(groupVersions()).toBe(true);
         });
 
         it('stays off where the movie page cannot offer the versions', () => {
-            localStorage.setItem('xtream-group-movie-versions', 'true');
+            groupMovieVersions.set(true);
             TestBed.resetTestingModule();
             TestBed.configureTestingModule({
                 providers: [
                     XtreamCatalogFacadeService,
                     { provide: XtreamStore, useValue: xtreamStore },
                     {
+                        provide: SettingsStore,
+                        useValue: { groupMovieVersions },
+                    },
+                    {
                         provide: VodSourceDiscoveryService,
                         useValue: { isAvailable: false },
                     },
                 ],
             });
-            const pwa = TestBed.inject(XtreamCatalogFacadeService);
-            pwa.initialize('11');
-            expect(pwa.versionGrouping.supported()).toBe(false);
+            TestBed.inject(XtreamCatalogFacadeService);
+            TestBed.tick();
             expect(groupVersions()).toBe(false);
         });
 
@@ -566,6 +569,7 @@ describe('XtreamCatalogFacadeService', () => {
                 progress: 60,
                 watchState: 'in-progress',
                 versionCount: 2,
+                versionFormats: [],
             });
         });
 
@@ -576,6 +580,8 @@ describe('XtreamCatalogFacadeService', () => {
                 progress: 60,
                 watchState: 'in-progress',
                 versionCount: 2,
+                versionFormats: ['4K', 'HD'],
+                title: 'A',
             });
             selectedCategoryId.set(null);
             expect(service.selectItem(versions[0])).toEqual(['12', '2']);

@@ -40,7 +40,6 @@ import { CategoryContentViewComponent } from './category-content-view.component'
 import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
 import { registerGenreBarCases } from './testing/category-genre-bar.cases';
 import { registerHideWatchedCases } from './testing/category-hide-watched.cases';
-import * as versionCases from './testing/category-version-grouping.cases';
 import { registerInfiniteScrollSnapshotCases } from '../../../testing/category-infinite-scroll-snapshot.cases';
 
 @Component({
@@ -128,7 +127,6 @@ describe('CategoryContentViewComponent', () => {
         sortModes: undefined as readonly PortalCatalogSortMode[] | undefined,
         supportsProviderOrder: true,
         hideWatched: undefined as PortalCatalogHideWatched | undefined,
-        versionGrouping: versionCases.createVersionGrouping(),
         supportsWatchStateFilter: false,
         watchStateFilter,
         watchFilterLoadState,
@@ -1314,8 +1312,6 @@ describe('CategoryContentViewComponent', () => {
     });
 
     registerGenreBarCases({ getFixture: () => fixture, catalog });
-
-    versionCases.registerVersionCases({ getFixture: () => fixture, catalog });
 
     registerHideWatchedCases({
         getFixture: () => fixture,

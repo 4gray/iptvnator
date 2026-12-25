@@ -354,6 +354,12 @@ export interface Settings {
      */
     showCoverTitles?: boolean;
     /**
+     * Xtream movie grids: one card for the versions (HD, 4K, a second upload)
+     * of a film. Off by default. Desktop only, where the movie page offers
+     * the versions behind the card.
+     */
+    groupMovieVersions?: boolean;
+    /**
      * Favorites, Recently viewed and Watched: a "This source / All sources"
      * switch in their header while a source is open (default), or always
      * every source. A link that names a scope, such as "See all", wins.
