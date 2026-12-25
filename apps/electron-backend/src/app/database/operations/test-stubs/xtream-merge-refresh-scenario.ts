@@ -340,7 +340,6 @@ const SCENARIOS: Record<string, Scenario> = {
 
 async function main() {
     assert(process.env['IPTVNATOR_E2E_DATA_DIR']);
-    console.log = console.info = () => undefined;
     const scenario = SCENARIOS[process.argv[2]];
     assert(scenario, `unknown scenario ${process.argv[2]}`);
     const db = await initDatabase();
@@ -353,7 +352,9 @@ async function main() {
     process.stdout.write('merge verified');
 }
 
-void main().catch((error) => {
-    console.error(error);
+void main().catch((error: unknown) => {
+    process.stderr.write(
+        `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
+    );
     process.exitCode = 1;
 });

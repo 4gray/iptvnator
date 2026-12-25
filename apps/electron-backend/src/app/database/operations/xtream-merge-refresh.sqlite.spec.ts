@@ -36,7 +36,7 @@ describe('Xtream refresh that merges into the saved rows', () => {
                             'tsx',
                             resolve(
                                 __dirname,
-                                'testing/xtream-merge-refresh.ts'
+                                'test-stubs/xtream-merge-refresh-scenario.ts'
                             ),
                             scenario,
                         ],
