@@ -96,38 +96,19 @@ export function useCategorySelection(
         setRevision((value) => value + 1);
     };
     const onConflict = useSelectionConflict(key, owns, reload);
-    useEffect(() => {
-        if (!linked || !source || !library) {
-            setRefreshing(false);
-            return;
-        }
-        setRefreshing(true);
-        const controller = new AbortController();
-        request.current = controller;
-        const owned = () =>
-            !controller.signal.aborted &&
-            current.current.key === key &&
-            current.current.owns();
-        const known =
-            current.current.state.key === key &&
-            current.current.state.status === 'ready'
-                ? current.current.state.snapshots
-                : undefined;
-        void readSelections(client(), source, scope, controller.signal, known)
-            .then((snapshots) => {
-                if (!owned()) return;
-                if (snapshots) setState({ key, status: 'ready', snapshots });
-                else setState((old) => unsupportedState(old, key));
-            })
-            .catch(() => {
-                if (owned()) setState((old) => blockedState(old, key));
-            })
-            .finally(() => {
-                if (owned() && request.current === controller)
-                    setRefreshing(false);
-            });
-        return () => controller.abort();
-    }, [key, revision, source?.m3uItems, linked]);
+    useSelectionRead({
+        linked,
+        source,
+        library,
+        scope,
+        key,
+        revision,
+        request,
+        current,
+        client,
+        setState,
+        setRefreshing,
+    });
     useSelectionRefresh(
         key,
         linked,
@@ -221,6 +202,72 @@ export function useCategorySelection(
             source?.provider === 'm3u' || kind === 'episode' ? 'live' : kind,
     };
 }
+function useSelectionRead({
+    linked,
+    source,
+    library,
+    scope,
+    key,
+    revision,
+    request,
+    current,
+    client,
+    setState,
+    setRefreshing,
+}: {
+    linked: boolean;
+    source?: Source;
+    library?: LibrarySettings;
+    scope: PersonalScope;
+    key: string;
+    revision: number;
+    request: { current?: AbortController };
+    current: {
+        current: {
+            key: string;
+            state: State;
+            owns: () => boolean;
+            playing: boolean;
+        };
+    };
+    client: () => CategorySelectionLibrary;
+    setState: (value: State | ((old: State) => State)) => void;
+    setRefreshing: (value: boolean) => void;
+}) {
+    useEffect(() => {
+        if (!linked || !source || !library) {
+            setRefreshing(false);
+            return;
+        }
+        setRefreshing(true);
+        const controller = new AbortController();
+        request.current = controller;
+        const owned = () =>
+            !controller.signal.aborted &&
+            current.current.key === key &&
+            current.current.owns();
+        const known =
+            current.current.state.key === key &&
+            current.current.state.status === 'ready'
+                ? current.current.state.snapshots
+                : undefined;
+        void readSelections(client(), source, scope, controller.signal, known)
+            .then((snapshots) => {
+                if (!owned()) return;
+                if (snapshots) setState({ key, status: 'ready', snapshots });
+                else setState((old) => unsupportedState(old, key));
+            })
+            .catch(() => {
+                if (owned()) setState((old) => blockedState(old, key));
+            })
+            .finally(() => {
+                if (owned() && request.current === controller)
+                    setRefreshing(false);
+            });
+        return () => controller.abort();
+    }, [key, revision, source?.m3uItems, linked]);
+}
+
 export type TvCategorySelection = ReturnType<typeof useCategorySelection>;
 
 async function readSelections(

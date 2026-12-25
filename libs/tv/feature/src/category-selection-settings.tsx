@@ -272,74 +272,20 @@ function CategoryEditor({ selection, client, m3u, browseKind }: Props) {
                 </button>
             )}
             {expanded && (
-                <div
-                    id="category-editor-choices"
-                    class="category-editor-choices"
-                >
-                    {browseKind !== undefined && inventory.loaded && (
-                        <p role="status">
-                            {selectedCount}/{inventory.rows.length} categories
-                            selected
-                        </p>
-                    )}
-                    {shared && (
-                        <DefaultButtons draft={draft} disabled={disabled} />
-                    )}
-                    <label>
-                        Find a category{' '}
-                        <input
-                            value={query}
-                            onInput={(e) => {
-                                setQuery(e.currentTarget.value);
-                                setPage(0);
-                            }}
-                        />
-                    </label>
-                    <p>
-                        {inventory.loading
-                            ? 'Loading categories.'
-                            : filtered.length + ' categories'}
-                    </p>
-                    <CategoryRows
-                        rows={filtered.slice(page * PAGE, (page + 1) * PAGE)}
-                        draft={draft}
-                        shared={shared}
-                        disabled={disabled}
-                    />
-                    {page > 0 && (
-                        <button onClick={() => setPage((n) => n - 1)}>
-                            Previous categories
-                        </button>
-                    )}
-                    {(page + 1) * PAGE < filtered.length && (
-                        <button onClick={() => setPage((n) => n + 1)}>
-                            More categories
-                        </button>
-                    )}
-                    <div>
-                        <button
-                            disabled={!draft.pending || disabled}
-                            onClick={() => void draft.save()}
-                        >
-                            Save selections ({draft.count})
-                        </button>
-                        <button
-                            disabled={!draft.pending || selection.saving}
-                            onClick={draft.cancel}
-                        >
-                            Cancel changes
-                        </button>
-                        <button
-                            disabled={selection.saving || draft.pending}
-                            onClick={() => {
-                                selection.reload();
-                                inventory.reload();
-                            }}
-                        >
-                            Refresh
-                        </button>
-                    </div>
-                </div>
+                <CategoryChoices
+                    selection={selection}
+                    inventory={inventory}
+                    draft={draft}
+                    shared={shared}
+                    disabled={disabled}
+                    selectedCount={selectedCount}
+                    browse={browseKind !== undefined}
+                    filtered={filtered}
+                    page={page}
+                    setPage={setPage}
+                    query={query}
+                    setQuery={setQuery}
+                />
             )}
             {(draft.error || inventory.error || selection.error) && (
                 <p role="status">
@@ -349,6 +295,99 @@ function CategoryEditor({ selection, client, m3u, browseKind }: Props) {
         </section>
     );
 }
+function CategoryChoices({
+    selection,
+    inventory,
+    draft,
+    shared,
+    disabled,
+    selectedCount,
+    browse,
+    filtered,
+    page,
+    setPage,
+    query,
+    setQuery,
+}: {
+    selection: TvCategorySelection;
+    inventory: ReturnType<typeof useCategoryInventory>;
+    draft: ReturnType<typeof useSelectionDraft>;
+    shared: boolean;
+    disabled: boolean;
+    selectedCount: number;
+    browse: boolean;
+    filtered: Category[];
+    page: number;
+    setPage: (value: number | ((previous: number) => number)) => void;
+    query: string;
+    setQuery: (value: string) => void;
+}) {
+    return (
+        <div id="category-editor-choices" class="category-editor-choices">
+            {browse && inventory.loaded && (
+                <p role="status">
+                    {selectedCount}/{inventory.rows.length} categories selected
+                </p>
+            )}
+            {shared && <DefaultButtons draft={draft} disabled={disabled} />}
+            <label>
+                Find a category{' '}
+                <input
+                    value={query}
+                    onInput={(e) => {
+                        setQuery(e.currentTarget.value);
+                        setPage(0);
+                    }}
+                />
+            </label>
+            <p>
+                {inventory.loading
+                    ? 'Loading categories.'
+                    : filtered.length + ' categories'}
+            </p>
+            <CategoryRows
+                rows={filtered.slice(page * PAGE, (page + 1) * PAGE)}
+                draft={draft}
+                shared={shared}
+                disabled={disabled}
+            />
+            {page > 0 && (
+                <button onClick={() => setPage((n) => n - 1)}>
+                    Previous categories
+                </button>
+            )}
+            {(page + 1) * PAGE < filtered.length && (
+                <button onClick={() => setPage((n) => n + 1)}>
+                    More categories
+                </button>
+            )}
+            <div>
+                <button
+                    disabled={!draft.pending || disabled}
+                    onClick={() => void draft.save()}
+                >
+                    Save selections ({draft.count})
+                </button>
+                <button
+                    disabled={!draft.pending || selection.saving}
+                    onClick={draft.cancel}
+                >
+                    Cancel changes
+                </button>
+                <button
+                    disabled={selection.saving || draft.pending}
+                    onClick={() => {
+                        selection.reload();
+                        inventory.reload();
+                    }}
+                >
+                    Refresh
+                </button>
+            </div>
+        </div>
+    );
+}
+
 function SectionButtons({
     kind,
     navigate,
