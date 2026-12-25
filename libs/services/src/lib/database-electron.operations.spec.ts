@@ -313,6 +313,19 @@ describe('DatabaseService operation lifecycle', () => {
         );
     });
 
+    it('reads the first page of a saved list, and nothing on a bridge without the read', async () => {
+        await expect(
+            service.getXtreamContentHead('one', 'movie', 50)
+        ).resolves.toEqual([]);
+
+        const dbGetContentHead = jest.fn().mockResolvedValue([{ id: 7 }]);
+        Object.assign(bridge, { dbGetContentHead });
+        await expect(
+            service.getXtreamContentHead('one', 'series', 50)
+        ).resolves.toEqual([{ id: 7 }]);
+        expect(dbGetContentHead).toHaveBeenCalledWith('one', 'series', 50);
+    });
+
     it('preserves the restore payload and propagates failure without leaking its subscription', async () => {
         const favorites = [{ xtreamId: 7, contentType: 'movie' as const }];
         const recentlyViewed = [

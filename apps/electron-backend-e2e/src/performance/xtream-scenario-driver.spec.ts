@@ -28,11 +28,11 @@ describe('Xtream Playwright scenario driver', () => {
             username: 'performance',
         });
         assert.deepEqual(XTREAM_SCENARIO_DATABASE_REQUEST_COUNT, {
-            'xtream-background-ui': 65,
-            'xtream-cancel-import': 25,
+            'xtream-background-ui': 67,
+            'xtream-cancel-import': 26,
             'xtream-delete-large': 1,
-            'xtream-initial-import-large': 31,
-            'xtream-refresh-large': 62,
+            'xtream-initial-import-large': 33,
+            'xtream-refresh-large': 64,
         });
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
@@ -123,7 +123,7 @@ describe('Xtream Playwright scenario driver', () => {
             scenarioOptions(XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE)
         );
 
-        assert.equal(prepared.expectedDatabaseRequestCount, 31);
+        assert.equal(prepared.expectedDatabaseRequestCount, 33);
         assert.equal(prepared.backgroundOperation, null);
         assert.equal(fake.clicksMatching('name=Add;exact=true'), 0);
         assert.ok(
@@ -265,7 +265,7 @@ describe('Xtream Playwright scenario driver', () => {
         );
         assert.ok(installIndex > openIndex);
         assert.ok(triggerIndex > installIndex);
-        assert.equal(prepared.expectedDatabaseRequestCount, 25);
+        assert.equal(prepared.expectedDatabaseRequestCount, 26);
     });
 
     it('starts the probe with the refresh and binds it to the delete that follows', async () => {
