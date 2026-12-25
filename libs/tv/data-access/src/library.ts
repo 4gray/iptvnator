@@ -40,6 +40,7 @@ import {
 
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
+    requireCatalogueFence?: boolean;
 };
 export class ServerLibrary {
     readonly url: string;

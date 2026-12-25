@@ -167,3 +167,62 @@ test('native metadata allows only the advertised bounded source-fenced operation
     ])
         assert.throws(() => decodeOperation({ ...req, ...patch }));
 });
+
+test('native catalogue fence refuses downgraded capability before sending a bearer or page', async () => {
+    let call: Handler | undefined;
+    const paths: string[] = [];
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                if (name === 'libraryRequest') call = handler;
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            path: string,
+            _method: string,
+            headers: Record<string, string>,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            paths.push(path);
+            assert.equal(headers.Authorization, undefined);
+            queueMicrotask(() =>
+                callback(null, {
+                    status: 200,
+                    headers: {},
+                    body: JSON.stringify({
+                        service: 'iptvnator',
+                        apiVersion: 1,
+                        storage: 'server',
+                        auth: 'token',
+                        instanceId: 'synthetic',
+                        capabilities: ['xtream-catalogue-v1'],
+                    }),
+                })
+            );
+            return () => undefined;
+        }
+    );
+    assert.ok(call);
+    const reply = await new Promise<{ returnValue: boolean }>((resolve) =>
+        call!({
+            sender: owner,
+            payload: {
+                ...base,
+                path: '/v1/playlists/source/catalog?kind=movie&page=0&limit=40',
+                ifMatch: '"revision"',
+                requireCatalogueFence: true,
+            },
+            respond: resolve,
+        })
+    );
+    assert.equal(reply.returnValue, false);
+    assert.deepEqual(paths, ['/v1/instance']);
+    assert.throws(() =>
+        decodeOperation({ ...base, requireCatalogueFence: true })
+    );
+});

@@ -94,12 +94,13 @@ function validateProviderMetadata(raw) {
 }
 function decodeOperation(input) {
     if(!input || typeof input!=='object' ||
-        Object.keys(input).some(function(k){return ['backend','instanceId','path','method','token','deviceKey','body','ifMatch','ifNoneMatch'].indexOf(k)<0;})) invalid();
+        Object.keys(input).some(function(k){return ['backend','instanceId','path','method','token','deviceKey','body','ifMatch','ifNoneMatch','requireCatalogueFence'].indexOf(k)<0;})) invalid();
     var raw=input.path, method=input.method;
     if(typeof raw!=='string'||raw.length>80000||/[#\\\x00-\x1f\x7f]/.test(raw)) invalid();
     var parts=raw.split('?');
     if(parts.length>2||parts.length===2&&!parts[1]) invalid();
     var path=parts[0], rawQuery=parts[1], match, values, body=input.body;
+    if(input.requireCatalogueFence!==undefined&&(input.requireCatalogueFence!==true||method!=='GET'||!/^\/v1\/playlists\/[^/]+\/catalog$/.test(path)))invalid();
     var headers={Accept:'application/json'}, timeout=15000;
     var target=pairingBackend(input.backend);
     var access=input.deviceKey!==undefined;
@@ -186,7 +187,7 @@ function decodeOperation(input) {
         }
     }
     return {target:target,access:access,path:path,method:method,headers:headers,
-        body:body,publicRequest:publicRequest,timeout:timeout};
+        body:body,publicRequest:publicRequest,timeout:timeout,requireCatalogueFence:input.requireCatalogueFence===true};
 }
 function validIdentity(text, expected) {
     try {
@@ -241,6 +242,8 @@ function registerNativeLibrary(service, appId, transport) {
                 return answer(new Error('Server provider metadata capability changed.'));
             if(/^\/v1\/profiles(?:\/|$)/.test(op.path)&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('profiles-v1')<0))
                 return answer(new Error('Server profiles are no longer available.'));
+            if(op.requireCatalogueFence&&(!Array.isArray(identity.capabilities)||identity.capabilities.indexOf('xtream-catalogue-fenced-v1')<0))
+                return answer(new Error('Server catalogue fence unavailable.'));
             if(identity.auth==='token'&&!op.headers.Authorization)return answer(new Error('Library access token required.'));
             var remaining=deadline-Date.now();
             if(remaining<=0)return answer(new Error('Native library request timed out.'));

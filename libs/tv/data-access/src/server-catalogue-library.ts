@@ -35,6 +35,20 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         return result.payload;
     }
 
+    async catalogueAuthority(signal: AbortSignal) {
+        this.requireProfileRequest(signal);
+        const info = await this.inspect(signal);
+        this.requireProfileRequest(signal);
+        const capabilities: string[] = Array.isArray(info.capabilities)
+            ? info.capabilities
+            : [];
+        return {
+            catalogue: capabilities.includes(XTREAM_CATALOGUE_CAPABILITY),
+            fenced:
+                this.canUseNativeTransport() &&
+                capabilities.includes('xtream-catalogue-fenced-v1'),
+        };
+    }
     supportsCatalogue(signal: AbortSignal) {
         return this.supports(XTREAM_CATALOGUE_CAPABILITY, signal);
     }
@@ -60,7 +74,8 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         sourceId: string,
         query: XtreamCatalogueQuery,
         etag: string,
-        signal: AbortSignal
+        signal: AbortSignal,
+        requireCatalogueFence = false
     ) {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
@@ -77,7 +92,7 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         return this.profileRequest(
             '/playlists/' + encodeURIComponent(sourceId) + '/catalog?' + params,
             signal,
-            { headers: { 'If-Match': etag } },
+            { headers: { 'If-Match': etag }, requireCatalogueFence },
             false,
             310000
         );

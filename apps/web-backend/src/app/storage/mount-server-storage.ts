@@ -110,6 +110,11 @@ function mountServerStorage(
         options.hostedMode === 'cloudflare'
             ? options.cloudflareAccess
             : undefined;
+    const catalogueFenced =
+        !!options.catalogueFetcher &&
+        !!options.accessToken &&
+        (!options.hostedMode || !!pairing) &&
+        (options.hostedMode !== 'cloudflare' || !!cloudflare);
     mountPairingAuthorization(app, options, pairing, cloudflare);
 
     app.use(
@@ -117,6 +122,7 @@ function mountServerStorage(
         createInstanceRouter({
             storage: options.storage,
             catalogue: !!options.catalogueFetcher,
+            catalogueFenced,
             linkedMeta: !!options.linkedMetaFetcher && !!options.accessToken,
             accessTokenRequired: !!options.accessToken,
             cloudflareAccess: options.cloudflareAccess,
@@ -155,7 +161,10 @@ function mountServerStorage(
                 '/v1',
                 createCatalogueRouter(
                     options.storage,
-                    options.catalogueFetcher
+                    options.catalogueFetcher,
+                    catalogueFenced
+                        ? pairedAuthorization(options, pairing, cloudflare)
+                        : undefined
                 )
             );
         mountLinkedMetadata(app, options, pairing, cloudflare);
