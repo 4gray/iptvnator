@@ -10,11 +10,11 @@ import { isXtreamMainCaptureSettled } from './xtream-main-settlement';
 
 describe('Xtream main capture settlement', () => {
     for (const [scenarioId, expectedCount] of [
-        [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 31],
-        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 62],
+        [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 33],
+        [XTREAM_SCENARIO_ID.REFRESH_LARGE, 64],
         [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
-        [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 25],
-        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 65],
+        [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 26],
+        [XTREAM_SCENARIO_ID.BACKGROUND_UI, 67],
     ] as const) {
         it(`accepts the exact terminal inventory for ${scenarioId}`, () => {
             const status = settledStatus(scenarioId);
@@ -220,6 +220,7 @@ function expectedOutcomes(
             ['DB_GET_CATEGORIES', 6],
             ['DB_SAVE_CATEGORIES', 3],
             ['DB_GET_CONTENT', 6],
+            ['DB_GET_CONTENT_HEAD', 2],
             ['DB_SAVE_CONTENT', 3],
             ['DB_SET_APP_STATE', 3],
         ],
@@ -238,6 +239,7 @@ function expectedOutcomes(
             ['DB_GET_CATEGORIES', 3],
             ['DB_SAVE_CATEGORIES', 3],
             ['DB_GET_CONTENT', 3],
+            ['DB_GET_CONTENT_HEAD', 2],
             ['DB_SAVE_CONTENT', 3],
             ['DB_SET_APP_STATE', 14],
             ['DB_RESTORE_XTREAM_USER_DATA', 1],
@@ -252,6 +254,7 @@ function expectedOutcomes(
             ['DB_GET_CATEGORIES', 6],
             ['DB_SAVE_CATEGORIES', 3],
             ['DB_GET_CONTENT', 1],
+            ['DB_GET_CONTENT_HEAD', 1],
             ['DB_SAVE_CONTENT', 1],
             ['DB_SET_APP_STATE', 3],
             ['DB_CLEAR_XTREAM_IMPORT_CACHE', 3],
@@ -271,6 +274,7 @@ function expectedOutcomes(
             ['DB_GET_CATEGORIES', 3],
             ['DB_SAVE_CATEGORIES', 3],
             ['DB_GET_CONTENT', 3],
+            ['DB_GET_CONTENT_HEAD', 2],
             ['DB_SAVE_CONTENT', 3],
             ['DB_SET_APP_STATE', 14],
             ['DB_RESTORE_XTREAM_USER_DATA', 1],

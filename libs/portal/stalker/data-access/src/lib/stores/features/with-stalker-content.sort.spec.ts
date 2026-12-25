@@ -154,6 +154,42 @@ describe('withStalkerContent catalog order', () => {
         });
     });
 
+    it('reads the list again from its first page on request', async () => {
+        openCategory('vod');
+        await waitFor(() => names().length === 1);
+        store.setPage(1);
+        await waitFor(() => names().length === 2);
+        const asked = sendIpcEvent.mock.calls.length;
+
+        store.reloadContent();
+
+        await waitFor(() => sendIpcEvent.mock.calls.length > asked);
+        await waitFor(() => names().length === 1);
+        expect(names()).toEqual(['added page 1']);
+        expect(lastParams()).toMatchObject({ p: 1 });
+    });
+
+    it('reads an unchanged first page again on request', async () => {
+        openCategory('vod');
+        await waitFor(() => names().length === 1);
+        const asked = sendIpcEvent.mock.calls.length;
+        // The source gained a title while the list stayed on screen.
+        sendIpcEvent.mockImplementation(() =>
+            Promise.resolve({
+                js: {
+                    data: [{ id: 'new', name: 'New title', category_id: '5' }],
+                    total_items: 1,
+                },
+            })
+        );
+
+        store.reloadContent();
+
+        await waitFor(() => names()[0] === 'New title');
+        expect(sendIpcEvent.mock.calls.length).toBe(asked + 1);
+        expect(lastParams()).toMatchObject({ p: 1 });
+    });
+
     it('keeps the movie genre and category with the chosen order', async () => {
         patchState(store, { contentSortMode: 'name-asc' });
         openCategory('vod');

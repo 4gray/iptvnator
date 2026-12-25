@@ -642,6 +642,22 @@ export class DatabaseService {
     }
 
     /**
+     * The first rows of a saved movie or series list, in the order the
+     * catalog view shows when nothing else is chosen. Empty while the type's
+     * import has not completed, and on a bridge without the read.
+     */
+    async getXtreamContentHead(
+        playlistId: string,
+        type: 'movie' | 'series',
+        limit: number
+    ): Promise<XtreamContent[]> {
+        if (typeof window.electron?.dbGetContentHead !== 'function') {
+            return [];
+        }
+        return await window.electron.dbGetContentHead(playlistId, type, limit);
+    }
+
+    /**
      * Save content in bulk
      */
     async saveXtreamContent(

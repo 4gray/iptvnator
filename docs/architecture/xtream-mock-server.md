@@ -598,6 +598,9 @@ order. They follow the app, not the other way round:
 
 - An import saves the opened section first, so a new source loads VOD, then
   Live, then Series, and `xtream-cancel-import` cancels the VOD write.
+- Before the VOD list and the Series list are read, the window asks for their
+  first page (`DB_GET_CONTENT_HEAD`, no worker phase): two requests in an
+  import or a refresh, one in `xtream-cancel-import`, which stops at VOD.
 - `xtream-refresh-large` covers the in-place refresh: every section is
   downloaded (categories and content together), then the saved rows are kept
   and the new answer is merged into them, and the source is opened once from

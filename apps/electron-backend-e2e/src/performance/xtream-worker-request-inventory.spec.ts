@@ -9,11 +9,11 @@ import {
 describe('Xtream database-worker request inventory', () => {
     it('defines the exact operation, outcome, and phase multiset for every scenario', () => {
         const expectedTotals = new Map([
-            [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 31],
-            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 62],
+            [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE, 33],
+            [XTREAM_SCENARIO_ID.REFRESH_LARGE, 64],
             [XTREAM_SCENARIO_ID.DELETE_LARGE, 1],
-            [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 25],
-            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 65],
+            [XTREAM_SCENARIO_ID.CANCEL_IMPORT, 26],
+            [XTREAM_SCENARIO_ID.BACKGROUND_UI, 67],
         ]);
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
@@ -45,6 +45,8 @@ describe('Xtream database-worker request inventory', () => {
         assert.equal(counts.get('DB_GET_PLAYLIST'), 1);
         assert.equal(counts.get('DB_GET_CATEGORIES'), 3);
         assert.equal(counts.get('DB_GET_CONTENT'), 3);
+        // The first page of the movie list and of the series list.
+        assert.equal(counts.get('DB_GET_CONTENT_HEAD'), 2);
     });
 
     it('attributes portal-route hydration without accepting dashboard work', () => {

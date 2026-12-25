@@ -57,6 +57,7 @@ class MockXtreamStore {
     readonly isSourceSignalBlocked = signal(false);
     readonly activeImportSessionId = signal<string | null>(null);
     readonly contentLoadStateByType = signal<Record<string, string>>({});
+    readonly selectedContentType = signal<string | null>(null);
     readonly currentPlaylist = signal<unknown>(null);
     readonly playlistId = signal<string | null>('pl-1');
     readonly currentImportPhase = signal<string | null>(null);
