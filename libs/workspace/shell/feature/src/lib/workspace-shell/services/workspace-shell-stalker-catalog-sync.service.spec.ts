@@ -49,7 +49,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
     });
     const snapshots = signal<Record<string, StalkerCatalogSyncSnapshot>>({});
     const playlists = signal<Record<string, unknown>[]>([]);
-    const router = { navigate: jest.fn() };
+    const router = { navigate: jest.fn().mockResolvedValue(true) };
     const sync = {
         all: snapshots,
         snapshot: (id: string) => snapshots()[id] ?? null,
@@ -75,6 +75,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         dismiss: jest.fn(),
     };
     const setContentSortMode = jest.fn();
+    const reloadContent = jest.fn();
     let service: WorkspaceShellStalkerCatalogSyncService;
 
     function create(): void {
@@ -85,7 +86,10 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 { provide: SettingsStore, useValue: { stalkerCatalogLab } },
                 { provide: StalkerCatalogSyncService, useValue: sync },
                 { provide: StalkerCatalogChecksService, useValue: checks },
-                { provide: StalkerStore, useValue: { setContentSortMode } },
+                {
+                    provide: StalkerStore,
+                    useValue: { setContentSortMode, reloadContent },
+                },
                 {
                     provide: WorkspaceShellRouteStateService,
                     useValue: {
@@ -564,6 +568,9 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 'portal-1',
                 'series',
             ]);
+            // The section may already be on screen: the list is read again
+            // so it shows what the check stored.
+            expect(reloadContent).toHaveBeenCalledTimes(1);
         });
 
         it('opens the "New" row of the section with more new titles', async () => {
@@ -594,6 +601,8 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
                 '@new',
             ]);
             expect(setContentSortMode).not.toHaveBeenCalled();
+            // An open New list is read again as well.
+            expect(reloadContent).toHaveBeenCalledTimes(1);
         });
 
         it('marks a background check only when it found something', async () => {

@@ -714,11 +714,12 @@ boundary if a handler becomes heavy enough to block the main process.
 
 1. `DB_HAS_CONTENT`
 2. `DB_GET_CONTENT`
-3. `DB_SAVE_CONTENT`
-4. `DB_GET_CONTENT_BY_XTREAM_ID`
-5. `DB_SEARCH_CONTENT`
-6. `DB_GLOBAL_SEARCH`
-7. `DB_GET_GLOBAL_RECENTLY_ADDED`
+3. `DB_GET_CONTENT_HEAD`
+4. `DB_SAVE_CONTENT`
+5. `DB_GET_CONTENT_BY_XTREAM_ID`
+6. `DB_SEARCH_CONTENT`
+7. `DB_GLOBAL_SEARCH`
+8. `DB_GET_GLOBAL_RECENTLY_ADDED`
 
 `DB_GET_CONTENT` (`content-list.ts`) returns one source's saved rows of a
 content type: live in row order, movies and series newest first, equal
@@ -733,6 +734,23 @@ channels: 57 ms either way). `content-list.sqlite.spec.ts` holds the row
 order and the join order on real SQLite. Restart Electron with
 `IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ=1` for the type-first read;
 remove the switch after 0.28.
+
+`DB_GET_CONTENT_HEAD` (`getContentHead` in `content-list.ts`) returns the
+first rows of a saved movie or series list, at most 200, in the order the
+catalog screen shows by default: `catalog_added`, or `added` in milliseconds
+for a row from before that column, newest first, then
+`coalesce(provider_order, id)`. It leaves out hidden and locked categories
+and turned-off content types, as the screen does, and answers with no rows
+for live channels and for a list whose import status is not `completed`.
+The Xtream store shows these rows while `DB_GET_CONTENT` reads the list
+([first page before the list](xtream-portal-compatibility.md#store-composition-and-catalog-windowing)).
+The query is the list query with a limit: SQLite still sorts the source's
+rows of that type, but only the page is turned into objects and crosses the
+two process boundaries. For 60,000 movies in a library of 900,000 rows the
+list query limited to 60 rows took 31 ms where the whole list takes 310 ms
+in the worker and 138 ms per boundary (4-core Linux VM).
+`content-list-head.sqlite.spec.ts` compares the page with the first page the
+renderer's own sort gives for the same rows, on real SQLite.
 
 `DB_GLOBAL_SEARCH` returns a shared global-search result union rather than an
 Xtream-only row shape:

@@ -36,6 +36,15 @@ handleBridgeWorkerRequest(
 );
 
 handleBridgeWorkerRequest(
+    'DB_GET_CONTENT_HEAD',
+    (playlistId: string, type: 'movie' | 'series', limit: number) => ({
+        playlistId,
+        type,
+        limit,
+    })
+);
+
+handleBridgeWorkerRequest(
     'DB_GET_GLOBAL_RECENTLY_ADDED',
     (
         kind: 'all' | 'vod' | 'series' = 'all',

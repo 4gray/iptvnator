@@ -126,6 +126,16 @@ export function stalkerContentMethods({
         reloadCategories() {
             store.categoryResource.reload();
         },
+        /**
+         * Reads the list on screen again from its first page. For a list
+         * whose source changed under unchanged params, such as a local copy
+         * that a check just added titles to.
+         */
+        reloadContent() {
+            patchState(store, { appendError: null });
+            store.setPage?.(0);
+            store.getContentResource.reload();
+        },
         setItvChannels(channels: StalkerItvChannel[]) {
             patchState(store, {
                 itvChannels: channels,

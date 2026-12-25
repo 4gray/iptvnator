@@ -67,6 +67,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
     private readonly sync = signal<StalkerCatalogSyncService | null>(null);
     private readonly checks = signal<StalkerCatalogChecksService | null>(null);
     private newestFirst: (() => void) | null = null;
+    private rereadList: (() => void) | null = null;
     /** Copies that ended while their source was not on screen, unseen yet. */
     private readonly ended = signal<
         Readonly<Record<string, BackgroundSyncEnding>>
@@ -354,25 +355,32 @@ export class WorkspaceShellStalkerCatalogSyncService {
                 playlist?.hiddenStalkerCategories?.[type]
             )
         );
+        // The list may already be on screen: the navigation then changes
+        // nothing and it still shows what it read before the check. It is
+        // read again either way.
         if (routedId && withNew) {
-            void this.router.navigate([
-                '/workspace',
-                'stalker',
-                routedId,
-                withNew,
-                STALKER_CATALOG_NEW_CATEGORY_ID,
-            ]);
+            void this.router
+                .navigate([
+                    '/workspace',
+                    'stalker',
+                    routedId,
+                    withNew,
+                    STALKER_CATALOG_NEW_CATEGORY_ID,
+                ])
+                .then(() => this.rereadList?.());
         } else if (record) {
             // New titles lead only a list that is sorted by date: the
             // catalog page restores this saved order when it opens.
             localStorage.setItem(STALKER_SORT_STORAGE_KEY, 'date-desc');
             this.newestFirst?.();
-            void this.router.navigate([
-                '/workspace',
-                'stalker',
-                routedId,
-                newTitlesSection(record),
-            ]);
+            void this.router
+                .navigate([
+                    '/workspace',
+                    'stalker',
+                    routedId,
+                    newTitlesSection(record),
+                ])
+                .then(() => this.rereadList?.());
         }
     }
 
@@ -397,6 +405,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
             );
             const store = this.injector.get(loaded.StalkerStore);
             this.newestFirst = () => store.setContentSortMode('date-desc');
+            this.rereadList = () => store.reloadContent();
             this.sync.set(sync);
         }
         return sync;
