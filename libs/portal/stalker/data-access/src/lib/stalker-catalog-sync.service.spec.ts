@@ -5,6 +5,8 @@ import type {
     StalkerCatalogPageWrite,
     StalkerCatalogTypeState,
 } from '@iptvnator/shared/interfaces';
+import { StalkerCatalogChecksService } from './stalker-catalog-checks.service';
+import { STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY } from './stalker-catalog-quick-refresh';
 import { StalkerCatalogSyncService } from './stalker-catalog-sync.service';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { StalkerSessionService } from './stalker-session.service';
@@ -35,6 +37,8 @@ class FakeCatalogDb {
     readonly ids = new Map<string, Map<string, number>>();
     readonly writes: Array<{ playlistId: string } & StalkerCatalogPageWrite> =
         [];
+    /** When a full pass is said to have ended. */
+    completedAt = new Date().toISOString();
 
     get = jest.fn(async (playlistId: string) =>
         (['vod', 'series'] as const).flatMap((type) => {
@@ -57,10 +61,16 @@ class FakeCatalogDb {
             const key = `${playlistId}:${page.type}`;
             const rows = this.ids.get(key) ?? new Map<string, number>();
             this.ids.set(key, rows);
+            const known = page.items.filter(
+                (item) => (rows.get(item.providerId) ?? page.run) < page.run
+            ).length;
             for (const item of page.items) rows.set(item.providerId, page.run);
             if (page.status === 'complete') {
-                for (const [id, run] of rows)
-                    if (run < page.run) rows.delete(id);
+                for (const [id, run] of rows) {
+                    if (run >= page.run) continue;
+                    if (page.keepUnseen) rows.set(id, page.run);
+                    else rows.delete(id);
+                }
             }
             const previous = this.states.get(key);
             this.states.set(key, {
@@ -72,11 +82,11 @@ class FakeCatalogDb {
                 loaded: 0,
                 stored: 0,
                 completedAt:
-                    page.status === 'complete'
-                        ? '2026-01-01T00:00:00.000Z'
+                    page.status === 'complete' && !page.keepUnseen
+                        ? this.completedAt
                         : (previous?.completedAt ?? null),
             });
-            return { success: true };
+            return { success: true, known };
         }
     );
 
@@ -93,9 +103,15 @@ const settle = async (rounds = 40) => {
     for (let i = 0; i < rounds; i++) await Promise.resolve();
 };
 
+let service: StalkerCatalogSyncService;
+/** The source whose catalog is being read, if any. */
+const activePlaylistId = () =>
+    Object.entries(service.all()).find(
+        ([, snapshot]) => snapshot.activeType !== null
+    )?.[0] ?? null;
+
 describe('StalkerCatalogSyncService', () => {
     let db: FakeCatalogDb;
-    let service: StalkerCatalogSyncService;
     let requests: Params[];
     /** Rows per page, keyed by `type:page`; a function may throw. */
     let pages: Record<string, unknown[] | (() => unknown)>;
@@ -110,6 +126,7 @@ describe('StalkerCatalogSyncService', () => {
     });
 
     beforeEach(() => {
+        localStorage.clear();
         db = new FakeCatalogDb();
         repairPortal.mockClear();
         requests = [];
@@ -226,7 +243,7 @@ describe('StalkerCatalogSyncService', () => {
                 }),
             ],
         });
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         const stored = db.writes.find((write) => write.items.length === 2);
         expect(stored?.items[0]).toEqual({
             providerId: '1',
@@ -346,7 +363,7 @@ describe('StalkerCatalogSyncService', () => {
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
         ).toEqual(['failed', 'stopped']);
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
     });
 
     it('marks a page that keeps failing and can be continued by hand', async () => {
@@ -388,6 +405,131 @@ describe('StalkerCatalogSyncService', () => {
         ]);
     });
 
+    describe('refresh of a finished copy', () => {
+        const vodPagesAsked = () =>
+            requests.filter((params) => params['type'] === 'vod').length;
+
+        beforeEach(async () => {
+            pages = {
+                'vod:1': [row(6), row(5)],
+                'vod:2': [row(4), row(3)],
+                'vod:3': [row(2), row(1)],
+                'series:1': [row(10)],
+            };
+            totals = { vod: 6, series: 1 };
+            await service.start(PLAYLIST);
+            await settle(300);
+            requests.length = 0;
+        });
+
+        it('ends where the copy begins when only new titles came', async () => {
+            pages = {
+                'vod:1': [row(8), row(7)],
+                'vod:2': [row(6), row(5)],
+                'vod:3': [row(4), row(3)],
+                'vod:4': [row(2), row(1)],
+                'series:1': [row(10)],
+            };
+            totals = { vod: 8, series: 1 };
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            // The new page and two known ones: the fourth is never asked
+            expect(vodPagesAsked()).toBe(3);
+            const [vod] = service.snapshot(PLAYLIST._id)?.types ?? [];
+            expect(vod).toMatchObject({
+                status: 'complete',
+                run: 2,
+                nextPage: 1,
+                loaded: 8,
+                stored: 8,
+            });
+            // The first copy is not a check; its refresh reports the new.
+            expect(
+                TestBed.inject(StalkerCatalogChecksService).record('portal-1')
+                    .last
+            ).toMatchObject({
+                outcome: 'complete',
+                added: { vod: 2 },
+                scheduled: false,
+                seen: false,
+            });
+        });
+
+        it('reports a refresh that the portal refused and keeps the copy', async () => {
+            const checks = TestBed.inject(StalkerCatalogChecksService);
+            pages['vod:1'] = () => {
+                throw new Error('HTTP Error 429');
+            };
+            checks.expectScheduled('portal-1');
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            expect(checks.record('portal-1').last).toMatchObject({
+                outcome: 'refused',
+                added: {},
+                scheduled: true,
+            });
+            expect(checks.checking()).toEqual([]);
+            expect(db.ids.get('portal-1:vod')?.size).toBe(6);
+        });
+
+        it('reads to the end when the portal count shows a removed title', async () => {
+            pages = {
+                'vod:1': [row(6), row(5)],
+                'vod:2': [row(4), row(3)],
+                'vod:3': [row(2)],
+                'series:1': [row(10)],
+            };
+            totals = { vod: 5, series: 1 };
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            expect(vodPagesAsked()).toBe(3);
+            expect([...(db.ids.get('portal-1:vod')?.keys() ?? [])]).toEqual([
+                '6',
+                '5',
+                '4',
+                '3',
+                '2',
+            ]);
+        });
+
+        it('keeps the fixed pause and the full pass with the kill switch off', async () => {
+            localStorage.setItem(
+                STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY,
+                'off'
+            );
+            try {
+                await service.start(PLAYLIST);
+                await settle(300);
+            } finally {
+                localStorage.removeItem(
+                    STALKER_CATALOG_FAST_SYNC_KILL_SWITCH_KEY
+                );
+            }
+
+            expect(vodPagesAsked()).toBe(3);
+            expect(db.writes.some((write) => write.keepUnseen === true)).toBe(
+                false
+            );
+        });
+
+        it('reads to the end when the portal does not count its catalog', async () => {
+            totals = { vod: '', series: 1 };
+
+            await service.start(PLAYLIST);
+            await settle(300);
+
+            expect(vodPagesAsked()).toBeGreaterThanOrEqual(3);
+            const [vod] = service.snapshot(PLAYLIST._id)?.types ?? [];
+            expect(vod).toMatchObject({ status: 'complete', stored: 6 });
+        });
+    });
+
     it('stops on request and keeps the position', async () => {
         let release: () => void = () => undefined;
         service.pacing = {
@@ -401,14 +543,14 @@ describe('StalkerCatalogSyncService', () => {
         };
         await service.start(PLAYLIST);
         await settle(200);
-        expect(service.activePlaylistId()).toBe(PLAYLIST._id);
+        expect(activePlaylistId()).toBe(PLAYLIST._id);
         expect(service.snapshot(PLAYLIST._id)?.activeType).toBe('vod');
 
         await service.stop(PLAYLIST._id);
         await settle(200);
         release();
 
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
         ).toEqual(['stopped', 'stopped']);
@@ -445,7 +587,7 @@ describe('StalkerCatalogSyncService', () => {
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
         ).toEqual(['complete', 'complete']);
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
     });
 
     it('never starts a portal repair, which would probe a portal that refused', async () => {
@@ -499,7 +641,7 @@ describe('StalkerCatalogSyncService', () => {
         await service.stopAll();
         await settle(200);
 
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         for (const playlist of [PLAYLIST, OTHER]) {
             expect(
                 service.snapshot(playlist._id)?.types.map((s) => s.status)
@@ -529,7 +671,7 @@ describe('StalkerCatalogSyncService', () => {
         await settle(200);
 
         expect(requests).toEqual([]);
-        expect(service.activePlaylistId()).toBeNull();
+        expect(activePlaylistId()).toBeNull();
         expect(
             service.snapshot(PLAYLIST._id)?.types.map((s) => s.status)
         ).toEqual(['stopped', 'stopped']);
@@ -620,7 +762,7 @@ describe('StalkerCatalogSyncService', () => {
         await service.start(PLAYLIST);
         await service.start(OTHER);
         await settle(200);
-        expect(service.activePlaylistId()).toBe(PLAYLIST._id);
+        expect(activePlaylistId()).toBe(PLAYLIST._id);
         expect(requests).toHaveLength(1);
 
         await service.remove(PLAYLIST._id);
@@ -631,7 +773,7 @@ describe('StalkerCatalogSyncService', () => {
             types: [],
             activeType: null,
         });
-        expect(service.activePlaylistId()).toBe(OTHER._id);
+        expect(activePlaylistId()).toBe(OTHER._id);
     });
 
     it('marks the copy failed when a page cannot be stored', async () => {
@@ -639,7 +781,7 @@ describe('StalkerCatalogSyncService', () => {
         db.save
             .mockImplementationOnce(db.save.getMockImplementation() as never)
             .mockImplementationOnce(db.save.getMockImplementation() as never)
-            .mockResolvedValueOnce({ success: false });
+            .mockResolvedValueOnce({ success: false, known: 0 });
 
         await service.start(PLAYLIST);
         await settle(200);

@@ -144,6 +144,14 @@ stream against installed `ACTION_VIEW` handlers. The explicit external
 action opens the Android chooser regardless of the saved preferred player.
 Unknown playback errors offer this action as a fallback when Android confirms
 a handler, including HLS failures reported as media error code 4.
+Outside Android TV the panel's heading is the problem itself
+(`PLAYBACK_DIAGNOSTICS.<CODE>.TITLE`, sentence case, warning icon), followed by
+the description and the ranked actions. When the policy ranks neither a retry
+nor a player to switch to, the panel adds its own Retry card (`playback-retry`,
+primary unless another source is the primary recommendation), so the screen
+never ends with only the copy utilities. A ranked retry shows no reason caption.
+The one fact under the description (HTTP status, else codecs, else container or
+MIME type) carries its detail label, and only the value is monospace.
 On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.
@@ -428,7 +436,9 @@ It owns only transient presentation behavior:
 - `app-player-settings-panel` — the panel / bottom sheet presentation,
   whose radio groups use `settings-radio-group.directive.ts`;
 - `ControlsUpNext` and `app-player-up-next-card` — the "Up next" card's
-  gate and presentation; and
+  gate and presentation;
+- `ControlsSkipSegment` and `app-player-skip-segment-button`, the "Skip
+  intro" button's gate, undo and presentation; and
 - `controls-view-model.ts` — derived display state.
 
 ### The dock
@@ -677,6 +687,68 @@ derives the item after the playing one from its `upNextEpisodes` input
 (episodes only, and only while `playerUpNextCard` is not `false`) → `WebPlayerViewComponent.upNext` → the four engine hosts →
 `app-player-controls`. Movie and live hosts pass nothing.
 
+### Skip intro button
+
+While the playback position is inside an episode's opening titles or recap,
+the controls show a **"Skip intro" / "Skip recap" button**
+(`app-player-skip-segment-button`, `data-test-id="player-controls-skip-segment"`)
+in the bottom-right corner. The host supplies the segments through the
+optional `skipSegments` input (`PlayerSkipSegment { kind: 'intro' | 'recap',
+startSeconds, endSeconds, autoSkip? }`); `ControlsSkipSegment` decides when
+it shows: a segment contains the position (until 1.5 s before its end),
+`seek` capability and `canSeek`, not live, controls shown, settings panel
+closed. A press, or the `S` key, calls `seekTo(endSeconds)`, clamped to the
+duration. It binds no chrome hover/focus handlers, because it leaves the DOM
+the moment it seeks and a `pointerleave` that never fires would pin the dock
+open.
+
+Visibility follows the dock without depending on it. For the first 8 s of a
+segment the button shows even while the controls are hidden, sitting low
+over the video, since a viewer waiting through the titles has no reason to
+move the mouse. After that it shows only while the dock is shown, above it.
+
+After any skip the same corner offers **"Undo"**
+(`data-test-id="player-controls-skip-undo"`) for 5 s. It seeks back to the
+position before the skip, and `S` does the same while it is on offer. When
+a recap runs straight into the intro, "Undo" shows beside the next "Skip"
+button, `S` skips again, and "Undo" still returns to the first position.
+The offer is dropped when the segment list changes (another episode).
+
+A visually hidden `role="status"` region
+(`data-test-id="player-controls-skip-status"`) reads the offer to screen
+readers when it appears and, after a pressed or automatic skip, says that
+it happened and that `S` takes it back. While "Undo" shows beside the next
+"Skip" button it names both. In the compact layout the button
+stays 36 px tall and widens its hit area to 44 px with a pseudo-element.
+
+Escape closes the offer for the segment on screen (and a pending "Undo"),
+after open popovers and the Up next card (`skipOffer` on
+`ControlsShortcutHandlers`); the offer returns with the next segment. The button wears the Up next card's glass (border, radius, shadow)
+and has no close control of its own: it is one line tall and leaves by
+itself.
+
+The only producer today is the Embedded MPV frame-copy host:
+`injectEmbeddedMpvSkipSegments()` (`embedded-mpv-chapter-segments.ts`) maps
+mpv's `chapter-list` through `chapterSkipSegments()`
+(`@iptvnator/shared/interfaces`, next to the credits lookup of the Up next
+card). A chapter counts when its title names an intro or a recap (English
+and localized words, anime `OP` markers), it starts in the first third of
+the file and it lasts between 5 s and 5 min; it ends where the next chapter
+starts. Web engines and the native-view engine report no chapters and pass
+nothing. No request leaves the device. A metadata source (#2239) plugs in
+at the same input.
+
+Two settings (Settings > Playback, shown for Embedded MPV under the
+frame-copy engine, `supportsSkipIntro`) shape it. `Settings.playerSkipIntro`
+(default on; absent means on, coerced with `!== false`) turns the feature
+off at the producer. `Settings.playerAutoSkipIntro` (default off, shown only
+while the button is on) makes the producer flag every segment `autoSkip`:
+the button component's effect calls `ControlsSkipSegment.autoSkip()`, which
+seeks past a flagged segment the first time playback enters it and never
+again for that segment object, and `buttonSegment` offers no button for it,
+only "Undo". A viewer who undoes or seeks back into the intro chose to watch
+it.
+
 ### Settings panel
 
 Every image-fit, track, quality, speed and aspect choice lives behind one **`tune`**
@@ -740,6 +812,41 @@ while at least one group exists. If the last group disappears, settings close.
 - **Colors** follow the color-as-state rule of the dock: cyan means "on",
   violet means "changed", and neutral rows/items read as the default.
 
+### Track language memory
+
+`ControlsTrackLanguage` (`controls-track-language.ts`) opens a stream in the
+viewer's languages and remembers the ones they pick. It needs nothing from
+an engine beyond the optional `language` on `PlayerTrack`, which every
+adapter fills with whatever the stream reports (ISO 639-1, ISO 639-2 or a
+BCP 47 tag; `normalizeTrackLanguage` in `@iptvnator/shared/interfaces` folds
+them to one code).
+
+- **Apply.** When a track list appears or changes (its ids and languages,
+  not its selection), the first audio track in `playerAudioLanguage` is
+  selected through `setAudioTrack`, and the first subtitle track in
+  `playerSubtitleLanguage` through `setSubtitleTrack`. Nothing happens when
+  the selected track already matches, no track matches, or the setting is
+  empty. A subtitle language applies whatever `showCaptions` says: it is
+  there because the viewer picked subtitles before.
+- **Remember.** `ControlsMenuSelection` (built by
+  `injectControlsMenuSelection`, which attaches the memory) reports each audio and subtitle pick
+  made in the settings panel. With `playerRememberTrackLanguage` on (the
+  default) the picked track's language is saved, and turning subtitles off
+  clears the subtitle language. A track without a language changes nothing.
+  After a pick the list is the viewer's and is not overridden again until
+  another list arrives. Opening the subtitle file picker counts as a pick
+  too (nothing is remembered), so the loaded file stays selected when it
+  joins the list.
+- **Live streams.** Audio follows the preference; subtitles are neither
+  applied nor remembered, because hosts keep their own per-session choice
+  for live subtitles.
+- **Not covered.** The Embedded MPV native-view strip has its own track
+  menus and does not mount the shared controls, so it neither applies nor
+  remembers. Vendor chrome (shared controls turned off) is the same.
+
+The engine starts on its default track and is switched once the list is
+known, so a file can play a moment of the first track before the switch.
+
 ### Video fit
 
 The shared settings panel has an Image radio group: Fit (selected by default),
@@ -797,7 +904,8 @@ when available.
 An `info` button in the **top-right corner** of the overlay opens a popover with
 live technical data about the stream: resolution with its derived aspect ratio,
 measured and declared frame rates, aggregate stream bitrate, video codec/bitrate,
-audio codec/bitrate, audio channel
+the active video decoder (Embedded MPV frame-copy only: mpv's `hwdec-current`
+name such as `videotoolbox`, or "Software" for `no`), audio codec/bitrate, audio channel
 layout, audio sample rate, container, buffered-ahead seconds, and dropped
 frames. Rows whose value is unknown are omitted; a popover with no rows at all
 shows a short "no data yet" line.
@@ -827,7 +935,8 @@ calls the source's optional `reset()` before sampling, so a closed interval
 
 Formatting lives in `stream-stats-format.utils.ts` as pure functions:
 `buildStreamStatsRows()` returns `{ labelKey, value }` pairs and the template
-only translates and prints them. Aspect ratios snap to a named ratio (16:9,
+only translates and prints them; a row with a `valueKey` (software decoding)
+has its value translated too. Aspect ratios snap to a named ratio (16:9,
 2.35:1, …) within 1%, fall back to a greatest-common-divisor reduction while
 both terms stay small, and to a decimal ratio otherwise.
 
@@ -1179,7 +1288,9 @@ be.
 
 ### Keyboard ownership
 
-Unmodified Space/K, F, arrow keys, and M are playback shortcuts. Playback keys
+Unmodified Space/K, F, arrow keys, and M are playback shortcuts. `S` skips
+the intro or recap on offer (or undoes the last skip) and is left alone when
+there is neither. Playback keys
 with Meta/Cmd, Control, or Alt are ignored and are not prevented, so app and OS
 accelerators retain ownership. Escape remains available to close controls
 popovers even when a modifier is held or playback shortcuts are unavailable.
@@ -1842,7 +1953,7 @@ Per-engine implementations:
   which covers embedded, hls.js-managed, and external native cues. ASS
   rendering would need libass and is out of scope for the web engines.
 - **Embedded MPV frame-copy.** The helper protocol gained `sub-add`,
-  `sub-delay`, `sub-scale`, and `sub-color` commands. The picker is a
+  `sub-delay`, `sub-scale`, `sub-pos`, and `sub-color` commands. The picker is a
   main-process open dialog (`.srt/.ass/.ssa/.vtt/.sub` — mpv renders ASS
   natively), and the renderer only ever forwards the returned path over the
   dedicated IPC (`EMBEDDED_MPV_ADD_SUBTITLE` etc.); delay applies to every
@@ -1858,10 +1969,20 @@ Per-engine implementations:
   plus round-trips the delay/style IPC. The native file dialog itself
   (`selectEmbeddedMpvSubtitleFile`) cannot be automated and is verified
   manually.
+- **Embedded MPV native-view on macOS.** The addon exports `addSubtitle`,
+  `setSubtitleDelay` and `setSubtitleStyle`, and the legacy dock's subtitle
+  panel offers the file, timing, size, position and color through the same
+  picker, IPC and `EmbeddedMpvSubtitleSettings`. Position is the optional
+  `PlayerSubtitleStyle.raisePercent` (0–90, `sub-pos` = 100 − value). It is
+  stored with the style and shared with frame-copy, whose settings panel has
+  the same row behind the `subtitlePosition` capability; the web players
+  ignore it and do not offer it. `embedded-mpv-native-subtitles.e2e.ts` covers
+  the dock and reads the applied values from the addon's trace. See
+  [Embedded MPV](embedded-mpv-native.md).
 - **Not wired (capabilities stay false):** Video.js shared mode (its emulated
   text-track display needs a separate remote-track + CSS integration — a
-  follow-up), the vendor-chrome (preference-off) web players by design, the
-  Embedded MPV native-view legacy dock, the Linux out-of-process native path
+  follow-up), the vendor-chrome (preference-off) web players by design,
+  Embedded MPV native-view on Windows, the Linux out-of-process native path
   (which exports no subtitle commands), and external MPV/VLC, which own their
   own UI.
 
@@ -2015,9 +2136,13 @@ libs/ui/playback/src/lib/player-controls/
 ├── controls-settings.ts
 ├── controls-settings-groups.ts
 ├── controls-up-next.ts
+├── controls-skip-segment.ts
 ├── player-timeline.component.ts
 ├── player-timeline.component.html
 ├── player-timeline.component.scss
+├── player-skip-segment-button.component.ts
+├── player-skip-segment-button.component.html
+├── player-skip-segment-button.component.scss
 ├── player-up-next-card.component.ts
 ├── player-up-next-card.component.html
 ├── player-up-next-card.component.scss
@@ -2027,6 +2152,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── settings-radio-group.directive.ts
 ├── controls-fullscreen.ts
 ├── controls-menu-selection.ts
+├── controls-track-language.ts
 ├── controls-menu-state.ts
 ├── controls-shortcuts.ts
 ├── controls-chrome-interactions.ts

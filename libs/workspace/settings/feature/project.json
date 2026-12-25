@@ -8,18 +8,8 @@
     "targets": {
         "test": {
             "executor": "nx:run-commands",
-            "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-            "options": {
-                "command": [
-                    "node",
-                    "./tools/testing/run-web-esm-lib-tests.mjs",
-                    "libs/workspace/settings/feature/src"
-                ],
-                "env": {
-                    "NODE_OPTIONS": "--experimental-vm-modules"
-                },
-                "forwardAllArgs": true
-            }
+            "inputs": ["...", "{workspaceRoot}/apps/web/src/assets/i18n/en.json"],
+            "metadata": { "technologies": ["vitest"] }
         },
         "lint": {
             "inputs": [

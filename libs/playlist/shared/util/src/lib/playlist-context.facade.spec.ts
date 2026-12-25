@@ -172,6 +172,23 @@ describe('PlaylistContextFacade', () => {
         ]);
     });
 
+    it('keeps the channel editor open when switching the source it edits', () => {
+        router.url = '/workspace/sources/xtream-a/channels?filter=new';
+        const service = instantiateFacade();
+        expect(service.resolvedPlaylistId()).toBe(xtreamA._id);
+        expect(service.routeProvider()).toBeNull();
+
+        service.selectPlaylist(m3uB);
+
+        expect(dispatch).toHaveBeenCalledWith(
+            PlaylistActions.setActivePlaylist({ playlistId: m3uB._id })
+        );
+        expect(router.navigate).toHaveBeenCalledWith(
+            ['workspace', 'sources', m3uB._id, 'channels'],
+            { replaceUrl: true }
+        );
+    });
+
     it('preserves same-provider Stalker sections when resolving target commands', () => {
         const service = instantiateFacade();
 

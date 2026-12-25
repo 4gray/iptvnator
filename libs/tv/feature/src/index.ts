@@ -1,4 +1,4 @@
-export { TvApp } from './app';
+export { TvApp } from './profile-app';
 export { ConnectionAlerts } from './connection-alerts';
 export type { TvBuildInfo } from './about';
 export { useUpNext, tvAutoplayStreak } from './up-next-card';
@@ -8,3 +8,5 @@ export { useReconnect } from './use-reconnect';
 export type { TvModel } from './use-tv';
 export type { VodSequence } from './use-vod-sequence';
 export { usePlayerControls } from './player-controls';
+export { useProfileSession } from './profile-session';
+export { useFavoritesSync } from './use-favorites-sync';

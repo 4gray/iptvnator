@@ -16,6 +16,7 @@ export interface CommandBuilderActions {
     openPlaylistSearch: (query: string) => void;
     refreshCurrentPlaylist: () => void;
     openPlaylistInfo: () => void;
+    openChannelEditor: () => void;
     openAccountInfo: () => void;
     openGlobalSearch: (query: string) => void;
     navigateToGlobalFavorites: () => void;
@@ -127,6 +128,16 @@ function getPlaylistCommandDefinitions(
             priority: 30,
             visible: ctx.hasActivePlaylist,
             run: () => ctx.actions.openPlaylistInfo(),
+        },
+        {
+            id: 'edit-channels',
+            group: 'playlist',
+            icon: 'view_column',
+            labelKey: 'CHANNEL_VISIBILITY.EDIT_CHANNELS',
+            descriptionKey: 'CHANNEL_VISIBILITY.EDIT_CHANNELS_DESCRIPTION',
+            priority: 35,
+            visible: ctx.hasActivePlaylist,
+            run: () => ctx.actions.openChannelEditor(),
         },
         {
             id: 'account-info',

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { StorageUsage } from '@iptvnator/shared/interfaces';
@@ -42,14 +43,14 @@ describe('SettingsStorageSectionComponent', () => {
         view: ReturnType<typeof signal<StorageView | null>>;
         dataDirectory: ReturnType<typeof signal<string>>;
         freeDiskBytes: ReturnType<typeof signal<number | null>>;
-        load: jest.Mock;
-        revealDataDirectory: jest.Mock;
-        runAction: jest.Mock;
-        runReclaim: jest.Mock;
+        load: Mock;
+        revealDataDirectory: Mock;
+        runAction: Mock;
+        runReclaim: Mock;
         watched: ReturnType<typeof signal<{ ids: number[]; bytes: number }>>;
-        canClearItem: jest.Mock;
-        clearItem: jest.Mock;
-        isItemLocked: jest.Mock;
+        canClearItem: Mock;
+        clearItem: Mock;
+        isItemLocked: Mock;
     };
 
     const host = () => fixture.nativeElement as HTMLElement;
@@ -74,16 +75,16 @@ describe('SettingsStorageSectionComponent', () => {
             ),
             dataDirectory: signal(USAGE.dataDirectory),
             freeDiskBytes: signal<number | null>(USAGE.freeDiskBytes),
-            load: jest.fn().mockResolvedValue(undefined),
-            revealDataDirectory: jest.fn(),
-            runAction: jest.fn(),
-            runReclaim: jest.fn(),
+            load: vi.fn().mockResolvedValue(undefined),
+            revealDataDirectory: vi.fn(),
+            runAction: vi.fn(),
+            runReclaim: vi.fn(),
             watched: signal({ ids: [] as number[], bytes: 0 }),
-            canClearItem: jest.fn(
+            canClearItem: vi.fn(
                 (row: { kind: string }) => row.kind === 'xtream'
             ),
-            clearItem: jest.fn(),
-            isItemLocked: jest.fn().mockReturnValue(false),
+            clearItem: vi.fn(),
+            isItemLocked: vi.fn().mockReturnValue(false),
         };
         await TestBed.configureTestingModule({
             imports: [

@@ -111,6 +111,28 @@ describe('sourceDisplayName', () => {
         }
     });
 
+    it('drops a name holding the password of a markerless Xtream URL', () => {
+        // `/<user>/<password>/<streamId>` with no `/live/` marker: the
+        // trailing numeric stream id marks it, so a title echoing the
+        // password still falls back to the host.
+        const url = 'http://origin.test/joe/hunter2/123.ts';
+        expect(sourceDisplayName({ title: 'Mine hunter2', url })).toBe(
+            'origin.test'
+        );
+        // The account name alone is shown by design, not treated as a secret.
+        expect(sourceDisplayName({ title: 'joe', url })).toBe('joe');
+    });
+
+    it('keeps a name that repeats a folder of a numbered playlist file', () => {
+        // `/iptv/lists/1.m3u` is a playlist, not `/<user>/<password>/<id>`.
+        expect(
+            sourceDisplayName({
+                title: 'My lists',
+                url: 'https://cdn.test/iptv/lists/1.m3u',
+            })
+        ).toBe('My lists');
+    });
+
     it('drops a name holding a secret of a JSON config in the URL', () => {
         for (const json of [
             '{"password":"hunter2"}',

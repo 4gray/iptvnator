@@ -35,6 +35,8 @@ export interface Channel {
     drm?: ChannelDrm;
     /** Engine learned from the stream bytes; see `ResolvedPortalPlayback`. */
     sourceKind?: PlaybackStreamSourceKind;
+    /** CORS mode of the media element; set only for a cross-origin retry. */
+    crossOrigin?: 'anonymous';
     /** Raw M3U block of the entry as preserved by the playlist parser. */
     raw?: string;
 }

@@ -92,6 +92,7 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
     StalkerCatalogSearchQuery,
@@ -824,6 +825,12 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
+    sourceSyncLibraries?: () =>
+        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibrary?: (
+        change: import('./source-sync.interface').SourceLibraryChange
+    ) => Promise<number | null>;
+    sourceSyncLocalCount?: () => Promise<number>;
     sourceSyncConfigure?: (
         url: string,
         token: string,
@@ -1238,7 +1245,9 @@ export interface ElectronBridgeApi {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('./xtream-content-selection').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        /** Keep the rows: the saves that follow merge into them. */
+        retainRows?: boolean
     ) => Promise<{
         success: boolean;
         skipped?: true;
@@ -1463,7 +1472,7 @@ export interface ElectronBridgeApi {
     dbSaveStalkerCatalogPage: (
         playlistId: string,
         page: StalkerCatalogPageWrite
-    ) => Promise<ElectronBridgeResult>;
+    ) => Promise<StalkerCatalogPageResult>;
     dbClearStalkerCatalog: (
         playlistId: string
     ) => Promise<ElectronBridgeResult>;

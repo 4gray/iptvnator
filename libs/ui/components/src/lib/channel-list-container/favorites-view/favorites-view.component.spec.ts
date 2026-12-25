@@ -4,6 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import {
     FAVORITES_VIRTUAL_SCROLL_THRESHOLD,
@@ -96,6 +97,15 @@ describe('FavoritesViewComponent', () => {
             expect.objectContaining({ clientX: 88, clientY: 132 })
         );
 
+        const copyStreamUrl = vi
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        component.copyStreamUrl();
+        expect(component.contextMenuChannel()?.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(
+            component.contextMenuChannel()?.url
+        );
+
         component.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -103,7 +113,7 @@ describe('FavoritesViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });
@@ -218,5 +228,22 @@ describe('FavoritesViewComponent', () => {
                 .query(By.directive(CdkVirtualScrollViewport))
                 .injector.get(CdkVirtualScrollViewport);
         }
+    });
+
+    it('marks hidden channels and offers to show them again', () => {
+        const toggle = vi.fn();
+        Object.assign(component.hiding, { isHidden: () => true, toggle });
+        fixture.componentRef.setInput('playlistId', 'source-1');
+        component.contextMenuChannel.set(primaryChannel);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-test-id="hidden-badge"]')
+        ).not.toBeNull();
+        const menu = component.channelContextMenu();
+        expect([menu.showHide(), menu.showUnhide()]).toEqual([false, true]);
+
+        menu.unhide.emit();
+        expect(toggle).toHaveBeenCalledWith('source-1', primaryChannel);
     });
 });

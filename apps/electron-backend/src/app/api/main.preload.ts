@@ -14,6 +14,8 @@ import {
     WINDOW_GET_ZOOM_LEVEL,
     WINDOW_ZOOM_LEVEL_APPLIED,
     SOURCE_SYNC_CONNECTION,
+    SOURCE_SYNC_LIBRARIES,
+    SOURCE_SYNC_LOCAL_SOURCES,
     SOURCE_SYNC_SAVED_CONNECTION,
     SOURCE_SYNC_RESUME,
 } from '@iptvnator/shared/interfaces/ipc-commands';
@@ -293,6 +295,9 @@ const electronApi: ElectronBridgeApi = {
     },
     sourceSyncSavedConnection: () =>
         ipcRenderer.sendSync(SOURCE_SYNC_SAVED_CONNECTION),
+    sourceSyncLibraries: () => ipcRenderer.sendSync(SOURCE_SYNC_LIBRARIES),
+    sourceSyncLocalCount: () =>
+        ipcRenderer.invoke(SOURCE_SYNC_LOCAL_SOURCES, true),
     onSourceSyncResume: (callback) => {
         const handler = () => callback();
         ipcRenderer.on(SOURCE_SYNC_RESUME, handler);
@@ -831,16 +836,24 @@ const electronApi: ElectronBridgeApi = {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        retainRows?: boolean
     ) =>
         ipcRenderer.invoke(
             'DB_DELETE_XTREAM_CONTENT',
             playlistId,
             operationId,
-            ...(contentTypes === undefined && startupCondition === undefined
-                ? []
-                : [contentTypes]),
-            ...(startupCondition === undefined ? [] : [startupCondition])
+            ...(retainRows
+                ? [contentTypes, startupCondition, true]
+                : [
+                      ...(contentTypes === undefined &&
+                      startupCondition === undefined
+                          ? []
+                          : [contentTypes]),
+                      ...(startupCondition === undefined
+                          ? []
+                          : [startupCondition]),
+                  ])
         ),
     dbSaveCategories: (
         playlistId: string,

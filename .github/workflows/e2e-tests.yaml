@@ -79,7 +79,7 @@ jobs:
             NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
 
         steps:
-            # Ubuntu always runs the whole suite in three shards. macOS and
+            # Ubuntu always runs the whole suite in four shards. macOS and
             # Windows run apps/electron-backend-e2e/platform-specs.json in one
             # shard each (about nine minutes of tests on Ubuntu) on master
             # pushes and labeled PRs, and the whole suite (three and four
@@ -92,7 +92,7 @@ jobs:
                   INPUT_FULL_MATRIX: ${{ inputs.full_matrix }}
               run: |
                   set -euo pipefail
-                  ubuntu='{"os":"ubuntu-latest","suite":"full","shard":1,"shard-total":3},{"os":"ubuntu-latest","suite":"full","shard":2,"shard-total":3},{"os":"ubuntu-latest","suite":"full","shard":3,"shard-total":3}'
+                  ubuntu='{"os":"ubuntu-latest","suite":"full","shard":1,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":2,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":3,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":4,"shard-total":4}'
                   if [ "${EVENT_NAME}" = "schedule" ] || [ "${INPUT_FULL_MATRIX}" = "true" ]; then
                       cross_platform="true"
                       others=',{"os":"macos-latest","suite":"full","shard":1,"shard-total":3},{"os":"macos-latest","suite":"full","shard":2,"shard-total":3},{"os":"macos-latest","suite":"full","shard":3,"shard-total":3},{"os":"windows-latest","suite":"full","shard":1,"shard-total":4},{"os":"windows-latest","suite":"full","shard":2,"shard-total":4},{"os":"windows-latest","suite":"full","shard":3,"shard-total":4},{"os":"windows-latest","suite":"full","shard":4,"shard-total":4}'
@@ -148,7 +148,10 @@ jobs:
         # The sequential Electron suite is split into Playwright shards (one
         # runner each, split by spec file). Windows uses four shards: with
         # three, different shards reached the 30-minute job limit on slower
-        # runners, including setup, without test failures. Linux uses three.
+        # runners, including setup, without test failures. Linux uses four:
+        # Playwright balances shards by test count, not by time, so with
+        # three the slowest ran 22-24 minutes of tests against 16 for the
+        # fastest and set the wall time of every pull request.
         # macOS uses three shards now that PR E2E scoping keeps macOS runner
         # queues short: two shards ran 50-54 minutes against the 60-minute
         # timeout. Reserve 60 minutes on macOS as headroom for slower runners.

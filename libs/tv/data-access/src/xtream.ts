@@ -25,6 +25,7 @@ import { defaultCatalogCache } from './catalog-store';
 import { tvLog } from './tv-log';
 import { XtreamCatalogOrder } from './xtream-order';
 import { slimXtreamRows } from './xtream-rows';
+import { resolveXtreamEpisode } from './xtream-episode';
 
 /** The whole list behind a kind; episodes come from their series. */
 const listOf = (kind: Kind) =>
@@ -118,7 +119,7 @@ export class XtreamProvider implements ProviderClient {
             return kept ?? [];
         }
     }
-    private media(
+    media(
         raw: Record<string, unknown>,
         kind: Kind,
         categoryName?: string
@@ -273,14 +274,22 @@ export class XtreamProvider implements ProviderClient {
                         : this.client.formats[0]
                 ),
             };
-        if (item.kind === 'episode')
+        if (item.kind === 'episode') {
+            const media = await resolveXtreamEpisode(
+                this.source,
+                item,
+                signal,
+                (parent) => this.episodes(parent, signal)
+            );
             return {
                 url: this.client.stream(
                     'series',
-                    item.providerId,
-                    text(item.raw.container_extension)
+                    media.providerId,
+                    text(media.raw.container_extension)
                 ),
+                ...(media === item ? {} : { media }),
             };
+        }
         let source =
             resolveXtreamVodPlaybackSource(
                 item.raw.details as XtreamVodDetails

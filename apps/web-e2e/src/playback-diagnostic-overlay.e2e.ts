@@ -136,14 +136,10 @@ test('@web @m3u @playback diagnostic overlay replaces the Video.js error and use
         .locator('.web-player-diagnostic__player-card--primary')
         .first();
     await expect(primary).toBeVisible();
-    const hintRatio = await banner
-        .locator('.web-player-diagnostic__player-hint')
-        .first()
-        .evaluate((hint) => {
-            const style = getComputedStyle(hint);
-            return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
-        });
-    expect.soft(hintRatio).toBeGreaterThanOrEqual(1.3);
+    // A ranked retry explains itself: it carries no reason caption.
+    await expect(
+        retry.locator('.web-player-diagnostic__player-hint')
+    ).toHaveCount(0);
 
     const ctaBackgrounds = new Set<string>();
     for (const dark of [false, true]) {

@@ -28,3 +28,4 @@ import './about.css';
 import './focus.css';
 
 import './legacy-layout.css';
+import './profile-picker.css';

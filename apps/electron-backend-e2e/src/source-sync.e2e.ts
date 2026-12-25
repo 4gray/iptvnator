@@ -307,7 +307,7 @@ for (const failReceipt of [false, true]) {
                     .getByRole('link', { name: 'Connectivity' })
                     .click();
                 await expect(
-                    page.getByTestId('source-server-connect')
+                    page.getByTestId('library-edit')
                 ).toBeVisible();
                 await expect(
                     page.getByTestId('settings-section-about')
@@ -909,6 +909,8 @@ test('imports original browser sources once and returns to the preserved local l
         ).toHaveCount(0);
         await openSettings(page);
         await openSettingsSection(page, 'server');
+        await expect(page.getByTestId('library-local')).toContainText('Sources · 1');
+        await expect(page.getByTestId('library-server')).toContainText('Sources · 0');
         await page.getByTestId('source-server-import').click();
         await expect(page.locator('app-settings-server-section li')).toHaveText(
             ['Retained local source']
@@ -927,9 +929,9 @@ test('imports original browser sources once and returns to the preserved local l
         ).json();
         expect(inventory.entries).toHaveLength(1);
         await page
-            .getByRole('button', { name: 'Disconnect', exact: true })
+            .getByTestId('source-server-disconnect')
             .click();
-        await expect(page.getByTestId('source-server-connect')).toBeVisible();
+        await expect(page.getByTestId('library-select')).toBeVisible();
         await openSources(page);
         await expect(
             page.getByText('Retained local source', { exact: true }).first()

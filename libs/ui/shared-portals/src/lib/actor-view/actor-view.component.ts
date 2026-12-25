@@ -10,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
+import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access/workspace-back';
 import {
     ActorFilmographyCredit,
     ActorProfile,

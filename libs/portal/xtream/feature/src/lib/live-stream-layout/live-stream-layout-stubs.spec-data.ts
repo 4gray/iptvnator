@@ -1,3 +1,4 @@
+import { RecentlyAddedLiveEpg } from '../recently-added/recently-added-live-epg';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -48,6 +49,7 @@ export class StubPortalChannelsListComponent {
 })
 export class StubGridListComponent {
     readonly items = input<unknown[]>([]);
+    readonly showEpg = input(false);
     readonly isLoading = input(false);
     readonly isAppending = input(false);
     readonly appendError = input(false);
@@ -169,3 +171,28 @@ export function epgItem(
         stop_timestamp: String(T0 + toHour * HOUR),
     };
 }
+
+/**
+ * The "All channels" overview asks the guide through `RecentlyAddedLiveEpg`,
+ * whose queue needs the provider client: `.overrideProvider(...LIVE_ROOT_EPG_STUB)`.
+ */
+export const LIVE_ROOT_EPG_STUB: [
+    typeof RecentlyAddedLiveEpg,
+    { useValue: Partial<RecentlyAddedLiveEpg> },
+] = [
+    RecentlyAddedLiveEpg,
+    {
+        useValue: {
+            enabled: signal(false),
+            program: () => null,
+            view: () => ({
+                nowTitle: null,
+                progress: null,
+                timeRange: null,
+                pending: false,
+                onAir: false,
+            }),
+            setVisible: () => undefined,
+        } as Partial<RecentlyAddedLiveEpg>,
+    },
+];

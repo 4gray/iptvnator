@@ -80,6 +80,21 @@
     @include controls.trigger-chevron;
 }
 
+.sort-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+}
+
+// Outweighs the icon size and margin a button or a menu item sets.
+.sort-label .sort-label__direction.mat-icon {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 14px;
+}
+
 .sources-content {
     display: flex;
     flex: 1;

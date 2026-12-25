@@ -15,10 +15,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import type {
-    EmbeddedMpvDockPanelKind,
-    EmbeddedMpvDockPanelView,
-} from './embedded-mpv-dock-panels';
+import type { EmbeddedMpvDockPanelView } from './embedded-mpv-dock-panels';
 
 /**
  * Horizontal chip panel that morphs the native-view embedded MPV dock row:
@@ -44,12 +41,11 @@ export class EmbeddedMpvDockPanelComponent implements OnDestroy {
     readonly canScrollEnd = signal(false);
 
     private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly ribbon =
-        viewChild<ElementRef<HTMLDivElement>>('ribbon');
+    private readonly ribbon = viewChild<ElementRef<HTMLDivElement>>('ribbon');
     private readonly chips =
         viewChildren<ElementRef<HTMLButtonElement>>('chip');
 
-    private lastRevealedKind: EmbeddedMpvDockPanelKind | null = null;
+    private lastRevealedKind: EmbeddedMpvDockPanelView['kind'] | null = null;
     private destroyed = false;
 
     constructor() {
@@ -162,8 +158,9 @@ export class EmbeddedMpvDockPanelComponent implements OnDestroy {
     private focusAndRevealSelectedChip(): void {
         const chips = this.chips().map((chip) => chip.nativeElement);
         const selected =
-            chips.find((chip) => chip.getAttribute('aria-checked') === 'true') ??
-            chips[0];
+            chips.find(
+                (chip) => chip.getAttribute('aria-checked') === 'true'
+            ) ?? chips[0];
         if (!selected) {
             return;
         }

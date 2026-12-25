@@ -168,6 +168,37 @@ export interface Settings {
      */
     playerUpNextCard?: boolean;
     /**
+     * Show the "Skip intro" / "Skip recap" button in the shared player
+     * controls while an episode's opening titles or recap play. The times
+     * come from the file's own chapters (Embedded MPV). On by default;
+     * missing values mean enabled.
+     */
+    playerSkipIntro?: boolean;
+    /**
+     * Jump past the intro / recap automatically, once per episode, and offer
+     * "Undo" instead of the button. Off by default; only applies while
+     * `playerSkipIntro` is on.
+     */
+    playerAutoSkipIntro?: boolean;
+    /**
+     * Preferred audio language as an ISO 639-1 code; '' or missing means
+     * none. When a stream offers an audio track in it, the shared player
+     * controls select that track.
+     */
+    playerAudioLanguage?: string;
+    /**
+     * Preferred subtitle language as an ISO 639-1 code; '' or missing means
+     * none. A video that has subtitles in it opens with them on, whatever
+     * `showCaptions` says. Not applied to live streams.
+     */
+    playerSubtitleLanguage?: string;
+    /**
+     * A track picked in the player updates the two languages above, and
+     * turning subtitles off clears the subtitle language. On by default;
+     * missing values mean enabled.
+     */
+    playerRememberTrackLanguage?: boolean;
+    /**
      * Slide the live channel list over the video in fullscreen — resting the
      * mouse on the left edge, tapping that edge on touch, or pressing `C` —
      * so a channel can be switched without leaving fullscreen. On by

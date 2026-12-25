@@ -16,6 +16,7 @@ import {
     RuntimeCapabilitiesService,
     injectTranslationTick,
 } from '@iptvnator/services';
+import { withBackgroundSync } from './helpers/workspace-shell-background-sync';
 import { buildXtreamCatalogIdleView } from './helpers/workspace-shell-catalog-sync';
 import { formatLocalizedNumber } from './helpers/workspace-shell-import-labels';
 import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
@@ -98,7 +99,16 @@ export class WorkspaceShellCatalogSyncService {
         );
     });
 
-    readonly view = computed<CatalogSyncView | null>(() => {
+    /** The button with the syncs of the sources that are not on screen. */
+    readonly view = computed<CatalogSyncView | null>(() =>
+        withBackgroundSync(
+            this.sourceView(),
+            this.stalkerSync.backgroundJobs(),
+            this.translateText
+        )
+    );
+
+    private readonly sourceView = computed<CatalogSyncView | null>(() => {
         this.languageTick();
         const stalkerView = this.stalkerSync.view();
         if (stalkerView) {
@@ -210,7 +220,17 @@ export class WorkspaceShellCatalogSyncService {
 
     /** Stop for a running sync, Refresh for a resting catalog. */
     runAction(action: CatalogSyncAction = 'primary'): void {
-        if (this.stalkerSync.view()) {
+        if (action !== 'primary' && action !== 'secondary') {
+            this.stalkerSync.runAction(action);
+            // "Stop all" counts the import of the source on screen too.
+            if (
+                action === 'stop-all' &&
+                this.isRoutedSourceLoaded() &&
+                this.xtreamImport.catalogSyncView()
+            ) {
+                this.xtreamImport.cancelXtreamImport();
+            }
+        } else if (this.stalkerSync.view()) {
             this.stalkerSync.runAction(action);
         } else if (action !== 'primary') {
             return;

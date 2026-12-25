@@ -47,6 +47,9 @@ interface CategoryWithSelection extends CategoryEditorRow {
             [(categories)]="categories"
             subtitle="DIALOGS.XTREAM_CATEGORIES"
             [showLocks]="showLocks()"
+            [editChannelsOf]="
+                data.contentType === 'live' ? data.playlistId : null
+            "
             [isLoading]="isLoading()"
             [isSaving]="isSaving()"
             (saveRequested)="save()"

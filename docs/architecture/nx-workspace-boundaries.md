@@ -153,11 +153,20 @@ the Jest plugin's include list.
 default environment. Individual browser specs can opt into jsdom with
 `@vitest-environment jsdom`. Projects that use Angular TestBed run in
 jsdom with zoneless change detection. Service suites such as
-`shared-server-storage` and `shared-tmdb-runtime` use this setup without the
-Angular JIT plugin. The plugin compiles templates for `components`, `ui-dialog`,
-`ui-epg`, `ui-playback` and `ui-state`. EPG and playback load their own browser
-API shims. Use async hooks and await external IPC promises before
-`fixture.whenStable()`.
+`portal-shared-util`, `shared-server-storage` and `shared-tmdb-runtime` use
+this setup without the Angular JIT plugin. The plugin compiles templates
+for the suites listed in `compileComponents`. The three portal component
+suites (`portal-catalog-feature`, `portal-downloads-feature` and
+`shared-portals`) opt into the plugin's single-pass JIT transform with
+`fastCompile`. Keep the spec type check and the Angular web build as the
+separate checks for TypeScript and template diagnostics.
+EPG and playback load their own browser API shims. Use async hooks and
+await external IPC promises before `fixture.whenStable()`.
+
+The settings registry and profile swatch tests read the English translations
+from disk. Their project targets extend the shared test inputs with
+`apps/web/src/assets/i18n/en.json` so a translation change invalidates both
+cached results.
 
 The `ui-epg` test target sets `TZ=Europe/Berlin` so the guide and timeline
 exercise both daylight saving transitions. Nx replaces the entire `env`
@@ -326,8 +335,10 @@ dependency of `web-backend`, not an imported application module. The
 `tv-webos-service` app (`scope:tv`, `domain:tv`, `type:app`) is the webOS JS
 service packed into the LG package; it runs on Node 8 and may use Node built-ins,
 so the TV runtime import restrictions do not apply to it. Its domain
-constraint permits TV, TMDB, provider, M3U and shared-contract libraries, while the
-same type constraints still apply. TV runtime imports additionally reject
+constraint permits TV, TMDB, provider, M3U, shared-contract and the narrowly
+tagged framework-free shared-sync library, while the same type constraints
+still apply. TV cannot directly import other shared-runtime libraries. TV
+runtime imports additionally reject
 Angular, Electron and Node. The framework-free provider sub-entrypoints are
 `@iptvnator/portal/xtream/client` and `@iptvnator/portal/stalker/client`;
 see [TV architecture](tv-application.md). `shared-tmdb` exposes
@@ -344,10 +355,14 @@ self-hosted server storage client (API client, user-data sync, playlist
 documents, migration). Only the web app imports it; it reaches `services`
 internals through `@iptvnator/services/server-storage-support`, and `services`
 never imports it back.
-`shared-sync` (`@iptvnator/shared/sync/activity` and `/history`, same tags)
-holds the activity and history sync clients and stores; only
-`workspace-runtime-data-access` imports them. It builds on
+`shared-sync` (`@iptvnator/shared/sync/activity` and `/history`, existing
+shared-runtime tags plus `domain:shared-sync`) holds activity and history sync
+clients and stores; workspace-runtime-data-access and TV import the
+framework-free activity entrypoint. It builds on
 `@iptvnator/services/sync-support`, and `services` never imports it back.
+The TV's optional namespaced IndexedDB activity adapter binds records and
+pending operations to exact URL, instance, profile and consent, while the
+default web adapter retains its historical database name and record validation.
 
 `workspace-shell-util` is a deliberate path/tag exception:
 `libs/workspace/shell/util` is tagged `type:data-access` because it exports
@@ -376,6 +391,14 @@ sub-entrypoints are `@iptvnator/shared/interfaces/ipc-commands` and
 `@iptvnator/shared/interfaces` barrel pulls in `ngx-indexed-db`, which the
 preload bundle must not carry, so the preload only type-imports the barrel
 and value-imports those two dependency-free modules directly.
+
+Use `@iptvnator/portal/shared/ui/catalog-grid` for the catalog grid and
+infinite scroll directive, and `@iptvnator/portal/shared/data-access/workspace-back`
+for back navigation in shared portal views. These public entry points let
+Angular tests load the same components and injection tokens without
+traversing unrelated portal features. Import them consistently in specs
+and production code.
+
 `@iptvnator/workspace/shell/util/settings-search` exists for the opposite
 reason: the main `workspace-shell-util` barrel is imported eagerly, and the
 settings search index must stay in the lazy settings and shell chunks.

@@ -89,6 +89,8 @@ export class WebVideoStreamStatsSampler implements PlayerStreamStatsSource {
             audioBitrateBps: engine.audioBitrateBps ?? null,
             videoCodec: engine.videoCodec ?? null,
             audioCodec: engine.audioCodec ?? null,
+            // Browsers do not say whether a decoder is hardware backed.
+            hardwareDecoder: null,
             audioChannels: engine.audioChannels ?? null,
             audioSampleRateHz: engine.audioSampleRateHz ?? null,
             container: engine.container ?? null,

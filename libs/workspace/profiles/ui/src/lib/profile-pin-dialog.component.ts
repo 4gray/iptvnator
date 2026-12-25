@@ -16,6 +16,7 @@ import {
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
+import type { ErrorStateMatcher } from '@angular/material/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { ProfilesResult } from '@iptvnator/services/profiles';
 import {
@@ -43,6 +44,8 @@ export interface ProfilePinDialogData {
     readonly descriptionKey: string;
     readonly submitKey: string;
     readonly titleParams?: Readonly<Record<string, string>>;
+    /** `destructive` when the accepted PIN deletes data: the kit's red action. */
+    readonly tone?: 'default' | 'destructive';
     /**
      * Sends the PIN to the server and reports what it answered. The dialog
      * stays open on a failure and shows the mapped message; it never keeps
@@ -81,6 +84,7 @@ export class ProfilePinDialogComponent {
         viewChild<ElementRef<HTMLInputElement>>('pinInput');
     private timer: ReturnType<typeof setInterval> | null = null;
 
+    readonly destructive = this.data.tone === 'destructive';
     readonly minLength = PARENTAL_LOCK_PIN_MIN_LENGTH;
     readonly maxLength = PARENTAL_LOCK_PIN_MAX_LENGTH;
     readonly pin = signal('');
@@ -97,6 +101,11 @@ export class ProfilePinDialogComponent {
             ? { key, params: { seconds: this.waitSeconds() } }
             : this.error();
     });
+
+    /** The field shows the server's answer as its own error. */
+    readonly errorMatcher: ErrorStateMatcher = {
+        isErrorState: () => this.message() !== null,
+    };
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.stopTimer());

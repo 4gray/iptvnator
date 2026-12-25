@@ -217,6 +217,16 @@ export class RecentPlaylistsComponent {
         }
     }
 
+    /** Full screen: which live channels of the source are listed. */
+    editChannels(playlist: PlaylistMeta): void {
+        void this.router.navigate([
+            '/workspace',
+            'sources',
+            playlist._id,
+            'channels',
+        ]);
+    }
+
     edit(playlist: PlaylistMeta): void {
         void openPlaylistInfoDialog(this.dialog, playlist);
     }

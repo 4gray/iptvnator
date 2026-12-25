@@ -70,19 +70,16 @@
     },
     "apps/electron-backend/src/app/events/epg-fetch-operation.ts": {
         "complexity": {
-            "Async arrow function": [29]
+            "Async arrow function": [21]
         },
         "max-lines-per-function": {
-            "Arrow function": [235],
-            "Function 'runEpgFetch'": [339]
+            "Arrow function": [194],
+            "Function 'runEpgFetch'": [298]
         }
     },
     "apps/electron-backend/src/app/events/epg-fetch.service.ts": {
         "complexity": {
-            "Async function 'handleFetchEpg'": [31]
-        },
-        "max-lines-per-function": {
-            "Async function 'handleFetchEpg'": [153]
+            "Async function 'handleFetchEpg'": [23]
         }
     },
     "apps/electron-backend/src/app/events/epg-query.service.ts": {
@@ -144,7 +141,7 @@
             "Async function 'sourceServerRequest'": [32]
         },
         "max-lines-per-function": {
-            "Function 'registerSourceSyncEvents'": [195]
+            "Function 'registerSourceSyncEvents'": [188]
         }
     },
     "apps/electron-backend/src/app/events/stalker.events.ts": {
@@ -320,7 +317,7 @@
     },
     "apps/web-backend/src/app/web-backend-app.ts": {
         "max-lines-per-function": {
-            "Function 'createWebBackendApp'": [306]
+            "Function 'createWebBackendApp'": [301]
         }
     },
     "apps/web-backend/src/main.ts": {
@@ -504,11 +501,6 @@
     "libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts": {
         "complexity": {
             "Async method 'matchTitle'": [24]
-        }
-    },
-    "libs/portal/stalker/data-access/src/lib/stalker-source-health.service.ts": {
-        "complexity": {
-            "Async method 'check'": [21]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
@@ -783,7 +775,7 @@
     },
     "libs/services/src/lib/playlist-backup-validation.ts": {
         "complexity": {
-            "Function 'hasValidBackupEntryData'": [39]
+            "Function 'hasValidBackupEntryData'": [33]
         }
     },
     "libs/services/src/lib/playlist-backup.service.test-helpers.ts": {
@@ -809,11 +801,6 @@
     "libs/services/src/lib/playlists.service.ts": {
         "complexity": {
             "Method 'mergePlaylistMeta'": [46]
-        }
-    },
-    "libs/services/src/lib/profiles/profiles-parse.ts": {
-        "complexity": {
-            "Function 'parseServerProfile'": [21]
         }
     },
     "libs/services/src/lib/settings-store.service.ts": {
@@ -860,10 +847,10 @@
     },
     "libs/services/src/lib/xtream-selected-catalog-refresh.service.ts": {
         "complexity": {
-            "Async method 'replace'": [79]
+            "Async method 'replace'": [76]
         },
         "max-lines-per-function": {
-            "Async method 'replace'": [311]
+            "Async method 'replace'": [299]
         }
     },
     "libs/services/src/lib/xtream-user-data-keys.ts": {
@@ -1034,10 +1021,10 @@
     },
     "libs/tv/feature/src/app.tsx": {
         "complexity": {
-            "Function 'TvApp'": [33]
+            "Function 'TvApp'": [31]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [242]
+            "Function 'TvApp'": [228]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1116,21 +1103,18 @@
         }
     },
     "libs/tv/feature/src/use-catalog.ts": {
-        "complexity": {
-            "Async function 'load'": [24]
-        },
         "max-lines-per-function": {
-            "Function 'useCatalog'": [200]
+            "Function 'useCatalog'": [186]
         }
     },
     "libs/tv/feature/src/use-content.ts": {
         "max-lines-per-function": {
-            "Function 'useContent'": [205]
+            "Function 'useContent'": [177]
         }
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
-            "Function 'useFavoritesSync'": [355]
+            "Function 'useFavoritesSync'": [345]
         }
     },
     "libs/tv/feature/src/use-grid-navigation.ts": {
@@ -1161,10 +1145,10 @@
     },
     "libs/tv/feature/src/use-tv.ts": {
         "complexity": {
-            "Async function 'play'": [32]
+            "Async function 'play'": [25]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [371]
+            "Function 'useTv'": [361]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
@@ -1174,7 +1158,7 @@
     },
     "libs/tv/ui/src/focus.ts": {
         "complexity": {
-            "Arrow function": [40]
+            "Arrow function": [34]
         }
     },
     "libs/tv/ui/src/hero.tsx": {
@@ -1217,7 +1201,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-controls.adapter.ts": {
         "complexity": {
-            "Arrow function": [32, 21]
+            "Arrow function": [32]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
@@ -1409,7 +1393,6 @@
     },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
         "complexity": {
-            "Function 'parseWorkspaceShellRoute'": [25],
             "Function 'resolvePortalSearchMode'": [22]
         }
     }

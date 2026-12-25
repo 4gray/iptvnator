@@ -10,6 +10,11 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
 jest.mock('./playlist.operations', () => ({
     setAppState: jest.fn().mockResolvedValue({ success: true }),
 }));
+jest.mock('./xtream-catalog-merge-state', () => ({
+    armXtreamCatalogMerge: jest.fn(),
+    disarmXtreamCatalogMerge: jest.fn(),
+    isXtreamCatalogMergeArmed: jest.fn(() => false),
+}));
 
 function createContentDb(streamCount: number, timeline: string[]) {
     const existingWhere = jest.fn().mockResolvedValue([{ count: 0 }]);
@@ -62,8 +67,8 @@ describe('content import performance phases', () => {
         });
         const orderBy = jest.fn(() => pending);
         const where = jest.fn(() => ({ orderBy }));
-        const innerJoin = jest.fn(() => ({ where }));
-        const from = jest.fn(() => ({ innerJoin }));
+        const crossJoin = jest.fn(() => ({ where }));
+        const from = jest.fn(() => ({ crossJoin }));
         const db = {
             select: jest.fn(() => ({ from })),
         } as unknown as AppDatabase;
@@ -96,8 +101,8 @@ describe('content import performance phases', () => {
         async (type, withCatalogDate) => {
             const orderBy = jest.fn(async () => []);
             const where = jest.fn(() => ({ orderBy }));
-            const innerJoin = jest.fn(() => ({ where }));
-            const from = jest.fn(() => ({ innerJoin }));
+            const crossJoin = jest.fn(() => ({ where }));
+            const from = jest.fn(() => ({ crossJoin }));
             const select = jest.fn((_fields: object) => ({ from }));
             const db = { select } as unknown as AppDatabase;
 

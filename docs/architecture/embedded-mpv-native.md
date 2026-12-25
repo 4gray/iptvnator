@@ -58,6 +58,16 @@ On Linux, `embedded_mpv.node` must not link directly to `libmpv` or load libmpv 
 
 Linux native Wayland embedding is not implemented. When Electron is started on Xwayland, the Linux backend also starts the child MPV process with `WAYLAND_DISPLAY` removed, `XDG_SESSION_TYPE=x11`, `--vo=gpu,x11`, and `--gpu-context=x11egl`. This prevents MPV from choosing a Wayland VO in a Wayland desktop session, which would ignore the X11 `--wid` target and open a separate top-level MPV window.
 
+On macOS the native-view `NSOpenGLView` surface carries no colour space, so
+the window server shows its values in the display's own gamut. BT.709 video
+then looks oversaturated on a wide-gamut (P3) screen. When the host window's
+screen can represent P3, the addon sets mpv's `target-prim=display-p3` before
+the session options, so a user `target-prim` line still wins. The screen is
+read once per session; a window moved to a screen with another gamut gets the
+right colours with its next stream. `target-trc` stays automatic: forcing
+`srgb` darkens shadows. Frame-copy is not affected, its canvas is colour
+managed by Chromium.
+
 ## Linux Support Matrix
 
 Official Linux frame-copy packaging is x64-only. The native-view and frame-copy
@@ -380,7 +390,7 @@ put the validated packaged `native/lib` first. AppImage and Flatpak resolve the
 declared external graphics/audio interfaces through their normal host or
 sandbox loader.
 For the exact `com.fourgray.iptvnator` Flatpak payload under `/app`, the helper
-reconstructs Freedesktop Platform 24.08's immutable
+reconstructs Freedesktop Platform 26.08's immutable
 `__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS` value:
 `/etc/egl/egl_external_platform.d:/usr/lib/x86_64-linux-gnu/GL/egl/egl_external_platform.d:/usr/share/egl/egl_external_platform.d`.
 All ambient EGL/GBM/GL/VA/Vulkan path overrides remain removed. Freedesktop's
@@ -506,6 +516,24 @@ rule is tested against the real `computeRenderSizeLocked` source in
 `embedded-mpv-video-fit-native.spec.ts`.
 `IPTVNATOR_EMBEDDED_MPV_AUDIO_DELAY=<seconds>` passes through to mpv's
 `audio-delay` for lip-sync tuning until a calibration flow exists.
+
+Publish timing: `mpv_render_context_render()` blocks until the frame's
+display time, and the PBO readback of a frame is mapped one step later. The
+render loop therefore publishes the previous readback before it enters the
+next render call, and after a 2 ms settle time when no further frame is
+announced. Publishing after the render call instead puts every frame into the
+ring one frame interval late (40 ms at 25 fps), which shows as video trailing
+the audio. `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH=1` spawns the
+helper with `--deferred-publish` and restores that earlier timing; it is the
+kill switch for this change and is registered in
+`tools/kill-switches/kill-switches.json`. Measured with the helper alone on Linux with a software GL
+renderer, time from the end of the render call to the frame in the ring:
+1080p at 25 fps 41.6 ms before and 17.5 ms after, 720p at 50 fps 20.8 ms
+before and 8.1 ms after; the remainder is the software readback itself.
+
+The helper also observes `hwdec-current`, writes each change to stderr and
+reports it as `streamStats.hardwareDecoder` (`no` means software decoding).
+The stream-info popover shows it as the "Decoder" row.
 
 Lifecycle safety: `EmbeddedMpvNativeService` watches the main window for
 `render-process-gone`, `did-navigate` (full reloads) and `destroyed` (window
@@ -742,6 +770,18 @@ Picking a track clears the remembered Off. The track number only applies to
 the current stream. Loading an external subtitle file selects it for the
 current session and leaves the choice for the next channel intact. Closing
 the view discards the choice.
+
+The macOS native-view addon also exports `addSubtitle` (`sub-add <path>
+select`), `setSubtitleDelay` (`sub-delay`, clamped to ±60 s) and
+`setSubtitleStyle` (`sub-scale`, `sub-pos`, `sub-color`), so it reports the
+`externalSubtitles`, `subtitleDelay`, `subtitleStyle` and `subtitlePosition`
+capabilities. All are asynchronous; with `IPTVNATOR_TRACE_EMBEDDED_MPV=1` the
+addon also traces the values mpv reports back (`property sub-pos=…`). The snapshot learns about a loaded file from the observed
+`track-list` and `sid`; a file mpv cannot read adds no track and does not
+interrupt playback. The Windows and Linux native-view addons do not export
+them. The dock offers its Subtitles button when there is a track **or** the
+engine has `externalSubtitles`, because loading a file is what creates the
+first track.
 
 File chapters come from MPV's `chapter-list` property, observed as a node next to `track-list` by the macOS and Windows addons and the frame-copy helper, and cleared on every `START_FILE` so a replacement file never shows the previous one's chapters. Each snapshot carries `chapters: [{ timeSeconds, title? }]` (the helper always emits the key, because the adapter merges snapshot events field by field); `EmbeddedMpvNativeService` validates it with `normalizeEmbeddedMpvChapters` into `EmbeddedMpvSession.chapters`, and an older binary without the field yields `[]`. The Linux `mpv --wid` poller does not read chapters. The renderer maps them to timeline segments — see "Timeline segments" in the [player controls contract](player-controls-contract.md).
 
@@ -1192,6 +1232,11 @@ controls host. The renderer files live under
   builds the active horizontal chip-panel view model (audio, subtitle, speed,
   aspect, More) from the menu state, routes chip selection back to the session
   controller, and restores toggle-button focus after a panel closes.
+  The subtitle panel ends with `menuitem` chips for loading a file and
+  shifting the timing. They reuse the shared controls commands, and leave the
+  panel open so the new track or delay is visible. The chip beside Off opens
+  the appearance panel (size, position, color) in place of the tracks; Back
+  returns to them. `embedded-mpv-dock-subtitle-actions.ts` owns these chips.
 - `embedded-mpv-dock-panel.component.ts` — standalone
   `app-embedded-mpv-dock-panel` that morphs the dock row inside the
   fixed-height controls strip: back button + title + horizontally scrollable
@@ -1458,7 +1503,7 @@ Linux release profiles:
   the pinned source-built closure and a `bundled-lgpl-frame-copy` manifest.
 - `IPTVNATOR_LINUX_FRAME_COPY_PROFILE=flatpak` builds Flatpak with the same
   source-built closure and manifest origin. Its app-level probe reconstructs
-  only the exact Freedesktop 24.08 EGL external-platform search path inside the
+  only the exact Freedesktop 26.08 EGL external-platform search path inside the
   trusted `/app` payload.
 - Flatpak is an isolated packaging pass and keeps `iptvnator` as the real
   Electron ELF so Electron Builder's `electron-wrapper` passes it directly to
@@ -1544,6 +1589,25 @@ its renderer, for example when a screen recorder with audio starts (#2487).
 The patch builds the file for every Apple audio output and links Foundation
 for `ao_avfoundation`. The builder also passes `-Db_lundef=true` and fails if
 `nm -m -u` reports any `dynamically looked up` symbol in the runtime dylibs.
+
+Local entry `0004`: mpv's meson enables `videotoolbox-gl` only together with
+`gl-cocoa`, which needs the Cocoa window backend that this runtime disables.
+Without the interop `hwdec=auto` selects `videotoolbox-copy`, which downloads
+every decoded frame to system memory and uploads it again, and an explicit
+`hwdec=videotoolbox` falls back to software decoding. Measured on an M5 Pro
+with the frame-copy helper alone, 2160p60 HEVC costs about 1.2 W of CPU power
+with the copy and 0.1 to 0.25 W with the interop (about 0.1 W with this runtime after the patch). The patch
+enables `videotoolbox-gl` on macOS when `plain-gl` is built and links the
+OpenGL framework; `hwdec_mac_gl.c` only needs the embedder's CGL context. The
+builder passes `-Dvideotoolbox-gl=enabled`, so a build that loses the interop
+fails. Both engines link this libmpv. The helper reports the active decoder
+as `hwdec-current` on stderr.
+
+Kill switch: `IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING=1` makes both
+macOS engines request `hwdec=videotoolbox-copy`, the decoder `auto` selected
+before the interop (frame-copy through the helper's `--hwdec` argument,
+native-view in the addon). A user line `hwdec=...` in the extra options still
+wins. Registered in `tools/kill-switches/kill-switches.json`.
 
 After building an LGPL-compatible prefix for a platform/architecture:
 
@@ -1728,6 +1792,25 @@ The packaged x64 Playwright smoke first runs its fixture-contract target and
 passes Chromium `--ignore-gpu-blocklist` so Mesa llvmpipe can expose WebGL2 in
 CI. That launch-only flag does not bypass any manifest, hash, loader, or helper
 capability check; `--no-sandbox` is added only when the runner is root.
+On macOS, `electron-backend-e2e:packaged-native-view-smoke` launches the
+packaged app of both architectures in `build-and-make.yaml` with native-view
+forced and plays a synthetic H.264 clip until the addon has drawn 120 frames.
+It logs which renderer (`gl` or `sw`) and decoder the runner used but accepts
+either, because a CI machine may lack OpenGL or VideoToolbox. The step fails
+the job on pull requests, master and tag builds alike; it passed on the signed
+master packages of both architectures before it became blocking there. Run it
+against any
+packaged app by setting `IPTVNATOR_E2E_PACKAGED_EXECUTABLE` to
+`IPTVnator.app/Contents/MacOS/IPTVnator`; add
+`IPTVNATOR_EMBEDDED_MPV_RENDERER=sw` to cover the software fallback.
+The smoke also times frames 121 to 240 of the 25 fps clip (4.8 s of video)
+and fails above 15 s. mpv announces the next frame while the software renderer
+still draws the current one; the render queue has to remember that request,
+otherwise the frame is drawn only after mpv gives up waiting for it and
+playback runs at a few frames per second.
+The software renderer must also call `mpv_render_context_report_swap` for every
+frame: hidden frames report theirs, and once mpv has seen one report it waits up
+to 200 ms for each later one.
 Bundled package layouts must include the generated notices and exact license
 tree. The separately uploaded
 `linux-frame-copy-runtime-sources.tar.xz` contains the exact archive set,

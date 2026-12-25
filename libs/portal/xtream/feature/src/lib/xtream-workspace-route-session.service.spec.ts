@@ -956,6 +956,39 @@ describe('XtreamWorkspaceRouteSession', () => {
         }
     );
 
+    it('finishes the cached view when a refused early start already loaded the section', async () => {
+        hasUsableOfflineCache = true;
+        activePlaylist.set(UPDATED_ACTIVE_PLAYLIST);
+        // The routed type is saved; a later one would need the provider.
+        xtreamStore.initializeContent.mockImplementationOnce(
+            async (_type?: string, accountActive?: Promise<boolean>) => {
+                contentLoadStateByType.set({
+                    live: 'loading',
+                    vod: 'ready',
+                    series: 'loading',
+                });
+                await accountActive;
+                contentLoadStateByType.set({
+                    live: 'error',
+                    vod: 'ready',
+                    series: 'error',
+                });
+            }
+        );
+        xtreamStore.checkPortalStatus.mockImplementation(async () => {
+            portalStatus.set('expired');
+            return 'expired';
+        });
+
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        await flushEffects();
+
+        expect(xtreamStore.hydrateCachedContent).toHaveBeenCalledWith('vod');
+        expect(isContentInitialized()).toBe(true);
+        expect(contentInitBlockReason()).toBeNull();
+    });
+
     it('keeps active cached playlists on the normal initialization path', async () => {
         hasUsableOfflineCache = true;
         activePlaylist.set(UPDATED_ACTIVE_PLAYLIST);

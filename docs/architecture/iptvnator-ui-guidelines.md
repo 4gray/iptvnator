@@ -329,7 +329,21 @@ position; a black screenshot viewport alone is not proof of failed decoding.
 
 ## Selection Pattern
 
-Apply the same visual recipe to selected list items, active channels, and current EPG items:
+A chosen row has one look everywhere: the soft tint of
+`--app-list-selected-bg`, outlined with `--app-list-selected-outline` in
+light theme, with no gradient, no glow and no lift. A ring means keyboard
+focus and nothing else, so a chosen row must not carry one in dark theme.
+
+- `.nav-item.selected` / `.nav-item.active` (`_nav-list.scss`) and
+  `.channel-list-item.active`: text in `--app-selection-text-color`.
+  Selected channel programme titles, times and no-programme copy keep full
+  opacity; fading this foreground again fails contrast in both themes.
+- Side lists (`_side-list.scss`), the Settings navigation and the active
+  source's row: text in `--app-list-selected-fg`, the heading colour in
+  light theme and the selection colour in dark.
+
+The current programme on the EPG timeline (`.epg-item.current-program`)
+is not a chosen row and keeps its gradient, border and glow:
 
 - Background:
   `linear-gradient(135deg, var(--app-selection-surface-strong), var(--app-selection-surface))`
@@ -337,21 +351,9 @@ Apply the same visual recipe to selected list items, active channels, and curren
   `var(--app-selection-border)`
 - Glow:
   outer shadow using `var(--app-selection-glow)`
-- Lift:
-  `transform: translateY(-1px)` for selected list items only
-- Text:
-  selected text uses `var(--app-selection-text-color)` on the tinted surface.
-  Selected channel programme titles, times and no-programme copy keep full
-  opacity; fading this foreground again fails contrast in both themes.
 
 Use `var(--app-selection-on-color)` when text or an icon sits directly on a
 solid `var(--app-selection-color)` fill.
-
-Use this pattern for:
-
-- `.nav-item.selected` / `.nav-item.active`
-- `.channel-list-item.active`
-- `.epg-item.current-program`
 
 Text in the accent on a tint of that accent (episode chips, "Current" source badges,
 selected filter chips) uses `--app-selection-text-color`, never
@@ -360,13 +362,6 @@ selection tint under text: a count badge in a selected row takes an inset
 `--app-content-bg` fill instead (`_nav-list.scss`).
 
 Do not add extra badges, left rails, or second selection systems unless there is a strong reason.
-
-Side lists styled with `_side-list.scss` (the Sources filters) and the
-active source's row (Sources page and playlist switcher) use the Settings
-navigation's variant
-instead, through `--app-list-selected-*`: a soft tint with no lift or glow,
-outlined in light theme. Its text is the heading colour in light theme (the
-selection blue on its own tint is 3.3:1) and the selection colour in dark.
 
 Browser tabs use standard text selection. Electron, the Android TV shell,
 and PWA windows in standalone display mode suppress general text selection.
@@ -610,9 +605,8 @@ to it.
   fallback, so the element loses its ring (use `border` or a spread
   `box-shadow`, as the selected season tab does).
 - Shared navigation rows draw the keyboard ring inside their edge, over
-  the selection border when selected. Lists keep 2px of top inset so the
-  selected row's 1px lift cannot clip its border; group lists retain that
-  inset too. Selection tint and `aria-current` remain when focus moves away.
+  the light theme's selection outline when selected. Lists keep 2px of top
+  inset; group lists retain that inset too. Selection tint and `aria-current` remain when focus moves away.
 - **Removing the outline.** A component rule that sets `outline: none` also
   outranks the fallback, so it must show focus another way: a search field's
   wrapper takes a token border on `:focus-within`, optionally with a soft
@@ -704,7 +698,7 @@ The shared row should be reused instead of rebuilding channel markup per view.
 Its right-click menu is `app-channel-context-menu` (`@iptvnator/ui/components`),
 shared by the M3U views, the Xtream and Stalker live lists and the unified
 favorites and recents. A host sets which rows apply (`showMapEpg`,
-`showDetails`, `openInPlaylistName`, `showRemoveFromHistory`), handles their
+`showDetails`, `openInPlaylistName`, `showHide`, `showRemoveFromHistory`), handles their
 outputs, and calls `open(event)` from the row's `contextMenuRequested`; the
 rows keep one order and Remove from history is the danger row after a
 divider.
@@ -1160,6 +1154,9 @@ and operates a timeline programme from the keyboard.
 - Keep the title readable above content
 - Use a solid or near-solid backing surface
 - Do not let it overlap or cover player controls
+- The count or note beside the title is plain text on the title's baseline
+  (`standard-panel-subtitle()` in `_panel-header.scss`), never a pill and
+  never a second line, in every panel header
 
 ## Workspace Xtream Sync Overlay
 
@@ -1620,11 +1617,14 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   `ConfirmDialogData.subtitle` is required for the same reason; the message
   stays in the body. A dialog title drops a menu label's ellipsis.
   A dialog with a hero band (the
-  account info and channel details dialogs) keeps the band as the body's
+  account info dialog) keeps the band as the body's
   first block, edge to edge through negative margins, with its title and
   subtitle in the shell's header and its status pills in
   `appDialogHeaderEnd`; a media dialog (trailer, episode info) does the
-  same with its frame or still. Widths come from `dialogSize()`; the two
+  same with its frame or still. A read-only details dialog (channel
+  details) is one definition list instead: only the values that are set,
+  a copy button on addresses and ids, and the missing fields named in one
+  line, never one "Not provided" per row. Widths come from `dialogSize()`; the two
   account dialogs keep their wider explicit width for their stats grid, and
   the trailer its 880px for a 16:9 frame. A picker whose list should scroll
   under fixed search and bulk actions sets `bodyLayout="column"`: the body
@@ -1891,7 +1891,7 @@ EPG mapping, TMDB match, both PIN dialogs and the server sign-in page. A
   As with `matInput`, `[errorStateMatcher]` on the control overrides it for
   that control, where the error comes from a save or a refused PIN rather
   than a validator (the favorites name dialogs, the parental-lock PIN, the
-  Settings profile dialog).
+  Settings profile dialog, the profile PIN dialog).
   A disabled control dims the label and box only; its hint or error keeps
   full contrast (the PIN cooldown message is read while the input is off).
 - No fill; the boundary is `--app-muted-color` at 78%, which
@@ -2625,7 +2625,7 @@ One `app-source-row` serves both lists: `size="regular"` on the Sources page
 Retry in view; touch screens always show the actions) and `size="compact"`
 in the switcher (52px, 32px tile, ⋯ only). In both the active source's row
 is tinted with the selected-row token; the switcher adds a check. The page
-header (title, Clean up, Sort) stays; only the list below it scrolls. The meta line is always type · channels · added · updated · URL, with
+header (title, Clean up, Edit channels, Sort) stays; only the list below it scrolls. The meta line is always type · channels · added · updated · URL, with
 empty parts left out; only M3U playlists store a channel count. The helpers
 in `@iptvnator/playlist/shared/util` (`source-display`, `source-format`,
 `source-list`) own that text, the filters and the counts.

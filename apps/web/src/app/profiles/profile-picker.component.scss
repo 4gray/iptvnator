@@ -4,7 +4,7 @@
 :host {
     display: block;
     min-height: 100vh;
-    background: var(--mat-sys-surface);
+    background: var(--app-shell-bg, var(--mat-sys-surface));
     color: var(--app-body-color);
 }
 
@@ -13,38 +13,44 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 32px;
+    gap: var(--app-space-8);
     min-height: 100vh;
-    padding: 32px 24px;
+    padding: var(--app-space-8) var(--app-space-6);
     box-sizing: border-box;
 }
 
 .profile-picker__title {
     margin: 0;
-    font-size: var(--app-text-xl);
+    color: var(--mat-sys-on-surface);
+    font-size: var(--app-text-display-sm);
     font-weight: 600;
+    line-height: 1.2;
     text-align: center;
 }
 
+// Flex, not grid: a short last row stays centred under the full ones.
 .profile-picker__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, 160px);
+    display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 24px;
-    width: min(100%, 780px);
+    gap: var(--app-space-3);
+    width: min(100%, 880px);
 }
 
 .profile-picker__tile {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 16px 8px;
+    gap: var(--app-space-2);
+    width: 132px;
+    padding: var(--app-space-4) var(--app-space-2) var(--app-space-3);
     border: 0;
-    border-radius: var(--app-radius-lg, 16px);
+    border-radius: var(--app-radius-lg);
+    box-sizing: border-box;
     background: transparent;
     color: inherit;
     font: inherit;
+    text-decoration: none;
     cursor: pointer;
 
     &:hover:not(:disabled) {
@@ -56,13 +62,65 @@
         background: var(--app-hover-overlay);
     }
 
-    &--active .profile-picker__name {
-        font-weight: 700;
+    // The last used profile: a ring in the selection colour and a caption.
+    &--active {
+        color: var(--mat-sys-on-surface);
+
+        .profile-picker__avatar {
+            outline: 2px solid var(--app-selection-color);
+            outline-offset: 3px;
+        }
     }
 }
 
+.profile-picker__avatar-wrap {
+    position: relative;
+    display: inline-flex;
+    margin-bottom: var(--app-space-1);
+}
+
 .profile-picker__avatar {
-    --profile-avatar-size: 96px;
+    --profile-avatar-size: 88px;
+}
+
+.profile-picker__plus {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--profile-avatar-size);
+    height: var(--profile-avatar-size);
+    border: 1px dashed var(--mat-sys-outline);
+    border-radius: var(--app-radius-md);
+    box-sizing: border-box;
+    color: var(--mat-sys-on-surface-variant);
+}
+
+// Kids and the PIN lock sit on the avatar's corner, so every tile has the
+// same height whatever its profile carries.
+.profile-picker__mark {
+    position: absolute;
+    right: calc(var(--app-space-1-5) * -1);
+    bottom: calc(var(--app-space-1-5) * -1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 var(--app-space-1-5);
+    border-radius: var(--app-radius-full);
+    box-sizing: border-box;
+    background: var(--mat-sys-surface-container-high);
+    border: 2px solid var(--app-shell-bg, var(--mat-sys-surface));
+    color: var(--mat-sys-on-surface);
+    font-size: var(--app-text-2xs);
+    font-weight: 600;
+    line-height: 1;
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+    }
 }
 
 .profile-picker__name {
@@ -71,18 +129,11 @@
     text-align: center;
 }
 
-.profile-picker__meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--app-text-sm);
-    color: var(--mat-sys-on-surface-variant);
-
-    mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-    }
+.profile-picker__sub {
+    min-height: 1lh;
+    color: var(--app-selection-text-color);
+    font-size: var(--app-text-xs);
+    text-align: center;
 }
 
 .profile-picker__status,
@@ -94,29 +145,23 @@
     color: var(--app-danger-text);
 }
 
-.profile-picker__manage {
-    color: var(--mat-sys-primary);
-    text-underline-offset: 3px;
-}
-
 // Phone breakpoint (see the UI guidelines): two tiles per row, no sideways
 // scroll, long names clamp to two lines, targets stay at least 44px.
 @include bp.width-below(phone) {
     .profile-picker {
-        gap: 24px;
-        padding: 24px 16px;
+        gap: var(--app-space-6);
+        padding: var(--app-space-6) var(--app-space-4);
     }
 
     .profile-picker__grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
         width: 100%;
     }
 
     .profile-picker__tile {
+        width: calc(50% - var(--app-space-3) / 2);
         min-width: 0;
         min-height: 44px;
-        padding: 12px 4px;
+        padding: var(--app-space-3) var(--app-space-1);
     }
 
     .profile-picker__avatar {

@@ -43,7 +43,7 @@ export async function verifySourceConnectionRecheck() {
         await expect(page.getByTestId('source-server-state')).toHaveText(
             'Connected'
         );
-        await expect(page.getByTestId('source-server-connect')).toBeDisabled();
+        await expect(page.getByTestId('source-server-connect')).toBeHidden();
         await page.getByTestId('source-server-refresh').click();
         expect(
             await page.evaluate(() =>
@@ -185,7 +185,7 @@ require(${JSON.stringify(electronMainPath)});
 
         let exit = client.electronApp.waitForEvent('close');
         await page
-            .getByRole('button', { name: 'Disconnect', exact: true })
+            .getByTestId('source-server-disconnect')
             .click({ noWaitAfter: true });
         await exit;
         client = await launch();
@@ -193,9 +193,14 @@ require(${JSON.stringify(electronMainPath)});
         await openSettings(page);
         await openSettingsSection(page, 'server');
         await expect(page.getByTestId('source-server-state')).toHaveCount(0);
-        await expect(
-            page.getByText('Local library', { exact: true })
-        ).toBeVisible();
+        await expect(page.getByTestId('library-local')).toHaveAttribute(
+            'aria-current',
+            'true'
+        );
+        await expect(page.getByTestId('library-server')).toContainText(
+            'Sources · 0'
+        );
+        await page.getByTestId('library-edit').click();
         await expect(page.getByTestId('source-server-url')).toHaveValue(
             server.apiUrl
         );
@@ -203,9 +208,7 @@ require(${JSON.stringify(electronMainPath)});
         await expect(page.getByText('Saved access token')).toBeVisible();
 
         exit = client.electronApp.waitForEvent('close');
-        await page
-            .getByRole('button', { name: 'Reconnect', exact: true })
-            .click({ noWaitAfter: true });
+        await page.getByTestId('library-select').click({ noWaitAfter: true });
         await exit;
         client = await launch();
         page = client.mainWindow;
@@ -217,15 +220,17 @@ require(${JSON.stringify(electronMainPath)});
 
         exit = client.electronApp.waitForEvent('close');
         await page
-            .getByRole('button', { name: 'Disconnect', exact: true })
+            .getByTestId('source-server-disconnect')
             .click({ noWaitAfter: true });
         await exit;
         client = await launch();
         page = client.mainWindow;
         await openSettings(page);
         await openSettingsSection(page, 'server');
+        await page.getByTestId('library-remove').click();
         await page
-            .getByRole('button', { name: 'Forget server', exact: true })
+            .getByRole('dialog')
+            .getByRole('button', { name: 'Remove', exact: true })
             .click();
         await expect(page.getByTestId('source-server-url')).toHaveValue('');
         await closeElectronApp(client);
@@ -234,9 +239,7 @@ require(${JSON.stringify(electronMainPath)});
         await openSettings(page);
         await openSettingsSection(page, 'server');
         await expect(page.getByTestId('source-server-url')).toHaveValue('');
-        await expect(
-            page.getByRole('button', { name: 'Reconnect', exact: true })
-        ).toHaveCount(0);
+        await expect(page.getByTestId('library-select')).toHaveCount(0);
     } finally {
         if (desktop) await closeElectronApp(desktop);
         await server.close();

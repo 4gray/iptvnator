@@ -1719,7 +1719,12 @@ library features over a whole catalog instead of one server page.
   at a time with a pause and jitter between requests, retries a page once, and
   stops at once on an authorization failure or HTTP 429. Parallel paging is a
   known way to get a MAC rate-limited or banned, so do not raise the
-  concurrency. `StalkerCatalogSyncService` runs it for one source at a time
+  concurrency. The pause follows the portal: it lasts as long as the last
+  page took to arrive, between 200 ms and 300 ms. A portal that answers in a
+  second has paused itself already, and one request at a time is what keeps
+  the load low; measured on such a portal, a 900 ms limit made a page take
+  2.1 s. After a page that needed its retry the next ten pages are read at
+  the 900 ms pause. `StalkerCatalogSyncService` runs it for one source at a time
   (movies, then series) through `executeStalkerRequest`, and resumes a crawl
   the app's exit interrupted when the source is opened again. A refused,
   failed or stopped crawl parks every content type and waits for the user to
@@ -1730,9 +1735,84 @@ library features over a whole catalog instead of one server page.
 - **Passes.** `run` numbers a full pass. Refreshing a finished copy starts the
   next pass from page 1; titles that pass does not meet are deleted only when
   it completes, so an interrupted refresh never shrinks the copy.
+  A refresh may end early (`stalker-catalog-quick-refresh.ts`): the catalog is
+  read newest first, `DB_SAVE_STALKER_CATALOG_PAGE` answers how many titles of
+  a page an earlier pass had stored, and after two pages in a row of known
+  titles the pass ends when the copy plus the new titles is exactly as large
+  as the portal's `total_items`. It is then saved with `keepUnseen`, which
+  moves the unseen titles into the pass instead of deleting them and leaves
+  `completed_at` at the last FULL pass (the state's `checkedAt`, its
+  `updated_at`, is what the sync panel shows for a finished copy). Any other
+  count (a removed title, a portal that does not order by date or reports no
+  total), a refresh continued after an interruption and a refresh more than
+  seven days after the last full pass run to the end as a full pass; the
+  weekly one also picks up titles the portal renamed or moved without
+  changing their date. Kill switch: `localStorage`
+  `iptvnator.stalkerCatalogFastSync` = `off` restores the fixed 0.9 s pause
+  and the full pass on every refresh (registered, remove by 0.29). Known limit: a portal that ignores `sortby=added` and has
+  removed exactly as many titles as it added outside the first pages keeps
+  the removed ones until a later full pass.
+- **Checks.** Every pass over a copy that was read in full once is a check
+  (`StalkerCatalogChecksService`, `stalker-catalog-checks.service.ts`): the
+  sync service tells it how many titles of each stored page the copy did not
+  hold, and when the last content type ends, or the first one fails, the
+  service keeps the outcome (`complete` or the failing status, new titles by
+  type, started by the schedule or by the user, seen or not). The interval
+  (manually, 1, 3 or 7 days; manually by default) and that last outcome live
+  in `localStorage` under `iptvnator.stalkerCatalogChecks`, keyed by playlist
+  id, and go away with the copy; no table changed. A check stopped by hand
+  reports nothing. What a running check has found is stored with the
+  record (`pending`), so a check the app's exit interrupted reports all of
+  it when a later look or a visit to the source continues it. The schedule only runs while the app is open:
+  `WorkspaceShellStalkerCatalogSyncService` looks one minute after the shell
+  starts and every half hour after that, with the lab on, and
+  `runDueStalkerCatalogChecks` starts the copies whose last look
+  (`checkedAt`, or the time a check failed) is older than their interval.
+  They go through the same one-at-a-time queue, a source without a schedule
+  is not read at all, and a failed check is tried again one interval later,
+  not at every look. The panel (`withStalkerCatalogCheck`) shows the interval
+  select, "Check now", and one result line: new titles with a per-row
+  "+N" and a "Show new" link to the section (newest first), "Nothing new",
+  or the failure together with the word that the saved copy is still in use
+  (rows keep the stored totals).
+  The button shows a check mark for unseen new titles and a dot for an
+  unseen failed scheduled check; a background check that found nothing
+  leaves no mark.
+- **Categories while the portal is away.** The copy stores titles with a
+  category id but no category names, so `loadStalkerCategories` remembers
+  the movie and series lists the portal returns (`localStorage`,
+  `iptvnator.stalkerCategoryLists`, by playlist id, lab on only;
+  `with-stalker-content.category-memory.ts`). When the category request
+  fails and that section has a finished copy, the rail is drawn from the
+  remembered list instead of the error state, and the category pages come
+  from the copy as usual. The remembered list goes into the store's
+  category slice (the rail and the pages read it) and the section is
+  marked in `runtime.rememberedCategorySections`, so the next load asks
+  the portal again instead of taking it for the session's list. Without a
+  finished copy, and for live TV and radio, the failure shows as before.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.
+  Once loaded, the button also stays on every other page while a copy of a
+  source that is not on screen runs or waits (`backgroundJobs`, merged by
+  `withBackgroundSync`): the ring shows the overall progress, a badge counts
+  two or more syncs, and the panel lists one line per source with its own
+  Stop, the source a waiting copy starts after, and "Stop all" (which also
+  cancels the import of the Xtream source on screen). A copy that completes
+  or is refused while its source is away keeps a line, and the button a check
+  mark, until the panel is closed once or the source is opened; a copy the
+  user stopped or removed leaves none. The panel's backdrop carries
+  `catalog-sync-backdrop` (`app-region: no-drag`), so a click on the header's
+  drag region closes it. An Xtream import is not listed yet: it belongs to the
+  one shared Xtream store.
+  Once a type has a finished full pass (`completed_at`), its state also
+  carries `categoryCounts` (stored titles per portal category id), and the
+  movie and series category rails show them as count badges
+  (`stalkerCategoryBadges`). The "All" row sums only the categories on
+  screen, so hidden or locked ones are not revealed, and it has no badge
+  when a stored title has no category or one the portal does not list (the
+  sum would be short); a category the copy does not know has no badge. An
+  unfinished copy shows none.
 - **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
   one entry point of the source search page, of the Stalker part of the
   global search, of the "similar titles" matching (`StalkerSimilarService`)
@@ -2346,6 +2426,13 @@ reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
 checks never launch endpoint discovery or force renewal of a warm session, but
 they check the mode a completed repair proved (`applyOverride`): a stale
 inventory row must not keep a repaired source "Not responding".
+Some simple panels do not implement `get_main_info`. When that action returns
+an HTTP error or no usable account facts, the health check makes one read-only
+`itv/get_genres` request through the same session-aware router; a valid genre
+response proves reachability, including an empty category list. Explicit
+authentication failures and known disabled/expired account states still take
+precedence, while malformed or auth-required fallback responses remain
+inconclusive.
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.

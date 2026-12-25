@@ -68,6 +68,7 @@ export default [
                                 'domain:stalker',
                                 'domain:m3u',
                                 'domain:shared-contracts',
+                                'domain:shared-sync',
                             ],
                         },
                         {

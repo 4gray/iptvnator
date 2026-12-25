@@ -611,6 +611,36 @@ test.describe('Electron Favorites', () => {
                 await readSavedFavorites(app.mainWindow, playlistId)
             );
 
+            // Refresh source downloads first: an empty answer or a failure
+            // leaves the saved catalog, so the favorites stay in it.
+            for (const kind of ['empty', 'failure'] as const) {
+                proxy.setMode({ kind });
+                await refreshFavoriteCatalog(
+                    app.mainWindow,
+                    proxy,
+                    playlistId,
+                    portalTitle,
+                    'sources'
+                );
+                const saved = await readSavedFavorites(
+                    app.mainWindow,
+                    playlistId
+                );
+                expect(savedFavoriteIdentity(saved)).toEqual(original);
+                expect(
+                    saved.every(
+                        (row) =>
+                            row.id !== null && row.catalog_status === 'present'
+                    )
+                ).toBe(true);
+                await expectSavedMovieCards(app.mainWindow, titles);
+            }
+
+            // The flow that clears first is what can leave a catalog empty
+            // or unfinished; it stays behind the kill switch.
+            await app.mainWindow.evaluate(() =>
+                localStorage.setItem('iptvnator.xtreamRefreshInPlace', 'off')
+            );
             for (const kind of ['empty', 'failure'] as const) {
                 proxy.setMode({ kind });
                 await refreshFavoriteCatalog(
@@ -645,6 +675,10 @@ test.describe('Electron Favorites', () => {
                     );
                 }
             }
+
+            await app.mainWindow.evaluate(() =>
+                localStorage.removeItem('iptvnator.xtreamRefreshInPlace')
+            );
 
             const removedCard = contentCardByTitle(app.mainWindow, titles[0]);
             await removeCollectionCard(removedCard);

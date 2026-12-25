@@ -12,7 +12,10 @@ import { join } from 'node:path';
 import { type Playlist } from '@iptvnator/shared/interfaces';
 import { sourceFromPlaylist } from '@iptvnator/shared/interfaces/source-definition';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
-import { readStandaloneSources } from './standalone-sources.operations';
+import {
+    countStandaloneSources,
+    readStandaloneSources,
+} from './standalone-sources.operations';
 
 jest.mock('@iptvnator/shared/database/path-utils', () => ({
     getIptvnatorDataRoot: jest.fn(),
@@ -27,6 +30,20 @@ describe('read-only import from an original SQLite profile', () => {
         (getIptvnatorDataRoot as jest.Mock).mockReturnValue(directory);
     });
     afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+    it('counts every configured source without reading channel payloads or migrating', () => {
+        expect(countStandaloneSources(Database)).toBe(0);
+        expect(existsSync(filename)).toBe(false);
+        mkdirSync(join(directory, 'databases'));
+        const db = new Database(filename);
+        db.exec(
+            "CREATE TABLE playlists (id TEXT PRIMARY KEY, type TEXT); INSERT INTO playlists VALUES ('a','m3u-file'),('b','stalker'),('c','xtream')"
+        );
+        db.close();
+        const original = readFileSync(filename);
+        expect(countStandaloneSources(Database)).toBe(3);
+        expect(readFileSync(filename)).toEqual(original);
+    });
 
     it('reads historical snake-case columns and portable M3U without changing the original database', () => {
         mkdirSync(join(directory, 'databases'));

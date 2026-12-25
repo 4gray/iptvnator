@@ -57,7 +57,7 @@ describe('SettingsGeneralSectionComponent keyboard shortcuts', () => {
     afterEach(() => TestBed.resetTestingModule());
 
     it('opens the shell shortcuts dialog from the Help row', async () => {
-        const openShortcutsDialog = jest.fn();
+        const openShortcutsDialog = vi.fn();
         const fixture = createSection([
             {
                 provide: ShortcutsServiceStandIn,
@@ -86,8 +86,8 @@ describe('SettingsGeneralSectionComponent keyboard shortcuts', () => {
 });
 
 describe('Android Device settings', () => {
-    const openDeviceSettings = jest.fn();
-    const openExternal = jest.fn(() => true);
+    const openDeviceSettings = vi.fn();
+    const openExternal = vi.fn(() => true);
     const shellWindow = window as Window & { __tvShell?: unknown };
 
     beforeEach(async () => {
@@ -158,7 +158,7 @@ describe('Android Device settings', () => {
                 handheld: true,
                 openDeviceSettings,
                 openExternal,
-                openSettingsSection: jest.fn(),
+                openSettingsSection: vi.fn(),
             },
         ],
         [

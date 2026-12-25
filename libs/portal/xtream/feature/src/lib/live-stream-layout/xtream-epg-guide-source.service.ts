@@ -89,8 +89,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private readonly availableItems = computed(() => {
         const playlist = this.playlist();
         if (!playlist || this.store.selectedContentType() !== 'live') return [];
-        const streams =
-            this.store.liveStreams() as unknown as XtreamLiveChannelItem[];
+        const streams = (this.store.visibleLiveStreams?.() ??
+            this.store.liveStreams()) as unknown as XtreamLiveChannelItem[];
         const categories = new Set(
             this.categories().map((category) =>
                 categoryKey(category.category_id ?? category.id)

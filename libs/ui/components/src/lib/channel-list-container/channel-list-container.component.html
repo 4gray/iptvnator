@@ -50,6 +50,8 @@
                 [favoriteIds]="favoriteIds()"
                 (channelSelected)="onChannelSelected($event)"
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
+                [canHide]="lockPlaylistId() !== null"
+                (hideRequested)="hideChannel($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
                 (clearSearchRequested)="onClearSearchRequested()"
@@ -78,6 +80,8 @@
                 [sidebarWidth]="sidebarWidth()"
                 (channelSelected)="onChannelSelected($event)"
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
+                [canHide]="lockPlaylistId() !== null"
+                (hideRequested)="hideChannel($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (hiddenGroupTitlesChanged)="onHiddenGroupTitlesChanged($event)"
                 (lockedGroupTitlesChanged)="onLockedGroupTitlesChanged($event)"
@@ -95,6 +99,7 @@
                 <app-favorites-view
                     [canFavorite]="canFavorite()"
                     [favorites]="favorites"
+                    [playlistId]="lockPlaylistId()"
                     [searchTerm]="workspaceSearchTerm()"
                     [channelEpgMap]="channelEpgMap()"
                     [channelIconMap]="channelIconMap()"
@@ -115,6 +120,7 @@
         @case ('recent') {
             <app-recent-view
                 [recentItems]="recentChannelItems()"
+                [playlistId]="lockPlaylistId()"
                 [searchTerm]="workspaceSearchTerm()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"

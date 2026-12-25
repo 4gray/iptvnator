@@ -40,6 +40,7 @@
 - Per-playlist and global favorites, aggregated across all playlists ⭐
 - Recently viewed / watch history
 - Command palette (`Ctrl/Cmd+K`) that also finds and opens individual settings
+  and offers to search the typed phrase in the current source or in all sources
 - Settings search from the header search box on the Settings page
 
 **Platform**

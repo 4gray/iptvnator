@@ -40,6 +40,7 @@ class StubWebPlayerViewComponent {
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
+    readonly startOver = vi.fn();
 }
 
 describe('PortalInlinePlayerComponent', () => {
@@ -79,6 +80,36 @@ describe('PortalInlinePlayerComponent', () => {
 
     afterEach(() => {
         fixture.destroy();
+    });
+
+    it('offers Start over for movies and episodes, not for live streams', () => {
+        const button = (): HTMLButtonElement | null =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="player-start-over"]'
+            );
+        const playback = {
+            streamUrl: 'https://example.test/movie/1.mkv',
+            title: 'Synthetic movie',
+            contentInfo: {
+                playlistId: 'playlist-1',
+                contentXtreamId: 1,
+                contentType: 'vod',
+            },
+        };
+        fixture.componentRef.setInput('playback', playback);
+        fixture.detectChanges();
+        button()?.click();
+        const view = fixture.debugElement.query(
+            By.directive(StubWebPlayerViewComponent)
+        ).componentInstance as StubWebPlayerViewComponent;
+        expect(view.startOver).toHaveBeenCalledTimes(1);
+
+        fixture.componentRef.setInput('playback', {
+            ...playback,
+            isLive: true,
+        });
+        fixture.detectChanges();
+        expect(button()).toBeNull();
     });
 
     it('renders episode metadata below the title and forwards embedded MPV navigation events', () => {

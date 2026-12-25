@@ -80,6 +80,8 @@ export interface XtreamContentItem {
     rating: string;
     added: string;
     catalog_added?: number | null;
+    /** Desktop only: position in the provider's list after a merging refresh. */
+    provider_order?: number | null;
     poster_url: string;
     backdrop_url?: string | null;
     tmdb_id?: number | null;
@@ -179,6 +181,11 @@ export interface XtreamOperationOptions {
      * the catalog untouched. Renderer-local; never serialized across IPC.
      */
     beforeRemote?: () => Promise<void>;
+    /**
+     * Browser only: also return channels of hidden categories. SQLite reads
+     * always return them. Locked categories stay out either way.
+     */
+    includeHidden?: boolean;
 }
 
 /** Waits for `beforeRemote`, when the caller set one. */

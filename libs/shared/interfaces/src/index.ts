@@ -15,6 +15,8 @@ export type {
     PlayerPictureAdjustments,
 } from './lib/picture-adjustments.util';
 export * from './lib/zoom-level.util';
+export * from './lib/skip-segment-chapters.util';
+export * from './lib/track-language.util';
 export * from './lib/up-next-timing.util';
 export * from './lib/autoplay-streak.util';
 export * from './lib/macos-traffic-lights';
@@ -145,4 +147,7 @@ export * from './lib/m3u-favorite-mutation';
 export * from './lib/m3u-history-mutation';
 export * from './lib/electron-bridge-invoke-channels';
 export * from './lib/name-sort.util';
+export * from './lib/channel-visibility';
 export * from './lib/sports-guide-filter.util';
+export * from './lib/xtream-catalogue.contract';
+export * from './lib/source-library';

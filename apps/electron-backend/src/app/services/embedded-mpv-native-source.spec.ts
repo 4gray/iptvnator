@@ -367,6 +367,53 @@ describe('Embedded MPV native source recording invariants', () => {
         expect(widEofBranch).toContain('SessionStatus::Ended');
     });
 
+    it('keeps the session alive in the software renderer main-queue block', () => {
+        const start = nativeSource.indexOf('void renderSoftwareFrame(');
+        const end = nativeSource.indexOf('void renderOpenGLFrame(');
+        expect(start).toBeGreaterThan(-1);
+        expect(end).toBeGreaterThan(start);
+        const body = nativeSource.slice(start, end);
+        const dispatch = body.indexOf(
+            'dispatch_async(dispatch_get_main_queue()'
+        );
+        expect(dispatch).toBeGreaterThan(-1);
+        // A block captures the `const std::shared_ptr<Session>&` parameter
+        // as a reference, which dangles once the caller returns.
+        expect(body.slice(dispatch)).not.toMatch(/\bsession->/);
+        expect(body.slice(dispatch)).toContain('sessionCopy->containerView');
+    });
+
+    it('reports a swap for every software frame, as hidden frames do', () => {
+        // mpv waits up to 200 ms per frame for a client that reports swaps
+        // only sometimes: one hidden period would slow playback for good.
+        const start = nativeSource.indexOf('void renderSoftwareFrame(');
+        const body = nativeSource.slice(
+            start,
+            nativeSource.indexOf('void renderOpenGLFrame(')
+        );
+        const render = body.indexOf('mpv_render_context_render(');
+        expect(render).toBeGreaterThan(-1);
+        expect(body.indexOf('mpv_render_context_report_swap(')).toBeGreaterThan(
+            render
+        );
+    });
+
+    it('reads mpv string properties through the char** the API hands out', () => {
+        expect(nativeSource).not.toMatch(
+            /static_cast<char\*>\(property->data\)/
+        );
+    });
+
+    it('sets the P3 target primaries before the user session options', () => {
+        const targetPrim = nativeSource.indexOf(
+            'mpv_set_option_string(session->handle, "target-prim", "display-p3")'
+        );
+        expect(targetPrim).toBeGreaterThan(-1);
+        expect(targetPrim).toBeLessThan(
+            nativeSource.indexOf('readEmbeddedMpvExtraOptions(info, 4)')
+        );
+    });
+
     it('keeps Windows/Linux non-load async MPV command failures non-fatal', () => {
         expect(widCommonSource).toContain('pendingPlaybackLoadRequestId');
         expect(widCommonSource).toContain('reconcilePlaybackLoadReply');

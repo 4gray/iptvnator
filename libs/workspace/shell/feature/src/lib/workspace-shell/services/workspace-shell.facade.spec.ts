@@ -718,7 +718,7 @@ describe('WorkspaceShellFacade', () => {
         TestBed.flushEffects();
 
         expect(facade.searchScopeLabel()).toBe(
-            'WORKSPACE.SHELL.RAIL_MOVIES / PORTALS.ALL_ITEMS'
+            'WORKSPACE.SHELL.RAIL_MOVIES / PORTALS.ALL_CATEGORIES'
         );
 
         xtreamStore.selectedCategoryId.set(7);

@@ -22,9 +22,8 @@ export interface XtreamOperationWindowSnapshot<
 export interface XtreamOperationWindow<
     Operation extends XtreamObservedOperation = typeof DELETE_OPERATION,
 > {
-    assertActive(): Promise<XtreamOperationWindowSnapshot<Operation>>;
     dispose(): Promise<void>;
-    waitForActive(): Promise<XtreamOperationWindowSnapshot<Operation>>;
+    waitForStarted(): Promise<XtreamOperationWindowSnapshot<Operation>>;
     waitForTerminal(): Promise<XtreamOperationWindowSnapshot<Operation>>;
 }
 
@@ -119,11 +118,10 @@ export async function installXtreamOperationWindow<
         }
     );
     return {
-        assertActive: () => assertOperationActive(page, operation),
         dispose: () => disposeOperationState(page),
-        async waitForActive() {
-            await waitForOperationState(page, 'operation-active');
-            return assertOperationActive(page, operation);
+        async waitForStarted() {
+            await waitForOperationState(page, 'operation-started');
+            return readOperationSnapshot(page, operation);
         },
         async waitForTerminal() {
             await waitForOperationState(page, 'operation-terminal');
@@ -134,35 +132,24 @@ export async function installXtreamOperationWindow<
 
 async function waitForOperationState(
     page: Page,
-    waitFor: 'operation-active' | 'operation-terminal'
+    waitFor: 'operation-started' | 'operation-terminal'
 ): Promise<void> {
     await page.waitForFunction(
         ({ stateKey, waitFor: condition }) => {
             const target = globalThis as unknown as Record<string, unknown>;
             const state = target[stateKey] as
                 | {
-                      active?: boolean;
+                      startedEpochMs?: number | null;
                       terminalEpochMs?: number | null;
                   }
                 | undefined;
-            return condition === 'operation-active'
-                ? state?.active === true
+            return condition === 'operation-started'
+                ? typeof state?.startedEpochMs === 'number'
                 : typeof state?.terminalEpochMs === 'number';
         },
         { stateKey: OPERATION_STATE_KEY, waitFor },
         { timeout: OPERATION_TIMEOUT_MS }
     );
-}
-
-async function assertOperationActive<Operation extends XtreamObservedOperation>(
-    page: Page,
-    operation: Operation
-): Promise<XtreamOperationWindowSnapshot<Operation>> {
-    const snapshot = await readOperationSnapshot(page, operation);
-    if (!snapshot.active || snapshot.terminalEpochMs !== null) {
-        throw new Error('xtream-background-action-outside-delete-window');
-    }
-    return snapshot;
 }
 
 async function readOperationSnapshot<Operation extends XtreamObservedOperation>(

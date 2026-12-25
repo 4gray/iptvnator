@@ -198,9 +198,10 @@ export class StreamingEpgParser {
             }
         });
 
-        this.parser.on('text', (text: string) => {
-            this.currentTextContent += text;
-        });
+        const appendText = (text: string) => (this.currentTextContent += text);
+        this.parser.on('text', appendText);
+        // SAX reports CDATA sections separately from other text.
+        this.parser.on('cdata', appendText);
 
         this.parser.on('closetag', (tag: SaxesTagPlain) => {
             const text = this.currentTextContent.trim();
@@ -322,11 +323,19 @@ export class StreamingEpgParser {
     // SAX reports errors relative to its own input. Skipped records contain
     // no surrogate pairs, so each UTF-16 unit advances the column by one.
     private advanceLocation(skipped: string): void {
-        const breaks = /\r\n?|\n/g;
         let lastBreak = 0;
-        while (breaks.test(skipped)) {
-            this.parser.line++;
-            lastBreak = breaks.lastIndex;
+        if (skipped.includes('\r')) {
+            const breaks = /\r\n?|\n/g;
+            while (breaks.test(skipped)) {
+                this.parser.line++;
+                lastBreak = breaks.lastIndex;
+            }
+        } else {
+            let lf: number;
+            while ((lf = skipped.indexOf('\n', lastBreak)) !== -1) {
+                this.parser.line++;
+                lastBreak = lf + 1;
+            }
         }
         if (lastBreak) this.parser.column = 0;
         this.parser.column += skipped.length - lastBreak;

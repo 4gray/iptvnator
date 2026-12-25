@@ -76,6 +76,11 @@ export function createSettingsForm(
         seriesAutoplay: true,
         playerUpNextRail: true,
         playerUpNextCard: true,
+        playerSkipIntro: true,
+        playerAutoSkipIntro: false,
+        playerAudioLanguage: '',
+        playerSubtitleLanguage: '',
+        playerRememberTrackLanguage: true,
         fullscreenChannelPanel: true,
         vodAutoFailover: false,
         m3uVodDetails: true,
@@ -268,6 +273,20 @@ function epgPreferenceFlags(
     };
 }
 
+/** The audio and subtitle language rows; '' means no preference. */
+function trackLanguageSettings(value: {
+    playerAudioLanguage?: string | null;
+    playerSubtitleLanguage?: string | null;
+    playerRememberTrackLanguage?: boolean | null;
+}): Partial<Settings> {
+    return {
+        playerAudioLanguage: value.playerAudioLanguage ?? '',
+        playerSubtitleLanguage: value.playerSubtitleLanguage ?? '',
+        playerRememberTrackLanguage:
+            value.playerRememberTrackLanguage !== false,
+    };
+}
+
 export function createSettingsFromFormValue(
     settingsForm: SettingsForm,
     currentSettings: Settings
@@ -285,6 +304,9 @@ export function createSettingsFromFormValue(
         seriesAutoplay: value.seriesAutoplay !== false,
         playerUpNextRail: value.playerUpNextRail ?? true,
         playerUpNextCard: value.playerUpNextCard ?? true,
+        playerSkipIntro: value.playerSkipIntro !== false,
+        playerAutoSkipIntro: value.playerAutoSkipIntro === true,
+        ...trackLanguageSettings(value),
         fullscreenChannelPanel: value.fullscreenChannelPanel ?? true,
         vodAutoFailover: value.vodAutoFailover ?? false,
         m3uVodDetails: value.m3uVodDetails ?? true,

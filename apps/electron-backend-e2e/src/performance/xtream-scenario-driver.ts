@@ -15,11 +15,13 @@ import {
     type XtreamOperationWindowSnapshot,
 } from './xtream-scenario-operation-observer';
 import {
+    openRefreshedXtreamSource,
     prepareXtreamAddTrigger,
     prepareXtreamSourceActionTrigger,
     waitForXtreamCancellationTerminal,
     waitForXtreamCatalogTerminal,
     removeXtreamSource,
+    waitForXtreamRefreshStarted,
     waitForXtreamSourceRowGone,
 } from './xtream-scenario-ui';
 import { assertXtreamMockOrigin } from './xtream-control-client';
@@ -33,24 +35,16 @@ export const XTREAM_SYNTHETIC_CREDENTIALS = Object.freeze({
 export const XTREAM_SCENARIO_DATABASE_REQUEST_COUNT: Readonly<
     Record<XtreamScenarioId, number>
 > = Object.freeze({
-    [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: 30,
-    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 51,
-    [XTREAM_SCENARIO_ID.DELETE_LARGE]: 2,
-    [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: 24,
-    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 54,
+    [XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE]: 31,
+    [XTREAM_SCENARIO_ID.REFRESH_LARGE]: 62,
+    [XTREAM_SCENARIO_ID.DELETE_LARGE]: 1,
+    [XTREAM_SCENARIO_ID.CANCEL_IMPORT]: 25,
+    [XTREAM_SCENARIO_ID.BACKGROUND_UI]: 65,
 });
 
 export interface PrepareXtreamScenarioOptions {
     readonly scenarioId: XtreamScenarioId;
     readonly serverUrl: string;
-    readonly sourceTitle: string;
-}
-
-export interface XtreamBackgroundActionContext {
-    readonly operation: 'delete-xtream-content';
-    readonly operationId: string;
-    readonly page: Page;
-    readonly playlistId: string;
     readonly sourceTitle: string;
 }
 
@@ -63,9 +57,7 @@ export interface XtreamBackgroundProbeEvidence<Result = unknown> {
     readonly startedEpochMs: number;
 }
 
-export type XtreamBackgroundProbe<Result> = (
-    context: XtreamBackgroundActionContext
-) => Promise<Result>;
+export type XtreamBackgroundProbe<Result> = (page: Page) => Promise<Result>;
 
 export interface XtreamScenarioTriggerEvidence {
     readonly scenarioId: XtreamScenarioId;
@@ -164,21 +156,21 @@ function createPreparedScenario(state: PreparedState): PreparedXtreamScenario {
                 throw new Error('xtream-background-probe-invalid');
             }
             backgroundProbeStarted = true;
-            await state.backgroundOperation.waitForActive();
-            const before = await state.backgroundOperation.assertActive();
             const startedEpochMs = Date.now();
-            const result = await probe(actionContext(state, before));
-            await assertXtreamBackgroundRefreshActive(state.page, {
-                operationId: before.operationId,
-                playlistId: before.playlistId,
-            });
+            await waitForXtreamRefreshStarted(
+                state.page,
+                state.options.sourceTitle
+            );
+            const result = await probe(state.page);
+            await assertXtreamBackgroundRefreshActive(state.page);
             const completedEpochMs = Date.now();
+            const deletion = await state.backgroundOperation.waitForStarted();
             const evidence: XtreamBackgroundProbeEvidence<Result> =
                 Object.freeze({
                     completedEpochMs,
-                    operation: before.operation,
-                    operationId: before.operationId,
-                    playlistId: before.playlistId,
+                    operation: deletion.operation,
+                    operationId: deletion.operationId,
+                    playlistId: deletion.playlistId,
                     result,
                     startedEpochMs,
                 });
@@ -267,6 +259,11 @@ async function waitForScenarioTerminal(
             if (operation.terminalStatus !== 'completed') {
                 throw new Error('xtream-background-delete-did-not-complete');
             }
+            // The refresh does not open a source the user has left.
+            await openRefreshedXtreamSource(
+                state.page,
+                state.options.sourceTitle
+            );
             await waitForXtreamCatalogTerminal(state.page);
             break;
         case XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE:
@@ -309,19 +306,6 @@ async function prepareFinalTrigger(
                 'delete'
             );
     }
-}
-
-function actionContext(
-    state: PreparedState,
-    snapshot: XtreamOperationWindowSnapshot
-): XtreamBackgroundActionContext {
-    return {
-        operation: snapshot.operation,
-        operationId: snapshot.operationId,
-        page: state.page,
-        playlistId: snapshot.playlistId,
-        sourceTitle: state.options.sourceTitle,
-    };
 }
 
 function validateOptions(options: PrepareXtreamScenarioOptions): void {

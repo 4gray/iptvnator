@@ -1,0 +1,45 @@
+.profile-picker .profile-cards {
+    display: flex;
+    flex-wrap: wrap;
+    overflow-y: auto;
+    min-height: 0;
+    padding: var(--tv-focus-reach);
+}
+.profile-picker .profile-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 190px;
+    min-height: 220px;
+    margin: 8px;
+    padding: 18px 12px;
+    text-align: center;
+    overflow-wrap: break-word;
+}
+.profile-card .profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 90px;
+    height: 90px;
+    margin-bottom: 16px;
+    border-radius: 16px;
+    color: white;
+    font-size: 36px;
+    font-weight: 600;
+}
+.profile-card small {
+    margin-top: 6px;
+    font-size: var(--tv-type-eyebrow);
+}
+.profile-picker .profile-card:disabled {
+    opacity: 0.55;
+}
+.profile-landing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+}

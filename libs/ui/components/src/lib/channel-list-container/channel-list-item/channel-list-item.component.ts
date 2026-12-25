@@ -60,6 +60,8 @@ export class ChannelListItemComponent {
     readonly logo = input<string | null | undefined>('');
     readonly name = input('');
     readonly disabled = input(false);
+    /** Its source hides this channel; collections still list it. */
+    readonly hidden = input(false);
     readonly statusLabel = input('');
     readonly statusIcon = input('');
     readonly displayName = computed(() =>

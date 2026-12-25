@@ -245,7 +245,7 @@ Elevation:
 - Elev 4: 0 18px 40px rgba(0,0,0,.35)
 - Elev 5: 0 20px 60px rgba(0,0,0,.45)
 - Popover shadow (dark 0 24px 70px rgba(0,0,0,.6), light
-- Selection glow (outer shadow in --app-selection-glow): selected rows,
+- Selection glow (outer shadow in --app-selection-glow): current EPG programme,
 Don't:
 - Don't add vertical side borders, left accent strips or any shadow or
 - Don't introduce a new accent, gradient text, neon glow, glassmorphism or

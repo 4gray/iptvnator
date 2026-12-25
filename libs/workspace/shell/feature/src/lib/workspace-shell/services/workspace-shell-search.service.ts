@@ -63,11 +63,17 @@ export class WorkspaceShellSearchService {
     }
 
     /** No selected category means the grid lists every item. */
-    private xtreamScopeCategory() {
+    private xtreamScopeCategory(section: string | null) {
         const store = this.xtreamStore();
         return store?.selectedCategoryId()
             ? store.getSelectedCategory()
-            : { name: this.translateText('PORTALS.ALL_ITEMS') };
+            : {
+                  name: this.translateText(
+                      section === 'live'
+                          ? 'CHANNELS.ALL_CHANNELS'
+                          : 'PORTALS.ALL_CATEGORIES'
+                  ),
+              };
     }
 
     readonly searchQuery = this.searchSync.searchQuery;
@@ -173,7 +179,7 @@ export class WorkspaceShellSearchService {
                 context,
                 section,
                 translate: (key, params) => this.translateText(key, params),
-                xtreamCategory: this.xtreamScopeCategory(),
+                xtreamCategory: this.xtreamScopeCategory(section),
                 // This computed reads the language tick, so the every-item
                 // genre is translated in the current language.
                 stalkerCategoryName: this.stalkerCategoryName(),

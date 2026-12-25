@@ -478,12 +478,29 @@ Rechecking the selected endpoint keeps its saved token when the password field
 is empty. Renewing credentials for the same endpoint and instance does not
 reload either client. Switching an endpoint or server instance still requires
 the native profile restart; disconnecting returns to the retained local profile.
-Disconnecting saves the last confirmed server address for an explicit
-**Reconnect**. Startup stays in the local library until the user reconnects.
-**Forget server** removes the saved address and credential without enabling
-automatic discovery. The browser can still clear the address if it denies
-access to tab storage. Reconnect verifies the server instance before reusing a
-token. A replacement server requires a new token or a fresh connection.
+In the desktop and browser **Connection on this device** list, **Add server**
+verifies and saves a library without activating it. **Connect** also selects it.
+**Edit** keeps the current selection, restarting only for a changed active endpoint.
+**Use local library** disables automatic discovery and retains all saved servers.
+**Remove** forgets the device record and its credential. Removing the active
+server explicitly confirms the return to local. No source deletion is sent.
+Android pairing and the legacy recovery form keep their own controls.
+
+A pre-existing selected or disconnected server is included without a startup
+migration. Electron keeps the selected or last disconnected record at the root
+of `source-server.json` and other disconnected records in `others`, with tokens
+protected individually. The browser stores names and identities in
+`iptvnator:source-libraries` and continues using the original active and
+disabled keys. Manual tokens stay in tab storage. Credentials are reused only
+for the same API base after an anonymous instance check. Selection also requires
+a valid source inventory. A failed attempt leaves the previous selection intact.
+
+Opening the list probes inactive servers read-only for their source counts.
+The selected server uses the synchronized source IDs. Standalone counts come
+from IndexedDB or the worker's read-only SQLite count. These totals include
+M3U, Stalker and Xtream definitions. Failed checks show an unknown count.
+Device storage, remote storage and shared caches do not give a reliable
+per-library size. Import remains a separate preview and confirmation.
 Connection and activity status share a compact summary with timestamps formatted
 in the selected UI language.
 The form validates full HTTP(S) app addresses before either runtime is called;
@@ -537,7 +554,7 @@ identity error keeps its recovery controls visible. The status panel uses
 **Retry connection** as a secondary action and offers an icon-only dismiss
 action for a cached outage. During an outage that blocks startup, retry is
 the primary action. For rejected credentials, the primary action opens
-Server settings. Disconnect in Server settings uses the destructive tint. A successful projection
+Server settings. Removing a saved server uses the destructive tint. A successful projection
 publishes its inventory change to refresh mounted views. Its collection
 revision advances only after the local
 initialization receipt is persisted, so a failed write retries the inventory
@@ -730,6 +747,54 @@ MPV and VLC preload launch methods (`openInMpv` and `openInVlc`), and
 `supportsExternalPlayerPathSettings` requires the path-setting methods
 (`setMpvPlayerPath` and `setVlcPlayerPath`); a partial Electron bridge must not
 expose desktop-only actions in the PWA/shared UI.
+
+## Optional stored Xtream catalogue API
+
+A backend with server storage advertises `xtream-catalogue-v1` in
+`GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
+not advertise the capability. The optional `GET /v1/playlists/:id/catalog`
+requires the same server access policy as the library and the exact verified
+`x-iptvnator-instance-id` and an exact `If-Match` playlist ETag obtained from
+`GET /v1/playlists/:id`. Wildcards and lists are not accepted. The server checks
+that monotonic source generation before and after querying, returning it as
+`sourceEtag`; source edits that revert the same credentials cannot publish
+under an older generation. It accepts a stored Xtream source ID only, never a
+caller-supplied provider URL or credentials. The validated provider HTTP transport
+and host circuit breaker enforce the present network policy and response limits.
+
+The query accepts `kind` (`movie`, `series`, `live`), `sort` (`recent`, `title`,
+`provider`), zero-based `page`, `limit` (default 40, maximum 100), `category`, `q`
+(up to 200 characters) and explicit `refresh=1`. Query terms are bounded,
+parameterized Unicode FTS5 token-prefix matches (case/diacritic insensitive);
+metadata and category filters never become SQL. Recency and title-rank indexes
+serve sorted unfiltered pages without re-sorting the full list. A page contains slim display rows,
+total, page, limit, categories and a revision shared by pages of the same index.
+Direct playback URLs, provider credentials and unrelated detail fields are not
+part of the page. Playback and details continue through existing provider paths.
+
+Indexes are process-local, not persisted catalogue migrations. A source's
+existing incarnation plus exact connection fingerprint fences cache reuse;
+repoint/deletion/recreation or credentials changing during a download cannot
+publish the old index. Concurrent requests for the same generation share a
+bounded build, and a superseding request aborts the previous fetch or index
+worker. A cold build fetches one title list and one category list, sends bounded
+scalar batches to a short-lived worker, and transfers the in-memory SQLite
+index back. The server publishes it only after the worker exits and its source
+generation is rechecked.
+No catalogue file or credentials are written to temporary storage; title sort
+and index creation do not block the backend request thread. The hosted desktop
+package includes the worker as an unpacked CommonJS resource alongside its
+already-unpacked native SQLite module. At most two builds
+run at once (including worker cancellation); each worker has a 512 MiB JS heap
+limit;
+indexes cap rows at 500,000, category rows at 10,000 and SQLite pages at 128 MiB
+per index. The retained cache is LRU, at most six indexes and 256 MiB total.
+The validated transport independently bounds each upstream response. Successful
+indexes expire after six hours, and an explicit refresh can update sooner. A
+failed refresh may return the last exact-source index with `stale: true`, never
+another account's data. A disconnected request does not cancel a shared build;
+it has a bounded deadline and other requests can still use its index. The TV
+client's opt-in browsing mode is separate from this backend API.
 
 ## Server Storage Mode
 

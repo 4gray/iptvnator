@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -57,21 +58,21 @@ describe('SettingsStorageFacade', () => {
     let facade: SettingsStorageFacade;
     const originalElectron = window.electron;
     let bridge: {
-        storageGetUsage: jest.Mock;
-        storageCompactDatabase: jest.Mock;
-        storageClearImageCache: jest.Mock;
-        storageRevealDataDirectory: jest.Mock;
+        storageGetUsage: Mock;
+        storageCompactDatabase: Mock;
+        storageClearImageCache: Mock;
+        storageRevealDataDirectory: Mock;
         downloadsDeleteWithFile: (id: number) => unknown;
     };
-    let notifications: { success: jest.Mock; error: jest.Mock };
-    let dialog: { openConfirmDialog: jest.Mock };
-    let epg: { clearEpgData: jest.Mock; clearEpgDataForSource: jest.Mock };
-    let tmdb: { clear: jest.Mock };
-    let refreshFlow: { clearCatalog: jest.Mock };
-    let router: { navigate: jest.Mock };
+    let notifications: { success: Mock; error: Mock };
+    let dialog: { openConfirmDialog: Mock };
+    let epg: { clearEpgData: Mock; clearEpgDataForSource: Mock };
+    let tmdb: { clear: Mock };
+    let refreshFlow: { clearCatalog: Mock };
+    let router: { navigate: Mock };
     let confirmed: Promise<void> | undefined;
-    let positions: { getAllPlaybackPositions: jest.Mock };
-    let deleteDownloadWithFile: jest.Mock;
+    let positions: { getAllPlaybackPositions: Mock };
+    let deleteDownloadWithFile: Mock;
     let supported: boolean;
 
     const row = (kind: StorageRow['kind']) => {
@@ -94,32 +95,30 @@ describe('SettingsStorageFacade', () => {
         supported = true;
         confirmed = undefined;
         bridge = {
-            storageGetUsage: jest.fn(),
-            storageCompactDatabase: jest.fn().mockResolvedValue(compacted),
-            storageClearImageCache: jest
+            storageGetUsage: vi.fn(),
+            storageCompactDatabase: vi.fn().mockResolvedValue(compacted),
+            storageClearImageCache: vi
                 .fn()
                 .mockResolvedValue({ success: true }),
-            storageRevealDataDirectory: jest.fn(),
+            storageRevealDataDirectory: vi.fn(),
             downloadsDeleteWithFile: (id: number) => deleteDownloadWithFile(id),
         };
         window.electron = bridge as unknown as typeof window.electron;
-        notifications = { success: jest.fn(), error: jest.fn() };
+        notifications = { success: vi.fn(), error: vi.fn() };
         dialog = {
-            openConfirmDialog: jest.fn(
+            openConfirmDialog: vi.fn(
                 ({ onConfirm }: { onConfirm: () => void }) => onConfirm()
             ),
         };
         epg = {
-            clearEpgData: jest.fn().mockResolvedValue({ success: true }),
-            clearEpgDataForSource: jest
-                .fn()
-                .mockResolvedValue({ success: true }),
+            clearEpgData: vi.fn().mockResolvedValue({ success: true }),
+            clearEpgDataForSource: vi.fn().mockResolvedValue({ success: true }),
         };
-        tmdb = { clear: jest.fn().mockResolvedValue(3) };
-        refreshFlow = { clearCatalog: jest.fn().mockResolvedValue(true) };
-        router = { navigate: jest.fn() };
+        tmdb = { clear: vi.fn().mockResolvedValue(3) };
+        refreshFlow = { clearCatalog: vi.fn().mockResolvedValue(true) };
+        router = { navigate: vi.fn() };
         positions = {
-            getAllPlaybackPositions: jest.fn().mockResolvedValue([
+            getAllPlaybackPositions: vi.fn().mockResolvedValue([
                 {
                     contentXtreamId: 77,
                     contentType: 'vod',
@@ -128,7 +127,7 @@ describe('SettingsStorageFacade', () => {
                 },
             ]),
         };
-        deleteDownloadWithFile = jest.fn().mockResolvedValue({ success: true });
+        deleteDownloadWithFile = vi.fn().mockResolvedValue({ success: true });
 
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -178,7 +177,7 @@ describe('SettingsStorageFacade', () => {
                                 totalBytes: 5 * MB,
                             },
                         ]),
-                        loadDownloads: jest.fn().mockResolvedValue(undefined),
+                        loadDownloads: vi.fn().mockResolvedValue(undefined),
                     },
                 },
                 {
@@ -189,7 +188,7 @@ describe('SettingsStorageFacade', () => {
                     provide: RecordingsService,
                     useValue: {
                         recordings: signal([]),
-                        loadRecordings: jest.fn().mockResolvedValue(undefined),
+                        loadRecordings: vi.fn().mockResolvedValue(undefined),
                     },
                 },
             ],
@@ -214,7 +213,7 @@ describe('SettingsStorageFacade', () => {
     });
 
     it('reports an error state when the bridge fails or is missing', async () => {
-        jest.spyOn(console, 'error').mockImplementation();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         bridge.storageGetUsage.mockRejectedValue(new Error('synthetic'));
         await facade.load();
         expect(facade.state()).toBe('error');
@@ -256,7 +255,7 @@ describe('SettingsStorageFacade', () => {
                 usageOf({ 'db-free': STORAGE_AUTO_COMPACT_MIN_BYTES })
             );
         bridge.storageCompactDatabase.mockRejectedValue(new Error('disk'));
-        jest.spyOn(console, 'error').mockImplementation();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await facade.load();
 
         facade.runAction(row('epg'));
@@ -322,7 +321,7 @@ describe('SettingsStorageFacade', () => {
             'SETTINGS.STORAGE.COMPACT_BUSY'
         );
 
-        jest.spyOn(console, 'error').mockImplementation();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         bridge.storageCompactDatabase.mockRejectedValueOnce(new Error('disk'));
         facade.runAction(row('db-free'));
         await settle();
@@ -352,7 +351,7 @@ describe('SettingsStorageFacade', () => {
     it('reports a clean-up that throws', async () => {
         bridge.storageGetUsage.mockResolvedValue(usageOf({ epg: 9 * MB }));
         epg.clearEpgData.mockRejectedValue(new Error('worker'));
-        jest.spyOn(console, 'error').mockImplementation();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await facade.load();
 
         facade.runAction(row('epg'));
@@ -544,7 +543,7 @@ describe('SettingsStorageFacade', () => {
     });
 
     it('treats unreadable watch progress as nothing watched', async () => {
-        jest.spyOn(console, 'error').mockImplementation();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         positions.getAllPlaybackPositions.mockRejectedValue(
             new Error('synthetic')
         );

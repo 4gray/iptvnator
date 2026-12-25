@@ -381,9 +381,13 @@ export class XtreamWorkspaceRouteSession {
         }
 
         if (isImportDrivenSection(section) && canUseCachedContent) {
+            // A start ahead of the account check can publish this scope and
+            // then be refused at a later type; hydrating a ready scope only
+            // settles that unfinished initialization.
             if (
                 cacheScope &&
-                !this.xtreamStore.isCachedContentScopeReady(cacheScope)
+                (!this.xtreamStore.isCachedContentScopeReady(cacheScope) ||
+                    !this.xtreamStore.isContentInitialized())
             ) {
                 await this.xtreamStore.hydrateCachedContent(cacheScope);
             }

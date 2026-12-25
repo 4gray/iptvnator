@@ -29,6 +29,12 @@ export interface PortalState {
     currentPlaylist: XtreamPlaylistData | null;
     portalStatus: PortalStatusType;
     /**
+     * Whether `portalStatus` is an answer about the current playlist. Until
+     * then it is only the initial value: the saved catalog can be on screen
+     * before the account check returns.
+     */
+    isPortalStatusKnown: boolean;
+    /**
      * The account's expiration (Unix seconds) from the last status answer
      * about the current playlist; null when the panel reports none.
      */
@@ -42,6 +48,7 @@ const initialPortalState: PortalState = {
     playlistId: null,
     currentPlaylist: null,
     portalStatus: 'unavailable',
+    isPortalStatusKnown: false,
     portalExpiresAtSeconds: null,
 };
 
@@ -200,7 +207,10 @@ export function withPortal() {
                 async checkPortalStatus(): Promise<PortalStatusType> {
                     const playlist = store.currentPlaylist();
                     if (!playlist) {
-                        patchState(store, { portalStatus: 'unavailable' });
+                        patchState(store, {
+                            portalStatus: 'unavailable',
+                            isPortalStatusKnown: true,
+                        });
                         return 'unavailable';
                     }
 
@@ -237,6 +247,7 @@ export function withPortal() {
                         if (describesCurrent) {
                             patchState(store, {
                                 portalStatus,
+                                isPortalStatusKnown: true,
                                 portalExpiresAtSeconds:
                                     resolveXtreamPortalExpiration(response),
                                 currentPlaylist: {
@@ -273,7 +284,10 @@ export function withPortal() {
                             current?.id === playlist.id &&
                             answersFor(current, credentials)
                         ) {
-                            patchState(store, { portalStatus: 'unavailable' });
+                            patchState(store, {
+                                portalStatus: 'unavailable',
+                                isPortalStatusKnown: true,
+                            });
                         }
                         // The old panel's failure says nothing about a
                         // playlist selected or edited meanwhile.

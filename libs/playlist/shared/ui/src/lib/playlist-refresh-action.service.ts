@@ -1,4 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { NotificationService } from '@iptvnator/services/notifications';
@@ -21,6 +22,7 @@ import {
     parseSecurityPolicyError,
     PLAYLIST_UPDATE,
     PlaylistMeta,
+    type Playlist,
 } from '@iptvnator/shared/interfaces';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { firstValueFrom } from 'rxjs';
@@ -46,6 +48,7 @@ export interface XtreamRefreshPreparationState {
 @Injectable({ providedIn: 'root' })
 export class PlaylistRefreshActionService {
     private readonly store = inject(Store);
+    private readonly router = inject(Router);
     private readonly activity = inject(SourceActivityService);
     private readonly translate = inject(TranslateService);
     private readonly notifications = inject(NotificationService);
@@ -215,6 +218,7 @@ export class PlaylistRefreshActionService {
             );
         }
 
+        const startedAt = Date.now();
         try {
             const operationId =
                 this.databaseService.createOperationId('playlist-refresh');
@@ -251,9 +255,7 @@ export class PlaylistRefreshActionService {
                 })
             );
 
-            this.notifications.success(
-                'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
-            );
+            this.reportRefreshed(saved, startedAt);
             return 'refreshed';
         } catch (error) {
             if (!isDbAbortError(error)) {
@@ -279,6 +281,33 @@ export class PlaylistRefreshActionService {
             this.isRefreshing.set(false);
             release();
         }
+    }
+
+    /** Names the channels this refresh added and offers to look at them. */
+    private reportRefreshed(playlist: Playlist, startedAt: number): void {
+        const count = Object.values(
+            playlist.channelVisibility?.added ?? {}
+        ).filter((at) => at >= startedAt).length;
+        if (count === 0) {
+            this.notifications.success(
+                'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
+            );
+            return;
+        }
+        this.notifications.success(
+            'CHANNEL_VISIBILITY.REFRESHED_WITH_NEW',
+            { count },
+            {
+                action: {
+                    labelKey: 'CHANNEL_VISIBILITY.SHOW',
+                    run: () =>
+                        void this.router.navigate(
+                            ['/workspace', 'sources', playlist._id, 'channels'],
+                            { queryParams: { filter: 'new' } }
+                        ),
+                },
+            }
+        );
     }
 
     private getRefreshErrorKey(error: unknown, item: PlaylistMeta): string {

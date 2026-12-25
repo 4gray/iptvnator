@@ -191,6 +191,8 @@ struct Session {
     std::atomic<bool> running{false};
     std::atomic<bool> renderScheduled{false};
     std::atomic<bool> renderNeeded{false};
+    // Software backend: mpv announced a frame since the last render started.
+    std::atomic<bool> softwareRenderRequested{false};
     // Whether anything displays the view. While false, frames are consumed
     // without drawing; the renderer reports it through setRenderVisible.
     std::atomic<bool> renderVisible{true};
@@ -281,6 +283,9 @@ void updateSessionError(
     const std::string& error,
     bool engineError = false
 );
+
+/** Observer id of the properties that are only written to the trace. */
+constexpr uint64_t kTracedPropertyObserverId = 1000;
 
 bool isEmbeddedMpvTraceEnabled()
 {
@@ -654,6 +659,9 @@ void renderSoftwareFrame(const std::shared_ptr<Session>& session)
         );
         return;
     }
+    // consumeHiddenFrame reports swaps, and once mpv has seen one it waits
+    // up to 200 ms for the swap of every later frame.
+    mpv_render_context_report_swap(session->renderContext);
 
     CFDataRef frameData = CFDataCreate(
         kCFAllocatorDefault,
@@ -692,14 +700,17 @@ void renderSoftwareFrame(const std::shared_ptr<Session>& session)
     }
 
     id frameImage = CFBridgingRelease(image);
+    // A block captures a C++ reference as a reference: copy the shared_ptr
+    // so the session outlives the caller's own pointer.
+    const auto sessionCopy = session;
     dispatch_async(dispatch_get_main_queue(), ^{
-      if (!session->containerView || !session->containerView.layer) {
+      if (!sessionCopy->containerView || !sessionCopy->containerView.layer) {
           return;
       }
 
-      session->containerView.layer.contents = frameImage;
-      session->containerView.layer.contentsScale = contentsScale;
-      session->containerView.layer.contentsGravity = kCAGravityResize;
+      sessionCopy->containerView.layer.contents = frameImage;
+      sessionCopy->containerView.layer.contentsScale = contentsScale;
+      sessionCopy->containerView.layer.contentsGravity = kCAGravityResize;
     });
 
     recordRenderedFrame(session, std::chrono::steady_clock::now() - startedAt);
@@ -831,8 +842,17 @@ void scheduleRender(const std::shared_ptr<Session>& session)
 
     auto sessionCopy = session;
     dispatch_async(session->renderQueue, ^{
+      sessionCopy->softwareRenderRequested.store(false);
       renderSessionFrame(sessionCopy);
       sessionCopy->renderScheduled.store(false);
+      // mpv announces the next frame while this one is still being drawn.
+      // Dropping that request leaves the frame unrendered until mpv gives up
+      // on it, which held the software renderer at a few frames per second.
+      // Queue it as a new block instead of looping here: teardown waits on
+      // this serial queue and must get its turn between two frames.
+      if (sessionCopy->softwareRenderRequested.load()) {
+          scheduleRender(sessionCopy);
+      }
       // A show that arrived while this render ran had its request dropped
       // above; a paused session sends no new frame to retry it.
       if (sessionCopy->redrawPending.load() &&
@@ -853,6 +873,7 @@ void requestRender(const std::shared_ptr<Session>& session)
         return;
     }
 
+    session->softwareRenderRequested.store(true);
     scheduleRender(session);
 }
 
@@ -1405,6 +1426,20 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     break;
                 }
 
+                if (event->reply_userdata == kTracedPropertyObserverId) {
+                    if (property->format == MPV_FORMAT_STRING &&
+                        property->data) {
+                        const char* value =
+                            *static_cast<char**>(property->data);
+                        traceEmbeddedMpv(
+                            session,
+                            "property " + propertyName + "=" +
+                                (value ? value : "")
+                        );
+                    }
+                    break;
+                }
+
                 if (propertyName == "time-pos" &&
                     property->format == MPV_FORMAT_DOUBLE &&
                     property->data) {
@@ -1461,7 +1496,7 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
                     const auto* pathValue =
-                        static_cast<char*>(property->data);
+                        *static_cast<char**>(property->data);
                     session->snapshot.streamUrl = pathValue ? pathValue : "";
                     break;
                 }
@@ -1495,7 +1530,9 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                 if (propertyName == "aid" &&
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
-                    const auto* aidValue = static_cast<char*>(property->data);
+                    // MPV_FORMAT_STRING hands over a char**.
+                    const char* aidValue =
+                        *static_cast<char**>(property->data);
                     int64_t selectedTrackId = -1;
                     if (aidValue && parseIntegerString(aidValue, selectedTrackId)) {
                         updateSelectedAudioTrack(
@@ -1509,7 +1546,9 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                 if (propertyName == "sid" &&
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
-                    const auto* sidValue = static_cast<char*>(property->data);
+                    // MPV_FORMAT_STRING hands over a char**.
+                    const char* sidValue =
+                        *static_cast<char**>(property->data);
                     int64_t selectedTrackId = -1;
                     if (sidValue && parseIntegerString(sidValue, selectedTrackId)) {
                         updateSelectedSubtitleTrack(
@@ -1534,7 +1573,7 @@ void runEventLoop(const std::shared_ptr<Session>& session)
                     property->format == MPV_FORMAT_STRING &&
                     property->data) {
                     const auto* aspectValue =
-                        static_cast<char*>(property->data);
+                        *static_cast<char**>(property->data);
                     session->snapshot.aspectOverride =
                         aspectValue ? aspectValue : "no";
                     break;
@@ -1926,7 +1965,27 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
     // surface instead of asking mpv to own a foreign Cocoa subwindow.
     mpv_set_option_string(session->handle, "vo", "libmpv");
     if (session->renderBackend == RenderBackend::OpenGL) {
-        mpv_set_option_string(session->handle, "hwdec", "auto-safe");
+        // Kill switch (tools/kill-switches/kill-switches.json): the copying
+        // decoder is what auto-safe selected before the runtime had the
+        // VideoToolbox OpenGL interop.
+        const std::string zeroCopyDisabled = normalizeEnvValue(std::getenv(
+            "IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING"));
+        mpv_set_option_string(
+            session->handle,
+            "hwdec",
+            zeroCopyDisabled == "1" ? "videotoolbox-copy" : "auto-safe");
+        // The OpenGL surface is untagged, so BT.709 values would show in the
+        // display's own gamut and look oversaturated on P3 screens. Read once
+        // per session: a window moved to a screen with another gamut gets the
+        // right colours with its next stream.
+        __block bool wideGamut = false;
+        runOnMainSync(^{
+          wideGamut = [session->hostView.window.screen
+              canRepresentDisplayGamut:NSDisplayGamutP3];
+        });
+        if (wideGamut) {
+            mpv_set_option_string(session->handle, "target-prim", "display-p3");
+        }
     }
 
     const auto initialVolume =
@@ -2046,6 +2105,20 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info)
         onRenderContextUpdate,
         session->renderCallbackContext
     );
+
+    if (isEmbeddedMpvTraceEnabled()) {
+        // Setters are asynchronous and the snapshot does not carry these
+        // values; the trace shows what mpv itself reports.
+        for (const char* name :
+             {"sub-delay", "sub-scale", "sub-pos", "sub-color"}) {
+            mpv_observe_property(
+                session->handle,
+                kTracedPropertyObserverId,
+                name,
+                MPV_FORMAT_STRING
+            );
+        }
+    }
 
     mpv_observe_property(session->handle, 1, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(session->handle, 2, "duration", MPV_FORMAT_DOUBLE);
@@ -2603,6 +2676,131 @@ Napi::Value SetSubtitleTrack(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
+Napi::Value AddSubtitle(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsString()) {
+        throw Napi::TypeError::New(
+            env,
+            "Expected session id and subtitle file path."
+        );
+    }
+
+    const std::string sessionId = info[0].As<Napi::String>().Utf8Value();
+    const auto session = getSessionOrThrow(env, sessionId);
+    const std::string filePath = info[1].As<Napi::String>().Utf8Value();
+    // "select" makes the new track active. The observed `track-list` and
+    // `sid` publish it, so the snapshot is not touched here: mpv assigns the
+    // track id, and an unreadable file never produces one.
+    const char* command[] = {
+        "sub-add",
+        filePath.c_str(),
+        "select",
+        nullptr,
+    };
+    const int result = mpv_command_async(
+        session->handle,
+        nextAsyncRequestId(),
+        command
+    );
+
+    if (result < 0) {
+        throw Napi::Error::New(
+            env,
+            std::string("Failed to add subtitle file: ") +
+                mpv_error_string(result)
+        );
+    }
+
+    return env.Undefined();
+}
+
+Napi::Value SetSubtitleDelay(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsNumber()) {
+        throw Napi::TypeError::New(
+            env,
+            "Expected session id and subtitle delay."
+        );
+    }
+
+    const std::string sessionId = info[0].As<Napi::String>().Utf8Value();
+    const auto session = getSessionOrThrow(env, sessionId);
+    double delay = info[1].As<Napi::Number>().DoubleValue();
+    delay = std::isfinite(delay) ? std::clamp(delay, -60.0, 60.0) : 0.0;
+
+    const int result = mpv_set_property_async(
+        session->handle,
+        nextAsyncRequestId(),
+        "sub-delay",
+        MPV_FORMAT_DOUBLE,
+        &delay
+    );
+
+    if (result < 0) {
+        throw Napi::Error::New(
+            env,
+            std::string("Failed to update subtitle delay: ") +
+                mpv_error_string(result)
+        );
+    }
+
+    return env.Undefined();
+}
+
+Napi::Value SetSubtitleStyle(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsObject()) {
+        throw Napi::TypeError::New(
+            env,
+            "Expected session id and subtitle style."
+        );
+    }
+
+    const auto session =
+        getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
+    const Napi::Object style = info[1].As<Napi::Object>();
+    const auto numberOr = [&style](const char* key, double fallback) {
+        const Napi::Value raw = style.Get(key);
+        const double number =
+            raw.IsNumber() ? raw.As<Napi::Number>().DoubleValue() : fallback;
+        return std::isfinite(number) ? number : fallback;
+    };
+    const auto check = [&env](int result) {
+        if (result < 0) {
+            throw Napi::Error::New(
+                env,
+                std::string("Failed to update subtitle style: ") +
+                    mpv_error_string(result)
+            );
+        }
+    };
+
+    double scale = std::clamp(numberOr("sizePercent", 100.0), 25.0, 400.0) / 100.0;
+    check(mpv_set_property_async(
+        session->handle, nextAsyncRequestId(), "sub-scale",
+        MPV_FORMAT_DOUBLE, &scale));
+
+    // 100 is mpv's default bottom position; smaller values move text up.
+    double position = 100.0 - std::clamp(numberOr("raisePercent", 0.0), 0.0, 90.0);
+    check(mpv_set_property_async(
+        session->handle, nextAsyncRequestId(), "sub-pos",
+        MPV_FORMAT_DOUBLE, &position));
+
+    const Napi::Value rawColor = style.Get("color");
+    const std::string color = rawColor.IsString()
+        ? rawColor.As<Napi::String>().Utf8Value()
+        : "#FFFFFF";
+    const char* colorText = color.c_str();
+    check(mpv_set_property_async(
+        session->handle, nextAsyncRequestId(), "sub-color",
+        MPV_FORMAT_STRING, const_cast<char**>(&colorText)));
+
+    return env.Undefined();
+}
+
 Napi::Value SetSpeed(const Napi::CallbackInfo& info)
 {
     Napi::Env env = info.Env();
@@ -3148,6 +3346,15 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set(
         "setSubtitleTrack",
         Napi::Function::New(env, SetSubtitleTrack)
+    );
+    exports.Set("addSubtitle", Napi::Function::New(env, AddSubtitle));
+    exports.Set(
+        "setSubtitleDelay",
+        Napi::Function::New(env, SetSubtitleDelay)
+    );
+    exports.Set(
+        "setSubtitleStyle",
+        Napi::Function::New(env, SetSubtitleStyle)
     );
     exports.Set("setSpeed", Napi::Function::New(env, SetSpeed));
     exports.Set("setAspect", Napi::Function::New(env, SetAspect));

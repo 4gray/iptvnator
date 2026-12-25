@@ -40,6 +40,7 @@ import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-f
 import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
 import { ChannelListItemComponent } from '../channel-list-item/channel-list-item.component';
@@ -74,6 +75,7 @@ const ALL_CHANNELS_SORT_STORAGE_KEY = 'm3u-all-channels-sort-mode';
 export class AllChannelsViewComponent {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
     get supportsEpgMapping(): boolean {
@@ -123,9 +125,13 @@ export class AllChannelsViewComponent {
     /** Set of favorite channel URLs */
     readonly favoriteIds = input<Set<string>>(new Set());
 
+    /** Whether the menu offers "Hide channel": the source keeps that choice. */
+    readonly canHide = input(false);
+
     /** Emits when a channel is selected */
     readonly channelSelected = output<Channel>();
     readonly channelPlaybackRequested = output<Channel>();
+    readonly hideRequested = output<Channel>();
 
     /** Emits when favorite is toggled */
     readonly favoriteToggled = output<{
@@ -299,9 +305,18 @@ export class AllChannelsViewComponent {
         persistNameSortMode(ALL_CHANNELS_SORT_STORAGE_KEY, mode);
     }
 
+    requestHideChannel(): void {
+        const channel = this.contextMenuChannel();
+        if (channel) this.hideRequested.emit(channel);
+    }
+
     onChannelContextMenu(channel: Channel, event: MouseEvent): void {
         this.contextMenuChannel.set(channel);
         this.channelContextMenu().open(event);
+    }
+
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(this.contextMenuChannel()?.url);
     }
 
     openChannelDetails(): void {

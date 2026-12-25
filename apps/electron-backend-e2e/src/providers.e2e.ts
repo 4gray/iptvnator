@@ -34,9 +34,10 @@ test.describe('Electron Provider Smoke Tests', () => {
                 ipcMain.removeHandler('DB_GET_CATEGORIES');
                 ipcMain.handle(
                     'DB_GET_CATEGORIES',
-                    () => new Promise(() => {
-                        // Intentionally pending until this isolated app closes.
-                    })
+                    () =>
+                        new Promise(() => {
+                            // Intentionally pending until this isolated app closes.
+                        })
                 );
             });
             await addXtreamPortal(app.mainWindow);
@@ -249,7 +250,9 @@ async function refreshRecentXtreamSourceFromDashboard(
         .getByRole('button', { name: 'Refresh source', exact: true })
         .click();
 
-    const refreshOverlay = page.locator('app-workspace-shell-import-overlay .workspace-loading-overlay');
+    const refreshOverlay = page.locator(
+        'app-workspace-shell-import-overlay .workspace-loading-overlay'
+    );
     await expect(refreshOverlay).toBeVisible({ timeout: 5000 });
     await expect(
         refreshOverlay.getByRole('heading', {
@@ -257,9 +260,10 @@ async function refreshRecentXtreamSourceFromDashboard(
             exact: true,
         })
     ).toBeVisible();
-    await expect(refreshOverlay).toContainText(/Local library/);
+    // The refresh downloads the catalog before it replaces the saved one.
+    await expect(refreshOverlay).toContainText(/Local library|Remote source/);
     await expect(refreshOverlay).toContainText(
-        /Preserving your library data|Removing cached streams|Removing cached categories/
+        /Preserving your library data|Fetching account data|Saving account data|Restoring recently viewed/
     );
 
     await page.waitForSelector('mat-dialog-container', { state: 'detached' });

@@ -125,13 +125,7 @@
 }
 .tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within nav button::before,
 .tv-legacy-focus.tv-pointer aside.rail-open nav button::before {
-    width: calc(var(--tv-rail-open) - 44px);
-}
-@media (max-width: 1400px) {
-    .tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within nav button::before,
-    .tv-legacy-focus.tv-pointer aside.rail-open nav button::before {
-        width: calc(var(--tv-rail-open) - 28px);
-    }
+    width: calc(var(--tv-rail-open) - 2 * var(--tv-rail-inset));
 }
 .tv-legacy-focus .check.tv-focus-within {
     background: var(--tv-focus-bg);

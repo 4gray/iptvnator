@@ -639,15 +639,15 @@ test.describe('Keyboard focus ring', () => {
             await expect(
                 page.locator('app-workspace-sources app-source-row').first()
             ).toBeVisible();
-            // Add, the Type and Status rows, Clean up, Sort, then the first
-            // row and its actions; Check again lives in the row's menu.
+            // Add, the Type and Status rows, Clean up, Edit channels, Sort,
+            // then the first row and its actions; Check again lives in the row's menu.
             await walk(
                 'sources list',
                 page.locator('app-workspace-shell'),
                 page
                     .locator('app-workspace-sources-filters-panel button')
                     .first(),
-                16
+                17
             );
             expect(
                 report['sources list (dark)'].map((stop) => stop.label)

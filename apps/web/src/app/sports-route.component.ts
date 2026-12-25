@@ -27,6 +27,7 @@ import {
     epgOffsetMs,
     playlistDisplayLabel,
     type SportsGuideResponse,
+    type SportsViewFilters,
     type SportsSelection,
 } from '@iptvnator/shared/interfaces';
 import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
@@ -104,10 +105,10 @@ export class SportsRouteComponent {
     readonly refreshing = signal(false);
     /** Ticks so "on now" and Watch follow the clock without a rescan. */
     readonly nowMs = signal(Date.now());
-    private readonly viewFilters = signal({
+    private readonly viewFilters = signal<SportsViewFilters>({
         sport: '',
         league: '',
-        liveOnly: false,
+        air: '',
         mineOnly: false,
     });
     /** The search as the worker gets it: typing does not ask per key. */
@@ -122,14 +123,22 @@ export class SportsRouteComponent {
     /** A capped or worker-filtered day: filters keep going to the worker. */
     private readonly overCap = computed(() => !!this.guide()?.facets);
     /**
-     * "Live only" follows the clock: the worker's answer and its menu counts
-     * are asked again each minute, from the scan it still holds.
+     * Live and replay follow the clock, and so do their counts: a partial
+     * answer is asked again each minute, from the scan the worker still holds.
      */
-    private readonly liveMinute = computed(() =>
-        this.overCap() && this.viewFilters().liveOnly
-            ? Math.floor(this.nowMs() / MINUTE_MS)
-            : 0
-    );
+    private readonly liveMinute = computed(() => {
+        const minute = Math.floor(this.nowMs() / MINUTE_MS);
+        const capped = this.overCap();
+        // Counts minutes that pass on a partial answer only, so that
+        // getting such an answer, or leaving it, asks nothing by itself.
+        if (capped && this.cappedMinute && minute !== this.cappedMinute) {
+            this.cappedTicks += 1;
+        }
+        this.cappedMinute = capped ? minute : 0;
+        return this.cappedTicks;
+    });
+    private cappedMinute = 0;
+    private cappedTicks = 0;
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
@@ -216,13 +225,13 @@ export class SportsRouteComponent {
     private readonly workerFilters = computed(
         () => {
             if (!this.overCap()) return {};
-            const { sport, league, liveOnly, mineOnly } = this.viewFilters();
+            const { sport, league, air, mineOnly } = this.viewFilters();
             const query = this.workerQuery();
             return {
                 ...(sport ? { sport } : {}),
                 ...(league ? { league } : {}),
                 ...(query ? { query } : {}),
-                ...(liveOnly ? { liveOnly: true } : {}),
+                ...(air ? { air } : {}),
                 ...(mineOnly
                     ? { mineOnly: true, follows: this.sports.follows() }
                     : {}),
@@ -231,12 +240,7 @@ export class SportsRouteComponent {
         { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
     );
 
-    setFilters(filters: {
-        sport: string;
-        league: string;
-        liveOnly: boolean;
-        mineOnly: boolean;
-    }): void {
+    setFilters(filters: SportsViewFilters): void {
         this.viewFilters.set(filters);
     }
 

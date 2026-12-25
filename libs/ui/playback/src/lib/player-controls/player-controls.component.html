@@ -90,7 +90,13 @@
                             ) {
                                 <div class="player-controls__stats-row">
                                     <dt>{{ row.labelKey | translate }}</dt>
-                                    <dd>{{ row.value }}</dd>
+                                    <dd>
+                                        {{
+                                            row.valueKey
+                                                ? (row.valueKey | translate)
+                                                : row.value
+                                        }}
+                                    </dd>
                                 </div>
                             }
                         </dl>
@@ -627,4 +633,13 @@
             (focusout)="chrome.onFocusOut($event)"
         />
     }
+
+    <app-player-skip-segment-button
+        [controller]="controller()"
+        [segments]="skipSegments()"
+        [showControls]="showControls()"
+        [settingsOpen]="settings.isOpen()"
+        [compact]="isCompact()"
+        [raised]="controlsAreVisible()"
+    />
 }

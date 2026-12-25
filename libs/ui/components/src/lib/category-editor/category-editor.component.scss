@@ -118,6 +118,8 @@
 }
 
 .category-item {
+    // Shift with a click marks a range of boxes, not text.
+    user-select: none;
     display: flex;
     align-items: center;
     padding: 0 var(--app-space-2-5);

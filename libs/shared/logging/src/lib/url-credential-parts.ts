@@ -55,6 +55,13 @@ interface PathPart {
 }
 
 /**
+ * The last part of a markerless Xtream stream URL: a numeric stream id, bare
+ * or with a stream container. Playlist files such as `1.m3u` do not match.
+ */
+const MARKERLESS_XTREAM_STREAM_ID =
+    /^[0-9]+(\.(ts|m3u8|mp4|mkv|avi|mov|flv|mpg|mpeg|webm|wmv))?$/i;
+
+/**
  * Finds the Xtream account in a URL path (`/live/<user>/<password>/…`,
  * markers in any case or encoding). The path is read two ways and both
  * count: each raw segment decoded whole, so a slash encoded inside a user
@@ -93,5 +100,24 @@ export function findXtreamAccount(
             }
         }
     }
+    // Markerless Xtream stream URL `/<user>/<password>/<streamId>`: no type
+    // marker precedes the account, so the loop above never finds it. The lone
+    // numeric stream id as the only trailing path segment is the signal, and
+    // the two segments before it are the account. Kept strict (exactly three
+    // path parts, a numeric id, and a first part that is not itself a marker)
+    // so ordinary three-segment paths and marked paths are left to the logic
+    // above. The id carries no extension or a stream container: a numbered
+    // playlist file (`/iptv/lists/1.m3u`) names no account.
+    const nonEmpty = whole.filter((part) => part.text !== '');
+    if (
+        nonEmpty.length === 3 &&
+        !XTREAM_CREDENTIAL_PATH_SEGMENTS.has(nonEmpty[0].text.toLowerCase()) &&
+        MARKERLESS_XTREAM_STREAM_ID.test(nonEmpty[2].text)
+    ) {
+        const [user, password] = nonEmpty;
+        segments.add(user.owner).add(password.owner);
+        accounts.push([user.text, password.text]);
+    }
+
     return { segments, accounts };
 }

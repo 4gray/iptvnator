@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -15,6 +16,12 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes/date-format';
+import {
+    sportsAirCounts,
+    type SportsAir,
+    type SportsAirCounts,
+    type SportsViewFilters,
+} from '@iptvnator/shared/interfaces';
 import type {
     SportsGuideChannelOption,
     SportsGuideMatch,
@@ -79,6 +86,12 @@ export interface SportsListSection extends SportsSection {
 /** Sections that step aside until asked for: they are not what is on. */
 const FOLDABLE: readonly SportsSectionKind[] = ['past', 'none'];
 const DAYS = [-1, 0, 1] as const;
+/** The switch over the list; the keys sit under `SPORTS.AIR`. */
+const AIR_TABS = [
+    { id: '', key: 'ALL' },
+    { id: 'live', key: 'LIVE' },
+    { id: 'replay', key: 'REPLAYS' },
+] as const;
 /** Placeholder rows while a day loads: line widths, in percent. */
 const GHOSTS = [
     { name: 62, meta: 44 },
@@ -100,6 +113,7 @@ const GHOSTS = [
 @Component({
     selector: 'app-sports-view',
     imports: [
+        NgTemplateOutlet,
         MatButtonModule,
         MatDividerModule,
         MatIconModule,
@@ -139,13 +153,8 @@ export class SportsViewComponent {
     readonly followsChanged = output<SportsFollows>();
     /** "Reset filters" also empties the search box, which the owner holds. */
     readonly queryCleared = output<void>();
-    /** Emitted when sport, league, Live only, or Mine filters change. */
-    readonly filtersChanged = output<{
-        sport: string;
-        league: string;
-        liveOnly: boolean;
-        mineOnly: boolean;
-    }>();
+    /** Emitted when the sport, league, broadcast or Mine filter changes. */
+    readonly filtersChanged = output<SportsViewFilters>();
     readonly dayChanged = output<number>();
     readonly playlistChanged = output<string>();
     readonly selectionChanged = output<SportsSelection>();
@@ -161,7 +170,8 @@ export class SportsViewComponent {
     readonly dayKey = sportsDayKey;
 
     readonly sport = signal('');
-    readonly liveOnly = signal(false);
+    /** All, live or replays; empty means all. */
+    readonly air = signal<SportsAir | ''>('');
     readonly league = signal('');
     readonly mineOnly = signal(false);
     /** Folded sections the user opened. */
@@ -177,32 +187,32 @@ export class SportsViewComponent {
         this.refreshing() && this.state() === 'ready' ? 'loading' : this.state()
     );
     private readonly matches = computed(() => this.guide()?.matches ?? []);
-    /** Matches that pass everything but the sport. */
-    readonly scoped = computed(() =>
-        filterSportsMatches(
+    private filter(air?: SportsAir): SportsGuideMatch[] {
+        return filterSportsMatches(
             this.matches(),
-            {
-                query: this.query(),
-                liveOnly: this.liveOnly(),
-                mineOnly: this.mineOnly(),
-            },
+            { query: this.query(), air, mineOnly: this.mineOnly() },
             this.playlistId(),
             this.nowMs(),
             this.follows()
-        )
-    );
+        );
+    }
+    /** Matches that pass everything but the sport. */
+    readonly scoped = computed(() => this.filter(this.air() || undefined));
     readonly scopedCount = computed(
         () => this.guide()?.facets?.scopedCount ?? this.scoped().length
     );
     readonly sports = computed(
         () => this.guide()?.facets?.sports ?? sportsCounts(this.scoped())
     );
-    private readonly ofSport = computed(() => {
+    private chosen(list: SportsGuideMatch[], league = '') {
         const sport = this.sport();
-        return sport
-            ? this.scoped().filter((match) => match.sport === sport)
-            : this.scoped();
-    });
+        return list.filter(
+            (match) =>
+                (!sport || match.sport === sport) &&
+                (!league || match.league?.key === league)
+        );
+    }
+    private readonly ofSport = computed(() => this.chosen(this.scoped()));
     /** Leagues of the chosen sport, as the team dictionary names them. */
     readonly leagues = computed(
         () => this.guide()?.facets?.leagues ?? sportsLeagues(this.ofSport())
@@ -212,11 +222,35 @@ export class SportsViewComponent {
             this.leagues().find((item) => item.key === this.league())?.name ??
             ''
     );
-    readonly visible = computed(() => {
-        const league = this.league();
-        return league
-            ? this.ofSport().filter((match) => match.league?.key === league)
-            : this.ofSport();
+    readonly visible = computed(() =>
+        this.chosen(this.scoped(), this.league())
+    );
+    /**
+     * Behind each side of the switch, whichever is chosen: what the other
+     * filters leave. A part of the day is counted by the worker.
+     */
+    readonly airCounts = computed<SportsAirCounts>(
+        () =>
+            this.guide()?.facets?.air ??
+            sportsAirCounts(
+                this.air()
+                    ? this.chosen(this.filter(), this.league())
+                    : this.visible(),
+                this.playlistId(),
+                this.nowMs()
+            )
+    );
+    readonly airTabs = computed(() => {
+        const counts = this.airCounts();
+        return AIR_TABS.map((tab) => ({
+            ...tab,
+            count: counts[tab.id || 'all'],
+        }));
+    });
+    /** Matches the guide cannot tell apart: they show only under "All". */
+    readonly unclear = computed(() => {
+        const { all, live, replay } = this.airCounts();
+        return this.air() ? Math.max(0, all - live - replay) : 0;
     });
     readonly following = computed(() => {
         const { teams, leagues, pins } = this.follows();
@@ -265,7 +299,7 @@ export class SportsViewComponent {
             !!this.sport() ||
             !!this.league() ||
             !!this.query().trim() ||
-            this.liveOnly() ||
+            !!this.air() ||
             this.mineOnly()
     );
     /** Matches a single schedule lists, on top of the cross-checked ones. */
@@ -300,7 +334,7 @@ export class SportsViewComponent {
             this.filtersChanged.emit({
                 sport: this.sport(),
                 league: this.league(),
-                liveOnly: this.liveOnly(),
+                air: this.air(),
                 mineOnly: this.mineOnly(),
             });
         });
@@ -392,7 +426,7 @@ export class SportsViewComponent {
     resetFilters(): void {
         this.sport.set('');
         this.league.set('');
-        this.liveOnly.set(false);
+        this.air.set('');
         this.mineOnly.set(false);
         if (this.query()) this.queryCleared.emit();
     }

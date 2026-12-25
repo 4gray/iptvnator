@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { join } from 'node:path';
@@ -135,15 +136,15 @@ describe('DownloadsComponent', () => {
             readonly queryParamMap: ReturnType<typeof convertToParamMap>;
         };
     };
-    let router: { url: string; navigate: jest.Mock };
+    let router: { url: string; navigate: Mock };
     let playlistItems: BehaviorSubject<Playlist[]>;
     let collectionContext: PortalCollectionContextService;
     let dialogConfigs: ConfirmConfig[];
     let dialogActionListener:
         ((action: { type: string; item: DownloadItem }) => void) | undefined;
     let dialogClosed: Subject<void>;
-    let dialogActionUnsubscribe: jest.Mock;
-    let dialogSetInput: jest.Mock;
+    let dialogActionUnsubscribe: Mock;
+    let dialogSetInput: Mock;
     let downloadsService: {
         readonly downloads: typeof downloads;
         readonly downloadFolder: ReturnType<typeof signal<string>>;
@@ -151,25 +152,25 @@ describe('DownloadsComponent', () => {
         readonly isLoadingDownloads: ReturnType<typeof signal<boolean>>;
         readonly hasLoadedDownloads: ReturnType<typeof signal<boolean>>;
         readonly activeCount: ReturnType<typeof computed<number>>;
-        loadDownloads: jest.Mock;
-        cancelDownload: jest.Mock;
-        pauseDownload: jest.Mock;
-        redownloadMissing: jest.Mock;
-        resumeDownload: jest.Mock;
-        retryDownload: jest.Mock;
-        removeDownload: jest.Mock;
-        playDownload: jest.Mock;
-        revealFile: jest.Mock;
-        selectFolder: jest.Mock;
-        clearCompleted: jest.Mock;
-        formatBytes: jest.Mock;
+        loadDownloads: Mock;
+        cancelDownload: Mock;
+        pauseDownload: Mock;
+        redownloadMissing: Mock;
+        resumeDownload: Mock;
+        retryDownload: Mock;
+        removeDownload: Mock;
+        playDownload: Mock;
+        revealFile: Mock;
+        selectFolder: Mock;
+        clearCompleted: Mock;
+        formatBytes: Mock;
     };
     let navigation: {
-        canOpen: jest.Mock;
-        open: jest.Mock;
+        canOpen: Mock;
+        open: Mock;
     };
-    let snackBar: { open: jest.Mock };
-    let matDialog: { open: jest.Mock };
+    let snackBar: { open: Mock };
+    let matDialog: { open: Mock };
     let recordings: ReturnType<typeof signal<RecordingItem[]>>;
     let recordingsService: {
         readonly recordings: typeof recordings;
@@ -179,11 +180,11 @@ describe('DownloadsComponent', () => {
             typeof signal<boolean>
         >;
         readonly isLoadingRecordings: ReturnType<typeof signal<boolean>>;
-        loadRecordings: jest.Mock;
-        stopRecording: jest.Mock;
-        removeRecording: jest.Mock;
-        playFile: jest.Mock;
-        revealFile: jest.Mock;
+        loadRecordings: Mock;
+        stopRecording: Mock;
+        removeRecording: Mock;
+        playFile: Mock;
+        revealFile: Mock;
     };
 
     const success = async () => ({ success: true });
@@ -197,11 +198,11 @@ describe('DownloadsComponent', () => {
             hasLoadedRecordings: signal(true),
             hasAuthoritativeRecordingList: signal(true),
             isLoadingRecordings: signal(false),
-            loadRecordings: jest.fn(async () => undefined),
-            stopRecording: jest.fn(success),
-            removeRecording: jest.fn(success),
-            playFile: jest.fn(success),
-            revealFile: jest.fn(success),
+            loadRecordings: vi.fn(async () => undefined),
+            stopRecording: vi.fn(success),
+            removeRecording: vi.fn(success),
+            playFile: vi.fn(success),
+            revealFile: vi.fn(success),
         };
         routeParams = new BehaviorSubject(convertToParamMap({}));
         queryParams = new BehaviorSubject(convertToParamMap({}));
@@ -216,7 +217,7 @@ describe('DownloadsComponent', () => {
         };
         router = {
             url: '/workspace/downloads?q=signal',
-            navigate: jest.fn(async () => true),
+            navigate: vi.fn(async () => true),
         };
         playlistItems = new BehaviorSubject([
             playlist('playlist-a', 'Alpha source'),
@@ -224,20 +225,20 @@ describe('DownloadsComponent', () => {
         ]);
         dialogConfigs = [];
         dialogClosed = new Subject<void>();
-        dialogActionUnsubscribe = jest.fn();
-        dialogSetInput = jest.fn();
+        dialogActionUnsubscribe = vi.fn();
+        dialogSetInput = vi.fn();
         dialogActionListener = undefined;
-        snackBar = { open: jest.fn().mockResolvedValue(null) };
+        snackBar = { open: vi.fn().mockResolvedValue(null) };
         navigation = {
-            canOpen: jest.fn(() => true),
-            open: jest.fn(async () => true),
+            canOpen: vi.fn(() => true),
+            open: vi.fn(async () => true),
         };
         matDialog = {
-            open: jest.fn(() => ({
+            open: vi.fn(() => ({
                 componentRef: { setInput: dialogSetInput },
                 componentInstance: {
                     itemAction: {
-                        subscribe: jest.fn(
+                        subscribe: vi.fn(
                             (
                                 listener: (action: {
                                     type: string;
@@ -268,18 +269,18 @@ describe('DownloadsComponent', () => {
                             status === 'queued' || status === 'downloading'
                     ).length
             ),
-            loadDownloads: jest.fn(async () => undefined),
-            cancelDownload: jest.fn(success),
-            pauseDownload: jest.fn(success),
-            redownloadMissing: jest.fn(success),
-            resumeDownload: jest.fn(success),
-            retryDownload: jest.fn(success),
-            removeDownload: jest.fn(success),
-            playDownload: jest.fn(success),
-            revealFile: jest.fn(success),
-            selectFolder: jest.fn(async () => '/downloads'),
-            clearCompleted: jest.fn(success),
-            formatBytes: jest.fn((bytes: number) => `${bytes} B`),
+            loadDownloads: vi.fn(async () => undefined),
+            cancelDownload: vi.fn(success),
+            pauseDownload: vi.fn(success),
+            redownloadMissing: vi.fn(success),
+            resumeDownload: vi.fn(success),
+            retryDownload: vi.fn(success),
+            removeDownload: vi.fn(success),
+            playDownload: vi.fn(success),
+            revealFile: vi.fn(success),
+            selectFolder: vi.fn(async () => '/downloads'),
+            clearCompleted: vi.fn(success),
+            formatBytes: vi.fn((bytes: number) => `${bytes} B`),
         };
 
         await TestBed.configureTestingModule({
@@ -322,7 +323,7 @@ describe('DownloadsComponent', () => {
                 { provide: LazySnackBar, useValue: snackBar },
                 {
                     provide: PORTAL_SHELL_ACTIONS,
-                    useValue: { openAddPlaylistDialog: jest.fn() },
+                    useValue: { openAddPlaylistDialog: vi.fn() },
                 },
                 PortalCollectionContextService,
             ],
@@ -685,7 +686,7 @@ describe('DownloadsComponent', () => {
                 navigator,
                 'clipboard'
             );
-            const writeText = jest.fn().mockResolvedValue(undefined);
+            const writeText = vi.fn().mockResolvedValue(undefined);
             Object.defineProperty(navigator, 'clipboard', {
                 configurable: true,
                 value: { writeText },
@@ -973,7 +974,7 @@ describe('DownloadsComponent', () => {
         expect(navigation.open).not.toHaveBeenCalled();
         expect(downloadsService.playDownload).not.toHaveBeenCalled();
 
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         const menuTrigger = fixture.nativeElement.querySelector(
             '.download-library__more'
         ) as HTMLButtonElement;

@@ -179,7 +179,7 @@ test.describe('Electron Sources View', () => {
             );
             expect(saved?.serverUrl).toBe(liveFormatMock);
             await refreshSource(page, title, { confirm: true });
-            // Xtream refresh leaves Sources to re-import the catalog.
+            // Xtream refresh opens the source once its catalog is replaced.
             await waitForXtreamCatalog(page);
             const refreshed = await waitForPortalDebugEvent(page, {
                 provider: 'xtream',

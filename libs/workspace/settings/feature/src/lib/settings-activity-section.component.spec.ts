@@ -54,13 +54,13 @@ describe('activity settings actions', () => {
         const preview = [{ sourceId: 'synthetic-source', items: [position] }];
         const runtime = {
             busy: signal(false),
-            previewImport: jest.fn(async () => preview),
-            importPositions: jest.fn(async (_value: typeof preview) => 2),
-            refresh: jest.fn(async () => undefined),
-            resolve: jest.fn(
+            previewImport: vi.fn(async () => preview),
+            importPositions: vi.fn(async (_value: typeof preview) => 2),
+            refresh: vi.fn(async () => undefined),
+            resolve: vi.fn(
                 async (_address: unknown, _local: boolean) => undefined
             ),
-            parked: jest.fn(async (_send: boolean) => undefined),
+            parked: vi.fn(async (_send: boolean) => undefined),
         };
         component.runtime.set(runtime as unknown as ActivitySyncRuntime);
         return { component, runtime, preview };

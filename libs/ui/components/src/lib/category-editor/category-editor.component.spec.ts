@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     CategoryEditorComponent,
@@ -55,6 +56,30 @@ describe('CategoryEditorComponent', () => {
         if (!result) throw new Error('Missing button ' + label);
         return result;
     }
+
+    it('gives a Shift-click range the state of the clicked box', () => {
+        fixture.componentRef.setInput(
+            'categories',
+            ['a', 'b', 'c', 'd'].map((id) => ({ ...rows[0], id, name: id }))
+        );
+        fixture.detectChanges();
+        const boxes = root.querySelectorAll<HTMLInputElement>(
+            '.category-item input'
+        );
+        const click = (index: number, shiftKey: boolean) => {
+            boxes[index].dispatchEvent(
+                new MouseEvent('click', { bubbles: true, shiftKey })
+            );
+            fixture.detectChanges();
+        };
+        const selected = () => editor.categories().map((row) => row.selected);
+
+        click(1, false);
+        expect(selected()).toEqual([true, false, true, true]);
+        click(3, true);
+        expect(selected()).toEqual([true, false, false, false]);
+        expect(boxes[2].checked).toBe(false);
+    });
 
     it('ignores spaces around the search text', () => {
         search('  studio ');
@@ -140,5 +165,26 @@ describe('CategoryEditorComponent', () => {
         button('CLOSE').click();
         expect(save).toHaveBeenCalledTimes(1);
         expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves for the channel editor of the source it was given', () => {
+        const label = 'CHANNEL_VISIBILITY.EDIT_CHANNELS';
+        expect(() => button(label)).toThrow();
+        const navigate = vi
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        const cancelled = vi.fn();
+        editor.cancelled.subscribe(cancelled);
+
+        fixture.componentRef.setInput('editChannelsOf', 'source-1');
+        fixture.detectChanges();
+        button(label).click();
+
+        expect(cancelled).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace/sources',
+            'source-1',
+            'channels',
+        ]);
     });
 });

@@ -126,6 +126,12 @@ test('starts locally, reconnects through the hosted library, and stops on reques
         await openSettingsSection(page, 'server');
         const setup = page.getByTestId('hosted-access-method');
         await expect(setup).toContainText('Home network');
+        await expect(setup).toContainText('Custom HTTPS');
+        await expect(setup).toContainText('Cloudflare Tunnel');
+        await expect(page.getByTestId('library-local')).toHaveAttribute(
+            'aria-current',
+            'true'
+        );
         await page.getByTestId('hosted-network-address').click();
         await page.getByRole('option', { name: 'This computer only' }).click();
         await page.getByTestId('hosted-server-start').click();

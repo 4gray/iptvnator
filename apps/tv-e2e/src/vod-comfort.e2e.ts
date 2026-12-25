@@ -201,6 +201,9 @@ test('TV VOD comfort manual marks commit before display, recover from quota and 
     await nav(page, 'Movies');
     await page.locator('.poster-card').first().click();
     await page.getByRole('button', { name: 'Add to favorites' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Saved', exact: false }).first()
+    ).toBeVisible();
     await page.evaluate(() => {
         const put = IDBObjectStore.prototype.put;
         window.addEventListener(
@@ -1003,6 +1006,14 @@ test('TV VOD comfort Next resolution failure preserves the current episode and r
         page.getByRole('button', { name: 'Retry playback', exact: true })
     ).toBeVisible();
     await expect(page.locator('.player-bottom')).toContainText('Episode 1');
+    // A later playing event for the previous episode must not clear the
+    // failure to resolve the next requested episode.
+    await page
+        .locator('video')
+        .evaluate((v) => v.dispatchEvent(new Event('playing')));
+    await expect(
+        page.getByRole('button', { name: 'Retry playback', exact: true })
+    ).toBeVisible();
     expect(attempts).toBe(1);
     fail = false;
     await page

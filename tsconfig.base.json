@@ -47,6 +47,9 @@
                 "libs/shared/tmdb/src/lib/tmdb-matcher.ts"
             ],
             "@iptvnator/shared/epg": ["libs/shared/epg/src/index.ts"],
+            "@iptvnator/portal/channel-editor/feature": [
+                "libs/portal/channel-editor/feature/src/index.ts"
+            ],
             "@iptvnator/portal/catalog/feature": [
                 "libs/portal/catalog/feature/src/index.ts"
             ],
@@ -56,11 +59,17 @@
             "@iptvnator/portal/shared/ui": [
                 "libs/portal/shared/ui/src/index.ts"
             ],
+            "@iptvnator/portal/shared/ui/catalog-grid": [
+                "libs/portal/shared/ui/src/catalog-grid.ts"
+            ],
             "@iptvnator/portal/shared/ui/global-favorites-list": [
                 "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts"
             ],
             "@iptvnator/portal/shared/data-access": [
                 "libs/portal/shared/data-access/src/index.ts"
+            ],
+            "@iptvnator/portal/shared/data-access/workspace-back": [
+                "libs/portal/shared/data-access/src/workspace-back.ts"
             ],
             "@iptvnator/portal/shared/util": [
                 "libs/portal/shared/util/src/index.ts"
@@ -239,6 +248,9 @@
             "@iptvnator/shared/testing": ["libs/shared/testing/src/index.ts"],
             "@iptvnator/shared/testing/runtime-coverage": [
                 "libs/shared/testing/src/lib/runtime-coverage.ts"
+            ],
+            "@iptvnator/shared/testing/real-browser": [
+                "libs/shared/testing/src/lib/real-browser.ts"
             ],
             "@iptvnator/shared/logging": ["libs/shared/logging/src/index.ts"],
             "@iptvnator/shared/host-health": [

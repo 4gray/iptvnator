@@ -32,6 +32,14 @@ export const MACOS_SOURCE_PATCHES = Object.freeze([
         upstreamPullRequest: null,
         issue: 'https://github.com/4gray/iptvnator/issues/2487',
     }),
+    Object.freeze({
+        packageId: 'mpv',
+        path: 'tools/embedded-mpv/patches/mpv/0004-meson-videotoolbox-gl-interop-with-plain-gl.patch',
+        sha256: 'f03f5adf9dcd0456c599c995b346414639ddc4221fd44260fcf9dde30fd16eb3',
+        upstreamCommit: null,
+        upstreamPullRequest: null,
+        issue: 'https://github.com/4gray/iptvnator/issues/1740',
+    }),
 ]);
 
 function defaultRunGit(args, { cwd }) {

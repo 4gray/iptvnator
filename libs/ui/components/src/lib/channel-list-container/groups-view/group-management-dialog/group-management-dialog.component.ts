@@ -20,6 +20,8 @@ export interface GroupManagementDialogGroup {
 }
 
 export interface GroupManagementDialogData {
+    /** The source to offer "Edit channels" for. */
+    readonly playlistId?: string | null;
     readonly groups: GroupManagementDialogGroup[];
     readonly hiddenGroupTitles: string[];
     /** Parental lock: present only while the lock feature is enabled. */
@@ -42,6 +44,7 @@ export interface GroupManagementDialogResult {
             heading="CHANNELS.GROUP_MANAGEMENT.TITLE"
             subtitle="DIALOGS.GROUPS"
             [showLocks]="showLocks"
+            [editChannelsOf]="data.playlistId ?? null"
             (saveRequested)="save()"
             (cancelled)="dialogRef.close(undefined)"
         />

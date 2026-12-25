@@ -1,11 +1,12 @@
 import {
     favoriteAddressKey,
     favoriteReferenceKey,
+    parseFavoriteAddress,
     type FavoriteList,
     type FavoriteSourceContext,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Source, UserData } from '@iptvnator/tv/util';
-import { sameFavoriteScope } from './favorites-scope';
+import { sameFavoriteScope, favoritePersonalScope } from './favorites-scope';
 import { mediaFavoriteReference } from './favorites-refs';
 import { queueFavorite } from './favorites-sync';
 
@@ -24,6 +25,17 @@ export async function importLocalFavorites(
         if (!source.libraryId || !sameFavoriteScope(current(), start, source))
             continue;
         const { context, entries } = await read(source);
+        if (
+            entries.some(({ address: raw }) => {
+                const address = parseFavoriteAddress(raw);
+                return (
+                    address.scope !== favoritePersonalScope(start) ||
+                    address.instanceId !== start.library?.instanceId ||
+                    address.sourceId !== context.sourceId
+                );
+            })
+        )
+            throw new Error('Shared favorite scope mismatch.');
         const known = new Set(
             entries.map((entry) => favoriteReferenceKey(entry.address.content))
         );
@@ -34,7 +46,7 @@ export async function importLocalFavorites(
             if (!content || known.has(favoriteReferenceKey(content))) continue;
             const key = favoriteAddressKey({
                 instanceId: start.library!.instanceId,
-                scope: 'shared',
+                scope: favoritePersonalScope(start),
                 sourceId: context.sourceId,
                 sourceIncarnation: context.sourceIncarnation,
                 content,

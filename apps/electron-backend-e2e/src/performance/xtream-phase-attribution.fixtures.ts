@@ -16,16 +16,16 @@ import { XTREAM_PHASE_SEMANTIC_TYPE as SEMANTIC } from './xtream-phase-inventory
 
 export { pair } from './xtream-phase-attribution-fixture-builder';
 
-const CATEGORY_COUNTS = [60, 20, 20] as const;
-const CONTENT_COUNTS = [60_000, 20_000, 20_000] as const;
+const CATEGORY_COUNTS = [20, 60, 20] as const;
+const CONTENT_COUNTS = [20_000, 60_000, 20_000] as const;
 const CATEGORY_SEMANTICS = [
-    SEMANTIC.LIVE_CATEGORIES,
     SEMANTIC.VOD_CATEGORIES,
+    SEMANTIC.LIVE_CATEGORIES,
     SEMANTIC.SERIES_CATEGORIES,
 ] as const;
 const CONTENT_SEMANTICS = [
-    SEMANTIC.LIVE_CONTENT,
     SEMANTIC.VOD_CONTENT,
+    SEMANTIC.LIVE_CONTENT,
     SEMANTIC.SERIES_CONTENT,
 ] as const;
 
@@ -37,30 +37,18 @@ export function scenarioCapture(
     if (scenarioId === XTREAM_SCENARIO_ID.DELETE_LARGE) {
         builder.add(
             PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS,
-            'delete-request-1',
+            'delete-request',
             100_100
         );
         builder.add(
             PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS,
-            'delete-request-1',
+            'delete-request',
             100_101
         );
         builder.add(PHASE.STORE_DELETE_ROW, 'delete-store', 1);
-        const paint = builder.cursor + 2;
-        builder.add(
-            PHASE.SQLITE_PLAYLIST_DELETE_COLLECT_IDS,
-            'delete-request-2',
-            0
-        );
-        builder.add(
-            PHASE.SQLITE_PLAYLIST_DELETE_WRITE_TRANSACTIONS,
-            'delete-request-2',
-            1
-        );
         return builder.capture(
             scenarioId,
-            ipcInventory({ dbDeletePlaylist: 2 }),
-            paint
+            ipcInventory({ dbDeletePlaylist: 1 })
         );
     }
 
@@ -68,34 +56,23 @@ export function scenarioCapture(
         scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ||
         scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI
     ) {
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
-            'refresh-delete',
-            100_100
-        );
-        builder.add(
-            PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
-            'refresh-delete',
-            100_100
-        );
-        builder.add(PHASE.STORE_REFRESH_META, 'refresh-meta', 1);
-        addPlaylistRead(builder, 'refresh-effect');
-        addPlaylistUpsert(builder);
-        builder.addProvider('provider-account', SEMANTIC.ACCOUNT);
-        addImportFlow(builder);
-        addRouteHydration(builder);
+        if (scenarioId === XTREAM_SCENARIO_ID.BACKGROUND_UI) {
+            builder.addProvider('provider-details', SEMANTIC.VOD_DETAILS);
+        }
+        addInPlaceRefresh(builder);
         return builder.capture(
             scenarioId,
             ipcInventory({
                 dbDeleteXtreamContent: 1,
                 dbGetAppPlaylist: 1,
-                dbGetCategories: 9,
-                dbGetContent: 9,
+                dbGetCategories: 3,
+                dbGetContent: 3,
                 dbRestoreXtreamUserData: 1,
                 dbSaveCategories: 3,
                 dbSaveContent: 3,
                 dbUpsertAppPlaylist: 1,
-                xtreamRequest: 8,
+                xtreamRequest:
+                    scenarioId === XTREAM_SCENARIO_ID.REFRESH_LARGE ? 7 : 8,
             })
         );
     }
@@ -108,48 +85,48 @@ export function scenarioCapture(
         builder.add(PHASE.STORE_PUBLISH_CATEGORIES, 'store-categories', 100);
         builder.add(
             PHASE.SQLITE_CONTENT_READ,
-            'content-read-live-pre',
+            'content-read-vod-pre',
             0,
-            SEMANTIC.LIVE_CONTENT
+            SEMANTIC.VOD_CONTENT
         );
-        builder.addProvider('provider-content-0', SEMANTIC.LIVE_CONTENT);
+        builder.addProvider('provider-content-0', SEMANTIC.VOD_CONTENT);
         builder.add(
             PHASE.SQLITE_CONTENT_CATEGORY_MAP_READ,
-            'content-save-live',
-            60,
-            SEMANTIC.LIVE_CONTENT
+            'content-save-vod',
+            20,
+            SEMANTIC.VOD_CONTENT
         );
         builder.add(
             PHASE.NORMALIZE_CONTENT,
-            'content-save-live',
-            60_000,
-            SEMANTIC.LIVE_CONTENT
+            'content-save-vod',
+            20_000,
+            SEMANTIC.VOD_CONTENT
         );
-        const liveWriteStart = builder.cursor;
+        const vodWriteStart = builder.cursor;
         builder.addAt(
             PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS,
-            'content-save-live',
-            liveWriteStart,
+            'content-save-vod',
+            vodWriteStart,
             6,
             null,
-            SEMANTIC.LIVE_CONTENT
+            SEMANTIC.VOD_CONTENT
         );
         builder.addAt(
             PHASE.CANCEL_SESSION,
             'cancel-session',
-            liveWriteStart + 2,
+            vodWriteStart + 2,
             1,
             0
         );
         builder.add(
             PHASE.SQLITE_XTREAM_CACHE_CLEAR_WRITE_TRANSACTIONS,
             'cache-clear-live',
-            6_060
+            60
         );
         builder.add(
             PHASE.SQLITE_XTREAM_CACHE_CLEAR_WRITE_TRANSACTIONS,
             'cache-clear-movie',
-            20
+            2_020
         );
         builder.add(
             PHASE.SQLITE_XTREAM_CACHE_CLEAR_WRITE_TRANSACTIONS,
@@ -187,10 +164,53 @@ export function scenarioCapture(
     );
 }
 
-function addImportFlow(builder: InventoryBuilder): void {
-    addCategories(builder);
-    builder.add(PHASE.STORE_PUBLISH_CATEGORIES, 'store-categories', 100);
-    addContentAndStores(builder);
+function addInPlaceRefresh(builder: InventoryBuilder): void {
+    CONTENT_SEMANTICS.forEach((content, index) => {
+        builder.addProvider(
+            `provider-category-${index}`,
+            CATEGORY_SEMANTICS[index]
+        );
+        builder.addProvider(`provider-content-${index}`, content);
+    });
+    builder.add(
+        PHASE.SQLITE_XTREAM_DELETE_COLLECT_USER_DATA,
+        'refresh-delete',
+        100_100
+    );
+    // The refresh merges into the saved rows: nothing is deleted.
+    builder.add(
+        PHASE.SQLITE_XTREAM_DELETE_WRITE_TRANSACTIONS,
+        'refresh-delete',
+        0
+    );
+    CONTENT_COUNTS.forEach((count, index) => {
+        for (const phase of [
+            PHASE.NORMALIZE_CATEGORIES,
+            PHASE.SQLITE_CATEGORIES_WRITE_TRANSACTIONS,
+        ]) {
+            builder.add(
+                phase,
+                `category-save-${index}`,
+                CATEGORY_COUNTS[index],
+                CATEGORY_SEMANTICS[index]
+            );
+        }
+        for (const [phase, items] of [
+            [PHASE.SQLITE_CONTENT_CATEGORY_MAP_READ, CATEGORY_COUNTS[index]],
+            [PHASE.NORMALIZE_CONTENT, count],
+            [PHASE.SQLITE_CONTENT_WRITE_TRANSACTIONS, count],
+        ] as const) {
+            builder.add(
+                phase,
+                `content-save-${index}`,
+                items,
+                CONTENT_SEMANTICS[index]
+            );
+        }
+    });
+    addPlaylistRead(builder, 'refresh-effect');
+    addPlaylistUpsert(builder);
+    addRouteHydration(builder);
 }
 
 function addRouteHydration(builder: InventoryBuilder): void {
@@ -205,8 +225,8 @@ function addRouteHydration(builder: InventoryBuilder): void {
     });
     builder.add(PHASE.STORE_PUBLISH_CATEGORIES, 'store-categories-route', 100);
     const storePhases = [
-        PHASE.STORE_PUBLISH_LIVE,
         PHASE.STORE_PUBLISH_VOD,
+        PHASE.STORE_PUBLISH_LIVE,
         PHASE.STORE_PUBLISH_SERIES,
     ] as const;
     CONTENT_COUNTS.forEach((count, index) => {
@@ -276,11 +296,11 @@ function addCategories(builder: InventoryBuilder): void {
 
 function addContentAndStores(builder: InventoryBuilder): void {
     const storePhases = [
-        PHASE.STORE_PUBLISH_LIVE,
         PHASE.STORE_PUBLISH_VOD,
+        PHASE.STORE_PUBLISH_LIVE,
         PHASE.STORE_PUBLISH_SERIES,
     ] as const;
-    const storeIds = ['store-live', 'store-vod', 'store-series'] as const;
+    const storeIds = ['store-vod', 'store-live', 'store-series'] as const;
     CONTENT_COUNTS.forEach((count, index) => {
         builder.add(
             PHASE.SQLITE_CONTENT_READ,
