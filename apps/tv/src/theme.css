@@ -1781,7 +1781,6 @@ main.catalogue-page {
     --tv-catalogue-gutter: 12px;
     --tv-card-gap: 24px;
     --tv-control-height: 56px;
-    --tv-unfocused-opacity: 0.85;
     padding: 24px var(--tv-catalogue-gutter) 12px;
 }
 .catalogue-page .page-header {
@@ -1853,10 +1852,4 @@ main.catalogue-page {
     main.catalogue-page {
         --tv-catalogue-gutter: 24px;
     }
-}
-
-/* Saved titles remain readable even while a sibling has remote or pointer
- * focus. The focused tile retains the existing lift; do not dim the grid. */
-main.favorites-page {
-    --tv-unfocused-opacity: 1;
 }
