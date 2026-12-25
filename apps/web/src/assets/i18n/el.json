@@ -2090,6 +2090,28 @@
             "XTREAM_CONNECTION": "Αποτυχία σύνδεσης με τον διακομιστή Xtream",
             "XTREAM_FAILED": "Το αίτημα προς τον διακομιστή Xtream απέτυχε.",
             "STALKER_FAILED": "Το αίτημα προς την πύλη Stalker απέτυχε."
+        },
+        "GENRES": {
+            "LABEL": "Είδη",
+            "ALL": "Όλα",
+            "ACTION": "Δράση",
+            "ADVENTURE": "Περιπέτεια",
+            "ANIMATION": "Κινούμενα σχέδια",
+            "COMEDY": "Κωμωδία",
+            "CRIME": "Αστυνομική",
+            "DOCUMENTARY": "Ντοκιμαντέρ",
+            "DRAMA": "Δράμα",
+            "FAMILY": "Οικογενειακή",
+            "FANTASY": "Φαντασίας",
+            "SCIENCE_FICTION": "Επιστημονική φαντασία",
+            "HORROR": "Τρόμου",
+            "THRILLER": "Θρίλερ",
+            "MYSTERY": "Μυστηρίου",
+            "ROMANCE": "Ρομαντική",
+            "HISTORY": "Ιστορική",
+            "WAR": "Πολεμική",
+            "MUSIC": "Μουσική",
+            "WESTERN": "Γουέστερν"
         }
     },
     "INFORMATION": "Πληροφορίες",

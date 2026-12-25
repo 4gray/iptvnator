@@ -87,6 +87,8 @@ export interface XtreamContentItem {
     tmdb_id?: number | null;
     release_year?: number | null;
     original_title?: string | null;
+    /** Provider genre text of a movie or series ("Drama, Crime") */
+    genre?: string | null;
     epg_channel_id?: string | null;
     tv_archive?: number | null;
     tv_archive_duration?: number | null;

@@ -11,7 +11,8 @@ import {
 const SKIP_UNCHANGED_KILL_SWITCH = 'iptvnator.xtreamRefreshSkipUnchanged';
 
 /** Bump when the rows written from one provider answer change. */
-const FINGERPRINT_VERSION = 'v1';
+// v2: movie and series rows store the provider's genre (#2560).
+const FINGERPRINT_VERSION = 'v2';
 
 export interface XtreamCatalogAnswer {
     type: XtreamContentType;

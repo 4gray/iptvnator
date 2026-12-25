@@ -2090,6 +2090,28 @@
             "XTREAM_CONNECTION": "Xtream サーバーに接続できませんでした",
             "XTREAM_FAILED": "Xtream サーバーへのリクエストに失敗しました。",
             "STALKER_FAILED": "Stalker ポータルへのリクエストに失敗しました。"
+        },
+        "GENRES": {
+            "LABEL": "ジャンル",
+            "ALL": "すべて",
+            "ACTION": "アクション",
+            "ADVENTURE": "アドベンチャー",
+            "ANIMATION": "アニメーション",
+            "COMEDY": "コメディ",
+            "CRIME": "犯罪",
+            "DOCUMENTARY": "ドキュメンタリー",
+            "DRAMA": "ドラマ",
+            "FAMILY": "ファミリー",
+            "FANTASY": "ファンタジー",
+            "SCIENCE_FICTION": "SF",
+            "HORROR": "ホラー",
+            "THRILLER": "スリラー",
+            "MYSTERY": "ミステリー",
+            "ROMANCE": "ロマンス",
+            "HISTORY": "歴史",
+            "WAR": "戦争",
+            "MUSIC": "音楽",
+            "WESTERN": "西部劇"
         }
     },
     "INFORMATION": "情報",

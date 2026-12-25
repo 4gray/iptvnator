@@ -228,6 +228,35 @@ PWA `category_name` field in `XtreamCatalogFacadeService`. The all-items title
 remains a view-owned localized fallback when no category is selected; the
 shared catalog header does not normalize provider payloads itself.
 
+## Movie and series genre bar
+
+Movies and Series catalogs show a genre bar (#2560) above the grid when the
+current list names at least two genres. Genres come from the provider's free
+text `genre` field of `get_series` and, where a panel sends it, of
+`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
+verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
+series rows only); the PWA keeps the API field on its session rows. Rows saved
+before the column existed stay NULL until the source is refreshed once: the
+merge (`xtream-content-merge.ts`) sets the genres of otherwise unchanged rows in
+bulk, and fingerprint `v2` keeps that first refresh from being skipped as
+unchanged.
+
+`catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
+fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
+names by prefix, "&", "/" and "and" splitting combined names. Unknown names are
+ignored by the bar; development builds log, once per source and type, how many
+rows carry genre text and the most frequent unmapped names.
+
+The selection store counts genres over the category, search and rating result
+before the genre filter, so counts never shrink to the chosen genre. The filter
+narrows that result before the render window and the watch-status filter. The
+choice survives category changes and detail round trips (opening an item from
+All items routes through its category); a list that does not name the genre
+shows every item and the bar shows All. A content-type change clears it;
+scroll snapshots include it, and a chosen genre keeps the first page read ahead
+of the list (`withCatalogHead`) off the screen. Stalker catalogs are read in
+pages and show no bar.
+
 ## Cached Catalog Status And Scroll Ownership
 
 When an initialized catalog remains available, Xtream shows one status strip

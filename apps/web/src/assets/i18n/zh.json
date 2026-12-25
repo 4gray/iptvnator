@@ -2090,6 +2090,28 @@
             "XTREAM_CONNECTION": "无法连接到 Xtream 服务器",
             "XTREAM_FAILED": "Xtream 服务器请求失败。",
             "STALKER_FAILED": "Stalker 门户请求失败。"
+        },
+        "GENRES": {
+            "LABEL": "类型",
+            "ALL": "全部",
+            "ACTION": "动作",
+            "ADVENTURE": "冒险",
+            "ANIMATION": "动画",
+            "COMEDY": "喜剧",
+            "CRIME": "犯罪",
+            "DOCUMENTARY": "纪录片",
+            "DRAMA": "剧情",
+            "FAMILY": "家庭",
+            "FANTASY": "奇幻",
+            "SCIENCE_FICTION": "科幻",
+            "HORROR": "恐怖",
+            "THRILLER": "惊悚",
+            "MYSTERY": "悬疑",
+            "ROMANCE": "爱情",
+            "HISTORY": "历史",
+            "WAR": "战争",
+            "MUSIC": "音乐",
+            "WESTERN": "西部"
         }
     },
     "INFORMATION": "信息",

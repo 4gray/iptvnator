@@ -82,6 +82,7 @@ describe('withCatalogHead', () => {
         ['a search narrows the list', { categorySearchTerm: 'film' }],
         ['another order is chosen', { contentSortMode: 'name-asc' }],
         ['a rating filter is set', { minRating: 7 }],
+        ['a genre is chosen', { genreFilter: 'drama' }],
         ['a watch filter is set', { watchStateFilter: 'unwatched' }],
     ])('steps aside when %s', (_case, state) => {
         store.set(state);
@@ -98,6 +99,7 @@ describe('withCatalogHead', () => {
                     searchTerm: '',
                     sortMode: 'date-desc',
                     minRating: null,
+                    genre: null,
                     watchStateFilter: null,
                     visibleCount: 150,
                     scrollTop: 4200,
@@ -119,6 +121,7 @@ describe('withCatalogHead', () => {
                     searchTerm: '',
                     sortMode: 'date-desc',
                     minRating: null,
+                    genre: null,
                     watchStateFilter: null,
                     visibleCount: 150,
                     scrollTop: 4200,

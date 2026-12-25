@@ -90,6 +90,7 @@ describe('XtreamCatalogFacadeService', () => {
         setMinRating: jest.fn((value: number | null) => {
             minRating.set(value);
         }),
+        setGenreFilter: jest.fn(),
         hasSeriesProgress: jest.fn().mockReturnValue(false),
         getProgressPercent: jest.fn().mockReturnValue(40),
     };
@@ -125,6 +126,7 @@ describe('XtreamCatalogFacadeService', () => {
         xtreamStore.consumeCatalogScrollState.mockClear();
         xtreamStore.setContentSortMode.mockClear();
         xtreamStore.setMinRating.mockClear();
+        xtreamStore.setGenreFilter.mockClear();
         xtreamStore.hasSeriesProgress.mockClear();
         xtreamStore.getProgressPercent.mockClear();
 
@@ -429,6 +431,15 @@ describe('XtreamCatalogFacadeService', () => {
 
         expect(xtreamStore.setContentSortMode).not.toHaveBeenCalled();
         expect(service.contentSortMode()).toBe('date-desc');
+    });
+
+    it('takes a genre choice for movies and series, not for live content', () => {
+        service.setGenreFilter('drama');
+        expect(xtreamStore.setGenreFilter).toHaveBeenCalledWith('drama');
+
+        contentType.set('live');
+        service.setGenreFilter('comedy');
+        expect(xtreamStore.setGenreFilter).toHaveBeenCalledTimes(1);
     });
 
     it('exposes rating refinements only for VOD and series content', () => {

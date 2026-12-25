@@ -21,6 +21,7 @@ function contentListFields(type: ContentListType) {
         : {
               ...fields,
               catalog_added: schema.content.catalogAdded,
+              genre: schema.content.genre,
               provider_order: schema.content.providerOrder,
           };
 }
