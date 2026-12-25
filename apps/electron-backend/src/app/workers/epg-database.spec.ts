@@ -9,7 +9,7 @@ import {
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
 import { retainedProgrammeStart } from './epg-import-coverage';
-import type { ParsedChannel } from './epg-streaming-parser';
+import type { ParsedChannel } from '@iptvnator/shared/epg-parser';
 import type { EpgArchiveRetentionResult } from './test-stubs/epg-archive-retention-scenario';
 import type { EpgCoverageReplacementResult } from './test-stubs/epg-coverage-replacement-scenario';
 import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-scenario';

@@ -11,7 +11,7 @@ import {
     epgProgrammeTitle,
     type ParsedChannel,
     type ParsedProgram,
-} from './epg-streaming-parser';
+} from '@iptvnator/shared/epg-parser';
 
 type StagedRow = { sequence: number; payload: string };
 
