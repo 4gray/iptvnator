@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Βελτίωση",
         "REFINE_SORT_SECTION": "Ταξινόμηση κατά",
+        "REFINE_GROUP_VERSIONS": "Ομαδοποίηση εκδόσεων",
         "REFINE_HIDE_WATCHED": "Απόκρυψη προβληθέντων",
         "REFINE_HIDE_WATCHED_CLEAR": "Απενεργοποίηση απόκρυψης προβληθέντων",
         "REFINE_HIDE_WATCHED_COUNT": "Εμφανίζονται {{shown}} · {{count}} στην κατηγορία",

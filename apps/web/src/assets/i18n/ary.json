@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "دقق",
         "REFINE_SORT_SECTION": "رتب حسب",
+        "REFINE_GROUP_VERSIONS": "جمع النسخ",
         "REFINE_HIDE_WATCHED": "خبي اللي تفرجتي فيه",
         "REFINE_HIDE_WATCHED_CLEAR": "حيد فلتر إخفاء اللي تفرجتي فيه",
         "REFINE_HIDE_WATCHED_COUNT": "باين {{shown}} · فالفئة {{count}}",

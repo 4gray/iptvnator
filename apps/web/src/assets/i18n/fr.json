@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Affiner",
         "REFINE_SORT_SECTION": "Trier par",
+        "REFINE_GROUP_VERSIONS": "Regrouper les versions",
         "REFINE_HIDE_WATCHED": "Masquer les films vus",
         "REFINE_HIDE_WATCHED_CLEAR": "Désactiver le masquage des films vus",
         "REFINE_HIDE_WATCHED_COUNT": "{{shown}} affichés · {{count}} dans la catégorie",

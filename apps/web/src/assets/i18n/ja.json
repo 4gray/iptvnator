@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "絞り込み",
         "REFINE_SORT_SECTION": "並び替え",
+        "REFINE_GROUP_VERSIONS": "バージョンをまとめる",
         "REFINE_HIDE_WATCHED": "視聴済みを非表示",
         "REFINE_HIDE_WATCHED_CLEAR": "視聴済み非表示フィルターを解除",
         "REFINE_HIDE_WATCHED_COUNT": "{{shown}} 件表示 · カテゴリ内 {{count}} 件",

@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Affina",
         "REFINE_SORT_SECTION": "Ordina per",
+        "REFINE_GROUP_VERSIONS": "Raggruppa versioni",
         "REFINE_HIDE_WATCHED": "Nascondi già visti",
         "REFINE_HIDE_WATCHED_CLEAR": "Disattiva il filtro dei già visti",
         "REFINE_HIDE_WATCHED_COUNT": "{{shown}} mostrati · {{count}} nella categoria",

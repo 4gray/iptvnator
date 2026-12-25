@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Daralt",
         "REFINE_SORT_SECTION": "Sıralama",
+        "REFINE_GROUP_VERSIONS": "Sürümleri grupla",
         "REFINE_HIDE_WATCHED": "İzlenenleri gizle",
         "REFINE_HIDE_WATCHED_CLEAR": "İzlenenleri gizleme filtresini temizle",
         "REFINE_HIDE_WATCHED_COUNT": "{{shown}} gösteriliyor · kategoride {{count}}",

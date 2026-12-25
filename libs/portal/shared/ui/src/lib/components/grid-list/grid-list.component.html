@@ -118,6 +118,16 @@
                             }}</span>
                         </div>
                     }
+                    @if (i.versionCount > 1) {
+                        <span
+                            class="versions-badge"
+                            data-test-id="grid-versions-badge"
+                            >{{
+                                'PORTALS.MULTI_SOURCE.VERSIONS'
+                                    | translate: { count: i.versionCount }
+                            }}</span
+                        >
+                    }
                     @if (i.watchState === 'watched') {
                         <app-watched-badge
                             [isWatched]="true"

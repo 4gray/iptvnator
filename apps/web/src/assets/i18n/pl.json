@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Doprecyzuj",
         "REFINE_SORT_SECTION": "Sortuj według",
+        "REFINE_GROUP_VERSIONS": "Grupuj wersje",
         "REFINE_HIDE_WATCHED": "Ukryj obejrzane",
         "REFINE_HIDE_WATCHED_CLEAR": "Wyłącz ukrywanie obejrzanych",
         "REFINE_HIDE_WATCHED_COUNT": "Wyświetlono {{shown}} · {{count}} w kategorii",

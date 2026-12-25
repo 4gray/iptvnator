@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Уточнити",
         "REFINE_SORT_SECTION": "Сортувати за",
+        "REFINE_GROUP_VERSIONS": "Об'єднувати версії",
         "REFINE_HIDE_WATCHED": "Приховати переглянуте",
         "REFINE_HIDE_WATCHED_CLEAR": "Скинути приховування переглянутого",
         "REFINE_HIDE_WATCHED_COUNT": "Показано {{shown}} · у категорії {{count}}",

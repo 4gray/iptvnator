@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "세부 조정",
         "REFINE_SORT_SECTION": "정렬 기준",
+        "REFINE_GROUP_VERSIONS": "버전 묶기",
         "REFINE_HIDE_WATCHED": "시청 완료 숨기기",
         "REFINE_HIDE_WATCHED_CLEAR": "시청 완료 숨기기 필터 해제",
         "REFINE_HIDE_WATCHED_COUNT": "{{shown}}개 표시 · 카테고리 {{count}}개",

@@ -1,8 +1,19 @@
 import {
     normalizeTitleKeys,
-    PROVIDER_PIPE_CLASS,
     releaseTagYear,
 } from '@iptvnator/shared/interfaces';
+import {
+    audioMarks,
+    BRACKETS,
+    bracketWords,
+    type CategoryVersionTag,
+    EXTRA_SUBTITLES,
+    leadingTag,
+    PICTURE_WORD,
+    plainTag,
+    SUBTITLE_MARKS,
+    TRAILING_TAG,
+} from './catalog-version-tags.util';
 
 /**
  * Which catalog rows are the same film in several versions (HD, 4K, a second
@@ -17,46 +28,6 @@ import {
 /** Longer "versions" lists are a placeholder name, not one film. */
 const MAX_VERSIONS = 12;
 
-const PICTURE_TAG =
-    /^(?:[248]k|uhd|fhd|qhd|hd|sd|hq|hdr(?:10)?\+?|dv|sdr|10bit|hevc|avc|av1|[hx]\.?26[45]|\d{3,4}[pi]|(?:blu-?ray|b[dr]rip|web(?:-?dl|-?rip)?|hdtv|hdrip|hdts|hdtc|cam|ts)|(?:19|20)\d{2})$/i;
-const BITRATE = /\d+(?:[.,]\d+)?\s*[mk]bps/gi;
-
-/** Spellings of one language that providers use side by side. */
-const TAG_ALIASES: Readonly<Record<string, string>> = {
-    ENG: 'EN',
-    GER: 'DE',
-    DEU: 'DE',
-    FRA: 'FR',
-    FRE: 'FR',
-    SPA: 'ES',
-    ESP: 'ES',
-    ITA: 'IT',
-    POR: 'PT',
-    POL: 'PL',
-    RUS: 'RU',
-    TUR: 'TR',
-    ALB: 'AL',
-    GRE: 'GR',
-    MUTLI: 'MULTI',
-    'EX-YU': 'EXYU',
-};
-
-/** Words that start a category name without saying anything about a film. */
-const CATEGORY_NOISE = new Set(['VOD', 'NEW', 'TOP', 'HOT', 'VIP', 'KIDS']);
-
-const TAG = '[\\p{Lu}\\d+]{1,5}(?:[-\\s][\\p{Lu}\\d+]{1,6}){0,2}';
-const LEADING_TAG = new RegExp(
-    `^\\s*(?:${PROVIDER_PIPE_CLASS}\\s*(${TAG})\\s*${PROVIDER_PIPE_CLASS}` +
-        `|[[(]\\s*(${TAG})\\s*[\\])]` +
-        `|(${TAG})\\s*(?:${PROVIDER_PIPE_CLASS}|\\s-|-\\s|:\\s))`,
-    'u'
-);
-const BRACKETS = /\[([^\][]*)\]|\(([^()]*)\)|\{([^{}]*)\}/g;
-const TRAILING_TAG = /[\s_-]([A-Z]{2,5})$/;
-/** Audio marks that title normalization drops, wherever they stand. */
-const AUDIO_MARK =
-    /(?<![\p{L}\p{N}])(?:multi|multisub|vostfr|vf|vo|dub|dubbed|sub|subs)(?![\p{L}\p{N}])/giu;
-
 /** What two rows are compared by. */
 export interface CatalogVersionKey {
     /** Equal for rows that may be one film; empty for rows that never are */
@@ -64,49 +35,6 @@ export interface CatalogVersionKey {
     readonly year: number | null;
     /** File name of the poster, or empty when it proves nothing */
     readonly poster: string;
-}
-
-/** Tag without its picture parts: "4K-DE" is DE, "4K" is nothing. */
-function plainTag(raw: string | undefined): string {
-    const tag = (raw ?? '').toUpperCase();
-    return (
-        TAG_ALIASES[tag] ??
-        tag
-            .split(/[-\s]+/)
-            .filter((part) => part && !PICTURE_TAG.test(part))
-            .map((part) => TAG_ALIASES[part] ?? part)
-            .join('-')
-    );
-}
-
-function leadingTag(value: string): string {
-    const match = LEADING_TAG.exec(value);
-    return plainTag(match?.[1] ?? match?.[2] ?? match?.[3]);
-}
-
-/** The language tag a category name starts with, or empty. */
-export function categoryVersionTag(name: string | null | undefined): string {
-    const tag = leadingTag(name ?? '');
-    return CATEGORY_NOISE.has(tag) ? '' : tag;
-}
-
-function bracketText(title: string): string {
-    const words: string[] = [];
-    for (const match of title.matchAll(BRACKETS)) {
-        const text = (match[1] ?? match[2] ?? match[3] ?? '').replace(
-            BITRATE,
-            ' '
-        );
-        const tag = TAG_ALIASES[text.trim().toUpperCase()];
-        for (const word of tag ? [tag] : text.split(/[\s,/|&]+/)) {
-            if (word && !PICTURE_TAG.test(word)) {
-                words.push(
-                    (TAG_ALIASES[word.toUpperCase()] ?? word).toLowerCase()
-                );
-            }
-        }
-    }
-    return words.join(' ');
 }
 
 function posterName(url: unknown): string {
@@ -120,10 +48,11 @@ function posterName(url: unknown): string {
 }
 
 export function catalogVersionKey(
-    title: string,
+    rawTitle: string,
     posterUrl: unknown,
-    categoryTag: string
+    category: CategoryVersionTag
 ): CatalogVersionKey {
+    const title = rawTitle.replace(EXTRA_SUBTITLES, ' ');
     const { base, trailingYear } = normalizeTitleKeys(title);
     // Without a bracket the year can only be the trailing one.
     const year = /[[(]/.test(title) ? releaseTagYear(title) : trailingYear;
@@ -132,19 +61,29 @@ export function catalogVersionKey(
         return { key: '', year, poster };
     }
 
-    const ownTag = leadingTag(title);
+    // A tag that is still in the normalized name is the name ("ORB - 2023").
+    const words = base.split(' ');
+    const lead = leadingTag(title);
+    const inName = lead?.toLowerCase().split(/[-\s]/)[0] === words[0];
     const bare = title.replace(BRACKETS, ' ').trim();
-    const trailing = plainTag(TRAILING_TAG.exec(bare)?.[1]);
-    const audio = (title.match(AUDIO_MARK) ?? []).map((mark) =>
-        mark.toLowerCase()
-    );
+    const last = TRAILING_TAG.exec(bare)?.[1];
+    const trailing =
+        last?.toLowerCase() === words[words.length - 1] ? '' : plainTag(last);
+    const language =
+        (inName ? '' : plainTag(lead)) || trailing || category.language;
     return {
         key: [
-            base,
-            ownTag || categoryTag,
-            trailing,
-            bracketText(title),
-            [...new Set(audio)].sort().join(' '),
+            base.replace(PICTURE_WORD, '') || base,
+            language,
+            trailing === language ? '' : trailing,
+            bracketWords(title)
+                .filter((word) => plainTag(word) !== language)
+                .filter(
+                    (word) => !SUBTITLE_MARKS.has(`[${word}]`.toLowerCase())
+                )
+                .join(' ')
+                .toLowerCase(),
+            audioMarks(title, category),
         ].join('|'),
         year,
         poster,

@@ -234,6 +234,29 @@
                                 }}</span>
                             </button>
                         }
+                        @if (versionGrouping?.supported()) {
+                            <button
+                                mat-menu-item
+                                role="menuitemcheckbox"
+                                data-test-id="refine-group-versions"
+                                [attr.aria-checked]="versionGrouping?.enabled()"
+                                (click)="
+                                    versionGrouping?.setEnabled(
+                                        !versionGrouping?.enabled()
+                                    )
+                                "
+                            >
+                                <mat-icon>{{
+                                    versionGrouping?.enabled()
+                                        ? 'check_box'
+                                        : 'check_box_outline_blank'
+                                }}</mat-icon>
+                                <span>{{
+                                    'WORKSPACE.REFINE_GROUP_VERSIONS'
+                                        | translate
+                                }}</span>
+                            </button>
+                        }
                         @if (watchFilter.canFilter()) {
                             @if (canSortContent() && !canFilterByRating()) {
                                 <div

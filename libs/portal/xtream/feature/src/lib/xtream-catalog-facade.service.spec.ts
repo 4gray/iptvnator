@@ -4,6 +4,7 @@ import {
     PortalCatalogSortMode,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
+import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
@@ -43,6 +44,11 @@ describe('XtreamCatalogFacadeService', () => {
     ]);
     const selectedItem = signal<Record<string, unknown> | null>(null);
     const catalogHeadItems = signal<Record<string, unknown>[] | null>(null);
+    const groupVersions = signal(false);
+    const catalogVersions = signal(
+        new Map<number, Record<string, unknown>[]>()
+    );
+    const discovery = { isAvailable: true };
     const hasMoreContent = signal(false);
     const isPaginatedContentLoading = signal(false);
     const contentSortMode = signal<PortalCatalogSortMode>('date-desc');
@@ -60,6 +66,10 @@ describe('XtreamCatalogFacadeService', () => {
         selectedCategoryId,
         getPaginatedContent: paginatedContent,
         catalogHeadItems,
+        groupVersions,
+        catalogVersions,
+        groupedCatalogCards: signal((rows: unknown[]) => rows),
+        setGroupVersions: jest.fn((value: boolean) => groupVersions.set(value)),
         selectItemsFromSelectedCategory: selectedCategoryItems,
         selectedItem,
         hasMoreContent,
@@ -97,6 +107,9 @@ describe('XtreamCatalogFacadeService', () => {
 
     beforeEach(() => {
         localStorage.removeItem('xtream-category-sort-mode');
+        localStorage.removeItem('xtream-group-movie-versions');
+        groupVersions.set(false);
+        catalogVersions.set(new Map());
         contentType.set('vod');
         watchStateFilter.set(null);
         positionsLoadState.set('idle');
@@ -137,6 +150,7 @@ describe('XtreamCatalogFacadeService', () => {
                     provide: XtreamStore,
                     useValue: xtreamStore,
                 },
+                { provide: VodSourceDiscoveryService, useValue: discovery },
             ],
         });
 
@@ -497,6 +511,64 @@ describe('XtreamCatalogFacadeService', () => {
         xtreamStore.hasSeriesProgress.mockReturnValue(false);
         expect(service.getItemProgress({ series_id: 7 })).toEqual({
             watchState: 'unwatched',
+        });
+    });
+
+    describe('grouped versions', () => {
+        const versions = [
+            { xtream_id: 1, category_id: 11, title: 'A HD' },
+            { xtream_id: 2, category_id: 12, title: 'A 4K' },
+        ];
+        const progressOfSecond = (percent: number) =>
+            xtreamStore.getProgressPercent.mockImplementation((id: number) =>
+                id === 2 ? percent : 0
+            );
+
+        it('remembers the switch for movies', () => {
+            expect(service.versionGrouping.supported()).toBe(true);
+            service.versionGrouping.setEnabled(true);
+            expect(service.versionGrouping.enabled()).toBe(true);
+
+            groupVersions.set(false);
+            service.initialize('11');
+            expect(service.versionGrouping.enabled()).toBe(true);
+
+            contentType.set('series');
+            expect(service.versionGrouping.supported()).toBe(false);
+        });
+
+        it('stays off where the movie page cannot offer the versions', () => {
+            localStorage.setItem('xtream-group-movie-versions', 'true');
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    XtreamCatalogFacadeService,
+                    { provide: XtreamStore, useValue: xtreamStore },
+                    {
+                        provide: VodSourceDiscoveryService,
+                        useValue: { isAvailable: false },
+                    },
+                ],
+            });
+            const pwa = TestBed.inject(XtreamCatalogFacadeService);
+            pwa.initialize('11');
+            expect(pwa.versionGrouping.supported()).toBe(false);
+            expect(groupVersions()).toBe(false);
+        });
+
+        it('shows and opens the version that was watched', () => {
+            catalogVersions.set(new Map([[1, versions]]));
+            progressOfSecond(60);
+            expect(service.getItemProgress(versions[0])).toEqual({
+                progress: 60,
+                watchState: 'in-progress',
+                versionCount: 2,
+            });
+            selectedCategoryId.set(null);
+            expect(service.selectItem(versions[0])).toEqual(['12', '2']);
+
+            progressOfSecond(0);
+            expect(service.selectItem(versions[0])).toEqual(['11', '1']);
         });
     });
 });

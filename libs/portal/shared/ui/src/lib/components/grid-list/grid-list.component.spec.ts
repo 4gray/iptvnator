@@ -317,6 +317,20 @@ describe('GridListComponent', () => {
         expect(srText.nativeElement.textContent).toContain('CATCHUP_AVAILABLE');
     });
 
+    it('says on a grouped card how many versions it stands for', () => {
+        fixture.componentRef.setInput('items', [
+            { title: 'Red Harbor', versionCount: 3 },
+            { title: 'Blue River' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+        expect(
+            fixture.debugElement.queryAll(
+                By.css('[data-test-id="grid-versions-badge"]')
+            )
+        ).toHaveLength(1);
+    });
+
     it('hides the catch-up badge for live cards without a playable archive', () => {
         fixture.componentRef.setInput('items', [
             { name: 'Flag Only', tv_archive: 1, tv_archive_duration: 0 },

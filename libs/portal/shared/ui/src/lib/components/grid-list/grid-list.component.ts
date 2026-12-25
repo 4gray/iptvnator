@@ -52,6 +52,7 @@ interface GridListItem {
     epgProgram?: EpgProgram;
     epgProgress?: number;
     watchState?: PortalWatchState;
+    versionCount?: number;
     tv_archive?: number | string | null;
     tv_archive_duration?: number | string | null;
     [key: string]: unknown;

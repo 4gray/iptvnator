@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Finomítás",
         "REFINE_SORT_SECTION": "Rendezés alapja",
+        "REFINE_GROUP_VERSIONS": "Verziók csoportosítása",
         "REFINE_HIDE_WATCHED": "Megtekintett filmek elrejtése",
         "REFINE_HIDE_WATCHED_CLEAR": "Megtekintett filmek elrejtésének kikapcsolása",
         "REFINE_HIDE_WATCHED_COUNT": "Megjelenítve: {{shown}}; a kategóriában összesen: {{count}}",

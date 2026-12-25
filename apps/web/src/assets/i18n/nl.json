@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Verfijnen",
         "REFINE_SORT_SECTION": "Sorteren op",
+        "REFINE_GROUP_VERSIONS": "Versies groeperen",
         "REFINE_HIDE_WATCHED": "Bekeken films verbergen",
         "REFINE_HIDE_WATCHED_CLEAR": "Filter voor bekeken films wissen",
         "REFINE_HIDE_WATCHED_COUNT": "{{shown}} getoond · {{count}} in categorie",

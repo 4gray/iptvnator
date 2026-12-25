@@ -111,6 +111,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.catalog,
         this.host.nativeElement
     );
+    readonly versionGrouping = this.catalog.versionGrouping;
     readonly detailComponent = inject(PORTAL_CATALOG_DETAIL_COMPONENT);
     readonly contentType = this.catalog.contentType;
     readonly selectedCategory = this.catalog.selectedCategory;
@@ -221,6 +222,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.selectedGenre() ?? '',
             this.watchFilter.value() ?? '',
             this.hideWatched.active(),
+            this.versionGrouping?.enabled() ?? false,
         ].join('|');
     });
     private previousGridResetKey: string | null = null;

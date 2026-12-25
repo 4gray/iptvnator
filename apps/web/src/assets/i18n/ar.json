@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "تنقيح",
         "REFINE_SORT_SECTION": "الترتيب حسب",
+        "REFINE_GROUP_VERSIONS": "تجميع الإصدارات",
         "REFINE_HIDE_WATCHED": "إخفاء ما تمت مشاهدته",
         "REFINE_HIDE_WATCHED_CLEAR": "إلغاء إخفاء ما تمت مشاهدته",
         "REFINE_HIDE_WATCHED_COUNT": "المعروض {{shown}} · في الفئة {{count}}",

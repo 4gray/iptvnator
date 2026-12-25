@@ -35,6 +35,15 @@ export interface PortalCatalogPlaylistMeta {
 export interface PortalCatalogItemProgress {
     progress?: number;
     watchState?: PortalWatchState;
+    /** Set on a card that stands for several versions of one film. */
+    versionCount?: number;
+}
+
+/** Optional: one card for the versions (HD, 4K) of a film in one catalog. */
+export interface PortalCatalogVersionGrouping {
+    readonly supported: Signal<boolean>;
+    readonly enabled: Signal<boolean>;
+    setEnabled(value: boolean): void;
 }
 
 /** Optional exclusion filter for server-paged catalogs; source totals stay raw. */
@@ -146,6 +155,7 @@ export interface PortalCatalogFacade<
     setWatchStateFilter?(value: PortalWatchStateFilter): void;
     retryWatchFilterPositions?(): void;
     readonly hideWatched?: PortalCatalogHideWatched;
+    readonly versionGrouping?: PortalCatalogVersionGrouping;
 
     initialize(categoryId?: string | null): void;
     setSearchQuery?(query: string): void;

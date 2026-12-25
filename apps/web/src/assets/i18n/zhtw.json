@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "篩選",
         "REFINE_SORT_SECTION": "排序方式",
+        "REFINE_GROUP_VERSIONS": "合併版本",
         "REFINE_HIDE_WATCHED": "隱藏已看完",
         "REFINE_HIDE_WATCHED_CLEAR": "清除隱藏已看完篩選",
         "REFINE_HIDE_WATCHED_COUNT": "已顯示 {{shown}} 項 · 分類共 {{count}} 項",

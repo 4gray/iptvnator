@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "筛选",
         "REFINE_SORT_SECTION": "排序方式",
+        "REFINE_GROUP_VERSIONS": "合并版本",
         "REFINE_HIDE_WATCHED": "隐藏已看完",
         "REFINE_HIDE_WATCHED_CLEAR": "清除隐藏已看完筛选",
         "REFINE_HIDE_WATCHED_COUNT": "已显示 {{shown}} 项 · 分类共 {{count}} 项",

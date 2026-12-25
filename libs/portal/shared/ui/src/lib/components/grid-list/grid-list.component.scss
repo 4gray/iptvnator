@@ -157,6 +157,24 @@ mat-card {
     }
 }
 
+// Same dark pill as the rating, in the corner no other badge uses.
+.versions-badge {
+    position: absolute;
+    right: 6px;
+    bottom: 10px;
+    max-width: calc(100% - 12px);
+    box-sizing: border-box;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.85);
+    color: rgba(255, 255, 255, 0.88);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .rating {
     position: absolute;
     top: 6px;

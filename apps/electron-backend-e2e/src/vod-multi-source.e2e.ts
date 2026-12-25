@@ -221,4 +221,61 @@ test.describe('VOD multi-source', () => {
             await closeElectronApp(app);
         }
     });
+
+    test('shows one card for the versions of a movie on request', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const versions = { username: 'versions', password: 'versions' };
+        const vodFixture = await fetchXtreamVodFixture(request, versions);
+        const hdTitle = vodFixture.items
+            .map(getXtreamTitle)
+            .find((title) => title.endsWith(' HD')) as string;
+        const film = hdTitle.slice(0, -' HD'.length);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            await addXtreamPortal(page, { ...versions, name: 'One Portal' });
+            await waitForXtreamWorkspaceReady(page);
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            const cards = page
+                .locator('app-grid-list mat-card')
+                .filter({ hasText: film });
+            await expect(cards).toHaveCount(3);
+
+            const toggle = page.locator(
+                '[data-test-id="refine-group-versions"]'
+            );
+            await page.locator('.refine-action').click();
+            await toggle.click();
+            await expect(cards).toHaveCount(1);
+            await expect(
+                cards.locator('[data-test-id="grid-versions-badge"]')
+            ).toHaveText('3 versions');
+
+            // The card leads to the page that offers every version.
+            await cards.click();
+            await expect(
+                page.locator('[data-testid="vod-versions"] button')
+            ).toContainText('3 versions', { timeout: 20000 });
+
+            // The choice is remembered, and turning it off lists them again.
+            await page.reload();
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            await expect(cards).toHaveCount(1);
+            await page.locator('.refine-action').click();
+            await toggle.click();
+            await expect(cards).toHaveCount(3);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 });

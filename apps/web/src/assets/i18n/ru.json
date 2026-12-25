@@ -2387,6 +2387,7 @@
         },
         "REFINE_ACTION": "Уточнить",
         "REFINE_SORT_SECTION": "Сортировать по",
+        "REFINE_GROUP_VERSIONS": "Объединять версии",
         "REFINE_HIDE_WATCHED": "Скрыть просмотренное",
         "REFINE_HIDE_WATCHED_CLEAR": "Сбросить скрытие просмотренного",
         "REFINE_HIDE_WATCHED_COUNT": "Показано {{shown}} · в категории {{count}}",

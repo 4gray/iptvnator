@@ -5,11 +5,13 @@ import {
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
     PortalCatalogSortMode,
+    PortalCatalogVersionGrouping,
     PortalWatchStateFilter,
     PORTAL_CATALOG_FACADE,
     resolvePortalSeriesWatchState,
     watchStateFromProgressPercent,
 } from '@iptvnator/portal/shared/util';
+import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     CATALOG_INITIAL_WINDOW,
@@ -19,6 +21,7 @@ import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostic
 import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
+const GROUP_VERSIONS_STORAGE_KEY = 'xtream-group-movie-versions';
 
 const isValidSortMode = (mode: string | null): mode is PortalCatalogSortMode =>
     mode === 'date-desc' ||
@@ -42,6 +45,13 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     private readonly sortOverride = inject(XtreamCatalogSortOverride);
     private readonly logger = createLogger('XtreamCatalogFacade');
 
+    /**
+     * Only where the movie page can offer the other versions; elsewhere a
+     * grouped card would put them out of reach.
+     */
+    private readonly canPickVersion = inject(VodSourceDiscoveryService)
+        .isAvailable;
+
     readonly provider = 'xtream' as const;
     readonly contentType = this.xtreamStore.selectedContentType;
     readonly selectedCategory = this.xtreamStore.getSelectedCategory;
@@ -50,9 +60,12 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
      * the list is here; null in every other state (see `withCatalogHead`).
      */
     private readonly head = this.xtreamStore.catalogHeadItems;
-    readonly paginatedContent = computed(
-        () => this.head() ?? this.xtreamStore.getPaginatedContent()
-    );
+    readonly paginatedContent = computed(() => {
+        const head = this.head();
+        return head
+            ? this.xtreamStore.groupedCatalogCards()(head)
+            : this.xtreamStore.getPaginatedContent();
+    });
     readonly selectedItem = this.xtreamStore.selectedItem;
     /** A full first page says nothing about the rows behind it: assume more. */
     readonly hasMore = computed(() => {
@@ -124,6 +137,17 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         return this.xtreamStore.positionsLoadState();
     });
 
+    readonly versionGrouping: PortalCatalogVersionGrouping = {
+        supported: computed(
+            () => this.canPickVersion && this.contentType() === 'vod'
+        ),
+        enabled: this.xtreamStore.groupVersions,
+        setEnabled: (value) => {
+            this.xtreamStore.setGroupVersions(value && this.canPickVersion);
+            localStorage.setItem(GROUP_VERSIONS_STORAGE_KEY, String(value));
+        },
+    };
+
     readonly minRating = computed(() =>
         this.supportsRatingSort ? this.xtreamStore.minRating() : null
     );
@@ -154,6 +178,11 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         } else if (isValidSortMode(savedSortMode)) {
             this.setContentSortMode(savedSortMode);
         }
+
+        this.xtreamStore.setGroupVersions(
+            this.canPickVersion &&
+                localStorage.getItem(GROUP_VERSIONS_STORAGE_KEY) === 'true'
+        );
 
         // Every genuine catalog entry (including Back from inline playback)
         // refreshes persisted progress. Filtering and append remain memory-only.
@@ -239,17 +268,21 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     }
 
     selectItem(item: Record<string, unknown>): string[] | null {
-        const xtreamId = item['xtream_id'];
-        if (xtreamId === undefined || xtreamId === null) {
+        const shownId = item['xtream_id'];
+        if (shownId === undefined || shownId === null) {
             return null;
         }
+        // A grouped card opens the version that was watched, when there is one.
+        const watched = this.furthestVersion(Number(shownId));
+        const target = watched && watched.progress > 0 ? watched.item : item;
+        const xtreamId = target['xtream_id'] ?? shownId;
 
         const selectedCategoryId = this.xtreamStore.selectedCategoryId();
         if (selectedCategoryId !== null && selectedCategoryId !== undefined) {
             return [String(xtreamId)];
         }
 
-        const categoryId = item['category_id'];
+        const categoryId = target['category_id'];
         if (categoryId === undefined || categoryId === null) {
             return null;
         }
@@ -274,10 +307,33 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             };
         }
 
-        const progress = this.xtreamStore.getProgressPercent(itemId, 'vod');
+        const versions = this.furthestVersion(itemId);
+        const progress =
+            versions?.progress ??
+            this.xtreamStore.getProgressPercent(itemId, 'vod');
         return {
             progress,
             watchState: watchStateFromProgressPercent(progress),
+            ...(versions ? { versionCount: versions.count } : {}),
+        };
+    }
+
+    /** Of the versions behind a grouped card, the one watched furthest. */
+    private furthestVersion(shownId: number) {
+        const versions = this.xtreamStore.catalogVersions().get(shownId);
+        if (!versions || this.contentType() !== 'vod') return null;
+        const watched = versions.map((item) => ({
+            item: item as Record<string, unknown>,
+            progress: this.xtreamStore.getProgressPercent(
+                Number(item.xtream_id ?? item.stream_id),
+                'vod'
+            ),
+        }));
+        return {
+            count: versions.length,
+            ...watched.reduce((best, next) =>
+                next.progress > best.progress ? next : best
+            ),
         };
     }
 }
