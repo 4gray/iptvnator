@@ -1,0 +1,138 @@
+<div class="for-you" data-test-id="for-you-page">
+    <header class="for-you__header">
+        <h1 class="for-you__title">
+            {{ 'SETTINGS.LABS.FOR_YOU' | translate }}
+        </h1>
+        <p class="for-you__lead">{{ 'FOR_YOU.LEAD' | translate }}</p>
+    </header>
+
+    @switch (state()) {
+        @case ('tmdb-off') {
+            <app-state-view
+                icon="recommend"
+                [heading]="'FOR_YOU.TMDB_OFF' | translate"
+                [description]="'FOR_YOU.TMDB_OFF_DESCRIPTION' | translate"
+                [actionLabel]="'EXPLORE.OPEN_TMDB_SETTINGS' | translate"
+                (action)="openTmdbSettings()"
+            />
+        }
+        @case ('no-seeds') {
+            <div class="for-you__body">
+                <ng-container [ngTemplateOutlet]="basis" />
+                <app-state-view
+                    icon="recommend"
+                    [heading]="'FOR_YOU.NO_SEEDS' | translate"
+                    [description]="'FOR_YOU.NO_SEEDS_DESCRIPTION' | translate"
+                />
+            </div>
+        }
+        @default {
+            <div class="for-you__body">
+                <ng-container [ngTemplateOutlet]="basis" />
+                <div class="for-you__rails">
+                    @if (state() === 'no-cards') {
+                        <app-state-view
+                            variant="no-results"
+                            [heading]="'FOR_YOU.NO_CARDS' | translate"
+                            [description]="
+                                'FOR_YOU.NO_CARDS_DESCRIPTION' | translate
+                            "
+                        />
+                    }
+                    @for (rail of rails(); track rail.id) {
+                        <lib-dashboard-rail
+                            [label]="rail.label"
+                            [items]="rail.cards"
+                            [totalCount]="rail.cards.length"
+                            [testId]="'for-you-rail'"
+                            [reserveMetaLine]="true"
+                            (actionSelected)="onAction($event)"
+                        />
+                    }
+                    @if (loading()) {
+                        <lib-dashboard-rail-skeleton
+                            testId="for-you-rail-skeleton"
+                        />
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+<ng-template #basis>
+    <aside class="for-you__basis" data-test-id="for-you-basis">
+        <h2 class="for-you__basis-title">
+            {{ 'FOR_YOU.BASIS' | translate }}
+        </h2>
+        <p class="for-you__basis-hint">
+            {{ 'FOR_YOU.BASIS_HINT' | translate }}
+        </p>
+        <ul class="for-you__seeds">
+            @for (row of seedRows(); track trackSeed(row)) {
+                <li
+                    class="for-you__seed"
+                    [class.for-you__seed--off]="!row.on"
+                    data-test-id="for-you-seed"
+                >
+                    @if (row.posterUrl) {
+                        <img
+                            class="for-you__seed-thumb"
+                            [src]="row.posterUrl"
+                            alt=""
+                            loading="lazy"
+                        />
+                    } @else {
+                        <span
+                            class="for-you__seed-thumb for-you__seed-thumb--icon"
+                        >
+                            <mat-icon>{{ row.icon }}</mat-icon>
+                        </span>
+                    }
+                    <span class="for-you__seed-text">
+                        <span class="for-you__seed-name">{{ row.title }}</span>
+                        <span class="for-you__seed-note">
+                            {{ row.noteKey | translate }}
+                            @if (row.on && row.count > 0) {
+                                ·
+                                {{
+                                    'FOR_YOU.SEED_COUNT'
+                                        | translate: { count: row.count }
+                                }}
+                            }
+                        </span>
+                    </span>
+                    <mat-slide-toggle
+                        [checked]="row.on"
+                        [attr.aria-label]="
+                            'FOR_YOU.SEED_TOGGLE'
+                                | translate: { title: row.title }
+                        "
+                        (change)="setSeed(row, $event.checked)"
+                    />
+                </li>
+            }
+        </ul>
+        @if (preferences.dismissed().length > 0) {
+            <div class="for-you__hidden" data-test-id="for-you-hidden">
+                <span>
+                    {{
+                        'FOR_YOU.HIDDEN_COUNT'
+                            | translate
+                                : { count: preferences.dismissed().length }
+                    }}
+                </span>
+                <button
+                    mat-button
+                    type="button"
+                    (click)="preferences.restoreAll()"
+                >
+                    {{ 'FOR_YOU.RESTORE_ALL' | translate }}
+                </button>
+            </div>
+        }
+        <p class="for-you__basis-hint">
+            {{ 'FOR_YOU.STORED_HINT' | translate }}
+        </p>
+    </aside>
+</ng-template>

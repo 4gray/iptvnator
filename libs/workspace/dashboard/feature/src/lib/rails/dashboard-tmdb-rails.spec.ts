@@ -17,6 +17,7 @@ function connect() {
         continueWatchingSettled: signal(false),
         recentVod: signal<unknown[]>([]),
         playbackPositions: signal<unknown>(null),
+        preferences: signal(''),
     };
     const trendingLoad = jest.fn(() => Promise.resolve());
     const recommendationsLoad = jest.fn(() => Promise.resolve());
@@ -35,7 +36,10 @@ function connect() {
             playlists: () => [],
         },
         trendingService: { load: trendingLoad },
-        recommendationsService: { load: recommendationsLoad },
+        recommendationsService: {
+            load: recommendationsLoad,
+            preferencesSignature: () => state.preferences(),
+        },
     };
     const injector = createEnvironmentInjector(
         [],
@@ -109,6 +113,19 @@ describe('connectDashboardTmdbRails', () => {
         TestBed.tick();
 
         state.recentVod.set([{ id: 1 }]);
+        TestBed.tick();
+
+        expect(trendingLoad).toHaveBeenCalledTimes(1);
+        expect(recommendationsLoad).toHaveBeenCalledTimes(2);
+    });
+
+    it('reloads recommendations when a watched title is switched off', () => {
+        const { state, trendingLoad, recommendationsLoad } = connect();
+        state.favoritesLoaded.set(true);
+        state.continueWatchingSettled.set(true);
+        TestBed.tick();
+
+        state.preferences.set('muted');
         TestBed.tick();
 
         expect(trendingLoad).toHaveBeenCalledTimes(1);

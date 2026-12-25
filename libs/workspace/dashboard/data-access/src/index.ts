@@ -13,3 +13,6 @@ export * from './lib/dashboard-tmdb-lookup.util';
 export * from './lib/dashboard-tmdb-match.util';
 export * from './lib/dashboard-trending.service';
 export { createWatchedHistory, watchedHistoryRow } from './lib/watched-history';
+export * from './lib/for-you-preferences.service';
+export * from './lib/for-you.service';
+export * from './lib/for-you.util';

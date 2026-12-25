@@ -1,0 +1,202 @@
+import { TestBed } from '@angular/core/testing';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
+import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
+import { DashboardDataService } from './dashboard-data.service';
+import { ForYouPreferencesService } from './for-you-preferences.service';
+import { ForYouService } from './for-you.service';
+
+describe('ForYouService', () => {
+    const rec = (id: number, title: string) => ({
+        id,
+        title,
+        release_date: '2031-01-01',
+        vote_average: 7.5,
+        vote_count: 100,
+        poster_path: null,
+    });
+    /** A stable number per name: catalog rows and TMDB ids. */
+    const numbered = () => {
+        const known = new Map<string, number>();
+        return (name: string): number => {
+            const next = known.get(name) ?? known.size + 1;
+            known.set(name, next);
+            return next;
+        };
+    };
+    const rowOf = numbered();
+    const match = (queryTitle: string): CatalogTitleMatch => ({
+        queryTitle,
+        playlistId: 'pl-1',
+        playlistName: 'Demo Portal',
+        categoryId: 7,
+        xtreamId: rowOf(queryTitle),
+        type: 'movie',
+        trailingYear: null,
+    });
+
+    /** What TMDB recommends for each watched or favorited title. */
+    let recommendations: Record<string, string[]>;
+    let recent: { title: string; type: string }[];
+    let favorites: { title: string; type: string }[];
+    let enrichMovie: jest.Mock;
+    let matchTitles: jest.Mock;
+
+    function create(): {
+        service: ForYouService;
+        preferences: ForYouPreferencesService;
+    } {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: TmdbEnrichmentService,
+                    useValue: {
+                        getMatches: async () => ({ read: () => null }),
+                        isEnabled: () => true,
+                        enrichMovie,
+                        enrichTv: jest.fn().mockResolvedValue(null),
+                        language: () => 'en',
+                    },
+                },
+                {
+                    provide: CatalogTitleMatchService,
+                    useValue: {
+                        isAvailable: true,
+                        matchTitles,
+                        visibleMatches: (matches: CatalogTitleMatch[]) =>
+                            matches,
+                    },
+                },
+                {
+                    provide: DashboardDataService,
+                    useValue: {
+                        globalRecentVodItems: () => recent,
+                        globalRecentItems: () => recent,
+                        globalFavoriteItems: () => favorites,
+                        getPlaybackPositionForItem: () => null,
+                        playlists: () => [{ _id: 'pl-1' }],
+                    },
+                },
+            ],
+        });
+        return {
+            service: TestBed.inject(ForYouService),
+            preferences: TestBed.inject(ForYouPreferencesService),
+        };
+    }
+
+    beforeEach(() => {
+        localStorage.clear();
+        recommendations = {
+            Alpha: ['One', 'Two', 'Three', 'Four'],
+            Beta: ['Two', 'Three', 'Four', 'Five'],
+            Gamma: ['Six'],
+        };
+        recent = [
+            { title: 'Alpha', type: 'movie' },
+            { title: 'Beta', type: 'movie' },
+        ];
+        favorites = [{ title: 'Gamma', type: 'movie' }];
+        const idOf = numbered();
+        enrichMovie = jest.fn(async ({ title }: { title: string }) => ({
+            recommendations: {
+                results: (recommendations[title] ?? []).map((name) =>
+                    rec(idOf(name), name)
+                ),
+            },
+        }));
+        matchTitles = jest.fn(async (titles: string[]) => titles.map(match));
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    const groupsOf = (service: ForYouService) =>
+        service
+            .view()
+            .groups.map((group) => [
+                group.seed.title,
+                group.cards.map((card) => card.title),
+            ]);
+
+    it('starts from watched titles and favorites and groups by seed', async () => {
+        const { service } = create();
+        await service.load();
+
+        expect(
+            service.seeds().map((seed) => [seed.title, seed.origin])
+        ).toEqual([
+            ['Alpha', 'watched'],
+            ['Beta', 'watched'],
+            ['Gamma', 'favorite'],
+        ]);
+        expect(service.view().top.map((card) => card.title)).toEqual([
+            'Two',
+            'Three',
+            'Four',
+        ]);
+        expect(groupsOf(service)).toEqual([
+            ['Alpha', ['One']],
+            ['Beta', ['Five']],
+            ['Gamma', ['Six']],
+        ]);
+        // One catalog match per seed, and only for titles not matched yet.
+        expect(matchTitles.mock.calls.map(([titles]) => titles)).toEqual([
+            ['One', 'Two', 'Three', 'Four'],
+            ['Five'],
+            ['Six'],
+        ]);
+    });
+
+    it('never suggests what is already watched or in favorites', async () => {
+        recommendations['Alpha'] = ['Beta', 'Gamma', 'One'];
+        const { service } = create();
+        await service.load();
+        expect(groupsOf(service)[0]).toEqual(['Alpha', ['One']]);
+    });
+
+    it('applies a mute and a dismissal without a reload', async () => {
+        const { service, preferences } = create();
+        await service.load();
+        matchTitles.mockClear();
+
+        preferences.setMuted(
+            { key: service.seeds()[0].key, title: 'Alpha' },
+            true
+        );
+        expect(service.seeds().map((seed) => seed.title)).toEqual([
+            'Beta',
+            'Gamma',
+        ]);
+        expect(groupsOf(service)).toEqual([
+            ['Beta', ['Two', 'Three', 'Four', 'Five']],
+            ['Gamma', ['Six']],
+        ]);
+
+        preferences.dismiss({ key: 'movie:2', title: 'Two' });
+        expect(groupsOf(service)[0]).toEqual([
+            'Beta',
+            ['Three', 'Four', 'Five'],
+        ]);
+        expect(matchTitles).not.toHaveBeenCalled();
+    });
+
+    it('skips a load whose inputs did not change and retries a seed TMDB missed', async () => {
+        const { service } = create();
+        await service.load();
+        await service.load();
+        expect(enrichMovie).toHaveBeenCalledTimes(3);
+
+        TestBed.resetTestingModule();
+        enrichMovie.mockClear();
+        enrichMovie.mockImplementationOnce(async () => {
+            throw new Error('offline');
+        });
+        const retried = create().service;
+        await retried.load();
+        expect(groupsOf(retried).map(([title]) => title)).not.toContain(
+            'Alpha'
+        );
+        await retried.load();
+        expect(enrichMovie).toHaveBeenCalledTimes(6);
+    });
+});

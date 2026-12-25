@@ -1,0 +1,183 @@
+import type { Page } from '@playwright/test';
+import {
+    addXtreamPortal,
+    clickCategoryByNameExact,
+    clickGridListCardByTitle,
+    closeElectronApp,
+    expect,
+    goToDashboard,
+    launchElectronApp,
+    openSettings,
+    openSettingsSection,
+    resetMockServers,
+    saveSettings,
+    setSwitch,
+    test,
+    waitForXtreamWorkspaceReady,
+    xtreamMockServer,
+} from './electron-test-fixtures';
+import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
+
+const TMDB_ID_BASE = 910000;
+
+async function enableForYou(page: Page) {
+    await openSettings(page);
+    await openSettingsSection(page, 'tmdb');
+    await setSwitch(page.getByTestId('tmdb-enabled').getByRole('switch'), true);
+    await page.getByTestId('tmdb-api-key').fill('fictional-e2e-key');
+    await saveSettings(page);
+    await openSettingsSection(page, 'labs');
+    await setSwitch(
+        page.getByTestId('labs-forYou-toggle').getByRole('switch'),
+        true
+    );
+}
+
+async function favoriteMovie(page: Page, category: string, title: string) {
+    await page.getByRole('link', { name: 'Movies', exact: true }).click();
+    await clickCategoryByNameExact(page, category);
+    await clickGridListCardByTitle(page, title);
+    // The hero re-renders when the TMDB answer lands, so a click can be lost.
+    await expect(async () => {
+        const add = page.getByRole('button', {
+            name: 'Add to favorites',
+            exact: true,
+        });
+        if (await add.isVisible()) {
+            await add.click();
+        }
+        await expect(
+            page.getByRole('button', {
+                name: 'Remove from favorites',
+                exact: true,
+            })
+        ).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * Settings → Labs → For you: two favorited movies become the titles the
+ * page starts from. What both recommend leads, the rest sits under its own
+ * title, a title can be switched off and a suggestion hidden.
+ */
+test('@for-you @electron @tmdb the For you lab groups suggestions by the title behind them', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(180_000);
+    await resetMockServers(request, ['xtream']);
+    // A fictional catalog with generated local artwork.
+    const credentials = { username: 'marketing', password: 'marketing' };
+    const fixture = await fetchXtreamVodFixture(request, credentials);
+    const titles = fixture.items.slice(0, 7).map(getXtreamTitle);
+    expect(titles).toHaveLength(7);
+    const [first, second] = titles;
+    const idOf = (title: string) => TMDB_ID_BASE + titles.indexOf(title);
+    // The detail view asks TMDB by the id the provider states for a movie.
+    const titleByProviderId = new Map<number, string>();
+    for (const [index, title] of [first, second].entries()) {
+        const response = await request.get(
+            `${xtreamMockServer}/player_api.php`,
+            {
+                params: {
+                    ...credentials,
+                    action: 'get_vod_info',
+                    vod_id: String(fixture.items[index].stream_id),
+                },
+            }
+        );
+        titleByProviderId.set(
+            Number((await response.json()).info.tmdb_id),
+            title
+        );
+    }
+    const result = (title: string) => ({
+        id: idOf(title),
+        title,
+        original_title: title,
+    });
+    // Titles 3 to 5 are recommended by both seeds, 2 and 6 by one each.
+    const recommended: Record<string, string[]> = {
+        [first]: titles.slice(2, 6),
+        [second]: titles.slice(3, 7),
+    };
+
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
+        await page.route('https://api.themoviedb.org/**', (route) => {
+            const url = new URL(route.request().url());
+            if (url.pathname.includes('/search/')) {
+                const query = url.searchParams.get('query') ?? '';
+                const hit = titles.find((title) => title === query);
+                return route.fulfill({
+                    json: { results: hit ? [result(hit)] : [] },
+                });
+            }
+            const id = Number(url.pathname.split('/').pop());
+            const title =
+                titleByProviderId.get(id) ?? titles[id - TMDB_ID_BASE];
+            return route.fulfill({
+                json: title
+                    ? {
+                          ...result(title),
+                          id,
+                          credits: { cast: [], crew: [] },
+                          recommendations: {
+                              results: (recommended[title] ?? []).map(result),
+                          },
+                      }
+                    : { results: [] },
+            });
+        });
+        await enableForYou(page);
+        await goToDashboard(page);
+        await addXtreamPortal(page, credentials);
+        await waitForXtreamWorkspaceReady(page);
+        await favoriteMovie(page, fixture.categoryName, first);
+        await favoriteMovie(page, fixture.categoryName, second);
+
+        await openSettings(page);
+        await openSettingsSection(page, 'labs');
+        await page.getByTestId('labs-forYou-open').click();
+        await page.waitForURL(/\/workspace\/for-you$/);
+
+        const rails = page.getByTestId('for-you-rail');
+        await expect(rails).toHaveCount(3, { timeout: 30_000 });
+        await expect(rails.nth(0)).toContainText(
+            'Suggested by several of your titles'
+        );
+        for (const title of titles.slice(3, 6)) {
+            await expect(rails.nth(0)).toContainText(title);
+        }
+        const seeds = page.getByTestId('for-you-seed');
+        await expect(seeds).toHaveCount(2);
+
+        // Switching the first title off leaves the second one's suggestions.
+        await seeds.filter({ hasText: first }).getByRole('switch').click();
+        await expect(rails).toHaveCount(1);
+        for (const title of titles.slice(3, 7)) {
+            await expect(rails.first()).toContainText(title);
+        }
+        await expect(page.getByTestId('for-you-page')).not.toContainText(
+            titles[2]
+        );
+        await expect(seeds.filter({ hasText: first })).toContainText(
+            'Not counted'
+        );
+        await seeds.filter({ hasText: first }).getByRole('switch').click();
+        await expect(rails).toHaveCount(3);
+
+        // "Not interested" hides one card until it is shown again.
+        const card = rails.nth(0).getByRole('link', { name: titles[3] });
+        await card.click({ button: 'right' });
+        await page.getByRole('menuitem', { name: 'Not interested' }).click();
+        await expect(rails.nth(0)).not.toContainText(titles[3]);
+        const hidden = page.getByTestId('for-you-hidden');
+        await expect(hidden).toContainText('Hidden suggestions: 1');
+        await hidden.getByRole('button', { name: 'Show again' }).click();
+        await expect(page.getByTestId('for-you-page')).toContainText(titles[3]);
+    } finally {
+        await closeElectronApp(app);
+    }
+});

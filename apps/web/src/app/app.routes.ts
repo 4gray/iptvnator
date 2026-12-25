@@ -224,6 +224,14 @@ export const routes: Routes = [
                     ),
             },
             {
+                path: 'for-you',
+                canActivate: [labRouteGuard('forYou')],
+                loadComponent: () =>
+                    import('@iptvnator/workspace/dashboard/feature').then(
+                        (c) => c.ForYouComponent
+                    ),
+            },
+            {
                 path: 'sports',
                 canActivate: [labRouteGuard('sports')],
                 loadComponent: () =>

@@ -127,6 +127,16 @@ describe('app routes', () => {
             workspaceChildren.find((child) => child.path === 'sports')
                 ?.canActivate
         ).toHaveLength(1);
+        expect(
+            resolveLabRoute(() => ({ sports: true }), 'forYou', router)
+        ).toBe('/workspace/settings/labs');
+        expect(
+            resolveLabRoute(() => ({ forYou: true }), 'forYou', router)
+        ).toBe(true);
+        expect(
+            workspaceChildren.find((child) => child.path === 'for-you')
+                ?.canActivate
+        ).toHaveLength(1);
     });
 
     afterEach(() => {
