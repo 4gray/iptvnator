@@ -41,9 +41,11 @@ const TAG = '[\\p{Lu}\\d+]{1,5}(?:[-\\s][\\p{Lu}\\d+]{1,6}){0,2}';
 const LEADING_TAG = new RegExp(
     `^\\s*(?:${PROVIDER_PIPE_CLASS}\\s*(${TAG})\\s*${PROVIDER_PIPE_CLASS}` +
         `|[[(]\\s*(${TAG})\\s*[\\])]` +
-        `|(${TAG})\\s*(?:${PROVIDER_PIPE_CLASS}|\\s-|-\\s|:\\s))`,
+        `|(${TAG})\\s*(?:${PROVIDER_PIPE_CLASS}|\\s-|-\\s))`,
     'u'
 );
+/** "FR: Titel". A colon also follows names ("ORB: Part One"). */
+const COLON_TAG = /^\s*([A-Z]{2,3}):\s/;
 /** A category may be a bare code: "DE", "DE Filme", "FR I Action". */
 const CATEGORY_CODE = /^\P{L}*([A-Z]{2,5})(?!\p{L})/u;
 export const BRACKETS = /\[[^\][]*\]|\([^()]*\)|\{[^{}]*\}/g;
@@ -63,10 +65,26 @@ const SUBTITLED_CATEGORY =
     /subtit|subbed|sous-titr|untertitel|legendad|napisy|altyaz|субтитр/i;
 export const SUBTITLE_MARKS = new Set(['sub', 'subs', 'subbed', '[l]']);
 
-/** Languages and countries that category names spell out. */
+const INDIA = 'IN';
+const INDIAN_LANGUAGES = new Set([
+    'HI',
+    'TA',
+    'TE',
+    'ML',
+    'PA',
+    'BN',
+    'KN',
+    'MR',
+    'GU',
+]);
+
+/**
+ * Languages and countries that category names spell out. English is missing
+ * on purpose: next to an "English 4K" shelf the genre shelves name none.
+ */
 const CATEGORY_WORDS = new Map<string, string>();
 for (const line of (
-    'EN english,DE german deutsch germany deutschland,FR french france,' +
+    'DE german deutsch germany deutschland,FR french france,' +
     'ES spanish spain,LAT latino,IT italian italy italia,' +
     'PT portuguese portugal,BR brazil brasil,NL dutch netherlands,' +
     'PL polish poland polska,RU russian russia,UA ukrainian ukraine,' +
@@ -75,8 +93,8 @@ for (const line of (
     'CZ czech,SK slovak slovakia,SE swedish sweden,NO norwegian norway,' +
     'DK danish denmark,FI finnish finland,EXYU exyu yugoslavia,' +
     'AR arabic arab,IR persian iran farsi,KU kurdish kurdistan,' +
-    'IL hebrew israel,IN hindi india indian,TA tamil,TE telugu,' +
-    'ML malayalam,PA punjabi,PK pakistan urdu,JP japanese japan,' +
+    'IL hebrew israel,HI hindi,TA tamil,TE telugu,' +
+    'ML malayalam,PA punjabi,BN bengali,KN kannada,MR marathi,GU gujarati,PK pakistan urdu,JP japanese japan,' +
     'KR korean korea,CN chinese china,TH thai thailand,' +
     'VN vietnamese vietnam,ID indonesian indonesia,PH filipino philippines'
 ).split(',')) {
@@ -103,12 +121,17 @@ export function plainTag(raw: string | undefined): string {
         .split(/[-\s]+/)
         .filter((part) => !PICTURE_TAG.test(part) && !NOT_A_LANGUAGE.has(part))
         .map((part): string => TAG_ALIASES[part] ?? part);
-    return [head, ...others.filter(isKnownLanguageTag)].join('-');
+    // "IN-TU" and "IN-MM" are languages of India in codes of their own.
+    return head === INDIA
+        ? [head, ...others].join('-')
+        : [head, ...others.filter(isKnownLanguageTag)].join('-');
 }
 
 export function leadingTag(value: string): string | undefined {
     const match = LEADING_TAG.exec(value);
-    return match?.[1] ?? match?.[2] ?? match?.[3];
+    const tag = match?.[1] ?? match?.[2] ?? match?.[3];
+    const beforeColon = tag ? undefined : COLON_TAG.exec(value)?.[1];
+    return beforeColon && isKnownLanguageTag(beforeColon) ? beforeColon : tag;
 }
 
 export function categoryVersionTag(
@@ -116,16 +139,22 @@ export function categoryVersionTag(
 ): CategoryVersionTag {
     const text = name ?? '';
     const code = CATEGORY_CODE.exec(text)?.[1];
-    const word = (text.toLowerCase().match(/\p{L}+/gu) ?? []).find((part) =>
-        CATEGORY_WORDS.has(part)
-    );
+    const word =
+        (text.toLowerCase().match(/\p{L}+/gu) ?? [])
+            .map((part) => CATEGORY_WORDS.get(part))
+            .find(Boolean) ?? '';
+    const tag =
+        plainTag(leadingTag(text)) ||
+        (code && isKnownLanguageTag(TAG_ALIASES[code] ?? code)
+            ? plainTag(code)
+            : '');
+    const language = tag || word || (/\bindian?\b/i.test(text) ? INDIA : '');
     return {
+        // "IN | Tamil": the country alone would join nine languages.
         language:
-            plainTag(leadingTag(text)) ||
-            (code && isKnownLanguageTag(TAG_ALIASES[code] ?? code)
-                ? plainTag(code)
-                : '') ||
-            (CATEGORY_WORDS.get(word ?? '') ?? ''),
+            language === INDIA && INDIAN_LANGUAGES.has(word)
+                ? `${INDIA}-${word}`
+                : language,
         subtitled: SUBTITLED_CATEGORY.test(text),
     };
 }

@@ -53,6 +53,11 @@ describe('catalog version groups', () => {
 
     it.each([
         ['languages', 'GR - Red Harbor (2021)', 'AL - Red Harbor (2021)'],
+        [
+            'languages of India',
+            'IN-TU - Red Harbor (2021)',
+            'IN-MM - Red Harbor (2021)',
+        ],
         ['a tag on one side', 'Red Harbor (2021)', 'DE - Red Harbor (2021)'],
         ['a trailing language', 'Red Harbor (2021) DE', 'Red Harbor (2021) FR'],
         ['subtitles', 'Red Harbor (2021)', 'Red Harbor (2021) [L]'],
@@ -87,6 +92,9 @@ describe('catalog version groups', () => {
         ['SC - Drama', 'SC'],
         ['4K-DE | Neu', 'DE'],
         ['Turkish Movies', 'TR'],
+        ['IN | Tamil', 'IN-TA'],
+        ['Indian Movies', 'IN'],
+        ['English 4K', ''],
     ])('reads the language of the category "%s"', (name, language) => {
         expect(categoryVersionTag(name).language).toBe(language);
     });

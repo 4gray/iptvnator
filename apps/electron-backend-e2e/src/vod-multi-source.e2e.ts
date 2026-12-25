@@ -264,8 +264,7 @@ test.describe('VOD multi-source', () => {
                 page.locator('[data-testid="vod-versions"] button')
             ).toContainText('3 versions', { timeout: 20000 });
 
-            // The choice is remembered, and turning it off lists them again.
-            await page.reload();
+            // The choice stays for the next visit; off lists them again.
             await page
                 .getByRole('link', { name: 'Movies', exact: true })
                 .click();

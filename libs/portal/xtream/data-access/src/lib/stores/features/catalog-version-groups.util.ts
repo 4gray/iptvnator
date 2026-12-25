@@ -69,8 +69,12 @@ export function catalogVersionKey(
     const last = TRAILING_TAG.exec(bare)?.[1];
     const trailing =
         last?.toLowerCase() === words[words.length - 1] ? '' : plainTag(last);
+    const own = (inName ? '' : plainTag(lead)) || trailing;
+    // The category may name the language more exactly: IN-TA for IN.
     const language =
-        (inName ? '' : plainTag(lead)) || trailing || category.language;
+        !own || category.language.startsWith(`${own}-`)
+            ? category.language
+            : own;
     return {
         key: [
             base.replace(PICTURE_WORD, '') || base,
