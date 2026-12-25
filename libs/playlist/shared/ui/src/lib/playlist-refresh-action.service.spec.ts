@@ -13,12 +13,12 @@ import {
     DatabaseService,
     DbOperationEvent,
     PlaybackPositionService,
-    PlaylistRefreshService,
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
 import {
     CONNECTIVITY_GUARD_RESET,

@@ -1,10 +1,10 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import {
     DataService,
-    PortalStatusService,
     SettingsStore,
     withSourceProbe,
 } from '@iptvnator/services';
+import { PortalStatusService } from '@iptvnator/services/portal-status';
 import { StalkerSourceHealthService } from '@iptvnator/portal/stalker/data-access';
 import {
     PlaylistMeta,

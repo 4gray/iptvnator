@@ -98,12 +98,14 @@ import {
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
 import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import {
+    CrossPortalSimilarItem,
+    CrossPortalSimilarService,
+} from '@iptvnator/services/cross-portal-similar';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     TmdbEnrichmentService,
     type TmdbMatchContext,

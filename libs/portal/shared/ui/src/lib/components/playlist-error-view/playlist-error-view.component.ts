@@ -20,10 +20,8 @@ import {
     PlaylistSwitcherOpenService,
 } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import {
-    PlaylistDeleteActionService,
-    SourceActivityService,
-} from '@iptvnator/services';
+import { SourceActivityService } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
 import {
     PlaylistMeta,
     sourceDialogSubtitle,

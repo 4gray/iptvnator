@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { CatalogTitleMatchService } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     CatalogTitleMatch,

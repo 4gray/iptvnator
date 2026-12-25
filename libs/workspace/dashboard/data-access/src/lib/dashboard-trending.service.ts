@@ -3,7 +3,7 @@ import {
     CatalogTitleMatchService,
     groupTitleMatchesByKey,
     pickTitleMatch,
-} from '@iptvnator/services';
+} from '@iptvnator/services/catalog-title-match';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import type { TmdbTrendingEntry } from '@iptvnator/shared/tmdb-runtime';

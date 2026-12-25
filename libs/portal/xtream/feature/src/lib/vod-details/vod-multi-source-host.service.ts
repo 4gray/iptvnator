@@ -16,9 +16,9 @@ import {
 import {
     ParentalLockService,
     SettingsStore,
-    StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import {
     vodMultiSourceMovieKey,
     vodMultiSourceSessionKey,

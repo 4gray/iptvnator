@@ -9,7 +9,7 @@ import {
     untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
     isCatalogUnavailable,

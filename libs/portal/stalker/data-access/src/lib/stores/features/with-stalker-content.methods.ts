@@ -1,9 +1,6 @@
 import { patchState } from '@ngrx/signals';
-import {
-    DataService,
-    ParentalLockService,
-    resetHostConnectivityGuard,
-} from '@iptvnator/services';
+import { DataService, ParentalLockService } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import { StalkerCategoryItem, StalkerItvChannel } from '../../models';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
 import { StalkerContentType } from '../stalker-store.contracts';

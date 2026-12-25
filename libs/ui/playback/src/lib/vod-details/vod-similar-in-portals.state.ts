@@ -8,7 +8,7 @@ import {
 import type {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/cross-portal-similar';
 import type { NormalizedVodMeta } from '@iptvnator/shared/interfaces';
 
 /**

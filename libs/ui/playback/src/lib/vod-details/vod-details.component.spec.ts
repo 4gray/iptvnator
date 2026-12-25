@@ -24,12 +24,9 @@ import {
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
-import {
-    CrossPortalSimilarService,
-    DownloadItem,
-    DownloadsService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { CrossPortalSimilarService } from '@iptvnator/services/cross-portal-similar';
+import { DownloadItem, DownloadsService } from '@iptvnator/services/downloads';
 import {
     ExternalPlayerSession,
     VideoPlayer,

@@ -1,11 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import {
-    DatabaseService,
-    type DownloadItem,
-    PlaylistsService,
-} from '@iptvnator/services';
+import { DatabaseService, PlaylistsService } from '@iptvnator/services';
+import { type DownloadItem } from '@iptvnator/services/downloads';
 import {
     buildStalkerDetailNavigationTarget,
     PROVIDER_ONLY_DETAIL_PRESENTATION,

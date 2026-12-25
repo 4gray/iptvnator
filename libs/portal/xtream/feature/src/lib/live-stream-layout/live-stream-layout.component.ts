@@ -109,12 +109,12 @@ import {
     EpgPreferencesService,
     DatabaseService,
     ParentalLockService,
-    RecordingsService,
-    ProviderCatchUpService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
+import { ProviderCatchUpService } from '@iptvnator/services/provider-catch-up';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { injectXtreamRecentHistory } from '../xtream-recent-history';

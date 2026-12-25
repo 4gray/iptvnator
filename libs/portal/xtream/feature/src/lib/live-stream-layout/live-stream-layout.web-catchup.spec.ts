@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { SettingsStore } from '@iptvnator/services';
 import {
     SCHEDULE_ONLY_NOTICE_KEY,
-    SettingsStore,
     WEB_CATCHUP_OFF_NOTICE_KEY,
-} from '@iptvnator/services';
+} from '@iptvnator/services/provider-catch-up';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {

@@ -10,7 +10,7 @@ import {
     SportsGuideService,
     type SportsGuideQuery,
     type SportsGuideResult,
-} from '@iptvnator/services';
+} from '@iptvnator/services/sports';
 import type {
     SportsFollows,
     SportsGuideResponse,

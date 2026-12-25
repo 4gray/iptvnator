@@ -3,12 +3,12 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import {
-    getAndroidSettingsControls,
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
     SETTINGS_PROFILES_STATE,
     SettingsStore,
 } from '@iptvnator/services';
+import { getAndroidSettingsControls } from '@iptvnator/services/android-shell-controls';
 import {
     EmbeddedMpvSupport,
     labCapabilities,

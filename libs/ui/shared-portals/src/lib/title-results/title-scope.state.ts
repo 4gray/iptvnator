@@ -4,7 +4,7 @@ import {
     CatalogTitleMatchService,
     groupTitleMatchesByKey,
     pickTitleMatch,
-} from '@iptvnator/services';
+} from '@iptvnator/services/catalog-title-match';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
     buildStalkerDetailNavigationTarget,
