@@ -160,6 +160,144 @@ describe('portable category selection', () => {
     ])('rejects malformed category selection address %o', (address) => {
         expect(() => parseCategorySelectionAddress(address)).toThrow();
     });
+    it('treats the exact empty M3U group key as selectable, distinct from an absent group ID or the display label', () => {
+        const m3u = { ...shared, provider: 'm3u', section: 'live' } as const;
+        const value = {
+            ...snapshot(m3u),
+            baseline: {
+                revision: 1,
+                defaultEnabled: true,
+                choices: [{ categoryId: '', enabled: false }],
+            },
+        };
+        const parsed = parseCategorySelectionSnapshot(value, m3u);
+        expect(isCategoryEnabled(parsed, '')).toBe(false);
+        expect(isCategoryEnabled(parsed)).toBe(true);
+        expect(
+            effectiveCategoryIds(parsed, ['', 'Ungrouped', 'Films'])
+        ).toEqual(['Ungrouped', 'Films']);
+        const namedM3u = { ...m3u, scope: named.scope };
+        const override = parseCategorySelectionSnapshot({
+            ...value,
+            address: namedM3u,
+            overrides: {
+                revision: 1,
+                choices: [{ categoryId: '', enabled: true }],
+            },
+        });
+        expect(isCategoryEnabled(override, '')).toBe(true);
+        const inherited = {
+            ...override,
+            overrides: {
+                revision: 2,
+                choices: applyCategorySelectionChanges(
+                    override.overrides?.choices ?? [],
+                    [{ categoryId: '', enabled: null }]
+                ),
+            },
+        };
+        expect(isCategoryEnabled(inherited, '')).toBe(false);
+        expect(isCategoryEnabled(inherited)).toBe(true);
+    });
+    it('permits provisional empty-ID edits only until concrete provider validation and never aliases invalid portal groups', () => {
+        const m3u = { ...shared, provider: 'm3u', section: 'live' } as const;
+        const patch = {
+            sourceIncarnation: 'inc-1',
+            changes: [{ categoryId: '', enabled: false }],
+        };
+        expect(parseCategorySelectionPatch(patch, 'shared')).toEqual(patch);
+        expect(parseCategorySelectionPatch(patch, m3u)).toEqual(patch);
+        expect(
+            parseCategorySelectionPatch(
+                { ...patch, changes: [{ categoryId: '', enabled: null }] },
+                { ...m3u, scope: named.scope }
+            ).changes
+        ).toEqual([{ categoryId: '', enabled: null }]);
+        for (const address of [
+            shared,
+            { ...shared, provider: 'stalker' as const },
+        ]) {
+            expect(() => parseCategorySelectionPatch(patch, address)).toThrow(
+                'category ID'
+            );
+            const malformed = {
+                ...snapshot(address),
+                baseline: {
+                    revision: 1,
+                    defaultEnabled: true,
+                    choices: patch.changes,
+                },
+            };
+            expect(() =>
+                parseCategorySelectionSnapshot(malformed, address)
+            ).toThrow('category ID');
+            expect(isCategoryEnabled(malformed, '')).toBe(true);
+        }
+        const whitespace = {
+            ...patch,
+            changes: [{ categoryId: ' ', enabled: false }],
+        };
+        expect(parseCategorySelectionPatch(whitespace, 'shared')).toEqual(
+            whitespace
+        );
+        expect(parseCategorySelectionPatch(whitespace, m3u)).toEqual(
+            whitespace
+        );
+        expect(() => parseCategorySelectionPatch(whitespace, shared)).toThrow(
+            'category ID'
+        );
+        expect(() =>
+            parseCategorySelectionPatch(whitespace, {
+                ...shared,
+                provider: 'stalker',
+            })
+        ).toThrow('category ID');
+        expect(() =>
+            parseCategorySelectionPatch(
+                { ...patch, changes: [...patch.changes, ...patch.changes] },
+                m3u
+            )
+        ).toThrow('duplicate');
+    });
+    it('does not conflate raw M3U whitespace-only groups with empty, trimmed or absent groups', () => {
+        const m3u = { ...shared, provider: 'm3u', section: 'live' } as const;
+        const value = parseCategorySelectionSnapshot(
+            {
+                ...snapshot(m3u),
+                baseline: {
+                    revision: 1,
+                    defaultEnabled: true,
+                    choices: [
+                        { categoryId: '', enabled: false },
+                        { categoryId: ' ', enabled: true },
+                        { categoryId: '  ', enabled: false },
+                        { categoryId: '  News  ', enabled: false },
+                    ],
+                },
+            },
+            m3u
+        );
+        expect(
+            effectiveCategoryIds(value, [
+                '',
+                ' ',
+                '  ',
+                '  News  ',
+                'News',
+                'Ungrouped',
+            ])
+        ).toEqual([' ', 'News', 'Ungrouped']);
+        expect(isCategoryEnabled(value)).toBe(true);
+        expect(() =>
+            parseCategorySelectionPatch(
+                {
+                    sourceIncarnation: 'inc-1',
+                    changes: [{ categoryId: '\t', enabled: false }],
+                },
+                m3u
+            )
+        ).toThrow();
+    });
     it('allows Stalker radio only in its own section', () => {
         const radio = {
             ...shared,

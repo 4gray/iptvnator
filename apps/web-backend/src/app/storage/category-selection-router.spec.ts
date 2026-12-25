@@ -194,6 +194,72 @@ describe('authenticated source category selection HTTP resource', () => {
             });
         }));
 
+    it('persists exact M3U groups including the ungrouped key across profile inheritance and database reopen', () =>
+        withTempStorage(async (storage) => {
+            const id = 'm3u';
+            storage.playlists.upsert(m3uDocument(id), { keepPayload: false });
+            storage.profiles.household.setEnabled(true);
+            const viewer = storage.profiles.create({
+                name: 'Synthetic viewer',
+                pinHash: null,
+            }).scope;
+            const instance = storage.database.instanceId;
+            let original: CategorySelectionSnapshot;
+            await withServer(app(storage), async (url) => {
+                const initial = await read(url, instance, 'shared', 'live', id);
+                original = await save(url, initial, [
+                    { categoryId: '', enabled: false },
+                    { categoryId: ' ', enabled: true },
+                    { categoryId: '  ', enabled: false },
+                    { categoryId: 'EN', enabled: false },
+                    { categoryId: 'en', enabled: true },
+                    { categoryId: '*', enabled: true },
+                ]);
+                expect(isCategoryEnabled(original, '')).toBe(false);
+                expect(isCategoryEnabled(original, ' ')).toBe(true);
+                expect(isCategoryEnabled(original, '  ')).toBe(false);
+                expect(isCategoryEnabled(original, 'EN')).toBe(false);
+                expect(isCategoryEnabled(original, 'en')).toBe(true);
+                expect(isCategoryEnabled(original, '*')).toBe(true);
+                const inherited = await read(url, instance, viewer, 'live', id);
+                expect(isCategoryEnabled(inherited, '')).toBe(false);
+                const overridden = await save(url, inherited, [
+                    { categoryId: '', enabled: true },
+                    { categoryId: 'en', enabled: false },
+                ]);
+                expect(isCategoryEnabled(overridden, '')).toBe(true);
+                expect(isCategoryEnabled(overridden, 'EN')).toBe(false);
+                expect(isCategoryEnabled(overridden, 'en')).toBe(false);
+                expect(await read(url, instance, 'shared', 'live', id)).toEqual(
+                    original
+                );
+            });
+            storage.database.close();
+            const reopened = await openServerStorage();
+            try {
+                await withServer(app(reopened), async (url) => {
+                    expect(
+                        await read(url, instance, 'shared', 'live', id)
+                    ).toEqual(original);
+                    const overridden = await read(
+                        url,
+                        instance,
+                        viewer,
+                        'live',
+                        id
+                    );
+                    expect(isCategoryEnabled(overridden, '')).toBe(true);
+                    const inherited = await save(url, overridden, [
+                        { categoryId: '', enabled: null },
+                    ]);
+                    expect(isCategoryEnabled(inherited, '')).toBe(false);
+                    expect(isCategoryEnabled(inherited, 'en')).toBe(false);
+                    expect(reopened.playlists.get(id)).toBeTruthy();
+                });
+            } finally {
+                reopened.database.close();
+            }
+        }));
     it('keeps shared/default and sparse named preferences separate, fences stale writers, inherits and resets precisely', () =>
         withTempStorage(async (storage) => {
             storage.playlists.upsert(source, { keepPayload: false });

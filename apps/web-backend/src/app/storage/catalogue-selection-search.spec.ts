@@ -233,6 +233,83 @@ describe('server catalogue category visibility before search and pagination', ()
             });
         }));
 
+    it('keeps ambiguous decimal aliases distinct and fences selections on source replacement', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const transport = new StubHttpClient();
+            const titles = [
+                {
+                    stream_id: 1,
+                    name: 'Synthetic leading zero',
+                    category_id: '007',
+                },
+                {
+                    stream_id: 2,
+                    name: 'Synthetic plain decimal',
+                    category_id: '7',
+                },
+            ];
+            const facets = [
+                { category_id: '007', category_name: 'Leading zero' },
+                { category_id: '7', category_name: 'Plain decimal' },
+            ];
+            transport.queueResponse(titles);
+            transport.queueResponse(facets);
+            transport.queueResponse(titles);
+            transport.queueResponse(facets);
+            const id = storage.database.instanceId;
+            await withServer(app(storage, transport), async (url) => {
+                const initial = await preferences(url, id);
+                const leading = await update(
+                    url,
+                    initial,
+                    [{ categoryId: '007', enabled: true }],
+                    false
+                );
+                const selected = await page(url, id, 'q=synthetic', leading);
+                expect(selected.items.map((item) => item.stream_id)).toEqual([
+                    1,
+                ]);
+                expect(
+                    selected.categories.map((category) => category.id)
+                ).toEqual(['007']);
+                expect((await page(url, id, 'category=7', leading)).total).toBe(
+                    0
+                );
+                const plain = await update(url, leading, [
+                    { categoryId: '007', enabled: false },
+                    { categoryId: '7', enabled: true },
+                ]);
+                const other = await page(url, id, 'category=7', plain);
+                expect(other.items.map((item) => item.stream_id)).toEqual([2]);
+                expect(other.categories.map((category) => category.id)).toEqual(
+                    ['7']
+                );
+                expect((await page(url, id, 'category=007', plain)).total).toBe(
+                    0
+                );
+                storage.playlists.upsert(
+                    { ...source, username: 'replacement-user' },
+                    { keepPayload: false }
+                );
+                const replacement = await preferences(url, id);
+                expect(replacement.address.sourceIncarnation).not.toBe(
+                    plain.address.sourceIncarnation
+                );
+                expect(replacement.baseline.revision).toBe(0);
+                expect(
+                    (await catalogue(url, id, 'q=synthetic', plain)).status
+                ).toBe(412);
+                const fresh = await page(url, id, 'q=synthetic', replacement);
+                expect(
+                    fresh.items.map((item) => item.stream_id).sort()
+                ).toEqual([1, 2]);
+                expect(fresh.categories.map((category) => category.id)).toEqual(
+                    ['007', '7']
+                );
+                expect(transport.requests).toHaveLength(4);
+            });
+        }));
     it(
         'rejects an in-flight page when its effective preference changes during the worker build',
         () =>

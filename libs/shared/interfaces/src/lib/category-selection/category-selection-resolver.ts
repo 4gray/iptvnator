@@ -19,7 +19,8 @@ export function compileCategorySelection(
         choices.set(choice.categoryId, choice.enabled);
     const defaultEnabled = snapshot.baseline.defaultEnabled;
     return (categoryId) =>
-        categoryId === undefined || categoryId === ''
+        categoryId === undefined ||
+        (categoryId === '' && snapshot.address.provider !== 'm3u')
             ? defaultEnabled
             : (choices.get(categoryId) ?? defaultEnabled);
 }
