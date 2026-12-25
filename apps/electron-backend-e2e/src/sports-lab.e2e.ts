@@ -258,12 +258,38 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
         await expect(matches).not.toHaveCount(1);
         await matches.filter({ hasText: SHOWN }).click();
 
+        // A list short enough to scroll, to see its position come back.
+        await page.addStyleTag({
+            content: '.sports__list { max-height: 120px !important; }',
+        });
+        const list = page.getByTestId('sports-list');
+        await page.getByTestId('sports-air-live').click();
+        await expect(matches).toHaveCount(1);
+        await list.evaluate((element) => element.scrollTo({ top: 40 }));
+        await expect
+            .poll(() => list.evaluate((element) => element.scrollTop))
+            .toBe(40);
         await detail.getByTestId('sports-watch-show').click();
         await page.waitForURL(/\/workspace\/playlists\/.+\/all$/);
         await expect(channelItemByTitle(page, 'Arena One HD')).toHaveClass(
             /active/,
             { timeout: 20_000 }
         );
+
+        // Back from the channel: the same match, side and list position.
+        await page.goBack();
+        await page.waitForURL(/\/workspace\/sports/);
+        await expect(page.getByTestId('sports-air-live')).toHaveAttribute(
+            'aria-pressed',
+            'true'
+        );
+        await expect(matches).toHaveCount(1);
+        await expect(detail.getByTestId('sports-detail-title')).toContainText(
+            SHOWN
+        );
+        await expect
+            .poll(() => list.evaluate((element) => element.scrollTop))
+            .toBe(40);
     } finally {
         await closeElectronApp(app);
         await playlist.close();

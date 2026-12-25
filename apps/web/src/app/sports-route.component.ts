@@ -20,6 +20,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     SportsGuideService,
+    SportsVisitMemory,
     sportsDayWindow,
     type SportsGuideResult,
 } from '@iptvnator/services';
@@ -66,6 +67,7 @@ const SEARCH_DEBOUNCE_MS = 250;
             [nowMs]="nowMs()"
             [follows]="sports.follows()"
             [query]="query()"
+            [memory]="viewMemory"
             (queryCleared)="clearQuery()"
             (filtersChanged)="setFilters($event)"
             (followsChanged)="sports.setFollows($event)"
@@ -97,9 +99,15 @@ export class SportsRouteComponent {
         ),
         { initialValue: '' }
     );
-    readonly day = signal(0);
-    readonly playlistId = signal('');
-    readonly selection = signal<SportsSelection>('confirmed');
+    private readonly memory = inject(SportsVisitMemory);
+    /** The last visit of the same calendar day, if any. */
+    private readonly visit = this.memory.visitOn(new Date().toDateString());
+    protected readonly viewMemory = this.memory.view();
+    readonly day = signal(this.visit?.day ?? 0);
+    readonly playlistId = signal(this.visit?.playlistId ?? '');
+    readonly selection = signal<SportsSelection>(
+        this.visit?.selection ?? 'confirmed'
+    );
     readonly state = signal<SportsViewState>('loading');
     readonly guide = signal<SportsGuideResponse | null>(null);
     readonly refreshing = signal(false);
@@ -215,6 +223,13 @@ export class SportsRouteComponent {
             this.forced();
             untracked(() => void this.run(query, this.takeRefresh()));
         });
+        effect(() =>
+            this.memory.saveVisit(this.today(), {
+                day: this.day(),
+                playlistId: this.playlistId(),
+                selection: this.selection(),
+            })
+        );
     }
 
     /**
@@ -321,10 +336,20 @@ export class SportsRouteComponent {
         refresh: boolean
     ): Promise<void> {
         const request = ++this.request;
+        const key = JSON.stringify(query);
+        const filtered = Object.keys(this.workerFilters()).length > 0;
+        // What the last visit showed for the same question stays on screen
+        // while the worker is asked again.
+        const known = refresh ? null : this.memory.recall(key);
         // An answer the worker still has cached comes back at once: only a
         // reload that takes longer swaps the screen for placeholders.
         clearTimeout(this.busyTimer);
-        if (this.guide())
+        if (known) {
+            this.guide.set(known);
+            this.state.set('ready');
+            // The question before this one may have left placeholders.
+            this.refreshing.set(false);
+        } else if (this.guide())
             this.busyTimer = setTimeout(
                 () => this.refreshing.set(true),
                 BUSY_DELAY_MS
@@ -334,6 +359,8 @@ export class SportsRouteComponent {
         if (request !== this.request) return;
         clearTimeout(this.busyTimer);
         this.refreshing.set(false);
+        if (result.status === 'ok')
+            this.memory.remember(key, result.guide, filtered);
         this.apply(result);
     }
 
