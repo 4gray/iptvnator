@@ -6,6 +6,7 @@ import {
     effect,
     inject,
     input,
+    signal,
     untracked,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -83,11 +84,14 @@ export class PlayerSkipSegmentButtonComponent {
      * buttons and to the settings panel. Like the button it shows over the
      * bare picture for the episode's first seconds, then only with the dock.
      */
+    /** Keyboard focus is on an answer: the card must not hide under it. */
+    readonly consentFocused = signal(false);
     readonly consentPrompt = computed(
         () =>
             this.online.consentNeeded() &&
             this.showControls() &&
             (this.raised() ||
+                this.consentFocused() ||
                 this.state().positionSeconds < SKIP_SEGMENT_IDLE_SECONDS) &&
             !this.settingsOpen() &&
             !this.segment() &&
@@ -96,6 +100,12 @@ export class PlayerSkipSegmentButtonComponent {
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.skipSegment.clearUndo());
+        effect(() => {
+            // A card removed with the focus inside gets no `focusout`.
+            if (!this.consentPrompt()) {
+                this.consentFocused.set(false);
+            }
+        });
         effect(() => {
             // Re-checked on every position update; seeks once per segment.
             void this.skipSegment.segment();
@@ -112,6 +122,7 @@ export class PlayerSkipSegmentButtonComponent {
     }
 
     answerConsent(allow: boolean): void {
+        this.consentFocused.set(false);
         this.online.answer(allow);
     }
 

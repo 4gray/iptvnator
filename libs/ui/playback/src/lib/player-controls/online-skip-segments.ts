@@ -71,6 +71,8 @@ export class OnlineSkipSegmentsService {
                 onlineSkipLookupUrl(episode, durationSeconds),
                 {
                     credentials: 'omit',
+                    // Session-only by the service's terms: nothing on disk.
+                    cache: 'no-store',
                     referrerPolicy: 'no-referrer',
                     signal: AbortSignal.timeout(ONLINE_SKIP_TIMEOUT_MS),
                 }

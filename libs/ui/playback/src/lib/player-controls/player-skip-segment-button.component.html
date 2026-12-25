@@ -33,6 +33,8 @@
         role="group"
         [attr.aria-label]="'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TITLE' | translate"
         data-test-id="player-controls-skip-consent"
+        (focusin)="consentFocused.set(true)"
+        (focusout)="consentFocused.set(false)"
     >
         <p class="player-skip__consent-title">
             {{ 'EMBEDDED_MPV.PLAYER.SKIP_ONLINE_TITLE' | translate }}

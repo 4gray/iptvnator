@@ -100,7 +100,10 @@
 .player-skip__consent {
     display: grid;
     gap: var(--app-space-2);
-    width: min(340px, calc(100vw - 2 * var(--app-space-6)));
+    // Measured against the player (the controls host is a size container),
+    // not the window: an inline player can be much narrower than the page.
+    box-sizing: border-box;
+    width: min(340px, calc(100cqw - 2 * var(--app-space-6)));
     padding: var(--app-space-4);
     color: var(--pc-text, #e7ecf3);
     background: var(--pc-glass-bg-dense, rgba(12, 16, 23, 0.86));

@@ -51,6 +51,7 @@ describe('OnlineSkipSegmentsService', () => {
         expect(url).toContain('tmdb_id=9001&season=2&episode=3');
         expect(init).toMatchObject({
             credentials: 'omit',
+            cache: 'no-store',
             referrerPolicy: 'no-referrer',
         });
     });
@@ -197,6 +198,23 @@ describe('skip button with online intro times', () => {
 
     it('asks only at the start of an episode', async () => {
         await at(200);
+
+        expect(query('player-controls-skip-consent')).toBeNull();
+    });
+
+    it('keeps the question while an answer has the keyboard focus', async () => {
+        await at(5);
+        const card = query('player-controls-skip-consent');
+        card?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        fixture.componentRef.setInput('raised', false);
+        await at(20);
+
+        expect(query('player-controls-skip-consent')).not.toBeNull();
+
+        query('player-controls-skip-consent')?.dispatchEvent(
+            new FocusEvent('focusout', { bubbles: true })
+        );
+        await at(21);
 
         expect(query('player-controls-skip-consent')).toBeNull();
     });
