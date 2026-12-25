@@ -3344,7 +3344,6 @@
     },
     "SPORTS": {
         "TITLE": "Sport",
-        "LAB": "Labor",
         "ALL_PLAYLISTS": "Minden lejátszási lista",
         "ALL_SPORTS": "Minden sportág",
         "ALSO_ON": "Olyan csatornákon is, amelyek nincsenek meg neked:",
@@ -3374,7 +3373,14 @@
             "PAST": "Itt ment"
         },
         "INFERRED_STOP": "A műsorújság nem ad meg befejezési időt. Ez becslés.",
-        "LIVE_ONLY": "Csak élő",
+        "AIR": {
+            "ALL": "Mind",
+            "LIVE": "Élő",
+            "REPLAYS": "Ismétlések",
+            "LABEL": "Közvetítés",
+            "UNCLEAR": "Nem egyértelmű, élő vagy ismétlés: {{count}}",
+            "SHOW_ALL": "Összes megjelenítése"
+        },
         "MORE": "Továbbiak",
         "NAME_ONLY": "Csak a név egyezik",
         "NOT_IN_PLAYLISTS": "Egyik lejátszási listádon sincs ez a csatorna",

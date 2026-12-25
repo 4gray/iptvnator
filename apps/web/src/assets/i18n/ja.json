@@ -3344,7 +3344,6 @@
     },
     "SPORTS": {
         "TITLE": "スポーツ",
-        "LAB": "ラボ",
         "ALL_PLAYLISTS": "すべてのプレイリスト",
         "ALL_SPORTS": "すべての競技",
         "ALSO_ON": "お持ちでないチャンネルでも放送:",
@@ -3374,7 +3373,14 @@
             "PAST": "放送したチャンネル"
         },
         "INFERRED_STOP": "番組表に終了時刻がありません。推定値です。",
-        "LIVE_ONLY": "生中継のみ",
+        "AIR": {
+            "ALL": "すべて",
+            "LIVE": "生中継",
+            "REPLAYS": "再放送",
+            "LABEL": "放送",
+            "UNCLEAR": "生中継か再放送か不明: {{count}}",
+            "SHOW_ALL": "すべて表示"
+        },
         "MORE": "その他",
         "NAME_ONLY": "名前のみ一致",
         "NOT_IN_PLAYLISTS": "このチャンネルはどのプレイリストにもありません",

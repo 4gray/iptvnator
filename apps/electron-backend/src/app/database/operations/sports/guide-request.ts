@@ -90,7 +90,9 @@ function filtersOf(
         ...(sport ? { sport } : {}),
         ...(league ? { league } : {}),
         ...(query ? { query } : {}),
-        ...(value?.liveOnly === true ? { liveOnly: true } : {}),
+        ...(value?.air === 'live' || value?.air === 'replay'
+            ? { air: value.air }
+            : {}),
         ...(mineOnly ? { mineOnly: true } : {}),
         ...(follows ? { follows } : {}),
         ...(displayOffsetMs !== undefined ? { displayOffsetMs } : {}),

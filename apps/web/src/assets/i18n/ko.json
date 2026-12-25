@@ -3344,7 +3344,6 @@
     },
     "SPORTS": {
         "TITLE": "스포츠",
-        "LAB": "실험실",
         "ALL_PLAYLISTS": "모든 재생 목록",
         "ALL_SPORTS": "모든 종목",
         "ALSO_ON": "보유하지 않은 채널에서도 방송:",
@@ -3374,7 +3373,14 @@
             "PAST": "방송한 채널"
         },
         "INFERRED_STOP": "편성표에 종료 시간이 없습니다. 추정한 값입니다.",
-        "LIVE_ONLY": "생중계만",
+        "AIR": {
+            "ALL": "전체",
+            "LIVE": "생중계",
+            "REPLAYS": "재방송",
+            "LABEL": "방송",
+            "UNCLEAR": "생중계인지 재방송인지 불확실: {{count}}",
+            "SHOW_ALL": "전체 보기"
+        },
         "MORE": "더 보기",
         "NAME_ONLY": "이름만 일치",
         "NOT_IN_PLAYLISTS": "이 채널이 있는 재생 목록이 없습니다",

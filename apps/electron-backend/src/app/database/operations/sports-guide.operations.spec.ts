@@ -105,6 +105,13 @@ describe('findSportsGuide', () => {
         const other = findSportsGuide(sqlite, request({ sport: 'hockey' }));
         expect(other.matches).toHaveLength(0);
         expect(other.facets?.sports).toEqual([{ sport: 'soccer', count: 1 }]);
+        // The switch is counted without itself: one live game, no replays.
+        const replays = findSportsGuide(sqlite, request({ air: 'replay' }));
+        expect(replays.matches).toHaveLength(0);
+        expect(replays.facets?.air).toEqual({ all: 1, live: 1, replay: 0 });
+        expect(
+            findSportsGuide(sqlite, request({ air: 'live' })).matches
+        ).toHaveLength(1);
         const [match] = guide.matches;
         expect(match.title).toBe('Port Vega — Rif');
         expect(match.sport).toBe('soccer');
@@ -408,7 +415,7 @@ describe('findSportsGuide', () => {
                 lockedM3uGroups: { a: ['x', 5], b: 'no' },
                 sport: ' hockey ',
                 query: ' Willow ',
-                liveOnly: true,
+                air: 'live',
                 mineOnly: true,
                 follows: {
                     teams: ['n:willow', 99],
@@ -416,6 +423,7 @@ describe('findSportsGuide', () => {
                     pins: ['n:bay/n:willow@2031-04-04'],
                 },
                 sql: 'DROP TABLE',
+                liveOnly: true,
             })
         ).toEqual({
             fromMs: DAY,
@@ -428,7 +436,7 @@ describe('findSportsGuide', () => {
             refresh: false,
             sport: 'hockey',
             query: 'Willow',
-            liveOnly: true,
+            air: 'live',
             mineOnly: true,
             follows: {
                 teams: ['n:willow'],
@@ -438,7 +446,7 @@ describe('findSportsGuide', () => {
         });
     });
 
-    it('applies sport, search, liveOnly, and mineOnly filters before the 400-match cap', () => {
+    it('applies sport, search, live or replay, and mineOnly filters before the 400-match cap', () => {
         // Fill 405 earlier soccer matches so a later hockey match sits past the 400 cap.
         const syll = [
             'Alba',
@@ -525,7 +533,7 @@ describe('findSportsGuide', () => {
             request({
                 selection: 'all',
                 sport: 'hockey',
-                liveOnly: true,
+                air: 'live',
                 nowMs: DAY + 1310 * MINUTE,
             })
         );

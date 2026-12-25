@@ -126,13 +126,58 @@ export function isSportsMine(
     );
 }
 
+/** One side of the "All, Live, Replays" switch; no value means all. */
+export type SportsAir = 'live' | 'replay';
+
+/** The screen's own filters, as the route hands them to the worker. */
+export interface SportsViewFilters {
+    sport: string;
+    league: string;
+    air: SportsAir | '';
+    mineOnly: boolean;
+}
+
+/** Matches behind each side of the switch; `all` also holds the unclear. */
+export interface SportsAirCounts {
+    all: number;
+    live: number;
+    replay: number;
+}
+
+/**
+ * The side a match is on, by the showing it is about right now. A match the
+ * guide cannot tell apart is on neither and shows only under "All".
+ */
+function sportsAir(
+    match: SportsGuideMatch,
+    playlistId: string,
+    nowMs: number
+): SportsAir | null {
+    const { state } = sportsFocus(match, playlistId, nowMs);
+    if (isLiveState(state)) return 'live';
+    return state === 'unknown' ? null : 'replay';
+}
+
+export function sportsAirCounts(
+    matches: readonly SportsGuideMatch[],
+    playlistId = '',
+    nowMs = 0
+): SportsAirCounts {
+    const counts: SportsAirCounts = { all: matches.length, live: 0, replay: 0 };
+    for (const match of matches) {
+        const air = sportsAir(match, playlistId, nowMs);
+        if (air) counts[air]++;
+    }
+    return counts;
+}
+
 /**
  * Everything but the sport and the league: their menus count what the rest
  * leaves.
  */
 export function filterSportsMatches(
     matches: readonly SportsGuideMatch[],
-    filters: { query: string; liveOnly: boolean; mineOnly?: boolean },
+    filters: { query: string; air?: SportsAir; mineOnly?: boolean },
     playlistId = '',
     nowMs = 0,
     follows: SportsFollows = NO_SPORTS_FOLLOWS,
@@ -141,8 +186,8 @@ export function filterSportsMatches(
     const words = fold(filters.query.trim()).split(/\s+/).filter(Boolean);
     return matches.filter(
         (match) =>
-            (!filters.liveOnly ||
-                isLiveState(sportsFocus(match, playlistId, nowMs).state)) &&
+            (!filters.air ||
+                sportsAir(match, playlistId, nowMs) === filters.air) &&
             (!filters.mineOnly || isSportsMine(match, follows, offsetMs)) &&
             matchesQuery(match, words)
     );

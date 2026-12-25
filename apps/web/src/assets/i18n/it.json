@@ -3344,7 +3344,6 @@
     },
     "SPORTS": {
         "TITLE": "Sport",
-        "LAB": "Laboratorio",
         "ALL_PLAYLISTS": "Tutte le playlist",
         "ALL_SPORTS": "Tutti gli sport",
         "ALSO_ON": "Anche su canali che non hai:",
@@ -3374,7 +3373,14 @@
             "PAST": "È andata in onda su"
         },
         "INFERRED_STOP": "La guida non indica l’ora di fine. È stimata.",
-        "LIVE_ONLY": "Solo dirette",
+        "AIR": {
+            "ALL": "Tutti",
+            "LIVE": "Dirette",
+            "REPLAYS": "Repliche",
+            "LABEL": "Trasmissione",
+            "UNCLEAR": "Diretta o replica non chiaro: {{count}}",
+            "SHOW_ALL": "Mostra tutti"
+        },
         "MORE": "Altro",
         "NAME_ONLY": "Corrisponde solo il nome",
         "NOT_IN_PLAYLISTS": "Nessuna delle tue playlist ha questo canale",
