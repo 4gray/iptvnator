@@ -239,14 +239,6 @@
             "Async function 'requestWithValidatedRedirects'": [32]
         }
     },
-    "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
-        "complexity": {
-            "Arrow function": [29]
-        },
-        "max-lines-per-function": {
-            "Method 'setupParser'": [165]
-        }
-    },
     "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {
         "max-lines-per-function": {
             "Function 'runEpgCoverageReplacementScenario'": [317]

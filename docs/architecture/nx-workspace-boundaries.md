@@ -303,6 +303,12 @@ It owns epoch-millisecond time-axis projection, ticks and clipping used by Angul
 EPG and the independent TV grid. Provider parsing, Angular controllers and Preact
 navigation remain with their respective adapters and feature projects.
 
+`libs/shared/epg-parser` is the Node XMLTV utility `shared-epg-parser`
+(`scope:shared`, `domain:shared-runtime`, `type:util`). Consumers use
+`@iptvnator/shared/epg-parser` for the parser and batch types. Its `/time`
+entry point is shared with the SQLite adapter. Keep IPC, database access
+and source I/O in the consuming runtime.
+
 ## Project Tags
 
 Every Nx project keeps one tag from each family in `project.json`:

@@ -88,6 +88,7 @@ images.
 | Electron main process entry points | `pnpm run typecheck:backend`        |
 | Unit specs and performance harness | `pnpm run typecheck:spec`           |
 | Full unit suite (all projects)     | `pnpm run test:unit:ci`             |
+| Streaming XMLTV parser             | `pnpm nx test shared-epg-parser`      |
 | EPG data access                    | `pnpm nx test epg-data-access`      |
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
 | Shared SQLite schema/connection    | `pnpm nx test database`             |

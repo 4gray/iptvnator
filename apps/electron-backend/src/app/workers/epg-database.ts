@@ -5,7 +5,7 @@ import {
     epgProgrammeTitle,
     type ParsedChannel,
     type ParsedProgram,
-} from './epg-streaming-parser';
+} from '@iptvnator/shared/epg-parser';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 import { resolveEpgArchiveRetentionDays } from './epg-archive-retention';
 import {

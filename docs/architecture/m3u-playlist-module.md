@@ -1738,6 +1738,21 @@ side — over one shared `EpgQueueService`:
   whose `ownerKey` is not the shown playlist's (`isResultFor`): a late answer
   can land after the list switched playlist but before its first `enqueue`.
 
+### Streaming XMLTV parser
+
+The Electron worker feeds decoded text to `StreamingEpgParser` from
+`@iptvnator/shared/epg-parser`. Create one parser per source, call `write`
+for each chunk and `finish` once at EOF. Channel and programme callbacks
+receive batches before the complete guide is available. The worker owns
+source access, decompression, cancellation, IPC and database publication.
+
+The parser keeps a bounded timestamp cache and reads adjacent simple records
+directly after a confirmed SAX programme boundary. Other input, including
+CDATA and split records, goes through SAX. `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1`
+disables the fast path. The database imports the timestamp helpers from
+`@iptvnator/shared/epg-parser/time` so legacy timestamps and XMLTV use
+the same normalization without loading the SAX parser in the database worker.
+
 ### XMLTV response compression
 
 The Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse

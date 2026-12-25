@@ -1,4 +1,4 @@
-import type { ParsedProgram } from './epg-streaming-parser';
+import type { ParsedProgram } from './epg-model';
 
 const space = String.raw`[ \t\r\n]*`;
 // Expand the fixed widths once. This avoids counted loops in the hot
