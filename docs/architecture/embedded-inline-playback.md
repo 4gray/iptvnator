@@ -1059,6 +1059,25 @@ a notice aborted during that load never opens.
 `apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
 E-AC-3 and with Opus audio and checks that only the first raises the notice.
 
+## HEVC In HLS Segments
+
+VHS repackages MPEG-TS segments with mux.js, which knows only H.264 video. It
+drops an HEVC track without an error, so Video.js would play the sound under a
+black picture (#2601). hls.js and mpegts.js repackage HEVC, and VHS plays it
+from fMP4 segments, so only HLS with MPEG-TS segments in Video.js is affected.
+
+`watchVjsHevcSegments` reads the program map of the segments VHS downloads
+(`readMpegTsVideoCodec`, no extra request) and stops at the first one that
+names a video codec. For HEVC without H.264, `WebPlayerRecoveryActions.switchToHlsJs`
+continues the playback in the HTML5 player as a recovery switch does: the
+saved player stays, the switch ends with the playback session key, and a
+single-use link is renewed first. Video.js counts as attempted, so a later
+hls.js failure does not offer it back, and once HTML5 has been attempted there
+is no further automatic switch. On a machine without an HEVC decoder hls.js
+fails and the diagnostic panel replaces the black picture. Segments encrypted
+as a whole (AES-128) cannot be read this way and keep the old behavior.
+`apps/web-e2e/src/videojs-hevc-hls.e2e.ts` covers the switch.
+
 ## Recovery Recommendation Policy
 
 Recommendations change playback paths only when structured evidence supports

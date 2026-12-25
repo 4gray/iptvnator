@@ -17,6 +17,13 @@ by the engine-sniff channels that declare or serve MP4 (#2429):
 ffmpeg -f lavfi -i testsrc2=size=160x90:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 6 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 25 -c:a aac -b:a 48k -movflags +faststart -fflags +bitexact -map_metadata -1 apps/xtream-mock-server/src/fixtures/live.mp4
 ```
 
+`hevc.mpegts` is the same six seconds as HEVC + AAC. The web E2E test of the
+Video.js switch to hls.js (#2601) serves it as an HLS segment:
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=160x90:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 6 -c:v libx265 -preset ultrafast -x265-params keyint=25:log-level=none:info=0 -pix_fmt yuv420p -c:a aac -b:a 48k -f mpegts apps/xtream-mock-server/src/fixtures/hevc.mpegts
+```
+
 `episode.mkv` is sixty seconds of the same pattern, H.264 only, keyframes every
 second, played by the `streamdrop` account's episodes:
 

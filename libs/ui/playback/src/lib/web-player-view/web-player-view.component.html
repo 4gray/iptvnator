@@ -19,6 +19,9 @@
                         (playbackIssue)="handlePlaybackIssue($event, binding)"
                         (playbackStarted)="handlePlaybackStarted(binding)"
                         (retryRequested)="retryPlayback(binding)"
+                        (hevcSegmentsFound)="
+                            recoveryActions.switchToHlsJs(binding)
+                        "
                         (playbackEnded)="handleActivityEnded(application)"
                         (previousEpisodeRequested)="
                             previousEpisodeRequested.emit()

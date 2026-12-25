@@ -72,9 +72,16 @@ export type VideoJsQualityLevelList = VideoJsTrackList<VideoJsQualityLevel> & {
     selectedIndex?: number;
 };
 
+/** Called for every VHS request before VHS reads the response itself. */
+export type VhsResponseHook = (request: { response?: unknown }) => void;
+
 type VideoJsTech = {
     el?: () => Element | null;
     vhs?: {
+        xhr?: {
+            onResponse?: (hook: VhsResponseHook) => void;
+            offResponse?: (hook: VhsResponseHook) => void;
+        };
         representations?: () => {
             codecs?: { audio?: unknown; video?: unknown };
         }[];
