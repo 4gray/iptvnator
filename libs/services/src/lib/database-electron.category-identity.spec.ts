@@ -40,6 +40,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
         dbGlobalSearch: jest.fn(),
     };
     const client = { read: jest.fn(), supports: jest.fn() };
+    const listMetas = jest.fn();
     let service: DatabaseService;
     beforeEach(() => {
         jest.clearAllMocks();
@@ -49,6 +50,14 @@ describe('cached Xtream synchronized selection identity fence', () => {
         });
         client.supports.mockReturnValue(true);
         client.read.mockResolvedValue(snapshot);
+        listMetas.mockResolvedValue([
+            {
+                _id: sourceId,
+                serverUrl: 'https://provider.test',
+                username: 'fixture',
+                password: 'fixture',
+            },
+        ]);
         Object.values(calls).forEach((call) => call.mockResolvedValue([]));
         Object.defineProperty(window, 'electron', {
             configurable: true,
@@ -61,14 +70,7 @@ describe('cached Xtream synchronized selection identity fence', () => {
                     provide: PlaylistStorageBackend,
                     useValue: {
                         documentStore: () => ({
-                            dbGetAppPlaylistMetas: async () => [
-                                {
-                                    _id: sourceId,
-                                    serverUrl: 'https://provider.test',
-                                    username: 'fixture',
-                                    password: 'fixture',
-                                },
-                            ],
+                            dbGetAppPlaylistMetas: listMetas,
                         }),
                     },
                 },
@@ -111,5 +113,38 @@ describe('cached Xtream synchronized selection identity fence', () => {
         await service.getXtreamContent(sourceId, 'movie');
         expect(calls.dbGetCategories).toHaveBeenCalledWith(sourceId, 'movies');
         expect(calls.dbGetContent).toHaveBeenCalledWith(sourceId, 'movie');
+    });
+    it('passes exact initialized M3U keys to the corrected global-search index', async () => {
+        const m3u = {
+            ...snapshot,
+            address: {
+                ...snapshot.address,
+                sourceId: 'm3u-a',
+                provider: 'm3u' as const,
+                section: 'live' as const,
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: false,
+                choices: [
+                    { categoryId: '', enabled: true },
+                    { categoryId: ' ', enabled: false },
+                    { categoryId: 'FR ', enabled: true },
+                ],
+            },
+        };
+        listMetas.mockResolvedValue([{ _id: 'm3u-a' }]);
+        client.read.mockResolvedValue(m3u);
+        await service.globalSearchContent('test', ['live'], false, ['m3u']);
+        expect(calls.dbGlobalSearch).toHaveBeenCalledWith(
+            'test',
+            ['live'],
+            true,
+            ['m3u'],
+            {
+                categorySelections: [m3u],
+                categorySelectionLegacySources: [],
+            }
+        );
     });
 });

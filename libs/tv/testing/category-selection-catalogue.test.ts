@@ -158,7 +158,7 @@ test('M3U exact group across Live and VOD, not casefolded; raw rows retained and
         );
         assert.deepEqual(
             (await client.catalogCategories!('live', signal)).map((c) => c.id),
-            ['FR', 'fr']
+            ['FR', 'fr', '']
         );
         assert.equal(
             (

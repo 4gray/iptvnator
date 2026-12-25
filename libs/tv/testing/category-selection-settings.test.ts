@@ -117,3 +117,43 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
     ]);
     await act(() => render(null, root));
 });
+
+test('M3U editor saves ungrouped display row using the exact empty category ID', async (t) => {
+    browser(t);
+    const client = {
+        catalogCategories: async () => [{ id: '', name: 'Ungrouped' }],
+    } as unknown as ProviderClient;
+    const { selection, saved } = fixture('shared');
+    selection.snapshots.live = {
+        ...selection.snapshots.live,
+        address: { ...selection.snapshots.live.address, provider: 'm3u' },
+    };
+    const root = document.createElement('div');
+    const flush = () =>
+        act(async () => {
+            for (let i = 0; i < 4; i++) await settle();
+        });
+    await act(() =>
+        render(
+            h(CategorySelectionSettings, { selection, client, m3u: true }),
+            root
+        )
+    );
+    await flush();
+    const button = Array.from(root.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Selected: Ungrouped'
+    );
+    assert.ok(button);
+    await act(() => button.click());
+    await flush();
+    const save = Array.from(root.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Save selections (1)'
+    );
+    assert.ok(save);
+    await act(() => save.click());
+    await flush();
+    assert.deepEqual(saved, [
+        ['live', [{ categoryId: '', enabled: false }], undefined],
+    ]);
+    await act(() => render(null, root));
+});

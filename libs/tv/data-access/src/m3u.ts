@@ -108,9 +108,17 @@ export class M3uProvider implements ProviderClient {
         if (!this.built) await this.connect(signal);
         if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
         // M3U selections use exact group identity across live and movie sections.
-        return Array.from(new Set(this.items.map((i) => i.category ?? '')))
-            .filter(Boolean)
-            .map((id) => ({ id, name: id }));
+        return Array.from(new Set(this.items.map((i) => i.category ?? ''))).map(
+            (id) => ({
+                id,
+                name:
+                    id === ''
+                        ? 'Ungrouped'
+                        : id.trim()
+                          ? id
+                          : 'Blank group (' + id.length + ' spaces)',
+            })
+        );
     }
     async catalog(
         kind: Kind,
