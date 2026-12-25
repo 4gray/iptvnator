@@ -16,6 +16,19 @@ function windowRows(layout: VirtualLayout, columns: number) {
         : 10;
 }
 
+function visibleRow(
+    relative: number,
+    step: number,
+    count: number,
+    columns: number,
+    rows: number
+) {
+    return Math.min(
+        Math.max(0, Math.floor(relative / step) - 2),
+        Math.max(0, Math.ceil(count / columns) - rows)
+    );
+}
+
 function useVisibleWindow(
     count: number,
     windowed: { row: number; columns: number },
@@ -152,13 +165,12 @@ export function VirtualCollection<T extends { id: string }>({
                 relative = Math.max(0, relative + delta);
             }
             measured = true;
-            let row = Math.max(0, Math.floor(relative / step) - 2);
-            row = Math.min(
-                row,
-                Math.max(
-                    0,
-                    Math.ceil(current.items.length / columns) - measuredRows
-                )
+            const row = visibleRow(
+                relative,
+                step,
+                current.items.length,
+                columns,
+                measuredRows
             );
             if (activeIndex !== undefined) {
                 const index = Number(activeIndex);
