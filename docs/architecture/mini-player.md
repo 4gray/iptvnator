@@ -69,6 +69,30 @@ before. The adopting player ignores `startTime`: the session is already at
 the right second. Other engines and native-view MPV use the hand-over
 described above.
 
+## Started from a list
+
+`MiniPlayerPreviewService` (`@iptvnator/ui/playback/mini-player-preview`)
+plays a channel in the window while the list that names it stays on screen.
+Sports uses it: Play tries a channel out, the next Play switches the window.
+
+- `open(channel, target)` takes the playlist and the source's own channel id,
+  never an address. `MiniPlayerChannelService` (loaded on the first request)
+  finds the row, checks the parental lock and resolves the stream with
+  `StreamResolverService`. It reads one channel, not the source's catalog.
+- It answers `false` when the window cannot play the channel: MPV or VLC is
+  the player, Embedded MPV draws in a native view, or the channel is gone.
+  The caller then opens `target`, the channel's page. A request overtaken by
+  a later one, a page player, a profile switch or a lock is dropped without
+  a fallback.
+- `playing()` is the key of the channel in the window or on its way there;
+  a list marks its rows with it. `stop()` closes the window.
+- It does not need the Mini player lab, which is about leaving a page that
+  plays. With the lab off the window closes when the page of the list is
+  left; with it on the window stays.
+- "Back to the page" and a click on the picture lead to `target`. The page's
+  player then takes over as usual, seamlessly with frame-copy Embedded MPV.
+- Trying a channel out does not record it as recently viewed. Its page does.
+
 ## What is not handed over
 
 - A paused, stalled, failed or finished player, and one the user closed.
@@ -101,7 +125,8 @@ mixins. Position and width are kept in `localStorage`
 corner when the app window is resized.
 
 The inner player is `inert` and takes no pointer events, and the engines'
-own controls are hidden. The window has its own controls, shown on hover and
+own controls are hidden. Of a playback error it shows the title only: the
+advice and its buttons are on the page. The window has its own controls, shown on hover and
 focus: back to the page, close, pause and mute. Pause and mute act on the
 `<video>` element of a web engine, or on the running Embedded MPV session
 whose id the frame canvas carries (`setEmbeddedMpvPaused`,
@@ -213,6 +238,9 @@ eagerly. The window and its player come from
 
 ## Tests
 
+- `mini-player-preview.service.spec.ts`,
+  `mini-player-channel.service.spec.ts`: a channel started from a list; the
+  whole way is in `apps/electron-backend-e2e/src/sports-lab.e2e.ts`.
 - `mini-player.service.spec.ts`, `mini-player-source.spec.ts`,
   `mini-player-return.spec.ts`, `mini-player-placement.spec.ts`.
 - `apps/web-e2e/src/mini-player.e2e.ts`: episode, movie, channel and M3U
