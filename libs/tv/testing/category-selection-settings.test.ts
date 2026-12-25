@@ -134,6 +134,10 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
         ['live', [{ categoryId: '2', enabled: null }], undefined],
     ]);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
 
 test('M3U editor saves ungrouped display row using the exact empty category ID', async (t) => {
@@ -179,6 +183,10 @@ test('M3U editor saves ungrouped display row using the exact empty category ID',
         ['live', [{ categoryId: '', enabled: false }], undefined],
     ]);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
 
 test('opening the TV dropdown refreshes exact preselection, and newer remote revision cancels an uncommitted edit', async (t) => {
@@ -257,6 +265,10 @@ test('opening the TV dropdown refreshes exact preselection, and newer remote rev
     );
     assert.equal(saved.length, 0);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
 
 test('browse dropdown exposes Manage categories, unfiltered exact rows and explicit save without selecting a browse category', async (t) => {
@@ -372,6 +384,10 @@ test('browse dropdown exposes Manage categories, unfiltered exact rows and expli
     await click('[role="dialog"] .tv-dialog-header button');
     assert.equal(document.querySelector('[role="dialog"]'), null);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
 test('Live categories rail management preserves named profile overrides; closing a draft is not a write', async (t) => {
     browser(t);
@@ -430,4 +446,8 @@ test('Live categories rail management preserves named profile overrides; closing
         ['live', [{ categoryId: '2', enabled: null }], undefined],
     ]);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
