@@ -90,7 +90,13 @@
                             ) {
                                 <div class="player-controls__stats-row">
                                     <dt>{{ row.labelKey | translate }}</dt>
-                                    <dd>{{ row.value }}</dd>
+                                    <dd>
+                                        {{
+                                            row.valueKey
+                                                ? (row.valueKey | translate)
+                                                : row.value
+                                        }}
+                                    </dd>
                                 </div>
                             }
                         </dl>

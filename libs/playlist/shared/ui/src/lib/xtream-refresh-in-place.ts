@@ -9,6 +9,7 @@ import {
     normalizeXtreamContentTypes,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
+import { XtreamCatalogFingerprints } from './xtream-catalog-fingerprint';
 
 /** `operation` of the progress events an in-place refresh reports. */
 const XTREAM_REFRESH_IN_PLACE_OPERATION = 'xtream-refresh-in-place';
@@ -23,6 +24,8 @@ export interface XtreamInPlaceRefreshDeps {
         DatabaseService,
         | 'getXtreamImportStatus'
         | 'hasXtreamContent'
+        | 'readAppState'
+        | 'setAppState'
         | 'updateXtreamPlaylistDetails'
     >;
     router: Pick<Router, 'navigate' | 'url'>;
@@ -68,6 +71,9 @@ export async function refreshXtreamCatalogInPlace(
     );
 
     let outcome: XtreamInPlaceRefreshOutcome = 'refreshed';
+    // The source returned what is already saved: nothing was replaced.
+    let unchanged = false;
+    const fingerprints = new XtreamCatalogFingerprints(deps.database, item._id);
     try {
         // An empty answer for a saved type is how panels report an expired
         // or blocked account: it must not replace the catalog.
@@ -77,15 +83,21 @@ export async function refreshXtreamCatalogInPlace(
             item,
             types,
             undefined,
-            { isSaved },
+            {
+                isSaved,
+                isUnchanged: (catalogs) => fingerprints.isUnchanged(catalogs),
+            },
             deps.ownHolds()
         );
+        await fingerprints.store();
     } catch (error) {
-        deps.onError(error);
-        outcome =
-            (error as Error | null)?.name === 'XtreamCatalogEmptiedError'
-                ? 'emptied'
-                : 'failed';
+        const name = (error as Error | null)?.name;
+        unchanged = name === 'XtreamCatalogUnchangedError';
+        if (!unchanged) {
+            deps.onError(error);
+            outcome =
+                name === 'XtreamCatalogEmptiedError' ? 'emptied' : 'failed';
+        }
     } finally {
         watcher.destroy();
     }
@@ -113,7 +125,7 @@ export async function refreshXtreamCatalogInPlace(
         })
     );
     if (deps.router.url === startUrl) {
-        const target = routeAfterRefresh(item, startUrl);
+        const target = routeAfterRefresh(item, startUrl, unchanged);
         if (target) await deps.router.navigate(target);
     }
     return outcome;
@@ -124,7 +136,11 @@ export async function refreshXtreamCatalogInPlace(
  * the address names a category or a title, because the replacement gave
  * every category a new id. `null` leaves the address alone.
  */
-function routeAfterRefresh(item: PlaylistMeta, url: string): string[] | null {
+function routeAfterRefresh(
+    item: PlaylistMeta,
+    url: string,
+    unchanged: boolean
+): string[] | null {
     const root = ['/workspace', 'xtreams', item._id];
     const path = url.split(/[?#]/)[0].split('/').filter(Boolean);
     if (path.slice(0, 3).join('/') !== root.join('/').slice(1)) {
@@ -132,7 +148,10 @@ function routeAfterRefresh(item: PlaylistMeta, url: string): string[] | null {
         return [...root, ...(section ? [section] : [])];
     }
     const section = path[3];
-    return path.length > 4 && ['live', 'vod', 'series'].includes(section)
+    // An unchanged catalog kept its category ids: the address still works.
+    return !unchanged &&
+        path.length > 4 &&
+        ['live', 'vod', 'series'].includes(section)
         ? [...root, section]
         : null;
 }

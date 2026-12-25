@@ -284,7 +284,7 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
             }
 
             const layout = await measureLocales(banner, locales);
-            // Badge, headline, description, both hints and three utilities.
+            // Headline, description, fact label, both hints and three utilities.
             expect(layout.translatedNodes).toBeGreaterThanOrEqual(8);
             expect(layout.truncated, `${viewport.width}px`).toEqual([]);
             expect(layout.clipped, `${viewport.width}px`).toEqual([]);
@@ -300,7 +300,10 @@ test('@electron @m3u @playback diagnostic cards keep every locale label and stat
         const shortLayout = await measureLocales(banner, locales);
         expect(shortLayout.truncated).toEqual([]);
         expect(shortLayout.clipped).toEqual([]);
-        expect(shortLayout.scrolled).toBe(textCount);
+        // The longest labels still overflow this player and scroll. The
+        // shorter ones now fit, and `clipped` covers those as well.
+        expect(shortLayout.scrolled).toBeGreaterThan(0);
+        expect(shortLayout.scrolled).toBeLessThanOrEqual(textCount);
     } finally {
         await closeElectronApp(app);
         await server.close();
@@ -364,9 +367,12 @@ for (const engine of ['html5', 'videojs', 'artplayer']) {
                 await applyTheme(page, theme);
                 // The guide's setup action in the short inline panel is the
                 // kit's small accent button (8px radius).
-                await expect(page.getByRole('button', {
-                    name: 'Open EPG settings', exact: true,
-                })).toHaveCSS('border-top-left-radius', '8px');
+                await expect(
+                    page.getByRole('button', {
+                        name: 'Open EPG settings',
+                        exact: true,
+                    })
+                ).toHaveCSS('border-top-left-radius', '8px');
                 for (const utility of utilities) {
                     await utility.scrollIntoViewIfNeeded();
                     // Conservative upper bound for the 96% black diagnostic

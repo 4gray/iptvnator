@@ -144,6 +144,14 @@ stream against installed `ACTION_VIEW` handlers. The explicit external
 action opens the Android chooser regardless of the saved preferred player.
 Unknown playback errors offer this action as a fallback when Android confirms
 a handler, including HLS failures reported as media error code 4.
+Outside Android TV the panel's heading is the problem itself
+(`PLAYBACK_DIAGNOSTICS.<CODE>.TITLE`, sentence case, warning icon), followed by
+the description and the ranked actions. When the policy ranks neither a retry
+nor a player to switch to, the panel adds its own Retry card (`playback-retry`,
+primary unless another source is the primary recommendation), so the screen
+never ends with only the copy utilities. A ranked retry shows no reason caption.
+The one fact under the description (HTTP status, else codecs, else container or
+MIME type) carries its detail label, and only the value is monospace.
 On Android TV the panel centers within the video area and uses the app theme
 for actions and focus. The primary action spans the panel. Secondary actions
 stack in narrow players, and the video area scrolls if the panel is taller.
@@ -804,6 +812,41 @@ while at least one group exists. If the last group disappears, settings close.
 - **Colors** follow the color-as-state rule of the dock: cyan means "on",
   violet means "changed", and neutral rows/items read as the default.
 
+### Track language memory
+
+`ControlsTrackLanguage` (`controls-track-language.ts`) opens a stream in the
+viewer's languages and remembers the ones they pick. It needs nothing from
+an engine beyond the optional `language` on `PlayerTrack`, which every
+adapter fills with whatever the stream reports (ISO 639-1, ISO 639-2 or a
+BCP 47 tag; `normalizeTrackLanguage` in `@iptvnator/shared/interfaces` folds
+them to one code).
+
+- **Apply.** When a track list appears or changes (its ids and languages,
+  not its selection), the first audio track in `playerAudioLanguage` is
+  selected through `setAudioTrack`, and the first subtitle track in
+  `playerSubtitleLanguage` through `setSubtitleTrack`. Nothing happens when
+  the selected track already matches, no track matches, or the setting is
+  empty. A subtitle language applies whatever `showCaptions` says: it is
+  there because the viewer picked subtitles before.
+- **Remember.** `ControlsMenuSelection` (built by
+  `injectControlsMenuSelection`, which attaches the memory) reports each audio and subtitle pick
+  made in the settings panel. With `playerRememberTrackLanguage` on (the
+  default) the picked track's language is saved, and turning subtitles off
+  clears the subtitle language. A track without a language changes nothing.
+  After a pick the list is the viewer's and is not overridden again until
+  another list arrives. Opening the subtitle file picker counts as a pick
+  too (nothing is remembered), so the loaded file stays selected when it
+  joins the list.
+- **Live streams.** Audio follows the preference; subtitles are neither
+  applied nor remembered, because hosts keep their own per-session choice
+  for live subtitles.
+- **Not covered.** The Embedded MPV native-view strip has its own track
+  menus and does not mount the shared controls, so it neither applies nor
+  remembers. Vendor chrome (shared controls turned off) is the same.
+
+The engine starts on its default track and is switched once the list is
+known, so a file can play a moment of the first track before the switch.
+
 ### Video fit
 
 The shared settings panel has an Image radio group: Fit (selected by default),
@@ -861,7 +904,8 @@ when available.
 An `info` button in the **top-right corner** of the overlay opens a popover with
 live technical data about the stream: resolution with its derived aspect ratio,
 measured and declared frame rates, aggregate stream bitrate, video codec/bitrate,
-audio codec/bitrate, audio channel
+the active video decoder (Embedded MPV frame-copy only: mpv's `hwdec-current`
+name such as `videotoolbox`, or "Software" for `no`), audio codec/bitrate, audio channel
 layout, audio sample rate, container, buffered-ahead seconds, and dropped
 frames. Rows whose value is unknown are omitted; a popover with no rows at all
 shows a short "no data yet" line.
@@ -891,7 +935,8 @@ calls the source's optional `reset()` before sampling, so a closed interval
 
 Formatting lives in `stream-stats-format.utils.ts` as pure functions:
 `buildStreamStatsRows()` returns `{ labelKey, value }` pairs and the template
-only translates and prints them. Aspect ratios snap to a named ratio (16:9,
+only translates and prints them; a row with a `valueKey` (software decoding)
+has its value translated too. Aspect ratios snap to a named ratio (16:9,
 2.35:1, …) within 1%, fall back to a greatest-common-divisor reduction while
 both terms stay small, and to a decimal ratio otherwise.
 
@@ -2107,6 +2152,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── settings-radio-group.directive.ts
 ├── controls-fullscreen.ts
 ├── controls-menu-selection.ts
+├── controls-track-language.ts
 ├── controls-menu-state.ts
 ├── controls-shortcuts.ts
 ├── controls-chrome-interactions.ts

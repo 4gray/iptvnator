@@ -108,10 +108,7 @@ describe('SettingsComponent', () => {
         const lifecycleFixture = TestBed.createComponent(SettingsComponent);
         const lifecycleComponent = lifecycleFixture.componentInstance;
         stubSettingsSideEffects(lifecycleComponent);
-        const loadSettings = vi.spyOn(
-            lifecycleComponent.form,
-            'loadSettings'
-        );
+        const loadSettings = vi.spyOn(lifecycleComponent.form, 'loadSettings');
         const appUpdateInit = vi.spyOn(lifecycleComponent.appUpdate, 'init');
         const appUpdateDispose = vi.spyOn(
             lifecycleComponent.appUpdate,
@@ -268,10 +265,9 @@ describe('SettingsComponent', () => {
 
         it('save-and-leave persists before allowing the navigation', async () => {
             component.settingsForm.markAsDirty();
-            vi.spyOn(
-                component.epg,
-                'fetchConfiguredEpg'
-            ).mockImplementation(() => undefined);
+            vi.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation(
+                () => undefined
+            );
             answerDialogWith('save');
 
             await expect(
@@ -334,7 +330,9 @@ describe('SettingsComponent', () => {
 
             expect(pwaComponent.isDesktop).toBe(false);
             expect(
-                pwaComponent.sectionNav.find((section) => section.id === 'proxy')
+                pwaComponent.sectionNav.find(
+                    (section) => section.id === 'proxy'
+                )
             ).toBeUndefined();
         });
 

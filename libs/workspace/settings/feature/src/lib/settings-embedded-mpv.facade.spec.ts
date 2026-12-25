@@ -65,9 +65,7 @@ describe('SettingsEmbeddedMpvFacade', () => {
         await vi.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS);
         expect(facade.supported()).toBe(true);
 
-        await vi.advanceTimersByTimeAsync(
-            EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3
-        );
+        await vi.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3);
         expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(2);
     });
 
@@ -76,9 +74,7 @@ describe('SettingsEmbeddedMpvFacade', () => {
         await facade.load();
 
         TestBed.resetTestingModule();
-        await vi.advanceTimersByTimeAsync(
-            EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3
-        );
+        await vi.advanceTimersByTimeAsync(EMBEDDED_MPV_SUPPORT_RECHECK_MS * 3);
 
         expect(getEmbeddedMpvSupport).toHaveBeenCalledTimes(1);
     });

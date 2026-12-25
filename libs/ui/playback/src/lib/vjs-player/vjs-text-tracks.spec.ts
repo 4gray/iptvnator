@@ -34,21 +34,21 @@ describe('VjsTextTracks', () => {
 
         expect(helper.getSubtitleTracks()).toEqual([
             { id: 0, label: 'English CC', selected: true },
-            { id: 1, label: 'de', selected: false },
+            { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Subtitle 3', selected: false },
         ]);
 
         tracks.remove(english);
 
         expect(helper.getSubtitleTracks()).toEqual([
-            { id: 1, label: 'de', selected: false },
+            { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Subtitle 3', selected: false },
         ]);
 
         tracks.add(english);
 
         expect(helper.getSubtitleTracks()).toEqual([
-            { id: 1, label: 'de', selected: false },
+            { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Subtitle 3', selected: false },
             { id: 0, label: 'English CC', selected: true },
         ]);

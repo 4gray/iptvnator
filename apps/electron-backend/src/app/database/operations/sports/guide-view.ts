@@ -1,9 +1,11 @@
 import {
     SPORTS_GUIDE_MAX_MATCHES,
     filterSportsMatches,
+    sportsAirCounts,
     sportsCounts,
     sportsLeagues,
     type ElectronBridgeSportsGuideRequest,
+    type SportsAir,
     type SportsGuideEvidence,
     type SportsGuideMatch,
     type SportsGuidePlaylist,
@@ -209,31 +211,33 @@ function narrowed(
 ) {
     // Filters run before the cap so a later game stays reachable; the menus
     // then need counts the screen cannot take from the capped list.
-    const scoped = filterSportsMatches(
-        allMatches,
-        {
-            query: request.query ?? '',
-            liveOnly: !!request.liveOnly,
-            mineOnly: !!request.mineOnly,
-        },
-        playlist,
-        request.nowMs,
-        request.follows,
-        request.displayOffsetMs
-    );
-    const ofSport = request.sport
-        ? scoped.filter((item) => item.sport === request.sport)
-        : scoped;
-    const visible = request.league
-        ? ofSport.filter((item) => item.league?.key === request.league)
-        : ofSport;
+    const filter = (air?: SportsAir) =>
+        filterSportsMatches(
+            allMatches,
+            { query: request.query ?? '', air, mineOnly: !!request.mineOnly },
+            playlist,
+            request.nowMs,
+            request.follows,
+            request.displayOffsetMs
+        );
+    const chosen = (list: SportsGuideMatch[]) => {
+        const ofSport = request.sport
+            ? list.filter((item) => item.sport === request.sport)
+            : list;
+        const visible = request.league
+            ? ofSport.filter((item) => item.league?.key === request.league)
+            : ofSport;
+        return { ofSport, visible };
+    };
+    const scoped = filter(request.air);
+    const { ofSport, visible } = chosen(scoped);
     // A capped or filtered answer cannot feed the menus; a full one can, and
     // the screen counts it itself.
     const filtered =
         !!request.sport ||
         !!request.league ||
         !!request.query ||
-        !!request.liveOnly ||
+        !!request.air ||
         !!request.mineOnly;
     const facets =
         filtered || allMatches.length > SPORTS_GUIDE_MAX_MATCHES
@@ -241,6 +245,12 @@ function narrowed(
                   scopedCount: scoped.length,
                   sports: sportsCounts(scoped),
                   leagues: sportsLeagues(ofSport),
+                  // The switch counts what the other filters leave.
+                  air: sportsAirCounts(
+                      request.air ? chosen(filter()).visible : visible,
+                      playlist,
+                      request.nowMs
+                  ),
               }
             : undefined;
     return { visible, facets };

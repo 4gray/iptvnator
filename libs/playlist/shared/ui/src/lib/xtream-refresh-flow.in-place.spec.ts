@@ -68,6 +68,8 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
             updateXtreamPlaylistDetails: jest.fn().mockResolvedValue(true),
             deleteXtreamPlaylistContent: jest.fn(),
             hasXtreamContent: jest.fn().mockResolvedValue(true),
+            readAppState: jest.fn().mockResolvedValue({ value: null }),
+            setAppState: jest.fn().mockResolvedValue(true),
             createOperationId: jest.fn((prefix: string) => `${prefix}-op`),
         };
         router = {
@@ -166,7 +168,10 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
             playlist,
             ['movie', 'live', 'series'],
             undefined,
-            { isSaved: expect.any(Function) },
+            {
+                isSaved: expect.any(Function),
+                isUnchanged: expect.any(Function),
+            },
             1
         );
         expect(database['deleteXtreamPlaylistContent']).not.toHaveBeenCalled();
@@ -208,6 +213,24 @@ describe('XtreamRefreshFlowService in-place refresh', () => {
             playlist._id,
             'live',
         ]);
+    });
+
+    it('reports success and keeps the address when the source returned the saved catalog', async () => {
+        const unchanged = new Error('unchanged');
+        unchanged.name = 'XtreamCatalogUnchangedError';
+        refreshSaved.mockRejectedValue(unchanged);
+        router.url = `/workspace/xtreams/${playlist._id}/live/42`;
+
+        await run();
+
+        expect(console.error).not.toHaveBeenCalled();
+        expect(database['setAppState']).not.toHaveBeenCalled();
+        expect(database['updateXtreamPlaylistDetails']).toHaveBeenCalledWith({
+            id: playlist._id,
+            updateDate: expect.any(Number),
+        });
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(toasts()).toEqual(['HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS']);
     });
 
     it('does not pull the user back after they moved on', async () => {

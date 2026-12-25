@@ -242,9 +242,7 @@ describe('SettingsBackupFacade', () => {
             failed: 1,
             errors: ['pending restore state could not be consumed'],
         };
-        (playlistBackupService.importBackup as Mock).mockResolvedValue(
-            summary
-        );
+        (playlistBackupService.importBackup as Mock).mockResolvedValue(summary);
         const onImported = vi.fn();
         const xtreamStore = TestBed.inject(XtreamStore);
 
@@ -337,9 +335,13 @@ describe('SettingsBackupFacade', () => {
                 .spyOn(document, 'createElement')
                 .mockReturnValue(input);
             vi.spyOn(input, 'click').mockImplementation(() => undefined);
-            (playlistBackupService.importBackup as Mock).mockResolvedValue(
-                { imported: 1, merged: 0, skipped: 0, failed: 0, errors: [] }
-            );
+            (playlistBackupService.importBackup as Mock).mockResolvedValue({
+                imported: 1,
+                merged: 0,
+                skipped: 0,
+                failed: 0,
+                errors: [],
+            });
             try {
                 facade.importData(vi.fn());
                 trigger.disabled = true;
@@ -383,7 +385,9 @@ describe('SettingsBackupFacade', () => {
             .spyOn(document, 'createElement')
             .mockReturnValue(input);
         vi.spyOn(input, 'click').mockImplementation(() => undefined);
-        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const log = vi
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
         try {
             facade.importData(vi.fn());
             const change = listeners.mock.calls.find(

@@ -44,6 +44,7 @@ test.describe('Packaged macOS embedded MPV native-view runtime', () => {
         let app: LaunchedElectronApp | undefined;
         let trace = '';
         const startedAt = Date.now();
+        let secondBatchSeconds: number | undefined;
 
         try {
             const launched = await launchPackagedElectronApp(
@@ -109,12 +110,18 @@ test.describe('Packaged macOS embedded MPV native-view runtime', () => {
                     { timeout: 15000 }
                 )
                 .toBeGreaterThan(1);
-            // The addon traces every 120th frame it draws. The software
-            // renderer of a CI machine without OpenGL needs far longer for
-            // them than a real GPU does.
+            // The addon traces every 120th frame it draws: 4.8 s of the
+            // 25 fps clip. A renderer that loses mpv's frame announcements
+            // needs over 30 s for them, so time the second batch, which no
+            // start-up cost falls into.
             await expect
-                .poll(() => trace, { timeout: 150000 })
-                .toMatch(/renderer=(gl|sw) frames=\d+/);
+                .poll(() => trace, { timeout: 60000 })
+                .toMatch(/renderer=(gl|sw) frames=120 /);
+            const firstBatchAt = Date.now();
+            await expect
+                .poll(() => trace, { timeout: 15000 })
+                .toMatch(/renderer=(gl|sw) frames=240 /);
+            secondBatchSeconds = (Date.now() - firstBatchAt) / 1000;
 
             await launched.mainWindow.evaluate(
                 (id) => window.electron.disposeEmbeddedMpvSession(id),
@@ -141,7 +148,8 @@ test.describe('Packaged macOS embedded MPV native-view runtime', () => {
             console.log(
                 `[native-view smoke] renderer=${renderer} hwdec=${decoder} ` +
                     `after ${Math.round((Date.now() - startedAt) / 1000)} s: ` +
-                    (frames.at(-1) ?? 'no frame trace')
+                    (frames.at(-1) ?? 'no frame trace') +
+                    `, frames 121-240 in ${secondBatchSeconds?.toFixed(1) ?? '?'} s`
             );
             // The uploaded attachments are the full record; these lines make
             // a slow or stalled runner readable in the job log itself.

@@ -1,9 +1,11 @@
 import { selectContentFields } from './content-fields';
+import { globalSearchCandidateOrderSql } from './content-search-order';
 import { setAppState } from './playlist.operations';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 export { getContentByXtreamId } from './content-identity-lookup';
+export { getContent } from './content-list';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { CONTENT_TITLE_FTS_MIGRATION_KEY } from '@iptvnator/shared/database/content-title-fts';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
@@ -17,6 +19,7 @@ import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedEpochSeconds,
+    xtreamCatalogFingerprintKey,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
 import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
@@ -373,7 +376,7 @@ async function selectXtreamGlobalSearchCandidatesWithFts(
         }
         ${excludeHidden ? visibleContentSql(db) : sql``}
         ${unlockedCategorySql()}
-        ORDER BY rank, c.title
+        ORDER BY ${globalSearchCandidateOrderSql()}
         LIMIT ${candidateLimit}
     `)) as XtreamGlobalSearchCandidate[];
 }
@@ -482,47 +485,6 @@ export async function hasContent(
         );
 
     return result[0].count > 0;
-}
-
-export async function getContent(
-    db: AppDatabase,
-    playlistId: string,
-    type: 'live' | 'movie' | 'series',
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
-) {
-    const fields = selectContentFields();
-    const baseQuery = db
-        .select(
-            type === 'live'
-                ? fields
-                : { ...fields, catalog_added: schema.content.catalogAdded }
-        )
-        .from(schema.content)
-        .innerJoin(
-            schema.categories,
-            eq(schema.content.categoryId, schema.categories.id)
-        )
-        .where(
-            and(
-                eq(schema.categories.playlistId, playlistId),
-                eq(schema.content.type, type),
-                enabledXtreamCatalogCondition(),
-                unlockedCategoryCondition()
-            )
-        );
-
-    const query =
-        type === 'live'
-            ? baseQuery.orderBy(asc(schema.content.id))
-            : baseQuery.orderBy(desc(schema.content.added));
-
-    return capturePhase
-        ? capturePhase.captureAsync(
-              XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CONTENT_READ,
-              async () => query,
-              (rows) => ({ itemCount: rows.length })
-          )
-        : query;
 }
 
 export type RecentlyAddedPlaylistType =
@@ -791,6 +753,9 @@ export async function saveContent(
         `xtream-import-status:${playlistId}:${type}`,
         'importing'
     );
+    // The rows about to be written are not the ones a stored fingerprint
+    // describes; the refresh stores a new one once it has finished.
+    await setAppState(db, xtreamCatalogFingerprintKey(playlistId, type), '');
 
     return capturePhase
         ? capturePhase.captureAsync(

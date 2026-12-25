@@ -18,7 +18,7 @@ import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey as resolveDiagnosticDescriptionKey,
     getDiagnosticDetails,
-    getDiagnosticMeta,
+    getDiagnosticFacts,
     getDiagnosticTitleKey,
 } from '../playback-diagnostic-panel/playback-diagnostic-view.util';
 import {
@@ -198,9 +198,6 @@ describe('WebPlayerViewComponent', () => {
         expect(banner.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.UNSUPPORTED_CONTAINER.TITLE'
         );
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
         mpvButton.nativeElement.click();
 
         expect(requests).toEqual([
@@ -234,7 +231,7 @@ describe('WebPlayerViewComponent', () => {
 
         expect(banner.nativeElement.textContent).toContain('HTTP 404');
         expect(mpvButton).toBeNull();
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(getDiagnosticDetails(issue)).toEqual(
             expect.arrayContaining([
                 {
@@ -271,10 +268,6 @@ describe('WebPlayerViewComponent', () => {
 
             const banner = fixture.debugElement.query(
                 By.css('[data-test-id="playback-diagnostic-banner"]')
-            );
-
-            expect(banner.nativeElement.textContent).toContain(
-                'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_FAILURE_TITLE'
             );
             expect(banner.nativeElement.textContent).toContain(
                 'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_DESCRIPTION'
@@ -381,7 +374,7 @@ describe('WebPlayerViewComponent', () => {
         const details = getDiagnosticDetails(issue);
         const renderedDetails = details.map(({ value }) => value).join(' ');
 
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(details).toEqual(
             expect.arrayContaining([
                 {
@@ -905,7 +898,7 @@ describe('WebPlayerViewComponent', () => {
         );
     });
 
-    it('uses an inline recovery headline when external fallback actions are unavailable', () => {
+    it('names the problem in the heading when external fallback actions are unavailable', () => {
         fixture.detectChanges();
         emitPlaybackIssue(createNetworkDiagnostic());
         fixture.detectChanges();
@@ -920,9 +913,6 @@ describe('WebPlayerViewComponent', () => {
         expect(mpvButton).toBeNull();
         expect(banner.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.NETWORK_ERROR.TITLE'
-        );
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
         );
     });
 

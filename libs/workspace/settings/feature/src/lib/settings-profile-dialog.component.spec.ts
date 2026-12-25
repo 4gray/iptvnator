@@ -75,7 +75,8 @@ describe('SettingsProfileDialogComponent', () => {
 
     it('shows one row of emoji and keeps the rest and the paste field behind More', async () => {
         const { el, fixture } = setup();
-        const cells = () => el.querySelectorAll('.profile-dialog__emoji').length;
+        const cells = () =>
+            el.querySelectorAll('.profile-dialog__emoji').length;
         const more = el.querySelector<HTMLButtonElement>(
             '[data-test-id="profile-emoji-more"]'
         )!;

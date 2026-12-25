@@ -49,17 +49,52 @@ export function getDiagnosticDescriptionKey(
     return `${getDiagnosticTranslationBase(issue)}.DESCRIPTION`;
 }
 
-export function getDiagnosticMeta(issue: PlaybackDiagnostic): string {
+/** One fact shown under the description; `labelKey` is absent when the
+ * value explains itself, such as "HTTP 404". */
+export interface PlaybackDiagnosticFact {
+    readonly labelKey?: string;
+    readonly value: string;
+}
+
+/** The single most telling fact of the failure: the HTTP status, else the
+ * codecs, else the container or MIME type. */
+export function getDiagnosticFacts(
+    issue: PlaybackDiagnostic
+): readonly PlaybackDiagnosticFact[] {
     if (issue.httpStatus !== undefined) {
-        return `HTTP ${issue.httpStatus}`;
+        return [{ value: `HTTP ${issue.httpStatus}` }];
     }
 
-    const codecs = [...issue.videoCodecs, ...issue.audioCodecs].join(', ');
-    if (codecs) {
+    const codecs = [
+        {
+            labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_VIDEO_CODECS',
+            value: issue.videoCodecs.join(', '),
+        },
+        {
+            labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_AUDIO_CODECS',
+            value: issue.audioCodecs.join(', '),
+        },
+    ].filter(({ value }) => value);
+    if (codecs.length > 0) {
         return codecs;
     }
 
-    return issue.container || issue.mimeType || '';
+    if (issue.container) {
+        return [
+            {
+                labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_CONTAINER',
+                value: issue.container,
+            },
+        ];
+    }
+    return issue.mimeType
+        ? [
+              {
+                  labelKey: 'PLAYBACK_DIAGNOSTICS.DETAIL_MIME_TYPE',
+                  value: issue.mimeType,
+              },
+          ]
+        : [];
 }
 
 export function getDiagnosticCodecHint(issue: PlaybackDiagnostic): string {

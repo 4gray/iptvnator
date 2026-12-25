@@ -646,7 +646,7 @@ describe('SettingsProfilesSectionComponent', () => {
         ]);
     });
 
-    it('returns focus to the moved profile\'s menu button', async () => {
+    it("returns focus to the moved profile's menu button", async () => {
         const { fake, click, q, fixture } = await setup();
         document.body.appendChild(fixture.nativeElement);
         fake.client.reorder.mockResolvedValue(ok({}));

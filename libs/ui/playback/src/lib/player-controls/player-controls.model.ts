@@ -56,6 +56,8 @@ export interface PlayerTrack {
     id: number;
     label: string; // adapter pre-computes the display label
     selected: boolean;
+    /** The language the stream reports for an audio or subtitle track. */
+    language?: string;
 }
 
 /**

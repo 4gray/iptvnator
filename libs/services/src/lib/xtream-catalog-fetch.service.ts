@@ -23,6 +23,8 @@ export interface FetchedXtreamCatalog {
 /** A refresh of catalogs that are already saved. */
 export interface XtreamSavedCatalogRefresh {
     isSaved(type: XtreamContentType): Promise<boolean>;
+    /** Whether every downloaded catalog equals the one that is saved. */
+    isUnchanged?(catalogs: FetchedXtreamCatalog[]): Promise<boolean>;
 }
 
 /**
@@ -34,6 +36,28 @@ export class XtreamCatalogEmptiedError extends Error {
     constructor(readonly type: XtreamContentType) {
         super('The source returned an empty catalog.');
         this.name = 'XtreamCatalogEmptiedError';
+    }
+}
+
+/** Every downloaded catalog equals the saved one: nothing to replace. */
+class XtreamCatalogUnchangedError extends Error {
+    constructor() {
+        super('The source returned the catalog that is already saved.');
+        this.name = 'XtreamCatalogUnchangedError';
+    }
+}
+
+/**
+ * Kill switch: `off` asks for the categories of a section first and for its
+ * content afterwards, as before. Registered, remove by 0.29.
+ */
+const PARALLEL_KILL_SWITCH = 'iptvnator.xtreamParallelCatalogFetch';
+
+function fetchesSectionInParallel(): boolean {
+    try {
+        return localStorage.getItem(PARALLEL_KILL_SWITCH) !== 'off';
+    } catch {
+        return true;
     }
 }
 
@@ -67,15 +91,27 @@ export class XtreamCatalogFetchService {
         saved?: XtreamSavedCatalogRefresh
     ): Promise<FetchedXtreamCatalog[]> {
         const catalogs: FetchedXtreamCatalog[] = [];
+        const parallel = fetchesSectionInParallel();
         for (const type of types) {
             publish(type, 'loading-categories');
-            const categories = await this.categories(playlist, type);
+            // Two requests of one section at a time; sections stay in turn,
+            // because panels limit the connections of an account.
+            const listing = this.categories(playlist, type);
+            const pending = parallel ? this.content(playlist, type) : null;
+            // A failed listing waits for its sibling: the caller frees the
+            // source afterwards, and a retry must not add to open requests.
+            const categories = await listing.catch(async (error) => {
+                await pending?.catch(() => undefined);
+                throw error;
+            });
             publish(type, 'loading-content');
-            const content = await this.content(playlist, type);
+            const content = await (pending ?? this.content(playlist, type));
             if (!content.length && (await saved?.isSaved(type)))
                 throw new XtreamCatalogEmptiedError(type);
             catalogs.push({ type, categories, content });
         }
+        if (await saved?.isUnchanged?.(catalogs))
+            throw new XtreamCatalogUnchangedError();
         return catalogs;
     }
 

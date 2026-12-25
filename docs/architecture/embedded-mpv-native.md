@@ -533,7 +533,7 @@ before and 8.1 ms after; the remainder is the software readback itself.
 
 The helper also observes `hwdec-current`, writes each change to stderr and
 reports it as `streamStats.hardwareDecoder` (`no` means software decoding).
-No UI shows it yet.
+The stream-info popover shows it as the "Decoder" row.
 
 Lifecycle safety: `EmbeddedMpvNativeService` watches the main window for
 `render-process-gone`, `did-navigate` (full reloads) and `destroyed` (window
@@ -1797,11 +1797,20 @@ packaged app of both architectures in `build-and-make.yaml` with native-view
 forced and plays a synthetic H.264 clip until the addon has drawn 120 frames.
 It logs which renderer (`gl` or `sw`) and decoder the runner used but accepts
 either, because a CI machine may lack OpenGL or VideoToolbox. The step fails
-the job on pull requests and only reports on master and tag builds until it
-has passed there on signed packages. Run it against any
+the job on pull requests, master and tag builds alike; it passed on the signed
+master packages of both architectures before it became blocking there. Run it
+against any
 packaged app by setting `IPTVNATOR_E2E_PACKAGED_EXECUTABLE` to
 `IPTVnator.app/Contents/MacOS/IPTVnator`; add
 `IPTVNATOR_EMBEDDED_MPV_RENDERER=sw` to cover the software fallback.
+The smoke also times frames 121 to 240 of the 25 fps clip (4.8 s of video)
+and fails above 15 s. mpv announces the next frame while the software renderer
+still draws the current one; the render queue has to remember that request,
+otherwise the frame is drawn only after mpv gives up waiting for it and
+playback runs at a few frames per second.
+The software renderer must also call `mpv_render_context_report_swap` for every
+frame: hidden frames report theirs, and once mpv has seen one report it waits up
+to 200 ms for each later one.
 Bundled package layouts must include the generated notices and exact license
 tree. The separately uploaded
 `linux-frame-copy-runtime-sources.tar.xz` contains the exact archive set,

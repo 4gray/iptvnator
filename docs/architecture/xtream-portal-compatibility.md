@@ -75,7 +75,25 @@ changes nothing; a failure during it leaves the type incomplete and the next
 import of the opened source finishes it. The flow that clears first remains
 for Clear catalog, for a source with no section selected, for a source whose
 restore is still pending (its catalog is already gone or incomplete) and behind the kill switch
-`localStorage['iptvnator.xtreamRefreshInPlace'] = 'off'`. Browser backup tests
+`localStorage['iptvnator.xtreamRefreshInPlace'] = 'off'`.
+
+Refresh source leaves the saved rows alone when the source returned the
+catalog they were written from. After a finished in-place refresh the flow
+stores a SHA-256 of each downloaded answer (categories and content as sent) in
+`app_state` under `xtreamCatalogFingerprintKey(playlistId, type)`. The next
+refresh compares after downloading: when every selected type matches, its
+import status is `completed` and its rows exist, `XtreamCatalogFetchService`
+throws `XtreamCatalogUnchangedError` before anything is replaced and the flow
+reports an ordinary success. One changed type replaces all selected types.
+The database worker clears the fingerprint in `saveXtreamContent`, the only
+writer of catalog rows, so a present value always describes the saved rows;
+a missing value, a failed read or no WebCrypto counts as changed. Bump
+`FINGERPRINT_VERSION` when the rows written from one answer change. Kill
+switch: `localStorage['iptvnator.xtreamRefreshSkipUnchanged'] = 'off'`.
+`XtreamCatalogFetchService.all` asks for the categories and the content of one
+type together and takes the types in turn, because panels limit the
+connections of an account; `localStorage['iptvnator.xtreamParallelCatalogFetch']
+= 'off'` restores one request at a time. Browser backup tests
 use `PwaXtreamBackupStorage` export/restore to preserve typed collection identity,
 saved snapshots and artwork. Manage Categories writes explicit SQLite choices
 through `DatabaseService` on desktop. The browser stores changed provider IDs

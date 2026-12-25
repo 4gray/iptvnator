@@ -357,7 +357,7 @@ describe('SportsRouteComponent', () => {
         await settle();
         const view = fixture.debugElement.children[0].componentInstance;
         view.sport.set('hockey');
-        view.liveOnly.set(true);
+        view.air.set('live');
         params.next(convertToParamMap({ q: 'nightstar' }));
         await settle();
         await new Promise((resolve) => setTimeout(resolve, 300));
@@ -377,6 +377,7 @@ describe('SportsRouteComponent', () => {
                         { sport: 'hockey', count: 10 },
                     ],
                     leagues: [],
+                    air: { all: 420, live: 30, replay: 300 },
                 },
             }),
         });
@@ -400,18 +401,23 @@ describe('SportsRouteComponent', () => {
         expect(last?.sport).toBeUndefined();
     });
 
-    it('asks a cut day again each minute while Live only is on', async () => {
-        const facets = { scopedCount: 420, sports: [], leagues: [] };
+    it('asks a cut day again each minute for live, replays and their counts', async () => {
+        const facets = {
+            scopedCount: 420,
+            sports: [],
+            leagues: [],
+            air: { all: 420, live: 30, replay: 300 },
+        };
         const { fixture, route, load, settle } = setup({
             status: 'ok',
             guide: answer({ truncated: true, facets }),
         });
         await settle();
         const view = fixture.debugElement.children[0].componentInstance;
-        view.liveOnly.set(true);
+        view.air.set('live');
         await settle();
         const asked = load.mock.calls.length;
-        expect(load.mock.calls.at(-1)?.[0]).toMatchObject({ liveOnly: true });
+        expect(load.mock.calls.at(-1)?.[0]).toMatchObject({ air: 'live' });
 
         // The same minute changes nothing; the next one asks again.
         const minute = Math.floor(route.nowMs() / 60_000);
@@ -422,12 +428,13 @@ describe('SportsRouteComponent', () => {
         await settle();
         expect(load).toHaveBeenCalledTimes(asked + 1);
 
-        // Without Live only the clock asks nothing.
-        view.liveOnly.set(false);
+        // Under All the counts on the switch still follow the clock.
+        view.air.set('');
         await settle();
         const after = load.mock.calls.length;
         route.nowMs.set((minute + 3) * 60_000);
         await settle();
-        expect(load).toHaveBeenCalledTimes(after);
+        expect(load).toHaveBeenCalledTimes(after + 1);
+        expect(load.mock.calls.at(-1)?.[0].air).toBeUndefined();
     });
 });

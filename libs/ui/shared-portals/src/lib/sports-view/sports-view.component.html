@@ -6,7 +6,6 @@
     <header class="sports__bar">
         <h1 class="sports__title">
             {{ 'SPORTS.TITLE' | translate }}
-            <span class="sports__lab">{{ 'SPORTS.LAB' | translate }}</span>
         </h1>
         @if (state() === 'ready' || state() === 'loading') {
             <div
@@ -162,15 +161,6 @@
                 </button>
             }
             <button
-                type="button"
-                class="sports__chip"
-                data-test-id="sports-live-only"
-                [attr.aria-pressed]="liveOnly()"
-                (click)="liveOnly.set(!liveOnly())"
-            >
-                {{ 'SPORTS.LIVE_ONLY' | translate }}
-            </button>
-            <button
                 mat-icon-button
                 type="button"
                 class="sports__more"
@@ -319,6 +309,12 @@
                     [description]="'SPORTS.NO_MATCHES_DESCRIPTION' | translate"
                 />
             } @else if (!sections().length) {
+                @if (air()) {
+                    <!-- A side with nothing in it must not trap the user. -->
+                    <div class="sports__air-alone">
+                        <ng-container [ngTemplateOutlet]="airSwitch" />
+                    </div>
+                }
                 <app-state-view
                     variant="no-results"
                     data-test-id="sports-no-results"
@@ -332,6 +328,7 @@
             } @else {
                 <div class="sports__body">
                     <div class="sports__list" data-test-id="sports-list">
+                        <ng-container [ngTemplateOutlet]="airSwitch" />
                         @for (section of sections(); track section.timing) {
                             @if (section.folded) {
                                 <button
@@ -521,6 +518,23 @@
                                 </section>
                             }
                         }
+                        @if (unclear() > 0) {
+                            <button
+                                type="button"
+                                class="sports__fold"
+                                data-test-id="sports-air-unclear"
+                                [matTooltip]="'SPORTS.AIR.SHOW_ALL' | translate"
+                                (click)="air.set('')"
+                            >
+                                {{
+                                    'SPORTS.AIR.UNCLEAR'
+                                        | translate: { count: unclear() }
+                                }}
+                                <mat-icon aria-hidden="true"
+                                    >chevron_right</mat-icon
+                                >
+                            </button>
+                        }
                         @if (unchecked() > 0) {
                             <button
                                 type="button"
@@ -585,3 +599,27 @@
         }
     }
 </div>
+<ng-template #airSwitch>
+    <div
+        class="sports__air"
+        role="group"
+        [attr.aria-label]="'SPORTS.AIR.LABEL' | translate"
+    >
+        @for (tab of airTabs(); track tab.id) {
+            <button
+                type="button"
+                class="sports__air-tab"
+                [attr.data-test-id]="'sports-air-' + (tab.id || 'all')"
+                [attr.aria-pressed]="air() === tab.id"
+                [disabled]="!tab.count && air() !== tab.id"
+                (click)="air.set(tab.id)"
+            >
+                @if (tab.id === 'live') {
+                    <span class="sports__air-dot" aria-hidden="true"></span>
+                }
+                {{ 'SPORTS.AIR.' + tab.key | translate }}
+                <span class="sports__air-count">{{ tab.count }}</span>
+            </button>
+        }
+    </div>
+</ng-template>

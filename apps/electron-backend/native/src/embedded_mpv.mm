@@ -191,6 +191,8 @@ struct Session {
     std::atomic<bool> running{false};
     std::atomic<bool> renderScheduled{false};
     std::atomic<bool> renderNeeded{false};
+    // Software backend: mpv announced a frame since the last render started.
+    std::atomic<bool> softwareRenderRequested{false};
     // Whether anything displays the view. While false, frames are consumed
     // without drawing; the renderer reports it through setRenderVisible.
     std::atomic<bool> renderVisible{true};
@@ -657,6 +659,9 @@ void renderSoftwareFrame(const std::shared_ptr<Session>& session)
         );
         return;
     }
+    // consumeHiddenFrame reports swaps, and once mpv has seen one it waits
+    // up to 200 ms for the swap of every later frame.
+    mpv_render_context_report_swap(session->renderContext);
 
     CFDataRef frameData = CFDataCreate(
         kCFAllocatorDefault,
@@ -837,8 +842,17 @@ void scheduleRender(const std::shared_ptr<Session>& session)
 
     auto sessionCopy = session;
     dispatch_async(session->renderQueue, ^{
+      sessionCopy->softwareRenderRequested.store(false);
       renderSessionFrame(sessionCopy);
       sessionCopy->renderScheduled.store(false);
+      // mpv announces the next frame while this one is still being drawn.
+      // Dropping that request leaves the frame unrendered until mpv gives up
+      // on it, which held the software renderer at a few frames per second.
+      // Queue it as a new block instead of looping here: teardown waits on
+      // this serial queue and must get its turn between two frames.
+      if (sessionCopy->softwareRenderRequested.load()) {
+          scheduleRender(sessionCopy);
+      }
       // A show that arrived while this render ran had its request dropped
       // above; a paused session sends no new frame to retry it.
       if (sessionCopy->redrawPending.load() &&
@@ -859,6 +873,7 @@ void requestRender(const std::shared_ptr<Session>& session)
         return;
     }
 
+    session->softwareRenderRequested.store(true);
     scheduleRender(session);
 }
 
