@@ -70,11 +70,9 @@ export class WebVideoShakaControls {
         return (this.getPlayer()?.getAudioTracks() ?? []).map(
             (track, index) => ({
                 id: index,
-                label:
-                    track.label ||
-                    track.language ||
-                    `Audio ${index + 1}`,
+                label: track.label || track.language || `Audio ${index + 1}`,
                 language: track.language || undefined,
+                title: track.label || undefined,
                 selected: track.active,
             })
         );
@@ -152,6 +150,7 @@ export class WebVideoShakaControls {
             id: index,
             label: formatTextTrackLabel(track, index),
             language: track.language || undefined,
+            title: track.label || undefined,
             selected: track.active,
         }));
     }

@@ -324,12 +324,27 @@ rules. The app never contacts Wikidata.
    validates the request and adds the parental-lock state of the main
    process.
 4. `DB_FIND_SPORTS_GUIDE` runs on the read-only EPG search worker
-   (`database/operations/sports-guide.operations.ts`). One scan per window
-   and catalog scope is cached for five minutes and keyed by the newest
-   programme row and by SQLite's `data_version` for both the guide and the
-   attached catalogue, so a guide refresh and
-   any commit of another connection (a category lock, a channel edit, a
-   manual guide binding) invalidate it; Refresh bypasses it.
+   (`database/operations/sports-guide.operations.ts`). It keeps the scans of
+   the last four windows, each until nobody asked for it for 15 minutes, so
+   going back and forth between days reads no programme twice. A scan is
+   keyed by the newest programme row and the guide's `data_version`: a guide
+   refresh drops it, and Refresh bypasses it. The user's channels are a
+   separate step. Any commit to the attached catalogue moves its
+   `data_version`, also the history entry of a channel that was just
+   watched, so a moved counter or a changed lock scope only binds the
+   channels again (`rematchSportsCatalog`) and keeps the scan.
+   `start-window.ts` cuts the programme window exactly inside SQLite for the
+   UTC form imports store; any other spelling is checked per row.
+   Between visits `SportsVisitMemory` (`libs/services/src/lib/sports/`)
+   holds the last answers, the toolbar choice, the filters, the chosen match
+   and the list position in memory. Coming back shows that answer at once
+   and replaces it when the worker replies. It is given back only while the
+   lock state, the lab, the EPG switch and the time correction are what they
+   were, and it is dropped on a profile switch.
+   Kill switches: `IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE=1` (the worker holds
+   one window and any commit drops it) and
+   `localStorage['iptvnator.sportsInstantReturn'] = 'off'` (the screen
+   starts afresh on every visit).
 5. The engine is `database/operations/sports/`: `scan` (programmes to
    two-sided games), `match`, `team-dictionary` and `team-names` (sides,
    sport, qualifiers),

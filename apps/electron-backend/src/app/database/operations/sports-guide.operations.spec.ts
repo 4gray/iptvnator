@@ -389,8 +389,94 @@ describe('findSportsGuide', () => {
         programme('arena.one', ALPHA, 1320, 100, 'Football: Cedar vs Dune');
         findSportsGuide(sqlite, request(), 4000);
         expect(scans()).toBe(2);
+        // A scan in use is kept; one nobody asked for in a while is redone.
         findSportsGuide(sqlite, request(), 4000 + 6 * 60_000);
+        expect(scans()).toBe(2);
+        findSportsGuide(sqlite, request(), 4000 + 22 * 60_000);
         expect(scans()).toBe(3);
+    });
+
+    it('holds a scan per day', () => {
+        const prepare = jest.spyOn(sqlite, 'prepare');
+        const scans = () =>
+            prepare.mock.calls.filter(([sql]) =>
+                String(sql).includes('FROM epg_programs p LEFT JOIN')
+            ).length;
+        const tomorrow = {
+            fromMs: DAY + 24 * 60 * MINUTE,
+            toMs: DAY + 48 * 60 * MINUTE,
+        };
+        findSportsGuide(sqlite, request({ refresh: true }), 1000);
+        findSportsGuide(sqlite, request({ ...tomorrow, refresh: true }), 2000);
+        // Back and forth between the days reads no programme again.
+        expect(findSportsGuide(sqlite, request(), 3000).matches).toHaveLength(
+            1
+        );
+        findSportsGuide(sqlite, request(tomorrow), 4000);
+        expect(scans()).toBe(2);
+    });
+
+    it('binds channels again without a new scan when only the catalog changed', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'sports-guide-'));
+        const quote = (path: string) => path.replace(/'/g, "''");
+        const guideFile = join(dir, 'guide.db');
+        const catalogFile = join(dir, 'catalog.db');
+        sqlite.exec(`VACUUM INTO '${quote(guideFile)}'`);
+        sqlite.exec(`VACUUM INTO '${quote(catalogFile)}'`);
+        // The guide file holds no playlists: they come from the catalog.
+        const trim = new Database(guideFile);
+        trim.pragma('foreign_keys = OFF');
+        const objects = trim
+            .prepare(
+                `SELECT type, name FROM sqlite_master
+                 WHERE type IN ('trigger', 'view')
+                    OR (type = 'table' AND name IN ('playlists',
+                        'playlist_payloads', 'playlist_document_meta',
+                        'categories', 'content'))
+                 ORDER BY type = 'table'`
+            )
+            .all() as { type: string; name: string }[];
+        for (const { type, name } of objects) {
+            trim.exec(`DROP ${type.toUpperCase()} IF EXISTS "${name}"`);
+        }
+        trim.close();
+        const writer = new Database(catalogFile);
+        const reader = new Database(guideFile, { readonly: true });
+        reader.exec(`ATTACH '${quote(catalogFile)}' AS catalog`);
+        try {
+            const prepare = jest.spyOn(reader, 'prepare');
+            const scans = () =>
+                prepare.mock.calls.filter(([sql]) =>
+                    String(sql).includes('FROM epg_programs p LEFT JOIN')
+                ).length;
+            const names = () =>
+                findSportsGuide(reader, request({ parentalLockActive: true }))
+                    .matches[0].showings.flatMap((s) => s.shows)
+                    .flatMap((s) => s.options)
+                    .map((o) => o.name);
+            const before = names();
+            expect(before).toContain('Tides 2');
+            // What a viewed channel does: a write that changes no binding.
+            // (SQLite skips an update that sets the same values.)
+            writer.pragma('user_version = 901');
+            expect(names()).toEqual(before);
+            // A lock takes effect on the very next answer.
+            writer.exec('UPDATE categories SET locked = 1 WHERE id = 1');
+            expect(names()).not.toContain('Tides 2');
+            writer.exec('UPDATE categories SET locked = 0 WHERE id = 1');
+            expect(names()).toEqual(before);
+            expect(scans()).toBe(1);
+            // Kill switch: any commit to the catalog reads the guide again.
+            process.env['IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE'] = '1';
+            writer.pragma('user_version = 902');
+            expect(names()).toEqual(before);
+            expect(scans()).toBe(2);
+        } finally {
+            delete process.env['IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE'];
+            reader.close();
+            writer.close();
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it('rejects malformed and oversized requests before they reach the worker', () => {

@@ -437,4 +437,80 @@ describe('SportsRouteComponent', () => {
         expect(load).toHaveBeenCalledTimes(after + 1);
         expect(load.mock.calls.at(-1)?.[0].air).toBeUndefined();
     });
+
+    it('shows the last visit at once when the user comes back', async () => {
+        const { fixture, route, load, settle } = setup({
+            status: 'ok',
+            guide: answer({
+                truncated: true,
+                facets: {
+                    scopedCount: 420,
+                    sports: [
+                        { sport: 'soccer', count: 410 },
+                        { sport: 'hockey', count: 10 },
+                    ],
+                    leagues: [],
+                    air: { all: 420, live: 30, replay: 300 },
+                },
+            }),
+        });
+        await settle();
+        route.day.set(1);
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.air.set('live');
+        view.sport.set('hockey');
+        await settle();
+        const shown = route.guide();
+        fixture.destroy();
+
+        // The worker takes its time: the screen must not wait for it.
+        let finish: (result: SportsGuideResult) => void = () => undefined;
+        load.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+        const again = TestBed.createComponent(SportsRouteComponent);
+        again.detectChanges();
+        await Promise.resolve();
+        again.detectChanges();
+        const back = again.componentInstance;
+        expect(back.day()).toBe(1);
+        expect(back.state()).toBe('ready');
+        expect(back.guide()).toBe(shown);
+        expect(back.refreshing()).toBe(false);
+        expect(again.debugElement.children[0].componentInstance.air()).toBe(
+            'live'
+        );
+        // Not reset while there was no answer to judge the sport by.
+        expect(again.debugElement.children[0].componentInstance.sport()).toBe(
+            'hockey'
+        );
+        // The fresh answer replaces the remembered one.
+        // A capped or filtered answer always names its facets.
+        const fresh = answer({ rows: 7, facets: shown?.facets });
+        finish({ status: 'ok', guide: fresh });
+        await again.whenStable();
+        expect(back.guide()).toBe(fresh);
+
+        // "Read the guide again" never shows a remembered answer.
+        again.destroy();
+        const forced = TestBed.createComponent(SportsRouteComponent);
+        forced.detectChanges();
+        forced.componentInstance.reload(true);
+        forced.detectChanges();
+        expect(load.mock.calls.at(-1)?.[0].refresh).toBe(true);
+    });
+
+    it('replaces placeholders with the remembered day', async () => {
+        const { route, load, settle } = setup();
+        await settle();
+        const today = route.guide();
+        load.mockReturnValue(new Promise(() => undefined));
+        route.day.set(1);
+        await settle();
+        // The other day took long enough for the placeholders.
+        route.refreshing.set(true);
+        route.day.set(0);
+        await settle();
+        expect(route.guide()).toBe(today);
+        expect(route.refreshing()).toBe(false);
+    });
 });

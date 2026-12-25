@@ -9,6 +9,7 @@ import type {
 } from './sports.types';
 import { channelSignal, detect, resolveUnknownSports } from './match';
 import { matchCatalog } from './catalog';
+import { startWindowSql, startWindowValues } from './start-window';
 import { compactListing, contextRows } from './broadcast';
 
 const normalizeChannel = (name) =>
@@ -33,8 +34,6 @@ function linkFilter(column) {
         AND instr(${column},char(10))=0 AND instr(${column},char(13))=0 AND instr(${column},char(9))=0`;
 }
 
-/** Provider offsets and legacy formats move a stored string by under 48 h. */
-const SLACK_MS = 48 * 60 * 60 * 1000;
 /** How much of a programme description the programme dialog may show. */
 const SPORTS_DETAIL_CHARS = 600;
 
@@ -85,10 +84,9 @@ function programmeRows(db: SportsDb, linksOnly: boolean, from: Date, to: Date) {
             END next_start,
             c.rowid ref FROM epg_programs p LEFT JOIN epg_channel_sources c
             ON c.channel_id=p.channel_id AND c.source_url=p.source_url
-            WHERE p.start>=? AND p.start<? ${linksOnly ? 'AND ' + linkFilter('p.source_url') : ''}`);
+            WHERE ${startWindowSql('p.start')} ${linksOnly ? 'AND ' + linkFilter('p.source_url') : ''}`);
     return rows.iterate(
-        new Date(+from - SLACK_MS).toISOString(),
-        new Date(+to + SLACK_MS).toISOString()
+        ...startWindowValues(+from, +to)
     ) as Iterable<SportsProgrammeRow>;
 }
 
@@ -236,6 +234,9 @@ export function scan(
     db.exec('BEGIN');
     try {
         state.channels = loadChannels(db, linksOnly, review);
+        // One list per channel, shared by every row that names the channel:
+        // a later catalog pass refills it without a new programme scan.
+        for (const ch of state.channels.values()) ch.matches = [];
         if (review) catalog = matchCatalog(db, state.channels, catalogOptions);
         for (const row of programmeRows(db, linksOnly, from, to)) {
             takeRow(state, row);
@@ -263,6 +264,7 @@ export function scan(
         hits,
         missed: state.missed,
         channels: state.seen,
+        channelIndex: state.channels,
         from,
         to,
         catalog,

@@ -137,6 +137,17 @@ export interface SportsViewFilters {
     mineOnly: boolean;
 }
 
+/**
+ * What the Sports view keeps between two visits in one session: the
+ * filters, the opened sections, the chosen match and the list position.
+ */
+export interface SportsViewMemory extends SportsViewFilters {
+    opened: readonly string[];
+    details: boolean;
+    selectedId: string | null;
+    scrollTop: number;
+}
+
 /** Matches behind each side of the switch; `all` also holds the unclear. */
 export interface SportsAirCounts {
     all: number;

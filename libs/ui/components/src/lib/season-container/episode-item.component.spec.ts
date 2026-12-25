@@ -65,6 +65,33 @@ describe('EpisodeItemComponent', () => {
         expect(q('.episode-item__progress')).toBeNull();
     });
 
+    it('ends the meta line with the resolution the provider states', () => {
+        const video = { codec_name: 'hevc', width: 3840, height: 2160 };
+        fixture.componentRef.setInput('episode', episode({ video }));
+        fixture.detectChanges();
+
+        expect(q('[data-testid="episode-quality"]')?.textContent).toBe(
+            '4K · HEVC'
+        );
+        expect(q('.episode-item__meta')?.textContent).toMatch(
+            /DURATION_MINUTES\s*·\s*4K · HEVC/
+        );
+
+        fixture.componentRef.setInput(
+            'episode',
+            episode({ video, duration_secs: undefined })
+        );
+        fixture.detectChanges();
+        expect(q('.episode-item__meta')?.textContent?.trim()).toBe('4K · HEVC');
+
+        fixture.componentRef.setInput(
+            'episode',
+            episode({ video: { codec_name: 'hevc' } })
+        );
+        fixture.detectChanges();
+        expect(q('[data-testid="episode-quality"]')).toBeNull();
+    });
+
     it('shows the bar and the time left for a started episode', () => {
         fixture.componentRef.setInput('position', position(900));
         fixture.detectChanges();

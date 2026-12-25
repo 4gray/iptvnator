@@ -31,6 +31,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { sameTimelineSegments } from '../player-controls/chapter-timeline-segments';
 import { PlayerControlsComponent } from '../player-controls/player-controls.component';
+import { providePlayerSeriesKey } from '../player-controls/series-track-choice';
 import {
     type PictureAdjustmentChange,
     PlayerPictureSettingsComponent,
@@ -97,7 +98,13 @@ const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
         PlayerPictureSettingsComponent,
         TranslatePipe,
     ],
-    providers: [EmbeddedMpvControlsAdapter, EmbeddedMpvSessionController],
+    providers: [
+        EmbeddedMpvControlsAdapter,
+        EmbeddedMpvSessionController,
+        providePlayerSeriesKey(
+            () => inject(EmbeddedMpvPlayerComponent).playback
+        ),
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         class: 'embedded-mpv-player-host',

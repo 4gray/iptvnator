@@ -184,6 +184,9 @@ export class VodDetailsMultiSourceUiService {
             : null;
     };
 
+    /** The pinned copy the primary button starts, if not the route's own. */
+    readonly pinnedCopy = this.primaryAction.foreignPin;
+
     /** True when the primary button acts on a pinned copy, not the route's. */
     readonly primaryIsPinnedCopy = computed(
         () => this.primaryAction.foreignPin() !== null

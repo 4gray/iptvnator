@@ -135,6 +135,18 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "IPTVNATOR_DISABLE_SPORTS_SCAN_REUSE",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.sportsInstantReturn",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ",
             "kind": "env",
             "added": "0.27.0",
@@ -197,6 +209,12 @@
         {
             "name": "IPTVNATOR_DISABLE_EPG_FAST_IMPORT",
             "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "xtream-open:cached-first",
+            "kind": "localStorage",
             "added": "0.27.0",
             "removeIn": "0.29.0"
         },

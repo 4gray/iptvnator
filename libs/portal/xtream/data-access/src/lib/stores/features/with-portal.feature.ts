@@ -29,6 +29,12 @@ export interface PortalState {
     currentPlaylist: XtreamPlaylistData | null;
     portalStatus: PortalStatusType;
     /**
+     * Whether `portalStatus` is an answer about the current playlist. Until
+     * then it is only the initial value: the saved catalog can be on screen
+     * before the account check returns.
+     */
+    isPortalStatusKnown: boolean;
+    /**
      * The account's expiration (Unix seconds) from the last status answer
      * about the current playlist; null when the panel reports none.
      */
@@ -42,6 +48,7 @@ const initialPortalState: PortalState = {
     playlistId: null,
     currentPlaylist: null,
     portalStatus: 'unavailable',
+    isPortalStatusKnown: false,
     portalExpiresAtSeconds: null,
 };
 
@@ -66,6 +73,12 @@ function readAllowedOutputFormats(
         ? formats.map((format) => format.trim()).filter(Boolean)
         : undefined;
 }
+
+/** A status the portal, or its silence, has answered with. */
+const answered = (portalStatus: PortalStatusType) => ({
+    portalStatus,
+    isPortalStatusKnown: true,
+});
 
 /**
  * Portal feature store for managing the current Xtream playlist and status.
@@ -200,7 +213,7 @@ export function withPortal() {
                 async checkPortalStatus(): Promise<PortalStatusType> {
                     const playlist = store.currentPlaylist();
                     if (!playlist) {
-                        patchState(store, { portalStatus: 'unavailable' });
+                        patchState(store, answered('unavailable'));
                         return 'unavailable';
                     }
 
@@ -236,7 +249,7 @@ export function withPortal() {
                             answersFor(current, credentials);
                         if (describesCurrent) {
                             patchState(store, {
-                                portalStatus,
+                                ...answered(portalStatus),
                                 portalExpiresAtSeconds:
                                     resolveXtreamPortalExpiration(response),
                                 currentPlaylist: {
@@ -273,7 +286,7 @@ export function withPortal() {
                             current?.id === playlist.id &&
                             answersFor(current, credentials)
                         ) {
-                            patchState(store, { portalStatus: 'unavailable' });
+                            patchState(store, answered('unavailable'));
                         }
                         // The old panel's failure says nothing about a
                         // playlist selected or edited meanwhile.

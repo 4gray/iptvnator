@@ -239,14 +239,6 @@
             "Async function 'requestWithValidatedRedirects'": [32]
         }
     },
-    "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
-        "complexity": {
-            "Arrow function": [29]
-        },
-        "max-lines-per-function": {
-            "Method 'setupParser'": [165]
-        }
-    },
     "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {
         "max-lines-per-function": {
             "Function 'runEpgCoverageReplacementScenario'": [317]
@@ -770,7 +762,7 @@
     },
     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts": {
         "complexity": {
-            "Async method 'syncRouteContext'": [47]
+            "Async method 'syncRouteContext'": [43]
         }
     },
     "libs/services/src/lib/playlist-backup-validation.ts": {

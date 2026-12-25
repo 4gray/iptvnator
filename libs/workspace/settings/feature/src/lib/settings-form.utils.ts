@@ -26,6 +26,8 @@ import {
     normalizeStartupWindowMode,
     normalizeSystemTheme,
     normalizeThemeAccent,
+    type OnlineSkipLookupConsent,
+    onlineSkipLookupConsent,
     Settings,
     CollectionScopeSetting,
     StartupBehavior,
@@ -78,6 +80,7 @@ export function createSettingsForm(
         playerUpNextCard: true,
         playerSkipIntro: true,
         playerAutoSkipIntro: false,
+        playerSkipIntroOnline: 'ask' as OnlineSkipLookupConsent,
         playerAudioLanguage: '',
         playerSubtitleLanguage: '',
         playerRememberTrackLanguage: true,
@@ -273,13 +276,20 @@ function epgPreferenceFlags(
     };
 }
 
-/** The audio and subtitle language rows; '' means no preference. */
+/**
+ * The audio and subtitle language rows ('' means no preference) and the
+ * answer about looking intro times up online.
+ */
 function trackLanguageSettings(value: {
     playerAudioLanguage?: string | null;
     playerSubtitleLanguage?: string | null;
     playerRememberTrackLanguage?: boolean | null;
+    playerSkipIntroOnline?: string | null;
 }): Partial<Settings> {
     return {
+        playerSkipIntroOnline: onlineSkipLookupConsent(
+            value.playerSkipIntroOnline
+        ),
         playerAudioLanguage: value.playerAudioLanguage ?? '',
         playerSubtitleLanguage: value.playerSubtitleLanguage ?? '',
         playerRememberTrackLanguage:

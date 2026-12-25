@@ -46,8 +46,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(hlsInstances).toHaveLength(1);
         expect(adapter.capabilities().audioTracks).toBe(true);
         expect(adapter.state().audioTracks).toEqual([
-            { id: 0, label: 'English', selected: true },
-            { id: 1, label: 'Deutsch', selected: false },
+            { id: 0, label: 'English', selected: true, title: 'English' },
+            { id: 1, label: 'Deutsch', selected: false, title: 'Deutsch' },
         ]);
     });
 

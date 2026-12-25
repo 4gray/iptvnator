@@ -6,7 +6,7 @@ import { finished } from 'stream/promises';
 import { brotliCompressSync, deflateSync, gzipSync } from 'zlib';
 import { createOptionalEpgGunzip } from './epg-optional-gunzip';
 import { createDecodedEpgStream } from './epg-stream-decoder';
-import { StreamingEpgParser } from './epg-streaming-parser';
+import { StreamingEpgParser } from '@iptvnator/shared/epg-parser';
 
 const xmltvFixture =
     '<?xml version="1.0" encoding="utf-8" ?>' +

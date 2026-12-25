@@ -1,5 +1,5 @@
 import { readSimpleProgrammes } from './epg-simple-programme';
-import { parseXmltvDate, type ParsedProgram } from './epg-streaming-parser';
+import { parseXmltvDate, type ParsedProgram } from './index';
 
 describe('readSimpleProgrammes', () => {
     const start = 'start="20300101120000 +0000"';
@@ -39,7 +39,7 @@ describe('readSimpleProgrammes', () => {
     ])(
         'leaves invalid or unsupported records at the cursor for SAX (case %#)',
         (xml) => {
-            const accept = jest.fn();
+            const accept = vi.fn();
             expect(readSimpleProgrammes(xml, 0, parseXmltvDate, accept)).toBe(
                 0
             );
