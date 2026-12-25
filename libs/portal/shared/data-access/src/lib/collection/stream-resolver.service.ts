@@ -14,6 +14,7 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
+    withSplitPlaylistRead,
 } from '@iptvnator/services';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
@@ -25,7 +26,6 @@ import {
     epgProviderClockMs,
     isFullStalkerPortalPlaylist,
     Playlist,
-    readAppPlaylist,
     StalkerPortalItem,
     isStalkerStreamCredentialSafe,
     ResolvedPortalPlayback,
@@ -183,7 +183,11 @@ export class StreamResolverService {
         }
 
         try {
-            return (await readAppPlaylist(bridge, playlistId)) ?? undefined;
+            return (
+                (await withSplitPlaylistRead(bridge).dbGetAppPlaylist(
+                    playlistId
+                )) ?? undefined
+            );
         } catch {
             return undefined;
         }
