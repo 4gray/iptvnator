@@ -538,7 +538,7 @@
     },
     "libs/portal/stalker/feature/src/lib/stalker-catalog-watch-filter.ts": {
         "max-lines-per-function": {
-            "Function 'createStalkerCatalogWatchFilter'": [163]
+            "Function 'createStalkerCatalogWatchFilter'": [156]
         }
     },
     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts": {

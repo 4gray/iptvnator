@@ -105,9 +105,27 @@ export interface StalkerCatalogListing {
      */
     categoryId: string;
     sortBy: StalkerCatalogListingSort;
-    /** Categories left out (hidden or locked); used by the new titles. */
+    /**
+     * Categories left out (hidden or locked); used by the new titles and by
+     * every genre question.
+     */
     excludeCategoryIds?: string[];
+    /**
+     * Only titles whose genre text is one of these, as
+     * `StalkerCatalogGenreText` lists them.
+     */
+    genreTexts?: string[];
 }
+
+/** A list of the local copy whose genres are asked for. */
+export interface StalkerCatalogGenreQuery {
+    type: StalkerCatalogType;
+    term: string;
+    listing: StalkerCatalogListing;
+}
+
+/** The portal's own genre text and how many titles of the list carry it. */
+export type StalkerCatalogGenreText = readonly [text: string, titles: number];
 
 /** A search over the local copy; pages are numbered from 1. */
 export interface StalkerCatalogSearchQuery {

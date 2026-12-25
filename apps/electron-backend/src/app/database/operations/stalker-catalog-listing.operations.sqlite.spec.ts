@@ -13,7 +13,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { saveStalkerCatalogPage } from './stalker-catalog.operations';
-import { searchStalkerCatalog } from './stalker-catalog-search.operations';
+import {
+    getStalkerCatalogGenres,
+    searchStalkerCatalog,
+} from './stalker-catalog-search.operations';
 
 const item = (
     id: string,
@@ -196,6 +199,87 @@ describe('Stalker category pages from the local copy', () => {
         expect(
             await list({ categoryId: STALKER_CATALOG_NEW_CATEGORY_ID })
         ).toEqual({ items: [], total: 0 });
+    });
+
+    describe('genres', () => {
+        const GENRES: Record<string, unknown> = {
+            '1': 'drama, fiction',
+            '2': 'fiction',
+            '3': 'fiction',
+            '4': 'drama, fiction',
+            '5': '',
+        };
+        const withGenres = () =>
+            TITLES.map((title) => ({
+                ...title,
+                payload: {
+                    ...title.payload,
+                    genres_str: GENRES[title.providerId],
+                },
+            }));
+        const genres = async (
+            listing: Partial<StalkerCatalogListing>,
+            term = ''
+        ) => {
+            const texts = await getStalkerCatalogGenres(db, 'portal', {
+                type: 'vod',
+                term,
+                listing: { categoryId: '7', sortBy: 'added', ...listing },
+            });
+            return texts && Object.fromEntries(texts);
+        };
+
+        it('counts the genre texts of the list, without empty ones', async () => {
+            await store({ items: withGenres() });
+            expect(await genres({})).toEqual({
+                'drama, fiction': 2,
+                fiction: 1,
+            });
+            expect(await genres({ categoryId: '*' })).toEqual({
+                'drama, fiction': 2,
+                fiction: 2,
+            });
+            expect(await genres({ categoryId: '*' }, 'al')).toEqual({
+                'drama, fiction': 1,
+                fiction: 1,
+            });
+            expect(
+                await genres({ categoryId: '*', excludeCategoryIds: ['7'] })
+            ).toEqual({ fiction: 1 });
+        });
+
+        it('narrows a page and its total to the chosen texts', async () => {
+            await store({ items: withGenres() });
+            const drama = { genreTexts: ['drama, fiction'] };
+            expect(await titles(drama)).toEqual(['Stalker', 'solaris']);
+            expect((await list(drama, { pageSize: 1 }))?.total).toBe(2);
+            expect(
+                await titles({ categoryId: '*', genreTexts: ['fiction'] })
+            ).toEqual(['Alien', 'Brazil']);
+            expect(
+                await titles({
+                    categoryId: '*',
+                    genreTexts: ['fiction'],
+                    excludeCategoryIds: ['8'],
+                })
+            ).toEqual(['Alien']);
+            // No title of a known category is an answer, not the portal's.
+            expect((await list({ genreTexts: [] }))?.total).toBe(0);
+        });
+
+        it('has no genres for a list the portal has to answer', async () => {
+            await store({ status: 'running', items: withGenres() });
+            expect(await genres({})).toBeNull();
+            await store({
+                run: 2,
+                items: withGenres().map((title) => ({ ...title, added: null })),
+            });
+            expect(await genres({})).toBeNull();
+            expect(await genres({ sortBy: 'name' })).toEqual({
+                'drama, fiction': 2,
+                fiction: 1,
+            });
+        });
     });
 
     it('rejects a listing it does not understand', async () => {

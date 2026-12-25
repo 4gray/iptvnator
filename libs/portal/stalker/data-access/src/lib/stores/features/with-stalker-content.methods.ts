@@ -1,4 +1,5 @@
 import { patchState } from '@ngrx/signals';
+import type { CatalogGenreKey } from '@iptvnator/portal/shared/util';
 import { DataService, ParentalLockService } from '@iptvnator/services';
 import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import { StalkerCategoryItem, StalkerItvChannel } from '../../models';
@@ -8,6 +9,7 @@ import {
     findStalkerHandoffChannel,
     resolveStalkerWithheldCategoryIds,
 } from '../utils';
+import { stalkerGenreScope } from './with-stalker-content.genres';
 import {
     buildCategoryPatch,
     StalkerContentStore,
@@ -73,6 +75,7 @@ export function stalkerContentMethods({
                     store.selectedCategoryId(),
                     store.searchPhrase(),
                     store.contentSortMode(),
+                    store.genreChoice(),
                     store.page(),
                 ]);
             const owner = identity();
@@ -129,9 +132,25 @@ export function stalkerContentMethods({
          * that a check just added titles to.
          */
         reloadContent() {
-            patchState(store, { appendError: null });
+            // The genres are of the rows read before: keep them on screen, but
+            // under no list, so the reload reads them again.
+            const genres = store.genreTexts();
+            patchState(store, {
+                appendError: null,
+                genreTexts: genres && { ...genres, listKey: '' },
+            });
             store.setPage?.(0);
             store.getContentResource.reload();
+        },
+        /** Narrows the list on screen to one genre; `null` shows all of it. */
+        setGenreFilter(genre: CatalogGenreKey | null) {
+            store.setPage?.(0);
+            patchState(store, {
+                genreChoice: genre && {
+                    scope: stalkerGenreScope(store),
+                    genre,
+                },
+            });
         },
         setItvChannels(channels: StalkerItvChannel[]) {
             patchState(store, {

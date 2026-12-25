@@ -1,4 +1,5 @@
 import { computed, type Signal } from '@angular/core';
+import { buildGenreTextFacets } from '@iptvnator/portal/shared/util';
 import { ParentalLockService } from '@iptvnator/services';
 import {
     getStalkerLiveRowGenre,
@@ -12,6 +13,10 @@ import {
 } from '../../stalker-channel-visibility';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
 import { withoutWithheldStalkerItems } from '../utils';
+import {
+    activeStalkerGenre,
+    stalkerGenreScope,
+} from './with-stalker-content.genres';
 import {
     getCategoriesByType,
     StalkerContentSignals,
@@ -217,6 +222,14 @@ export function stalkerCatalogComputed({
         hasMoreContent: computed(
             () => store.paginatedContent().length < store.totalCount()
         ),
+        /** Genres of the list on screen; empty unless the copy serves it. */
+        genreFacets: computed(() => {
+            const genres = store.genreTexts();
+            return genres?.scope === stalkerGenreScope(store)
+                ? buildGenreTextFacets(genres.texts)
+                : [];
+        }),
+        activeGenre: computed(() => activeStalkerGenre(store)),
         hasContentAppendError: computed(() => store.appendError() !== null),
         getSelectedCategory: computed(() => {
             const categoryId = store.selectedCategoryId();
