@@ -14,6 +14,13 @@ test('only known decorative tokens after a language prefix are replaced for TV d
         ['EN \uD83C\uDDFA\uD83C\uDDF8 Home fixture', 'EN Home fixture'],
         ['FR \uE123 Cinéma à Montréal', 'FR Cinéma à Montréal'],
         ['EN \u25A1 Home fixture', 'EN Home fixture'],
+        ['EN \u22C6 Home Alone', 'EN * Home Alone'],
+        ['FR \u22C6 Cinéma à Montréal', 'FR * Cinéma à Montréal'],
+        ['[FR] \u22C6 Été', '[FR] * Été'],
+        ['EN * Home Alone', 'EN * Home Alone'],
+        ['EN Home \u22C6 Alone', 'EN Home \u22C6 Alone'],
+        ['Home \u22C6 Alone', 'Home \u22C6 Alone'],
+        ['EN \u22C6', 'EN \u22C6'],
         ['EN \u2759 Home fixture', 'EN Home fixture'],
         ['EN \uFFFD Home fixture', 'EN Home fixture'],
         ['[FR] \uD83C\uDFF3\uFE0F\u200D\uD83C\uDF08 Été', '[FR] Été'],
@@ -169,6 +176,54 @@ test('channel and episode display sanitize only provider media titles and retain
         assert.equal(seen[1], episode);
         assert.equal(channel.title, 'EN \u25A1 Channel fixture');
         assert.equal(episode.title, 'FR \uE123 Episode fixture');
+    } finally {
+        await act(() => render(null, root));
+    }
+});
+
+test('actual language-tagged star operator is ASCII on the resume card without changing the stored title', async (t) => {
+    browser(t);
+    const root = document.createElement('div');
+    const rawTitle = 'EN \u22C6 Home Alone';
+    const item: Media = Object.freeze({
+        id: 'movie:fixture',
+        sourceId: 'source',
+        providerId: '007',
+        title: rawTitle,
+        kind: 'movie',
+        raw: Object.freeze({ title: rawTitle }),
+    });
+    const progress: Progress = { item, seconds: 30, duration: 120, updated: 1 };
+    const seen: Media[] = [];
+    try {
+        await act(() =>
+            render(
+                h(ResumeCard, { progress, open: () => seen.push(item) }),
+                root
+            )
+        );
+        assert.equal(
+            root.querySelector('strong')?.textContent,
+            'EN * Home Alone'
+        );
+        assert.equal(
+            root.querySelector('article')?.getAttribute('aria-label'),
+            'EN * Home Alone'
+        );
+        assert.equal(
+            root.querySelector('progress')?.getAttribute('aria-label'),
+            'EN * Home Alone: viewing progress'
+        );
+        assert.equal(
+            root.querySelector('button')?.dataset.focus,
+            'movie:fixture'
+        );
+        root.querySelector('button')?.click();
+        assert.equal(seen[0], item);
+        assert.equal(item.title, rawTitle);
+        assert.equal(item.raw.title, rawTitle);
+        assert.equal(mediaTitle(item), rawTitle);
+        assert.equal(item.providerId, '007');
     } finally {
         await act(() => render(null, root));
     }

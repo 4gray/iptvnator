@@ -6,7 +6,13 @@
 const prefixedDecoration =
     /^([A-Z]{2,3}|\[[A-Z]{2,3}\])[ \t]*(?:(?:[\u2500-\u27BF\uE000-\uF8FF\uFFFD]|\uD83C[\uDDE6-\uDDFF\uDF00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF])[\uFE0E\uFE0F\u200D]*)+[ \t]*/;
 
+// U+22C6 STAR OPERATOR appears in provider language-tagged names but is not
+// included in the bundled TV font. Retain its visible meaning with ASCII *.
+// Restrict the substitution to the prefix separator, not stars in a title.
+const prefixedStar = /^([A-Z]{2,3}|\[[A-Z]{2,3}\])[ \t]+\u22C6[ \t]+(?=\S)/;
+
 export function tvDisplayTitle(raw: string): string {
+    if (prefixedStar.test(raw)) return raw.replace(prefixedStar, '$1 * ');
     const prefix = prefixedDecoration.exec(raw);
     if (!prefix) return raw;
     const title = raw.slice(prefix[0].length);
