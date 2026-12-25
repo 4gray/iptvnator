@@ -53,6 +53,7 @@ jest.mock('drizzle-orm', () => ({
 
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
+import * as contentMerge from './xtream-content-merge';
 import {
     buildM3uGlobalSearchResults,
     globalSearch,
@@ -285,6 +286,49 @@ describe('content.operations', () => {
             }),
         ]);
         expect(run).toHaveBeenCalled();
+    });
+
+    it('merges the answer into the saved rows when a refresh kept them', async () => {
+        jest.requireMock(
+            './xtream-catalog-merge-state'
+        ).isXtreamCatalogMergeArmed.mockReturnValueOnce(true);
+        const write = jest
+            .spyOn(contentMerge, 'writeXtreamContent')
+            .mockResolvedValueOnce({ success: true, count: 2 });
+        const existingContentFrom = jest.fn().mockReturnValue({
+            innerJoin: jest.fn().mockReturnValue({
+                where: jest.fn().mockResolvedValue([{ count: 2 }]),
+            }),
+        });
+        const categoriesFrom = jest.fn().mockReturnValue({
+            where: jest.fn().mockResolvedValue([{ id: 42, xtreamId: 201 }]),
+        });
+        const db = {
+            select: jest
+                .fn()
+                .mockReturnValueOnce({ from: existingContentFrom })
+                .mockReturnValueOnce({ from: categoriesFrom }),
+        } as unknown as AppDatabase;
+
+        // Saved rows alone end a save early; an armed merge does not.
+        await expect(
+            saveContent(
+                db,
+                'playlist-1',
+                [{ category_id: '201', name: 'News Live', stream_id: '100' }],
+                'live'
+            )
+        ).resolves.toEqual({ success: true, count: 2 });
+
+        expect(write).toHaveBeenCalledWith(
+            db,
+            'playlist-1',
+            'live',
+            [expect.objectContaining({ categoryId: 42, xtreamId: 100 })],
+            true,
+            undefined
+        );
+        write.mockRestore();
     });
 
     it('stores separate movie catalog dates while preserving recently-added ranking', async () => {

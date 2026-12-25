@@ -85,8 +85,8 @@ refresh compares after downloading: when every selected type matches, its
 import status is `completed` and its rows exist, `XtreamCatalogFetchService`
 throws `XtreamCatalogUnchangedError` before anything is replaced and the flow
 reports an ordinary success. One changed type replaces all selected types.
-The database worker clears the fingerprint in `saveXtreamContent` and when it
-arms a merge (below), the two places a catalog write starts, so a present
+The database worker clears the fingerprint in `saveXtreamContent`, which
+writes the catalog rows of an import and of a merge (below), so a present
 value always describes the saved rows;
 a missing value, a failed read or no WebCrypto counts as changed. Bump
 `FINGERPRINT_VERSION` when the rows written from one answer change. Kill
