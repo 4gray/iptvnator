@@ -6,7 +6,7 @@
         class="content-card__activation"
         role="button"
         tabindex="0"
-        [attr.aria-label]="title()"
+        [attr.aria-label]="accessibleName()"
         [attr.aria-disabled]="disabled() || null"
         (click)="onCardClick()"
         (keydown.enter)="onCardKey($event)"
@@ -45,6 +45,11 @@
                     aria-hidden="true"
                 >
                     <span class="cover-title-overlay__text">{{ title() }}</span>
+                    @if (sourceLabel()) {
+                        <span class="cover-title-overlay__meta">{{
+                            sourceLabel()
+                        }}</span>
+                    }
                 </div>
             }
 
@@ -75,15 +80,25 @@
                     <p class="date-info" data-testid="favorite-catalog-status">
                         {{ statusLabel() }}
                     </p>
-                } @else if (date()) {
+                } @else if (date() || sourceLabel()) {
                     <p class="date-info">
-                        {{
-                            date()
-                                | date
-                                    : 'd MMM, HH:mm'
-                                    : undefined
-                                    : currentLocale()
-                        }}
+                        @if (sourceLabel()) {
+                            <span
+                                class="source-label"
+                                data-test-id="card-source"
+                                [title]="sourceLabel()"
+                                >{{ sourceLabel() }}</span
+                            >
+                        }
+                        @if (date()) {
+                            <span>{{
+                                date()
+                                    | date
+                                        : 'd MMM, HH:mm'
+                                        : undefined
+                                        : currentLocale()
+                            }}</span>
+                        }
                     </p>
                 }
             </div>

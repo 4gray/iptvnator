@@ -91,8 +91,20 @@
                 </div>
             } @else if (showEpg()) {
                 @if (epgProgram(); as program) {
-                    <div class="epg-title">
-                        {{ program.title }}
+                    <div class="epg-title" [class.with-source]="sourceLabel()">
+                        @if (sourceLabel(); as source) {
+                            <span class="with-source__text">{{
+                                program.title
+                            }}</span>
+                            <span
+                                class="source-label"
+                                data-test-id="channel-source"
+                                [title]="source"
+                                >{{ source }}</span
+                            >
+                        } @else {
+                            {{ program.title }}
+                        }
                     </div>
                     <div class="epg-timeline">
                         <span class="epg-time">{{
@@ -127,10 +139,33 @@
                         }}</span>
                     </div>
                 } @else if (!isRadio()) {
-                    <div class="epg-placeholder">
-                        {{ 'EPG.NO_PROGRAM_INFO' | translate }}
+                    <div
+                        class="epg-placeholder"
+                        [class.with-source]="sourceLabel()"
+                    >
+                        @if (sourceLabel(); as source) {
+                            <span class="with-source__text">{{
+                                'EPG.NO_PROGRAM_INFO' | translate
+                            }}</span>
+                            <span
+                                class="source-label"
+                                data-test-id="channel-source"
+                                [title]="source"
+                                >{{ source }}</span
+                            >
+                        } @else {
+                            {{ 'EPG.NO_PROGRAM_INFO' | translate }}
+                        }
                     </div>
                 }
+            } @else if (sourceLabel(); as source) {
+                <div
+                    class="source-label"
+                    data-test-id="channel-source"
+                    [title]="source"
+                >
+                    {{ source }}
+                </div>
             }
         </div>
     </button>

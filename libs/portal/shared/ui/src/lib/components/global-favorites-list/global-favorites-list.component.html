@@ -99,6 +99,7 @@
             (dragEnded)="onDragEnded(ch)"
             [logo]="ch.logo"
             [name]="ch.name"
+            [sourceLabel]="sourceLabel(ch)"
             [disabled]="isUnavailable(ch)"
             [hidden]="hiding.isHidden(ch.playlistId, ch.m3uChannel)"
             [statusLabel]="

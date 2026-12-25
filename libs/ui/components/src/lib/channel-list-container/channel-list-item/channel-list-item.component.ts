@@ -64,6 +64,8 @@ export class ChannelListItemComponent {
     readonly hidden = input(false);
     readonly statusLabel = input('');
     readonly statusIcon = input('');
+    /** Where the channel comes from; set in lists that mix sources. */
+    readonly sourceLabel = input('');
     readonly displayName = computed(() =>
         applyChannelNameStrip(
             this.name(),

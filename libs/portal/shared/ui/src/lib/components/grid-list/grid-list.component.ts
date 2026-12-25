@@ -31,6 +31,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { resolveGridYear } from './grid-card-year';
 import { createGridWindow } from './grid-window.controller';
 
 interface GridListItem {
@@ -161,6 +162,7 @@ export class GridListComponent {
         );
     }
     protected readonly resolveRating = resolveGridRating;
+    protected readonly resolveYear = resolveGridYear;
     protected readonly ratingLabelKey = (item: GridListItem): string =>
         formatGridRating(item.rating_imdb)
             ? 'XTREAM.IMDB_RATING'

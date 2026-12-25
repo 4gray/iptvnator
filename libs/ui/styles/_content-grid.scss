@@ -191,6 +191,15 @@
         word-break: break-word;
     }
 
+    .cover-title-overlay__meta {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--app-text-2xs);
+        font-weight: 400;
+    }
+
     &.cover-title-overlay--pinned {
         opacity: 1;
     }
@@ -231,5 +240,14 @@
         margin: var(--app-space-1) 0 0;
         font-size: var(--app-text-2xs);
         opacity: 0.6;
+    }
+
+    // A source name and a date rarely fit one poster width, and cutting the
+    // name would hide what tells two equal posters apart.
+    .source-label {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }

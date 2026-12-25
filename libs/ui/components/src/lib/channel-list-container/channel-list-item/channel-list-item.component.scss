@@ -182,6 +182,41 @@
     opacity: 0.84;
 }
 
+// Programme and source share the second line: the name keeps its full width,
+// and a long source name never takes more than its part.
+.with-source {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--app-space-2-5);
+
+    // The parts mute themselves; fading the line would fade the source twice.
+    opacity: 1;
+}
+
+.with-source__text,
+.source-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.epg-title .with-source__text {
+    opacity: 0.84;
+}
+
+.source-label {
+    font-size: var(--app-text-xs);
+    line-height: 1.2;
+    color: var(--app-muted-color);
+
+    .with-source & {
+        flex: 0 0 auto;
+        max-width: 55%;
+    }
+}
+
 .channel-status {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -320,6 +355,7 @@
     // The tint already supplies hierarchy. Fading the selected foreground
     // again makes programme text and times fail contrast in both themes.
     .epg-title,
+    .epg-title .with-source__text,
     .epg-time,
     .epg-placeholder {
         opacity: 1;
@@ -328,6 +364,7 @@
     .epg-title,
     .epg-time,
     .epg-placeholder,
+    .source-label,
     .drag-icon,
     .action-buttons button,
     .action-buttons mat-icon {

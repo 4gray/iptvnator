@@ -6,11 +6,7 @@
     @if (isLoading()) {
         @for (row of skeletonRows(); track row) {
             <div class="grid-skeleton-card" aria-hidden="true">
-                <div class="grid-skeleton-thumb">
-                    @if (variant() !== 'logo') {
-                        <span class="grid-skeleton-badge"></span>
-                    }
-                </div>
+                <div class="grid-skeleton-thumb"></div>
                 <div class="grid-skeleton-title">
                     <span
                         class="grid-skeleton-line grid-skeleton-line--primary"
@@ -38,8 +34,8 @@
         ) {
             @let i = $any(item);
             @let title = channelTitle(i) || ('PORTALS.UNTITLED' | translate);
-            <!-- No aria-label: the card is named by what it shows (rating,
-                 title, programme), so the name always contains the visible
+            <!-- No aria-label: the card is named by what it shows (title,
+                 year, rating, programme), so the name always contains the visible
                  text. The cover repeats the title only on the posters-only
                  wall, where the title itself is not rendered. -->
             @let coverAlt = postersOnly() ? title : '';
@@ -61,6 +57,11 @@
                 (keydown.space)="onSpaceKey($event, item)"
             >
                 @let poster = resolvePoster(i);
+                <!-- A channel has no rating worth a place on its card. -->
+                @let rating =
+                    variant() === 'logo' ? undefined : resolveRating(i);
+                @let year =
+                    variant() === 'logo' ? undefined : resolveYear(i, title);
                 @let artworkMissing = !poster || hasArtworkFailed(poster);
                 <div class="card-thumbnail-container">
                     @if (!artworkMissing) {
@@ -95,6 +96,11 @@
                             <span class="cover-title-overlay__text">{{
                                 title
                             }}</span>
+                            @if (rating) {
+                                <span class="cover-title-overlay__meta">{{
+                                    rating
+                                }}</span>
+                            }
                         </div>
                     }
                     @if (i.progress && i.progress > 0) {
@@ -148,18 +154,39 @@
                         />
                     }
                 </div>
-                @let rating = resolveRating(i);
-                @if (rating) {
-                    <div
-                        class="rating"
-                        [matTooltip]="ratingLabelKey(i) | translate"
-                    >
-                        <mat-icon>{{ appIcons.rating }}</mat-icon>{{ rating }}
-                    </div>
-                }
-                @if (!postersOnly()) {
+                @if (postersOnly()) {
+                    @if (rating) {
+                        <span class="visually-hidden">{{ rating }}</span>
+                    }
+                } @else {
                     <mat-card-actions>
                         <div class="title">{{ title }}</div>
+                        <!-- Windowed rows need one height, so there the line
+                             stays even when it has nothing to say. -->
+                        @if (
+                            year ||
+                            rating ||
+                            (gridWindow.enabled && variant() !== 'logo')
+                        ) {
+                            <div class="card-meta" data-test-id="grid-meta">
+                                @if (year) {
+                                    <span>{{ year }}</span>
+                                }
+                                @if (rating) {
+                                    <div
+                                        class="rating"
+                                        [matTooltip]="
+                                            ratingLabelKey(i) | translate
+                                        "
+                                    >
+                                        <mat-icon>{{
+                                            appIcons.rating
+                                        }}</mat-icon
+                                        >{{ rating }}
+                                    </div>
+                                }
+                            </div>
+                        }
                         @if (i.versionFormats?.length) {
                             <div
                                 class="version-formats"
