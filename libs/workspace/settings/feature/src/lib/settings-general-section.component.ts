@@ -22,7 +22,10 @@ import {
 import { SETTINGS_COLLECTION_SCOPE_OPTIONS } from './settings-options';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
-import { FieldComponent } from '@iptvnator/ui/components/form-field';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 
 @Component({
     selector: 'app-settings-general-section',
@@ -30,6 +33,8 @@ import { FieldComponent } from '@iptvnator/ui/components/form-field';
     imports: [
         FieldComponent,
         CommonModule,
+        FieldComponent,
+        FieldControlDirective,
         MatButtonModule,
         MatFormFieldModule,
         MatSelectModule,
@@ -76,6 +81,7 @@ export class SettingsGeneralSectionComponent {
         input.required<StartupWindowModeOption[]>();
     /** Desktop only: the window-mode select needs the main-process mirror and F11 */
     readonly supportsStartupWindowMode = input(false);
+    readonly supportsCouchMode = input(false);
     /** Windows/Linux Electron only: controls whether custom window buttons are shown */
     readonly usesCustomWindowControls = input(false);
     readonly supportsPortalConnectivityGuard = input(false);

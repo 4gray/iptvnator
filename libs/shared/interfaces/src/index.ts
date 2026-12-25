@@ -5,6 +5,9 @@ export type { XtreamCategoryVisibility } from './lib/xtream-category-visibility'
 export * from './lib/channel-drm.interface';
 export * from './lib/channel.interface';
 export * from './lib/content-metadata.interface';
+export * from './lib/couch-channel';
+export * from './lib/couch-mode';
+export * from './lib/seek-request';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
 export * from './lib/embedded-mpv-session.interface';
