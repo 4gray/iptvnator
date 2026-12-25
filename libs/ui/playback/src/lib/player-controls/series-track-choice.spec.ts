@@ -79,6 +79,30 @@ describe('SeriesTrackChoiceStore', () => {
         expect(restarted.get('b')).toEqual({});
     });
 
+    it('keeps the picks another tab saved in the meantime', () => {
+        const tab = new SeriesTrackChoiceStore();
+        const otherTab = new SeriesTrackChoiceStore();
+        tab.get('a');
+        otherTab.save('b', { audio });
+        tab.save('a', { audio });
+
+        expect(otherTab.get('a')).toEqual({ audio });
+        expect(otherTab.get('b')).toEqual({ audio });
+    });
+
+    it('keeps a pick for the session when storage refuses it', () => {
+        const setItem = vi
+            .spyOn(Storage.prototype, 'setItem')
+            .mockImplementation(() => {
+                throw new Error('full');
+            });
+        const store = new SeriesTrackChoiceStore();
+        store.save('a', { audio });
+        setItem.mockRestore();
+
+        expect(store.get('a')).toEqual({ audio });
+    });
+
     it('drops the series picked in longest ago past the limit', () => {
         const store = new SeriesTrackChoiceStore();
         store.save('first', { audio });

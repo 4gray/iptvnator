@@ -126,11 +126,13 @@ export const SERIES_TRACKS_LIMIT = 300;
 
 /**
  * The tracks picked in each series, on this device. Only a pick made in the
- * player writes here. The list is ordered by the last pick.
+ * player writes here. The list is ordered by the last pick. Storage is read
+ * each time: another browser tab may have written to it.
  */
 @Injectable({ providedIn: 'root' })
 export class SeriesTrackChoiceStore {
-    private entries: Map<string, SeriesTrackChoice> | null = null;
+    /** Holds the entries only while storage refuses to be written. */
+    private unsaved: Map<string, SeriesTrackChoice> | null = null;
 
     get(key: string): SeriesTrackChoice {
         return this.load().get(key) ?? {};
@@ -146,17 +148,19 @@ export class SeriesTrackChoiceStore {
             entries.delete(oldest);
         }
         try {
-            globalThis.localStorage?.setItem(
+            globalThis.localStorage.setItem(
                 SERIES_TRACKS_STORAGE_KEY,
                 JSON.stringify([...entries])
             );
+            this.unsaved = null;
         } catch {
             // Storage unavailable: the choice lasts for this app session.
+            this.unsaved = entries;
         }
     }
 
     private load(): Map<string, SeriesTrackChoice> {
-        return (this.entries ??= readEntries());
+        return this.unsaved ?? readEntries();
     }
 }
 
