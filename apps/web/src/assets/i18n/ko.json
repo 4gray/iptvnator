@@ -2003,6 +2003,7 @@
         "LOADING_EPISODES": "에피소드를 불러오는 중...",
         "EPISODES_LOAD_FAILED": "에피소드를 불러올 수 없습니다.",
         "DETAILS_LOAD_FAILED": "상세 정보를 불러올 수 없습니다.",
+        "ALSO_IN_OTHER_SOURCES": "{{title}}: 다른 소스에도 있음",
         "LOADING_ALL_CHANNELS": "전체 채널 목록 불러오는 중…",
         "REFRESH_CHANNEL_LIST": "채널 목록 새로고침",
         "NO_CHANNELS_IN_CATEGORY": "이 카테고리에 채널이 없습니다",

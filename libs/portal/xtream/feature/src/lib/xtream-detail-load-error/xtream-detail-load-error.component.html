@@ -1,0 +1,23 @@
+@let failure = message();
+<app-portal-detail-shell
+    [errorMessage]="
+        failure.key
+            ? (failure.key | translate: failure.params)
+            : (failure.text ?? '')
+    "
+    (backClicked)="back.emit()"
+>
+    <app-detail-action-button
+        hero-error-actions
+        [label]="'RETRY' | translate"
+        icon="refresh"
+        testId="details-retry"
+        (pressed)="retry.emit()"
+    />
+    <app-title-other-sources
+        detail-extras
+        [title]="title()"
+        [sources]="otherSources()"
+        (selected)="open($event)"
+    />
+</app-portal-detail-shell>

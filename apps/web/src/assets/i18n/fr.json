@@ -2003,6 +2003,7 @@
         "LOADING_EPISODES": "Chargement des épisodes…",
         "EPISODES_LOAD_FAILED": "Les épisodes n'ont pas pu être chargés.",
         "DETAILS_LOAD_FAILED": "Les détails n'ont pas pu être chargés.",
+        "ALSO_IN_OTHER_SOURCES": "{{title}} est aussi dans vos autres sources",
         "LOADING_ALL_CHANNELS": "Chargement de la liste complète des chaînes…",
         "REFRESH_CHANNEL_LIST": "Actualiser la liste des chaînes",
         "NO_CHANNELS_IN_CATEGORY": "Aucune chaîne dans cette catégorie",

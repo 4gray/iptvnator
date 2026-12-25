@@ -2003,6 +2003,7 @@
         "LOADING_EPISODES": "Afleveringen laden...",
         "EPISODES_LOAD_FAILED": "De afleveringen konden niet worden geladen.",
         "DETAILS_LOAD_FAILED": "De details konden niet worden geladen.",
+        "ALSO_IN_OTHER_SOURCES": "{{title}} staat ook in je andere bronnen",
         "LOADING_ALL_CHANNELS": "Volledige zenderlijst wordt geladen…",
         "REFRESH_CHANNEL_LIST": "Zenderlijst vernieuwen",
         "NO_CHANNELS_IN_CATEGORY": "Geen zenders in deze categorie",

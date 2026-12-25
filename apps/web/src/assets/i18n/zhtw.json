@@ -2003,6 +2003,7 @@
         "LOADING_EPISODES": "正在載入集數...",
         "EPISODES_LOAD_FAILED": "無法載入集數。",
         "DETAILS_LOAD_FAILED": "無法載入詳細資料。",
+        "ALSO_IN_OTHER_SOURCES": "你的其他來源中也有 {{title}}",
         "LOADING_ALL_CHANNELS": "正在載入完整頻道清單…",
         "REFRESH_CHANNEL_LIST": "重新整理頻道清單",
         "NO_CHANNELS_IN_CATEGORY": "此分類中沒有頻道",

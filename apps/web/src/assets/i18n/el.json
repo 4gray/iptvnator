@@ -2003,6 +2003,7 @@
         "LOADING_EPISODES": "Φόρτωση επεισοδίων...",
         "EPISODES_LOAD_FAILED": "Δεν ήταν δυνατή η φόρτωση των επεισοδίων.",
         "DETAILS_LOAD_FAILED": "Δεν ήταν δυνατή η φόρτωση των λεπτομερειών.",
+        "ALSO_IN_OTHER_SOURCES": "Το {{title}} υπάρχει και στις άλλες πηγές σας",
         "LOADING_ALL_CHANNELS": "Φόρτωση πλήρους λίστας καναλιών…",
         "REFRESH_CHANNEL_LIST": "Ανανέωση λίστας καναλιών",
         "NO_CHANNELS_IN_CATEGORY": "Δεν υπάρχουν κανάλια σε αυτήν την κατηγορία",

@@ -2003,6 +2003,7 @@
         "LOADING_EPISODES": "Загрузка серий…",
         "EPISODES_LOAD_FAILED": "Не удалось загрузить серии.",
         "DETAILS_LOAD_FAILED": "Не удалось загрузить информацию.",
+        "ALSO_IN_OTHER_SOURCES": "{{title}} есть в других ваших источниках",
         "LOADING_ALL_CHANNELS": "Загрузка полного списка каналов…",
         "REFRESH_CHANNEL_LIST": "Обновить список каналов",
         "NO_CHANNELS_IN_CATEGORY": "В этой категории нет каналов",

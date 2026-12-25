@@ -2003,6 +2003,7 @@
         "LOADING_EPISODES": "Episoden werden geladen …",
         "EPISODES_LOAD_FAILED": "Die Episoden konnten nicht geladen werden.",
         "DETAILS_LOAD_FAILED": "Die Details konnten nicht geladen werden.",
+        "ALSO_IN_OTHER_SOURCES": "{{title}} gibt es auch in deinen anderen Quellen",
         "LOADING_ALL_CHANNELS": "Vollständige Senderliste wird geladen…",
         "REFRESH_CHANNEL_LIST": "Senderliste aktualisieren",
         "NO_CHANNELS_IN_CATEGORY": "Keine Sender in dieser Kategorie",

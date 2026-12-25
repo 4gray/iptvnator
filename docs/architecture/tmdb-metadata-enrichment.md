@@ -454,6 +454,15 @@ library holds.
 - Consumers: the four "Similar" rails, the dashboard's recommendation and
   trending rails, the Actor and Discover pages. A new consumer of the title
   match should pass a `rankOf` too.
+- A page can still open in a source that has just died, or from Favorites,
+  history and search, which name one source. When its details fail,
+  `XtreamDetailLoadErrorComponent` asks that source once (`recheck`), names
+  the cause with the Source Signal Screen titles, and lists up to four other
+  sources that hold the title (`createTitleInOtherSources`, shown by
+  `app-title-other-sources`). The title comes from the saved catalog row, not
+  from the store: a page opened from Favorites has no catalog in memory. The
+  list sits below the error's hero, so its late arrival does not move Retry.
+  A source that answers keeps the request's own error text.
 
 The Stalker catalog is paginated by the portal. With a finished local copy
 (background sync) `StalkerSimilarService` looks every recommendation up in
