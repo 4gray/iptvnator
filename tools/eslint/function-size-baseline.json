@@ -770,7 +770,7 @@
     },
     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts": {
         "complexity": {
-            "Async method 'syncRouteContext'": [47]
+            "Async method 'syncRouteContext'": [43]
         }
     },
     "libs/services/src/lib/playlist-backup-validation.ts": {

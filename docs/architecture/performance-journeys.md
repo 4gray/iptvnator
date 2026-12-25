@@ -2253,6 +2253,31 @@ app with a runtime-only environment, so
 builds. The first page still shows 50 cards of those 12,000, so the paged
 first read stays the next step.
 
+### Account-check latency (stage 3a)
+
+The loopback mock answers the account check in about a millisecond, so the
+journey above cannot show what a portal's latency costs.
+`IPTVNATOR_JOURNEY_ACCOUNT_CHECK_DELAY_MS=<ms>` makes the mock request
+ledger hold back `get_account_info` (and only it) by that long.
+
+Local measurement, 2026-12-22 (same Mac, one warm-up and five measured
+iterations per run, load average 4 to 7), `master b3a21a741` against the
+branch that starts reading the saved catalog ahead of the account check
+(`clickToFirstPageMs` P50 / P90):
+
+| Account-check delay | `master`      | Saved catalog first |
+| ------------------- | ------------- | ------------------- |
+| 0 ms                | 457.8 / 461.4 | 418.1 / 431.3       |
+| 150 ms              | 569.3 / 572.6 | 417.2 / 436.1       |
+| 400 ms              | 840.2 / 843.8 | 405.4 / 409.4       |
+
+`renderer.ipcCallsToFirstPage` stays 14 (13 when the account answer, and
+its timezone write, land after the first page). On `master` every
+millisecond of portal latency is added to the click; on the branch the
+first page costs the same at any latency. Two more `master` runs at 0 ms
+gave 426 and 433 ms, so the 0 ms row is within noise. What remains, about
+410 ms, is the local read of 12,000 movies for 50 cards: stage 3c.
+
 First page before the list, 2026-12-25 (4-vCPU Linux cloud VM, Electron
 43.10.1, three alternating rounds of the commit before the change and the
 branch, one warm-up and five measured iterations each, load average 1.9 to
