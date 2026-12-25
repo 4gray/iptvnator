@@ -52,6 +52,62 @@ describe('readMpegTsVideoCodec', () => {
         );
     });
 
+    it('skips other packets, the network table and adaptation fields', () => {
+        const crc = [0, 0, 0, 0];
+        const network = [0, 0, 0xe0, 0x10];
+        const program = [0, 1, 0xe1, 0x00];
+        const pat = [
+            ...[0, 0xb0, 17, 0, 1, 0xc1, 0, 0],
+            ...[...network, ...program, ...crc],
+        ];
+        const pmtPacket = [...transportStream(0x24).subarray(188)];
+        const withAdaptationField = [
+            ...[...pmtPacket.slice(0, 3), 0x30, 2, 0, 0xff],
+            ...pmtPacket.slice(4, 185),
+        ];
+        const continuation = [...pmtPacket];
+        continuation[1] &= ~0x40;
+        const otherTable = [...pmtPacket];
+        otherTable[5] = 0xc0;
+        expect(
+            readMpegTsVideoCodec(
+                new Uint8Array([
+                    ...packet(0x101, []),
+                    ...packet(0, pat),
+                    ...continuation,
+                    ...otherTable,
+                    ...withAdaptationField,
+                ])
+            )
+        ).toBe('hevc');
+    });
+
+    it('gives up on a program association without a program', () => {
+        const empty = [0, 0xb0, 9, 0, 1, 0xc1, 0, 0, 0, 0, 0, 0];
+        const notPat = [0x42, ...empty.slice(1)];
+        const pmt = [...transportStream(0x24).subarray(188)];
+        expect(
+            readMpegTsVideoCodec(
+                new Uint8Array([
+                    ...packet(0, notPat),
+                    ...packet(0, empty),
+                    ...pmt,
+                ])
+            )
+        ).toBeNull();
+    });
+
+    it('stops where the packets lose their sync byte', () => {
+        const stream = transportStream(0x24);
+        const damaged = new Uint8Array([
+            ...packet(0x101, []),
+            ...packet(0x101, []),
+            ...new Array(188).fill(0),
+            ...stream,
+        ]);
+        expect(readMpegTsVideoCodec(damaged)).toBeNull();
+    });
+
     it('returns null for empty, encrypted and truncated input', () => {
         expect(readMpegTsVideoCodec(new Uint8Array())).toBeNull();
         expect(

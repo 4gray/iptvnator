@@ -255,6 +255,27 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
         expect(query('playback-recommendation-videojs')).toBeNull();
     });
 
+    it('stays in Video.js when HTML5 has already failed for this video', async () => {
+        fixture.componentRef.setInput(
+            'playerOverride',
+            VideoPlayer.Html5Player
+        );
+        await render();
+        (
+            fixture.debugElement.query(
+                By.directive(StubHtmlVideoPlayerComponent)
+            ).componentInstance as StubHtmlVideoPlayerComponent
+        ).playbackIssue.emit(mediaIssue('html5'));
+        await render();
+        query('playback-recommendation-videojs')?.click();
+        await render();
+
+        const player = vjs();
+        player.hevcSegmentsFound.emit();
+        await render();
+        expect(vjs()).toBe(player);
+    });
+
     async function render(): Promise<void> {
         fixture.detectChanges();
         await fixture.whenStable();
