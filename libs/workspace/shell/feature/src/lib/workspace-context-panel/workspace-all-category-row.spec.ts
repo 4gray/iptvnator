@@ -1,3 +1,4 @@
+import type { WorkspaceCategoryViewItem } from './components/workspace-context-category-view.component';
 import {
     isAllCategoryRow,
     withAllCategoryCount,
@@ -5,7 +6,7 @@ import {
 } from './workspace-all-category-row';
 
 describe('workspace all-category row', () => {
-    const categories = [
+    const categories: WorkspaceCategoryViewItem[] = [
         { id: 1, category_name: 'Drama' },
         { id: 2, category_name: 'Comedy' },
     ];
