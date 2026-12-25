@@ -80,24 +80,29 @@ const INDIAN_LANGUAGES = new Set([
  * Languages and countries that category names spell out. English is missing
  * on purpose: next to an "English 4K" shelf the genre shelves name none.
  */
-const CATEGORY_WORDS = new Map<string, string>();
-for (const line of (
+const CATEGORY_WORDS: ReadonlyMap<string, string> = categoryWords(
     'DE german deutsch germany deutschland,FR french france,' +
-    'ES spanish spain,LAT latino,IT italian italy italia,' +
-    'PT portuguese portugal,BR brazil brasil,NL dutch netherlands,' +
-    'PL polish poland polska,RU russian russia,UA ukrainian ukraine,' +
-    'TR turkish turkey turk,GR greek greece,AL albanian albania,' +
-    'RO romanian romania,BG bulgarian bulgaria,HU hungarian hungary,' +
-    'CZ czech,SK slovak slovakia,SE swedish sweden,NO norwegian norway,' +
-    'DK danish denmark,FI finnish finland,EXYU exyu yugoslavia,' +
-    'AR arabic arab,IR persian iran farsi,KU kurdish kurdistan,' +
-    'IL hebrew israel,HI hindi,TA tamil,TE telugu,' +
-    'ML malayalam,PA punjabi,BN bengali,KN kannada,MR marathi,GU gujarati,PK pakistan urdu,JP japanese japan,' +
-    'KR korean korea,CN chinese china,TH thai thailand,' +
-    'VN vietnamese vietnam,ID indonesian indonesia,PH filipino philippines'
-).split(',')) {
-    const [code, ...words] = line.split(' ');
-    words.forEach((word) => CATEGORY_WORDS.set(word, code));
+        'ES spanish spain,LAT latino,IT italian italy italia,' +
+        'PT portuguese portugal,BR brazil brasil,NL dutch netherlands,' +
+        'PL polish poland polska,RU russian russia,UA ukrainian ukraine,' +
+        'TR turkish turkey turk,GR greek greece,AL albanian albania,' +
+        'RO romanian romania,BG bulgarian bulgaria,HU hungarian hungary,' +
+        'CZ czech,SK slovak slovakia,SE swedish sweden,NO norwegian norway,' +
+        'DK danish denmark,FI finnish finland,EXYU exyu yugoslavia,' +
+        'AR arabic arab,IR persian iran farsi,KU kurdish kurdistan,' +
+        'IL hebrew israel,HI hindi,TA tamil,TE telugu,' +
+        'ML malayalam,PA punjabi,BN bengali,KN kannada,MR marathi,GU gujarati,PK pakistan urdu,JP japanese japan,' +
+        'KR korean korea,CN chinese china,TH thai thailand,' +
+        'VN vietnamese vietnam,ID indonesian indonesia,PH filipino philippines'
+);
+
+function categoryWords(languages: string): Map<string, string> {
+    const codes = new Map<string, string>();
+    for (const line of languages.split(',')) {
+        const [code, ...words] = line.split(' ');
+        words.forEach((word) => codes.set(word, code));
+    }
+    return codes;
 }
 
 /** What a category says about the sound of its films. */
