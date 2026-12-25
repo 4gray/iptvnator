@@ -1,6 +1,11 @@
 jest.mock('./playlist.operations', () => ({
     setAppState: jest.fn().mockResolvedValue({ success: true }),
 }));
+jest.mock('./xtream-catalog-merge-state', () => ({
+    armXtreamCatalogMerge: jest.fn(),
+    disarmXtreamCatalogMerge: jest.fn(),
+    isXtreamCatalogMergeArmed: jest.fn(() => false),
+}));
 
 const andMock = jest.fn((...conditions: unknown[]) => ({
     kind: 'and',

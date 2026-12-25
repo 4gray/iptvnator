@@ -836,16 +836,24 @@ const electronApi: ElectronBridgeApi = {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        retainRows?: boolean
     ) =>
         ipcRenderer.invoke(
             'DB_DELETE_XTREAM_CONTENT',
             playlistId,
             operationId,
-            ...(contentTypes === undefined && startupCondition === undefined
-                ? []
-                : [contentTypes]),
-            ...(startupCondition === undefined ? [] : [startupCondition])
+            ...(retainRows
+                ? [contentTypes, startupCondition, true]
+                : [
+                      ...(contentTypes === undefined &&
+                      startupCondition === undefined
+                          ? []
+                          : [contentTypes]),
+                      ...(startupCondition === undefined
+                          ? []
+                          : [startupCondition]),
+                  ])
         ),
     dbSaveCategories: (
         playlistId: string,

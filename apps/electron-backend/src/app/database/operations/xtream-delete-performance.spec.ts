@@ -6,6 +6,11 @@ import type { AppDatabase } from '../database.types';
 import { createRecordingOperationPhaseCapture } from './performance-phase-capture.test-helpers';
 import { deleteXtreamContent } from './xtream.operations';
 
+jest.mock('./xtream-catalog-merge-state', () => ({
+    armXtreamCatalogMerge: jest.fn(),
+    disarmXtreamCatalogMerge: jest.fn(),
+}));
+
 /** Renders a drizzle filter the way the driver would, for asserting its scope. */
 function renderFilter(filter: SQL): { sql: string; params: unknown[] } {
     const query = new SQLiteSyncDialect().sqlToQuery(filter);

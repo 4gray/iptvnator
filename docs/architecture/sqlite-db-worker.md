@@ -327,7 +327,8 @@ operations:
 - `DB_SEARCH_CONTENT`: `sqlite.search.query`, then `normalize.search-rank`
 - `DB_DELETE_XTREAM_CONTENT`:
   `sqlite.xtream-delete.collect-user-data`, then
-  `sqlite.xtream-delete.write-transactions`
+  `sqlite.xtream-delete.write-transactions` (with `retainRows` the pair is
+  still emitted, with zero items: the rows stay for the saves to merge into)
 - `DB_DELETE_PLAYLIST`: `sqlite.playlist-delete.collect-ids`, then
   `sqlite.playlist-delete.write-transactions`
 
@@ -889,6 +890,14 @@ SQLite record and generate substantial WAL.
 
 1. `DB_DELETE_XTREAM_CONTENT`
 2. `DB_RESTORE_XTREAM_USER_DATA`
+
+`DB_DELETE_XTREAM_CONTENT` takes an optional fifth argument `retainRows`.
+With it the worker invalidates the listed types and returns the same user
+state, but keeps the rows and arms a merge for each type; the next
+`DB_SAVE_CATEGORIES` and `DB_SAVE_CONTENT` of that type then write only what
+differs from the saved rows. The calls, their order and their phases are the
+same as for a replacement. See
+[Xtream compatibility](./xtream-portal-compatibility.md#runtime-selection-and-ownership).
 
 ### Favorites
 

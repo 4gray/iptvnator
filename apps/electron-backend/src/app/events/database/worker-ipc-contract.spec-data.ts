@@ -475,6 +475,17 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         forwardsEvents: true,
     },
     {
+        operation: 'DB_DELETE_XTREAM_CONTENT',
+        args: [playlistId, operationId, ['movie'], undefined, true],
+        payload: {
+            playlistId,
+            operationId,
+            contentTypes: ['movie'],
+            retainRows: true,
+        },
+        forwardsEvents: true,
+    },
+    {
         operation: 'DB_RESTORE_XTREAM_USER_DATA',
         args: [playlistId, favorites, recentlyViewed, operationId],
         payload: { playlistId, favorites, recentlyViewed, operationId },
