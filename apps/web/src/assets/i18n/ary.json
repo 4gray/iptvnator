@@ -2011,6 +2011,7 @@
             "MATCHED_BY_TMDB": "تطابق عن طريق TMDB",
             "MATCHED_BY_TITLE": "تطابق عن طريق العنوان",
             "MATCH_BY_TITLE": "بالعنوان",
+            "FROM_TITLE": "{{value}}، من العنوان",
             "PLAYING": "كيتشغل",
             "CURRENT": "الحالي",
             "PLAY_FROM_SOURCE": "شغل من هاد المصدر",
@@ -2037,7 +2038,6 @@
             "CHECK_ALL": "تحقق من الكل",
             "FILTER_PLACEHOLDER": "فلتر بالمصدر",
             "NO_MATCHES": "ما كاينش مصادر مطابقة لهاد الفلتر",
-            "COPIES": "{{count}} ديال النسخ ف هاد المصدر",
             "VERSIONS": "النسخ: {{count}}",
             "MORE_SOURCES": "+{{count}} أخرى ف لائحة المصادر",
             "FILTER_ALL": "الكل",
@@ -2045,7 +2045,6 @@
             "FILTER_HD": "HD+",
             "ALL_LANGUAGES": "كل اللغات",
             "LANGUAGE": "اللغة",
-            "SAME_AS_ABOVE": "بحال اللي الفوق",
             "SHOWING_OF_TOTAL": "{{visible}} من {{total}}"
         },
         "GRID": {
