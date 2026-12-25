@@ -1664,6 +1664,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   keys scroll the information without moving the header, as the programme
   dialog does: its channel logo is the body's first block, its archive
   tools sit in the body and its Close and watch actions in the footer.
+  The shortcuts dialog opens by key, so it focuses the dialog itself
+  (`autoFocus: 'dialog'`) and the region gets its ring only after Tab. Its
+  sections are a heading over plain rows with quiet key caps: no cards, icon
+  tiles or capitals, and "+" only between keys pressed together.
   Forms keep their first control as the initial stop.
   Account dialogs use a 960px cap, a neutral statistics band and flat detail
   sections. Phone statistics use two columns while detail rows stack; an
