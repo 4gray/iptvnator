@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { CategorySelectionService } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';

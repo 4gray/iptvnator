@@ -1,18 +1,11 @@
-import {
-    computed,
-    DestroyRef,
-    inject,
-    Injectable,
-    signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
-import { getAndroidShellControls } from '@iptvnator/services';
-import {
-    PHONE_VIEWPORT_QUERY,
-    viewportMediaQuery,
-} from '@iptvnator/ui/breakpoints';
+import { computed, Injectable, signal } from '@angular/core';
+
+export interface HandheldSettingsController {
+    handheldSettings: () => boolean;
+    settingsIndexOpen: () => boolean;
+    openSettingsIndex: () => boolean;
+    selectSettingsSection: () => void;
+}
 
 /**
  * Open/closed state of the workspace context panel when it renders as an
@@ -32,92 +25,30 @@ import {
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceShellContextDrawerService {
-    private readonly router = inject(Router);
-    private readonly destroyRef = inject(DestroyRef);
-
     private readonly openState = signal(false);
     readonly isOpen = this.openState.asReadonly();
-    private readonly handheld = !!getAndroidShellControls();
-    private readonly compactSettings = signal(false);
-    private readonly settingsRoute = signal(false);
-    private readonly settingsIndex = signal(false);
+    private readonly handheld = signal<HandheldSettingsController | null>(null);
     readonly handheldSettings = computed(
-        () => this.handheld && this.compactSettings() && this.settingsRoute()
+        () => this.handheld()?.handheldSettings() ?? false
     );
     readonly settingsIndexOpen = computed(
-        () => this.handheldSettings() && this.settingsIndex()
+        () => this.handheld()?.settingsIndexOpen() ?? false
     );
 
-    constructor() {
-        const media = viewportMediaQuery('(max-width: 899px)');
-        if (this.handheld && media) {
-            this.compactSettings.set(media.matches);
-            const onChange = (event: MediaQueryListEvent) => {
-                this.compactSettings.set(event.matches);
-                this.openState.set(false);
-            };
-            media.addEventListener('change', onChange);
-            this.destroyRef.onDestroy(() =>
-                media.removeEventListener('change', onChange)
-            );
-        }
-        this.updateSettingsRoute(this.router.url);
-        // Selections that navigate (Xtream VOD/series/live categories,
-        // Stalker VOD/series, the settings back button) close the drawer
-        // here rather than through per-call-site hooks.
-        this.router.events
-            .pipe(
-                filter(
-                    (event): event is NavigationEnd =>
-                        event instanceof NavigationEnd
-                ),
-                takeUntilDestroyed(this.destroyRef)
-            )
-            .subscribe((event) => {
-                this.openState.set(false);
-                this.updateSettingsRoute(event.urlAfterRedirects);
-            });
-
-        // A drawer left open while the viewport grows past the phone
-        // breakpoint would keep its focus trap active on the now in-flow
-        // desktop sidebar, holding keyboard focus hostage. Guarded because
-        // JSDOM has no matchMedia.
-        const drawerMedia = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
-        if (drawerMedia) {
-            const onChange = (event: MediaQueryListEvent) => {
-                if (!event.matches) {
-                    this.openState.set(false);
-                }
-            };
-            drawerMedia.addEventListener('change', onChange);
-            this.destroyRef.onDestroy(() =>
-                drawerMedia.removeEventListener('change', onChange)
-            );
-        }
-    }
-
-    private updateSettingsRoute(url: string | undefined): void {
-        if (!this.handheld || !url) return;
-        const path = url.split('?')[0];
-        const settings = /^\/workspace\/settings(?:\/|$)/.test(path);
-        if (settings && !this.settingsRoute())
-            this.settingsIndex.set(
-                path === '/workspace/settings/general' ||
-                    path === '/workspace/settings'
-            );
-        if (!settings || /[?&]q=[^&]/.test(url)) this.settingsIndex.set(false);
-        this.settingsRoute.set(settings);
+    attachHandheldSettings(controller: HandheldSettingsController): () => void {
+        this.handheld.set(controller);
+        return () => {
+            if (this.handheld() === controller) this.handheld.set(null);
+        };
     }
 
     /** Return to the existing section index instead of exiting Settings. */
     openSettingsIndex(): boolean {
-        if (!this.handheldSettings() || this.settingsIndexOpen()) return false;
-        this.settingsIndex.set(true);
-        return true;
+        return this.handheld()?.openSettingsIndex() ?? false;
     }
 
     selectSettingsSection(): void {
-        if (this.handheldSettings()) this.settingsIndex.set(false);
+        this.handheld()?.selectSettingsSection();
         this.close();
     }
 

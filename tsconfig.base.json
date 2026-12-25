@@ -199,6 +199,9 @@
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],
+            "@iptvnator/workspace/shell/util/handheld-settings": [
+                "libs/workspace/shell/util/src/lib/handheld-settings-controller.ts"
+            ],
             "@iptvnator/workspace/shell/util/settings-context": [
                 "libs/workspace/shell/util/src/lib/settings-context.service.ts"
             ],
@@ -263,6 +266,9 @@
                 "libs/shared/host-health/src/index.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
+            "@iptvnator/services/category-selection": [
+                "libs/services/src/lib/category-selection/category-selection.service.ts"
+            ],
             "@iptvnator/services/player-video-fit": [
                 "libs/services/src/lib/player-video-fit.store.ts"
             ],

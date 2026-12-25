@@ -1,5 +1,5 @@
 import { patchState } from '@ngrx/signals';
-import { categorySelectionClientFor } from '@iptvnator/services';
+import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
 import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { ContentType } from '../../xtream-state';
 import { getPortalStore, XtreamContentRuntime } from './with-content.context';

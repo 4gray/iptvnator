@@ -1,3 +1,8 @@
+import { DestroyRef } from '@angular/core';
+import {
+    createHandheldSettingsController,
+    trackWorkspaceDrawer,
+} from './handheld-settings-controller';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -19,6 +24,11 @@ describe('WorkspaceShellContextDrawerService', () => {
             ],
         });
         service = TestBed.inject(WorkspaceShellContextDrawerService);
+        trackWorkspaceDrawer(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
     });
 
     it('opens on demand and stays open until closed', () => {
@@ -104,7 +114,13 @@ describe('WorkspaceShellContextDrawerService viewport tracking', () => {
                 },
             ],
         });
-        return TestBed.inject(WorkspaceShellContextDrawerService);
+        const service = TestBed.inject(WorkspaceShellContextDrawerService);
+        trackWorkspaceDrawer(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
+        return service;
     }
 
     it('closes when the viewport leaves the phone breakpoint', () => {
@@ -159,6 +175,18 @@ describe('compact Android settings index', () => {
             ],
         });
         service = TestBed.inject(WorkspaceShellContextDrawerService);
+        trackWorkspaceDrawer(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
+        const controller = createHandheldSettingsController(
+            TestBed.inject(Router),
+            TestBed.inject(DestroyRef),
+            () => service.close()
+        );
+        if (!controller) throw new Error('Expected Android controller');
+        service.attachHandheldSettings(controller);
     });
     afterEach(() => {
         if (originalBridge)

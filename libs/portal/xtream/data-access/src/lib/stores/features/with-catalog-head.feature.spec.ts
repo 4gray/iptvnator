@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { categorySelectionClientFor } from '@iptvnator/services';
+import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { withCatalogHead } from './with-catalog-head.feature';
@@ -9,7 +9,7 @@ import {
     type SelectionState,
 } from './with-selection.models';
 
-jest.mock('@iptvnator/services', () => ({
+jest.mock('@iptvnator/services/category-selection', () => ({
     categorySelectionClientFor: jest.fn(),
 }));
 

@@ -1,8 +1,8 @@
+import { type XCategoryFromDb } from '@iptvnator/services';
 import {
     categorySelectionChanges,
     type CategorySelectionService,
-    type XCategoryFromDb,
-} from '@iptvnator/services';
+} from '@iptvnator/services/category-selection';
 import type { ExistingCategorySelectionRow } from '@iptvnator/shared/interfaces';
 import {
     parseCategorySelectionPatch,

@@ -1,5 +1,5 @@
 import { computed, inject, Injector } from '@angular/core';
-import { categorySelectionClientFor } from '@iptvnator/services';
+import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
 import { toStreamType } from './with-content.state';
 import { signalStoreFeature, type, withComputed } from '@ngrx/signals';
 import type { ContentState } from './with-content.state';

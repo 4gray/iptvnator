@@ -1,0 +1,96 @@
+import { computed, signal, type DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, type Router } from '@angular/router';
+import { filter } from 'rxjs';
+import { getAndroidShellControls } from '@iptvnator/services';
+import {
+    PHONE_VIEWPORT_QUERY,
+    viewportMediaQuery,
+} from '@iptvnator/ui/breakpoints';
+import type { HandheldSettingsController } from './workspace-shell-context-drawer.service';
+
+/** Track the drawer while its workspace shell exists. Outside the workspace
+ * the drawer cannot be opened by any UI, so startup needs only the shared state. */
+export function trackWorkspaceDrawer(
+    router: Router,
+    destroyRef: DestroyRef,
+    close: () => void
+): void {
+    router.events
+        .pipe(
+            filter((event) => event instanceof NavigationEnd),
+            takeUntilDestroyed(destroyRef)
+        )
+        .subscribe(close);
+    const media = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
+    if (media) {
+        const onChange = (event: MediaQueryListEvent) => {
+            if (!event.matches) close();
+        };
+        media.addEventListener('change', onChange);
+        destroyRef.onDestroy(() =>
+            media.removeEventListener('change', onChange)
+        );
+    }
+    destroyRef.onDestroy(close);
+}
+
+/** The Android-only settings index belongs to the lazy workspace shell.
+ * Attach synchronously when that shell is created, never at app bootstrap. */
+export function createHandheldSettingsController(
+    router: Router,
+    destroyRef: DestroyRef,
+    close: () => void
+): HandheldSettingsController | null {
+    if (!getAndroidShellControls()) return null;
+    const media = viewportMediaQuery('(max-width: 899px)');
+    const compact = signal(media?.matches ?? false);
+    const route = signal(false);
+    const index = signal(false);
+    const handheldSettings = computed(() => compact() && route());
+    const settingsIndexOpen = computed(() => handheldSettings() && index());
+    function update(url: string | undefined) {
+        if (!url) return;
+        const path = url.split('?')[0];
+        const settings = /^\/workspace\/settings(?:\/|$)/.test(path);
+        if (settings && !route())
+            index.set(
+                path === '/workspace/settings/general' ||
+                    path === '/workspace/settings'
+            );
+        if (!settings || /[?&]q=[^&]/.test(url)) index.set(false);
+        route.set(settings);
+    }
+    if (media) {
+        const onChange = (event: MediaQueryListEvent) => {
+            compact.set(event.matches);
+            close();
+        };
+        media.addEventListener('change', onChange);
+        destroyRef.onDestroy(() =>
+            media.removeEventListener('change', onChange)
+        );
+    }
+    update(router.url);
+    router.events
+        .pipe(
+            filter(
+                (event): event is NavigationEnd =>
+                    event instanceof NavigationEnd
+            ),
+            takeUntilDestroyed(destroyRef)
+        )
+        .subscribe((event) => update(event.urlAfterRedirects));
+    return {
+        handheldSettings,
+        settingsIndexOpen,
+        openSettingsIndex: () => {
+            if (!handheldSettings() || settingsIndexOpen()) return false;
+            index.set(true);
+            return true;
+        },
+        selectSettingsSection: () => {
+            if (handheldSettings()) index.set(false);
+        },
+    };
+}
