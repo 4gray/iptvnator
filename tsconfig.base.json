@@ -444,6 +444,9 @@
             "@iptvnator/shared/interfaces/activity-sync": [
                 "libs/shared/interfaces/src/activity-sync.ts"
             ],
+            "@iptvnator/shared/interfaces/category-selection": [
+                "libs/shared/interfaces/src/category-selection.ts"
+            ],
             "@iptvnator/shared/interfaces/profiles": [
                 "libs/shared/interfaces/src/profiles.ts"
             ],
