@@ -1,9 +1,11 @@
-import type { Provider } from '@angular/core';
+import type { Provider, Signal } from '@angular/core';
+import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls';
 import {
     ANDROID_PLAYBACK_ACTIONS,
     type AndroidPlaybackActions,
 } from '../player-controls/android-playback-actions';
+import { providePlayerSeriesKey } from '../player-controls/series-track-choice';
 import { PlaybackRecoverySession } from './playback-recovery-session';
 import {
     WEB_PLAYER_EMBEDDED_MPV_MOVE,
@@ -15,6 +17,7 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
 export interface WebPlayerViewProviderHost {
     readonly androidMenu: AndroidPlaybackActions;
     readonly embeddedMpvMove: WebPlayerEmbeddedMpvMove;
+    readonly resolvedPlayback: Signal<ResolvedPortalPlayback>;
 }
 
 /**
@@ -35,6 +38,10 @@ export function provideWebPlayerView(
             useFactory: resolveWebPlayerSharedControls,
         },
         PlaybackRecoverySession,
+        providePlayerSeriesKey(() => {
+            const view = host();
+            return () => view.resolvedPlayback();
+        }),
         {
             provide: WEB_PLAYER_EMBEDDED_MPV_MOVE,
             useFactory: () => host().embeddedMpvMove,

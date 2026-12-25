@@ -58,6 +58,8 @@ export interface PlayerTrack {
     selected: boolean;
     /** The language the stream reports for an audio or subtitle track. */
     language?: string;
+    /** The title the stream itself gives the track, untranslated. */
+    title?: string;
 }
 
 /**

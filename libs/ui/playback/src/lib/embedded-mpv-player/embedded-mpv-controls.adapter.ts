@@ -221,6 +221,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 }),
                 selected: track.selected,
                 language: track.language,
+                title: track.title,
             })),
             subtitleTracks: (session?.subtitleTracks ?? []).map(
                 (track, index) => ({
@@ -236,6 +237,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                     }),
                     selected: track.selected,
                     language: track.language,
+                    title: track.title,
                 })
             ),
             subtitlesEnabled: (session?.selectedSubtitleTrackId ?? -1) >= 0,
