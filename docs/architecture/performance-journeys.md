@@ -2456,11 +2456,21 @@ complete playlist envelopes crossing the renderer/main boundary in either
 direction. `renderer.fullPlaylistItemsTransferred` counts their items.
 A playlist read in two parts
 ([M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron))
+or saved as text
+([M3U contract](m3u-playlist-module.md#m3u-document-save-as-text-electron))
 is one envelope with the channel count it carries.
 The test-only preload observes public `ipcMain.handle` registrations; it
 never serializes catalogs to measure size. It also observes the existing
 redacted renderer API success trace. No application handlers are replaced
 with synthetic results. There is no production instrumentation change.
+
+The probe's calls into the main process (`control`,
+`m3u-favorites-probe.ts`) answer from a task of their own
+(`setImmediate`). `electronApplication.evaluate` of a function that returns
+a plain value fails with "Resulting promise was garbage collected" when the
+main process runs a major collection between the call and its report, and
+after a 100,000-channel import the first idle poll arrives at about that
+moment.
 
 The observation starts before the click after 500 ms without database
 activity and no database request in flight. Calls before the renderer click

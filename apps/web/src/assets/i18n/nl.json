@@ -1821,6 +1821,7 @@
             "RETRY": "Nu opnieuw proberen"
         },
         "ALL_CATEGORIES": "Alle categorieën",
+        "NEW_TITLES_HEADING": "Nieuw in de afgelopen 7 dagen",
         "UNNAMED_CATEGORY": "Naamloze categorie",
         "NO_CATEGORIES": "Geen categorieën beschikbaar",
         "UNTITLED": "Zonder titel",
@@ -2696,6 +2697,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Categorieën",
+            "NEW_TITLES": "Nieuw",
             "MOVIE_CATEGORIES": "Filmcategorieën",
             "SERIES_CATEGORIES": "Seriescategorieën",
             "LIVE_CATEGORIES": "Live-categorieën",

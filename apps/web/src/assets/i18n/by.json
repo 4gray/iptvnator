@@ -1821,6 +1821,7 @@
             "RETRY": "Паўтарыць зараз"
         },
         "ALL_CATEGORIES": "Усе катэгорыі",
+        "NEW_TITLES_HEADING": "Навінкі за 7 дзён",
         "UNNAMED_CATEGORY": "Катэгорыя без назвы",
         "NO_CATEGORIES": "Няма даступных катэгорый",
         "UNTITLED": "Без назвы",
@@ -2696,6 +2697,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Катэгорыі",
+            "NEW_TITLES": "Навінкі",
             "MOVIE_CATEGORIES": "Катэгорыі фільмаў",
             "SERIES_CATEGORIES": "Катэгорыі серыялаў",
             "LIVE_CATEGORIES": "Катэгорыі прамога эфіру",

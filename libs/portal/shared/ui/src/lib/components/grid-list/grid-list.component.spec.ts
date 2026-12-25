@@ -358,7 +358,7 @@ describe('GridListComponent', () => {
         ).toHaveLength(1);
     });
 
-    it('lists the formats of a grouped card below its title', () => {
+    it('lists the formats of a grouped card in the line below its title', () => {
         fixture.componentRef.setInput('items', [
             {
                 title: 'Red Harbor',
@@ -374,6 +374,7 @@ describe('GridListComponent', () => {
                 .queryAll(By.css(`[data-test-id="${id}"]`))
                 .map((element) => element.nativeElement.textContent.trim());
         expect(texts('grid-version-formats')).toEqual(['4K · HD', '4K']);
+        expect(texts('grid-meta')).toEqual(['4K · HD', '4K']);
         // Only where the formats do not account for every version.
         expect(texts('grid-versions-badge')).toHaveLength(1);
     });
@@ -551,6 +552,44 @@ describe('GridListComponent posters-only wall', () => {
             fixture.debugElement.query(By.css('mat-card > .visually-hidden'))
                 .nativeElement.textContent
         ).toBe('8.1');
+    });
+
+    it('names the formats of a grouped card on the cover and in the overlay', () => {
+        fixture.componentRef.setInput('items', [
+            {
+                title: 'Red Harbor',
+                poster_url: 'red-harbor.jpg',
+                rating: '8',
+                versionCount: 2,
+                versionFormats: ['4K', 'HD'],
+            },
+            {
+                title: 'Blue River',
+                poster_url: 'blue-river.jpg',
+                versionCount: 3,
+                versionFormats: ['4K'],
+            },
+            { title: 'Green Hill', poster_url: 'green-hill.jpg' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+
+        const texts = (selector: string) =>
+            fixture.debugElement
+                .queryAll(By.css(selector))
+                .map((element) =>
+                    element.nativeElement.textContent
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                );
+        expect(texts('[data-test-id="grid-versions-badge"]')).toEqual([
+            '4K · HD',
+            'PORTALS.MULTI_SOURCE.VERSIONS',
+        ]);
+        const meta = texts('.cover-title-overlay__meta');
+        expect(meta).toHaveLength(2);
+        expect(meta[0]).toMatch(/8\.0.*4K · HD$/);
+        expect(meta[1]).toMatch(/^4K.*VERSIONS$/);
     });
 
     it('pins the overlay open when the item has no cover to identify it', () => {

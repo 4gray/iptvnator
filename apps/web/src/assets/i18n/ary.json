@@ -1821,6 +1821,7 @@
             "RETRY": "عاود جرّب دابا"
         },
         "ALL_CATEGORIES": "جميع الفئات",
+        "NEW_TITLES_HEADING": "الجديد ف آخر 7 أيام",
         "UNNAMED_CATEGORY": "فئة بدون اسم",
         "NO_CATEGORIES": "ما كاينش فئات متوفرة",
         "UNTITLED": "بلا عنوان",
@@ -2696,6 +2697,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "الفئات",
+            "NEW_TITLES": "جديد",
             "MOVIE_CATEGORIES": "فئات الأفلام",
             "SERIES_CATEGORIES": "فئات السلاسل",
             "LIVE_CATEGORIES": "فئات البث المباشر",

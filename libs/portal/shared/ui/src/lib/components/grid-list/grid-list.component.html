@@ -62,6 +62,14 @@
                     variant() === 'logo' ? undefined : resolveRating(i);
                 @let year =
                     variant() === 'logo' ? undefined : resolveYear(i, title);
+                @let formats = i.versionFormats?.join(' · ');
+                <!-- A format for every version already says how many. -->
+                @let versions =
+                    i.versionCount > 1 &&
+                    i.versionFormats?.length !== i.versionCount
+                        ? ('PORTALS.MULTI_SOURCE.VERSIONS'
+                          | translate: { count: i.versionCount })
+                        : '';
                 @let artworkMissing = !poster || hasArtworkFailed(poster);
                 <div class="card-thumbnail-container">
                     @if (!artworkMissing) {
@@ -96,10 +104,25 @@
                             <span class="cover-title-overlay__text">{{
                                 title
                             }}</span>
-                            @if (rating) {
-                                <span class="cover-title-overlay__meta">{{
-                                    rating
-                                }}</span>
+                            @if (rating || formats || versions) {
+                                <span class="cover-title-overlay__meta">
+                                    @if (rating) {
+                                        <span class="rating"
+                                            ><mat-icon>{{
+                                                appIcons.rating
+                                            }}</mat-icon
+                                            >{{ rating }}</span
+                                        >
+                                    }
+                                    @if (formats) {
+                                        <span class="version-formats">{{
+                                            formats
+                                        }}</span>
+                                    }
+                                    @if (versions) {
+                                        <span>{{ versions }}</span>
+                                    }
+                                </span>
                             }
                         </div>
                     }
@@ -124,19 +147,13 @@
                             }}</span>
                         </div>
                     }
-                    <!-- A format for every version already says how many. -->
-                    @if (
-                        i.versionCount > 1 &&
-                        (postersOnly() ||
-                            i.versionFormats?.length !== i.versionCount)
-                    ) {
+                    <!-- Without a caption the cover itself says what a
+                         grouped card stands for. -->
+                    @if (versions || (postersOnly() && formats)) {
                         <span
                             class="versions-badge"
                             data-test-id="grid-versions-badge"
-                            >{{
-                                'PORTALS.MULTI_SOURCE.VERSIONS'
-                                    | translate: { count: i.versionCount }
-                            }}</span
+                            >{{ versions || formats }}</span
                         >
                     }
                     @if (i.watchState === 'watched') {
@@ -161,11 +178,15 @@
                 } @else {
                     <mat-card-actions>
                         <div class="title">{{ title }}</div>
+                        @if (i.caption !== undefined) {
+                            <div class="caption">{{ i.caption }}</div>
+                        }
                         <!-- Windowed rows need one height, so there the line
                              stays even when it has nothing to say. -->
                         @if (
                             year ||
                             rating ||
+                            formats ||
                             (gridWindow.enabled && variant() !== 'logo')
                         ) {
                             <div class="card-meta" data-test-id="grid-meta">
@@ -184,14 +205,13 @@
                                         }}</mat-icon>{{ rating }}
                                     </div>
                                 }
-                            </div>
-                        }
-                        @if (i.versionFormats?.length) {
-                            <div
-                                class="version-formats"
-                                data-test-id="grid-version-formats"
-                            >
-                                {{ i.versionFormats.join(' · ') }}
+                                @if (formats) {
+                                    <span
+                                        class="version-formats"
+                                        data-test-id="grid-version-formats"
+                                        >{{ formats }}</span
+                                    >
+                                }
                             </div>
                         }
                         @if (variant() === 'logo' && showEpg()) {

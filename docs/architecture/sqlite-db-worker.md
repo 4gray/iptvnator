@@ -326,7 +326,9 @@ Initial M3U import profiling requires exact operation-specific phase pairs:
 
 - `DB_UPSERT_APP_PLAYLIST`: `serialize.playlist`, then `sqlite.write`. The
   first covers playlist JSON serialization; the second covers the SQLite
-  upsert and its autocommit.
+  upsert and its autocommit. A save that arrives as text (below) reports the
+  same pair; the worker's parse of the text comes before both and belongs to
+  neither.
 - `DB_GET_APP_PLAYLIST`: `sqlite.read`, then `deserialize.playlist`. The first
   covers the awaited single-row SQLite select; the second covers
   `parseAppPlaylist`, including JSON parsing and persisted-field hydration.
@@ -954,6 +956,15 @@ Only `date_created` is kept from the first insert. Callers must send the full
 document (`PlaylistsService` reads, patches and writes the whole row); a
 column-only change goes through `DB_UPDATE_PLAYLIST`. The self-hosted web
 backend's playlist repository uses the same conflict update.
+
+`DB_UPSERT_APP_PLAYLIST` also takes the document as text from the renderer:
+`{ _id, document, channels }` in place of the playlist object. An object of
+100,000 channels is copied three times on its way from the page to the
+worker and a string is not, so this is how the window saves a playlist. The
+worker parses the text and runs the same write; a text that is not that
+playlist is answered with `{ success: false, textRejected: true }` and
+nothing is written. Contract, fallbacks and numbers are in the
+[M3U contract](m3u-playlist-module.md#m3u-document-save-as-text-electron).
 
 `DB_GET_APP_PLAYLIST_METAS` is the preferred path for summary surfaces such as
 the workspace sidebar and dashboard source rail. It selects playlist metadata

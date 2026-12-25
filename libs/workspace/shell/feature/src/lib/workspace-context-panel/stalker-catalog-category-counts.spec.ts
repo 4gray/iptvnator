@@ -1,5 +1,12 @@
-import type { StalkerCatalogTypeState } from '@iptvnator/shared/interfaces';
-import { stalkerCatalogCategoryCounts } from './stalker-catalog-category-counts';
+import {
+    ALL_CATEGORIES_WITHHELD,
+    type StalkerCatalogTypeState,
+} from '@iptvnator/shared/interfaces';
+import {
+    stalkerCatalogCategoryCounts,
+    stalkerNewTitlesCount,
+    withNewTitlesRow,
+} from './stalker-catalog-category-counts';
 
 const state = (
     categoryCounts?: Record<string, number>
@@ -80,5 +87,49 @@ describe('stalkerCatalogCategoryCounts', () => {
         expect(
             stalkerCatalogCategoryCounts(null, 'vod', categories)
         ).toBeNull();
+    });
+});
+
+describe('the "New" row', () => {
+    const withNew = (newCounts?: Record<string, number>) => [
+        { ...state(), newCounts },
+    ];
+
+    it('counts the new titles outside hidden or locked categories', () => {
+        expect(
+            stalkerNewTitlesCount(
+                withNew({ '7': 2, '12': 5, '': 1 }),
+                'vod',
+                new Set(['12'])
+            )
+        ).toBe(3);
+        expect(stalkerNewTitlesCount(withNew(), 'vod', new Set())).toBe(0);
+        expect(
+            stalkerNewTitlesCount(withNew({ '7': 2 }), 'series', new Set())
+        ).toBe(0);
+        expect(stalkerNewTitlesCount(null, 'vod', new Set())).toBe(0);
+        expect(
+            stalkerNewTitlesCount(
+                withNew({ '7': 2 }),
+                'vod',
+                ALL_CATEGORIES_WITHHELD
+            )
+        ).toBe(0);
+    });
+
+    it('leads the rail while there are new titles and no category search', () => {
+        const [row, ...rest] = withNewTitlesRow(categories, 4, '');
+        expect(row).toEqual(
+            expect.objectContaining({
+                category_id: '@new',
+                labelKey: 'WORKSPACE.CONTEXT.NEW_TITLES',
+                appRow: true,
+                ownCount: 4,
+                accent: 'new',
+            })
+        );
+        expect(rest).toEqual(categories);
+        expect(withNewTitlesRow(categories, 0, '')).toEqual(categories);
+        expect(withNewTitlesRow(categories, 4, 'dra')).toEqual(categories);
     });
 });

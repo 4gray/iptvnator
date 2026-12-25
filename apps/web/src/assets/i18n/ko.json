@@ -1821,6 +1821,7 @@
             "RETRY": "지금 다시 시도"
         },
         "ALL_CATEGORIES": "모든 카테고리",
+        "NEW_TITLES_HEADING": "최근 7일 신규",
         "UNNAMED_CATEGORY": "이름 없는 카테고리",
         "NO_CATEGORIES": "사용 가능한 카테고리가 없습니다",
         "UNTITLED": "제목 없음",
@@ -2696,6 +2697,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "카테고리",
+            "NEW_TITLES": "신규",
             "MOVIE_CATEGORIES": "영화 카테고리",
             "SERIES_CATEGORIES": "시리즈 카테고리",
             "LIVE_CATEGORIES": "라이브 카테고리",

@@ -1821,6 +1821,7 @@
             "RETRY": "Спробуйте ще раз"
         },
         "ALL_CATEGORIES": "Всі категорії",
+        "NEW_TITLES_HEADING": "Новинки за 7 днів",
         "UNNAMED_CATEGORY": "Категорія без назви",
         "NO_CATEGORIES": "Категорії відсутні",
         "UNTITLED": "Без назви",
@@ -2696,6 +2697,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Категорії",
+            "NEW_TITLES": "Новинки",
             "MOVIE_CATEGORIES": "Категорії фільмів",
             "SERIES_CATEGORIES": "Категорії серіалів",
             "LIVE_CATEGORIES": "Категорії ТБ",

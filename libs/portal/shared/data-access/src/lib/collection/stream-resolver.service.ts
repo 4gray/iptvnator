@@ -14,7 +14,7 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    withSplitPlaylistRead,
+    withPlaylistTextTransfer,
 } from '@iptvnator/services';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
@@ -184,7 +184,7 @@ export class StreamResolverService {
 
         try {
             return (
-                (await withSplitPlaylistRead(bridge).dbGetAppPlaylist(
+                (await withPlaylistTextTransfer(bridge).dbGetAppPlaylist(
                     playlistId
                 )) ?? undefined
             );

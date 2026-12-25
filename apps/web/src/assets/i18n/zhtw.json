@@ -1821,6 +1821,7 @@
             "RETRY": "立即重試"
         },
         "ALL_CATEGORIES": "所有類別",
+        "NEW_TITLES_HEADING": "最近 7 天新上架",
         "UNNAMED_CATEGORY": "未命名類別",
         "NO_CATEGORIES": "沒有可用的類別",
         "UNTITLED": "未命名",
@@ -2696,6 +2697,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "類別",
+            "NEW_TITLES": "新上架",
             "MOVIE_CATEGORIES": "電影類別",
             "SERIES_CATEGORIES": "影集類別",
             "LIVE_CATEGORIES": "直播類別",

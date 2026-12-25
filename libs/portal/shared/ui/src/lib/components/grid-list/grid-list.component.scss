@@ -98,6 +98,11 @@ mat-card {
 
         .cover-title-overlay {
             @include grid.cover-title-overlay;
+
+            .cover-title-overlay__meta {
+                display: flex;
+                gap: var(--app-space-2);
+            }
         }
 
         &:hover .cover-title-overlay,
@@ -106,7 +111,7 @@ mat-card {
         }
 
         .title {
-            margin-top: var(--app-space-2);
+            margin-top: var(--app-space-1-5);
             padding: 0 var(--app-space-0-5);
             word-break: break-word;
             text-align: start;
@@ -119,6 +124,18 @@ mat-card {
             font-weight: 500;
             color: var(--app-on-surface);
         }
+
+        .caption {
+            min-height: 1lh;
+            padding: 0 var(--app-space-0-5);
+            overflow: hidden;
+            text-align: start;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: var(--app-text-xs);
+            line-height: 1.35;
+            color: var(--app-muted-color, var(--mat-sys-on-surface-variant));
+        }
     }
 }
 
@@ -130,13 +147,13 @@ mat-card-actions {
     align-items: stretch;
 }
 
-// Formats behind a grouped card, on a line of their own below the title.
-
+// Formats behind a grouped card, last in the line and the part that gives way
+// on a narrow cover: the movie page lists every version.
 .version-formats {
-    margin-top: var(--app-space-1);
-    padding: 0 var(--app-space-0-5);
-    color: var(--app-selection-color);
-    font-size: var(--app-text-xs);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 600;
 }
 
@@ -192,9 +209,21 @@ mat-card-actions {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    transition: opacity 150ms ease-out;
+
+    // The caption takes this corner and repeats what the badge says.
+    .cover-title-overlay--pinned ~ &,
+    mat-card:hover .cover-title-overlay ~ &,
+    mat-card:focus-visible .cover-title-overlay ~ & {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
 }
 
-// Year and rating: one quiet line under the title, so the cover carries only
+// Year, rating and formats: one quiet line under the title, so the cover carries only
 // what changes with watching.
 .card-meta {
     display: flex;

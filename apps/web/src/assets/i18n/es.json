@@ -1821,6 +1821,7 @@
             "RETRY": "Reintentar ahora"
         },
         "ALL_CATEGORIES": "Todas las categorías",
+        "NEW_TITLES_HEADING": "Novedades de los últimos 7 días",
         "UNNAMED_CATEGORY": "Categoría sin nombre",
         "NO_CATEGORIES": "No hay categorías disponibles",
         "UNTITLED": "Sin título",
@@ -2696,6 +2697,7 @@
         },
         "CONTEXT": {
             "CATEGORIES": "Categorías",
+            "NEW_TITLES": "Novedades",
             "MOVIE_CATEGORIES": "Categorías de películas",
             "SERIES_CATEGORIES": "Categorías de series",
             "LIVE_CATEGORIES": "Categorías en vivo",

@@ -798,13 +798,20 @@ channel placeholder.
 
 ### Caption
 
-Under a poster the catalog grid shows the title, left aligned, and one muted
-line with the release year (`resolveGridYear`, only when the item carries one
-the title does not repeat) and the rating with its star. The cover itself
-carries only what watching changes: progress, watched marks and the version
-count. Channel cards (`logo` variant) show no rating. On the posters-only wall
-the rating joins the hover overlay, and a visually hidden copy keeps it in the
-card's name.
+Under a poster the catalog grid shows the title, left aligned and 6 px below
+the cover, and one muted line: the release year (`resolveGridYear`, only when
+the item carries one the title does not repeat), the rating with its star and
+the formats of a grouped movie ("4K · FHD"). The formats are cut first when the
+cover is narrow. The line has one colour; the accent stays with selection. The
+cover itself carries only progress, watched marks and, where the formats do not
+account for every version, the version count. Channel cards (`logo` variant)
+show no rating. A list may add one `caption` line under the title (Stalker New
+titles: category and day), left aligned like the rest.
+
+On the posters-only wall the corner badge of a grouped movie names its formats,
+or the version count when they are not all known. Rating, formats and count join
+the hover overlay, which covers that corner, so the badge fades while the
+overlay is open. A visually hidden rating stays in the card's name.
 
 ### Posters-only wall
 
@@ -826,8 +833,8 @@ row under VOD and series covers so the grid shows more rows per screen.
   the list), and
   the dashboard rails (their meta rows do not fit an overlay).
 - **Reveal.** The title is a `.cover-title-overlay` inside the poster
-  wrapper: bottom gradient scrim, two clamped lines, 150 ms ease-out
-  opacity, shown on `:hover` and `:focus-visible` of the card, none under
+  wrapper: bottom gradient scrim, two clamped left-aligned lines, 150 ms
+  ease-out opacity, shown on `:hover` and `:focus-visible` of the card, none under
   `prefers-reduced-motion`. It is `aria-hidden`; the cover's `alt` carries
   the title instead. With titles shown the cover's `alt` is empty, and a
   catalog card never sets `aria-label`: its content names it.

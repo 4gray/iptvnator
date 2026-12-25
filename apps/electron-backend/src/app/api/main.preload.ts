@@ -818,6 +818,8 @@ const electronApi: ElectronBridgeApi = {
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY'] !== '1',
     compactM3uMetadataEnabled:
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_METADATA'] !== '1',
+    textPlaylistWriteEnabled:
+        process.env['IPTVNATOR_DISABLE_PLAYLIST_TEXT_WRITE'] !== '1',
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
     splitPlaylistReadEnabled:
