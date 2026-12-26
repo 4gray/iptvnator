@@ -9,6 +9,7 @@ import {
     CatalogSort,
     Kind,
     Media,
+    type LivePlaybackVariant,
     Source,
     ProviderClient,
     rows,
@@ -263,17 +264,23 @@ export class XtreamProvider implements ProviderClient {
         }));
     }
     async resolve(item: Media, signal: AbortSignal) {
-        if (item.kind === 'live')
+        if (item.kind === 'live') {
+            const preferred =
+                this.client.formats.includes('m3u8') ||
+                !this.client.formats.length
+                    ? 'm3u8'
+                    : this.client.formats[0];
+            const variants: LivePlaybackVariant[] = (['m3u8', 'ts'] as const)
+                .filter((format) => this.client.formats.includes(format))
+                .map((format) => ({
+                    format,
+                    url: this.client.stream('live', item.providerId, format),
+                }));
             return {
-                url: this.client.stream(
-                    'live',
-                    item.providerId,
-                    this.client.formats.includes('m3u8') ||
-                        !this.client.formats.length
-                        ? 'm3u8'
-                        : this.client.formats[0]
-                ),
+                url: this.client.stream('live', item.providerId, preferred),
+                ...(variants.length > 1 ? { liveVariants: variants } : {}),
             };
+        }
         if (item.kind === 'episode') {
             const media = await resolveXtreamEpisode(
                 this.source,

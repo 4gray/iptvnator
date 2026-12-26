@@ -1,12 +1,58 @@
 import { librarySource } from './library-sources';
 import {
     XTREAM_CATALOGUE_CAPABILITY,
+    XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY,
     type XtreamCatalogueQuery,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
 import { ServerLibrary } from './library';
 
+const LINKED_PROVIDER_META_CAPABILITY = 'xtream-linked-provider-meta-v1';
 export class ServerCatalogueLibrary extends ServerLibrary {
+    supportsProviderMetadata(signal: AbortSignal) {
+        return this.supports(LINKED_PROVIDER_META_CAPABILITY, signal);
+    }
+    async providerMetadata(
+        sourceId: string,
+        action: string,
+        mediaId: string | undefined,
+        etag: string,
+        signal: AbortSignal
+    ) {
+        const query = new URLSearchParams({ action });
+        if (mediaId !== undefined) query.set('mediaId', mediaId);
+        const result = (await this.profileRequest(
+            '/playlists/' +
+                encodeURIComponent(sourceId) +
+                '/provider-meta?' +
+                query,
+            signal,
+            { headers: { 'If-Match': etag } },
+            false,
+            35000
+        )) as { action?: unknown; payload?: unknown };
+        if (!result || result.action !== action || !('payload' in result))
+            throw new Error('Invalid provider metadata response.');
+        return result.payload;
+    }
+
+    async catalogueAuthority(signal: AbortSignal) {
+        this.requireProfileRequest(signal);
+        const info = await this.inspect(signal);
+        this.requireProfileRequest(signal);
+        const capabilities: string[] = Array.isArray(info.capabilities)
+            ? info.capabilities
+            : [];
+        return {
+            catalogue: capabilities.includes(XTREAM_CATALOGUE_CAPABILITY),
+            fenced:
+                this.canUseNativeTransport() &&
+                capabilities.includes('xtream-catalogue-fenced-v1'),
+        };
+    }
+    supportsWarmArtwork(signal: AbortSignal) {
+        return this.supports(XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY, signal);
+    }
     supportsCatalogue(signal: AbortSignal) {
         return this.supports(XTREAM_CATALOGUE_CAPABILITY, signal);
     }
@@ -32,14 +78,15 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         sourceId: string,
         query: XtreamCatalogueQuery,
         etag: string,
-        signal: AbortSignal
+        signal: AbortSignal,
+        requireCatalogueFence = false
     ) {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
             if (key !== 'refresh' || value)
                 params.set(
                     key,
-                    key === 'refresh'
+                    key === 'refresh' || key === 'cacheOnly'
                         ? '1'
                         : key === 'ids'
                           ? JSON.stringify(value)
@@ -49,7 +96,7 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         return this.profileRequest(
             '/playlists/' + encodeURIComponent(sourceId) + '/catalog?' + params,
             signal,
-            { headers: { 'If-Match': etag } },
+            { headers: { 'If-Match': etag }, requireCatalogueFence },
             false,
             310000
         );

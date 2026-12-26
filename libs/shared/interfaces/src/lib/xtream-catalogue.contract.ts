@@ -1,5 +1,7 @@
 /** Optional stored Xtream catalogue query on a server library. */
 export const XTREAM_CATALOGUE_CAPABILITY = 'xtream-catalogue-v1';
+export const XTREAM_CATALOGUE_WARM_ARTWORK_CAPABILITY =
+    'xtream-catalogue-warm-artwork-v1';
 export const XTREAM_CATALOGUE_PAGE_SIZE = 40;
 export const XTREAM_CATALOGUE_MAX_PAGE_SIZE = 100;
 export type XtreamCatalogueKind = 'movie' | 'series' | 'live';
@@ -14,6 +16,8 @@ export interface XtreamCatalogueQuery {
     refresh: boolean;
     /** Exact provider IDs for a bounded artwork lookup. */
     ids?: string[];
+    /** Never start or wait for a provider index build. Exact IDs only. */
+    cacheOnly?: true;
 }
 export interface XtreamCataloguePage {
     items: Record<string, string | number>[];
@@ -28,4 +32,6 @@ export interface XtreamCataloguePage {
     /** True only if a failed refresh reused the same verified source index. */
     stale?: true;
     lookup?: true;
+    /** An index is not currently warm; this is not a negative item result. */
+    uncached?: true;
 }
