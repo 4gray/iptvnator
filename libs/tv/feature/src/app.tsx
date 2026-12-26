@@ -40,11 +40,7 @@ export function TvApp({
     session: ProfileSession;
 }) {
     const personMemory = useRef<FilmographyMemory>(new WeakMap());
-    const settingsMemory = useRef<SettingsMemory>({
-        category: 'connection',
-        controls: {},
-        scroll: {},
-    });
+    const settingsMemory = useRef(createSettingsMemory());
     const video = useRef<HTMLVideoElement>(null);
     const tv = useTv(video, session);
     const backendUnavailable = useBackendUnavailable({
@@ -258,6 +254,14 @@ export function TvApp({
             <LiveOverlay tv={tv} browse={browse} overlay={overlay} />
         </div>
     );
+}
+
+function createSettingsMemory(): SettingsMemory {
+    return {
+        category: 'connection',
+        controls: {},
+        scroll: {},
+    };
 }
 
 function profileNav(session: ProfileSession) {
