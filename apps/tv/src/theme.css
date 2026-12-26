@@ -1293,28 +1293,8 @@ main.live-page {
     font-family: var(--tv-font-display);
     font-size: var(--tv-type-title);
 }
-.player-bottom .seek {
-    position: relative;
-    flex-direction: row;
-    align-items: center;
-    margin: var(--tv-space-3) 0 0;
-    font-size: var(--tv-type-meta);
-    color: var(--tv-text);
-}
-.seek-time {
-    flex-shrink: 0;
-    min-width: 88px;
-    font-variant-numeric: tabular-nums;
-}
-.seek-time:last-child {
-    text-align: right;
-}
 .player-bottom .error {
     margin-top: 25px;
-}
-.seek input {
-    flex: 1;
-    margin: 0 16px;
 }
 .player-controls.dormant {
     opacity: 0;

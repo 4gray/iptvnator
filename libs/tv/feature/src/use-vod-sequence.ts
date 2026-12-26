@@ -4,10 +4,44 @@ import {
     LatestRequest,
     Media,
     nextEpisode,
+    previousEpisode,
     recoverSeriesContext,
     seriesForEpisode,
 } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
+
+/** Runs one Next or Previous activation at a time; leaving the episode aborts it. */
+function useEpisodeActivation(latest: { current: TvModel }) {
+    const [activating, setActivating] = useState(false);
+    const activation = useRef<AbortController>();
+    const playEpisode = async (
+        target: Media | undefined,
+        signal?: AbortSignal
+    ) => {
+        if (!target || activation.current || signal?.aborted) return;
+        const controller = new AbortController();
+        activation.current = controller;
+        setActivating(true);
+        const cancel = () => controller.abort();
+        signal?.addEventListener('abort', cancel, { once: true });
+        try {
+            // Preserve the original page/episode focus through explicit episode actions.
+            return await latest.current.play(
+                target,
+                '',
+                latest.current.playbackOrigin,
+                controller.signal
+            );
+        } finally {
+            signal?.removeEventListener('abort', cancel);
+            if (activation.current === controller) {
+                activation.current = undefined;
+                setActivating(false);
+            }
+        }
+    };
+    return { activating, setActivating, activation, playEpisode };
+}
 
 /** Recent exact parents only. This lane never scans another source on Home. */
 export function useVodSequence(tv: TvModel) {
@@ -22,8 +56,8 @@ export function useVodSequence(tv: TvModel) {
     const [retry, setRetry] = useState(0);
     const [failed, setFailed] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [activating, setActivating] = useState(false);
-    const activation = useRef<AbortController>();
+    const { activating, setActivating, activation, playEpisode } =
+        useEpisodeActivation(latest);
     const current =
         tv.fullscreen && tv.playing?.kind === 'episode'
             ? tv.playing
@@ -199,6 +233,7 @@ export function useVodSequence(tv: TvModel) {
             ? tv.episodes
             : (lists.get(current?.parentId ?? '') ?? []);
     const next = current && nextEpisode(current, supplied);
+    const previous = current && previousEpisode(current, supplied);
     return {
         lists,
         revision,
@@ -207,30 +242,9 @@ export function useVodSequence(tv: TvModel) {
         failed,
         activating,
         retry: () => setRetry((n) => n + 1),
-        playNext: async (signal?: AbortSignal) => {
-            if (!current || !next || activation.current || signal?.aborted)
-                return;
-            const controller = new AbortController();
-            activation.current = controller;
-            setActivating(true);
-            const cancel = () => controller.abort();
-            signal?.addEventListener('abort', cancel, { once: true });
-            try {
-                // Preserve the original page/episode focus through explicit Next actions.
-                return await latest.current.play(
-                    next,
-                    '',
-                    latest.current.playbackOrigin,
-                    controller.signal
-                );
-            } finally {
-                signal?.removeEventListener('abort', cancel);
-                if (activation.current === controller) {
-                    activation.current = undefined;
-                    setActivating(false);
-                }
-            }
-        },
+        previous,
+        playNext: (signal?: AbortSignal) => playEpisode(next, signal),
+        playPrevious: () => playEpisode(previous),
     };
 }
 export type VodSequence = ReturnType<typeof useVodSequence>;

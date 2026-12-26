@@ -993,6 +993,12 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+Left and Right on the slider move a preview in steps of 10 seconds, growing to
+120 while held; `useSeekScrub` seeks once, 700 ms after the last press or on OK.
+A single native seek took about 5 seconds on a 2019 Samsung, so seeking per key
+press stalls playback. Up and Down between the player buttons pass through the
+slider. The audio button appears when `video.audioTracks` lists more than one
+track; the last chosen language is stored on the device and reapplied.
 The seek slider sits on one row between the elapsed and total time, with its
 caption kept for assistive technology only. The controls carry no decorative
 captions: the line above the title is the season and episode, or a red `LIVE`
