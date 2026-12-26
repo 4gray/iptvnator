@@ -2,7 +2,10 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import type { ElectronBridgeBackGestureSource } from '@iptvnator/shared/interfaces';
+import {
+    BACK_REQUEST_EVENT,
+    type ElectronBridgeBackGestureSource,
+} from '@iptvnator/shared/interfaces';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 
 /** What asked for Back, other than the mouse Back button. */
@@ -167,6 +170,9 @@ export class WorkspaceBackGesturesService {
     }
 
     private runBack(): WorkspaceBackGestureResult {
+        // The couch mode closes what is above the page, or leaves the picture.
+        const request = new Event(BACK_REQUEST_EVENT, { cancelable: true });
+        if (!this.document.dispatchEvent(request)) return 'back';
         const result = this.peek();
         if (result === 'back') this.backNavigation.goBack();
         return result;

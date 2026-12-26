@@ -4,11 +4,8 @@ import {
     VodSourceDiscoveryService,
     VodSourceResolverService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    SettingsStore,
-    StreamProbeService,
-    VodSourcePinService,
-} from '@iptvnator/services';
+import { SettingsStore, VodSourcePinService } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import type { VodMultiSourceMovie } from './vod-multi-source-identity';

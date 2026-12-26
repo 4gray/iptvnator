@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { TranslateService } from '@ngx-translate/core';
 import { EpgArchiveDownloadService } from './epg-archive-download.service';
 

@@ -66,7 +66,7 @@ export const METHOD_NOT_ALLOWED_RESPONSE = {
 
 export const mockHttpHandlers = new Map<string, HttpHandler>();
 export const mockIpcHandlers = new Map<string, IpcCallback>();
-const mockIpcListeners = new Map<string, IpcCallback>();
+export const mockIpcListeners = new Map<string, IpcCallback>();
 export const mockRegisterRemoteControlHandler = jest.fn(
     (path: string, handler: HttpHandler) => {
         mockHttpHandlers.set(path, handler);
