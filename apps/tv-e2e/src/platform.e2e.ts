@@ -138,7 +138,7 @@ test('Samsung screensaver is disabled only while the native player is playing', 
     await expect.poll(state).toBe(0);
     await page.getByRole('button', { name: /^Pause/ }).click();
     await expect.poll(state).toBe(1);
-    await page.getByRole('button', { name: /^Play ▶/ }).click();
+    await page.getByRole('button', { name: /^Play$/ }).click();
     await expect.poll(state).toBe(0);
     await page.locator('body').dispatchEvent('keydown', {
         key: 'MediaStop',

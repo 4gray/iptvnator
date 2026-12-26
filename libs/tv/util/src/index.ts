@@ -426,3 +426,5 @@ export * from './backend-unavailable';
 export { loadHomeCatalogues } from './home-catalogue-requests';
 
 export { createDiagnosticsTimeFormatter } from './diagnostics-time';
+export * from './audio-tracks';
+export * from './seek-scrub';

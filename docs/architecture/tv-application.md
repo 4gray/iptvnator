@@ -993,6 +993,12 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+Left and Right on the slider move a preview in steps of 10 seconds, growing to
+120 while held; `useSeekScrub` seeks once, 700 ms after the last press or on OK.
+A single native seek took about 5 seconds on a 2019 Samsung, so seeking per key
+press stalls playback. Up and Down between the player buttons pass through the
+slider. The audio button appears when `video.audioTracks` lists more than one
+track; the last chosen language is stored on the device and reapplied.
 The seek slider sits on one row between the elapsed and total time, with its
 caption kept for assistive technology only. The controls carry no decorative
 captions: the line above the title is the season and episode, or a red `LIVE`
@@ -1606,6 +1612,20 @@ through verification, but once verified settings are queued to storage, Back
 navigates normally and the save completes with its actual result. Cancelled
 source attempts cannot publish a late ready or failed state and offer manual
 Retry connection. Periodic backend health checks are not treated as explicit setup.
+
+## Subtitles on Samsung TVs
+
+HTML video on Tizen reports no text tracks for MKV or MP4 files. Where
+`webapis.avplay` exists, `installAvplay` (`libs/tv/data-access/src/avplay-video.ts`, `avplay-session.ts`)
+plays those files through AVPlay behind the app's `<video>`: it overrides the
+media properties and methods on that one element, so `NativePlayer` and the
+controls stay unchanged. Live channels, HLS and other file types use HTML video,
+and so does a file AVPlay cannot open. The resume position is applied before the
+first frame, and AVPlay is suspended while the app is hidden.
+
+AVPlay delivers each line as text; `SubtitleText` draws it. The Subtitles button
+appears only when the file has text tracks. The chosen language is kept on the TV
+and turned on again for the next title; subtitles are off until one is chosen.
 
 ## Horizontal navigation
 

@@ -1037,10 +1037,10 @@
     },
     "libs/tv/feature/src/native-player-view.tsx": {
         "complexity": {
-            "Function 'NativePlayerView'": [56]
+            "Function 'NativePlayerView'": [36]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [263]
+            "Function 'NativePlayerView'": [208]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {
@@ -1130,7 +1130,7 @@
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
         "max-lines-per-function": {
-            "Function 'useVodSequence'": [219]
+            "Function 'useVodSequence'": [200]
         }
     },
     "libs/tv/ui/src/focus.ts": {
