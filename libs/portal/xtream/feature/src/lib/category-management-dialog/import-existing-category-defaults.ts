@@ -16,7 +16,7 @@ const sections = [
     ['series', 'series'],
 ] as const;
 type DbSection = (typeof sections)[number][1];
-export type Plan = {
+type Plan = {
     snapshot: CategorySelectionSnapshot;
     patch: CategorySelectionPatch;
 };
