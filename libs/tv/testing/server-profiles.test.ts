@@ -1,55 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ServerLibrary } from '@iptvnator/tv/data-access';
-import { profileScope } from '@iptvnator/shared/interfaces/profiles';
-
-const url = 'https://library.test/api';
-const id = '11111111-2222-4333-8444-555555555555';
-const instance = 'synthetic-library';
-const defaultProfile = {
-    id: 'default',
-    scope: 'shared',
-    name: 'Household',
-    colour: '#123456',
-    hasPin: false,
-    kids: false,
-    sortOrder: 0,
-};
-const adult = {
+import {
+    url,
     id,
-    scope: profileScope(id),
-    name: 'Robin',
-    colour: '#123456',
-    hasPin: true,
-    kids: false,
-    sortOrder: 1,
-};
-const list = { enabled: true, revision: 1, profiles: [defaultProfile, adult] };
-const info = {
-    service: 'iptvnator',
-    apiVersion: 1,
-    instanceId: instance,
-    storage: 'server',
-    auth: 'token',
-    capabilities: ['profiles-v1'],
-};
-
-function fixture(callback: (path: string, init: RequestInit) => unknown) {
-    const requests: Array<{ path: string; init: RequestInit }> = [];
-    const original = globalThis.fetch;
-    globalThis.fetch = async (input, init = {}) => {
-        const path = String(input).replace(url + '/v1', '');
-        requests.push({ path, init });
-        const result = await callback(path, init);
-        return result instanceof Response ? result : Response.json(result);
-    };
-    return {
-        requests,
-        restore: () => {
-            globalThis.fetch = original;
-        },
-    };
-}
+    instance,
+    defaultProfile,
+    adult,
+    list,
+    info,
+    fixture,
+} from './server-profile-fixture';
 
 test('profiles discovery verifies saved instance before sending exact credentials and scope header', async () => {
     const f = fixture((path) => (path === '/instance' ? info : list));
@@ -405,78 +366,3 @@ test('Default cannot be a kids profile, regardless of its PIN', async () => {
         }
     }
 });
-
-for (const changed of [false, true]) {
-    test(`native profile activation fences revision without duplicate identity requests (changed=${changed})`, async () => {
-        const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
-        const paths: string[] = [];
-        let reads = 0;
-        class Bridge {
-            onservicecallback?: (raw: string) => void;
-            call(_uri: string, text: string) {
-                const payload = JSON.parse(text);
-                paths.push(payload.path);
-                const isInstance = payload.path === '/v1/instance';
-                const value = isInstance
-                    ? info
-                    : payload.path.endsWith('/unlock')
-                      ? { unlocked: true }
-                      : { ...list, revision: changed && ++reads > 1 ? 2 : 1 };
-                // Native service verifies identity before every nonpublic operation.
-                setTimeout(
-                    () =>
-                        this.onservicecallback?.(
-                            JSON.stringify({
-                                returnValue: true,
-                                status: 200,
-                                body: JSON.stringify(value),
-                            })
-                        ),
-                    isInstance ? 50 : 100
-                );
-            }
-            cancel() {
-                /* synthetic */
-            }
-        }
-        Object.defineProperty(globalThis, 'window', {
-            configurable: true,
-            value: {
-                PalmServiceBridge: Bridge,
-                PalmSystem: { identifier: 'com.iptvnator.tv.synthetic' },
-                location: { protocol: 'file:' },
-                __IPTVNATOR_LEGACY_FETCH__: true,
-            },
-        });
-        try {
-            const client = new ServerLibrary(url, 'synthetic-token', instance);
-            if (changed)
-                await assert.rejects(
-                    client.selectProfile(
-                        id,
-                        '1234',
-                        new AbortController().signal
-                    ),
-                    /changed/
-                );
-            else
-                assert.deepEqual(
-                    await client.selectProfile(
-                        id,
-                        '1234',
-                        new AbortController().signal
-                    ),
-                    adult
-                );
-            assert.deepEqual(paths, [
-                '/v1/instance',
-                '/v1/profiles',
-                `/v1/profiles/${id}/unlock`,
-                '/v1/profiles',
-            ]);
-        } finally {
-            if (original) Object.defineProperty(globalThis, 'window', original);
-            else Reflect.deleteProperty(globalThis, 'window');
-        }
-    });
-}
