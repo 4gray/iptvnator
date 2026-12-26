@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { PlaylistsService, PortalStatusService } from '@iptvnator/services';
+import { PlaylistsService } from '@iptvnator/services';
+import { PortalStatusService } from '@iptvnator/services/portal-status';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DashboardSourceExpiryService } from './dashboard-source-expiry.service';
 import {

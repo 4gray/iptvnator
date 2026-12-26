@@ -14,10 +14,10 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
-    DownloadsService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import {
     PlaybackPositionData,
     VideoPlayer,

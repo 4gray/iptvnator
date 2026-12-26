@@ -1,4 +1,4 @@
-import { Provider, Injectable, computed, inject } from '@angular/core';
+import { Provider, Injectable, computed, effect, inject } from '@angular/core';
 import {
     CatalogGenreKey,
     PortalCatalogFacade,
@@ -10,11 +10,17 @@ import {
     resolvePortalSeriesWatchState,
     watchStateFromProgressPercent,
 } from '@iptvnator/portal/shared/util';
+import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
+import { SettingsStore } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     CATALOG_INITIAL_WINDOW,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    catalogVersionFormats,
+    withoutTrailingFormat,
+} from './catalog-version-formats.util';
 import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostics';
 import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
@@ -40,7 +46,15 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
 > {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly sortOverride = inject(XtreamCatalogSortOverride);
+    private readonly settings = inject(SettingsStore);
     private readonly logger = createLogger('XtreamCatalogFacade');
+
+    /**
+     * Only where the movie page can offer the other versions; elsewhere a
+     * grouped card would put them out of reach.
+     */
+    private readonly canPickVersion = inject(VodSourceDiscoveryService)
+        .isAvailable;
 
     readonly provider = 'xtream' as const;
     readonly contentType = this.xtreamStore.selectedContentType;
@@ -50,8 +64,12 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
      * the list is here; null in every other state (see `withCatalogHead`).
      */
     private readonly head = this.xtreamStore.catalogHeadItems;
+    private readonly headCards = computed(() => {
+        const head = this.head();
+        return head && this.xtreamStore.groupedCatalogCards()(head);
+    });
     readonly paginatedContent = computed(
-        () => this.head() ?? this.xtreamStore.getPaginatedContent()
+        () => this.headCards()?.cards ?? this.xtreamStore.getPaginatedContent()
     );
     readonly selectedItem = this.xtreamStore.selectedItem;
     /** A full first page says nothing about the rows behind it: assume more. */
@@ -124,6 +142,18 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         return this.xtreamStore.positionsLoadState();
     });
 
+    private readonly vodCategoryNames = computed(() => {
+        const categories: Record<string, unknown>[] = this.xtreamStore
+            .vodCategories()
+            .map((category) => ({ ...category }));
+        return new Map(
+            categories.map((category) => [
+                Number(category['category_id'] ?? category['id']),
+                String(category['name'] ?? category['category_name'] ?? ''),
+            ])
+        );
+    });
+
     readonly minRating = computed(() =>
         this.supportsRatingSort ? this.xtreamStore.minRating() : null
     );
@@ -144,6 +174,15 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             title: playlist.name ?? playlist.title ?? 'Xtream',
         };
     });
+
+    constructor() {
+        effect(() =>
+            this.xtreamStore.setGroupVersions(
+                this.canPickVersion &&
+                    this.settings.groupMovieVersions?.() === true
+            )
+        );
+    }
 
     initialize(categoryId?: string | null): void {
         // A one-off order for this entry wins over the saved one, unsaved.
@@ -239,17 +278,21 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     }
 
     selectItem(item: Record<string, unknown>): string[] | null {
-        const xtreamId = item['xtream_id'];
-        if (xtreamId === undefined || xtreamId === null) {
+        const shownId = item['xtream_id'];
+        if (shownId === undefined || shownId === null) {
             return null;
         }
+        // A grouped card opens the version that was watched, when there is one.
+        const watched = this.furthestVersion(Number(shownId));
+        const target = watched && watched.progress > 0 ? watched.item : item;
+        const xtreamId = target['xtream_id'] ?? shownId;
 
         const selectedCategoryId = this.xtreamStore.selectedCategoryId();
         if (selectedCategoryId !== null && selectedCategoryId !== undefined) {
             return [String(xtreamId)];
         }
 
-        const categoryId = item['category_id'];
+        const categoryId = target['category_id'];
         if (categoryId === undefined || categoryId === null) {
             return null;
         }
@@ -274,10 +317,55 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
             };
         }
 
-        const progress = this.xtreamStore.getProgressPercent(itemId, 'vod');
+        const versions = this.furthestVersion(itemId);
+        const progress =
+            versions?.progress ??
+            this.xtreamStore.getProgressPercent(itemId, 'vod');
         return {
             progress,
             watchState: watchStateFromProgressPercent(progress),
+            ...(versions ? this.versionInfo(versions.all) : {}),
+        };
+    }
+
+    /** What a grouped card says about the versions behind it. */
+    private versionInfo(versions: readonly Record<string, unknown>[]) {
+        const categories = this.vodCategoryNames();
+        const titleOf = (item: Record<string, unknown>) =>
+            String(item['title'] ?? item['name'] ?? '');
+        const versionFormats = catalogVersionFormats(
+            versions.map((item) => ({
+                title: titleOf(item),
+                category: categories.get(Number(item['category_id'])) ?? '',
+            }))
+        );
+        return {
+            versionCount: versions.length,
+            versionFormats,
+            ...(versionFormats.length
+                ? { title: withoutTrailingFormat(titleOf(versions[0])) }
+                : {}),
+        };
+    }
+
+    /** Of the versions behind a grouped card, the one watched furthest. */
+    private furthestVersion(shownId: number) {
+        const versions = (
+            this.headCards()?.versions ?? this.xtreamStore.catalogVersions()
+        ).get(shownId);
+        if (!versions || this.contentType() !== 'vod') return null;
+        const watched = versions.map((item) => ({
+            item: item as Record<string, unknown>,
+            progress: this.xtreamStore.getProgressPercent(
+                Number(item.xtream_id ?? item.stream_id),
+                'vod'
+            ),
+        }));
+        return {
+            all: versions,
+            ...watched.reduce((best, next) =>
+                next.progress > best.progress ? next : best
+            ),
         };
     }
 }

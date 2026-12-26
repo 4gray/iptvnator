@@ -4,12 +4,16 @@ import {
     CatalogTitleMatchService,
     groupTitleMatchesByKey,
     pickTitleMatch,
-} from '@iptvnator/services';
+} from '@iptvnator/services/catalog-title-match';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
-    buildStalkerDetailNavigationTarget,
     createLatestRequestGuard,
+    titleMatchNavigation,
 } from '@iptvnator/portal/shared/util';
+import {
+    keepChosenSourcesChecked,
+    SourceChoiceService,
+} from '@iptvnator/portal/shared/data-access';
 import type { TitleResultsScope } from './title-results.component';
 
 /** The fields a TMDB title needs to be matched against a catalog */
@@ -52,9 +56,27 @@ export interface TitleScopeStateDeps<T extends ScopedTitle> {
 }
 
 /**
+ * Every name goes to the worker so its FTS can hit any one of them.
+ * Rank by rank (every first name, then every second one, ...): the
+ * match service caps a call, and the cap must cut alternate names
+ * of the last titles, never a title's own name.
+ */
+function namesByRank(nameLists: readonly (readonly string[])[]): string[] {
+    const names: string[] = [];
+    const depth = Math.max(0, ...nameLists.map((list) => list.length));
+    for (let rank = 0; rank < depth; rank++) {
+        for (const list of nameLists) {
+            if (rank < list.length) names.push(list[rank]);
+        }
+    }
+    return names;
+}
+
+/**
  * The "This portal" / "All portals" scope shared by the Discover and Actor
  * routes: availability per title, the Electron-only match against every
- * imported Xtream playlist, and where a click navigates. In "All portals"
+ * imported catalog, and where a click navigates (the open source first,
+ * then the ones that answer, see `SourceChoiceService`). In "All portals"
  * a title without a local hit opens the global search, which also asks
  * every Stalker portal live. Call it in an
  * injection context.
@@ -74,6 +96,14 @@ export function createTitleScopeState<T extends ScopedTitle>(
         groupTitleMatchesByKey(titleMatch.visibleMatches(globalMatches() ?? []))
     );
 
+    // Every title stays on the page, so a copy in a source that does not
+    // answer is still offered when it is the only one.
+    const sourceChoice = inject(SourceChoiceService);
+    const rankOf = (match: CatalogTitleMatch) =>
+        sourceChoice.rankOf({
+            currentPlaylistId: deps.playlistId(),
+            allowUnreachable: true,
+        })(match);
     const globalMatchFor = (title: T): CatalogTitleMatch | null =>
         pickTitleMatch(
             {
@@ -81,9 +111,21 @@ export function createTitleScopeState<T extends ScopedTitle>(
                 titles: deps.namesOf(title),
                 year: title.year,
             },
-            globalIndex()
+            globalIndex(),
+            rankOf
         );
     const portalMatchFor = (title: T) => deps.portalMatchFor?.(title) ?? null;
+
+    keepChosenSourcesChecked({
+        chosen: () =>
+            scope() === 'global'
+                ? deps
+                      .titles()
+                      .map(globalMatchFor)
+                      .filter((match) => match !== null)
+                : [],
+        candidates: () => (scope() === 'global' ? (globalMatches() ?? []) : []),
+    });
 
     const items = computed<ScopedTitleItem<T>[]>(() => {
         if (scope() === 'global') {
@@ -104,18 +146,9 @@ export function createTitleScopeState<T extends ScopedTitle>(
 
     const loadGlobalMatches = async (): Promise<void> => {
         const requestedSubject = deps.subject();
-        // Every name goes to the worker so its FTS can hit any one of them.
-        // Rank by rank (every first name, then every second one, ...): the
-        // match service caps a call, and the cap must cut alternate names
-        // of the last titles, never a title's own name.
-        const nameLists = deps.titles().map((title) => deps.namesOf(title));
-        const names: string[] = [];
-        const depth = Math.max(0, ...nameLists.map((list) => list.length));
-        for (let rank = 0; rank < depth; rank++) {
-            for (const list of nameLists) {
-                if (rank < list.length) names.push(list[rank]);
-            }
-        }
+        const names = namesByRank(
+            deps.titles().map((title) => deps.namesOf(title))
+        );
         const matchToken = matchRequest.start();
         isMatchingGlobal.set(true);
         try {
@@ -192,26 +225,10 @@ export function createTitleScopeState<T extends ScopedTitle>(
 
         openItem(item: T): void {
             const match = scope() === 'global' ? globalMatchFor(item) : null;
-            if (match?.stalker) {
-                const target = buildStalkerDetailNavigationTarget({
-                    playlistId: match.playlistId,
-                    type: match.stalker.section === 'vod' ? 'movie' : 'series',
-                    categoryId: match.stalker.categoryId,
-                    item: match.stalker.item,
-                    // Back on the card returns here, as it does for Xtream
-                    returnTo: router.url,
-                });
-                void router.navigate(target.link, { state: target.state });
-                return;
-            }
             if (match) {
-                void router.navigate([
-                    '/workspace/xtreams',
-                    match.playlistId,
-                    match.type === 'movie' ? 'vod' : 'series',
-                    match.categoryId,
-                    match.xtreamId,
-                ]);
+                // Back on a Stalker card returns here, as it does for Xtream
+                const target = titleMatchNavigation(match, router.url);
+                void router.navigate(target.link, { state: target.state });
                 return;
             }
             const portalMatch =
