@@ -13,6 +13,7 @@ import { provideRouter, RouterOutlet } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { DataService } from '@iptvnator/services';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import { XtreamContentInitBlockReason } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-notice.component';
@@ -75,6 +76,10 @@ describe('XtreamContentGateComponent', () => {
             providers: [
                 provideRouter([]),
                 { provide: DataService, useValue: {} },
+                {
+                    provide: SourceChoiceService,
+                    useValue: { sources: () => new Map() },
+                },
                 {
                     provide: TranslateService,
                     useValue: {

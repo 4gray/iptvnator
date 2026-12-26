@@ -196,6 +196,11 @@ or 16) and "Only titles I have".
   compared by normalized title and year.
 - **M3U.** M3U entries have no movie or series page, so they are not
   matched.
+- **Several copies.** A title opens in a source that answers
+  (`createExploreAvailability`, with the ranking of `SourceChoiceService`):
+  the catalog row first, a known item when its source ranks better.
+  A copy in a source that does not answer counts when it is the only one; an
+  expired or disabled source never does.
 
 A person's ring is matched first and the rest of the filmography in a
 second pass, so the map is usable before the long list is checked.

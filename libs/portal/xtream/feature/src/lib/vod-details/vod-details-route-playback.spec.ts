@@ -503,7 +503,7 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         expect(fixture.componentInstance.playableVodItem()).toBeNull();
         const host = fixture.nativeElement as HTMLElement;
         expect(host.textContent).not.toContain('Movie A');
-        expect(host.textContent).toContain('Movie B unavailable');
+        expect(host.textContent).toContain('PORTALS.DETAILS_LOAD_FAILED');
         expect(host.textContent).not.toContain('DOWNLOADS.OFFLINE');
         expect(host.textContent).not.toContain('DOWNLOADS.PLAY_LOCAL');
         expect(host.textContent).not.toContain(

@@ -74,7 +74,7 @@ describe(StalkerSimilarService.name, () => {
         service = TestBed.inject(StalkerSimilarService);
     });
 
-    it('uses only page one, keeps order and rejects remakes, ambiguity and the current title', async () => {
+    it('uses only page one, keeps order and takes the first of several copies and rejects remakes and the current title', async () => {
         send.mockImplementation(async (_event, { params }) => ({
             js: {
                 data:
@@ -91,7 +91,9 @@ describe(StalkerSimilarService.name, () => {
                                   screenshot_uri: '/artwork/fixture.jpg',
                               },
                           ]
-                        : [row('3', params.search), row('4', params.search)],
+                        : params.search === 'Fictional Coast'
+                          ? [row('6', 'Fictional Coast Two')]
+                          : [row('3', params.search), row('4', params.search)],
             },
         }));
         const results = await service.match(
@@ -100,12 +102,13 @@ describe(StalkerSimilarService.name, () => {
             [
                 recommendation('Fictional Ridge'),
                 recommendation('Fictional Quarry', 33),
+                recommendation('Fictional Coast', 34),
                 recommendation('Fictional Current', 31),
             ],
             new AbortController().signal
         );
 
-        expect(results.map((result) => result.item.id)).toEqual(['2']);
+        expect(results.map((result) => result.item.id)).toEqual(['2', '3']);
         expect(results[0].item.info?.movie_image).toBe(
             'https://portal.example/artwork/fixture.jpg'
         );
@@ -118,6 +121,7 @@ describe(StalkerSimilarService.name, () => {
         ).toEqual([
             ['vod', 'Fictional Ridge', 1],
             ['vod', 'Fictional Quarry', 1],
+            ['vod', 'Fictional Coast', 1],
         ]);
     });
 

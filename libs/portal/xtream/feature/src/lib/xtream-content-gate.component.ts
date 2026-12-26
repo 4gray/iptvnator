@@ -11,6 +11,7 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-notice.component';
 import { XtreamBlockedRetryService } from './xtream-blocked-retry.service';
 import { xtreamBlockSignal } from './xtream-block-signal';
+import { keepSourceStatusInStep } from './xtream-source-status-sync';
 
 @Component({
     selector: 'app-xtream-content-gate',
@@ -116,6 +117,7 @@ export class XtreamContentGateComponent {
     });
 
     constructor() {
+        keepSourceStatusInStep(this.xtreamStore);
         this.autoRetry.watch(
             () => this.effectiveBlockReason() === 'unavailable',
             () => this.retryContentInitialization(),
