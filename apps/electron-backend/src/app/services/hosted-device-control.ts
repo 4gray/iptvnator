@@ -51,6 +51,87 @@ async function request<T = unknown>(
         : ((await response.json()) as T);
 }
 
+async function createHostedInvite(
+    current: HostedServerStatus,
+    code: string,
+    managedConnectorRunning: () => boolean | Promise<boolean>
+) {
+    const endpoint = current.endpoint ?? current.lanUrl;
+    if (!endpoint) throw new Error('Hosted sharing is unavailable');
+    const cloudflare = current.mode === 'cloudflare';
+    const instanceId = getHostedServerInstanceId();
+    if (
+        cloudflare &&
+        (current.publicRoute !== 'access-protected' || !instanceId)
+    )
+        throw new Error('Cloudflare Access route is unavailable');
+    if (
+        cloudflare &&
+        current.configuration?.mode === 'cloudflare' &&
+        current.configuration.managed &&
+        !(await managedConnectorRunning())
+    )
+        throw new Error('Managed Cloudflare connector is unavailable');
+    const { inviteId, expiresAt } = await request<{
+        inviteId: unknown;
+        expiresAt: unknown;
+    }>('/device-pairing/invite', code, {
+        method: 'POST',
+        ...(current.mode ? { body: JSON.stringify({ origin: endpoint }) } : {}),
+    });
+    if (
+        typeof inviteId !== 'string' ||
+        !pairingId.test(inviteId) ||
+        typeof expiresAt !== 'string' ||
+        !Number.isFinite(Date.parse(expiresAt))
+    )
+        throw new Error('Invalid hosted device invitation');
+    const url = new URL(
+        cloudflare ? '/connect-device.html' : '/pair-device',
+        endpoint
+    );
+    url.hash = cloudflare
+        ? new URLSearchParams({
+              'iptvnator-access': instanceId!,
+              invite: inviteId,
+          }).toString()
+        : inviteId;
+    return { url: url.href, expiresAt };
+}
+
+async function listHostedDevices(
+    current: HostedServerStatus,
+    code: string,
+    invite: unknown
+) {
+    const query =
+        current.mode === 'cloudflare' &&
+        typeof invite === 'string' &&
+        pairingId.test(invite)
+            ? '?invite=' + invite
+            : '';
+    const { pending, devices, inviteActive } = await request<HostedDeviceList>(
+        '/devices' + query,
+        code
+    );
+    return {
+        ...(typeof inviteActive === 'boolean' ? { inviteActive } : {}),
+        pending: pending.map(
+            ({ claimId, inviteId, name, confirmationCode }) => ({
+                claimId,
+                inviteId,
+                name,
+                confirmationCode,
+            })
+        ),
+        devices: devices.map(({ id, name, canApprove }) => ({
+            id,
+            name,
+            canApprove: canApprove === true,
+        })),
+    };
+}
+
 export function registerHostedDeviceEvents(
     checkSender: (event: IpcMainInvokeEvent) => void,
     status: () => HostedServerStatus,
@@ -68,95 +149,18 @@ export function registerHostedDeviceEvents(
                 throw new Error('Hosted server is unavailable');
 
             switch (command.action) {
-                case 'invite': {
-                    const endpoint = current.endpoint ?? current.lanUrl;
-                    if (!endpoint)
-                        throw new Error('Hosted sharing is unavailable');
-                    const cloudflare = current.mode === 'cloudflare';
-                    const instanceId = getHostedServerInstanceId();
-                    if (
-                        cloudflare &&
-                        (current.publicRoute !== 'access-protected' ||
-                            !instanceId)
-                    )
-                        throw new Error(
-                            'Cloudflare Access route is unavailable'
-                        );
-                    if (
-                        cloudflare &&
-                        current.configuration?.mode === 'cloudflare' &&
-                        current.configuration.managed &&
-                        !(await managedConnectorRunning())
-                    )
-                        throw new Error(
-                            'Managed Cloudflare connector is unavailable'
-                        );
-                    const { inviteId, expiresAt } = await request<{
-                        inviteId: unknown;
-                        expiresAt: unknown;
-                    }>('/device-pairing/invite', code, {
-                        method: 'POST',
-                        ...(current.mode
-                            ? { body: JSON.stringify({ origin: endpoint }) }
-                            : {}),
-                    });
-                    if (
-                        typeof inviteId !== 'string' ||
-                        !pairingId.test(inviteId) ||
-                        typeof expiresAt !== 'string' ||
-                        !Number.isFinite(Date.parse(expiresAt))
-                    )
-                        throw new Error('Invalid hosted device invitation');
-                    const url = new URL(
-                        cloudflare ? '/connect-device.html' : '/pair-device',
-                        endpoint
+                case 'invite':
+                    return createHostedInvite(
+                        current,
+                        code,
+                        managedConnectorRunning
                     );
-                    url.hash = cloudflare
-                        ? new URLSearchParams({
-                              'iptvnator-access': instanceId!,
-                              invite: inviteId,
-                          }).toString()
-                        : inviteId;
-                    return { url: url.href, expiresAt };
-                }
-                case 'list': {
-                    const invite =
-                        'inviteId' in command ? command.inviteId : undefined;
-                    const query =
-                        current.mode === 'cloudflare' &&
-                        typeof invite === 'string' &&
-                        pairingId.test(invite)
-                            ? '?invite=' + invite
-                            : '';
-                    const { pending, devices, inviteActive } =
-                        await request<HostedDeviceList>(
-                            '/devices' + query,
-                            code
-                        );
-                    return {
-                        ...(typeof inviteActive === 'boolean'
-                            ? { inviteActive }
-                            : {}),
-                        pending: pending.map(
-                            ({
-                                claimId,
-                                inviteId,
-                                name,
-                                confirmationCode,
-                            }) => ({
-                                claimId,
-                                inviteId,
-                                name,
-                                confirmationCode,
-                            })
-                        ),
-                        devices: devices.map(({ id, name, canApprove }) => ({
-                            id,
-                            name,
-                            canApprove: canApprove === true,
-                        })),
-                    };
-                }
+                case 'list':
+                    return listHostedDevices(
+                        current,
+                        code,
+                        'inviteId' in command ? command.inviteId : undefined
+                    );
                 case 'approve': {
                     if (
                         !('claimId' in command) ||
