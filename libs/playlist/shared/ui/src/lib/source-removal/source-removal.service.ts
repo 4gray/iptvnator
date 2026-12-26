@@ -10,10 +10,10 @@ import {
     sourceDisplayName,
 } from '@iptvnator/playlist/shared/util';
 import {
-    PlaylistDeleteActionService,
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { SourceDeleteProgressService } from './source-delete-progress.service';
 import { SourceRemovalToastComponent } from './source-removal-toast.component';

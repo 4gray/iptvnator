@@ -25,9 +25,9 @@ import {
     type AppPlaylistGetPhaseCapture,
     type AppPlaylistUpsertPhaseCapture,
     updatePlaylist,
-    upsertAppPlaylist,
     upsertAppPlaylists,
 } from '../database/operations/playlist.operations';
+import { upsertAppPlaylistWrite } from '../database/operations/playlist-text-write.operations';
 import { setPlaylistServerTimezone } from '../database/operations/playlist-server-timezone.operations';
 import { getAppPlaylistSplit } from '../database/operations/playlist-split-read.operations';
 import { checkXtreamCatalogConnection } from '../database/operations/xtream-catalog-state';
@@ -84,11 +84,7 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
                           ),
                   }
                 : undefined;
-        return upsertAppPlaylist(
-            db,
-            message.payload as Record<string, unknown>,
-            capturePhase
-        );
+        return upsertAppPlaylistWrite(db, message.payload, capturePhase);
     },
     DB_MIGRATE_APP_PLAYLISTS: ({ db, message }) => {
         const payload = message.payload as {

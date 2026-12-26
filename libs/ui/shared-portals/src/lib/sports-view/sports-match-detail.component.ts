@@ -33,6 +33,7 @@ import {
     NO_SPORTS_FOLLOWS,
     optionsFor,
     SPORTS_CLOCK,
+    sportsChannelKey,
     sportsChannels,
     sportsKey,
     sportsPinKey,
@@ -108,6 +109,8 @@ export class SportsMatchDetailComponent {
     /** Guide details: reasons, bindings and other spellings. */
     readonly details = model(false);
     readonly follows = input<SportsFollows>(NO_SPORTS_FOLLOWS);
+    /** The channel in the mini player's window; see `sportsChannelKey`. */
+    readonly playing = input<string | null>(null);
 
     readonly followsChanged = output<SportsFollows>();
     readonly watch = output<SportsWatchRequest>();
@@ -303,7 +306,16 @@ export class SportsMatchDetailComponent {
         return option ? (this.names().get(option.playlistId) ?? '') : '';
     }
 
+    isPlaying(line: SportsChannelLine): boolean {
+        return (
+            line.openable &&
+            !!line.option &&
+            sportsChannelKey(line.option) === this.playing()
+        );
+    }
+
     icon(line: SportsChannelLine): string {
+        if (this.isPlaying(line)) return 'equalizer';
         if (line.playable) return 'play_arrow';
         return line.kind === 'own'
             ? 'schedule'

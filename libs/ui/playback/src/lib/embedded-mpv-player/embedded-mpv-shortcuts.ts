@@ -1,3 +1,7 @@
+import {
+    SEEK_REQUEST_EVENT,
+    type SeekRequestEvent,
+} from '@iptvnator/shared/interfaces';
 import { PLAYER_SHORTCUTS_SUSPENDED_SELECTOR } from '../player-controls/controls-shortcuts';
 
 export interface EmbeddedMpvShortcutHandlers {
@@ -23,17 +27,21 @@ export interface EmbeddedMpvShortcutHandlers {
 export class EmbeddedMpvShortcuts {
     private handlers: EmbeddedMpvShortcutHandlers | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
+    private readonly seekListener = (event: Event) =>
+        this.handleSeekRequest(event as SeekRequestEvent);
 
     attach(handlers: EmbeddedMpvShortcutHandlers): void {
         this.handlers = handlers;
         if (typeof document !== 'undefined') {
             document.addEventListener('keydown', this.listener);
+            document.addEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
     }
 
     detach(): void {
         if (typeof document !== 'undefined') {
             document.removeEventListener('keydown', this.listener);
+            document.removeEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
         this.handlers = null;
     }
@@ -109,6 +117,23 @@ export class EmbeddedMpvShortcuts {
                 handlers.toggleMute();
                 return;
         }
+    }
+
+    /** A jump asked for without a key follows the arrows' availability. */
+    private handleSeekRequest(event: SeekRequestEvent): void {
+        const handlers = this.handlers;
+        if (
+            !handlers ||
+            event.defaultPrevented ||
+            handlers
+                .hostElement?.()
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) ||
+            !handlers.isAvailable()
+        ) {
+            return;
+        }
+        event.preventDefault();
+        handlers.seekBy(event.detail.seconds);
     }
 
     private shouldIgnore(event: KeyboardEvent): boolean {
