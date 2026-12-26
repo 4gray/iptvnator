@@ -221,7 +221,7 @@
     },
     "apps/electron-backend/src/app/services/hosted-device-control.ts": {
         "complexity": {
-            "Async arrow function": [29]
+            "Async arrow function": [28]
         }
     },
     "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
