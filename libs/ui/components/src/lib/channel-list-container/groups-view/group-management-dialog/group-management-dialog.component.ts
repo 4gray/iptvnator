@@ -4,11 +4,23 @@ import {
     Component,
     effect,
     inject,
+    Injector,
     signal,
 } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { ParentalLockService } from '@iptvnator/services';
+import {
+    categorySelectionChanges,
+    categorySelectionUsesServer,
+    categorySelectionClientFor,
+} from '@iptvnator/services/category-selection';
+import {
+    type CategorySelectionSnapshot,
+    compileCategorySelection,
+} from '@iptvnator/shared/interfaces/category-selection';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
+import { NotificationService } from '@iptvnator/services/notifications';
 import {
     CategoryEditorComponent,
     CategoryEditorRow,
@@ -23,12 +35,14 @@ export interface GroupManagementDialogData {
     /** The source to offer "Edit channels" for. */
     readonly playlistId?: string | null;
     readonly groups: GroupManagementDialogGroup[];
+    readonly snapshot?: CategorySelectionSnapshot;
     readonly hiddenGroupTitles: string[];
     /** Parental lock: present only while the lock feature is enabled. */
     readonly lockedGroupTitles?: string[];
 }
 
 export interface GroupManagementDialogResult {
+    readonly remoteSelectionSaved?: boolean;
     readonly hiddenGroupTitles: string[];
     /** Absent when the dialog offered no lock toggles. */
     readonly lockedGroupTitles?: string[];
@@ -42,7 +56,8 @@ export interface GroupManagementDialogResult {
         <app-category-editor
             [(categories)]="categories"
             heading="CHANNELS.GROUP_MANAGEMENT.TITLE"
-            subtitle="DIALOGS.GROUPS"
+            [subtitle]="subtitle"
+            [isSaving]="isSaving()"
             [showLocks]="showLocks"
             [editChannelsOf]="data.playlistId ?? null"
             (saveRequested)="save()"
@@ -60,6 +75,18 @@ export class GroupManagementDialogComponent {
     );
     readonly data = inject<GroupManagementDialogData>(MAT_DIALOG_DATA);
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly injector = inject(Injector);
+    private readonly requireScope = capturePersonalScopeGuard();
+    readonly isSaving = signal(false);
+    readonly subtitle = this.data.snapshot
+        ? this.data.snapshot.address.scope === 'shared'
+            ? 'XTREAM.CATEGORY_MANAGEMENT.SHARED_SELECTION'
+            : 'XTREAM.CATEGORY_MANAGEMENT.PROFILE_SELECTION'
+        : 'DIALOGS.GROUPS';
+    private readonly effective =
+        this.data.snapshot && categorySelectionUsesServer(this.data.snapshot)
+            ? compileCategorySelection(this.data.snapshot)
+            : undefined;
     private readonly translate = inject(TranslateService);
 
     readonly showLocks = this.data.lockedGroupTitles !== undefined;
@@ -68,10 +95,16 @@ export class GroupManagementDialogComponent {
             id: group.key,
             providerId: group.key,
             name: group.key
-                ? new TitleCasePipe().transform(group.key)
+                ? this.data.snapshot
+                    ? group.key.trim()
+                        ? group.key
+                        : JSON.stringify(group.key)
+                    : new TitleCasePipe().transform(group.key)
                 : this.translate.instant('CHANNELS.UNGROUPED'),
             count: group.count,
-            selected: !this.data.hiddenGroupTitles.includes(group.key),
+            selected:
+                this.effective?.(group.key) ??
+                !this.data.hiddenGroupTitles.includes(group.key),
             lockedDraft: (this.data.lockedGroupTitles ?? []).includes(
                 group.key
             ),
@@ -89,7 +122,42 @@ export class GroupManagementDialogComponent {
         });
     }
 
-    save(): void {
+    save(): void | Promise<void> {
+        if (this.data.snapshot) return this.saveRemote(this.data.snapshot);
+        this.closeResult();
+    }
+
+    private async saveRemote(
+        snapshot: CategorySelectionSnapshot
+    ): Promise<void> {
+        if (this.isSaving()) return;
+        this.isSaving.set(true);
+        try {
+            this.requireScope();
+            if (this.parentalLock.active()) return;
+            const client = categorySelectionClientFor(this.injector);
+            if (!client)
+                throw new Error('Category selection connection unavailable');
+            const patch = categorySelectionChanges(
+                snapshot,
+                this.categories().map((row) => ({
+                    categoryId: String(row.id),
+                    enabled: row.selected,
+                }))
+            );
+            await client.save(snapshot, patch);
+            this.requireScope();
+            if (!this.parentalLock.active()) this.closeResult(true);
+        } catch {
+            this.injector
+                .get(NotificationService)
+                .error('XTREAM.CATEGORY_MANAGEMENT.SAVE_FAILED');
+        } finally {
+            this.isSaving.set(false);
+        }
+    }
+
+    private closeResult(remoteSelectionSaved = false): void {
         const keys = (pick: (row: CategoryEditorRow) => boolean) =>
             this.categories()
                 .filter(pick)
@@ -97,6 +165,7 @@ export class GroupManagementDialogComponent {
 
         this.dialogRef.close({
             hiddenGroupTitles: keys((row) => !row.selected),
+            ...(remoteSelectionSaved ? { remoteSelectionSaved: true } : {}),
             ...(this.showLocks
                 ? { lockedGroupTitles: keys((row) => row.lockedDraft) }
                 : {}),

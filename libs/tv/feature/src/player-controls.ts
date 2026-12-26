@@ -23,7 +23,8 @@ export const playerNeedsAttention = (
 export function usePlayerControls(
     fullscreen: boolean,
     paused: boolean,
-    requiresAttention = false
+    requiresAttention = false,
+    verifiedPicture = false
 ) {
     const [visible, setVisible] = useState(true);
     const visibleRef = useRef(true);
@@ -33,15 +34,19 @@ export function usePlayerControls(
     const dismissed = useRef(false);
     const dismissedControl = useRef<HTMLElement | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>();
-    const reveal = () => {
+    const interacted = useRef(false);
+    const show = (delay: number) => {
         dismissed.current = false;
         dismissedControl.current = null;
         visibleRef.current = true;
         setVisible(true);
         clearTimeout(timer.current);
-        if (fullscreen && !paused)
-            timer.current = setTimeout(() => hide(false), 5000);
+        if (fullscreen && !paused && !attention.current)
+            timer.current = setTimeout(() => {
+                if (!attention.current) hide(false);
+            }, delay);
     };
+    const reveal = () => show(5000);
     const hide = (dismissFocus: boolean) => {
         clearTimeout(timer.current);
         visibleRef.current = false;
@@ -55,12 +60,15 @@ export function usePlayerControls(
         setVisible(false);
     };
     useEffect(() => {
-        if (!fullscreen || !dismissed.current) reveal();
+        if (!fullscreen) interacted.current = false;
+        if (!fullscreen || !dismissed.current)
+            show(verifiedPicture && !interacted.current ? 900 : 5000);
         return () => clearTimeout(timer.current);
-    }, [fullscreen, paused]);
+    }, [fullscreen, paused, verifiedPicture, requiresAttention]);
     useEffect(() => {
         if (!fullscreen) return;
         const key = (event: KeyboardEvent) => {
+            interacted.current = true;
             if (isBackKey(event)) {
                 if (
                     visibleRef.current &&
@@ -110,7 +118,10 @@ export function usePlayerControls(
         };
         document.addEventListener('keydown', key, true);
         const pointer = (event: MouseEvent) => {
-            if (event.movementX || event.movementY) reveal();
+            if (event.movementX || event.movementY) {
+                interacted.current = true;
+                reveal();
+            }
         };
         document.addEventListener('mousemove', pointer);
         return () => {

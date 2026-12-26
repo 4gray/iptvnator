@@ -73,6 +73,9 @@
                 [activeChannelUrl]="activeChannelUrl()"
                 [favoriteIds]="favoriteIds()"
                 [hiddenGroupTitles]="hiddenGroupTitles()"
+                [legacyHiddenGroupTitles]="
+                    activePlaylist()?.hiddenGroupTitles ?? []
+                "
                 [playlistId]="activePlaylist()?._id ?? null"
                 [lockedGroupTitles]="lockedGroupTitles()"
                 [withheldGroupCount]="withheldGroupCount()"

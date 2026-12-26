@@ -145,6 +145,7 @@ describe('mergeXtreamCategories', () => {
             'locked',
             'name',
             'providerOrder',
+            'rawCategoryId',
         ]);
     });
 

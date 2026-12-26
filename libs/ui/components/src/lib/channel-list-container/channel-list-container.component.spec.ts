@@ -24,11 +24,14 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import {
     Channel,
     EpgProgram,
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { ChannelListContainerComponent } from './channel-list-container.component';
 import { M3U_CHANNEL_LIST_FAST_PATH_KILL_SWITCH_KEY } from './epg-enrichment.util';
 import {
@@ -36,6 +39,14 @@ import {
     VISIBLE_EPG_FETCH_DEBOUNCE_MS,
     VisibleEpgKeys,
 } from './visible-epg-keys';
+
+vi.mock(
+    '@iptvnator/services/source-sync/connection',
+    async (importOriginal) => ({
+        ...(await importOriginal<object>()),
+        sourceConnection: vi.fn(),
+    })
+);
 
 function createChannel(id: string, url: string): Channel {
     return {
@@ -80,6 +91,12 @@ function createTrackedUrlChannel(
 
 describe('ChannelListContainerComponent', () => {
     let fixture: ComponentFixture<ChannelListContainerComponent>;
+    const selectionClient = {
+        observe: vi.fn(() => 'shared'),
+        supports: vi.fn(() => true),
+        peek: vi.fn(),
+        read: vi.fn(),
+    };
     let dispatch: Mock;
     let activePlaylistSignal: ReturnType<typeof signal<PlaylistMeta | null>>;
     let epgService: {
@@ -100,6 +117,9 @@ describe('ChannelListContainerComponent', () => {
     );
 
     beforeEach(async () => {
+        vi.mocked(sourceConnection).mockReturnValue(null);
+        selectionClient.peek.mockReset();
+        selectionClient.read.mockReset();
         localStorage.setItem(M3U_VISIBLE_ROWS_EPG_KILL_SWITCH_KEY, 'off');
         const routerEvents$ = new Subject<NavigationEnd>();
         dispatch = vi.fn();
@@ -147,6 +167,10 @@ describe('ChannelListContainerComponent', () => {
         await TestBed.configureTestingModule({
             imports: [ChannelListContainerComponent],
             providers: [
+                {
+                    provide: CategorySelectionService,
+                    useValue: selectionClient,
+                },
                 { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 {
                     provide: TranslateService,
@@ -271,17 +295,15 @@ describe('ChannelListContainerComponent', () => {
         const setM3uLocks = vi
             .spyOn(parentalLock, 'setM3uLocks')
             .mockResolvedValue(true);
-        vi.spyOn(parentalLock, 'requestUnlock').mockImplementation(
-            async () => {
-                activePlaylistSignal.set({
-                    _id: 'playlist-2',
-                    title: 'Playlist Two',
-                    count: 0,
-                    importDate: '2026-04-11T00:00:00.000Z',
-                } as PlaylistMeta);
-                return true;
-            }
-        );
+        vi.spyOn(parentalLock, 'requestUnlock').mockImplementation(async () => {
+            activePlaylistSignal.set({
+                _id: 'playlist-2',
+                title: 'Playlist Two',
+                count: 0,
+                importDate: '2026-04-11T00:00:00.000Z',
+            } as PlaylistMeta);
+            return true;
+        });
 
         await fixture.componentInstance.onGroupLockToggled({
             groupKey: 'News',
@@ -974,16 +996,63 @@ describe('ChannelListContainerComponent', () => {
         ).toEqual(['Sports', '10', '2']);
     });
 
+    it('filters M3U synced selections by exact source group before All browsing while preserving management rows', async () => {
+        const component = fixture.componentInstance;
+        const sourceId = 'linked-source';
+        const snapshot: CategorySelectionSnapshot = {
+            version: 1,
+            address: {
+                instanceId: 'nas',
+                sourceId,
+                sourceIncarnation: 'inc',
+                provider: 'm3u',
+                section: 'live',
+                scope: 'shared',
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: false,
+                choices: [
+                    { categoryId: 'News', enabled: true },
+                    { categoryId: '', enabled: true },
+                ],
+            },
+            overrides: null,
+            etag: '"one"',
+        };
+        vi.mocked(sourceConnection).mockReturnValue({
+            instanceId: 'nas',
+            apiUrl: 'https://example.test',
+        });
+        selectionClient.peek.mockReturnValue(snapshot);
+        selectionClient.read.mockResolvedValue(snapshot);
+        activePlaylistSignal.set({
+            ...activePlaylistSignal()!,
+            _id: sourceId,
+            hiddenGroupTitles: ['News'],
+        });
+        const channels = ['News', 'news', ''].map((title, index) => ({
+            ...createChannel(String(index), 'https://example.test/' + index),
+            group: { title },
+        }));
+        component.channelList = channels;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.hiddenGroupTitles()).toEqual(['news']);
+        expect(component.allViewChannels()).toEqual([channels[0], channels[2]]);
+        expect(component.managementGroups().map((row) => row.key)).toEqual([
+            'News',
+            'news',
+            '',
+        ]);
+    });
+
     it('keeps numeric group order while filtering hidden and parentally locked groups', async () => {
         const parentalLock = TestBed.inject(ParentalLockService);
         const lockActive = signal(true);
-        vi.spyOn(parentalLock, 'active').mockImplementation(() =>
-            lockActive()
-        );
+        vi.spyOn(parentalLock, 'active').mockImplementation(() => lockActive());
         vi.spyOn(parentalLock, 'withholdsEverything').mockReturnValue(false);
-        vi.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue([
-            'Sports',
-        ]);
+        vi.spyOn(parentalLock, 'lockedGroupTitles').mockReturnValue(['Sports']);
         activePlaylistSignal.set({
             ...activePlaylistSignal()!,
             hiddenGroupTitles: ['10'],

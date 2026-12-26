@@ -1,4 +1,4 @@
-import { Empty, TvSelect, TvDescription } from '@iptvnator/tv/ui';
+import { Empty, TvSelect, TvDescription, ArtworkImage } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { TvMetadata } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -21,7 +21,7 @@ function DetailPoster({ item }: { item: Media }) {
     return (
         <div class="detail-poster">
             {item.poster ? (
-                <img src={item.poster} alt="" />
+                <ArtworkImage key={item.poster} src={item.poster} lazy={false} />
             ) : (
                 <span>{item.title}</span>
             )}
@@ -94,6 +94,8 @@ export function Detail({
                             {item.title}
                         </div>
                     ) : null}
+                    <DetailActions tv={tv} item={item} action={primary} />
+                    {tv.opening ? <p role="status">Opening video�</p> : null}
                     <MetadataChips item={item} />
                     <TvDescription
                         key={item.id}
@@ -105,74 +107,6 @@ export function Detail({
                     {item.kind !== 'series' ? (
                         <WatchStatus progress={position} />
                     ) : null}
-                    <div class="actions">
-                        {item.kind === 'series' && action ? (
-                            <button
-                                class="primary"
-                                data-focus="detail-play"
-                                onClick={() =>
-                                    action.kind === 'caught-up'
-                                        ? tv.startOver(action.item)
-                                        : tv.play(action.item)
-                                }
-                            >
-                                {action.kind === 'caught-up'
-                                    ? 'Caught up · Watch again'
-                                    : action.kind === 'start'
-                                      ? 'Start'
-                                      : action.kind === 'resume'
-                                        ? watchLabel(action.progress)
-                                        : 'Continue'}{' '}
-                                · {episodeCode(action.item)} ▶
-                            </button>
-                        ) : null}
-                        {item.kind !== 'series' ? (
-                            <button
-                                class="primary"
-                                data-focus="detail-play"
-                                onClick={() => tv.play(item)}
-                            >
-                                {resumeLabel(position)} ▶
-                            </button>
-                        ) : null}
-                        {item.kind !== 'series' &&
-                        watchState(position) === 'in-progress' ? (
-                            <button
-                                data-focus="detail-start-over"
-                                onClick={() => tv.startOver(item)}
-                            >
-                                ↺ Start over
-                            </button>
-                        ) : null}
-                        <button
-                            class="tv-toggle"
-                            data-focus="favorite"
-                            aria-pressed={saved}
-                            onClick={() => tv.favorite(item)}
-                        >
-                            {saved ? '♥ Saved' : '♡ Add to favorites'}
-                        </button>
-                        {options ? (
-                            <MoreActions
-                                title={
-                                    options === item
-                                        ? mediaTitle(item)
-                                        : `${episodeCode(options)} · ${options.title}`
-                                }
-                                focusKey="detail-more"
-                            >
-                                {(close) => (
-                                    <WatchOptions
-                                        tv={tv}
-                                        item={options}
-                                        close={close}
-                                        returnFocus="detail-more"
-                                        startOver={options !== item}
-                                    />
-                                )}
-                            </MoreActions>
-                        ) : null}
-                    </div>
                 </div>
             </section>
             {item.kind === 'series' ? (
@@ -225,4 +159,95 @@ export function Detail({
             <MetadataCredits item={item} open={tv.openPerson} />
         </>
     );
+}
+
+function DetailActions({
+    tv,
+    item,
+    action,
+}: {
+    tv: TvModel;
+    item: Media;
+    action: ReturnType<typeof seriesAction> | undefined;
+}) {
+    const saved = tv.isFavorite(item);
+    const position = tv.data.positions[item.id];
+    const options = item.kind === 'series' ? action?.item : item;
+    return (
+        <div class="actions">
+            {item.kind === 'series' && action ? (
+                <button
+                    class="primary"
+                    data-focus="detail-play"
+                    aria-busy={tv.opening ? 'true' : undefined}
+                    disabled={!tv.ready}
+                    onClick={() =>
+                        action.kind === 'caught-up'
+                            ? tv.startOver(action.item)
+                            : tv.play(action.item)
+                    }
+                >
+                    {seriesPlayLabel(action)} · {episodeCode(action.item)} ▶
+                </button>
+            ) : null}
+            {item.kind !== 'series' ? (
+                <button
+                    class="primary"
+                    data-focus="detail-play"
+                    aria-busy={tv.opening ? 'true' : undefined}
+                    disabled={!tv.ready}
+                    onClick={() => tv.play(item)}
+                >
+                    {resumeLabel(position)} ▶
+                </button>
+            ) : null}
+            {item.kind !== 'series' &&
+            watchState(position) === 'in-progress' ? (
+                <button
+                    data-focus="detail-start-over"
+                    onClick={() => tv.startOver(item)}
+                >
+                    ↺ Start over
+                </button>
+            ) : null}
+            <button
+                class="tv-toggle"
+                data-focus="favorite"
+                aria-pressed={saved}
+                onClick={() => tv.favorite(item)}
+            >
+                {saved ? '♥ Saved' : '♡ Add to favorites'}
+            </button>
+            {options ? (
+                <MoreActions
+                    title={
+                        options === item
+                            ? mediaTitle(item)
+                            : `${episodeCode(options)} · ${options.title}`
+                    }
+                    focusKey="detail-more"
+                >
+                    {(close) => (
+                        <WatchOptions
+                            tv={tv}
+                            item={options}
+                            close={close}
+                            returnFocus="detail-more"
+                            startOver={options !== item}
+                        />
+                    )}
+                </MoreActions>
+            ) : null}
+        </div>
+    );
+}
+
+function seriesPlayLabel(action: NonNullable<ReturnType<typeof seriesAction>>) {
+    return action.kind === 'caught-up'
+        ? 'Caught up � Watch again'
+        : action.kind === 'start'
+          ? 'Start'
+          : action.kind === 'resume'
+            ? watchLabel(action.progress)
+            : 'Continue';
 }
