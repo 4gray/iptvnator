@@ -158,4 +158,61 @@ describe('ForYouListsService', () => {
         }));
         expect(toForYouPicks(rows, 4)).toHaveLength(4);
     });
+
+    it('reads a damaged stored document as far as it holds', () => {
+        create().create('Kept');
+        const key = localStorage.key(0) as string;
+        localStorage.setItem(
+            key,
+            JSON.stringify({
+                activeId: 7,
+                lists: [
+                    null,
+                    { id: '' },
+                    { id: 'bare' },
+                    { id: 'mixed', name: 'M', titles: [null, pick(3)] },
+                ],
+            })
+        );
+        const service = create();
+        expect(service.activeList()).toBeNull();
+        expect(service.lists()).toEqual([
+            { id: 'bare', name: '', titles: [] },
+            { id: 'mixed', name: 'M', titles: [pick(3)] },
+        ]);
+
+        localStorage.setItem(key, JSON.stringify({ lists: 'no' }));
+        expect(create().lists()).toEqual([]);
+        localStorage.setItem(key, '{');
+        expect(create().lists()).toEqual([]);
+    });
+
+    it('stops at twelve lists', () => {
+        const service = create();
+        for (let index = 0; index < 13; index++) {
+            service.create(`List ${index}`);
+        }
+        expect(service.lists()).toHaveLength(12);
+        expect(service.canCreate()).toBe(false);
+    });
+
+    it('keeps the change on screen when it cannot be saved', () => {
+        const service = create();
+        const setItem = jest
+            .spyOn(Storage.prototype, 'setItem')
+            .mockImplementation(() => {
+                throw new Error('quota');
+            });
+        service.create('Unsaved');
+        expect(service.activeList()?.name).toBe('Unsaved');
+        setItem.mockRestore();
+    });
+
+    it('reads again after a profile switch', () => {
+        const service = create();
+        service.create('Mine');
+        localStorage.clear();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(service.lists()).toEqual([]);
+    });
 });
