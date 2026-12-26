@@ -1,3 +1,4 @@
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 /**
  * Content IPC event handlers
  * Operations for managing and searching content (streams, movies, series)
@@ -10,6 +11,7 @@ import {
     requestWorkerWithEvents,
 } from './worker-events.utils';
 import type {
+    CategorySearchPolicy,
     ContentMetadataPatch,
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
@@ -33,19 +35,39 @@ handleBridgeWorkerRequest(
     (
         playlistId: string,
         type: 'live' | 'movie' | 'series',
-        options?: Partial<XtreamContentTextReadOptions>
+        options?:
+            Partial<XtreamContentTextReadOptions> | CategorySelectionSnapshot
     ) =>
-        options?.text === true
-            ? { playlistId, type, text: true }
-            : { playlistId, type }
+        options &&
+        typeof options === 'object' &&
+        'text' in options &&
+        Object.keys(options).every((key) => key === 'text')
+            ? {
+                  playlistId,
+                  type,
+                  ...(options.text === true ? { text: true } : {}),
+              }
+            : {
+                  playlistId,
+                  type,
+                  ...(options === undefined
+                      ? {}
+                      : { categorySelection: options }),
+              }
 );
 
 handleBridgeWorkerRequest(
     'DB_GET_CONTENT_HEAD',
-    (playlistId: string, type: 'movie' | 'series', limit: number) => ({
+    (
+        playlistId: string,
+        type: 'movie' | 'series',
+        limit: number,
+        categorySelection?: CategorySelectionSnapshot
+    ) => ({
         playlistId,
         type,
         limit,
+        ...(categorySelection === undefined ? {} : { categorySelection }),
     })
 );
 
@@ -132,12 +154,14 @@ handleBridgeWorkerRequest(
         playlistId: string,
         searchTerm: string,
         types: string[],
-        excludeHidden = false
+        excludeHidden = false,
+        categoryPolicy?: CategorySearchPolicy
     ) => ({
         playlistId,
         searchTerm,
         types,
         excludeHidden,
+        ...(categoryPolicy === undefined ? {} : { categoryPolicy }),
     })
 );
 

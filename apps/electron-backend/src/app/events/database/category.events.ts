@@ -1,3 +1,13 @@
+import { ipcMain } from 'electron';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import {
+    getIptvnatorDataRoot,
+    getIptvnatorDatabasePath,
+} from '@iptvnator/shared/database/path-utils';
+import { readSourceServerConfig } from '../../services/source-server-config';
+import { readMatchingStandaloneCategorySelection } from '../../database/operations/standalone-category-selection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 /**
  * Category IPC event handlers
  * Operations for managing categories within playlists
@@ -18,9 +28,14 @@ handleBridgeWorkerRequest(
 
 handleBridgeWorkerRequest(
     'DB_GET_CATEGORIES',
-    (playlistId: string, type: 'live' | 'movies' | 'series') => ({
+    (
+        playlistId: string,
+        type: 'live' | 'movies' | 'series',
+        categorySelection?: CategorySelectionSnapshot
+    ) => ({
         playlistId,
         type,
+        ...(categorySelection === undefined ? {} : { categorySelection }),
     })
 );
 
@@ -74,4 +89,31 @@ handleBridgeWorkerRequest(
         playlistId,
         type,
     })
+);
+
+// Explicit source-default import is read-only across the separated databases.
+// The active connected instance and exact source/account are checked in main.
+ipcMain.handle(
+    'DB_READ_STANDALONE_CATEGORY_SELECTION',
+    (
+        _event,
+        playlistId: string,
+        type: 'live' | 'movies' | 'series',
+        instanceId: string
+    ) => {
+        const connection = readSourceServerConfig();
+        if (
+            !connection ||
+            connection.instanceId !== instanceId ||
+            process.env['IPTVNATOR_SOURCE_PROFILE'] !==
+                createHash('sha256').update(instanceId).digest('hex')
+        )
+            throw new Error('No verified connected category import owner');
+        return readMatchingStandaloneCategorySelection(
+            join(getIptvnatorDataRoot(), 'databases', 'iptvnator.db'),
+            getIptvnatorDatabasePath(),
+            playlistId,
+            type
+        );
+    }
 );
