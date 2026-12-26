@@ -39,6 +39,7 @@ import {
 } from './xtream-import-wait';
 import { findMainWindow } from './electron-main-window';
 import { widenToDefaultDesktopWidth } from './electron-window-size';
+import { openAddSourceForm } from './add-source-form';
 
 export const workspaceRoot = resolve(__dirname, '../../..');
 export const electronMainPath = join(
@@ -740,12 +741,7 @@ export async function importM3uPlaylistFromNativeDialog(
 ): Promise<void> {
     await openAddPlaylistDialog(app.mainWindow);
     const dialog = await getActiveDialog(app.mainWindow);
-    await clickDialogCategoryOption(dialog, /^m3u$/i);
-    await clickDialogSubtypeOption(
-        dialog,
-        /m3u\s*file|add\s+via\s+file\s+upload/i,
-        'mat-button-toggle[value="file"]'
-    );
+    await openAddSourceForm(dialog, 'file');
     const fileInput = dialog.locator('input[type="file"][name="playlist"]');
 
     await fileInput.evaluate((element, selectedFilePath) => {
@@ -833,11 +829,7 @@ export async function addXtreamPortal(
 
     await openAddPlaylistDialog(page);
     const dialog = await getActiveDialog(page);
-    await clickDialogCategoryOption(
-        dialog,
-        /xtream(\s+credentials)?/i,
-        'mat-button-toggle[value="xtream"]'
-    );
+    await openAddSourceForm(dialog, 'xtream');
 
     await setInputValue(dialog.locator('#title'), name);
     await setInputValue(dialog.locator('#serverUrl'), serverUrl);
@@ -888,96 +880,6 @@ async function setInputValue(input: Locator, value: string): Promise<void> {
     await expect(input).toHaveValue(value);
 }
 
-/**
- * Pick a source method on the Add Playlist dialog. Since v0.22 the dialog
- * exposes a single flat 5-card radiogroup ("M3U URL", "M3U file", "Xtream
- * credentials", "Stalker portal", "Raw m3u text") instead of the legacy
- * 2-level category × subtype tabs/toggles. The helper still falls through
- * to the old tab/button/legacy-selector lookups so we don't have to rewrite
- * every call-site on each redesign — but the radio-based picker is the
- * primary path now.
- */
-async function clickDialogMethodOption(
-    dialog: Locator,
-    label: RegExp,
-    legacySelector?: string
-): Promise<void> {
-    const optionByRadio = dialog.getByRole('radio', { name: label }).first();
-    if ((await optionByRadio.count()) > 0) {
-        await optionByRadio.click();
-        return;
-    }
-
-    for (const tablistLabel of [
-        'Source method',
-        'Playlist category',
-        'M3U source',
-    ]) {
-        const tablist = dialog
-            .locator(`[role="tablist"][aria-label="${tablistLabel}"]`)
-            .first();
-        if ((await tablist.count()) > 0) {
-            const optionByTabRole = tablist
-                .getByRole('tab', { name: label })
-                .first();
-            if ((await optionByTabRole.count()) > 0) {
-                await optionByTabRole.click();
-                return;
-            }
-        }
-    }
-
-    const optionByGlobalTabRole = dialog
-        .getByRole('tab', { name: label })
-        .first();
-    if ((await optionByGlobalTabRole.count()) > 0) {
-        await optionByGlobalTabRole.click();
-        return;
-    }
-
-    const optionByButtonRole = dialog
-        .getByRole('button', { name: label })
-        .first();
-    if ((await optionByButtonRole.count()) > 0) {
-        await optionByButtonRole.click();
-        return;
-    }
-
-    if (!legacySelector) {
-        throw new Error(`Could not find dialog option matching ${label}.`);
-    }
-
-    await dialog.locator(legacySelector).click();
-}
-
-// Backwards-compat shims for the legacy two-step flow. Both helpers now route
-// through `clickDialogMethodOption` and use the patterns of the new flat
-// picker. `clickDialogCategoryOption` is a no-op for "M3U" since the new
-// picker has no parent "M3U" tile — callers immediately follow up with a
-// `clickDialogSubtypeOption` which picks the concrete M3U URL/file/text card.
-async function clickDialogCategoryOption(
-    dialog: Locator,
-    label: RegExp,
-    legacySelector?: string
-): Promise<void> {
-    // The legacy "M3U" category is now implicit — the new picker has no
-    // standalone "M3U" radio; callers always immediately specialise via
-    // `clickDialogSubtypeOption` below. Skip the click to avoid matching
-    // unrelated radios (e.g. "M3U URL" when caller wanted "M3U file").
-    if (/^\^?m3u\$?$/i.test(label.source)) {
-        return;
-    }
-    await clickDialogMethodOption(dialog, label, legacySelector);
-}
-
-async function clickDialogSubtypeOption(
-    dialog: Locator,
-    label: RegExp,
-    legacySelector?: string
-): Promise<void> {
-    await clickDialogMethodOption(dialog, label, legacySelector);
-}
-
 export async function addStalkerPortal(
     page: Page,
     options: {
@@ -994,11 +896,7 @@ export async function addStalkerPortal(
 
     await openAddPlaylistDialog(page);
     const dialog = await getActiveDialog(page);
-    await clickDialogCategoryOption(
-        dialog,
-        /stalker(\s+portal)?/i,
-        'mat-button-toggle[value="stalker"]'
-    );
+    await openAddSourceForm(dialog, 'stalker');
 
     await setInputValue(dialog.locator('input#title'), name);
     await setInputValue(dialog.locator('input#portalUrl'), portalUrl);
@@ -1120,12 +1018,7 @@ export async function importM3uPlaylistFromUrl(
 ): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = await getActiveDialog(page);
-    await clickDialogCategoryOption(dialog, /^m3u$/i);
-    await clickDialogSubtypeOption(
-        dialog,
-        /m3u\s*url|add\s+via\s+url/i,
-        'mat-button-toggle[value="url"]'
-    );
+    await openAddSourceForm(dialog, 'url');
 
     await setInputValue(
         dialog.locator('input[formcontrolname="playlistUrl"]'),

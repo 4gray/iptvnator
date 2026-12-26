@@ -17,6 +17,7 @@ import {
     routePlayableStreams,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
+import { openAddSourceForm } from './add-source-form';
 const frontend = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4327'}`;
 test.skip(
     process.env['IPTVNATOR_E2E_SOURCE_SYNC'] !== '1',
@@ -57,7 +58,7 @@ test('shares confirmed synthetic M3U history and preserves import, ordering, cle
             .locator('[data-test-id="header-add-source"]')
             .click();
         const dialog = page.locator('mat-dialog-container');
-        await dialog.getByRole('radio', { name: /file/i }).click();
+        await openAddSourceForm(dialog, 'file');
         await dialog.locator('input[type="file"]').setInputFiles({
             name: 'Synthetic history.m3u',
             mimeType: 'audio/x-mpegurl',

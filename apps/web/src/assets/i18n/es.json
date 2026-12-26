@@ -263,16 +263,11 @@
             "PICK_METHOD": "Elige cómo quieres conectar. Puedes renombrarla más tarde.",
             "METHOD_GROUP_LABEL": "Método de conexión",
             "METHOD_URL_LABEL": "URL de M3U",
-            "METHOD_URL_SUB": "Pega un enlace a un archivo .m3u o .m3u8 remoto",
-            "METHOD_FILE_LABEL": "Archivo M3U",
-            "METHOD_FILE_SUB": "Sube una lista de reproducción desde tu computadora",
             "METHOD_XTREAM_LABEL": "Credenciales de Xtream",
-            "METHOD_XTREAM_SUB": "Conecta con host, usuario y contraseña",
-            "METHOD_STALKER_SUB": "Dirección MAC y URL del portal",
             "METHOD_TEXT_LABEL": "Texto m3u sin formato",
-            "METHOD_TEXT_SUB": "Para listas puntuales o cuando solo tienes texto",
-            "METHOD_AUTO_LABEL": "Detección automática",
-            "METHOD_AUTO_SUB": "Pega el mensaje de tu proveedor"
+            "WAY_URL": "Pegar un enlace",
+            "WAY_FILE": "Elegir un archivo",
+            "WAY_TEXT": "Pegar el texto de la lista"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "Arrastre & suelte archivos aquí",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "Importado como texto",
         "PARSING_ERROR": "Error: Error al analizar, no es una lista de reproducción válida:",
         "AUTO_DETECT": {
-            "LABEL": "Mensaje de tu proveedor",
-            "PLACEHOLDER": "Pega todo lo que te envió tu proveedor: enlaces, usuario y contraseña, dirección MAC…",
             "PRIVACY_HINT": "La detección se realiza localmente en la aplicación; el texto pegado no se envía a ningún sitio.",
             "NO_MATCHES": "Aún no se ha reconocido nada. Pega el mensaje completo con el enlace o las credenciales.",
-            "CONFIDENCE_HIGH": "Coincidencia segura",
             "CONFIDENCE_MEDIUM": "Coincidencia probable",
             "CONFIDENCE_LOW": "Suposición",
-            "USE": "Rellenar el formulario",
-            "M3U_TEXT_NOTE": "Parece una lista M3U: se importará como texto pegado."
+            "M3U_TEXT_NOTE": "Parece una lista M3U: se importará como texto pegado.",
+            "EDIT_DETAILS": "Editar detalles",
+            "SEVERAL": "Se encontraron {{count}} fuentes. Elige la que quieres añadir ahora.",
+            "SAME_LINK": "Este enlace se puede añadir de dos formas. Elige una.",
+            "ADD_ANYWAY": "Añadir de todos modos",
+            "FILE": "Elige o suelta un archivo de lista",
+            "BY_HAND": "Rellenar a mano:",
+            "BACK": "Pegar un enlace o mensaje en su lugar",
+            "CHECKING": "Comprobando…"
         }
     },
     "SETTINGS": {

@@ -58,7 +58,7 @@ async function openAddPlaylistXtream(page: Page): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    await clickDialogOption(dialog, /xtream credentials/i);
+    await clickDialogOption(dialog, /xtream (account|credentials)/i);
     await dialog.locator('#title').fill(XTREAM_FIXTURE_TITLE);
     await dialog.locator('#serverUrl').fill(XTREAM_MOCK_ORIGIN);
     await dialog.locator('#username').fill(XTREAM_FIXTURE_CREDENTIALS.username);
@@ -96,7 +96,7 @@ async function openAddPlaylistAuto(page: Page): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    await clickDialogOption(dialog, /auto-detect/i);
+    // The dialog opens on its paste field.
     await dialog
         .locator('[data-test-id="auto-detect-textarea"]')
         .fill(AUTO_DETECT_FIXTURE_MESSAGE);
@@ -130,7 +130,7 @@ async function openAddPlaylistM3uUrl(page: Page): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    await clickDialogOption(dialog, /m3u url/i);
+    await clickDialogOption(dialog, /m3u (playlist|url)/i);
     // Typed only: the dialog fetches nothing until Add is clicked,
     // and the address points at the local mock anyway.
     await dialog

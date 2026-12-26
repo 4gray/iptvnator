@@ -433,7 +433,7 @@ async function addXtreamPortal(
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    await clickDialogOption(dialog, /xtream credentials/i);
+    await clickDialogOption(dialog, /xtream (account|credentials)/i);
     await dialog.locator('#title').fill(seed.title);
     await dialog.locator('#serverUrl').fill(XTREAM_MOCK_ORIGIN);
     await dialog.locator('#username').fill(seed.credentials.username);
@@ -485,8 +485,9 @@ async function addM3uPlaylist(page: Page, m3uPath: string): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container').last();
 
-    // Unanchored: the radio's accessible name concatenates title + subtitle.
-    await clickDialogOption(dialog, /m3u file/i);
+    // The file form is behind the paste view's "Choose or drop a playlist
+    // file" link; older builds had an "M3U file" method.
+    await clickDialogOption(dialog, /playlist file|m3u file/i);
 
     const fileInput = dialog.locator('input[type="file"][name="playlist"]');
     await fileInput.setInputFiles(m3uPath);

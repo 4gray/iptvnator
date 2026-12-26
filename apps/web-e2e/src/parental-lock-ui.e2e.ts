@@ -8,6 +8,7 @@ import {
     addXtreamPortal,
     interceptPwaProviderRequests,
 } from './sources-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Parental lock UI on app tokens (PWA).
@@ -371,7 +372,7 @@ test.describe('Parental lock UI', () => {
         );
         await page.locator('[data-test-id="header-add-source"]').click();
         const addDialog = page.locator('mat-dialog-container');
-        await addDialog.getByRole('radio', { name: /M3U file/i }).click();
+        await openAddSourceForm(addDialog, 'file');
         await page.setInputFiles('input[type="file"]', M3U_FIXTURE);
         await Promise.all([
             page.waitForURL(/\/workspace\/playlists\/.+\/all$/),

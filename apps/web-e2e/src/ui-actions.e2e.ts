@@ -6,6 +6,7 @@ import {
     interceptPwaProviderRequests,
     STALKER_PORTAL_URL,
 } from './sources-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
 async function expectSecondary(button: Locator, radius = '10px') {
     for (const dark of [false, true]) {
@@ -29,7 +30,7 @@ test('@ui @stalker additional fields survive folding, import and editing', async
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /^Stalker portal/ }).click();
+    await openAddSourceForm(dialog, 'stalker');
     const form = dialog.locator('app-stalker-portal-import');
     const summary = form.locator('summary');
     await expect(form.locator('#serialNumber')).toBeHidden();

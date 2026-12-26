@@ -13,6 +13,7 @@ import {
     XTREAM_MOCK_SERVER,
     type PwaMockIdentity,
 } from './pwa-mock-state';
+import { openAddSourceForm } from './add-source-form';
 export {
     STALKER_MOCK_SERVER,
     STALKER_PORTAL_URL,
@@ -104,7 +105,7 @@ export async function addXtreamPortal(
 ): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+    await openAddSourceForm(dialog, 'xtream');
     await setInputValue(dialog.locator('#title'), title);
     await setInputValue(dialog.locator('#serverUrl'), XTREAM_MOCK_SERVER);
     await setInputValue(dialog.locator('#username'), identity.username);
@@ -126,6 +127,7 @@ export async function addM3uUrlPlaylist(
 ): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container');
+    await openAddSourceForm(dialog, 'url');
     await setInputValue(
         dialog.getByRole('textbox', { name: /Playlist URL/ }),
         M3U_PLAYLIST_URL
@@ -152,7 +154,7 @@ export async function addStalkerPortal(
 ): Promise<void> {
     await openAddPlaylistDialog(page);
     const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+    await openAddSourceForm(dialog, 'stalker');
     await setInputValue(dialog.locator('input#title'), title);
     await setInputValue(dialog.locator('input#portalUrl'), STALKER_PORTAL_URL);
     await setInputValue(

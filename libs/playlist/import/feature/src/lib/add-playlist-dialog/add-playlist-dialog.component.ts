@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     afterRenderEffect,
     afterNextRender,
@@ -9,6 +10,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     ViewEncapsulation,
     viewChild,
     ChangeDetectionStrategy,
@@ -17,12 +19,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import {
     MAT_DIALOG_DATA,
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
-import { MatIcon } from '@angular/material/icon';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -39,11 +41,9 @@ import { PlaylistType } from '@iptvnator/playlist/shared/ui';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { EpgPreferencesService } from '@iptvnator/services';
 import {
-    ProviderImportCandidate,
-    SOURCE_TYPE_ICONS,
-} from '@iptvnator/shared/interfaces';
-import { detectProviderImportCandidates } from '@iptvnator/shared/interfaces/provider-import';
-import { AutoImportComponent } from '../auto-import/auto-import.component';
+    AutoImportComponent,
+    type ManualSourceKind,
+} from '../auto-import/auto-import.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { StalkerPortalImportComponent } from '../stalker-portal-import/stalker-portal-import.component';
 import { TextImportComponent } from '../text-import/text-import.component';
@@ -52,16 +52,29 @@ import { UrlXtreamSuggestion } from '../url-upload/url-xtream-suggestion';
 import { XtreamCodeImportComponent } from '../xtream-code-import/xtream-code-import.component';
 import { createUrlPlaylistImport } from './url-playlist-import';
 import { createImportDrafts } from './import-drafts';
+import {
+    METHOD_BY_CANDIDATE_KIND,
+    prefillFromCandidate,
+} from './candidate-prefill';
+import { createQuickAdd } from './quick-add';
 
-/**
- * Flat connection-method model: each entry selects one form without nesting.
- */
-export interface PlaylistMethodOption {
-    value: PlaylistType;
-    icon: string;
-    labelKey: string;
-    subKey: string;
-}
+/** The source types the manual view offers side by side. */
+type SourceKind = ManualSourceKind;
+
+/** How an M3U playlist is handed over: a link, a file or pasted text. */
+type M3uWay = Extract<PlaylistType, 'url' | 'file' | 'text'>;
+
+const SOURCE_KINDS: { value: SourceKind; labelKey: string }[] = [
+    { value: 'm3u', labelKey: 'DIALOGS.SOURCE_KIND.M3U' },
+    { value: 'xtream', labelKey: 'DIALOGS.SOURCE_KIND.XTREAM' },
+    { value: 'stalker', labelKey: 'DIALOGS.SOURCE_KIND.STALKER' },
+];
+
+const M3U_WAYS: { value: M3uWay; labelKey: string }[] = [
+    { value: 'url', labelKey: 'HOME.ADD_PLAYLIST.WAY_URL' },
+    { value: 'file', labelKey: 'HOME.ADD_PLAYLIST.WAY_FILE' },
+    { value: 'text', labelKey: 'HOME.ADD_PLAYLIST.WAY_TEXT' },
+];
 
 interface AddPlaylistDialogData {
     /** The method to open on. */
@@ -69,17 +82,6 @@ interface AddPlaylistDialogData {
     /** Pasted text to detect a source in (the first-run welcome field). */
     paste?: string;
 }
-
-/** The import form a picked auto-detect candidate prefills. */
-const METHOD_BY_CANDIDATE_KIND: Record<
-    ProviderImportCandidate['kind'],
-    PlaylistType
-> = {
-    xtream: 'xtream',
-    stalker: 'stalker',
-    'm3u-url': 'url',
-    'm3u-text': 'text',
-};
 
 @Component({
     imports: [
@@ -94,6 +96,7 @@ const METHOD_BY_CANDIDATE_KIND: Record<
         MatCheckboxModule,
         MatDialogModule,
         MatIcon,
+        NgTemplateOutlet,
         StalkerPortalImportComponent,
         TextImportComponent,
         TranslateModule,
@@ -130,16 +133,57 @@ export class AddPlaylistDialogComponent {
         file: this.fileUpload,
     });
 
-    readonly method = signal<PlaylistType>('url');
+    /**
+     * The mounted view: `auto` is the paste field the dialog opens on, every
+     * other value is one of the forms of the manual view.
+     */
+    readonly method = signal<PlaylistType>('auto');
+    readonly urlImport = createUrlPlaylistImport();
     readonly autoImportEpg = signal(true);
     readonly epgEnabled = inject(EpgPreferencesService).enabled;
-    readonly isM3uImport = computed(() =>
-        ['url', 'file', 'text'].includes(this.method())
+    readonly kindOptions = SOURCE_KINDS;
+    /** The chosen source type; none in the paste view. */
+    readonly kind = computed<SourceKind | null>(() => {
+        const method = this.method();
+        if (method === 'auto') return null;
+        return method === 'xtream' || method === 'stalker' ? method : 'm3u';
+    });
+    readonly isM3uImport = computed(() => this.kind() === 'm3u');
+    private readonly quick = createQuickAdd({
+        children: {
+            url: this.urlUpload,
+            xtream: this.xtreamImport,
+            stalker: this.stalkerImport,
+            text: this.textImport,
+        },
+        urlImport: this.urlImport,
+        submitUrl: () => this.submitUrlPlaylist(),
+        submitText: (text) => this.uploadAsText(text),
+    });
+    readonly quickStatus = this.quick.status;
+    readonly quickBusy = this.quick.busy;
+    /**
+     * The paste field is in view: either nothing else is mounted, or a
+     * recognized source is being added through its form, kept out of sight.
+     */
+    readonly pasteView = computed(
+        () => this.method() === 'auto' || this.quick.kind() !== null
     );
+    /** The EPG option applies to whatever is about to be added. */
+    readonly showsEpgOption = computed(() =>
+        this.pasteView()
+            ? !!this.autoImport()?.current()?.kind.startsWith('m3u')
+            : this.isM3uImport()
+    );
+    readonly otherM3uWays = computed(() =>
+        M3U_WAYS.filter((way) => way.value !== this.method())
+    );
+    /** The way to return to when the user comes back to M3U. */
+    private lastM3uWay: PlaylistType = 'url';
     readonly canReturnToM3u = signal(false);
-    readonly urlImport = createUrlPlaylistImport();
     private readonly urlFeedback =
         viewChild<ElementRef<HTMLElement>>('urlFeedback');
+    private readonly formArea = viewChild<ElementRef<HTMLElement>>('formArea');
 
     /**
      * Candidate picked in the auto-detect surface, waiting for its target
@@ -149,6 +193,9 @@ export class AddPlaylistDialogComponent {
      * viewChild signal resolves, then clears this.
      */
     private readonly pendingPrefill = signal<UrlXtreamSuggestion | null>(null);
+    /** The pending prefill is to be added at once, from the paste view. */
+    private quickPending = false;
+    private pendingFiles: FileList | null = null;
 
     /**
      * Survives the auto-detect surface being destroyed by a method switch, so
@@ -156,70 +203,36 @@ export class AddPlaylistDialogComponent {
      */
     readonly autoDetectText = signal('');
 
-    // Order matches the v0.22 mockup left-to-right: URL first (Most common),
-    // then File, Xtream credentials, Stalker portal, raw text paste. Each
-    // entry stands on its own — no nested subtypes. Labels are short and
-    // sentence-cased; the "Add via …" / "Add Xtreme Code" wording from the
-    // old tab labels is redundant inside a dialog already titled "Add
-    // playlist".
-    readonly methodOptions: PlaylistMethodOption[] = [
-        {
-            value: 'url',
-            icon: SOURCE_TYPE_ICONS['m3u-url'],
-            labelKey: 'HOME.ADD_PLAYLIST.METHOD_URL_LABEL',
-            subKey: 'HOME.ADD_PLAYLIST.METHOD_URL_SUB',
-        },
-        {
-            value: 'file',
-            icon: SOURCE_TYPE_ICONS['m3u-local'],
-            labelKey: 'HOME.ADD_PLAYLIST.METHOD_FILE_LABEL',
-            subKey: 'HOME.ADD_PLAYLIST.METHOD_FILE_SUB',
-        },
-        {
-            value: 'xtream',
-            icon: SOURCE_TYPE_ICONS.xtream,
-            labelKey: 'HOME.ADD_PLAYLIST.METHOD_XTREAM_LABEL',
-            subKey: 'HOME.ADD_PLAYLIST.METHOD_XTREAM_SUB',
-        },
-        {
-            value: 'stalker',
-            icon: SOURCE_TYPE_ICONS.stalker,
-            labelKey: 'WORKSPACE.SHELL.STALKER_PORTAL',
-            subKey: 'HOME.ADD_PLAYLIST.METHOD_STALKER_SUB',
-        },
-        {
-            value: 'text',
-            icon: SOURCE_TYPE_ICONS['m3u-text'],
-            labelKey: 'HOME.ADD_PLAYLIST.METHOD_TEXT_LABEL',
-            subKey: 'HOME.ADD_PLAYLIST.METHOD_TEXT_SUB',
-        },
-        {
-            value: 'auto',
-            icon: 'auto_awesome',
-            labelKey: 'HOME.ADD_PLAYLIST.METHOD_AUTO_LABEL',
-            subKey: 'HOME.ADD_PLAYLIST.METHOD_AUTO_SUB',
-        },
-    ];
-
     /**
      * Backwards-compatible alias. The template's @switch and the action
      * buttons key off this; keeping the name avoids churn in 5 case branches.
      */
     readonly playlistType = computed<PlaylistType>(() => this.method());
-    readonly selectedMethod = computed(() =>
-        this.methodOptions.find((option) => option.value === this.method())!
-    );
 
     constructor() {
         if (this.data?.type) {
             this.method.set(this.data.type);
         }
         if (this.data?.paste) {
-            this.openWithPaste(this.data.paste);
+            this.autoDetectText.set(this.data.paste);
+            this.method.set('auto');
         }
+        if (this.method() === 'auto') this.focusPaste();
         effect(() => {
             this.drafts.restore();
-            this.applyPendingPrefill();
+            const filled = this.applyPendingPrefill();
+            const files = this.pendingFiles;
+            const fileUpload = this.fileUpload();
+            untracked(() => {
+                if (filled && this.quickPending) {
+                    this.quickPending = false;
+                    void this.quick.run(filled.kind);
+                }
+                if (files && fileUpload) {
+                    this.pendingFiles = null;
+                    fileUpload.onFilesDropped(files);
+                }
+            });
         });
         afterRenderEffect(() => {
             if (this.urlImport.errorKey())
@@ -251,16 +264,21 @@ export class AddPlaylistDialogComponent {
     }
 
     /**
-     * Hands a detected source to the matching import form. Only prefills —
-     * the user reviews and submits through the regular form, so validation
-     * and the behavioral probes (portal discovery, connection test) stay in
-     * charge of what actually gets persisted.
+     * "Edit details": hands a detected source to the matching import form
+     * for the user to review and submit there.
      */
     onCandidateSelected(candidate: UrlXtreamSuggestion, fromM3u = false): void {
+        this.canReturnToM3u.set(fromM3u);
+        if (this.quick.kind()) {
+            // Its form is already mounted, with the failed check's message.
+            this.quick.reset();
+            this.focusForm();
+            return;
+        }
+        this.quickPending = false;
         this.pendingPrefill.set(candidate);
         this.selectMethod(METHOD_BY_CANDIDATE_KIND[candidate.kind]);
         this.drafts.discard(METHOD_BY_CANDIDATE_KIND[candidate.kind]);
-        this.canReturnToM3u.set(fromM3u);
         if (candidate.kind === 'xtream') {
             afterNextRender(() => this.xtreamImport()?.focusTitle(), {
                 injector: this.injector,
@@ -269,18 +287,81 @@ export class AddPlaylistDialogComponent {
     }
 
     /**
-     * Text pasted on the first-run welcome. One recognized source goes
-     * straight to its form, prefilled, for the user to check and add;
-     * several, or none, stay on auto-detect with the paste in place, where
-     * the user picks one or reads why nothing matched.
+     * Add in the paste view: the recognized source goes through its own
+     * form, which stays out of sight unless the detected values need fixing.
      */
-    private openWithPaste(text: string): void {
+    addRecognized(): void {
+        const candidate = this.autoImport()?.current();
+        if (!candidate || this.quick.busy()) return;
+        const method = METHOD_BY_CANDIDATE_KIND[candidate.kind];
+        this.quick.kind.set(candidate.kind);
+        this.quickPending = true;
+        this.pendingPrefill.set({ ...candidate });
+        this.selectMethod(method);
+        this.drafts.discard(method);
+    }
+
+    addAnyway(): void {
+        this.quick.addAnyway();
+    }
+
+    /** The picked source changed: its form and its check belong to the past. */
+    leaveQuickAdd(): void {
+        if (!this.quick.kind()) return;
+        const method = this.method();
+        this.quick.reset();
+        this.selectMethod('auto');
+        this.drafts.discard(method);
+    }
+
+    /**
+     * A provider's message, pasted on the first-run welcome or into the
+     * playlist link: the paste view opens on it and names what it found.
+     */
+    openWithPaste(text: string): void {
         this.autoDetectText.set(text);
-        this.method.set('auto');
-        const candidates = detectProviderImportCandidates(text);
-        if (candidates.length === 1) {
-            this.onCandidateSelected(candidates[0]);
-        }
+        this.switchForm('auto');
+    }
+
+    openManual(kind: SourceKind): void {
+        this.switchForm(kind === 'm3u' ? this.lastM3uWay : kind);
+    }
+
+    /** A file from the paste view lands in the file form, picked. */
+    openFile(files?: FileList): void {
+        this.pendingFiles = files ?? null;
+        this.switchForm('file');
+    }
+
+    selectKind(kind: SourceKind): void {
+        if (kind === this.kind()) return;
+        this.selectMethod(kind === 'm3u' ? this.lastM3uWay : kind);
+    }
+
+    /** Follows a link to another view; the link goes away with the switch. */
+    switchForm(method: PlaylistType): void {
+        this.quick.reset();
+        this.selectMethod(method);
+        if (method === 'auto') this.focusPaste();
+        else this.focusForm();
+    }
+
+    private focusPaste(): void {
+        afterNextRender(() => this.autoImport()?.focus(), {
+            injector: this.injector,
+        });
+    }
+
+    private focusForm(): void {
+        afterNextRender(
+            () =>
+                this.formArea()
+                    ?.nativeElement.querySelector<HTMLElement>(
+                        'input:not([type=file]), textarea, button'
+                    )
+                    ?.focus(),
+            { injector: this.injector }
+        );
     }
 
     backToM3u(): void {
@@ -292,6 +373,7 @@ export class AddPlaylistDialogComponent {
 
     selectMethod(method: PlaylistType): void {
         if (method === this.method()) return;
+        if (this.isM3uImport()) this.lastM3uWay = this.method();
         this.drafts.capture(this.method());
         this.urlImport.cancel();
         this.urlImport.clearError();
@@ -300,76 +382,27 @@ export class AddPlaylistDialogComponent {
         this.drafts.request(method);
     }
 
-    private applyPendingPrefill(): void {
+    /** Returns the candidate once its form exists and holds its values. */
+    private applyPendingPrefill(): UrlXtreamSuggestion | null {
         const candidate = this.pendingPrefill();
-        if (!candidate) {
-            return;
-        }
-        // The user can click another method tile before the target form
+        if (!candidate) return null;
+        // The user can click another source type before the target form
         // mounts; a candidate must not lie in wait and prefill a later visit
         // to its form. Only the method the selection itself switched to may
         // consume it.
         if (this.method() !== METHOD_BY_CANDIDATE_KIND[candidate.kind]) {
             this.pendingPrefill.set(null);
-            return;
+            return null;
         }
-        switch (candidate.kind) {
-            case 'm3u-url': {
-                const child = this.urlUpload();
-                if (!child) {
-                    return;
-                }
-                child.form.patchValue({
-                    playlistUrl: candidate.url ?? '',
-                    playlistName: candidate.suggestedTitle ?? '',
-                });
-                break;
-            }
-            case 'm3u-text': {
-                const child = this.textImport();
-                if (!child) {
-                    return;
-                }
-                child.textForm.patchValue({ text: candidate.text ?? '' });
-                break;
-            }
-            case 'xtream': {
-                const child = this.xtreamImport();
-                if (!child) {
-                    return;
-                }
-                child.form.patchValue({
-                    title: candidate.suggestedTitle ?? '',
-                    serverUrl: candidate.serverUrl ?? '',
-                    username: candidate.username ?? '',
-                    password: candidate.password ?? '',
-                    ...(candidate.userAgent
-                        ? { userAgent: candidate.userAgent }
-                        : {}),
-                });
-                break;
-            }
-            case 'stalker': {
-                const child = this.stalkerImport();
-                if (!child) {
-                    return;
-                }
-                child.form.patchValue({
-                    title: candidate.suggestedTitle ?? '',
-                    portalUrl: candidate.portalUrl ?? '',
-                    macAddress: candidate.macAddress ?? '',
-                    serialNumber: candidate.serialNumber ?? '',
-                    deviceId1: candidate.deviceId1 ?? '',
-                    deviceId2: candidate.deviceId2 ?? '',
-                    signature1: candidate.signature1 ?? '',
-                    signature2: candidate.signature2 ?? '',
-                    username: candidate.username ?? '',
-                    password: candidate.password ?? '',
-                });
-                break;
-            }
-        }
+        const filled = prefillFromCandidate(candidate, {
+            url: this.urlUpload,
+            xtream: this.xtreamImport,
+            stalker: this.stalkerImport,
+            text: this.textImport,
+        });
+        if (!filled) return null;
         this.pendingPrefill.set(null);
+        return candidate;
     }
 
     /**
@@ -422,48 +455,6 @@ export class AddPlaylistDialogComponent {
             })
         );
         this.closeDialog();
-    }
-
-    clearCurrentForm(): void {
-        this.urlImport.clearError();
-        if (this.isM3uImport()) this.autoImportEpg.set(true);
-        switch (this.playlistType()) {
-            case 'url':
-                this.urlUpload()?.clearForm();
-                break;
-            case 'file':
-                this.fileUpload()?.clearSelection();
-                break;
-            case 'text':
-                this.textImport()?.clearForm();
-                break;
-            case 'xtream':
-                this.xtreamImport()?.clearForm();
-                break;
-            case 'stalker':
-                this.stalkerImport()?.clearForm();
-                break;
-            case 'auto':
-                this.autoImport()?.clearForm();
-                break;
-        }
-    }
-
-    isClearDisabled(): boolean {
-        if (this.urlImport.pending()) return true;
-        switch (this.playlistType()) {
-            case 'file':
-                return (
-                    !this.fileUpload()?.selectedFile() ||
-                    !!this.fileUpload()?.isImporting()
-                );
-            case 'xtream':
-                return !!this.xtreamImport()?.isTestingConnection;
-            case 'stalker':
-                return !!this.stalkerImport()?.isLoading();
-            default:
-                return false;
-        }
     }
 
     closeDialog(): void {

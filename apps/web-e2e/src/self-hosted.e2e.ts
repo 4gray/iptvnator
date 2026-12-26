@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { openSourceEditor, sourceRowByTitle } from './sources-pwa.helpers';
 import { postWithRetry, setInputValue } from './e2e-helpers';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 const WEB_BACKEND_PORT = process.env['WEB_BACKEND_PORT'] ?? '3333';
 const WEB_BACKEND_URL = `http://localhost:${WEB_BACKEND_PORT}`;
@@ -34,7 +35,7 @@ async function addXtreamPortal(page: Page): Promise<void> {
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+    await openAddSourceForm(dialog, 'xtream');
 
     await dialog.locator('#title').fill('Self-hosted Xtream');
     await dialog.locator('#serverUrl').fill(XTREAM_MOCK_SERVER);
@@ -53,6 +54,7 @@ async function addM3uPlaylist(page: Page): Promise<void> {
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
 
+    await openAddSourceForm(dialog, 'url');
     await setInputValue(
         dialog.getByRole('textbox', { name: /Playlist URL/ }),
         `${XTREAM_MOCK_SERVER}/playlist.m3u`
@@ -74,7 +76,7 @@ async function addStalkerPortal(page: Page): Promise<void> {
     const dialog = page.locator('mat-dialog-container');
     await expect(dialog).toBeVisible();
     // v0.22 redesign: tabs were replaced with a flat 5-card radio picker.
-    await dialog.getByRole('radio', { name: /Stalker portal/i }).click();
+    await openAddSourceForm(dialog, 'stalker');
 
     await setInputValue(dialog.locator('input#title'), 'Self-hosted Stalker');
     await setInputValue(dialog.locator('input#portalUrl'), STALKER_PORTAL_URL);
@@ -362,6 +364,7 @@ test('@self-hosted @m3u @epg URL imports retain header guide links through the r
     try {
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
+        await openAddSourceForm(dialog, 'url');
         await dialog
             .getByRole('textbox', { name: /Playlist URL/ })
             .fill(`${origin}/playlist.m3u`);
@@ -549,6 +552,7 @@ test('@self-hosted M3U User-Agent reaches the provider on import and refresh', a
         expect((await fetch(url)).status).toBe(403);
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
+        await openAddSourceForm(dialog, 'url');
         await setInputValue(
             dialog.getByRole('textbox', { name: /Playlist URL/ }),
             url

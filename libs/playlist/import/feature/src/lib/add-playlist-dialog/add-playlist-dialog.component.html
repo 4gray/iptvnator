@@ -4,104 +4,32 @@
         [heading]="'WORKSPACE.SHELL.ADD_PLAYLIST' | translate"
         [subtitle]="'DIALOGS.ADD_SOURCE' | translate"
     >
-        <div
-            class="apd-method-grid"
-            appRadioGroup
-            [attr.aria-label]="
-                'HOME.ADD_PLAYLIST.METHOD_GROUP_LABEL' | translate
-            "
-        >
-            @for (opt of methodOptions; track opt.value) {
-                <button
-                    type="button"
-                    [appRadioOption]="method() === opt.value"
-                    class="apd-method"
-                    [disabled]="urlImport.pending()"
-                    [class.active]="method() === opt.value"
-                    [attr.aria-describedby]="
-                        method() === opt.value ? 'apd-method-help' : null
-                    "
-                    (click)="selectMethod(opt.value)"
-                >
-                    <span class="apd-method__icon" aria-hidden="true">
-                        <mat-icon>{{ opt.icon }}</mat-icon>
-                    </span>
-                    <span class="apd-method__title">
-                        {{ opt.labelKey | translate }}
-                    </span>
-                </button>
-            }
-        </div>
-        <p id="apd-method-help" class="apd-method-help">
-            {{ selectedMethod().subKey | translate }}
-        </p>
+        @if (pasteView()) {
+            <app-auto-import
+                [initialText]="autoDetectText()"
+                [status]="quickStatus()"
+                (textChanged)="autoDetectText.set($event)"
+                (selectionChanged)="leaveQuickAdd()"
+                (candidateSelected)="onCandidateSelected($event)"
+                (manualRequested)="openManual($event)"
+                (fileRequested)="openFile()"
+                (filesDropped)="openFile($event)"
+                (addAnywayRequested)="addAnyway()"
+            >
+                <ng-container [ngTemplateOutlet]="epgOption" />
+            </app-auto-import>
+        }
 
-        <div class="apd-form-area" (input)="urlImport.clearError()">
-            @if (urlImport.pending()) {
-                <p role="status">
-                    {{ 'HOME.URL_UPLOAD.FETCHING' | translate }}
-                </p>
-            } @else if (urlImport.errorKey(); as key) {
-                <p #urlFeedback class="apd-import-error" role="alert">
-                    {{ key | translate }}
-                    @if (urlImport.errorCode(); as code) {
-                        {{ ' (' + code + ')' }}
-                    }
-                </p>
-                @if (urlImport.recovery(); as recovery) {
-                    <button
-                        mat-button
-                        type="button"
-                        class="apd-import-recovery"
-                        (click)="recovery.run()"
-                    >
-                        {{ recovery.actionKey | translate }}
-                    </button>
-                }
-            }
-            @switch (playlistType()) {
-                @case ('file') {
-                    <app-file-upload
-                        [autoImportEpg]="autoImportEpg()"
-                        (fileRejected)="rejectFile($event)"
-                        (imported)="onFileImported()"
-                        (closeDialog)="closeDialog()"
-                    />
-                }
-                @case ('url') {
-                    <app-url-upload
-                        (xtreamSelected)="onCandidateSelected($event, true)"
-                    />
-                }
-                @case ('text') {
-                    <app-text-import (textAdded)="uploadAsText($event)" />
-                }
-                @case ('stalker') {
-                    <app-stalker-portal-import (addClicked)="closeDialog()" />
-                }
-                @case ('xtream') {
-                    @if (canReturnToM3u()) {
-                        <button mat-button type="button" (click)="backToM3u()">
-                            {{ 'HOME.URL_UPLOAD.BACK_TO_M3U' | translate }}
-                        </button>
-                    }
-                    <app-xtream-code-import (addClicked)="closeDialog()" />
-                }
-                @case ('auto') {
-                    <app-auto-import
-                        [initialText]="autoDetectText()"
-                        (textChanged)="autoDetectText.set($event)"
-                        (candidateSelected)="onCandidateSelected($event)"
-                    />
-                }
-            }
-            @if (isM3uImport() && epgEnabled()) {
+        <ng-template #epgOption>
+            @if (showsEpgOption() && epgEnabled()) {
                 <div class="apd-epg-option">
                     <mat-checkbox
                         [checked]="autoImportEpg()"
                         (change)="autoImportEpg.set($event.checked)"
                         [disabled]="
-                            urlImport.pending() || !!fileUpload()?.isImporting()
+                            urlImport.pending() ||
+                            quickBusy() ||
+                            !!fileUpload()?.isImporting()
                         "
                         aria-describedby="apd-epg-option-hint"
                         data-test-id="m3u-import-epg"
@@ -113,9 +41,149 @@
                     </p>
                 </div>
             }
-        </div>
+        </ng-template>
+
+        <!-- The other two ways to hand over an M3U playlist. -->
+        <ng-template #m3uWays>
+            <div class="apd-ways">
+                @for (way of otherM3uWays(); track way.value) {
+                    <button
+                        type="button"
+                        class="apd-link"
+                        [attr.data-test-id]="'m3u-way-' + way.value"
+                        [disabled]="
+                            urlImport.pending() || !!fileUpload()?.isImporting()
+                        "
+                        (click)="switchForm(way.value)"
+                    >
+                        {{ way.labelKey | translate }}
+                    </button>
+                }
+            </div>
+        </ng-template>
+
+        <!-- A source added from the paste view goes through its form, which
+             stays mounted here out of sight. -->
+        @if (method() !== 'auto') {
+            <div
+                class="apd-manual"
+                [hidden]="pasteView()"
+                [attr.inert]="pasteView() ? '' : null"
+            >
+                <button
+                    type="button"
+                    class="apd-link apd-back"
+                    data-test-id="add-source-paste"
+                    [disabled]="urlImport.pending()"
+                    (click)="switchForm('auto')"
+                >
+                    <mat-icon aria-hidden="true">arrow_back</mat-icon>
+                    {{ 'HOME.AUTO_DETECT.BACK' | translate }}
+                </button>
+                <div
+                    class="apd-kinds"
+                    appRadioGroup
+                    [attr.aria-label]="
+                        'HOME.ADD_PLAYLIST.METHOD_GROUP_LABEL' | translate
+                    "
+                >
+                    @for (option of kindOptions; track option.value) {
+                        <button
+                            type="button"
+                            [appRadioOption]="kind() === option.value"
+                            class="apd-kind"
+                            [class.active]="kind() === option.value"
+                            [disabled]="urlImport.pending()"
+                            (click)="selectKind(option.value)"
+                        >
+                            {{ option.labelKey | translate }}
+                        </button>
+                    }
+                </div>
+                <div
+                    #formArea
+                    class="apd-form-area"
+                    (input)="urlImport.clearError()"
+                >
+                    @if (urlImport.pending()) {
+                        <p role="status">
+                            {{ 'HOME.URL_UPLOAD.FETCHING' | translate }}
+                        </p>
+                    } @else if (urlImport.errorKey(); as key) {
+                        <p #urlFeedback class="apd-import-error" role="alert">
+                            {{ key | translate }}
+                            @if (urlImport.errorCode(); as code) {
+                                {{ ' (' + code + ')' }}
+                            }
+                        </p>
+                        @if (urlImport.recovery(); as recovery) {
+                            <button
+                                mat-button
+                                type="button"
+                                class="apd-import-recovery"
+                                (click)="recovery.run()"
+                            >
+                                {{ recovery.actionKey | translate }}
+                            </button>
+                        }
+                    }
+                    @switch (playlistType()) {
+                        @case ('file') {
+                            <app-file-upload
+                                [autoImportEpg]="autoImportEpg()"
+                                (fileRejected)="rejectFile($event)"
+                                (imported)="onFileImported()"
+                                (closeDialog)="closeDialog()"
+                            />
+                            <ng-container [ngTemplateOutlet]="m3uWays" />
+                        }
+                        @case ('url') {
+                            <app-url-upload
+                                (xtreamSelected)="
+                                    onCandidateSelected($event, true)
+                                "
+                                (messagePasted)="openWithPaste($event)"
+                            >
+                                <ng-container [ngTemplateOutlet]="m3uWays" />
+                            </app-url-upload>
+                        }
+                        @case ('text') {
+                            <app-text-import
+                                (textAdded)="uploadAsText($event)"
+                            />
+                            <ng-container [ngTemplateOutlet]="m3uWays" />
+                        }
+                        @case ('stalker') {
+                            <app-stalker-portal-import
+                                (addClicked)="closeDialog()"
+                            />
+                        }
+                        @case ('xtream') {
+                            @if (canReturnToM3u()) {
+                                <button
+                                    mat-button
+                                    type="button"
+                                    (click)="backToM3u()"
+                                >
+                                    {{
+                                        'HOME.URL_UPLOAD.BACK_TO_M3U'
+                                            | translate
+                                    }}
+                                </button>
+                            }
+                            <app-xtream-code-import
+                                (addClicked)="closeDialog()"
+                            />
+                        }
+                    }
+                </div>
+            </div>
+        }
+        @if (!pasteView()) {
+            <ng-container [ngTemplateOutlet]="epgOption" />
+        }
         <div appDialogFooterStart>
-            @if (playlistType() === 'xtream') {
+            @if (!pasteView() && playlistType() === 'xtream') {
                 <p class="apd-connection-notice" id="xtream-http-test-notice">
                     {{
                         'HOME.XTREAM_PLAYLIST.CONNECTION_TEST.HTTP_PERMISSION'
@@ -123,20 +191,28 @@
                     }}
                 </p>
             }
-            <button
-                mat-button
-                type="button"
-                [disabled]="isClearDisabled()"
-                (click)="clearCurrentForm()"
-            >
-                {{ 'CLEAR' | translate }}
-            </button>
         </div>
         <div appDialogFooter>
             <button mat-button type="button" (click)="closeDialog()">
                 {{ 'CANCEL' | translate }}
             </button>
-            @switch (playlistType()) {
+            @switch (pasteView() ? 'auto' : playlistType()) {
+                @case ('auto') {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        data-test-id="add-source-recognized"
+                        [disabled]="!autoImport()?.current() || quickBusy()"
+                        (click)="addRecognized()"
+                    >
+                        {{
+                            (quickBusy()
+                                ? 'HOME.AUTO_DETECT.CHECKING'
+                                : 'WORKSPACE.SHELL.ADD_PLAYLIST'
+                            ) | translate
+                        }}
+                    </button>
+                }
                 @case ('url') {
                     <button
                         mat-flat-button

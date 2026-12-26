@@ -25,6 +25,7 @@ import {
     clearCurrentUnifiedCollection,
 } from './electron-test-fixtures';
 import { applyTheme } from './theme-contrast';
+import { openAddSourceForm } from './add-source-form';
 
 // Nothing saved is the standby screen ("No favorites yet"); with folders or
 // another tab holding items the live list says "No live TV favorites yet".
@@ -741,7 +742,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
         await page.goto(`${frontendUrl}/workspace/sources`);
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.locator('mat-dialog-container');
-        await dialog.getByRole('radio', { name: /file/i }).click();
+        await openAddSourceForm(dialog, 'file');
         await dialog.locator('input[type="file"]').setInputFiles({
             name: 'Synthetic favorites.m3u',
             mimeType: 'audio/x-mpegurl',

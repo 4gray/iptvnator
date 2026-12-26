@@ -51,6 +51,7 @@ import {
     SYNTHETIC_M3U_SEED,
     type SyntheticM3uFixture,
 } from './synthetic-m3u';
+import { openAddSourceForm } from '../add-source-form';
 
 const SCENARIO = 'm3u-refresh-cancel';
 const SOURCE_TITLE = 'Synthetic M3U cancellation 100k';
@@ -323,6 +324,7 @@ async function seedPlaylist(page: Page, playlistUrl: string): Promise<void> {
     await expect(
         dialog.getByRole('heading', { name: 'Add source' })
     ).toBeVisible();
+    await openAddSourceForm(dialog, 'url');
     await dialog
         .getByRole('textbox', { name: 'Playlist URL (m3u, m3u8)' })
         .fill(playlistUrl);

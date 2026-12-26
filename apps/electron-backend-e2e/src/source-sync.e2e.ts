@@ -92,7 +92,7 @@ async function browserClient(page: Page, apiUrl: string, token = '') {
 async function addTextSource(page: Page, title: string) {
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /file/i }).click();
+    await dialog.locator('[data-test-id="add-source-file"]').click();
     await dialog.locator('input[type="file"]').setInputFiles({
         name: `${title}.m3u`,
         mimeType: 'audio/x-mpegurl',

@@ -263,16 +263,11 @@
             "PICK_METHOD": "Wybierz sposób połączenia. Nazwę można zmienić później.",
             "METHOD_GROUP_LABEL": "Sposób połączenia",
             "METHOD_URL_LABEL": "Adres URL M3U",
-            "METHOD_URL_SUB": "Wklej link do zdalnego pliku .m3u lub .m3u8",
-            "METHOD_FILE_LABEL": "Plik M3U",
-            "METHOD_FILE_SUB": "Prześlij listę odtwarzania z komputera",
             "METHOD_XTREAM_LABEL": "Dane logowania Xtream",
-            "METHOD_XTREAM_SUB": "Połącz przy użyciu hosta, nazwy użytkownika i hasła",
-            "METHOD_STALKER_SUB": "Adres MAC i URL portalu",
             "METHOD_TEXT_LABEL": "Surowy tekst m3u",
-            "METHOD_TEXT_SUB": "Do jednorazowych list lub gdy dostępny jest tylko tekst",
-            "METHOD_AUTO_LABEL": "Automatyczne wykrywanie",
-            "METHOD_AUTO_SUB": "Wklej wiadomość od dostawcy"
+            "WAY_URL": "Wklej link",
+            "WAY_FILE": "Wybierz plik",
+            "WAY_TEXT": "Wklej tekst listy"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "Przeciągnij i upuść pliki tutaj",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "Zaimportowano jako tekst",
         "PARSING_ERROR": "Błąd: Analiza nie powiodła się, nieprawidłowa lista odtwarzania:",
         "AUTO_DETECT": {
-            "LABEL": "Wiadomość od dostawcy",
-            "PLACEHOLDER": "Wklej wszystko, co przysłał dostawca, linki, login i hasło, adres MAC…",
             "PRIVACY_HINT": "Wykrywanie odbywa się lokalnie w aplikacji; wklejony tekst nigdzie nie jest wysyłany.",
             "NO_MATCHES": "Na razie nic nie rozpoznano. Wklej całą wiadomość z linkiem lub danymi logowania.",
-            "CONFIDENCE_HIGH": "Pewne dopasowanie",
             "CONFIDENCE_MEDIUM": "Prawdopodobne dopasowanie",
             "CONFIDENCE_LOW": "Przypuszczenie",
-            "USE": "Wypełnij formularz",
-            "M3U_TEXT_NOTE": "Wygląda na playlistę M3U, zostanie zaimportowana jako wklejony tekst."
+            "M3U_TEXT_NOTE": "Wygląda na playlistę M3U, zostanie zaimportowana jako wklejony tekst.",
+            "EDIT_DETAILS": "Edytuj szczegóły",
+            "SEVERAL": "Znaleziono źródeł: {{count}}. Wybierz to, które chcesz teraz dodać.",
+            "SAME_LINK": "Ten link można dodać na dwa sposoby. Wybierz jeden.",
+            "ADD_ANYWAY": "Dodaj mimo to",
+            "FILE": "Wybierz lub upuść plik playlisty",
+            "BY_HAND": "Wypełnij ręcznie:",
+            "BACK": "Wklej zamiast tego link lub wiadomość",
+            "CHECKING": "Sprawdzanie…"
         }
     },
     "SETTINGS": {

@@ -1,16 +1,22 @@
+import { openAddSourceForm } from './add-source-form';
 import { expect, test } from './fixtures';
 
-test('compact methods preserve private drafts across switches', async ({
+test('source forms preserve private drafts across switches', async ({
     page,
 }, testInfo) => {
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     const method = (name: RegExp) => dialog.getByRole('radio', { name });
-    await expect(method(/M3U URL/)).toBeVisible();
-    const grid = dialog.locator('.apd-method-grid');
-    expect((await grid.boundingBox())!.height).toBeLessThan(125);
-    await method(/Xtream credentials/).click();
+    const way = (name: 'url' | 'file' | 'text') =>
+        dialog.locator(`[data-test-id="m3u-way-${name}"]`);
+    // The dialog opens on its paste field; the forms are one link away.
+    await expect(
+        dialog.locator('[data-test-id="auto-detect-textarea"]')
+    ).toBeFocused();
+    await openAddSourceForm(dialog, 'xtream');
+    const grid = dialog.locator('.apd-kinds');
+    expect((await grid.boundingBox())!.height).toBeLessThan(60);
     await dialog.locator('#title').fill('Remembered Xtream');
     await dialog.locator('#serverUrl').fill('https://fixture.example');
     await dialog.locator('#username').fill('draft-user');
@@ -37,14 +43,14 @@ test('compact methods preserve private drafts across switches', async ({
         .check();
     await expect(dialog.locator('#deviceId1')).not.toHaveValue('');
     const derivedId = await dialog.locator('#deviceId1').inputValue();
-    await method(/M3U URL/).click();
+    await method(/M3U playlist/).click();
     await dialog
         .getByRole('textbox', { name: /Playlist URL/ })
         .fill('https://fixture.example/list.m3u');
     await dialog
         .getByRole('textbox', { name: 'Source title' })
         .fill('Remembered M3U');
-    await method(/Xtream credentials/).click();
+    await method(/Xtream account/).click();
     await expect(dialog.locator('#title')).toHaveValue('Remembered Xtream');
     await expect(dialog.locator('#username')).toHaveValue('draft-user');
     await expect(dialog.locator('#password')).toHaveValue('draft-password');
@@ -65,21 +71,18 @@ test('compact methods preserve private drafts across switches', async ({
         })
     ).toBeChecked();
     await expect(dialog.locator('#deviceId1')).toHaveValue(derivedId);
-    await method(/Raw m3u text/).click();
+    await method(/M3U playlist/).click();
+    await way('text').click();
     await dialog
         .locator('textarea')
         .fill('#EXTM3U\n#EXTINF:-1,Draft\nhttps://fixture.example/live.m3u8');
-    await method(/M3U URL/).click();
+    await way('url').click();
     await expect(
         dialog.getByRole('textbox', { name: 'Source title' })
     ).toHaveValue('Remembered M3U');
-    await method(/Raw m3u text/).click();
+    await way('text').click();
     await expect(dialog.locator('textarea')).toHaveValue(/Draft/);
-    await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
-    await method(/M3U URL/).click();
-    await method(/Raw m3u text/).click();
-    await expect(dialog.locator('textarea')).toHaveValue('');
-    await method(/M3U file/).click();
+    await way('file').click();
     await dialog.locator('input[type="file"]').setInputFiles({
         name: 'draft.m3u',
         mimeType: 'application/x-mpegURL',
@@ -87,10 +90,19 @@ test('compact methods preserve private drafts across switches', async ({
             '#EXTM3U\n#EXTINF:-1,Draft\nhttps://fixture.example/live'
         ),
     });
-    await method(/M3U URL/).click();
-    await method(/M3U file/).click();
+    await way('url').click();
+    await way('file').click();
     await expect(dialog).toContainText('draft.m3u');
-    await method(/M3U URL/).click();
+    // The paste field and back: the forms keep what was typed.
+    await dialog.locator('[data-test-id="add-source-paste"]').click();
+    await expect(
+        dialog.locator('[data-test-id="auto-detect-textarea"]')
+    ).toBeFocused();
+    await openAddSourceForm(dialog, 'xtream');
+    await expect(dialog.locator('#title')).toHaveValue('Remembered Xtream');
+    await method(/M3U playlist/).click();
+    await expect(dialog).toContainText('draft.m3u');
+    await way('url').click();
     for (const theme of ['light', 'dark']) {
         await page.evaluate((theme) => {
             document.body.classList.toggle('dark-theme', theme === 'dark');
@@ -102,22 +114,25 @@ test('compact methods preserve private drafts across switches', async ({
         });
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    expect((await grid.boundingBox())!.height).toBeLessThan(210);
+    expect((await grid.boundingBox())!.height).toBeLessThan(120);
     await page.screenshot({
         animations: 'disabled',
         path: testInfo.outputPath('compact-mobile-dark.png'),
     });
-    await method(/M3U URL/).focus();
+    await method(/M3U playlist/).focus();
     await page.keyboard.press('ArrowRight');
-    await expect(method(/M3U file/)).toHaveAttribute('aria-checked', 'true');
+    await expect(method(/Xtream account/)).toHaveAttribute(
+        'aria-checked',
+        'true'
+    );
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await page.locator('[data-test-id="header-add-source"]').click();
-    await method(/Xtream credentials/).click();
+    await openAddSourceForm(dialog, 'xtream');
     await expect(dialog.locator('#username')).toHaveValue('');
 });
 
-test('compact methods fit longer translations at intermediate and narrow widths', async ({
+test('source types fit longer translations at intermediate and narrow widths', async ({
     page,
 }, testInfo) => {
     await page.goto('/workspace/settings/general');
@@ -129,19 +144,27 @@ test('compact methods fit longer translations at intermediate and narrow widths'
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('radio')).toHaveCount(6);
-    await expect(dialog).toContainText('Xtream-Zugangsdaten');
+    // The paste view's links to the forms wrap instead of overflowing.
+    await expect(dialog).toContainText('Von Hand ausfüllen:');
+    await page.setViewportSize({ width: 320, height: 844 });
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBeLessThanOrEqual(320);
+    await dialog.locator('[data-test-id="add-source-manual-xtream"]').click();
+    await expect(dialog.getByRole('radio')).toHaveCount(3);
+    await expect(
+        dialog.getByRole('radio', { name: 'Xtream-Konto' })
+    ).toHaveAttribute('aria-checked', 'true');
     for (const width of [768, 320]) {
         await page.setViewportSize({ width, height: 844 });
-        const bounds = await dialog.locator('.apd-method-grid').boundingBox();
-        if (!bounds) throw new Error('Missing method picker');
+        const bounds = await dialog.locator('.apd-kinds').boundingBox();
+        if (!bounds) throw new Error('Missing source types');
         expect(bounds.x).toBeGreaterThanOrEqual(0);
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
         for (const radio of await dialog.getByRole('radio').all()) {
-            await expect
-                .poll(async () => (await radio.boundingBox())!.height)
-                .toBeGreaterThanOrEqual(44);
-            expect((await radio.boundingBox())!.height).toBeLessThanOrEqual(60);
+            const height = (await radio.boundingBox())!.height;
+            expect(height).toBeGreaterThanOrEqual(34);
+            expect(height).toBeLessThanOrEqual(60);
             expect(
                 await radio.evaluate((el) => el.scrollWidth <= el.clientWidth)
             ).toBe(true);

@@ -117,7 +117,8 @@
     display: flex;
     align-items: center;
     gap: var(--app-space-3);
-    padding: 14px 14px 14px var(--app-space-4);
+    padding: var(--app-space-3) var(--app-space-3) var(--app-space-3)
+        var(--app-space-4);
     border-radius: 12px;
     background: color-mix(in srgb, var(--app-shell-bg) 85%, transparent);
     box-shadow: inset 0 0 0 1px var(--app-widget-header-border);

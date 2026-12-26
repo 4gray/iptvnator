@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { newServerPage } from './server-storage-pwa.helpers';
+import { openAddSourceForm } from './add-source-form';
 
 async function openSection(page: Page, section = 'appearance') {
     await page.goto(`/workspace/settings/${section}`);
@@ -61,25 +62,22 @@ test('@settings @web radio choices follow arrows, Home/End and Discard', async (
     );
 });
 
-test('@sources @web import methods keep one tab stop and select with arrows', async ({
+test('@sources @web source types keep one tab stop and select with arrows', async ({
     page,
 }) => {
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
+    await openAddSourceForm(page.getByRole('dialog'), 'url');
     const group = page.getByRole('radiogroup', { name: 'Connection method' });
-    const first = group.getByRole('radio', { name: /^M3U URL/ });
+    const first = group.getByRole('radio', { name: 'M3U playlist' });
     await first.press('ArrowRight');
-    const file = group.getByRole('radio', { name: /^M3U file/ });
-    await expectRovingGroup(group, file);
-    await expect(file).toBeFocused();
-    await file.press('End');
-    await expectRovingGroup(
-        group,
-        group.getByRole('radio', { name: /^Auto-detect/ })
-    );
-    await group
-        .getByRole('radio', { name: /^Auto-detect/ })
-        .press('ArrowRight');
+    const xtream = group.getByRole('radio', { name: 'Xtream account' });
+    await expectRovingGroup(group, xtream);
+    await expect(xtream).toBeFocused();
+    await xtream.press('End');
+    const stalker = group.getByRole('radio', { name: 'Stalker portal' });
+    await expectRovingGroup(group, stalker);
+    await stalker.press('ArrowRight');
     await expectRovingGroup(group, first);
 });
 

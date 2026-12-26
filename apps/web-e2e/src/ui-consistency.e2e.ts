@@ -18,6 +18,7 @@ import {
     rasterTextContrast,
     selectUiLanguage,
 } from './ui-consistency.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 test.beforeEach(async ({ page }) => {
     await page.route('https://**', (route) => route.abort());
@@ -74,7 +75,7 @@ test('@ui @m3u navigation uses one font role across native group and provider bu
     );
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /M3U file/i }).click();
+    await openAddSourceForm(dialog, 'file');
     await page.setInputFiles(
         'input[type=file]',
         join(__dirname, 'fixtures/test.m3u')
@@ -105,7 +106,7 @@ test('@ui @a11y @m3u group keyboard focus shares the selected edge in both theme
 }, testInfo) => {
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
-    await dialog.getByRole('radio', { name: /M3U file/i }).click();
+    await openAddSourceForm(dialog, 'file');
     await dialog.locator('input[type=file]').setInputFiles({
         name: 'synthetic-focus.m3u',
         mimeType: 'audio/x-mpegurl',

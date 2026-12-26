@@ -17,6 +17,7 @@ import {
     Validators,
 } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
+import { detectProviderImportCandidates } from '@iptvnator/shared/interfaces/provider-import';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     FieldComponent,
@@ -79,6 +80,8 @@ export class UrlUploadComponent {
     private readonly urlInput =
         viewChild<ElementRef<HTMLInputElement>>('urlInput');
     readonly xtreamSelected = output<UrlXtreamSuggestion>();
+    /** More than a link was pasted: a message or a whole playlist. */
+    readonly messagePasted = output<string>();
     private readonly playlistUrl = toSignal(
         this.form.controls.playlistUrl.valueChanges,
         {
@@ -91,6 +94,19 @@ export class UrlUploadComponent {
 
     focusUrl(): void {
         this.urlInput()?.nativeElement.focus();
+    }
+
+    /**
+     * A one-line field would strip the line breaks of a provider's message
+     * and keep an unusable link, so a paste with a source in it goes to the
+     * dialog whole. A plain link stays a normal paste.
+     */
+    onPaste(event: ClipboardEvent): void {
+        const text = event.clipboardData?.getData('text/plain').trim() ?? '';
+        if (!/\s/.test(text) || !detectProviderImportCandidates(text).length)
+            return;
+        event.preventDefault();
+        this.messagePasted.emit(text);
     }
 
     useXtream(): void {

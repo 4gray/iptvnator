@@ -263,16 +263,11 @@
             "PICK_METHOD": "Pick how you want to connect. You can rename it later.",
             "METHOD_GROUP_LABEL": "Connection method",
             "METHOD_URL_LABEL": "M3U URL",
-            "METHOD_URL_SUB": "Paste a link to a remote .m3u or .m3u8",
-            "METHOD_FILE_LABEL": "M3U file",
-            "METHOD_FILE_SUB": "Upload a playlist from your computer",
             "METHOD_XTREAM_LABEL": "Xtream credentials",
-            "METHOD_XTREAM_SUB": "Connect with host, username and password",
-            "METHOD_STALKER_SUB": "MAC address and portal URL",
-            "METHOD_TEXT_LABEL": "Raw m3u text",
-            "METHOD_TEXT_SUB": "For one-off lists or when you only have text",
-            "METHOD_AUTO_LABEL": "Auto-detect",
-            "METHOD_AUTO_SUB": "Paste the message from your provider"
+            "METHOD_TEXT_LABEL": "M3U text",
+            "WAY_URL": "Paste a link",
+            "WAY_FILE": "Choose a file",
+            "WAY_TEXT": "Paste playlist text"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "Drop an .m3u or .m3u8 file here",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "Imported as text",
         "PARSING_ERROR": "Error: Parsing failed, not a valid playlist:",
         "AUTO_DETECT": {
-            "LABEL": "Message from your provider",
-            "PLACEHOLDER": "Paste everything your provider sent: links, username and password, MAC address…",
             "PRIVACY_HINT": "Detection runs locally in the app; nothing you paste is sent anywhere.",
             "NO_MATCHES": "Nothing recognized yet. Paste the full message including the link or credentials.",
-            "CONFIDENCE_HIGH": "Confident match",
             "CONFIDENCE_MEDIUM": "Likely match",
             "CONFIDENCE_LOW": "Guess",
-            "USE": "Fill the form",
-            "M3U_TEXT_NOTE": "Looks like a raw M3U playlist. It will be imported as pasted text."
+            "M3U_TEXT_NOTE": "Looks like a raw M3U playlist. It will be imported as pasted text.",
+            "EDIT_DETAILS": "Edit details",
+            "SEVERAL": "Found {{count}} sources. Pick the one to add now.",
+            "SAME_LINK": "This link can be added in two ways. Pick one.",
+            "ADD_ANYWAY": "Add anyway",
+            "FILE": "Choose or drop a playlist file",
+            "BY_HAND": "Fill in by hand:",
+            "BACK": "Paste a link or message instead",
+            "CHECKING": "Checking…"
         }
     },
     "SETTINGS": {

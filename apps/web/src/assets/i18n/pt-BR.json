@@ -263,16 +263,11 @@
             "PICK_METHOD": "Escolha como você quer se conectar. Você pode renomeá-la depois.",
             "METHOD_GROUP_LABEL": "Forma de conexão",
             "METHOD_URL_LABEL": "URL M3U",
-            "METHOD_URL_SUB": "Cole um link para um arquivo .m3u ou .m3u8 remoto",
-            "METHOD_FILE_LABEL": "Arquivo M3U",
-            "METHOD_FILE_SUB": "Importe uma lista de reprodução do seu computador.",
             "METHOD_XTREAM_LABEL": "Credenciais Xtream",
-            "METHOD_XTREAM_SUB": "Conectar com o endereço do servidor, o nome de usuário e a senha",
-            "METHOD_STALKER_SUB": "Endereço MAC e URL do portal",
             "METHOD_TEXT_LABEL": "Texto M3U",
-            "METHOD_TEXT_SUB": "Para listas pontuais ou quando você só tem o texto",
-            "METHOD_AUTO_LABEL": "Detecção automática",
-            "METHOD_AUTO_SUB": "Cole a mensagem do seu provedor"
+            "WAY_URL": "Colar um link",
+            "WAY_FILE": "Escolher um arquivo",
+            "WAY_TEXT": "Colar o texto da lista"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "Solte aqui um arquivo .m3u ou .m3u8",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "Importado como texto",
         "PARSING_ERROR": "Erro: Falha na análise, não é uma lista de reprodução válida:",
         "AUTO_DETECT": {
-            "LABEL": "Mensagem do seu provedor",
-            "PLACEHOLDER": "Cole tudo o que o provedor enviou: links, nome de usuário e senha, endereço MAC…",
             "PRIVACY_HINT": "A detecção é feita no aplicativo. O texto colado não é enviado a nenhum serviço.",
             "NO_MATCHES": "Ainda nada reconhecido. Cole a mensagem completa com o link ou as credenciais.",
-            "CONFIDENCE_HIGH": "Correspondência segura",
             "CONFIDENCE_MEDIUM": "Correspondência provável",
             "CONFIDENCE_LOW": "Palpite",
-            "USE": "Preencher o formulário",
-            "M3U_TEXT_NOTE": "Parece uma lista de reprodução M3U, será importada como texto colado."
+            "M3U_TEXT_NOTE": "Parece uma lista de reprodução M3U, será importada como texto colado.",
+            "EDIT_DETAILS": "Editar detalhes",
+            "SEVERAL": "{{count}} fontes encontradas. Escolha qual adicionar agora.",
+            "SAME_LINK": "Este link pode ser adicionado de duas formas. Escolha uma.",
+            "ADD_ANYWAY": "Adicionar mesmo assim",
+            "FILE": "Escolha ou solte um arquivo de playlist",
+            "BY_HAND": "Preencher manualmente:",
+            "BACK": "Colar um link ou mensagem",
+            "CHECKING": "Verificando…"
         }
     },
     "SETTINGS": {

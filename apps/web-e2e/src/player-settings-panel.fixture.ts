@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * A one-channel M3U playlist whose only stream is the local test clip, served
@@ -76,7 +77,7 @@ export async function importPlaylist(
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     const playlist = secondChannel
         ? [
               PLAYLIST,

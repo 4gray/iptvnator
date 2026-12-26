@@ -1,11 +1,5 @@
 :host {
-    display: flex;
-    margin: var(--app-space-2-5);
-    justify-content: center;
-}
-
-form {
-    width: 100%;
+    display: block;
 }
 
 .loading-container {

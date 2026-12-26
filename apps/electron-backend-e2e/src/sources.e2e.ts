@@ -42,6 +42,7 @@ import {
     liveChannels,
     liveFormatMock,
 } from './xtream-live-format.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 const localSourceFileName = 'alpha-local-source.m3u';
 const localSourceDisplayName = 'alpha-local-source';
@@ -71,9 +72,7 @@ test.describe('Electron Sources View', () => {
             await configureLiveFormat(page, 'html5', 'ts');
             await openAddPlaylistDialog(page);
             let dialog = page.getByRole('dialog');
-            await dialog
-                .getByRole('radio', { name: /Xtream credentials/i })
-                .click();
+            await openAddSourceForm(dialog, 'xtream');
             await dialog.locator('#title').fill(title);
             await dialog.locator('#serverUrl').fill(httpsUrl);
             await dialog.locator('#username').fill('live-fallback');

@@ -263,16 +263,11 @@
             "PICK_METHOD": "Wählen Sie aus, wie Sie sich verbinden möchten. Sie können den Namen später ändern.",
             "METHOD_GROUP_LABEL": "Verbindungsart",
             "METHOD_URL_LABEL": "M3U-URL",
-            "METHOD_URL_SUB": "Fügen Sie einen Link zu einer .m3u- oder .m3u8-Datei ein",
-            "METHOD_FILE_LABEL": "M3U-Datei",
-            "METHOD_FILE_SUB": "Laden Sie eine Wiedergabeliste von Ihrem Computer hoch",
             "METHOD_XTREAM_LABEL": "Xtream-Zugangsdaten",
-            "METHOD_XTREAM_SUB": "Verbinden mit Host, Benutzername und Passwort",
-            "METHOD_STALKER_SUB": "MAC-Adresse und Portal-URL",
             "METHOD_TEXT_LABEL": "M3U-Text",
-            "METHOD_TEXT_SUB": "Für einmalige Listen oder wenn Sie nur Text haben",
-            "METHOD_AUTO_LABEL": "Automatisch erkennen",
-            "METHOD_AUTO_SUB": "Nachricht des Anbieters einfügen"
+            "WAY_URL": "Link einfügen",
+            "WAY_FILE": "Datei auswählen",
+            "WAY_TEXT": "Playlist-Text einfügen"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "Ziehen Sie Dateien per Drag & Drop",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "Als Text importiert",
         "PARSING_ERROR": "Fehler: Parsen fehlgeschlagen, keine gültige Playlist:",
         "AUTO_DETECT": {
-            "LABEL": "Nachricht Ihres Anbieters",
-            "PLACEHOLDER": "Fügen Sie alles ein, was Ihr Anbieter geschickt hat, Links, Benutzername und Passwort, MAC-Adresse…",
             "PRIVACY_HINT": "Die Erkennung läuft lokal in der App; der eingefügte Text wird nirgendwohin gesendet.",
             "NO_MATCHES": "Noch nichts erkannt. Fügen Sie die vollständige Nachricht mit Link oder Zugangsdaten ein.",
-            "CONFIDENCE_HIGH": "Sichere Übereinstimmung",
             "CONFIDENCE_MEDIUM": "Wahrscheinliche Übereinstimmung",
             "CONFIDENCE_LOW": "Vermutung",
-            "USE": "Formular ausfüllen",
-            "M3U_TEXT_NOTE": "Sieht wie eine M3U-Playlist aus, sie wird als eingefügter Text importiert."
+            "M3U_TEXT_NOTE": "Sieht wie eine M3U-Playlist aus, sie wird als eingefügter Text importiert.",
+            "EDIT_DETAILS": "Details bearbeiten",
+            "SEVERAL": "{{count}} Quellen gefunden. Wähle die aus, die jetzt hinzugefügt werden soll.",
+            "SAME_LINK": "Dieser Link lässt sich auf zwei Arten hinzufügen. Wähle eine aus.",
+            "ADD_ANYWAY": "Trotzdem hinzufügen",
+            "FILE": "Playlist-Datei auswählen oder hierher ziehen",
+            "BY_HAND": "Von Hand ausfüllen:",
+            "BACK": "Stattdessen Link oder Nachricht einfügen",
+            "CHECKING": "Wird geprüft…"
         }
     },
     "SETTINGS": {

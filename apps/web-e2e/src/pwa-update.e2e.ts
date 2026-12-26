@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { servePwaUpdateFixture } from './pwa-update.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 // eslint-disable-next-line playwright/no-skipped-test -- Requires the actual production worker and build.
 test.skip(
@@ -195,9 +196,7 @@ test('retains the offline library after failed updates and protects unsaved sett
         await page.goto(fixture.origin + '/workspace/sources');
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
-        await dialog
-            .getByRole('radio', { name: /M3U file|file upload/i })
-            .click();
+        await openAddSourceForm(dialog, 'file');
         await dialog.locator('input[type="file"]').setInputFiles({
             name: 'Audit source.m3u',
             mimeType: 'audio/x-mpegurl',

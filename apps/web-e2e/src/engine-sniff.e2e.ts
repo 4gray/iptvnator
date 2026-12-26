@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { selectWebPlayer } from './xtream-series-playback.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * Streams whose URL names the wrong container (#1959, #2429), served by the
@@ -96,7 +97,7 @@ for (const [player, channel] of CASES) {
         await page.goto('/');
         await page.locator('[data-test-id="header-add-source"]').click();
         const dialog = page.getByRole('dialog');
-        await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
+        await openAddSourceForm(dialog, 'text');
         await dialog
             .locator('textarea')
             .fill(

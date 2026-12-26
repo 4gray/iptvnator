@@ -184,65 +184,10 @@ describe('AddPlaylistDialogComponent', () => {
         expect(dialogRef.close).toHaveBeenCalled();
     });
 
-    it.each([
-        {
-            type: 'url',
-            childAccessor: 'urlUpload',
-            clearMethod: 'clearForm',
-        },
-        {
-            type: 'file',
-            childAccessor: 'fileUpload',
-            clearMethod: 'clearSelection',
-        },
-        {
-            type: 'text',
-            childAccessor: 'textImport',
-            clearMethod: 'clearForm',
-        },
-        {
-            type: 'xtream',
-            childAccessor: 'xtreamImport',
-            clearMethod: 'clearForm',
-        },
-        {
-            type: 'stalker',
-            childAccessor: 'stalkerImport',
-            clearMethod: 'clearForm',
-        },
-        {
-            type: 'auto',
-            childAccessor: 'autoImport',
-            clearMethod: 'clearForm',
-        },
-    ] as const)(
-        'clears the current $type import surface',
-        ({ type, childAccessor, clearMethod }) => {
-            const clear = jest.fn();
-            stubChild(childAccessor, { [clearMethod]: clear });
-            selectType(type);
-
-            component.clearCurrentForm();
-
-            expect(clear).toHaveBeenCalledTimes(1);
-        }
-    );
-
-    it('disables clear when a file upload has no selection', () => {
-        stubChild('fileUpload', {
-            isImporting: () => false,
-            selectedFile: () => null,
-        });
-        selectType('file');
-
-        expect(component.isClearDisabled()).toBeTruthy();
-    });
-
-    it('defaults to the URL method when no deep-link type is provided', () => {
-        // Constructor-injected MAT_DIALOG_DATA is null in this spec setup,
-        // so the dialog should land on its default first-row method.
-        expect(component.method()).toBe('url');
-        expect(component.playlistType()).toBe('url');
+    it('opens on the paste field when no deep-link type is provided', () => {
+        // Constructor-injected MAT_DIALOG_DATA is null in this spec setup.
+        expect(component.method()).toBe('auto');
+        expect(component.pasteView()).toBe(true);
     });
 
     it.each([
@@ -445,8 +390,6 @@ describe('AddPlaylistDialogComponent', () => {
     });
 
     function selectType(type: PlaylistType): void {
-        // The dialog now uses a single `method` signal across all 6 source
-        // methods — no more category × subtype matrix.
         component.method.set(type);
     }
 });
@@ -505,6 +448,48 @@ describe('AddPlaylistDialogComponent actions', () => {
         expect(primaryLabel(fixture.nativeElement)).toBe(
             'HOME.STALKER_PORTAL.VALIDATING'
         );
+    });
+
+    it('offers the three source types and marks the chosen one', () => {
+        const fixture = render('file');
+        const radios = Array.from(
+            (
+                fixture.nativeElement as HTMLElement
+            ).querySelectorAll<HTMLButtonElement>('[role="radio"]')
+        );
+
+        expect(
+            radios.map((radio) => [
+                radio.textContent?.trim(),
+                radio.getAttribute('aria-checked'),
+            ])
+        ).toEqual([
+            ['DIALOGS.SOURCE_KIND.M3U', 'true'],
+            ['DIALOGS.SOURCE_KIND.XTREAM', 'false'],
+            ['DIALOGS.SOURCE_KIND.STALKER', 'false'],
+        ]);
+    });
+
+    it('offers the other two ways to hand over an M3U playlist', () => {
+        const fixture = render('file');
+        const root = fixture.nativeElement as HTMLElement;
+        const ways = () =>
+            Array.from(root.querySelectorAll('.apd-ways button')).map(
+                (button) => button.getAttribute('data-test-id')
+            );
+
+        expect(ways()).toEqual(['m3u-way-url', 'm3u-way-text']);
+        root.querySelector<HTMLButtonElement>(
+            '[data-test-id="m3u-way-text"]'
+        )?.click();
+        fixture.detectChanges();
+        expect(ways()).toEqual(['m3u-way-url', 'm3u-way-file']);
+
+        fixture.componentInstance.selectKind('xtream');
+        fixture.detectChanges();
+        expect(ways()).toEqual([]);
+        fixture.componentInstance.selectKind('m3u');
+        expect(fixture.componentInstance.method()).toBe('text');
     });
 
     it('names the method picker with a translated label', () => {

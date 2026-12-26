@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 const firstId = 'synthetic-source-a';
 const secondId = 'synthetic-source-b';
@@ -397,9 +398,7 @@ test('@m3u @collections starts with a flat list in a new profile', async ({
     await page
         .locator('[data-test-id="header-add-source"]')
         .click();
-    await dialog(page)
-        .getByRole('radio', { name: /Raw m3u text/i })
-        .click();
+    await openAddSourceForm(dialog(page), 'text');
     await dialog(page)
         .getByLabel('Insert m3u(8) playlist as text')
         .fill(

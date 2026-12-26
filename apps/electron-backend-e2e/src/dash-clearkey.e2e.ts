@@ -33,6 +33,7 @@ import {
 } from './electron-test-fixtures';
 import { startAndConfirmPlayback } from './playable-stream-fixture';
 import { mockExternalPlayerAvailability } from './external-player-availability.fixture';
+import { openAddSourceForm } from './add-source-form';
 
 /**
  * DASH + ClearKey playback in the real Electron runtime — the only automated
@@ -192,7 +193,7 @@ async function importDashPlaylistFromText(
 ): Promise<void> {
     await openAddPlaylistDialog(app.mainWindow);
     const dialog = app.mainWindow.locator('mat-dialog-container').last();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog.locator('textarea').fill(playlist);
     await dialog
         .getByRole('button', { name: 'Add source', exact: true })

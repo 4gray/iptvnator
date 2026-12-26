@@ -263,16 +263,11 @@
             "PICK_METHOD": "Válassza ki a csatlakozás módját. A lejátszási lista nevét később is módosíthatja.",
             "METHOD_GROUP_LABEL": "Csatlakozási mód",
             "METHOD_URL_LABEL": "M3U-lista URL-címe",
-            "METHOD_URL_SUB": "Illesszen be egy távoli .m3u- vagy .m3u8-fájlra mutató hivatkozást",
-            "METHOD_FILE_LABEL": "M3U-fájl",
-            "METHOD_FILE_SUB": "Töltsön fel egy lejátszási listát a számítógépéről",
             "METHOD_XTREAM_LABEL": "Xtream-bejelentkezési adatok",
-            "METHOD_XTREAM_SUB": "Kapcsolódás kiszolgálócím, felhasználónév és jelszó megadásával",
-            "METHOD_STALKER_SUB": "MAC-cím és a portál URL-címe",
             "METHOD_TEXT_LABEL": "Nyers M3U-szöveg",
-            "METHOD_TEXT_SUB": "Egyszeri importáláshoz, vagy ha a lista csak szövegként áll rendelkezésre",
-            "METHOD_AUTO_LABEL": "Automatikus felismerés",
-            "METHOD_AUTO_SUB": "Illessze be a szolgáltató üzenetét"
+            "WAY_URL": "Hivatkozás beillesztése",
+            "WAY_FILE": "Fájl kiválasztása",
+            "WAY_TEXT": "Lejátszási lista szövegének beillesztése"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "Húzzon ide egy .m3u- vagy .m3u8-fájlt",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "Szövegként importálva",
         "PARSING_ERROR": "Hiba: a feldolgozás sikertelen; ez nem érvényes lejátszási lista:",
         "AUTO_DETECT": {
-            "LABEL": "A szolgáltató üzenete",
-            "PLACEHOLDER": "Illessze be a szolgáltatótól kapott teljes üzenetet, beleértve a hivatkozásokat, a felhasználónevet, a jelszót és a MAC-címet is…",
             "PRIVACY_HINT": "A felismerés az eszközén, az alkalmazáson belül történik. A beillesztett szöveget az alkalmazás nem küldi el máshová.",
             "NO_MATCHES": "Egyelőre nem sikerült felismerni a kapcsolódási adatokat. Illessze be a teljes üzenetet, a hivatkozással vagy a bejelentkezési adatokkal együtt.",
-            "CONFIDENCE_HIGH": "Biztos találat",
             "CONFIDENCE_MEDIUM": "Valószínű találat",
             "CONFIDENCE_LOW": "Bizonytalan találat",
-            "USE": "Űrlap kitöltése",
-            "M3U_TEXT_NOTE": "M3U-lejátszási listának tűnik, beillesztett szövegként lesz importálva."
+            "M3U_TEXT_NOTE": "M3U-lejátszási listának tűnik, beillesztett szövegként lesz importálva.",
+            "EDIT_DETAILS": "Részletek szerkesztése",
+            "SEVERAL": "{{count}} forrás található. Válaszd ki, melyiket adjuk hozzá most.",
+            "SAME_LINK": "Ez a link kétféleképpen adható hozzá. Válassz egyet.",
+            "ADD_ANYWAY": "Hozzáadás így is",
+            "FILE": "Lejátszási lista fájl kiválasztása vagy idehúzása",
+            "BY_HAND": "Kitöltés kézzel:",
+            "BACK": "Inkább link vagy üzenet beillesztése",
+            "CHECKING": "Ellenőrzés…"
         }
     },
     "SETTINGS": {

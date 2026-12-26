@@ -263,16 +263,11 @@
             "PICK_METHOD": "Scegli come connetterti. Puoi rinominarla in seguito.",
             "METHOD_GROUP_LABEL": "Metodo di connessione",
             "METHOD_URL_LABEL": "URL M3U",
-            "METHOD_URL_SUB": "Incolla un link a un file .m3u o .m3u8 remoto",
-            "METHOD_FILE_LABEL": "File M3U",
-            "METHOD_FILE_SUB": "Carica una playlist dal tuo computer",
             "METHOD_XTREAM_LABEL": "Credenziali Xtream",
-            "METHOD_XTREAM_SUB": "Connetti con host, nome utente e password",
-            "METHOD_STALKER_SUB": "Indirizzo MAC e URL del portale",
             "METHOD_TEXT_LABEL": "Testo m3u grezzo",
-            "METHOD_TEXT_SUB": "Per liste occasionali o quando hai solo il testo",
-            "METHOD_AUTO_LABEL": "Rilevamento automatico",
-            "METHOD_AUTO_SUB": "Incolla il messaggio del tuo provider"
+            "WAY_URL": "Incolla un link",
+            "WAY_FILE": "Scegli un file",
+            "WAY_TEXT": "Incolla il testo della playlist"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "Trascina e rilascia qui i file",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "Importato come testo",
         "PARSING_ERROR": "Errore: analisi fallita, non è una playlist valida:",
         "AUTO_DETECT": {
-            "LABEL": "Messaggio del tuo provider",
-            "PLACEHOLDER": "Incolla tutto ciò che il provider ti ha inviato: link, nome utente e password, indirizzo MAC…",
             "PRIVACY_HINT": "Il rilevamento avviene localmente nell'app; il testo incollato non viene inviato da nessuna parte.",
             "NO_MATCHES": "Ancora nulla di riconosciuto. Incolla il messaggio completo con il link o le credenziali.",
-            "CONFIDENCE_HIGH": "Corrispondenza sicura",
             "CONFIDENCE_MEDIUM": "Corrispondenza probabile",
             "CONFIDENCE_LOW": "Ipotesi",
-            "USE": "Compila il modulo",
-            "M3U_TEXT_NOTE": "Sembra una playlist M3U: verrà importata come testo incollato."
+            "M3U_TEXT_NOTE": "Sembra una playlist M3U: verrà importata come testo incollato.",
+            "EDIT_DETAILS": "Modifica dettagli",
+            "SEVERAL": "Trovate {{count}} sorgenti. Scegli quella da aggiungere ora.",
+            "SAME_LINK": "Questo link si può aggiungere in due modi. Scegline uno.",
+            "ADD_ANYWAY": "Aggiungi comunque",
+            "FILE": "Scegli o trascina un file playlist",
+            "BY_HAND": "Compila a mano:",
+            "BACK": "Incolla invece un link o un messaggio",
+            "CHECKING": "Verifica in corso…"
         }
     },
     "SETTINGS": {

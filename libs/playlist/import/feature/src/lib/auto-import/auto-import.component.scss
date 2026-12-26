@@ -1,41 +1,89 @@
+@use '../../../../../../ui/styles/focus-ring';
+
 :host {
-    display: flex;
-    margin: var(--app-space-2-5);
-    justify-content: center;
+    display: block;
 }
 
 .auto-import {
-    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2-5);
+    border-radius: var(--app-radius-md);
 }
 
-.auto-import__privacy {
+// A playlist file dragged over the view: the whole view is the target.
+.auto-import--dragging {
+    outline: 2px dashed var(--app-selection-color);
+    outline-offset: var(--app-space-2);
+}
+
+.auto-import__note {
     margin: 0;
     font-size: var(--app-text-xs);
     color: var(--app-muted-color);
     line-height: 1.45;
 }
 
-.auto-import__empty {
-    margin: 0;
-    font-size: var(--app-text-sm);
-    color: var(--app-muted-color);
+.auto-import__candidates {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2);
 }
 
+// A recognized source: a filled surface, no frame.
 .auto-import__candidate {
-    border: 1px solid var(--app-widget-header-border);
-    border-radius: 10px;
-    padding: var(--app-space-2-5) var(--app-space-3);
-    background: color-mix(in srgb, var(--app-shell-bg) 60%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2-5);
+    border-radius: var(--app-radius-md);
+    padding: var(--app-space-3);
+    background: var(--app-widget-header-bg);
+}
+
+// Of several, the picked one keeps the fill; the others step back.
+.auto-import__candidate--other {
+    background: none;
+    opacity: 0.7;
+
+    &:hover {
+        background: color-mix(
+            in srgb,
+            var(--app-widget-header-bg) 50%,
+            transparent
+        );
+    }
+}
+
+.auto-import__pick {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-2-5);
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--app-radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:disabled {
+        cursor: default;
+    }
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 4px);
+    }
 }
 
 .auto-import__candidate-head {
     display: flex;
     align-items: center;
     gap: var(--app-space-2);
-    // Narrow phone dialogs (~320–375px) cannot fit icon + title + badge +
-    // action on one line; wrapping the action below beats horizontal clipping.
+    // A narrow phone dialog cannot fit icon, title and badge on one line.
     flex-wrap: wrap;
-    row-gap: var(--app-space-1-5);
+    row-gap: var(--app-space-1);
 }
 
 .auto-import__candidate-icon {
@@ -49,53 +97,103 @@
 }
 
 .auto-import__confidence {
-    font-size: var(--app-text-2xs);
-    border-radius: 999px;
-    padding: var(--app-space-0-5) var(--app-space-2);
-    border: 1px solid var(--app-widget-header-border);
+    margin-inline-start: auto;
+    font-size: var(--app-text-xs);
     color: var(--app-muted-color);
-    margin-right: auto;
     white-space: nowrap;
 }
 
-.auto-import__confidence--high {
-    color: var(--app-selection-color);
-    border-color: color-mix(
-        in srgb,
-        var(--app-selection-color) 45%,
-        transparent
-    );
-}
-
 .auto-import__rows {
-    margin: var(--app-space-2-5) 0 0;
     display: flex;
     flex-direction: column;
     gap: var(--app-space-1);
 }
 
 .auto-import__row {
-    display: flex;
+    display: grid;
+    grid-template-columns: min(130px, 38%) minmax(0, 1fr);
+    align-items: baseline;
     gap: var(--app-space-2-5);
-    min-width: 0;
     font-size: var(--app-text-sm);
+}
 
-    dt {
-        flex: 0 0 130px;
-        color: var(--app-muted-color);
-    }
+.auto-import__row-label {
+    color: var(--app-muted-color);
+}
 
-    dd {
-        margin: 0;
-        color: var(--app-body-color);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
+.auto-import__row-value {
+    color: var(--app-body-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .auto-import__candidate-note {
-    margin: var(--app-space-2) 0 0;
+    font-size: var(--app-text-sm);
+    color: var(--app-muted-color);
+}
+
+.auto-import__status {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    margin: 0;
+    padding-block-start: var(--app-space-2-5);
+    border-block-start: 1px solid var(--app-widget-header-border);
+    font-size: var(--app-text-sm);
+    line-height: 1.45;
+    color: var(--app-body-color);
+    overflow-wrap: anywhere;
+
+    mat-icon {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.auto-import__status--failed {
+    color: var(--app-danger-text);
+}
+
+.auto-import__spinner {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin-block-start: var(--app-space-0-5);
+    border: 2px solid var(--app-widget-header-border);
+    border-block-start-color: var(--app-selection-color);
+    border-radius: 50%;
+    animation: auto-import-spin 0.8s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes auto-import-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.auto-import__links,
+.auto-import__by-hand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--app-space-4);
+}
+
+.auto-import__other {
+    display: flex;
+    flex-direction: column;
+    padding-block-start: var(--app-space-2);
+    border-block-start: 1px solid var(--app-widget-header-border);
+}
+
+.auto-import__by-hand {
     font-size: var(--app-text-sm);
     color: var(--app-muted-color);
 }

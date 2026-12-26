@@ -1886,13 +1886,36 @@ keys (horizontal order follows RTL), and supports Home/End. External changes,
 including settings Discard, update that tab stop. Keep labels on the group
 and let the directives own radio roles, checked state and tab indices.
 
-The Add playlist method picker uses compact icon-and-label radio buttons:
-three columns on desktop and two below 600px, with at least 44px targets.
-Below 360px, omit the decorative icons to give translated names more room.
-Only the selected method's explanation appears below the group and describes
-that radio option. Keep every method visible without an expand/collapse step;
-the input form owns the dialog's space. Per-method drafts survive switching
-within the open dialog; closing it clears them, including credentials and files.
+The add-source dialog opens on one paste field (`app-auto-import`), not on a
+choice of method. Whatever the user pastes (a playlist link, a provider's
+whole message, playlist text) is recognized locally and shown as a card with
+the source type, the values found (a password only as dots) and a name that
+can be edited in place. Nothing is sent while the user types or pastes.
+
+- **Add source** runs the check the source's own form would run (the Xtream
+  connection test, Stalker portal discovery, the playlist download) and
+  closes the dialog when it passes. A refusal stays on the card as a
+  `role="alert"` line, with "Edit details" (the form, prefilled) and, for an
+  Xtream account only, "Add anyway". The quick path never falls back from
+  HTTPS to HTTP on its own; that choice lives in the Xtream form.
+- **Several sources** in one paste are a radio group of cards
+  (`appRadioGroup`); the picked card is filled, the others are dimmed, and
+  only the picked one is added. An Xtream playlist link is one source the
+  detector offers twice (the account and the plain playlist), so its note
+  reads "This link can be added in two ways" and carries no confidence badge.
+- **Other ways in** sit under the field as text links: "Choose or drop a
+  playlist file" and "Fill in by hand" with the three source types. A file
+  dropped anywhere on the paste view goes to the file form.
+- **The manual view** has a back link to the paste field ("Paste a link or
+  message instead", the paste is kept) and the three source types as one
+  segmented row of radios (`.apd-kinds`): M3U playlist, Xtream account,
+  Stalker portal. The M3U form offers its other two ways (link, file, text)
+  as links, never a second row of tiles. Per-form drafts survive switching
+  within the open dialog; closing it clears them, including credentials and
+  files. No form has a Clear button: emptying a field is enough.
+- Entry points that already know the type (the welcome cards, a file opened
+  by the OS) open the matching form directly. `add-source-forms.e2e.ts` and
+  `source-form-polish.e2e.ts` in `web-e2e` cover both views.
 
 The add-source forms (M3U URL, Xtream, Stalker) and the edit dialog share one
 vocabulary, so a field reads the same wherever it appears:
@@ -2147,11 +2170,11 @@ broken.
   type; the page has no other heading, so the screen's is the `<h1>`.
 - The paste field (`app-welcome-paste`) takes a playlist link or the whole
   message a provider sent. It names the source it recognizes as the user
-  types (the add-source dialog's auto-detect, run locally), and its accent
-  action reads "Continue": the add-source dialog opens on that source's
-  form, prefilled, for the user to check and add. Several sources, or
-  none, open auto-detect with the paste in place. Empty, the action is the
-  old "Add source" and opens the dialog on its first method.
+  types (the add-source dialog's detection, run locally), and its accent
+  action reads "Continue": the add-source dialog opens on its paste view
+  with the text in place and the recognized source as a card, for the user
+  to check and add. Empty, the action is the old "Add source" and opens the
+  dialog on its empty paste field.
 - A projected card marked `data-standby-wire` gets a dotted signal wire to
   the plug of the drawing; the wire of the hovered or focused card lights
   up. Wires are measured from the layout and redrawn on resize, and are not

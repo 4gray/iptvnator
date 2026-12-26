@@ -263,16 +263,11 @@
             "PICK_METHOD": "接続方法を選択してください。名前は後から変更できます。",
             "METHOD_GROUP_LABEL": "接続方法",
             "METHOD_URL_LABEL": "M3U URL",
-            "METHOD_URL_SUB": "リモートの.m3uまたは.m3u8へのリンクを貼り付け",
-            "METHOD_FILE_LABEL": "M3Uファイル",
-            "METHOD_FILE_SUB": "コンピューターからプレイリストをアップロード",
             "METHOD_XTREAM_LABEL": "Xtream認証情報",
-            "METHOD_XTREAM_SUB": "ホスト、ユーザー名、パスワードで接続",
-            "METHOD_STALKER_SUB": "MACアドレスとポータルURL",
             "METHOD_TEXT_LABEL": "M3Uテキスト",
-            "METHOD_TEXT_SUB": "一度限りのリストやテキストしかない場合に",
-            "METHOD_AUTO_LABEL": "自動検出",
-            "METHOD_AUTO_SUB": "プロバイダーからのメッセージを貼り付け"
+            "WAY_URL": "リンクを貼り付け",
+            "WAY_FILE": "ファイルを選択",
+            "WAY_TEXT": "プレイリストのテキストを貼り付け"
         },
         "FILE_UPLOAD": {
             "DRAG_DROP": "ここにファイルをドラッグ＆ドロップ",
@@ -391,15 +386,19 @@
         "IMPORTED_AS_TEXT": "テキストとしてインポート",
         "PARSING_ERROR": "エラー：解析に失敗しました。有効なプレイリストではありません：",
         "AUTO_DETECT": {
-            "LABEL": "プロバイダーからのメッセージ",
-            "PLACEHOLDER": "プロバイダーから送られた内容をすべて貼り付けてください, リンク、ユーザー名とパスワード、MACアドレスなど…",
             "PRIVACY_HINT": "検出はアプリ内でローカルに実行され、貼り付けたテキストはどこにも送信されません。",
             "NO_MATCHES": "まだ何も認識されていません。リンクや認証情報を含むメッセージ全体を貼り付けてください。",
-            "CONFIDENCE_HIGH": "確実な一致",
             "CONFIDENCE_MEDIUM": "可能性の高い一致",
             "CONFIDENCE_LOW": "推測",
-            "USE": "フォームに入力",
-            "M3U_TEXT_NOTE": "M3Uプレイリストのようです, 貼り付けたテキストとしてインポートされます。"
+            "M3U_TEXT_NOTE": "M3Uプレイリストのようです, 貼り付けたテキストとしてインポートされます。",
+            "EDIT_DETAILS": "詳細を編集",
+            "SEVERAL": "{{count}} 件のソースが見つかりました。今追加するものを選んでください。",
+            "SAME_LINK": "このリンクは 2 通りの方法で追加できます。どちらかを選んでください。",
+            "ADD_ANYWAY": "このまま追加",
+            "FILE": "プレイリストファイルを選択またはドロップ",
+            "BY_HAND": "手動で入力:",
+            "BACK": "リンクまたはメッセージを貼り付ける",
+            "CHECKING": "確認中…"
         }
     },
     "SETTINGS": {

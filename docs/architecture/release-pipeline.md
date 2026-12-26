@@ -350,7 +350,7 @@ into `apps/website/public/blog/guides/screenshots/` instead of a release folder
 (`outputDirectoryFor` in `screenshot-guards.mjs`). Guide shots go through every
 guard a release shot does; the add-playlist dialog shots fill the form with the
 mock's fictional `marketing` credentials and use a labeled hand-out for the
-Auto-detect method rather than a `get.php?username=…` link, because G4 rejects
+paste field rather than a `get.php?username=…` link, because G4 rejects
 any URL carrying query credentials. The Xtream shot clicks **Test HTTPS and
 HTTP** against the plain-`http://` mock, so no HTTPS probe is made, and fails
 the run unless the status line reports an active portal; the mock does not

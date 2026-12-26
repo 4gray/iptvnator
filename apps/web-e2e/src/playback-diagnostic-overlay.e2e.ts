@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { openAddSourceForm } from './add-source-form';
 
 const FIXTURE_DIR = join(__dirname, 'fixtures/playback');
 const FIXTURE_HOST = 'https://playback-overlay.example.test';
@@ -61,7 +62,7 @@ async function importFatalHlsPlaylist(page: Page): Promise<void> {
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
+    await openAddSourceForm(dialog, 'text');
     await dialog
         .getByLabel('Insert m3u(8) playlist as text')
         .fill(FATAL_HLS_PLAYLIST);

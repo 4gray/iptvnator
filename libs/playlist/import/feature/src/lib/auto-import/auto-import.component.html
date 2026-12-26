@@ -1,66 +1,244 @@
-<form class="auto-import" (submit)="$event.preventDefault()">
-    <app-field [label]="'HOME.AUTO_DETECT.LABEL' | translate">
+<form
+    class="auto-import"
+    [class.auto-import--dragging]="dragging()"
+    appDragDropFileUpload
+    (dragStateChanged)="dragging.set($event)"
+    (fileDropped)="filesDropped.emit($event)"
+    (submit)="$event.preventDefault()"
+>
+    <app-field [label]="'HOME.PLAYLISTS.PASTE_LABEL' | translate">
         <textarea
+            #textArea
             appFieldControl
             [formControl]="textControl"
-            rows="6"
+            rows="3"
+            autocomplete="off"
+            spellcheck="false"
             data-test-id="auto-detect-textarea"
-            [placeholder]="'HOME.AUTO_DETECT.PLACEHOLDER' | translate"
+            [placeholder]="'HOME.PLAYLISTS.PASTE_PLACEHOLDER' | translate"
         ></textarea>
     </app-field>
 
-    <p class="auto-import__privacy">
-        {{ 'HOME.AUTO_DETECT.PRIVACY_HINT' | translate }}
-    </p>
-
-    @if (hasText() && candidates().length === 0) {
-        <p class="auto-import__empty" data-test-id="auto-detect-no-matches">
+    @if (!hasText()) {
+        <p class="auto-import__note">
+            {{ 'HOME.AUTO_DETECT.PRIVACY_HINT' | translate }}
+        </p>
+    } @else if (candidates().length === 0) {
+        <p class="auto-import__note" data-test-id="auto-detect-no-matches">
             {{ 'HOME.AUTO_DETECT.NO_MATCHES' | translate }}
+        </p>
+    } @else if (several()) {
+        <p class="auto-import__note" id="auto-import-several">
+            {{
+                sameLink()
+                    ? ('HOME.AUTO_DETECT.SAME_LINK' | translate)
+                    : ('HOME.AUTO_DETECT.SEVERAL'
+                      | translate: { count: candidates().length })
+            }}
         </p>
     }
 
-    @for (candidate of candidates(); track $index) {
-        <div
-            class="auto-import__candidate"
-            data-test-id="auto-detect-candidate"
-        >
-            <div class="auto-import__candidate-head">
-                <mat-icon class="auto-import__candidate-icon">
-                    {{ kindIcon(candidate.kind) }}
-                </mat-icon>
-                <span class="auto-import__candidate-title">
-                    {{ kindLabelKey(candidate.kind) | translate }}
+    <ng-template #summary let-candidate>
+        <span class="auto-import__candidate-head">
+            <mat-icon class="auto-import__candidate-icon" aria-hidden="true">
+                {{ kindIcon(candidate.kind) }}
+            </mat-icon>
+            <span class="auto-import__candidate-title">
+                {{
+                    several()
+                        ? (kindLabelKey(candidate.kind) | translate)
+                        : ('HOME.PLAYLISTS.PASTE_FOUND'
+                          | translate
+                              : {
+                                    type:
+                                        kindLabelKey(candidate.kind)
+                                        | translate,
+                                })
+                }}
+            </span>
+            @if (
+                !sameLink() && confidenceLabelKey(candidate.confidence);
+                as confidence
+            ) {
+                <span class="auto-import__confidence">
+                    {{ confidence | translate }}
                 </span>
-                <span
-                    class="auto-import__confidence"
-                    [class]="'auto-import__confidence--' + candidate.confidence"
-                >
-                    {{ confidenceLabelKey(candidate.confidence) | translate }}
-                </span>
-                <button
-                    mat-flat-button
-                    class="app-dialog__secondary"
-                    type="button"
-                    data-test-id="auto-detect-use"
-                    (click)="selectCandidate(candidate)"
-                >
-                    {{ 'HOME.AUTO_DETECT.USE' | translate }}
-                </button>
-            </div>
-            @if (summaryRows(candidate).length > 0) {
-                <dl class="auto-import__rows">
-                    @for (row of summaryRows(candidate); track row.labelKey) {
-                        <div class="auto-import__row">
-                            <dt>{{ row.labelKey | translate }}</dt>
-                            <dd>{{ row.value }}</dd>
-                        </div>
+            }
+        </span>
+        @if (summaryRows(candidate).length > 0) {
+            <span class="auto-import__rows">
+                @for (row of summaryRows(candidate); track row.labelKey) {
+                    <span class="auto-import__row">
+                        <span class="auto-import__row-label">
+                            {{ row.labelKey | translate }}
+                        </span>
+                        <span class="auto-import__row-value">
+                            {{ row.value }}
+                        </span>
+                    </span>
+                }
+            </span>
+        } @else {
+            <span class="auto-import__candidate-note">
+                {{ 'HOME.AUTO_DETECT.M3U_TEXT_NOTE' | translate }}
+            </span>
+        }
+    </ng-template>
+
+    <ng-template #extras let-candidate let-index="index">
+        @if (candidate.kind !== 'm3u-text') {
+            <app-field [label]="'HOME.XTREAM_PLAYLIST.TITLE' | translate">
+                <input
+                    appFieldControl
+                    type="text"
+                    autocomplete="off"
+                    data-test-id="auto-detect-name"
+                    [value]="nameOf(index)"
+                    [disabled]="busy()"
+                    (input)="rename(index, $event)"
+                />
+            </app-field>
+        }
+        @if (status(); as state) {
+            <p
+                #statusLine
+                class="auto-import__status"
+                [class.auto-import__status--failed]="state.state === 'failed'"
+                [attr.role]="state.state === 'failed' ? 'alert' : 'status'"
+                data-test-id="auto-detect-status"
+            >
+                @if (state.state === 'running') {
+                    <span
+                        class="auto-import__spinner"
+                        aria-hidden="true"
+                    ></span>
+                } @else {
+                    <mat-icon aria-hidden="true">error_outline</mat-icon>
+                }
+                <span>
+                    @for (message of state.messages; track message.key) {
+                        {{ message.key | translate: message.params }}
                     }
-                </dl>
-            } @else {
-                <p class="auto-import__candidate-note">
-                    {{ 'HOME.AUTO_DETECT.M3U_TEXT_NOTE' | translate }}
-                </p>
+                    @if (state.code) {
+                        {{ '(' + state.code + ')' }}
+                    }
+                </span>
+            </p>
+        }
+    </ng-template>
+
+    @if (candidates().length > 0) {
+        @if (several()) {
+            <div
+                class="auto-import__candidates"
+                appRadioGroup
+                aria-labelledby="auto-import-several"
+            >
+                @for (candidate of candidates(); track $index) {
+                    <div
+                        class="auto-import__candidate"
+                        [class.auto-import__candidate--picked]="
+                            $index === picked()
+                        "
+                        [class.auto-import__candidate--other]="
+                            $index !== picked()
+                        "
+                        data-test-id="auto-detect-candidate"
+                    >
+                        <button
+                            type="button"
+                            class="auto-import__pick"
+                            [appRadioOption]="$index === picked()"
+                            [disabled]="busy()"
+                            (click)="pick($index)"
+                        >
+                            <ng-container
+                                [ngTemplateOutlet]="summary"
+                                [ngTemplateOutletContext]="{
+                                    $implicit: candidate,
+                                }"
+                            />
+                        </button>
+                        @if ($index === picked()) {
+                            <ng-container
+                                [ngTemplateOutlet]="extras"
+                                [ngTemplateOutletContext]="{
+                                    $implicit: candidate,
+                                    index: $index,
+                                }"
+                            />
+                        }
+                    </div>
+                }
+            </div>
+        } @else {
+            <div
+                class="auto-import__candidate"
+                data-test-id="auto-detect-candidate"
+            >
+                <ng-container
+                    [ngTemplateOutlet]="summary"
+                    [ngTemplateOutletContext]="{ $implicit: candidates()[0] }"
+                />
+                <ng-container
+                    [ngTemplateOutlet]="extras"
+                    [ngTemplateOutletContext]="{
+                        $implicit: candidates()[0],
+                        index: 0,
+                    }"
+                />
+            </div>
+        }
+        @if (!busy()) {
+            <div class="auto-import__links">
+                <button
+                    type="button"
+                    class="apd-link"
+                    data-test-id="auto-detect-use"
+                    (click)="editDetails()"
+                >
+                    {{ 'HOME.AUTO_DETECT.EDIT_DETAILS' | translate }}
+                </button>
+                @if (status()?.canAddAnyway) {
+                    <button
+                        type="button"
+                        class="apd-link"
+                        data-test-id="auto-detect-add-anyway"
+                        (click)="addAnywayRequested.emit()"
+                    >
+                        {{ 'HOME.AUTO_DETECT.ADD_ANYWAY' | translate }}
+                    </button>
+                }
+            </div>
+        }
+    }
+
+    <!-- Options of the source about to be added, from the dialog. -->
+    <ng-content />
+
+    <div class="auto-import__other">
+        <button
+            type="button"
+            class="apd-link"
+            data-test-id="add-source-file"
+            [disabled]="busy()"
+            (click)="fileRequested.emit()"
+        >
+            {{ 'HOME.AUTO_DETECT.FILE' | translate }}
+        </button>
+        <div class="auto-import__by-hand">
+            <span>{{ 'HOME.AUTO_DETECT.BY_HAND' | translate }}</span>
+            @for (kind of manualKinds; track kind.value) {
+                <button
+                    type="button"
+                    class="apd-link"
+                    [attr.data-test-id]="'add-source-manual-' + kind.value"
+                    [disabled]="busy()"
+                    (click)="manualRequested.emit(kind.value)"
+                >
+                    {{ kind.labelKey | translate }}
+                </button>
             }
         </div>
-    }
+    </div>
 </form>
