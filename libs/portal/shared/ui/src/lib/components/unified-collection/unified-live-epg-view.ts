@@ -7,7 +7,8 @@ import {
 } from '@iptvnator/shared/m3u-utils';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { ProviderCatchUpService, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { ProviderCatchUpService } from '@iptvnator/services/provider-catch-up';
 import { Channel, EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     buildCatchupTimelineSegments,

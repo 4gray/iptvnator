@@ -14,7 +14,10 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { isEpisodeDownloadEligible } from '@iptvnator/portal/shared/util';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
-import { DownloadsService, type DownloadItem } from '@iptvnator/services';
+import {
+    DownloadsService,
+    type DownloadItem,
+} from '@iptvnator/services/downloads';
 
 const EPISODE_DOWNLOAD_ACTIONS = {
     Blocked: 'blocked',

@@ -5,31 +5,42 @@ import {
     input,
     output,
 } from '@angular/core';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
+import {
+    playlistDisplayLabel,
+    SOURCE_TYPE_ICONS,
+    VodSourceDescriptor,
+} from '@iptvnator/shared/interfaces';
 import {
     buildVodSourceTags,
-    sourceMonogram,
     sourceNeedsCheck,
+    vodSourcePortalLabel,
 } from './vod-source-tags';
 import { VodSourceTagListComponent } from './vod-source-tag-list.component';
-import { playlistDisplayLabel } from '@iptvnator/shared/interfaces';
 
 /**
  * One alternative source for the movie being viewed.
  *
  * Shared by the sources popover (details + player) and the playback error
  * screen. It renders only what the descriptor can prove: unknown metadata
- * produces no tag, just the actionable check chip.
+ * produces no tag, just the actionable check.
  */
 @Component({
     selector: 'app-vod-source-row',
     templateUrl: './vod-source-row.component.html',
     styleUrls: ['./vod-source-row.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatIcon, MatTooltip, TranslatePipe, VodSourceTagListComponent],
+    imports: [
+        MatButton,
+        MatIcon,
+        MatIconButton,
+        MatTooltip,
+        TranslatePipe,
+        VodSourceTagListComponent,
+    ],
 })
 export class VodSourceRowComponent {
     readonly source = input.required<VodSourceDescriptor>();
@@ -63,9 +74,18 @@ export class VodSourceRowComponent {
         )
     );
 
-    // From the display label, not the raw name: every URL-named playlist would
-    // otherwise monogram to "HT" (from "http://") and be indistinguishable.
-    readonly monogram = computed(() => sourceMonogram(this.displayLabel()));
+    /**
+     * With the versions listed below, the copy in use is marked there and not
+     * on this row as well.
+     */
+    readonly versionsShown = input(false);
+    readonly isMarked = computed(
+        () => this.source().isActive && !this.versionsShown()
+    );
+    readonly portalIcon = computed(
+        () => SOURCE_TYPE_ICONS[this.source().portalType]
+    );
+    readonly portalLabel = computed(() => vodSourcePortalLabel(this.source()));
     readonly tags = computed(() => buildVodSourceTags(this.source()));
     readonly showCheckChip = computed(() => sourceNeedsCheck(this.source()));
     readonly pinLabelKey = computed(() =>

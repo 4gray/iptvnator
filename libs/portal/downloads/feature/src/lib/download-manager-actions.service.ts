@@ -1,7 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { TranslateService } from '@ngx-translate/core';
-import { type DownloadItem, DownloadsService } from '@iptvnator/services';
+import {
+    type DownloadItem,
+    DownloadsService,
+} from '@iptvnator/services/downloads';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import { DialogService } from '@iptvnator/ui/components';
 import type {

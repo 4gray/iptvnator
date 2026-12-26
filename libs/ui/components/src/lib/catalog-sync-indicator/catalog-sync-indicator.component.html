@@ -107,6 +107,7 @@
                     @if (result.actionLabel; as resultAction) {
                         <button
                             type="button"
+                            mat-flat-button
                             class="catalog-sync__result-action"
                             data-test-id="catalog-sync-show-new"
                             (click)="showNew()"
@@ -115,6 +116,19 @@
                         </button>
                     }
                 </div>
+                @if (result.dismissLabel; as dismissLabel) {
+                    <button
+                        type="button"
+                        mat-icon-button
+                        class="catalog-sync__result-dismiss"
+                        data-test-id="catalog-sync-result-dismiss"
+                        [attr.aria-label]="dismissLabel"
+                        [matTooltip]="dismissLabel"
+                        (click)="dismissResult()"
+                    >
+                        <mat-icon aria-hidden="true">close</mat-icon>
+                    </button>
+                }
             </div>
         }
         @if (view().rows.length > 0) {
