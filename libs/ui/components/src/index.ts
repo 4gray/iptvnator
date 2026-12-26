@@ -66,6 +66,7 @@ export * from './lib/detail-ui/detail-section-header.component';
 export * from './lib/detail-ui/meta-chip.component';
 export * from './lib/detail-ui/similar-rail.component';
 export * from './lib/detail-ui/detail-similar-source';
+export * from './lib/detail-ui/similar-rail-items';
 export * from './lib/detail-ui/trailer-dialog.component';
 export * from './lib/detail-ui/trailer-dialog.service';
 export * from './lib/detail-ui/trailer-dialog-state';

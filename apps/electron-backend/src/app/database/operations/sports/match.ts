@@ -4,7 +4,6 @@ import {
     type TeamDictionaryData,
     type TeamIndex,
 } from './team-dictionary';
-import { TEAM_DICTIONARY_JSON } from './team-dictionary.data';
 // Local experiment. Keep all provider text inside the process.
 const sportTerms = [
     ['futsal', 'мини[- ]футбол|футзал|futsal'],
@@ -115,14 +114,25 @@ function participant(chunk) {
 /** How much earlier a pre-game show may open the same broadcast. */
 export const STUDIO_LEAD = 45 * 60000;
 
-// `undefined`: the bundled snapshot, parsed on first use.
+// `undefined`: the bundled snapshot, loaded on first use.
 let dictionary: TeamDictionaryData | null | undefined;
 let index: TeamIndex | undefined;
 
+/**
+ * The snapshot is 3.7 MB of source, so it is required here and not imported:
+ * the worker build keeps it as a file of its own beside the bundle
+ * (`build-worker.js`), and a worker that never serves the sports guide never
+ * reads it.
+ */
+function bundledDictionary(): TeamDictionaryData {
+    const { TEAM_DICTIONARY_JSON } =
+        require('./team-dictionary.data') as typeof import('./team-dictionary.data');
+    return JSON.parse(TEAM_DICTIONARY_JSON) as TeamDictionaryData;
+}
+
 /** The team dictionary, indexed on first use. */
 export function teamIndex(): TeamIndex | undefined {
-    if (dictionary === undefined)
-        dictionary = JSON.parse(TEAM_DICTIONARY_JSON) as TeamDictionaryData;
+    if (dictionary === undefined) dictionary = bundledDictionary();
     if (!dictionary) return undefined;
     return (index ??= createTeamIndex(
         dictionary,

@@ -16,7 +16,7 @@ import {
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
 import { DataService } from '../data.service';
 import { PLAYLIST_DELETE_CLEANUP } from '../playlist-delete-cleanup.token';
-import { withSplitPlaylistRead } from '../playlist-split-read-store';
+import { withPlaylistTextTransfer } from '../playlist-text-transfer-store';
 import {
     PlaylistStorageBackend,
     type PlaylistDocumentStore,
@@ -407,7 +407,7 @@ describe('source synchronization lifecycle', () => {
             },
         }) as unknown as PlaylistDocumentStore;
         Object.assign(backend, {
-            localDocumentStore: () => withSplitPlaylistRead(bridge),
+            localDocumentStore: () => withPlaylistTextTransfer(bridge),
         });
         rows.set(
             'removed',
