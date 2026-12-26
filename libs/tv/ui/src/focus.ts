@@ -166,6 +166,52 @@ function nearestTarget(
     return target;
 }
 
+let menuOrigin: { card: HTMLElement; page?: string } | undefined;
+const menuPage = () =>
+    document.querySelector<HTMLElement>('aside [aria-current="page"]');
+
+/** The current page's menu entry, remembering the card to return to. */
+function enterMenu(card: HTMLElement): HTMLElement | undefined {
+    const entry =
+        menuPage() ??
+        document.querySelector<HTMLElement>('aside [data-focus="nav:home"]');
+    if (!entry?.offsetWidth || document.querySelector('[data-tv-modal]'))
+        return;
+    menuOrigin = { card, page: menuPage()?.dataset.focus };
+    return entry;
+}
+/** The card the menu was opened from, while its page is still shown. */
+function leaveMenu(
+    from: HTMLElement | null,
+    direction: string
+): HTMLElement | undefined {
+    if (direction !== 'ArrowRight' || !from?.closest('aside')) return;
+    const origin = menuOrigin;
+    menuOrigin = undefined;
+    return origin?.card.isConnected &&
+        origin.card.offsetWidth &&
+        origin.page === menuPage()?.dataset.focus
+        ? origin.card
+        : undefined;
+}
+
+function focusVisibly(target: HTMLElement | undefined) {
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+/** The neighbour in a row; a new Left press on the first item opens the menu. */
+function rowTarget(
+    row: Element,
+    from: HTMLElement,
+    direction: string,
+    stay: boolean
+): HTMLElement | undefined {
+    const items = Array.from(row.querySelectorAll<HTMLElement>(selectors));
+    const step = direction === 'ArrowRight' ? 1 : -1;
+    const next = items[items.indexOf(from) + step];
+    return next ?? (step < 0 && !stay ? enterMenu(from) : undefined);
+}
+
 export function installRemote(
     back: () => void,
     fullscreen: () => boolean,
@@ -222,13 +268,14 @@ export function installRemote(
         lastMove = Date.now();
         const row = horizontal && from?.closest('[data-tv-horizontal]');
         if (row) {
-            const items = Array.from(
-                row.querySelectorAll<HTMLElement>(selectors)
+            focusVisibly(
+                rowTarget(row, from, direction, event.repeat || fullscreen())
             );
-            const index = items.indexOf(from);
-            const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
-            target?.focus();
-            target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            return;
+        }
+        const origin = leaveMenu(from, direction);
+        if (origin) {
+            focusVisibly(origin);
             return;
         }
         const root =
@@ -255,8 +302,7 @@ export function installRemote(
             direction,
             horizontal
         );
-        target?.focus();
-        target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        focusVisibly(target);
     };
     // Match the handled keydown even if focus or fullscreen changed meanwhile.
     const keyup = (event: KeyboardEvent) => {

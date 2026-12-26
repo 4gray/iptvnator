@@ -1611,7 +1611,11 @@ Retry connection. Periodic backend health checks are not treated as explicit set
 
 Home rails, combined credits, provider-version choices and programme dates use
 `HorizontalRail` with a `data-tv-horizontal` scroller. Left/Right moves focus
-between enabled row items and stops at either end; Up/Down leaves the row.
+between enabled row items; Up/Down leaves the row. Right stops at the last item.
+A new Left press on the first item opens the main menu at the current page, and
+Right from the menu returns to that item while its page is still shown. Holding
+Left stops at the first item, so fast scrolling never lands in the menu. Rows in
+a dialog or the fullscreen player stop at both ends.
 Focus scrolls the item into view without opening or playing it. Pointer-only
 side arrows advance a visible group and focus the newly revealed item. They
 appear only when content overflows and disable at the corresponding edge.
