@@ -41,10 +41,21 @@ const row = (queryTitle: string, playlistId: string): CatalogTitleMatch => ({
 describe('createExploreAvailability', () => {
     const ranks = signal<Record<string, number>>({});
     const matchTitles = jest.fn();
+    const ensureChecked = jest.fn();
+    const sources = new Map(
+        ['old', 'nova', 'watched'].map((_id) => [
+            _id,
+            {
+                playlist: { _id, url: `https://${_id}.example.test/list` },
+                status: { reachability: 'unknown' } as SourceStatus,
+            },
+        ])
+    );
     let state: ReturnType<typeof createExploreAvailability>;
 
     beforeEach(() => {
         ranks.set({ old: 1, nova: 1 });
+        ensureChecked.mockClear();
         matchTitles
             .mockReset()
             .mockImplementation(async ([title]: string[]) => [
@@ -66,12 +77,16 @@ describe('createExploreAvailability', () => {
                 { provide: TmdbRuntimeService, useValue: {} },
                 {
                     provide: SourceStatusService,
-                    useValue: { supportsStatusFilter: false },
+                    useValue: {
+                        supportsStatusFilter: true,
+                        tracks: () => true,
+                        ensureChecked,
+                    },
                 },
                 {
                     provide: SourceChoiceService,
                     useValue: {
-                        sources: () => new Map<string, SourceStatus>(),
+                        sources: () => sources,
                         rankOf:
                             () =>
                             ({ playlistId }: { playlistId: string }) =>
@@ -122,6 +137,39 @@ describe('createExploreAvailability', () => {
         state.show(graph);
         ranks.set({});
         expect(links()).toEqual(['movie:1', 'movie:2']);
+    });
+
+    it('checks only the sources the titles open in', async () => {
+        const checked = () => ensureChecked.mock.calls.map(([p]) => p._id);
+        ranks.set({ old: 2, nova: 1, watched: 1 });
+        matchTitles.mockResolvedValue([
+            row('Quiet Harbour', 'old'),
+            row('Quiet Harbour', 'nova'),
+        ]);
+        TestBed.tick();
+        expect(checked()).toEqual([]);
+
+        // The second title is known from history only.
+        await state.match(
+            [node(1, 'Quiet Harbour'), node(2, 'Northern Route')],
+            [
+                {
+                    uid: 'k',
+                    sourceType: 'stalker',
+                    type: 'movie',
+                    title: 'Northern Route',
+                    playlistId: 'watched',
+                    playlistName: 'Watched',
+                    imageUrl: null,
+                    year: null,
+                },
+            ],
+            () => true
+        );
+        TestBed.tick();
+        TestBed.tick();
+        expect(source('movie:2')).toBe('watched');
+        expect(checked()).toEqual(['nova', 'watched']);
     });
 
     it('adds the second pass, drops a stale one and starts over', async () => {

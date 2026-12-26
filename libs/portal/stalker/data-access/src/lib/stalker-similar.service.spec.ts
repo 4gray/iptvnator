@@ -91,7 +91,9 @@ describe(StalkerSimilarService.name, () => {
                                   screenshot_uri: '/artwork/fixture.jpg',
                               },
                           ]
-                        : [row('3', params.search), row('4', params.search)],
+                        : params.search === 'Fictional Coast'
+                          ? [row('6', 'Fictional Coast Two')]
+                          : [row('3', params.search), row('4', params.search)],
             },
         }));
         const results = await service.match(
@@ -100,6 +102,7 @@ describe(StalkerSimilarService.name, () => {
             [
                 recommendation('Fictional Ridge'),
                 recommendation('Fictional Quarry', 33),
+                recommendation('Fictional Coast', 34),
                 recommendation('Fictional Current', 31),
             ],
             new AbortController().signal
@@ -118,6 +121,7 @@ describe(StalkerSimilarService.name, () => {
         ).toEqual([
             ['vod', 'Fictional Ridge', 1],
             ['vod', 'Fictional Quarry', 1],
+            ['vod', 'Fictional Coast', 1],
         ]);
     });
 
