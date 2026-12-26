@@ -1903,6 +1903,10 @@
                 "TITLE": "ソースを利用できません",
                 "DESCRIPTION": "ソースに接続できませんでした。サーバーURLを確認するか、ソースが復旧したら再試行してください。"
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "映画リストがこのデバイスで扱えるサイズを超えています",
+                "DESCRIPTION": "プロバイダーに小さい映画リストを依頼してから、もう一度同期してください。 (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "Xtream カタログがサーバーの上限を超えています",
                 "DESCRIPTION": "サーバーの IPTVNATOR_MAX_PROVIDER_RESPONSE_MB の値を増やしてサーバーを再起動し、同期をやり直してください。"

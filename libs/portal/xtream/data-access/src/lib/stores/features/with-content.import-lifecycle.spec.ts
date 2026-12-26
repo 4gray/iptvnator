@@ -264,6 +264,23 @@ describe('Xtream import session lifecycle', () => {
         expect(databaseService.clearXtreamImportCache).toHaveBeenCalledTimes(3);
     });
 
+    it.each([
+        ['get_vod_streams', 'movie-list-too-large'],
+        ['get_live_streams', 'error'],
+    ])(
+        'identifies the device movie list limit only for VOD (%s)',
+        async (action, reason) => {
+            dataSource.getContent.mockRejectedValueOnce(
+                Object.assign(new Error('Synthetic device limit'), {
+                    action,
+                    code: 'ERR_RESPONSE_TOO_LARGE',
+                })
+            );
+            await store.initializeContent();
+            expect(store.contentInitBlockReason()).toBe(reason);
+        }
+    );
+
     it('records the size limit as the reason a catalog import was blocked', async () => {
         dataSource.getContent.mockRejectedValueOnce(
             Object.assign(new Error('Synthetic provider failure'), {

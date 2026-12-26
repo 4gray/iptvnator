@@ -1,5 +1,6 @@
 import {
     XtreamCategory,
+    XtreamCodeActions,
     XtreamLiveStream,
     XtreamSerieItem,
     XtreamVodStream,
@@ -185,6 +186,23 @@ export const resolveInitBlockReason = (
             return null;
     }
 };
+
+export function requestBlockReason(
+    error: unknown
+): XtreamContentInitBlockReason {
+    if (!(error instanceof Error) || !('code' in error)) return 'error';
+    if (error.code === 'PROVIDER_RESPONSE_TOO_LARGE')
+        return 'response-too-large';
+    // The standalone Android backend has a fixed limit, independent of the
+    // configurable server limit. Only a failed movie list should name movies.
+    if (
+        error.code === 'ERR_RESPONSE_TOO_LARGE' &&
+        'action' in error &&
+        error.action === XtreamCodeActions.GetVodStreams
+    )
+        return 'movie-list-too-large';
+    return 'error';
+}
 
 export const createImportAbortError = (): Error => {
     const error = new Error('Xtream import cancelled');

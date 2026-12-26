@@ -1903,6 +1903,10 @@
                 "TITLE": "Source indisponible",
                 "DESCRIPTION": "La source n'a pas pu être jointe. Vérifiez l'URL du serveur ou réessayez quand la source sera de nouveau disponible."
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "La liste de films est trop volumineuse pour cet appareil",
+                "DESCRIPTION": "Demandez une liste de films plus courte à votre fournisseur, puis relancez la synchronisation. (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "Le catalogue Xtream dépasse la limite du serveur",
                 "DESCRIPTION": "Augmentez la valeur de IPTVNATOR_MAX_PROVIDER_RESPONSE_MB sur le serveur, puis redémarrez-le. Relancez ensuite la synchronisation."

@@ -1903,6 +1903,10 @@
                 "TITLE": "源不可用",
                 "DESCRIPTION": "无法连接到源。请检查服务器 URL，或在源恢复后重试。"
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "电影列表超出此设备的大小限制",
+                "DESCRIPTION": "请向服务商索取较小的电影列表，然后重新同步。 (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "Xtream 目录超出服务器大小限制",
                 "DESCRIPTION": "调高服务器上的 IPTVNATOR_MAX_PROVIDER_RESPONSE_MB 值并重启服务器，然后重试同步。"

@@ -1903,6 +1903,10 @@
                 "TITLE": "Quelle nicht erreichbar",
                 "DESCRIPTION": "Die Quelle konnte nicht erreicht werden. Überprüfen Sie die Server-URL oder versuchen Sie es erneut, wenn die Quelle wieder verfügbar ist."
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "Filmliste zu groß für dieses Gerät",
+                "DESCRIPTION": "Bitte deinen Anbieter um eine kleinere Filmliste und synchronisiere dann erneut. (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "Der Xtream-Katalog überschreitet das Serverlimit",
                 "DESCRIPTION": "Erhöhe IPTVNATOR_MAX_PROVIDER_RESPONSE_MB auf dem Server und starte ihn neu. Versuche dann erneut, den Katalog zu synchronisieren."

@@ -1903,6 +1903,10 @@
                 "TITLE": "المصدر غير متاح",
                 "DESCRIPTION": "تعذر الوصول إلى المصدر. تحقق من رابط الخادم أو أعد المحاولة عندما يصبح المصدر متاحًا مرة أخرى."
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "قائمة الأفلام أكبر من سعة هذا الجهاز",
+                "DESCRIPTION": "اطلب من مزوّد الخدمة قائمة أفلام أصغر، ثم أعد المزامنة. (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "يتجاوز كتالوج Xtream حد الخادم",
                 "DESCRIPTION": "ارفع قيمة IPTVNATOR_MAX_PROVIDER_RESPONSE_MB على الخادم وأعد تشغيله. ثم أعد محاولة المزامنة."

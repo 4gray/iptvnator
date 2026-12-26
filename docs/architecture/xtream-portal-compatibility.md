@@ -853,6 +853,10 @@ waits for every request to settle before cleanup and releasing the source hold.
 Phase callbacks belong to their import session and cannot revive a terminated run.
 Browser imports propagate that signal to their HTTP subscriptions, including
 pending target-registration waits; see [PWA request cancellation](./pwa-self-hosted.md#xtream-request-cancellation).
+During import, `PROVIDER_RESPONSE_TOO_LARGE` directs users to the configurable
+server limit. The standalone Android backend sends `ERR_RESPONSE_TOO_LARGE`.
+For `get_vod_streams` this shows the device's movie list limit and the error
+code. The device limit and the full catalog request stay unchanged.
 Only session-owned bootstrap category loads may clear unfinished cache rows;
 ordinary category/detail readers cannot interpret a live `importing` marker as
 abandoned work. Lock-driven category reloads wait until initialization settles.
