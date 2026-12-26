@@ -221,7 +221,7 @@
     },
     "apps/electron-backend/src/app/services/hosted-device-control.ts": {
         "complexity": {
-            "Async arrow function": [29]
+            "Async arrow function": [28]
         }
     },
     "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
@@ -995,7 +995,7 @@
             "Function 'TvApp'": [25]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [227]
+            "Function 'TvApp'": [223]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
