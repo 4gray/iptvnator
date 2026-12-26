@@ -1,4 +1,4 @@
-export { EpgImportWriter, type EpgWriterOptions } from './epg-database';
+export { EpgImportWriter } from './epg-database';
 export { clearAllEpgData, clearEpgSource } from './epg-clear';
 export { EpgImportCancelledError } from './epg-cancelled';
 export { CREATE_EPG_VALIDATORS, EpgRevalidation } from './epg-revalidation';

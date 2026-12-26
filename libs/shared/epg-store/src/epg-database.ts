@@ -31,7 +31,7 @@ function archiveCutoffForRetentionDays(retentionDays: number): number {
     return cutoff.getTime() / 1000;
 }
 
-export interface EpgWriterOptions {
+interface EpgWriterOptions {
     /** Attach a separate playlist catalogue only while computing retention. */
     catalogPath?: string;
     /** The dedicated guide has an epg_http_cache table. */
