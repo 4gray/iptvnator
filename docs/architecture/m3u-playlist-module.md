@@ -1192,6 +1192,7 @@ channel-list-container/
 ### Loading States
 
 - `M3uWorkspaceRouteSession` owns route-driven channel loading for the player/sidebar routes: `all` and `groups`.
+- All M3U routes share one session, provided on the pathless parent in `m3u-workspace.routes.ts`. Angular keeps the injector of a route that was left, so a session per route would make every later opening read the whole playlist once per visited route.
 - The route session sets `channelsLoading` before `getPlaylist()` resolves and clears it when `ChannelActions.setChannels` lands.
 - The visible player sidebar loads its deferred chunk immediately when mounted. It must not wait for an idle callback: a busy Android WebView can keep that callback pending after Settings navigation even when the channels have already loaded.
 - The route session dispatches reducer-only `FavoritesActions.hydrateFavorites`
