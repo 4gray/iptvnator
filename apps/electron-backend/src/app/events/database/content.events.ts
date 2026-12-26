@@ -15,6 +15,7 @@ import type {
     ContentMetadataPatch,
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
+    XtreamContentTextReadOptions,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/shared/logging';
 import { handleBridgeInvoke } from '../bridge-invoke-handler';
@@ -34,12 +35,25 @@ handleBridgeWorkerRequest(
     (
         playlistId: string,
         type: 'live' | 'movie' | 'series',
-        categorySelection?: CategorySelectionSnapshot
-    ) => ({
-        playlistId,
-        type,
-        ...(categorySelection === undefined ? {} : { categorySelection }),
-    })
+        options?:
+            Partial<XtreamContentTextReadOptions> | CategorySelectionSnapshot
+    ) =>
+        options &&
+        typeof options === 'object' &&
+        'text' in options &&
+        Object.keys(options).every((key) => key === 'text')
+            ? {
+                  playlistId,
+                  type,
+                  ...(options.text === true ? { text: true } : {}),
+              }
+            : {
+                  playlistId,
+                  type,
+                  ...(options === undefined
+                      ? {}
+                      : { categorySelection: options }),
+              }
 );
 
 handleBridgeWorkerRequest(

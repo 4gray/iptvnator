@@ -147,20 +147,15 @@
     --app-status-success: #4ade80;
     --app-status-warning: #fbbf24;
     --app-status-danger: #ff8d9b;
-    --playback-diagnostic-source-ok-foreground: var(--app-status-success);
-    --playback-diagnostic-source-ok-surface: #173928;
-    --playback-diagnostic-source-warn-foreground: var(--app-status-warning);
-    --playback-diagnostic-source-warn-surface: #422e1d;
-    --playback-diagnostic-source-bad-foreground: var(--app-status-danger);
-    --playback-diagnostic-source-bad-surface: #451f27;
     --app-on-surface: var(--playback-diagnostic-source-foreground);
-    --app-eyebrow-color: var(--playback-diagnostic-source-muted);
+    --app-heading-color: var(--playback-diagnostic-source-foreground);
+    --app-body-color: var(--playback-diagnostic-source-muted);
     --app-card-hover-bg: var(--playback-diagnostic-source-hover);
     --app-selection-color: var(--playback-diagnostic-source-accent);
-    --app-selection-surface: var(--playback-diagnostic-source-selected);
+    --app-selection-on-color: var(--playback-diagnostic-source-on-accent);
+    --app-list-selected-bg: var(--playback-diagnostic-source-selected);
     --app-widget-bg: var(--playback-diagnostic-source-surface);
     --app-widget-border: var(--playback-diagnostic-source-border);
-    --mat-sys-on-primary: var(--playback-diagnostic-source-on-accent);
     width: min(420px, 100%);
     min-width: 0;
     grid-column: 1 / -1;
@@ -172,17 +167,6 @@
     text-align: left;
     max-height: min(46cqb, 320px);
     overflow-y: auto;
-}
-
-/* VodSourceRow defines status variables on its own host. This more-specific,
- * panel-owned mapping keeps those tags on the same dark-overlay contract. */
-.web-player-diagnostic__alternatives app-vod-source-row {
-    --vod-source-ok-fg: var(--playback-diagnostic-source-ok-foreground);
-    --vod-source-ok-bg: var(--playback-diagnostic-source-ok-surface);
-    --vod-source-warn-fg: var(--playback-diagnostic-source-warn-foreground);
-    --vod-source-warn-bg: var(--playback-diagnostic-source-warn-surface);
-    --vod-source-bad-fg: var(--playback-diagnostic-source-bad-foreground);
-    --vod-source-bad-bg: var(--playback-diagnostic-source-bad-surface);
 }
 
 .web-player-diagnostic__alternatives--primary {

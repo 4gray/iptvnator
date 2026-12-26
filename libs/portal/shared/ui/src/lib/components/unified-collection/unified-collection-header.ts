@@ -22,6 +22,8 @@ export interface CollectionHeaderHost {
     enableFavoriteFolders: Signal<boolean>;
     /** Watched replaces the tabs; it has no rail. */
     alternateContent: Signal<unknown>;
+    /** The whole page is the standby screen. */
+    nothingSaved: Signal<boolean>;
     selectedContentType: Signal<CollectionContentType>;
     folderView: FavoriteFoldersView;
     gridTab: Signal<
@@ -60,6 +62,12 @@ export function createCollectionHeaderState(page: CollectionHeaderHost) {
     const vodLists = computed(() =>
         onFavorites() && page.selectedContentType() !== 'live'
             ? (page.gridTab()?.lists() ?? null)
+            : null
+    );
+    /** The channel folders of Favorites, while Live TV is on screen. */
+    const channelFolders = computed(() =>
+        onFavorites() && page.selectedContentType() === 'live'
+            ? page.folderView
             : null
     );
     const foldedRail = computed<FoldedRail | null>(() => {
@@ -109,6 +117,20 @@ export function createCollectionHeaderState(page: CollectionHeaderHost) {
                 page.currentTypeItems().length > 0
         ),
         vodLists,
+        /** Until a folder exists; from then on the folder rail creates them. */
+        firstFolder: computed(() => {
+            const folders = channelFolders();
+            return folders?.folders().length || page.nothingSaved()
+                ? null
+                : folders;
+        }),
+        /** Set while there are channels to select and selecting is off. */
+        channelSelection: computed(() => {
+            const folders = channelFolders();
+            return folders?.selectableCount() && !folders.selectionMode()
+                ? folders
+                : null;
+        }),
         foldedRail,
         currentListLabel,
         showMoreMenu: computed(

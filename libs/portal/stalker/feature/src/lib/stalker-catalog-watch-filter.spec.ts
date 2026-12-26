@@ -62,6 +62,7 @@ describe('Stalker catalog hide watched', () => {
             selectedContentType: signal('vod'),
             selectedCategoryId: signal('*'),
             searchPhrase: signal(''),
+            activeGenre: signal<string | null>(null),
             contentSortMode: signal('date-desc'),
             selectedItem: signal<StalkerVodSource | null>(null),
             page: signal(0),

@@ -5,11 +5,9 @@ import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
-import {
-    CatalogTitleMatchService,
-    SettingsStore,
-    SportsGuideService,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
+import { SportsGuideService } from '@iptvnator/services/sports';
 import {
     ExploreAiringsService,
     ExploreGraphService,

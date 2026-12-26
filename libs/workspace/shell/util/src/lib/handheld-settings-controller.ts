@@ -2,7 +2,7 @@ import { computed, signal, type DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, type Router } from '@angular/router';
 import { filter } from 'rxjs';
-import { getAndroidShellControls } from '@iptvnator/services';
+import { getAndroidShellControls } from '@iptvnator/services/android-shell-controls';
 import {
     PHONE_VIEWPORT_QUERY,
     viewportMediaQuery,

@@ -9,12 +9,12 @@ import {
     DatabaseService,
     type DbOperationEvent,
     isDbAbortError,
-    PlaylistRefreshService,
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
 import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,

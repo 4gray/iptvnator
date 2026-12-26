@@ -165,6 +165,18 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "IPTVNATOR_DISABLE_PLAYLIST_TEXT_WRITE",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "IPTVNATOR_DISABLE_EXTERNAL_MPV_HWDEC",
             "kind": "env",
             "added": "0.27.0",

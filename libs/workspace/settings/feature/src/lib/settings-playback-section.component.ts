@@ -19,7 +19,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { getAndroidSettingsControls } from '@iptvnator/services';
+import { getAndroidSettingsControls } from '@iptvnator/services/android-shell-controls';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
     StreamFormat,

@@ -18,6 +18,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { CollectionItemActionsComponent } from '../collection-item-actions/collection-item-actions.component';
 import { ContentCardComponent } from '../content-card/content-card.component';
 import { createFavoriteVodListsView } from '../favorite-vod-lists/favorite-vod-lists-view';
+import { createSourceLabel } from './collection-source-label';
 
 @Component({
     selector: 'app-watched-history',
@@ -36,6 +37,7 @@ import { createFavoriteVodListsView } from '../favorite-vod-lists/favorite-vod-l
 })
 export class WatchedHistoryComponent implements OnInit {
     readonly items = input.required<readonly UnifiedCollectionItem[]>();
+    protected readonly sourceLabel = createSourceLabel(this.items);
     readonly searchTerm = input('');
     readonly loading = input(false);
     readonly hasMore = input(false);
