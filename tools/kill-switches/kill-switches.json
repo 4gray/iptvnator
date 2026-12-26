@@ -237,6 +237,12 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "iptvnator.stalkerRowEpgCache",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "iptvnator.stalkerCatalogFastSync",
             "kind": "localStorage",
             "added": "0.27.0",
