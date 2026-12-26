@@ -26,10 +26,6 @@ describe('TextImportComponent', () => {
         fixture.detectChanges();
     });
 
-    it('should create', () => {
-        expect(component).toBeTruthy();
-    });
-
     it('labels the textarea from above, without a Material form field', () => {
         const root = fixture.nativeElement as HTMLElement;
         const textarea = root.querySelector<HTMLTextAreaElement>(

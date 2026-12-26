@@ -97,6 +97,10 @@ images.
 | Shared provider gateway (`/xtream`, `/stalker`, `/parse` semantics) | `pnpm nx test shared-interfaces`, `pnpm nx test m3u-utils`, `pnpm nx test web-backend`, then the TV rows above |
 | Packaging metadata                 | `pnpm nx test packaging`            |
 
+`tv:test` depends on `tv-tests:test` for the shared TV library cases and
+runs the app metadata and packaging specs itself. Nx schedules that dependency
+once when both projects are in a full unit run.
+
 `typecheck:spec` (`tools/typecheck/spec-typecheck.mjs`) runs `tsc --noEmit`
 over every `tsconfig.spec.json` under `apps/`, `libs/` and `tools/`, a few
 programs at a time (`--concurrency=N` or `SPEC_TYPECHECK_CONCURRENCY`; a
@@ -213,6 +217,9 @@ Tier A entry has no test target. CI runs Tier A with coverage (uploaded to
 Codecov) and each Tier B/C project's `validationCommand` (falling back to
 `nx test`) without coverage; projects with an `e2e` target are skipped there
 because the E2E workflow already runs them on every PR that touches app code.
+Consecutive plain `pnpm nx test <project>` commands in Tier B/C share one
+`nx run-many` invocation with two slots. Custom commands run in policy order
+and separate the batches. An explicit missing target still fails on its own.
 Coverage commands resolve the Nx project graph once per invocation so inferred
 Jest targets remain classified even when `project.json` has no explicit `test`.
 Project-local Jest configs and the existing workspace-root Angular ESM
@@ -487,8 +494,12 @@ checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
 by spec file because the suite is sequential). Ubuntu always runs the whole
-suite in four shards (Playwright balances them by test count, not by time, so
-a fourth keeps the slowest one short).
+suite in four shards. The Linux step sets Playwright's `PWTEST_SHARD_WEIGHTS`
+to give fewer cases to the slower final group of specs. When changing the
+split or updating Playwright, compare the durations in the four Linux JSON
+reports and check that the union of weighted `--list --reporter=json` test IDs
+matches the unsharded listing exactly once. Other platforms keep their own
+default split.
 On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
 the four Ubuntu shards
 and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual

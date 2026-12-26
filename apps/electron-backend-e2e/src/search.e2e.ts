@@ -139,12 +139,15 @@ test.describe('Electron Workspace Search', () => {
             await waitForM3uCatalog(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Groups');
 
-            await fillWorkspaceSearch(app.mainWindow, sample.groupTitle);
-
+            // The header survives navigation. Wait for its new search scope
+            // before filling it so the previous route cannot consume the query.
             await expectPathname(
                 app.mainWindow,
                 /\/workspace\/playlists\/[^/]+\/groups$/
             );
+            await expectWorkspaceSearchScope(app.mainWindow, 'Groups');
+            await fillWorkspaceSearch(app.mainWindow, sample.groupTitle);
+
             await expectQueryParam(app.mainWindow, 'q', sample.groupTitle);
             await expectWorkspaceSearchScope(app.mainWindow, 'Groups');
             await expect(

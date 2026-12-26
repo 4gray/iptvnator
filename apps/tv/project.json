@@ -27,7 +27,8 @@
             "command": "eslint \"apps/tv/**/*.{ts,tsx,mjs}\""
         },
         "test": {
-            "command": "tsx --tsconfig apps/tv/tsconfig.app.json --test libs/tv/testing/*.test.ts apps/tv/*.test.mjs"
+            "dependsOn": [{ "projects": ["tv-tests"], "target": "test" }],
+            "command": "node --test apps/tv/*.test.mjs"
         },
         "package": {
             "dependsOn": ["verify-build"],

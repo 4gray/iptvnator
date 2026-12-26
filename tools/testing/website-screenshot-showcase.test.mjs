@@ -60,6 +60,32 @@ const progressWidth = (page) =>
   page.$eval('.channel-tab[aria-selected="true"] .channel-progress', (el) => parseFloat(el.style.width) || 0);
 const hiddenPanels = (page) => page.$$eval('.channel-panel', (els) => els.map((el) => el.getAttribute('aria-hidden')));
 
+// Advance the real autoplay loop on demand, leaving layout and input to Chromium.
+async function installClock(page) {
+  const start = new Date('2026-01-01T12:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+}
+
+async function scrollShowcase(page, visible) {
+  if (visible) {
+    await page.locator('#screenshots').scrollIntoViewIfNeeded();
+    await page.mouse.move(5, 5);
+  } else {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
+  // IntersectionObserver runs on the browser's rendering cycle, outside the clock.
+  const onScreen = await page.locator('[data-channel-switcher]').evaluate((el) =>
+    new Promise((resolve) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect();
+        resolve(entry.isIntersecting);
+      });
+      observer.observe(el);
+    }));
+  assert.equal(onScreen, visible);
+}
+
 test('showcase interaction: autoplay, pausing, keyboard and synchronized state', async (t) => {
   const browser = await launchBrowser();
   if (!browser) {
@@ -69,6 +95,7 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
   const { server, origin } = await serveDist();
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await installClock(page);
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     // Count scheduled animation frames so a paused switcher can be shown to schedule none.
@@ -82,25 +109,17 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
     });
     const rafCount = (p) => p.evaluate(() => window.__rafCount);
     await page.goto(`${origin}${BASE}/`, { waitUntil: 'networkidle' });
-    await page.locator('#screenshots').scrollIntoViewIfNeeded();
-    // Park the pointer away from the block so hover cannot pause autoplay.
-    await page.mouse.move(5, 5);
+    await scrollShowcase(page, true);
 
-    await page.waitForFunction(
-      () => parseFloat(document.querySelector('.channel-tab[aria-selected="true"] .channel-progress').style.width) > 5,
-      null,
-      { timeout: 5000 },
-    );
+    await page.clock.runFor(400);
+    assert.ok((await progressWidth(page)) > 5, 'the dwell advances while visible');
     assert.equal(await selectedChannel(page), 'dashboard', 'autoplay starts on the first channel');
     const loaded = (p) => p.$$eval('.channel-panel img', (els) => els.map((el) => Boolean(el.getAttribute('src'))));
     assert.deepEqual(await loaded(page), [true, true, false, false, false, false, false], 'only the shown frame and the next one have a src');
 
     // The dwell really rolls over: tab, panel, caption and badge all move to channel 02.
-    await page.waitForFunction(
-      () => document.querySelector('.channel-tab[aria-selected="true"]')?.dataset.channel === 'live-tv',
-      null,
-      { timeout: 9000 },
-    );
+    await page.clock.fastForward(7000);
+    assert.equal(await selectedChannel(page), 'live-tv');
     assert.deepEqual(await hiddenPanels(page), ['true', 'false', 'true', 'true', 'true', 'true', 'true'], 'the panel follows autoplay');
     assert.equal(await page.$eval('[data-caption-label]', (el) => el.textContent.trim()), 'Live TV');
     assert.equal(await page.$eval('[data-osd-number]', (el) => el.textContent.trim()), 'CH 02');
@@ -113,9 +132,9 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
     await page.mouse.move(5, 5);
     await page.evaluate(() => document.activeElement?.blur());
     const stoppedAt = await progressWidth(page);
-    await page.waitForTimeout(200);
+    await page.clock.runFor(200);
     const framesAtPause = await rafCount(page);
-    await page.waitForTimeout(600);
+    await page.clock.runFor(600);
     assert.ok(Math.abs((await progressWidth(page)) - stoppedAt) < 0.5, 'the toggle keeps autoplay paused after mouseleave and blur');
     assert.equal(await rafCount(page), framesAtPause, 'a paused switcher schedules no animation frames');
 
@@ -125,16 +144,14 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
     assert.deepEqual((await loaded(page)).slice(3, 5), [true, false], 'paused: the picked frame loads, its successor does not');
     await page.mouse.move(5, 5);
     await page.evaluate(() => document.activeElement?.blur());
-    await page.waitForTimeout(300);
+    await page.clock.runFor(300);
     const pausedOnMovies = await progressWidth(page);
     assert.ok(pausedOnMovies < 0.5, 'still paused on the newly picked channel');
 
     // Scrolling away and back while paused must not fetch the successor either.
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(400);
-    await page.locator('#screenshots').scrollIntoViewIfNeeded();
-    await page.mouse.move(5, 5);
-    await page.waitForTimeout(400);
+    await scrollShowcase(page, false);
+    await scrollShowcase(page, true);
+    await page.clock.runFor(400);
     assert.deepEqual((await loaded(page)).slice(3, 5), [true, false], 'returning to a paused switcher loads no successor');
     assert.ok((await progressWidth(page)) < 0.5, 'still paused after returning');
 
@@ -144,19 +161,19 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
     assert.deepEqual((await loaded(page)).slice(3, 5), [true, true], 'resuming preloads the successor');
     assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-autoplay-toggle')), true, 'the button keeps focus');
     assert.ok((await progressWidth(page)) < 3, 'time spent paused is not counted against the picked channel');
-    await page.waitForTimeout(500);
+    await page.clock.runFor(500);
     assert.ok((await progressWidth(page)) > pausedOnMovies + 2, 'autoplay runs while the toggle is focused and hovered');
     await page.mouse.move(5, 5);
     await page.evaluate(() => document.activeElement?.blur());
 
     // Hover pauses.
     await page.locator('.channel-tab').nth(2).hover();
-    await page.waitForTimeout(150);
+    await page.clock.runFor(150);
     const pausedAt = await progressWidth(page);
-    await page.waitForTimeout(700);
+    await page.clock.runFor(700);
     assert.ok(Math.abs((await progressWidth(page)) - pausedAt) < 0.5, 'progress holds while hovered');
     await page.mouse.move(5, 5);
-    await page.waitForTimeout(400);
+    await page.clock.runFor(400);
     const resumed = await progressWidth(page);
     assert.ok(resumed >= pausedAt && resumed < pausedAt + 15, `progress resumes from where it paused (${pausedAt} → ${resumed})`);
 
@@ -166,7 +183,7 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
     assert.equal(await selectedChannel(page), 'epg');
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.channel), 'epg', 'click moves focus to the tab');
     await page.mouse.move(5, 5);
-    await page.waitForTimeout(900);
+    await page.clock.runFor(900);
     assert.equal(await progressWidth(page), 0, 'a focused tab keeps autoplay paused after mouseleave');
     assert.equal(await selectedChannel(page), 'epg');
 
@@ -192,22 +209,17 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
 
     // Blurring the list resumes autoplay.
     await page.evaluate(() => document.activeElement?.blur());
-    await page.waitForFunction(
-      () => parseFloat(document.querySelector('.channel-tab[aria-selected="true"] .channel-progress').style.width) > 5,
-      null,
-      { timeout: 5000 },
-    );
+    await page.clock.runFor(400);
+    assert.ok((await progressWidth(page)) > 5, 'autoplay resumes after blur');
 
     // Scrolling the block away pauses the dwell; scrolling back resumes it from the same mark.
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(400); // let the IntersectionObserver report the exit
+    await scrollShowcase(page, false);
     const whileAway = await progressWidth(page);
-    await page.waitForTimeout(700);
+    await page.clock.runFor(700);
     const stillAway = await progressWidth(page);
     assert.ok(Math.abs(stillAway - whileAway) < 0.5, `progress holds while offscreen (${whileAway} → ${stillAway})`);
-    await page.locator('#screenshots').scrollIntoViewIfNeeded();
-    await page.mouse.move(5, 5);
-    await page.waitForTimeout(400);
+    await scrollShowcase(page, true);
+    await page.clock.runFor(400);
     const afterReturn = await progressWidth(page);
     assert.ok(afterReturn >= whileAway && afterReturn < whileAway + 15, `progress resumes after scrolling back (${whileAway} → ${afterReturn})`);
     // A hidden document pauses the dwell: no frames, progress frozen, resumes on return.
@@ -215,28 +227,30 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await page.waitForTimeout(150);
+    await page.clock.runFor(150);
     const hiddenAt = await progressWidth(page);
     const framesWhileHidden = await rafCount(page);
-    await page.waitForTimeout(600);
+    await page.clock.runFor(600);
     assert.ok(Math.abs((await progressWidth(page)) - hiddenAt) < 0.5, 'progress holds while the document is hidden');
     assert.equal(await rafCount(page), framesWhileHidden, 'no frames while the document is hidden');
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await page.waitForTimeout(400);
+    await page.clock.runFor(400);
     assert.ok((await progressWidth(page)) > hiddenAt, 'the dwell resumes when the document is visible again');
 
     // Reduced motion switched on at runtime stops autoplay and hides the control; switching it off restores both.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForTimeout(150);
+    await toggle.waitFor({ state: 'hidden' });
+    await page.clock.runFor(150);
     const reducedAt = await progressWidth(page);
-    await page.waitForTimeout(600);
+    await page.clock.runFor(600);
     assert.ok(Math.abs((await progressWidth(page)) - reducedAt) < 0.5, 'autoplay stops when reduced motion is enabled at runtime');
     assert.equal(await page.locator('[data-autoplay-toggle]').isVisible(), false, 'the pause control hides under reduced motion');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.waitForTimeout(400);
+    await toggle.waitFor({ state: 'visible' });
+    await page.clock.runFor(400);
     assert.ok((await progressWidth(page)) > reducedAt, 'autoplay resumes when the preference is cleared');
     assert.equal(await page.locator('[data-autoplay-toggle]').isVisible(), true, 'the pause control returns');
 
@@ -245,10 +259,10 @@ test('showcase interaction: autoplay, pausing, keyboard and synchronized state',
 
     // Reduced motion: no autoplay at all.
     const calm = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await installClock(calm);
     await calm.goto(`${origin}${BASE}/`, { waitUntil: 'networkidle' });
-    await calm.locator('#screenshots').scrollIntoViewIfNeeded();
-    await calm.mouse.move(5, 5);
-    await calm.waitForTimeout(1500);
+    await scrollShowcase(calm, true);
+    await calm.clock.runFor(1500);
     assert.equal(await progressWidth(calm), 0, 'no progress under prefers-reduced-motion');
     assert.deepEqual(await loaded(calm), [true, false, false, false, false, false, false], 'no prefetch when autoplay is off');
     assert.equal(await selectedChannel(calm), 'dashboard');

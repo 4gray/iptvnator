@@ -689,6 +689,12 @@ test(
                     ({ os }) => os === 'ubuntu-latest'
                 );
                 assert.equal(ubuntu.length, 4, label);
+                const linux = e2e.jobs['electron-e2e-tests'].steps.find(
+                    ({ name }) => name === 'Run Electron E2E Tests (Linux)'
+                );
+                const weights = linux.env.PWTEST_SHARD_WEIGHTS.split(':').map(Number);
+                assert.equal(weights.length, ubuntu.length, label);
+                assert.ok(weights.every((n) => Number.isFinite(n) && n > 0));
                 assert.ok(
                     ubuntu.every(
                         (entry) =>

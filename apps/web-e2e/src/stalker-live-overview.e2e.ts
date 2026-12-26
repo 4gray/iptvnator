@@ -178,6 +178,11 @@ for (const theme of ['light', 'dark']) {
         browserName,
     }, testInfo) => {
         await page.getByRole('link', { name: /live|itv/i }).click();
+        // The context panel is shared with the previous section. Wait for
+        // live channels before selecting its first category.
+        await expect(
+            page.locator('app-stalker-itv-all-items mat-card .title').first()
+        ).toBeVisible();
         await page.locator('.context-panel .category-item').nth(1).click();
         const sidebar = page.locator('app-stalker-live-stream-layout .sidebar');
         await expect(sidebar.locator('.channel-name').first()).toBeVisible();

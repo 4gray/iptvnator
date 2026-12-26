@@ -86,10 +86,6 @@ describe('HtmlVideoPlayerComponent', () => {
         vi.restoreAllMocks();
     });
 
-    it('should create', () => {
-        expect(component).toBeTruthy();
-    });
-
     it('keeps native and legacy controls when shared controls are disabled', () => {
         const video = component.videoPlayer.nativeElement;
 

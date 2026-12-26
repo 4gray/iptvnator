@@ -97,8 +97,7 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         setSelectedItem: jest.fn(),
     };
 
-    const settle = () =>
-        new Promise((resolve) => setTimeout(resolve, FILL_CHECK_DELAY_MS + 20));
+    const settle = () => jest.advanceTimersByTimeAsync(FILL_CHECK_DELAY_MS);
 
     beforeEach(async () => {
         hasMoreChannels.set(false);
@@ -174,6 +173,7 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
             ],
         }).compileComponents();
 
+        jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
         fixture = TestBed.createComponent(StalkerLiveStreamLayoutComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
@@ -182,7 +182,10 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         store.setPage.mockClear();
     });
 
-    afterEach(() => fixture.destroy());
+    afterEach(() => {
+        fixture.destroy();
+        jest.useRealTimers();
+    });
 
     it('searches the complete selected category in both independent fields', () => {
         const category = Array.from({ length: 250 }, (_, index) => ({

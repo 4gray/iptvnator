@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { buildCoverageNxArgs } from './nx-coverage-projects.mjs';
+import { batchTestCommands, buildCoverageNxArgs } from './nx-coverage-projects.mjs';
 
 const workspaceRoot = path.resolve('/synthetic-workspace');
 const project = {
@@ -138,4 +138,28 @@ test('rejects missing targets and unsupported executors before starting coverage
             }),
         /unsupported jestRootMode/
     );
+});
+
+test('batches plain tests without losing custom commands or missing targets', () => {
+    const entry = (name, command = `pnpm nx test ${name}`, hasTest = true) => ({
+        name, command, hasTest,
+    });
+    const commands = batchTestCommands([
+        entry('one'),
+        entry('two'),
+        entry('three', 'pnpm nx build three'),
+        entry('four', 'pnpm nx test four --skip-nx-cache'),
+        entry('absent', undefined, false),
+        entry('five'),
+    ]);
+    // Nx run-many skips unknown projects, so keep an explicit missing target
+    // separate to preserve the error from the original command.
+    assert.equal(commands.length, 5);
+    assert.match(commands[0], /--projects=one,two$/);
+    assert.deepEqual(commands.slice(1, 4), [
+        'pnpm nx build three',
+        'pnpm nx test four --skip-nx-cache',
+        'pnpm nx test absent',
+    ]);
+    assert.match(commands[4], /--projects=five$/);
 });

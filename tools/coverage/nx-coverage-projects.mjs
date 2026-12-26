@@ -10,6 +10,30 @@ export async function readResolvedProjects() {
     );
 }
 
+// Share Nx startup for consecutive plain test targets. A custom build or
+// validation command remains a barrier and runs in its original position.
+export function batchTestCommands(validations) {
+    const commands = [];
+    const tests = [];
+    function flush() {
+        if (!tests.length) return;
+        commands.push(
+            `pnpm nx run-many --target=test --parallel=2 --output-style=static --projects=${tests.join(',')}`
+        );
+        tests.length = 0;
+    }
+    for (const { name, command, hasTest } of validations) {
+        if (hasTest && command === `pnpm nx test ${name}` && /^[\w-]+$/.test(name)) {
+            tests.push(name);
+        } else {
+            flush();
+            commands.push(command);
+        }
+    }
+    flush();
+    return commands;
+}
+
 export function buildCoverageNxArgs({
     project,
     resolvedProject,

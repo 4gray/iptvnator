@@ -230,6 +230,9 @@ jobs:
               run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
+                  # Linux reports put the longest specs in the final shard.
+                  # Weight the test counts, keeping all files and four runners.
+                  PWTEST_SHARD_WEIGHTS: '30:25:28:17'
 
             - name: Run Electron E2E Tests (Windows/Mac)
               if: runner.os != 'Linux'
