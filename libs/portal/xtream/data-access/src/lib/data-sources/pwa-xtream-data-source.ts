@@ -447,9 +447,15 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 throw new Error('Catalog owner changed');
         };
         requireScope();
-        const runtime = await import('./pwa-catalog-query');
+        const { visibleCatalogRows, getAllCategories, searchContent } =
+            await import('./pwa-catalog-query');
         requireScope();
-        return { runtime, requireScope };
+        return {
+            visibleCatalogRows,
+            getAllCategories,
+            searchContent,
+            requireScope,
+        };
     }
     private async visibleCatalogRows<
         T extends { category_id?: string | number },
@@ -460,9 +466,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         excludeHidden = true,
         signal?: AbortSignal
     ): Promise<T[]> {
-        const { runtime, requireScope } =
+        const { visibleCatalogRows, requireScope } =
             await this.loadPwaCatalogRuntime(signal);
-        return runtime.visibleCatalogRows(
+        return visibleCatalogRows(
             this.pwaCatalogContext(),
             requireScope,
             playlistId,
@@ -475,8 +481,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         playlistId: string,
         type: DbCategoryType
     ): Promise<XtreamCategoryFromDb[]> {
-        const { runtime, requireScope } = await this.loadPwaCatalogRuntime();
-        return runtime.getAllCategories(
+        const { getAllCategories, requireScope } =
+            await this.loadPwaCatalogRuntime();
+        return getAllCategories(
             this.pwaCatalogContext(),
             requireScope,
             playlistId,
@@ -605,8 +612,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         types: string[],
         excludeHidden?: boolean
     ): Promise<XtreamContentItem[]> {
-        const { runtime, requireScope } = await this.loadPwaCatalogRuntime();
-        return runtime.searchContent(
+        const { searchContent, requireScope } =
+            await this.loadPwaCatalogRuntime();
+        return searchContent(
             this.pwaCatalogContext(),
             requireScope,
             playlistId,
