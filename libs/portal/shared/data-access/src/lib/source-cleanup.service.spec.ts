@@ -113,9 +113,12 @@ describe('source cleanup', () => {
         protectedIds.add('b');
         await service.removeSelected();
         expect(remove).not.toHaveBeenCalled();
-        expect(service.entries().every((e) => e.status === 'skipped')).toBe(
-            true
-        );
+        expect(
+            service.entries().map((e) => [e.playlist._id, e.status])
+        ).toEqual([
+            ['a', 'skipped'],
+            ['b', 'skipped'],
+        ]);
     });
     it('skips changed credentials and sources removed since the dialog opened', async () => {
         await start();
@@ -173,7 +176,12 @@ describe('source cleanup', () => {
     it('does not preselect failed scans and cancels dialog-owned work on close', async () => {
         check.mockRejectedValue(new Error('network failure'));
         await start();
-        expect(service.entries().every((e) => !e.selected)).toBe(true);
+        expect(
+            service.entries().map((e) => [e.playlist._id, e.selected])
+        ).toEqual([
+            ['a', false],
+            ['b', false],
+        ]);
         service.dispose();
         expect(check.mock.calls[0][1].signal.aborted).toBe(true);
     });

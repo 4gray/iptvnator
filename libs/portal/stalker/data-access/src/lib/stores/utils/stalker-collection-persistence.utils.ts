@@ -50,7 +50,12 @@ export function buildStalkerRecentlyViewedPayload(
         ),
         ...getStalkerSeriesRecentMetadata(selectedContentType),
         added_at: Date.now(),
-        id: firstNonBlankStalkerIdText(item.id, item.stream_id),
+        id: firstNonBlankStalkerIdText(
+            item.id,
+            item.stream_id,
+            item.series_id,
+            item.movie_id
+        ),
         title: item.title ?? item.name ?? item.o_name ?? '',
     };
 }

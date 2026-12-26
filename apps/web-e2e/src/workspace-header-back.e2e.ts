@@ -146,6 +146,18 @@ test('@web @xtream the mouse Back button and the Back chord go back one step', a
     }
 });
 
+test('@web @xtream an invalid actor link opens the portal without leaving a broken Back entry', async ({
+    page,
+}) => {
+    const portalUrl = portalUrlOf(page);
+    const tab = await openAsFirstEntry(page, `${portalUrl}/actor/0`);
+
+    await expect(tab).toHaveURL(`${portalUrl}/vod`, { timeout: 15_000 });
+    await expect(tab.locator('app-category-content-view')).toBeAttached();
+    expect(await historyIndex(tab)).toBe(0);
+    await expect(headerBack(tab)).toHaveCount(0);
+});
+
 for (const { name, path, selector, parent } of [
     {
         name: 'movie Discover',

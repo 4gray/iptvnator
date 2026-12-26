@@ -2242,7 +2242,9 @@ Where this is used:
 
 A local Recently Viewed touch (`mutatePlaylistHistory`,
 `libs/services/src/lib/playlist-history.ts`) moves a row to the top by its
-normalized id and compatible type from `stalkerFavoriteReference`. Live, radio,
+normalized id and compatible type from `stalkerFavoriteReference`. Use the
+first nonblank value of `id`, `stream_id`, `series_id`, then `movie_id` for both
+the stored row and its lookup key. Numeric zero is a valid id. Live, radio,
 movies, and the regular, embedded and lazy series modes each have distinct
 identities. Episodes of the same series share its history row. Rows of an
 unknown kind, such as older untyped snapshots, still match by id.

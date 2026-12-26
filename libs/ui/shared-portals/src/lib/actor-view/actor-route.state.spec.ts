@@ -35,6 +35,7 @@ describe('createActorRouteState', () => {
         personId: '1',
     });
     const back = vi.fn();
+    const navigate = vi.fn();
     let getPersonDetails: Mock;
     let matchTitles: Mock;
     let catalogMatchAvailable: boolean;
@@ -53,6 +54,12 @@ describe('createActorRouteState', () => {
         return state;
     }
 
+    function pendingAnswer(id: number) {
+        const answer = pending.get(id);
+        if (!answer) throw new Error(`No pending request for person ${id}`);
+        return answer;
+    }
+
     async function settle(): Promise<void> {
         await Promise.resolve();
         await Promise.resolve();
@@ -62,6 +69,7 @@ describe('createActorRouteState', () => {
     beforeEach(() => {
         params.next({ personId: '1' });
         back.mockReset();
+        navigate.mockReset();
         pending.clear();
         getPersonDetails = vi.fn(
             (id: number) => new Promise((resolve) => pending.set(id, resolve))
@@ -71,12 +79,15 @@ describe('createActorRouteState', () => {
         appLanguage.set('en-US');
         TestBed.configureTestingModule({
             providers: [
-                { provide: Router, useValue: { navigate: vi.fn() } },
+                { provide: Router, useValue: { navigate } },
                 {
                     provide: ActivatedRoute,
                     useValue: {
                         params,
-                        snapshot: { params: params.value, pathFromRoot: [] },
+                        snapshot: { params: params.value },
+                        pathFromRoot: [
+                            { snapshot: { params: { id: 'pl-1' } } },
+                        ],
                     },
                 },
                 { provide: WorkspaceBackNavigationService, useValue: { back } },
@@ -234,10 +245,63 @@ describe('createActorRouteState', () => {
         expect(state.profile()?.name).toBe('Bo');
     });
 
-    it('ignores a route without a valid person id', () => {
-        params.next({ personId: 'nope' });
-        create();
-        expect(getPersonDetails).not.toHaveBeenCalled();
+    it('keeps the latest profile when returning to the same person before the first request finishes', async () => {
+        const state = create();
+        const firstAnswer = pendingAnswer(1);
+        params.next({ personId: '2' });
+        TestBed.tick();
+        params.next({ personId: '1' });
+        TestBed.tick();
+
+        expect(getPersonDetails.mock.calls).toEqual([[1], [2], [1]]);
+        pendingAnswer(1)(person(1, 'Ada'));
+        await settle();
+        firstAnswer(null);
+        pendingAnswer(2)(person(2, 'Bo'));
+        await settle();
+
+        expect(state.profile()?.name).toBe('Ada');
+        expect(state.items().map((item) => item.title)).toEqual(['Ada movie']);
+        expect(state.isLoading()).toBe(false);
+    });
+
+    it.each(['0', 'nope'])(
+        'replaces an invalid actor route (%s) with its portal root',
+        (personId) => {
+            params.next({ personId });
+            const state = create();
+            expect(getPersonDetails).not.toHaveBeenCalled();
+            expect(state.isLoading()).toBe(false);
+            expect(navigate).toHaveBeenCalledExactlyOnceWith(
+                ['/workspace', 'stalker', 'pl-1'],
+                { replaceUrl: true }
+            );
+        }
+    );
+
+    it('clears the previous person on an invalid route and loads again on return', async () => {
+        const state = create();
+        pendingAnswer(1)(person(1, 'Ada'));
+        await settle();
+        expect(state.profile()?.name).toBe('Ada');
+        expect(state.items()).toHaveLength(1);
+
+        params.next({ personId: '2' });
+        TestBed.tick();
+        params.next({ personId: '0' });
+        TestBed.tick();
+        pendingAnswer(2)(person(2, 'Bo'));
+        await settle();
+        expect(state.profile()).toBeNull();
+        expect(state.items()).toEqual([]);
+        expect(state.isLoading()).toBe(false);
+
+        params.next({ personId: '1' });
+        TestBed.tick();
+        expect(state.isLoading()).toBe(true);
+        pendingAnswer(1)(person(1, 'Ada'));
+        await settle();
+        expect(state.profile()?.name).toBe('Ada');
     });
 
     it('goes back to the portal default section', () => {

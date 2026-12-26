@@ -98,6 +98,12 @@ describe('Xtream main performance runtime hardening', () => {
             () => undefined
         );
 
+        expect(events.map(({ phase, boundary }) => [phase, boundary])).toEqual([
+            [XTREAM_MAIN_PERFORMANCE_PHASE.NETWORK_TOTAL, 'start'],
+            [XTREAM_MAIN_PERFORMANCE_PHASE.NETWORK_TOTAL, 'end'],
+            [XTREAM_MAIN_PERFORMANCE_PHASE.RESPONSE_READY, 'start'],
+            [XTREAM_MAIN_PERFORMANCE_PHASE.RESPONSE_READY, 'end'],
+        ]);
         const epochs = events.map(({ epochMs }) => epochMs);
         expect(epochs.every((epochMs) => Number.isFinite(epochMs))).toBe(true);
         expect(epochs.every((epochMs) => epochMs > 0)).toBe(true);
@@ -172,6 +178,10 @@ describe('Xtream main performance runtime hardening', () => {
             XTREAM_MAIN_PERFORMANCE_PHASE.RESPONSE_READY,
             () => ({ secret: 'response-body-secret' })
         );
+        expect(events.map(({ boundary }) => boundary)).toEqual([
+            'start',
+            'end',
+        ]);
         expect(
             events.every(
                 ({ requestId }) => requestId === 'xtream-main-safe-fallback'

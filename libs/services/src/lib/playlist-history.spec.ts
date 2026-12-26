@@ -25,6 +25,34 @@ function touch(
 }
 
 describe('mutatePlaylistHistory touch (Stalker)', () => {
+    it('keeps distinct movies with blank IDs and updates the right history row', async () => {
+        const first = { id: '', movie_id: '101', title: 'Synthetic One' };
+        const second = { id: '', movie_id: '202', title: 'Synthetic Two' };
+        const rows = await touch(await touch([], first), second);
+        expect(rows).toEqual([
+            expect.objectContaining(second),
+            expect.objectContaining(first),
+        ]);
+
+        const replay = { ...first, id: '101' };
+        expect(await touch(rows, replay)).toEqual([
+            expect.objectContaining(replay),
+            expect.objectContaining(second),
+        ]);
+    });
+
+    it('removes only the selected legacy movie by its full object when id is blank', async () => {
+        const first = { id: '', movie_id: '101' };
+        const second = { id: '', movie_id: '202' };
+        const result = await mutatePlaylistHistory(
+            { _id: 'stalker-1', recentlyViewed: [first, second] } as Playlist,
+            { kind: 'remove', identities: [second] },
+            localOnly,
+            async (playlist) => playlist
+        );
+        expect(result.recentlyViewed).toEqual([first]);
+    });
+
     // Stalker numbers live channels and VOD separately: ids collide.
     it('keeps a radio station and a movie with the same id as two rows', async () => {
         const radio = {

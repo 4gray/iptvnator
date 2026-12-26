@@ -745,7 +745,7 @@ describe('PlayerControlsComponent dock', () => {
                 query('[data-test-id="player-controls-up-next"]')?.closest(
                     '.player-controls__up-next--compact'
                 )
-            ).not.toBeNull();
+            ).toBeInstanceOf(HTMLElement);
         });
     });
 

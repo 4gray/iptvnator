@@ -115,13 +115,12 @@ export function findDirectSnackBars(file, source) {
 
 export function listScannedFiles(rootDir) {
     // No shell, so the pathspecs reach git intact on Windows too.
-    return execFileSync('git', ['ls-files', ...SCANNED_PATHSPECS], {
+    return execFileSync('git', ['ls-files', '-z', ...SCANNED_PATHSPECS], {
         cwd: rootDir,
         encoding: 'utf8',
         maxBuffer: 32 * 1024 * 1024,
     })
-        .trim()
-        .split('\n')
+        .split('\0')
         .filter(Boolean)
         .filter(isScanned);
 }

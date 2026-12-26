@@ -19,11 +19,11 @@ export function extractStalkerItemId(
     fallbackPrefix = '',
     fallbackIndex = 0
 ): string {
-    const raw = item as Record<string, unknown>;
-    const id =
-        raw['id'] ?? raw['stream_id'] ?? raw['series_id'] ?? raw['movie_id'];
-    const idStr = String(id ?? '').trim();
-    return idStr || `${fallbackPrefix}-${fallbackIndex}`;
+    for (const key of ['id', 'stream_id', 'series_id', 'movie_id'] as const) {
+        const id = String(item[key] ?? '').trim();
+        if (id) return id;
+    }
+    return `${fallbackPrefix}-${fallbackIndex}`;
 }
 
 /**

@@ -626,6 +626,9 @@ acting credits (`combined_credits.cast`) with directing/creating credits
 (`combined_credits.crew`, jobs `Director`/`Creator`) into one list —
 acting wins the per-title dedup, directing-only titles show the job in
 the character slot — so the page serves actors and directors alike.
+Only the latest request may update the page, even on a return to the same
+person. An invalid person id clears the page and replaces the current history
+entry with the default section of the same portal.
 
 Filmography has two scopes:
 

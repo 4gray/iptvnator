@@ -381,10 +381,25 @@ describe('history delivery and consent', () => {
     });
     it('enabling reads state without uploading existing local history', async () => {
         const f = fixture();
+        const local: HistoryOperation = {
+            kind: 'touch',
+            operationId: 'local-touch',
+            deviceId: 'device',
+            baseRevision: 0,
+            reference,
+            viewedAt: 1,
+        };
+        await f.store.mutate(scope, () => ({
+            ...emptyHistoryRecord(),
+            local: [local],
+        }));
+
         await f.client.refresh('source');
-        expect(
-            f.request.mock.calls.every(([r]) => r.operation === 'history-read')
-        ).toBe(true);
+
+        expect(f.request.mock.calls).toEqual([
+            [{ operation: 'history-read', id: 'source' }],
+        ]);
+        expect((await f.store.read(scope))?.local).toEqual([local]);
     });
     it('persists a confirmed watch and intent before attempting network; recovers after restart', async () => {
         const f = fixture();
