@@ -21,6 +21,8 @@
                 "{workspaceRoot}/.github/workflows/refresh-windows-embedded-mpv-runtime.yaml",
                 "{workspaceRoot}/apps/electron-backend/build-embedded-mpv.js",
                 "{workspaceRoot}/apps/electron-backend/project.json",
+                "{workspaceRoot}/apps/electron-backend/linux/com.fourgray.iptvnator.metainfo.xml",
+                "{workspaceRoot}/tools/release/release-index.json",
                 "{workspaceRoot}/apps/electron-backend/native/src/embedded_mpv_win32.cc",
                 "{workspaceRoot}/apps/electron-backend/src/app/options/maker.options.json",
                 "{workspaceRoot}/apps/electron-backend-e2e/platform-specs.json",
