@@ -149,36 +149,12 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                     ) : null}
                 </>
             )}
-            {busy && opening && (
-                <div class="profile-opening" role="status" aria-live="polite">
-                    <span
-                        class="profile-opening-avatar"
-                        aria-hidden="true"
-                        style={{ backgroundColor: opening.colour }}
-                    >
-                        {opening.emoji || opening.name.slice(0, 1)}
-                    </span>
-                    <strong>{opening.name}</strong>
-                    <span class="profile-opening-spinner" aria-hidden="true" />
-                    <span>Opening profile…</span>
-                </div>
-            )}
-            {(error || session.listError) && (
-                <p class="profile-status" role="alert">
-                    {error || session.listError}
-                </p>
-            )}
-            {session.listFailed && (
-                <div class="filters profile-retry">
-                    <button
-                        aria-label="Retry server profiles"
-                        disabled={busy}
-                        onClick={session.refreshProfiles}
-                    >
-                        Retry
-                    </button>
-                </div>
-            )}
+            <ProfileFeedback
+                busy={busy}
+                opening={opening}
+                error={error}
+                session={session}
+            />
         </TvDialog>
     );
 }
@@ -224,5 +200,52 @@ function ProfileCards({
                 </button>
             ))}
         </div>
+    );
+}
+
+function ProfileFeedback({
+    busy,
+    opening,
+    error,
+    session,
+}: {
+    busy: boolean;
+    opening?: ServerProfile;
+    error: string;
+    session: ProfileSession;
+}) {
+    return (
+        <>
+            {busy && opening && (
+                <div class="profile-opening" role="status" aria-live="polite">
+                    <span
+                        class="profile-opening-avatar"
+                        aria-hidden="true"
+                        style={{ backgroundColor: opening.colour }}
+                    >
+                        {opening.emoji || opening.name.slice(0, 1)}
+                    </span>
+                    <strong>{opening.name}</strong>
+                    <span class="profile-opening-spinner" aria-hidden="true" />
+                    <span>Opening profile…</span>
+                </div>
+            )}
+            {(error || session.listError) && (
+                <p class="profile-status" role="alert">
+                    {error || session.listError}
+                </p>
+            )}
+            {session.listFailed && (
+                <div class="filters profile-retry">
+                    <button
+                        aria-label="Retry server profiles"
+                        disabled={busy}
+                        onClick={session.refreshProfiles}
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
+        </>
     );
 }

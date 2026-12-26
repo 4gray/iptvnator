@@ -25,6 +25,19 @@ function useVisibleWindow(
     useLayoutEffect(() => latest.current?.(start, end), [start, end]);
     return { row, start, end };
 }
+function columnsForLayout(layout: VirtualLayout) {
+    return layout === 'channels'
+        ? 1
+        : layout === 'episodes' || layout === 'stations'
+          ? innerWidth <= 900
+              ? 2
+              : 3
+          : innerWidth <= 900
+            ? 3
+            : innerWidth <= 1400
+              ? 5
+              : 6;
+}
 /** Window the DOM while retaining loaded data and stable scroll coordinates. */
 export function VirtualCollection<T extends { id: string }>({
     items,
@@ -51,18 +64,7 @@ export function VirtualCollection<T extends { id: string }>({
 }) {
     const outer = useRef<HTMLDivElement>(null);
     const grid = useRef<HTMLDivElement>(null);
-    const initialColumns =
-        layout === 'channels'
-            ? 1
-            : layout === 'episodes' || layout === 'stations'
-              ? innerWidth <= 900
-                  ? 2
-                  : 3
-              : innerWidth <= 900
-                ? 3
-                : innerWidth <= 1400
-                  ? 5
-                  : 6;
+    const initialColumns = columnsForLayout(layout);
     const [windowed, setWindow] = useState(() => ({
         row: windowRow(
             items.findIndex((x) => x.id === restoreKey),
@@ -77,7 +79,7 @@ export function VirtualCollection<T extends { id: string }>({
     const latest = useRef({ items, more, busy, error, loadMore, windowed });
     latest.current = { items, more, busy, error, loadMore, windowed };
     const rows = layout === 'channels' ? 20 : 10;
-    const { row, start, end } = useVisibleWindow(
+    const { start, end } = useVisibleWindow(
         items.length,
         windowed,
         rows,
