@@ -1,4 +1,4 @@
-import { markSlowStart } from '@iptvnator/services';
+import { markSlowStart } from '@iptvnator/services/server-slow-start';
 import { probeServerInstance } from './server-instance-probe';
 
 const instance = {

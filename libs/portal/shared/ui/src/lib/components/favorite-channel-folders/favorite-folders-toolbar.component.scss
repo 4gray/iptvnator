@@ -30,10 +30,6 @@
     }
 }
 
-.first-folder {
-    justify-content: space-between;
-}
-
 .folder-count {
     @include side-list.row-count;
 }

@@ -1,6 +1,7 @@
 import type { StalkerRequestOptions } from './stalker-request-options';
 import { Injectable, inject } from '@angular/core';
-import { DataService, resetHostConnectivityGuard } from '@iptvnator/services';
+import { DataService } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import {
     STALKER_REQUEST,
     readStalkerPortalPageUrl,

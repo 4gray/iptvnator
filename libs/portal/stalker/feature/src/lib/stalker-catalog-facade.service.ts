@@ -20,8 +20,9 @@ import {
     STALKER_CATALOG_SORT_MODES,
     StalkerStore,
 } from '@iptvnator/portal/stalker/data-access/store';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
+    CatalogGenreKey,
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
     PortalCatalogSortMode,
@@ -32,7 +33,11 @@ import { createStalkerCatalogItemAddress } from './stalker-catalog-item-address'
 import { createStalkerCatalogPositions } from './stalker-catalog-positions';
 import { createStalkerCatalogWatchFilter } from './stalker-catalog-watch-filter';
 import { StalkerWorkspaceRouteSession } from './stalker-workspace-route-session.service';
-import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import {
+    STALKER_CATALOG_NEW_CATEGORY_ID,
+    type PlaybackPositionData,
+} from '@iptvnator/shared/interfaces';
+import { stalkerNewTitleCaptions } from './stalker-new-title-captions';
 
 const SORT_STORAGE_KEY = 'stalker-category-sort-mode';
 
@@ -59,7 +64,22 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     readonly routeReady = inject(StalkerWorkspaceRouteSession).isReady;
     readonly contentType = this.stalkerStore.selectedContentType;
     readonly selectedCategory = this.stalkerStore.getSelectedCategory;
-    readonly paginatedContent = this.hideWatched.items;
+    private readonly showsNewTitles = computed(
+        () =>
+            this.stalkerStore.selectedCategoryId() ===
+            STALKER_CATALOG_NEW_CATEGORY_ID
+    );
+    /** The new titles carry their category and when they arrived. */
+    readonly paginatedContent = computed(() => {
+        const items = this.hideWatched.items();
+        if (!this.showsNewTitles()) return items;
+        this.languageTick();
+        return stalkerNewTitleCaptions(
+            items,
+            this.stalkerStore.getAllCategoriesForSelectedType(),
+            this.translate.currentLang || this.translate.defaultLang
+        );
+    });
     readonly selectedItem = this.stalkerStore.selectedItem;
     /**
      * The store's loading flag covers every portal page; the grid skeleton
@@ -117,10 +137,14 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     readonly sortModes = STALKER_CATALOG_SORT_MODES;
     readonly contentSortMode = computed<PortalCatalogSortMode | null>(() => {
         const type = this.contentType();
-        return type === 'vod' || type === 'series'
+        // The new titles keep one order: the latest arrival first.
+        return (type === 'vod' || type === 'series') && !this.showsNewTitles()
             ? this.stalkerStore.contentSortMode()
             : null;
     });
+    /** Offered while the local copy serves the list; see the store. */
+    readonly genreFacets = this.stalkerStore.genreFacets;
+    readonly genreFilter = this.stalkerStore.activeGenre;
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {
         const playlist = this.stalkerStore.currentPlaylist();
         if (!playlist?._id) {
@@ -237,6 +261,10 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
         localStorage.setItem(SORT_STORAGE_KEY, mode);
     }
 
+    setGenreFilter(genre: CatalogGenreKey | null): void {
+        this.stalkerStore.setGenreFilter(genre);
+    }
+
     private scrollIdentity(): string {
         return [
             // The playlist belongs to the identity: the route provider (and
@@ -247,6 +275,7 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
             String(this.stalkerStore.selectedCategoryId() ?? ''),
             this.stalkerStore.searchPhrase(),
             this.stalkerStore.contentSortMode(),
+            this.stalkerStore.activeGenre(),
             this.hideWatched.enabled(),
         ].join('|');
     }

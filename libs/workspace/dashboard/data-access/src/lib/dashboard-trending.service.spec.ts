@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CatalogTitleMatchService } from '@iptvnator/services';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { TmdbTrendingEntry } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
@@ -8,6 +9,11 @@ import { DashboardDataService } from './dashboard-data.service';
 import { DashboardTrendingService } from './dashboard-trending.service';
 
 describe('DashboardTrendingService', () => {
+    /** Sources known not to answer: a rail opens nothing in them. */
+    const silentSources = signal(new Set<string>());
+    const sourceRank = ({ playlistId }: CatalogTitleMatch) =>
+        silentSources().has(playlistId) ? null : { group: 1, order: 0 };
+
     // The parental lock's view of each match's category, as a signal so a
     // relock re-runs the services' computed filters.
     const withheldCategories = signal(new Set<number>());
@@ -51,6 +57,10 @@ describe('DashboardTrendingService', () => {
     ): DashboardTrendingService {
         TestBed.configureTestingModule({
             providers: [
+                {
+                    provide: SourceChoiceService,
+                    useValue: { rankOf: () => sourceRank },
+                },
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
@@ -255,5 +265,15 @@ describe('DashboardTrendingService', () => {
         await service.load();
         expect(getTrendingWeek).toHaveBeenCalledTimes(2);
         expect(service.items()).toHaveLength(1);
+    });
+
+    it('offers the search for a title only a silent source holds', async () => {
+        const service = createService();
+        await service.load();
+        expect(service.items()[0].match).not.toBeNull();
+
+        silentSources.set(new Set(['pl-1']));
+        expect(service.items()[0].match).toBeNull();
+        silentSources.set(new Set());
     });
 });

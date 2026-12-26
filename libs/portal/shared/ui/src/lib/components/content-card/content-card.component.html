@@ -6,7 +6,7 @@
         class="content-card__activation"
         role="button"
         tabindex="0"
-        [attr.aria-label]="title()"
+        [attr.aria-label]="accessibleName()"
         [attr.aria-disabled]="disabled() || null"
         (click)="onCardClick()"
         (keydown.enter)="onCardKey($event)"
@@ -45,6 +45,11 @@
                     aria-hidden="true"
                 >
                     <span class="cover-title-overlay__text">{{ title() }}</span>
+                    @if (sourceLabel()) {
+                        <span class="cover-title-overlay__meta">{{
+                            sourceLabel()
+                        }}</span>
+                    }
                 </div>
             }
 
@@ -71,19 +76,29 @@
                 <!-- Not a heading: role="button" hides the semantics of
                      its children, and the card is named by its label. -->
                 <div class="card-title">{{ title() }}</div>
-                @if (statusLabel()) {
-                    <p class="date-info" data-testid="favorite-catalog-status">
-                        {{ statusLabel() }}
-                    </p>
-                } @else if (date()) {
+                @if (statusLabel() || date() || sourceLabel()) {
                     <p class="date-info">
-                        {{
-                            date()
-                                | date
-                                    : 'd MMM, HH:mm'
-                                    : undefined
-                                    : currentLocale()
-                        }}
+                        @if (sourceLabel()) {
+                            <span
+                                class="source-label"
+                                data-test-id="card-source"
+                                [title]="sourceLabel()"
+                                >{{ sourceLabel() }}</span
+                            >
+                        }
+                        @if (statusLabel()) {
+                            <span data-testid="favorite-catalog-status">{{
+                                statusLabel()
+                            }}</span>
+                        } @else if (date()) {
+                            <span>{{
+                                date()
+                                    | date
+                                        : 'd MMM, HH:mm'
+                                        : undefined
+                                        : currentLocale()
+                            }}</span>
+                        }
                     </p>
                 }
             </div>
