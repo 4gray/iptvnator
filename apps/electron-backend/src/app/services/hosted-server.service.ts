@@ -8,8 +8,6 @@ import {
     type UtilityProcess,
 } from 'electron';
 import {
-    HOSTED_SERVER_ACCESS_CODE,
-    HOSTED_SERVER_CONTROL,
     HOSTED_SERVER_PORT,
     type HostedServerMode,
     type HostedServerStatus,
@@ -29,7 +27,6 @@ import {
     HOSTED_SERVER_LOCAL_URL,
     setHostedServerSession,
 } from './hosted-server-session';
-import { legacyHostedControl } from './hosted-legacy-control';
 import {
     hostedAccessCode,
     hostedDataDir,
@@ -46,17 +43,20 @@ import {
 } from './hosted-mode-config';
 import {
     registerHostedCloudflareEvents,
+    refreshHostedCloudflareStatus,
     stopHostedCloudflare,
     startHostedCloudflare,
     shutdownHostedCloudflare,
 } from './hosted-cloudflare.service';
+import { registerHostedCloudflareSetup } from './hosted-cloudflare-setup-events';
+import { registerHostedServerControl } from './hosted-server-control-events';
 import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 const PORT = HOSTED_SERVER_PORT;
 
 let child: UtilityProcess | undefined;
 let state: HostedServerStatus = { state: 'stopped' };
 let transition = Promise.resolve();
-let checkingRoute = false;
+let checkingRoute: Promise<void> | undefined;
 
 function status(): HostedServerStatus {
     const { entry, assets } = hostedWorkerPaths();
@@ -218,18 +218,29 @@ async function start(
     }
 }
 
-function verifyPublicRoute(): void {
-    if (checkingRoute || state.mode !== 'cloudflare' || !state.endpoint) return;
+function verifyPublicRoute(): Promise<void> | undefined {
+    if (checkingRoute) return checkingRoute;
+    if (
+        state.state !== 'running' ||
+        state.mode !== 'cloudflare' ||
+        !state.endpoint
+    )
+        return;
     const worker = child;
-    checkingRoute = true;
-    void checkHostedPublicRoute(state.endpoint)
+    const endpoint = state.endpoint;
+    checkingRoute = checkHostedPublicRoute(endpoint)
         .then((publicRoute) => {
-            if (worker === child && state.state === 'running')
+            if (
+                worker === child &&
+                state.state === 'running' &&
+                state.endpoint === endpoint
+            )
                 state = { ...state, publicRoute };
         })
         .finally(() => {
-            checkingRoute = false;
+            checkingRoute = undefined;
         });
+    return checkingRoute;
 }
 
 async function shutdownWorker(): Promise<void> {
@@ -322,11 +333,21 @@ export function registerHostedServerEvents(
 ): void {
     registerHostedCloudflareEvents(
         getWindow,
-        () =>
-            !state.mode &&
-            state.state === 'running' &&
-            !!state.httpsOrigin &&
-            !state.httpsError,
+        () => {
+            if (
+                state.state !== 'running' ||
+                !state.httpsOrigin ||
+                state.httpsError
+            )
+                return false;
+            if (!state.mode) return true; // legacy HTTPS ingress
+            const config = store.get(HOSTED_SERVER_MODE);
+            return (
+                state.mode === 'cloudflare' &&
+                config?.mode === 'cloudflare' &&
+                config.managed
+            );
+        },
         enqueue
     );
     const checkSender = (event: IpcMainInvokeEvent) => {
@@ -336,67 +357,45 @@ export function registerHostedServerEvents(
         )
             throw new Error('Invalid hosted server request');
     };
-    registerHostedDeviceEvents(checkSender, status, enqueue);
-    handleBridgeInvoke(
-        ipcMain,
-        'hostedServerControl',
-        (event, command: unknown) => {
-            checkSender(event);
-            if (command === 'status') {
-                verifyPublicRoute();
-                return status();
-            }
-            if (command === 'stop')
-                return run(async () => {
-                    store.set(HOSTED_SERVER_ENABLED, false);
-                    await shutdownWorker();
-                });
-            if (
-                command &&
-                typeof command === 'object' &&
-                'start' in command &&
-                command.start === true
-            ) {
-                if ('configuration' in command) {
-                    const mode = validateHostedMode(
-                        command.configuration,
-                        privateLanAddresses()
-                    );
-                    const token = validateHostedTunnelToken(command, mode);
-                    return run(async () => {
-                        await shutdownWorker();
-                        await start(
-                            mode.mode === 'lan' ? mode.address : '',
-                            mode,
-                            token
-                        );
-                    });
-                }
-                const address =
-                    'lanAddress' in command ? command.lanAddress : '';
+    registerHostedCloudflareSetup(
+        checkSender,
+        () => state.state === 'stopped' || state.state === 'error',
+        (configuration, token) =>
+            run(async () => {
                 if (
-                    typeof address !== 'string' ||
-                    (address && !privateLanAddresses().includes(address))
+                    child ||
+                    (state.state !== 'stopped' && state.state !== 'error')
                 )
-                    throw new Error('Invalid hosted server address');
-                return run(() => start(address));
-            }
-            const result = legacyHostedControl(command, {
-                state: () => state,
-                setState: (value) => {
-                    state = value;
-                },
-                worker: () => child,
-                availableAddresses: privateLanAddresses,
-                savedAddress: () => store.get(HOSTED_SERVER_LAN_ADDRESS, ''),
-                stop: shutdownWorker,
-                start,
-                run,
-            });
-            if (result) return result;
-            throw new Error('Invalid hosted server command');
-        }
+                    throw new Error('Stop hosting first');
+                const mode = validateHostedMode(
+                    configuration,
+                    privateLanAddresses()
+                );
+                await start(
+                    '',
+                    mode,
+                    validateHostedTunnelToken({ connectorToken: token }, mode)
+                );
+            })
     );
+    registerHostedDeviceEvents(checkSender, status, enqueue, async () => {
+        const connector = await refreshHostedCloudflareStatus();
+        return connector.state === 'running' && connector.ready === true;
+    });
+    registerHostedServerControl(checkSender, {
+        state: () => state,
+        setState: (value) => {
+            state = value;
+        },
+        worker: () => child,
+        status,
+        verifyPublicRoute,
+        availableAddresses: privateLanAddresses,
+        savedAddress: () => store.get(HOSTED_SERVER_LAN_ADDRESS, ''),
+        stop: shutdownWorker,
+        start,
+        run,
+    });
     handleBridgeInvoke(ipcMain, 'hostedServerAccessCode', (event) => {
         checkSender(event);
         if (state.state !== 'running' || state.mode)

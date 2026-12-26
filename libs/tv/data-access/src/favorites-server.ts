@@ -1,3 +1,4 @@
+import { libraryFetch } from './native-library-fetch';
 import type { Source } from '@iptvnator/tv/util';
 import { librarySource, sameLibrarySource } from './library-sources';
 import {
@@ -38,20 +39,25 @@ export class ServerFavorites {
     ) {
         if (signal.aborted)
             throw new FavoritesError('Shared favorite request cancelled.');
-        const response = await fetch(`${this.url}/v1${path}`, {
-            ...init,
-            signal,
-            credentials: 'omit',
-            cache: 'no-store',
-            redirect: 'error',
-            headers: {
-                ...(this.token
-                    ? { Authorization: `Bearer ${this.token}` }
-                    : {}),
-                'x-iptvnator-instance-id': this.instanceId,
-                ...init.headers,
-            },
-        });
+        const response = await libraryFetch(
+            this.url,
+            '/v1' + path,
+            this.instanceId,
+            {
+                ...init,
+                signal,
+                credentials: 'omit',
+                cache: 'no-store',
+                redirect: 'error',
+                headers: {
+                    ...(this.token
+                        ? { Authorization: `Bearer ${this.token}` }
+                        : {}),
+                    'x-iptvnator-instance-id': this.instanceId,
+                    ...init.headers,
+                },
+            }
+        );
         if (!response.ok)
             throw new FavoritesError(
                 response.status === 401
