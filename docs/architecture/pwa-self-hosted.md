@@ -1738,6 +1738,11 @@ refresh or manual import can proceed.
 Allocation and verification update the shared context
 cache inside a short IndexedDB read/write transaction, rechecking it after acquiring
 the transaction so concurrent renderers cannot allocate competing namespaces.
+The transaction does not order `localStorage`, whose writes reach other tabs a
+moment later. Each change of the contexts therefore takes the next revision,
+stored with the lock and, after the contexts, in `localStorage`
+(`<contexts key>:revision`). A tab that holds the lock but does not see its
+revision yet releases it and retries, for up to one second.
 Network requests stay outside this critical section; Web Locks are not required.
 A known source replacement retires this mapping and leaves its old queue parked;
 profile and consent changes keep their existing fences. Access/source refusals and

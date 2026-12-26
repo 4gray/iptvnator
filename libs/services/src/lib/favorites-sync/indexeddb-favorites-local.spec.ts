@@ -53,7 +53,7 @@ describe('favorites outbox in real browser IndexedDB', () => {
                         return saved;
                     };
                     const client = new api.FavoritesSyncClient(store, {instanceId: 'cold-nas', deviceId: 'device-' + tab, contexts: readContexts(), readContexts,
-                        serializeContexts: change => store.serialize(change), consent: () => 'consent', request: async () => ({status:503}),
+                        serializeContexts: change => store.serialize(change, key), consent: () => 'consent', request: async () => ({status:503}),
                         remember: values => localStorage.setItem(key, JSON.stringify(values)), changed: () => {}});
                     for (let i=0;i<8;i++) await client.set('cold-' + i, {provider:'xtream', kind:'movie', id:String(tab + 1)}, true);
                 }, tab);
