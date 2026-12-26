@@ -10,7 +10,7 @@ import {
     verifyCatalogueSource,
 } from './server-catalog-provider';
 
-function safePoster(value: unknown, source: Source) {
+export function safeCataloguePoster(value: unknown, source: Source) {
     const poster = artwork(value);
     if (!poster) return undefined;
     try {
@@ -37,13 +37,33 @@ function safePoster(value: unknown, source: Source) {
     }
 }
 
+type ArtworkKind = 'movie' | 'series' | 'live';
+type PublishArtwork = (
+    posters: Map<string, string>,
+    checked: Media[],
+    retrySoon?: boolean
+) => void;
+type ArtworkRead = {
+    library: ServerCatalogueLibrary;
+    source: Source;
+    signal: AbortSignal;
+    etag: string;
+    warmOnly: boolean;
+    allowExact: boolean;
+    budget: number;
+    attempted: Set<string>;
+    publish: PublishArtwork;
+};
+
 /** Read only matching IDs from the verified stored account. No title queries or whole TV lists. */
 export async function catalogueArtwork(
     library: ServerCatalogueLibrary,
     source: Source,
     items: Media[],
     signal: AbortSignal,
-    publish: (posters: Map<string, string>) => void
+    publish: PublishArtwork,
+    allowExact = true,
+    attempted = new Set<string>()
 ) {
     if (
         source.provider !== 'xtream' ||
@@ -52,51 +72,139 @@ export async function catalogueArtwork(
     )
         return;
     const etag = await verifyCatalogueSource(library, source, signal);
+    const warmOnly = await library.supportsWarmArtwork(signal);
+    const read: ArtworkRead = {
+        library,
+        source,
+        signal,
+        etag,
+        warmOnly,
+        allowExact,
+        budget: allowExact ? 4 : 0,
+        attempted,
+        publish,
+    };
     for (const kind of ['movie', 'series', 'live'] as const) {
-        const targets = items.filter(
-            (item) =>
-                item.sourceId === source.id &&
-                item.kind === kind &&
-                !item.poster &&
-                item.providerId.length > 0 &&
-                item.providerId.length <= 128
+        const targets = items.filter((item) =>
+            artworkTarget(item, source, kind)
         );
         for (
             let i = 0;
             i < targets.length && !signal.aborted;
             i += XTREAM_CATALOGUE_PAGE_SIZE
-        ) {
-            const batch = targets.slice(i, i + XTREAM_CATALOGUE_PAGE_SIZE);
-            const ids = [...new Set(batch.map((item) => item.providerId))];
-            const result = await library.catalogue(
-                source.libraryId,
-                {
-                    ids,
-                    kind,
-                    page: 0,
-                    limit: XTREAM_CATALOGUE_PAGE_SIZE,
-                    sort: 'provider',
-                    q: '',
-                    category: '',
-                    refresh: false,
-                },
-                etag,
-                signal
-            );
+        )
             if (
-                !validPage(result, kind, 0) ||
-                result.lookup !== true ||
-                result.stale ||
-                result.sourceEtag !== etag ||
-                signal.aborted ||
-                (await verifyAccount(library, source, signal)) !== etag ||
-                signal.aborted
+                !(await fetchBatch(
+                    read,
+                    kind,
+                    targets.slice(i, i + XTREAM_CATALOGUE_PAGE_SIZE)
+                ))
             )
                 return;
-            const found = collectPosters(result.items, batch, kind, source);
-            if (found.size && !signal.aborted) publish(found);
-        }
     }
+}
+
+function artworkTarget(item: Media, source: Source, kind: ArtworkKind) {
+    return (
+        item.sourceId === source.id &&
+        item.kind === kind &&
+        !item.poster &&
+        item.providerId.length > 0 &&
+        item.providerId.length <= 128
+    );
+}
+
+async function current(read: ArtworkRead) {
+    return (
+        !read.signal.aborted &&
+        (await verifyAccount(read.library, read.source, read.signal)) ===
+            read.etag &&
+        !read.signal.aborted
+    );
+}
+
+async function fetchBatch(
+    read: ArtworkRead,
+    kind: ArtworkKind,
+    batch: Media[]
+) {
+    const { library, source, signal, etag, warmOnly, publish } = read;
+    const ids = [...new Set(batch.map((item) => item.providerId))];
+    const result = await library.catalogue(
+        source.libraryId!,
+        {
+            ids,
+            ...(warmOnly ? { cacheOnly: true as const } : {}),
+            kind,
+            page: 0,
+            limit: XTREAM_CATALOGUE_PAGE_SIZE,
+            sort: 'provider',
+            q: '',
+            category: '',
+            refresh: false,
+        },
+        etag,
+        signal
+    );
+    if (warmOnly && isUncached(result, etag))
+        return coldBatch(read, kind, batch);
+    if (
+        !validPage(result, kind, 0) ||
+        result.lookup !== true ||
+        result.stale ||
+        result.sourceEtag !== etag ||
+        !(await current(read))
+    )
+        return false;
+    const found = collectPosters(result.items, batch, kind, source);
+    if (!signal.aborted) publish(found, batch);
+    return true;
+}
+
+function exactCandidate(read: ArtworkRead, item: Media) {
+    return (
+        !read.attempted.has(item.id) &&
+        /^\d{1,15}$/.test(item.providerId) &&
+        Number(item.providerId) > 0
+    );
+}
+
+async function coldBatch(read: ArtworkRead, kind: ArtworkKind, batch: Media[]) {
+    if (!(await current(read))) return false;
+    const exactAvailable =
+        kind !== 'live' &&
+        read.allowExact &&
+        batch.some((item) => exactCandidate(read, item)) &&
+        (await read.library.supportsProviderMetadata(read.signal));
+    if (read.budget && exactAvailable && !(await exactBatch(read, batch)))
+        return false;
+    // Cold/unknown remains retryable; no item absence is inferred.
+    if (!read.signal.aborted)
+        read.publish(
+            new Map(),
+            batch,
+            exactAvailable && batch.some((item) => exactCandidate(read, item))
+        );
+    return true;
+}
+
+async function exactBatch(read: ArtworkRead, batch: Media[]) {
+    for (const item of batch) {
+        if (!read.budget || read.signal.aborted) break;
+        if (!exactCandidate(read, item)) continue;
+        read.budget--;
+        read.attempted.add(item.id);
+        const poster = await exactPoster(
+            read.library,
+            read.source,
+            item,
+            read.etag,
+            read.signal
+        );
+        if (!(await current(read))) return false;
+        read.publish(poster ? new Map([[item.id, poster]]) : new Map(), [item]);
+    }
+    return true;
 }
 
 function collectPosters(
@@ -115,8 +223,60 @@ function collectPosters(
                         : (row.stream_id ?? row.id)
                 ) === item.providerId
         );
-        const poster = safePoster(row?.stream_icon ?? row?.cover, source);
+        const poster = safeCataloguePoster(
+            row?.stream_icon ?? row?.cover,
+            source
+        );
         if (poster) found.set(item.id, poster);
     }
     return found;
+}
+
+function isUncached(value: unknown, etag: string): boolean {
+    const page = value as XtreamCataloguePage;
+    return (
+        !!page &&
+        page.uncached === true &&
+        page.lookup === true &&
+        page.sourceEtag === etag &&
+        page.revision === 0 &&
+        Array.isArray(page.items) &&
+        page.items.length === 0 &&
+        page.total === 0 &&
+        !page.stale
+    );
+}
+
+async function exactPoster(
+    library: ServerCatalogueLibrary,
+    source: Source,
+    item: Media,
+    etag: string,
+    signal: AbortSignal
+) {
+    const abort = new AbortController();
+    const cancel = () => abort.abort();
+    signal.addEventListener('abort', cancel);
+    const timer = setTimeout(cancel, 5000);
+    try {
+        if (signal.aborted) return undefined;
+        const payload = (await library.providerMetadata(
+            source.libraryId!,
+            item.kind === 'series' ? 'get_series_info' : 'get_vod_info',
+            item.providerId,
+            etag,
+            abort.signal
+        )) as { info?: { cover?: unknown; movie_image?: unknown } };
+        if (!abort.signal.aborted)
+            return safeCataloguePoster(
+                payload?.info?.movie_image ?? payload?.info?.cover,
+                source
+            );
+    } catch {
+        // Unknown art stays a placeholder until another authorized warm lookup.
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', cancel);
+    }
+    return undefined;
 }

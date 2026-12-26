@@ -1,9 +1,14 @@
 import {
+    libraryCredentialKey,
+    validateAccess,
+} from './cloudflare-access-session';
+import {
     initialData,
     LatestRequest,
     type UserData,
     type Progress,
     type LibrarySettings,
+    type TvAccessSession,
     type ProfilePersonalState,
 } from '@iptvnator/tv/util';
 import {
@@ -69,7 +74,7 @@ function sameConnection(
         !!b &&
         a.url === b.url &&
         a.instanceId === b.instanceId &&
-        a.token === b.token
+        libraryCredentialKey(a) === libraryCredentialKey(b)
     );
 }
 /** Legacy PR8 context keys are safe only within this validated named partition.
@@ -161,6 +166,36 @@ export class UserDataRepository {
         );
         return operation;
     }
+    /** OAuth rotation is a global device credential update, not a profile change. */
+    renewCloudflare(previous: TvAccessSession, next: TvAccessSession) {
+        return this.enqueue(async () => {
+            const library = this.defaultData.library;
+            const current = library?.access;
+            if (
+                !this.loaded ||
+                !library ||
+                !current ||
+                current.deviceKey !== previous.deviceKey ||
+                current.origin !== previous.origin ||
+                current.instanceId !== previous.instanceId ||
+                current.refreshToken !== previous.refreshToken ||
+                current.accessToken !== previous.accessToken ||
+                current.provider !== previous.provider ||
+                current.clientId !== previous.clientId ||
+                next.deviceKey !== current.deviceKey ||
+                next.provider !== current.provider ||
+                next.clientId !== current.clientId
+            )
+                throw stale();
+            validateAccess(next, library.url, library.instanceId);
+            const updated = {
+                ...this.defaultData,
+                library: { ...library, access: next },
+            };
+            this.defaultData = (await this.storage.write(updated)) ?? updated;
+            this.publish();
+        });
+    }
     async activateProfile(
         id: string,
         pin: string,
@@ -192,7 +227,8 @@ export class UserDataRepository {
             const client = new ServerLibrary(
                 library.url,
                 library.token,
-                library.instanceId
+                library.instanceId,
+                library.access
             );
             const profile = await client.selectProfile(id, pin, job.signal);
             check();

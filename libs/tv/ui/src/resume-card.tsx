@@ -1,3 +1,4 @@
+import { ArtworkImage } from './artwork-image';
 import { Progress, mediaTitle, progressLabel } from '@iptvnator/tv/util';
 import { TvIcon } from './icon';
 
@@ -43,15 +44,7 @@ export function ResumeCard({
                         />
                     </span>
                     {poster ? (
-                        <img
-                            key={poster}
-                            src={poster}
-                            alt=""
-                            loading="lazy"
-                            onError={(event) => {
-                                event.currentTarget.style.display = 'none';
-                            }}
-                        />
+                        <ArtworkImage key={poster} src={poster} />
                     ) : null}
                     <span class="resume-options" aria-hidden="true">
                         <TvIcon name="more" />

@@ -1,3 +1,5 @@
+import { TvSearchField } from './tv-search-field';
+import { CategoryPicker } from './category-picker';
 import { ChannelLogo, Empty, VirtualCollection } from '@iptvnator/tv/ui';
 import type { Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
@@ -122,9 +124,23 @@ function Channels({
                 )}
             />
             {!tv.busy && !tv.catalogError && !items.length ? (
-                <Empty>No channels in this category.</Empty>
+                <Empty>
+                    {tv.route.query.trim()
+                        ? 'No matching channels.'
+                        : 'No channels in this category.'}
+                </Empty>
             ) : null}
         </>
+    );
+}
+function ChannelSearch({ tv }: { tv: TvModel }) {
+    return (
+        <TvSearchField
+            tv={tv}
+            label="Search channels"
+            focusKey="live-search"
+            className="channel-search"
+        />
     );
 }
 export function LiveChannels({
@@ -138,6 +154,7 @@ export function LiveChannels({
 }) {
     const pinned =
         tv.playing &&
+        !tv.route.query.trim() &&
         tv.route.category === tv.playingCategory &&
         !tv.catalog.items.some((item) => item.id === tv.playing?.id)
             ? tv.playing
@@ -149,6 +166,20 @@ export function LiveChannels({
                 <section class="category-pane" aria-label="Channel categories">
                     <div class="channel-pane-header">
                         <h2>Categories</h2>
+                        <CategoryPicker
+                            key={JSON.stringify([
+                                tv.data.activeId,
+                                tv.categorySelection.scope,
+                            ])}
+                            selection={tv.categorySelection}
+                            client={tv.guideClient}
+                            kind="live"
+                            m3u={
+                                tv.data.sources.find(
+                                    (s) => s.id === tv.data.activeId
+                                )?.provider === 'm3u'
+                            }
+                        />
                     </div>
                     <div class="category-list">
                         <Categories tv={tv} browse={browse} error={false} />
@@ -159,7 +190,10 @@ export function LiveChannels({
                     aria-label="Channels"
                     onKeyDown={(event) => {
                         // Left returns to the open category, not the nearest row.
-                        if (event.key !== 'ArrowLeft' && event.keyCode !== 37)
+                        if (
+                            (event.target as HTMLElement).closest('input') ||
+                            (event.key !== 'ArrowLeft' && event.keyCode !== 37)
+                        )
                             return;
                         event.preventDefault();
                         event.stopPropagation();
@@ -168,6 +202,7 @@ export function LiveChannels({
                 >
                     <div class="channel-pane-header">
                         <h2>{browse.categoryName}</h2>
+                        <ChannelSearch tv={tv} />
                     </div>
                     <div class="channels" key={tv.catalogKey}>
                         <Channels
@@ -200,6 +235,7 @@ export function LiveChannels({
                         {browse.categoryName}
                     </button>
                 )}
+                {!browse.categoriesOpen ? <ChannelSearch tv={tv} /> : null}
                 <span class="muted">
                     {browse.categoriesOpen
                         ? 'Choose a category'

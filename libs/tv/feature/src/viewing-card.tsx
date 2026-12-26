@@ -12,6 +12,13 @@ import { navigationOrigin, type NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
 import { WatchedButton } from './watched-button';
 
+export interface ViewingCardActions {
+    play: (item: Media, origin?: NavigationOrigin) => void;
+    open: (item: Media, origin?: NavigationOrigin) => void;
+    leave: () => void;
+    pendingItemId?: string;
+}
+
 /** One cover owns the focus origin for all of its menu actions. */
 export function ViewingCard({
     tv,
@@ -25,11 +32,7 @@ export function ViewingCard({
 }: {
     tv: TvModel;
     progress: Progress;
-    actions: {
-        play: (item: Media, origin?: NavigationOrigin) => void;
-        open: (item: Media, origin?: NavigationOrigin) => void;
-        leave: () => void;
-    };
+    actions: ViewingCardActions;
     date?: number;
     poster?: string;
     historyOnly?: boolean;
@@ -66,6 +69,7 @@ export function ViewingCard({
                     ])
                 }
                 open={() => {
+                    if (actions.pendingItemId === item.id) return;
                     actions.leave();
                     origin.current = navigationOrigin(focusKey);
                     setMenu(true);

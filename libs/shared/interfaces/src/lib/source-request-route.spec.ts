@@ -1,4 +1,7 @@
-import { sourceRequestRoute } from './source-request-route';
+import {
+    sourceRequestPayload,
+    sourceRequestRoute,
+} from './source-request-route';
 
 const KIDS = 'profile:11111111-1111-4111-8111-111111111111' as const;
 const encoded = encodeURIComponent(KIDS);
@@ -104,7 +107,134 @@ describe('sourceRequestRoute', () => {
             method,
         });
     });
+    it('keeps the category patch envelope exact, and sends no patch for read', () => {
+        const patch = {
+            sourceIncarnation: 'incarnation-1',
+            changes: [{ categoryId: 'A+B', enabled: false }],
+        };
+        expect(
+            sourceRequestPayload({
+                operation: 'category-selection-update',
+                id: 's',
+                scope: 'shared',
+                revision: '"category-1"',
+                categorySelection: { section: 'live', patch },
+            })
+        ).toBe(patch);
+        expect(
+            sourceRequestPayload({
+                operation: 'category-selection-read',
+                id: 's',
+                scope: 'shared',
+                categorySelection: { section: 'live' },
+            })
+        ).toBeUndefined();
+    });
 
+    it('binds category-selection routes to exact source, section and profile', () => {
+        expect(
+            sourceRequestRoute({
+                operation: 'category-selection-read',
+                id: 'family/news',
+                scope: KIDS,
+                categorySelection: { section: 'movie' },
+            })
+        ).toEqual({
+            method: 'GET',
+            path: `/v1/playlists/family%2Fnews/category-selection?section=movie&scope=${encoded}`,
+        });
+        expect(
+            sourceRequestRoute({
+                operation: 'category-selection-update',
+                id: 'family/news',
+                scope: 'shared',
+                revision: '"category-1"',
+                categorySelection: {
+                    section: 'live',
+                    patch: {
+                        sourceIncarnation: 'incarnation-1',
+                        changes: [{ categoryId: 'A + B', enabled: false }],
+                    },
+                },
+            })
+        ).toEqual({
+            method: 'PATCH',
+            path: '/v1/playlists/family%2Fnews/category-selection?section=live&scope=shared',
+        });
+    });
+
+    it('rejects missing scope, injected path and unconditioned category writes', () => {
+        expect(() =>
+            sourceRequestRoute({
+                operation: 'category-selection-read',
+                id: 's',
+                categorySelection: { section: 'live' },
+            })
+        ).toThrow();
+        expect(() =>
+            sourceRequestRoute({
+                operation: 'category-selection-read',
+                id: 's',
+                scope: 'shared',
+                categorySelection: {
+                    section: 'live&scope=profile:other' as never,
+                },
+            })
+        ).toThrow();
+        expect(() =>
+            sourceRequestRoute({
+                operation: 'category-selection-update',
+                id: 's',
+                scope: 'shared',
+                categorySelection: {
+                    section: 'series',
+                    patch: { sourceIncarnation: 'incarnation-1', changes: [] },
+                },
+            })
+        ).toThrow();
+        expect(() =>
+            sourceRequestRoute({
+                operation: 'category-selection-update',
+                id: 's',
+                scope: KIDS,
+                revision: '"category-1"',
+                categorySelection: {
+                    section: 'series',
+                    patch: {
+                        sourceIncarnation: 'incarnation-1',
+                        changes: [],
+                        defaultEnabled: false,
+                    },
+                },
+            })
+        ).toThrow();
+    });
+    it.each([
+        '""',
+        'W/"category-1"',
+        '"a b"',
+        '"a"b"',
+        '"a\0b"',
+        '"a\tb"',
+        '"a\rb"',
+        '"a\nb"',
+        '"a\x7fb"',
+        '"valid"\n',
+        '"' + 'a'.repeat(241) + '"',
+    ])('rejects invalid strong category revision %j', (revision) => {
+        expect(() =>
+            sourceRequestRoute({
+                operation: 'category-selection-update',
+                id: 's',
+                scope: 'shared',
+                revision,
+                categorySelection: {
+                    section: 'live',
+                    patch: { sourceIncarnation: 'incarnation-1', changes: [] },
+                },
+            })
+        ).toThrow('Invalid category selection request');
+    });
     it('refuses an operation named like an Object method', () => {
         expect(() =>
             sourceRequestRoute({ operation: 'toString' as never })

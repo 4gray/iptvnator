@@ -1,40 +1,16 @@
+import {
+    connection,
+    type SourceRequest,
+    sourceJob,
+    sameSourceIntent,
+    sourceActionContext,
+} from './source-action-intent';
 import { isCollectionView, isSavedView } from './navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
-import { isBackKey, type Media, type Source } from '@iptvnator/tv/util';
+import { isBackKey, type Media } from '@iptvnator/tv/util';
 import { navigationOrigin, type NavigationOrigin } from './use-route-history';
 import type { TvModel } from './use-tv';
-
-const connection = (s: Source) =>
-    JSON.stringify([
-        s.id,
-        s.provider,
-        s.url,
-        s.username,
-        s.password,
-        s.macAddress,
-        s.serialNumber,
-        s.deviceId1,
-        s.deviceId2,
-        s.signature1,
-        s.signature2,
-        s.userAgent,
-        s.referrer,
-        s.origin,
-        s.m3uItems,
-    ]);
-interface SourceRequest {
-    item: Media;
-    intent: 'open' | 'play' | 'previous';
-    origin: NavigationOrigin;
-    source: string;
-    provider: Source['provider'];
-    backend: string;
-    activated: boolean;
-    generation: number;
-    context: string;
-    retryLabel: string;
-}
 
 /** Saved items activate their exact source before opening or playing. */
 export function useSourceActions(
@@ -45,17 +21,14 @@ export function useSourceActions(
         busy: boolean;
     }
 ) {
-    const context = JSON.stringify([
-        tv.route.view,
-        tv.route.kind,
-        tv.data.favoriteScope,
-    ]);
+    const context = sourceActionContext(tv);
     const [pending, setPending] = useState<SourceRequest>();
     const request = useRef<SourceRequest>();
     const details = useRef<SourceRequest>();
     const playback = useRef<{
         job: SourceRequest;
         controller: AbortController;
+        inFlight: boolean;
     }>();
     const generation = useRef(0);
     const sourceSave = useRef<{ done: boolean }>();
@@ -111,7 +84,11 @@ export function useSourceActions(
             (job.item.kind === 'live' &&
                 isCollectionView(current.tv.route.view))
         ) {
-            const owned = { job, controller: new AbortController() };
+            const owned = {
+                job,
+                controller: new AbortController(),
+                inFlight: true,
+            };
             playback.current = owned;
             setPending(job);
             void current.tv
@@ -136,6 +113,7 @@ export function useSourceActions(
                 )
                 .then((started) => {
                     if (playback.current !== owned) return;
+                    owned.inFlight = false;
                     // A failed resolution retains ownership of its Retry notice
                     // until the user retries, changes title or leaves Home.
                     if (started) {
@@ -179,6 +157,16 @@ export function useSourceActions(
                 : !isSavedView(current.route.view) || current.fullscreen
         )
             return;
+        if (
+            sameSourceIntent(
+                item,
+                intent,
+                request.current,
+                playback.current,
+                details.current
+            )
+        )
+            return;
         abortIntent();
         const source = current.data.sources.find((s) => s.id === item.sourceId);
         if (!source) {
@@ -188,28 +176,15 @@ export function useSourceActions(
             return;
         }
         current.setError('');
-        const job: SourceRequest = {
+        const job = sourceJob(
             item,
             intent,
             origin,
-            source: connection(source),
-            provider: source.provider,
-            backend: JSON.stringify([
-                current.data.backend,
-                current.data.backendToken,
-            ]),
-            activated: false,
-            generation: generation.current,
-            context,
-            retryLabel:
-                intent === 'previous'
-                    ? 'Retry previous channel'
-                    : current.route.view === 'home'
-                      ? 'Retry Home title'
-                      : current.route.view === 'history'
-                        ? 'Retry History title'
-                        : 'Retry favorite',
-        };
+            source,
+            current,
+            generation.current,
+            context
+        );
         if (
             item.sourceId === current.data.activeId &&
             current.ready &&
@@ -360,6 +335,7 @@ export function useSourceActions(
         previous: (item: Media) =>
             start(item, 'previous', navigationOrigin('player-previous')),
         pending: !!pending,
+        pendingItemId: pending?.item.id,
         sourceName: pending
             ? tv.data.sources.find(
                   (source) => source.id === pending.item.sourceId
