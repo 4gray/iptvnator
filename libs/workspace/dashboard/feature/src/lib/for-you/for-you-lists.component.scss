@@ -20,7 +20,7 @@
     max-width: 100%;
     border: 0;
     border-radius: var(--app-radius-full);
-    padding: 6px 12px;
+    padding: var(--app-space-1-5) var(--app-space-3);
     font: inherit;
     font-size: var(--app-text-sm);
     font-weight: 500;
@@ -59,7 +59,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--app-space-1);
-    margin: calc(var(--app-space-1) * -1) calc(var(--app-space-2) * -1);
+    margin: calc(var(--app-space-1) - var(--app-space-2))
+        calc(var(--app-space-2) - var(--app-space-4));
 }
 
 .lists__name {

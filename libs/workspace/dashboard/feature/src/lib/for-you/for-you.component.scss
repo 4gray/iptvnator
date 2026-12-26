@@ -3,7 +3,7 @@
 
 :host {
     display: block;
-    padding: 24px 28px 40px;
+    padding: var(--app-space-6) var(--app-space-6) var(--app-space-10);
     box-sizing: border-box;
     min-height: 100%;
 }
@@ -28,7 +28,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--app-space-1);
-    margin: calc(var(--app-space-1) * -1) calc(var(--app-space-2) * -1);
+    margin: calc(var(--app-space-1) - var(--app-space-2))
+        calc(var(--app-space-2) - var(--app-space-4));
 }
 
 .for-you__title {
@@ -65,7 +66,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--app-space-4);
-    margin-bottom: calc(var(--app-space-4) * -1);
+    margin-bottom: calc(var(--app-space-4) - var(--app-space-8));
 }
 
 .for-you__chips {
@@ -83,7 +84,7 @@
 .for-you__chip {
     border: 0;
     border-radius: var(--app-radius-full);
-    padding: 6px 12px;
+    padding: var(--app-space-1-5) var(--app-space-3);
     font: inherit;
     font-size: var(--app-text-sm);
     font-weight: 500;
@@ -200,7 +201,7 @@
 
 .for-you__seed-remove {
     flex-shrink: 0;
-    margin-inline: calc(var(--app-space-2) * -1);
+    margin-inline: calc(var(--app-space-2) - var(--app-space-4));
     color: var(--app-muted-color);
 }
 
@@ -215,11 +216,11 @@
 
 @include bp.width-below(compact) {
     :host {
-        padding: 16px 16px var(--app-space-8);
+        padding: var(--app-space-4) var(--app-space-4) var(--app-space-8);
     }
 }
 
-@media (max-width: 960px) {
+@include bp.width-below(laptop) {
     .for-you__body {
         grid-template-columns: minmax(0, 1fr);
     }
