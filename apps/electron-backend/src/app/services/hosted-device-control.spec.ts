@@ -22,11 +22,13 @@ describe('hosted device control', () => {
         [HostedWorkerRequest]
     >();
     let status: HostedServerStatus;
+    const managedConnectorRunning = jest.fn();
     const invoke = (command: unknown) =>
         jest.mocked(ipcMain.handle).mock.lastCall![1]({} as never, command);
 
     beforeEach(() => {
         jest.clearAllMocks();
+        managedConnectorRunning.mockReturnValue(false);
         worker.mockReset().mockResolvedValue({ status: 204, body: undefined });
         status = {
             state: 'running',
@@ -42,7 +44,8 @@ describe('hosted device control', () => {
         registerHostedDeviceEvents(
             jest.fn(),
             () => status,
-            (operation) => operation()
+            (operation) => operation(),
+            managedConnectorRunning
         );
         expect(ipcMain.handle).toHaveBeenCalledWith(
             HOSTED_DEVICE_CONTROL,
@@ -53,6 +56,19 @@ describe('hosted device control', () => {
     afterEach(() => {
         setHostedServerSession();
         jest.restoreAllMocks();
+    });
+
+    it('revokes all devices through owner worker even when pairing is unavailable', async () => {
+        status.publicRoute = 'unverified';
+        await expect(invoke({ action: 'revoke-all' })).resolves.toBeUndefined();
+        expect(worker).toHaveBeenCalledWith({
+            path: '/v1/devices',
+            method: 'DELETE',
+        });
+        worker.mockResolvedValueOnce({ status: 500, body: undefined });
+        await expect(invoke({ action: 'revoke-all' })).rejects.toThrow(
+            'Hosted device request failed'
+        );
     });
 
     it('only creates tunnel invitations for an Access-protected route and uses the worker', async () => {
@@ -81,6 +97,38 @@ describe('hosted device control', () => {
         await expect(invoke({ action: 'invite' })).rejects.toThrow(
             'Invalid hosted device invitation'
         );
+    });
+
+    it('fails closed for a managed connector that is not running, but leaves device management available', async () => {
+        status.configuration = {
+            mode: 'cloudflare',
+            origin,
+            team: 'example-team',
+            audience: 'a'.repeat(64),
+            managed: true,
+            certificatePath: '',
+            keyPath: '',
+        };
+        await expect(invoke({ action: 'invite' })).rejects.toThrow(
+            'Managed Cloudflare connector is unavailable'
+        );
+        expect(worker).not.toHaveBeenCalled();
+        worker.mockResolvedValueOnce({
+            status: 200,
+            body: { pending: [], devices: [] },
+        });
+        await expect(invoke({ action: 'list' })).resolves.toEqual({
+            pending: [],
+            devices: [],
+        });
+        managedConnectorRunning.mockReturnValue(true);
+        worker.mockResolvedValueOnce({
+            status: 201,
+            body: { inviteId, expiresAt },
+        });
+        await expect(invoke({ action: 'invite' })).resolves.toMatchObject({
+            expiresAt,
+        });
     });
 
     it('preserves a requested invitation state and normalizes device approval', async () => {

@@ -31,6 +31,49 @@ const executable = () =>
     );
 let child: ChildProcess | undefined;
 let phase: HostedCloudflareStatus['state'] = 'stopped';
+let metricsPort: number | undefined;
+let edgeReady = false;
+
+/** Only recognize the managed child's own loopback metrics announcement. */
+function observeMetrics(processChild: ChildProcess): void {
+    let tail = '';
+    processChild.stderr?.on('data', (chunk: Buffer | string) => {
+        if (child !== processChild || metricsPort !== undefined) return;
+        tail = (tail + chunk.toString()).slice(-4096);
+        const match =
+            /Starting metrics server on 127\.0\.0\.1:(\d{1,5})\/metrics(?:\s|$)/.exec(
+                tail
+            );
+        const port = match ? Number(match[1]) : 0;
+        if (port > 0 && port <= 65535) {
+            metricsPort = port;
+            tail = '';
+        }
+    });
+}
+
+export async function refreshHostedCloudflareStatus(): Promise<HostedCloudflareStatus> {
+    const current = child;
+    const port = metricsPort;
+    if (!current || phase !== 'running' || port === undefined) {
+        edgeReady = false;
+        return getHostedCloudflareStatus();
+    }
+    let ready = false;
+    try {
+        const response = await fetch(`http://127.0.0.1:${port}/ready`, {
+            redirect: 'error',
+            signal: AbortSignal.timeout(1000),
+        });
+        ready = response.status === 200;
+        void response.body?.cancel().catch(() => undefined);
+    } catch {
+        /* A process can be running without an active edge connection. */
+    }
+    if (child === current && phase === 'running' && metricsPort === port)
+        edgeReady = ready;
+    return getHostedCloudflareStatus();
+}
 
 function secureStorageAvailable(): boolean {
     return (
@@ -49,7 +92,7 @@ function secureStorageAvailable(): boolean {
 function statusSecureStorage(): boolean {
     return process.platform !== 'linux' || secureStorageAvailable();
 }
-function status(): HostedCloudflareStatus {
+function getHostedCloudflareStatus(): HostedCloudflareStatus {
     return {
         state:
             !app.isPackaged || !existsSync(executable())
@@ -57,6 +100,7 @@ function status(): HostedCloudflareStatus {
                 : phase,
         savedToken: existsSync(credential()),
         secureStorage: statusSecureStorage(),
+        ready: phase === 'running' && edgeReady,
     };
 }
 function saveToken(token: string): void {
@@ -89,6 +133,11 @@ export function stopHostedCloudflare(): void {
         phase = 'stopped';
     }
 }
+export function forgetHostedCloudflareCredential(): void {
+    if (child) throw new Error('Stop the connector first');
+    rmSync(credential(), { force: true });
+}
+
 export function shutdownHostedCloudflare(): Promise<void> {
     const processChild = child;
     if (!processChild) return Promise.resolve();
@@ -117,7 +166,7 @@ export function startHostedCloudflare(
     token?: string
 ): Promise<HostedCloudflareStatus> {
     if (child) throw new Error('Connector is already running or stopping');
-    if (status().state === 'unavailable')
+    if (getHostedCloudflareStatus().state === 'unavailable')
         throw new Error('Bundled connector is unavailable');
     if (token !== undefined) saveToken(token);
     const secret = token ?? readToken();
@@ -129,35 +178,48 @@ export function startHostedCloudflare(
     // Avoid loading unrelated settings or logging destinations from the user's home directory.
     writeFileSync(config, '{}\n', { mode: 0o600 });
     phase = 'starting';
+    metricsPort = undefined;
+    edgeReady = false;
     return new Promise((resolve) => {
         let processChild: ChildProcess;
         try {
             processChild = spawn(
                 executable(),
-                ['tunnel', '--config', config, '--no-autoupdate', 'run'],
+                [
+                    'tunnel',
+                    '--config',
+                    config,
+                    '--no-autoupdate',
+                    '--metrics',
+                    '127.0.0.1:0',
+                    '--loglevel',
+                    'info',
+                    'run',
+                ],
                 {
                     env: connectorEnvironment(secret),
-                    stdio: 'ignore',
+                    stdio: ['ignore', 'ignore', 'pipe'],
                     windowsHide: true,
                 }
             );
         } catch {
             phase = 'error';
-            resolve(status());
+            resolve(getHostedCloudflareStatus());
             return;
         }
         child = processChild;
+        observeMetrics(processChild);
         processChild.once('spawn', () => {
             if (child === processChild && phase === 'starting')
                 phase = 'running';
-            resolve(status());
+            resolve(getHostedCloudflareStatus());
         });
         processChild.once('error', () => {
             if (child === processChild) {
                 child = undefined;
                 phase = 'error';
             }
-            resolve(status());
+            resolve(getHostedCloudflareStatus());
         });
         processChild.once('exit', () => {
             if (child === processChild) {
@@ -182,15 +244,15 @@ export function registerHostedCloudflareEvents(
             )
                 throw new Error('Invalid connector request');
             return enqueue(() => {
-                if (command === 'status') return status();
+                if (command === 'status')
+                    return refreshHostedCloudflareStatus();
                 if (command === 'stop') {
                     stopHostedCloudflare();
-                    return status();
+                    return getHostedCloudflareStatus();
                 }
                 if (command === 'forget') {
-                    if (child) throw new Error('Stop the connector first');
-                    rmSync(credential(), { force: true });
-                    return status();
+                    forgetHostedCloudflareCredential();
+                    return getHostedCloudflareStatus();
                 }
                 if (
                     command &&

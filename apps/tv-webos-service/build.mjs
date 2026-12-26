@@ -60,6 +60,10 @@ mkdirSync(out, { recursive: true });
 for (const file of [
     'bootstrap.cjs',
     'native-pairing.cjs',
+    'native-library.cjs',
+    'native-library-http.cjs',
+    'native-library-replies.cjs',
+    'native-access.cjs',
     'isrg-root-x2.pem',
 ]) {
     copyFileSync('apps/tv-webos-service/' + file, out + '/' + file);
@@ -105,6 +109,11 @@ writeFileSync(
                     commands: [
                         { name: 'start', public: false },
                         { name: 'libraryPairing', public: false },
+                        { name: 'libraryRequest', public: false },
+                        { name: 'libraryReply', public: false },
+                        { name: 'secureRequest', public: false },
+                        { name: 'secureReply', public: false },
+                        { name: 'pkce', public: false },
                     ],
                 },
             ],

@@ -11,6 +11,7 @@
                 "production",
                 "^production",
                 { "env": "TV_NIGHTLY_VERSION" },
+                { "env": "TV_SERVER_CLIENT_VERSION" },
                 { "dependentTasksOutputFiles": "**/appinfo.json" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/tv-webos-service"],
@@ -24,7 +25,7 @@
         },
         "test": {
             "dependsOn": ["build"],
-            "command": "tsx --tsconfig apps/tv-webos-service/tsconfig.app.json --test \"apps/tv-webos-service/src/*.spec.ts\" && node apps/tv-webos-service/verify-runtime.mjs"
+            "command": "tsx --tsconfig apps/tv-webos-service/tsconfig.app.json --test \"apps/tv-webos-service/src/*.spec.ts\" && node --test apps/tv-webos-service/native-access.test.cjs && node apps/tv-webos-service/verify-runtime.mjs"
         }
     }
 }
