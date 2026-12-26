@@ -57,6 +57,14 @@ concurrency:
 permissions:
     contents: read
 
+# A stalled git fetch fails after 60 s below 1000 B/s instead of hanging for
+# 10+ minutes; actions/checkout then retries it (3 attempts). Healthy checkouts
+# took at most 41 s, full history included. Keep in sync with ci.yml:
+# a caller's env does not reach a reusable workflow.
+env:
+    GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+    GIT_HTTP_LOW_SPEED_TIME: '60'
+
 # Bound final test failures per Playwright invocation on PRs. Successful retries
 # do not count; master/manual runs use 0 (unlimited) for complete diagnostics.
 # Keep matrix fail-fast disabled so independent OS/shard failures remain visible.
