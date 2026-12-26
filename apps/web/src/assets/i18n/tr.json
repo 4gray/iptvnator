@@ -1903,6 +1903,10 @@
                 "TITLE": "Kaynak kullanılamıyor",
                 "DESCRIPTION": "Kaynağa ulaşılamadı. Sunucu URL'sini kontrol edin veya kaynak tekrar kullanılabilir olduğunda yeniden deneyin."
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "Film listesi bu cihaz için çok büyük",
+                "DESCRIPTION": "Sağlayıcınızdan daha kısa bir film listesi isteyin ve yeniden eşitleyin. (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "Xtream kataloğu sunucu sınırını aşıyor",
                 "DESCRIPTION": "Sunucudaki IPTVNATOR_MAX_PROVIDER_RESPONSE_MB değerini artırın ve sunucuyu yeniden başlatın. Ardından eşitlemeyi tekrar deneyin."

@@ -1903,6 +1903,10 @@
                 "TITLE": "Source unavailable",
                 "DESCRIPTION": "The source could not be reached. Check the server URL or retry when the source is available again."
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "Movie list too large for this device",
+                "DESCRIPTION": "Ask your provider for a smaller movie list, then sync again. (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "Xtream catalog exceeds the server limit",
                 "DESCRIPTION": "Increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on the server and restart it. Then retry the sync."

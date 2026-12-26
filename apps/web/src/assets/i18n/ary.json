@@ -1903,6 +1903,10 @@
                 "TITLE": "المصدر ما متوفرش",
                 "DESCRIPTION": "المصدر ما تلقاش. تحقق من رابط السيرفر ولا حاول مرة أخرى منين يولي المصدر متاح."
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "لائحة الأفلام كبيرة بزاف على هاد الجهاز",
+                "DESCRIPTION": "طلب من المزوّد ديالك لائحة أفلام أصغر، وعاود المزامنة. (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "الكتالوج ديال Xtream فات الحد ديال السيرفر",
                 "DESCRIPTION": "زيد قيمة IPTVNATOR_MAX_PROVIDER_RESPONSE_MB فالسيرفر وعاود شعلو. من بعد عاود جرّب المزامنة."

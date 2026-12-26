@@ -142,6 +142,10 @@ describe('XtreamContentGateComponent', () => {
             'response-too-large',
             'PORTALS.ERROR_VIEW.PROVIDER_RESPONSE_TOO_LARGE.TITLE',
         ],
+        [
+            'movie-list-too-large',
+            'PORTALS.ERROR_VIEW.MOVIE_LIST_TOO_LARGE.TITLE',
+        ],
         ['error', 'PORTALS.ERROR_VIEW.UNKNOWN_ERROR.TITLE'],
     ] as const)(
         'renders the blocked error state for %s imports',
@@ -231,6 +235,7 @@ describe('XtreamContentGateComponent', () => {
         ['error', 'interference'],
         ['cancelled', null],
         ['response-too-large', null],
+        ['movie-list-too-large', null],
     ] as const)(
         'picks the signal screen for %s sources',
         (reason, expectedSignal) => {

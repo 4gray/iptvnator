@@ -1903,6 +1903,10 @@
                 "TITLE": "來源無法使用",
                 "DESCRIPTION": "無法連線至來源。請檢查伺服器網址，或在來源恢復可用後重試。"
             },
+            "MOVIE_LIST_TOO_LARGE": {
+                "TITLE": "電影清單超過此裝置的大小限制",
+                "DESCRIPTION": "請向服務供應商索取較小的電影清單，然後重新同步。 (ERR_RESPONSE_TOO_LARGE)"
+            },
             "PROVIDER_RESPONSE_TOO_LARGE": {
                 "TITLE": "Xtream 目錄超過伺服器大小上限",
                 "DESCRIPTION": "提高伺服器上的 IPTVNATOR_MAX_PROVIDER_RESPONSE_MB 值並重新啟動伺服器，然後再試一次同步。"
