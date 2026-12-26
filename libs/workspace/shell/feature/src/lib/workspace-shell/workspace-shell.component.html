@@ -1,4 +1,7 @@
-@let drawerOpen = facade.showContextPanel() && contextDrawer.isOpen();
+@let handheldSettings = contextDrawer.handheldSettings();
+@let settingsIndex = contextDrawer.settingsIndexOpen();
+@let drawerOpen =
+    !handheldSettings && facade.showContextPanel() && contextDrawer.isOpen();
 
 <div
     class="workspace-shell"
@@ -45,7 +48,9 @@
         [activeDownloadsCount]="facade.activeDownloadsCount()"
         [isSettingsRoute]="facade.isSettingsRoute()"
         [parentalLockState]="facade.parentalLockState()"
-        [showContextDrawerToggle]="facade.hasContextPanelContent()"
+        [showContextDrawerToggle]="
+            !handheldSettings && facade.hasContextPanelContent()
+        "
         [isContextDrawerOpen]="drawerOpen"
         [isFavoriteFolderDrawer]="facade.contextPanel() === 'favorite-folders'"
         [contextDrawerToggleAriaKey]="facade.contextDrawerLabelKeys().aria"
@@ -70,8 +75,8 @@
          instead of jumping (see LayoutSlideDirective). -->
     <div
         class="workspace-body"
-        [class.single-pane]="!facade.showContextPanel()"
-        [appLayoutSlide]="facade.showContextPanel()"
+        [class.single-pane]="handheldSettings || !facade.showContextPanel()"
+        [appLayoutSlide]="!handheldSettings && facade.showContextPanel()"
         layoutSlideTargets=".workspace-content-frame"
     >
         @if (facade.contextPanel() !== 'none') {
@@ -94,8 +99,21 @@
                  hear that a named modal surface opened; the desktop sidebar
                  is an always-visible complementary landmark, not a dialog. -->
             <app-workspace-shell-context-sidebar
-                [hidden]="!facade.showContextPanel()"
-                [attr.inert]="facade.showContextPanel() ? null : ''"
+                [hidden]="
+                    handheldSettings
+                        ? !settingsIndex
+                        : !facade.showContextPanel()
+                "
+                [class.handheld-settings-menu]="settingsIndex"
+                [attr.inert]="
+                    handheldSettings
+                        ? settingsIndex
+                            ? null
+                            : ''
+                        : facade.showContextPanel()
+                          ? null
+                          : ''
+                "
                 [frozen]="facade.isContextPanelFrozen()"
                 [class.drawer-open]="drawerOpen"
                 [cdkTrapFocus]="drawerOpen"
@@ -120,7 +138,10 @@
         <!-- The frame carries the content surface's rounded corner and
              shadow without clipping; the scroller inside clips to a
              rectangle (see the stylesheet for why). -->
-        <div class="workspace-content-frame">
+        <div
+            class="workspace-content-frame"
+            [class.handheld-settings-content-hidden]="settingsIndex"
+        >
             <!-- Self-hosted server storage offline: a row of its own above
                  the scroller, so full-height pages keep their height. -->
             <app-workspace-shell-server-banner />

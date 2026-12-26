@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -16,9 +16,44 @@ const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
 export default defineConfig({
     root: resolve(workspace, 'apps/tv'),
     base: './',
-    define: { __TV_BUILD_INFO__: JSON.stringify(buildInfo) },
+    define: {
+        __TV_BUILD_INFO__: JSON.stringify(buildInfo),
+        __TV_SERVER_CLIENT_ENABLED__: JSON.stringify(
+            buildInfo.serverClient === true
+        ),
+    },
     plugins: [
         preact({ devToolsEnabled: false }),
+        {
+            name: 'tv-local-mpegts-engine',
+            apply: 'build',
+            closeBundle() {
+                const output = resolve(workspace, 'dist/apps/tv/engines');
+                mkdirSync(output, { recursive: true });
+                const source = readFileSync(
+                    require.resolve('mpegts.js'),
+                    'utf8'
+                );
+                // Replace only the pinned webpack browser global lookup.
+                // Chromium 53 has no globalThis; self exists in a window/worker.
+                const engine = source.replace(
+                    /if\("object"==typeof globalThis\)return globalThis;/g,
+                    'if("object"==typeof self)return self;'
+                );
+                writeFileSync(
+                    resolve(output, 'mpegts.js'),
+                    engine.replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '')
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/LICENSE'),
+                    resolve(output, 'LICENSE')
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/dist/mpegts.js.LICENSE.txt'),
+                    resolve(output, 'mpegts.js.LICENSE.txt')
+                );
+            },
+        },
         {
             name: 'tv-legacy-unicode-regex',
             apply: 'build',
@@ -61,6 +96,8 @@ export default defineConfig({
                 app.id = buildInfo.appId;
                 app.title = buildInfo.title;
                 app.version = buildInfo.version;
+                if (buildInfo.serverClient)
+                    app.requiredACG.push('database.operation');
                 writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
                 const file = resolve(output, 'index.html');
                 // Packaged file:// pages need a classic script, not a CORS module fetch.

@@ -1,16 +1,71 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     CatalogSortPreferences,
+    type CategoryProjections,
     LatestRequest,
     loadHomeCatalogues,
     Media,
-    Program,
     ProviderClient,
 } from '@iptvnator/tv/util';
 import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+import { useProgrammeGuide } from './use-programme-guide';
+import { useMovieDescription } from './use-movie-description';
+const EMPTY_HOME: Media[] = [];
+
+async function homeTitles(
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections
+) {
+    const failures: unknown[] = [];
+    const lists = await loadHomeCatalogues(client, signal, (kind) =>
+        client
+            .catalog(kind, '', 0, '', signal, undefined, selections[kind])
+            .then((c) => c.items.slice(0, 12))
+            .catch((error) => {
+                failures.push(error);
+                return [];
+            })
+    );
+    if (failures.length === 3)
+        throw failures.every(exceedsSizeLimit)
+            ? failures[0]
+            : new Error('Catalog unavailable');
+    return [...lists[0], ...lists[1], ...lists[2]];
+}
+/** The home backdrop is optional and cannot block the rail or movie detail. */
+async function enrichHomeHero(
+    client: ProviderClient,
+    items: Media[],
+    signal: AbortSignal,
+    owns: () => boolean,
+    setHome: (items: Media[]) => void
+) {
+    const hero = items.find((item) => item.kind === 'movie');
+    if (!hero) return;
+    try {
+        const detail = await client.details(hero, signal);
+        if (owns())
+            setHome(
+                items.map((item) =>
+                    item.id === detail.id
+                        ? {
+                              ...item,
+                              ...detail,
+                              poster: detail.poster || item.poster,
+                              backdrop: detail.backdrop || item.backdrop,
+                          }
+                        : item
+                )
+            );
+    } catch {
+        /* Optional home enhancement. */
+    }
+}
+
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -22,22 +77,19 @@ export function useContent(
     pendingFocus: { current: string },
     sourceId: string,
     pendingScroll: { current?: number },
-    sorts: CatalogSortPreferences
+    sorts: CatalogSortPreferences,
+    selections: CategoryProjections = {},
+    selectionKey = '',
+    selectionReady = true,
+    owner?: AbortSignal
 ) {
-    const key = JSON.stringify([
-        sourceId,
-        route.view,
-        route.kind,
-        route.category,
-        route.page,
-        route.query,
-        route.item?.id,
-        ready,
-    ]);
+    // Home is a bounded snapshot of this provider/category generation, not
+    // the current route. Keep it across detail/back and while refreshing.
+    const key = JSON.stringify([sourceId, ready, selectionKey, selectionReady]);
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );
-    const home = homeState.key === key ? homeState.value : [];
+    const home = homeState.key === key ? homeState.value : EMPTY_HOME;
     const setHome = (value: Media[]) => setHomeState({ key, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
@@ -70,53 +122,33 @@ export function useContent(
             !ready ||
             !client ||
             !['home', 'detail'].includes(route.view) ||
-            (route.view === 'detail' && route.item?.sourceId !== sourceId)
+            (route.view === 'home' && !selectionReady) ||
+            (route.view === 'detail' &&
+                (route.item?.sourceId !== sourceId ||
+                    route.item.kind === 'movie'))
         ) {
             setBusy(false);
-            if (route.view === 'favorites' || route.view === 'history')
+            if (
+                route.view === 'favorites' ||
+                route.view === 'history' ||
+                (route.view === 'detail' && route.item?.kind === 'movie')
+            )
                 finishFocus();
             return;
         }
         setBusy(true);
         const load = async () => {
             if (route.view === 'home') {
-                const failures: unknown[] = [];
-                const lists = await loadHomeCatalogues(
-                    client,
-                    job.signal,
-                    (kind) =>
-                        client
-                            .catalog(kind, '', 0, '', job.signal)
-                            .then((c) => c.items.slice(0, 12))
-                            .catch((error: unknown) => {
-                                failures.push(error);
-                                return [];
-                            })
-                );
-                if (failures.length === 3)
-                    throw failures.every(exceedsSizeLimit)
-                        ? failures[0]
-                        : new Error('Catalog unavailable');
+                const items = await homeTitles(client, job.signal, selections);
                 if (lane.owns(job)) {
-                    const items = [...lists[0], ...lists[1], ...lists[2]];
                     setHome(items);
-                    // Catalog rows often have only posters. Fill the featured
-                    // title's actual provider backdrop without holding the page.
-                    const hero = items.find((item) => item.kind === 'movie');
-                    if (hero)
-                        void client
-                            .details(hero, job.signal)
-                            .then((detail) => {
-                                if (lane.owns(job))
-                                    setHome(
-                                        items.map((item) =>
-                                            item.id === detail.id
-                                                ? detail
-                                                : item
-                                        )
-                                    );
-                            })
-                            .catch(() => undefined);
+                    void enrichHomeHero(
+                        client,
+                        items,
+                        job.signal,
+                        () => lane.owns(job),
+                        setHome
+                    );
                 }
             } else if (route.view === 'detail' && route.item) {
                 const detail = await client.details(route.item, job.signal);
@@ -163,23 +195,29 @@ export function useContent(
         route.item?.id,
         ready,
         sourceId,
+        selectionKey,
+        selectionReady,
     ]);
-    const { epg, epgError } = useProgrammeGuide(
-        selected,
-        provider,
-        ready,
-        epgEnabled
-    );
-    const catalog = useCatalog(
+    const movie = useMovieDescription(
         route,
         provider,
         ready,
+        sourceId,
+        setSelected,
+        owner
+    );
+    const guide = useProgrammeGuide(selected, provider, ready, epgEnabled);
+    const catalog = useCatalog(
+        route,
+        provider,
+        selectionReady ? ready : 0,
         sourceId,
         finishFocus,
         route.kind === 'movie' || route.kind === 'series'
             ? sorts[route.kind]
             : 'provider',
-        setError
+        setError,
+        selections[route.kind]
     );
     return {
         ...catalog,
@@ -187,52 +225,8 @@ export function useContent(
         cancelBrowse: () => browse.current.cancel(),
         home,
         episodes,
-        epg,
-        epgError,
+        ...guide,
+        ...movie,
         busy: busy || catalog.catalogBusy,
     };
-}
-
-function useProgrammeGuide(
-    selected: Media | undefined,
-    provider: { current?: ProviderClient },
-    ready: number,
-    epgEnabled: boolean
-) {
-    const [guideState, setGuideState] = useState<{
-        id?: string;
-        programs: Program[];
-    }>({ programs: [] });
-    const epg = guideState.id === selected?.id ? guideState.programs : [];
-    const setEpg = (programs: Program[]) =>
-        setGuideState({ id: selected?.id, programs });
-    const [epgError, setEpgError] = useState('');
-    const guide = useRef(new LatestRequest());
-    useEffect(() => {
-        const lane = guide.current;
-        const job = lane.start();
-        setEpg([]);
-        setEpgError('');
-        if (!epgEnabled || selected?.kind !== 'live' || !provider.current)
-            return;
-        const client = provider.current;
-        const timer = setTimeout(() => {
-            void client
-                .epg(selected, job.signal)
-                .then((programs) => {
-                    if (lane.owns(job)) setEpg(programs);
-                })
-                .catch(() => {
-                    if (lane.owns(job))
-                        setEpgError(
-                            'Programme information is unavailable. Playback remains available.'
-                        );
-                });
-        }, 180);
-        return () => {
-            clearTimeout(timer);
-            lane.cancel();
-        };
-    }, [selected?.id, epgEnabled, ready]);
-    return { epg, epgError };
 }

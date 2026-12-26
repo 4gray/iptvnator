@@ -95,7 +95,7 @@ export function applyExplicitCategoryVisibility<
     T extends {
         type: string;
         xtreamId: number;
-        hidden?: boolean;
+        hidden?: boolean | null;
     },
 >(db: Pick<AppDatabase, 'select'>, playlistId: string, values: T[]): T[] {
     const choices = new Map(

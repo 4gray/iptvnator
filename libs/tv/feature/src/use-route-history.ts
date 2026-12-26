@@ -19,8 +19,18 @@ export function useRouteHistory(
     const current = useRef(route);
     current.current = route;
     function visit(next: Route, focus: string, origin?: NavigationOrigin) {
+        const previous = current.current;
+        // Two activations before Preact commits must not push the same title twice.
+        if (
+            next.view === 'detail' &&
+            previous.view === 'detail' &&
+            next.item?.id === previous.item?.id &&
+            next.item?.sourceId === previous.item?.sourceId
+        )
+            return;
+        current.current = next;
         stack.current.push({
-            route,
+            route: previous,
             ...(origin ?? navigationOrigin()),
         });
         setRoute(next);

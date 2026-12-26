@@ -185,8 +185,19 @@ function installLegacyFocus(doc: Document) {
         for (const element of chain) element.classList.add('tv-focus-within');
         focused = chain;
     };
+    let scheduled = false;
+    const afterDispatch = () => {
+        if (scheduled) return;
+        scheduled = true;
+        setTimeout(() => {
+            scheduled = false;
+            update();
+        }, 0);
+    };
     doc.addEventListener('focusin', update);
     doc.addEventListener('focusout', () => Promise.resolve().then(update));
+    // Legacy inactive hosts may retain focus but omit focus events.
+    doc.addEventListener('keydown', afterDispatch, true);
     update();
 }
 

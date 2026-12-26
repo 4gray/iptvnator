@@ -61,6 +61,15 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
     readonly showBulkLocks = input(false);
     readonly isLoading = input(false);
     readonly isSaving = input(false);
+    readonly importExistingDefaults = input(false);
+    readonly importReview = input<{
+        verified: number;
+        enabled: number;
+        unavailable: number;
+        unverifiedCurrent: number;
+        linkedSections: number;
+    } | null>(null);
+    readonly importRequested = output<void>();
     /** The source whose channels the footer offers to edit one by one. */
     readonly editChannelsOf = input<string | null>(null);
     readonly saveRequested = output<void>();
