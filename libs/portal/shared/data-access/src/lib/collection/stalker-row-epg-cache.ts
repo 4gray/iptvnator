@@ -73,8 +73,18 @@ export class StalkerRowEpgCache {
                     return items;
                 }),
         };
+        this.dropExpired(entry.startedAt);
         this.entries.set(key, entry);
         return entry.answer;
+    }
+
+    /** The cache lives as long as the app; keep only what can still be used. */
+    private dropExpired(now: number): void {
+        for (const [key, { settled, startedAt }] of this.entries) {
+            if (now - (settled?.at ?? startedAt) >= ANSWER_TTL_MS) {
+                this.entries.delete(key);
+            }
+        }
     }
 }
 

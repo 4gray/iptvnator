@@ -15,7 +15,10 @@ import {
 } from '@iptvnator/services';
 import { type EpgProgram, type Playlist } from '@iptvnator/shared/interfaces';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { STALKER_ROW_EPG_CACHE_KILL_SWITCH_KEY as KILL_SWITCH } from './stalker-row-epg-cache';
+import {
+    STALKER_ROW_EPG_CACHE_KILL_SWITCH_KEY as KILL_SWITCH,
+    StalkerRowEpgCache,
+} from './stalker-row-epg-cache';
 import { StreamResolverService } from './stream-resolver.service';
 
 interface PortalRequest {
@@ -191,6 +194,30 @@ describe('Stalker row EPG cache', () => {
         jest.setSystemTime(START_MS + MINUTE);
         await service.loadEpgForItems(rows(2));
         expect(request).toHaveBeenCalledTimes(4);
+    });
+
+    it('forgets answers that are too old to be used again', async () => {
+        const cache = new StalkerRowEpgCache();
+        const load = (channelId: string) =>
+            cache.load({
+                playlist: playlists['stalker-1'] as Playlist,
+                channelId,
+                size: 1,
+                offsetMinutes: 0,
+                revision: 0,
+                fetch: async () => [],
+            });
+        const kept = (cache as unknown as { entries: Map<string, unknown> })
+            .entries;
+
+        await Promise.all([load('1'), load('2'), load('3')]);
+        jest.setSystemTime(START_MS + MINUTE - 1);
+        await load('4');
+        expect(kept.size).toBe(4);
+
+        jest.setSystemTime(START_MS + MINUTE);
+        await load('5');
+        expect(kept.size).toBe(2);
     });
 
     it('asks again as soon as the kept programme has ended', async () => {
