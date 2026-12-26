@@ -7,7 +7,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { ServerLibrary } from './library';
 
-export const LINKED_PROVIDER_META_CAPABILITY = 'xtream-linked-provider-meta-v1';
+const LINKED_PROVIDER_META_CAPABILITY = 'xtream-linked-provider-meta-v1';
 export class ServerCatalogueLibrary extends ServerLibrary {
     supportsProviderMetadata(signal: AbortSignal) {
         return this.supports(LINKED_PROVIDER_META_CAPABILITY, signal);
