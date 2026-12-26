@@ -56,6 +56,8 @@ and only the newest pending commit is tested next; CI (lint, unit) still runs
 for every master commit.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
+Both workflows set `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, so a
+`git fetch` that stalls for 60 seconds fails and `actions/checkout` retries it.
 
 For PR E2E and Electron packaging, `tools/packaging/local-tooling-scope.mjs`
 recognizes only the local preflight and resource-wrapper scripts and their tests.

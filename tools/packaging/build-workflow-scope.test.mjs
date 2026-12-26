@@ -405,6 +405,20 @@ test(
     }
 );
 
+test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () => {
+    // A caller's env does not reach a reusable workflow, so both files set it.
+    for (const name of ['ci.yml', 'e2e-tests.yaml']) {
+        const { env } = parse(
+            fs.readFileSync(
+                new URL(`../../.github/workflows/${name}`, import.meta.url),
+                'utf8'
+            )
+        );
+        assert.equal(env?.GIT_HTTP_LOW_SPEED_LIMIT, '1000', name);
+        assert.equal(env?.GIT_HTTP_LOW_SPEED_TIME, '60', name);
+    }
+});
+
 test(
     'fast CI checks gate expensive PR jobs without cancelling draft publication',
     posixOnly,
