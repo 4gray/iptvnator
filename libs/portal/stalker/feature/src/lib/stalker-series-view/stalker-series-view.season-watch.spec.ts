@@ -285,7 +285,6 @@ describe('StalkerSeriesViewComponent season watched toggle', () => {
                     useValue: {
                         isAvailable: false,
                         matchRecommendations: jest.fn(),
-                        buildLink: jest.fn(),
                     },
                 },
                 {

@@ -545,16 +545,19 @@ readable. Remove within two releases.
 
 ## M3U document fields without the channels (Electron)
 
-A settings, favorites or history change of an M3U playlist used to read the
-whole document into the renderer, change one field and write all of it
-back. `PlaylistsService.openForMetaWrite` now asks the worker for the
+A settings, favorites, history or custom order change of an M3U playlist used
+to read the whole document into the renderer, change one field and write all
+of it back. `PlaylistsService.openForMetaWrite` now asks the worker for the
 document without `playlist.items` (`DB_GET_M3U_DOCUMENT_META`), applies the
 same renderer logic as before (`mergePlaylistMeta`, `mutateFavoritePlaylist`,
 `mutatePlaylistHistory`) and saves the result with
 `DB_SAVE_M3U_DOCUMENT_META`, which updates the row's columns and the
 playlist's row in `playlist_document_meta`
 (`playlist-document-meta-table.ts`). It is used by `updatePlaylistMeta`,
-`transformPlaylistFavorites` and the history remove/clear/add fallback.
+`transformPlaylistFavorites`, `updatePlaylistPositions` and the history
+remove/clear/add fallback. A drag on the Sources page sends only the sources
+whose position changes (a missing one counts as changed), which is the only
+saving for Xtream and Stalker sources, the PWA and the self-hosted server.
 
 - A `playlist_document_meta` row supersedes every field of the document in
   `playlist_payloads` except the channels; `parseAppPlaylist(row, meta)`
@@ -590,6 +593,41 @@ channels); nothing crosses IPC for it.
 `IPTVNATOR_DISABLE_COMPACT_M3U_METADATA=1` at Electron launch sends these
 changes through the whole-document path again; fields already saved stay in
 effect. Remove within two releases.
+
+## M3U favorites without the other channels (Electron)
+
+The Favorites page read the whole document of every M3U playlist that has a
+favorite, only to show those few channels.
+`UnifiedFavoritesDataService.extractM3uFavorites` now asks for an
+`M3uFavoritesDocument` (`DB_GET_M3U_FAVORITES_DOCUMENT`, through
+`PlaylistsService.getM3uFavoritesDocument`): the stored favorites and the
+channels they can stand for, in document order. The page resolves it with the
+same code as a whole playlist, so order, positions, repeated URLs and missing
+favorites cannot differ. Never save this document: it lacks the other
+channels.
+
+The whole playlist is read as before when
+
+- favorites are shared or belong to a profile (`FAVORITES_PLAYLIST_BRIDGE`
+  `active()`, checked before and after the read), because their projection
+  needs every channel;
+- the caller must fail loudly (`getPlaylistFavoritesForMembership`);
+- the storage is not the desktop database, or the read fails or answers
+  `null`.
+
+Click on Favorites to the first five rows, one playlist with five favorites
+(cloud VM, median of ten, two alternating rounds; the worker still parses the
+document, so the time keeps growing with the playlist):
+
+| Channels | IPC answer | Favorites shown | Longest page pause |
+| --- | --- | --- | --- |
+| 1,000 | 559 KB -> 3 KB | 85 / 110 -> 82 / 95 ms | 32 / 35 -> 32 / 36 ms |
+| 10,000 | 5.7 MB -> 3 KB | 153 / 178 -> 94 / 104 ms | 41 / 51 -> 33 / 35 ms |
+| 50,000 | 28.7 MB -> 3 KB | 451 / 405 -> 233 / 216 ms | 127 / 99 -> 41 / 36 ms |
+| 100,000 | 57.4 MB -> 3 KB | 880 / 748 -> 413 / 411 ms | 301 / 226 -> 27 / 43 ms |
+
+`localStorage['iptvnator.m3uFavoritesRead'] = 'off'` reads the whole playlist
+again. Remove within two releases.
 
 ## M3U document read in two parts (Electron)
 
@@ -674,6 +712,33 @@ the page to parse it and render the first rows.
 `IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ=1` at Electron launch makes the
 bridge stop offering the two-part read (`splitPlaylistReadEnabled`), and
 every reader gets the whole object again. Remove within two releases.
+
+## Starting an M3U channel from Favorites or Recently viewed
+
+A live row of these lists already carries its channel (`m3uChannel`, with its
+own request headers and DRM data) and `m3uUpdateDate`, the `updateDate` of the
+stored playlist it was read from (`null`: never refreshed).
+`M3uRowSourceService` (`m3u-row-source.service.ts` in
+`portal/shared/data-access`) lets `StreamResolverService` start that channel
+without `getPlaylistById`; the playlist's User-Agent, Referrer and Origin come
+from its store entity. The whole playlist is read as before when any of these
+does not hold:
+
+- the row has both fields and the playlist is in the store;
+- the store's `updateDate` equals the row's;
+- `PlaylistStorageBackend.kind()` is `electron`. A browser database can be
+  refreshed by another tab and a shared source by another device, and a shared
+  source replaces channels without a new `updateDate`.
+
+So every path that replaces the channels of a stored playlist must change its
+`updateDate`: the canonical refresh merge and a backup restored onto an
+existing source do. A published refresh that is already saved keeps its stored
+date in the store (`publishedUpdateDate`); one that is still being saved is
+dated now, which matches no stored row. A playlist that lists one URL twice
+plays the entry the row shows; the whole read took the first one.
+
+`localStorage['iptvnator.m3uRowSource'] = 'off'` always reads the playlist
+(remove by 0.29.0).
 
 ## M3U document save as text (Electron)
 
@@ -869,6 +934,11 @@ Two paths re-download an M3U playlist from its original source:
   Relying on an error created in main or preload would lose its `name` at one of
   those serialization boundaries. A cancelled refresh must not update the
   renderer store or reach SQLite.
+  The parsed playlist comes back as text (`PlaylistRefreshTextResult`,
+  `libs/shared/interfaces/src/lib/playlist-refresh-text.ts`) instead of an
+  object that is copied channel by channel from the worker to main, to the
+  preload and to the page; see
+  [Refresh result as text](#refresh-result-as-text).
 - **Startup auto-update** — after `loadPlaylistsSuccess`, `AppComponent` sends
   `AUTO_UPDATE_PLAYLISTS` for every playlist with `autoRefresh === true`. The main
   process fulfils it in `playlist-auto-update.ts` on top of `playlist-source.ts`.
@@ -894,6 +964,44 @@ and goes silent could otherwise leave the download pending forever (issue #931).
 - Playlist URLs frequently carry Xtream-style `username`/`password` query parameters,
   so refresh logging goes through `redactSensitiveData()` from
   `@iptvnator/shared/logging`.
+
+### Refresh Result As Text
+
+`PlaylistRefreshService` sets `textResult` on the refresh payload while the
+bridge has `textPlaylistRefreshEnabled`. It is the same bridge method and IPC
+channel; a worker that does not know the field answers with the object, and
+the page accepts both forms.
+
+- The worker answers `{ document }`, `JSON.stringify` of the playlist it
+  would have posted. If that throws (a string over the engine's limit), it
+  posts the object.
+- The envelope has no `type` field, which marks a cancelled refresh; a
+  cancelled result is never text. The key must stay `document`, because a
+  debug trace reports that key by its length only, and any other key would
+  log the head of the text, which can hold credentials.
+- The page parses the text in `PlaylistRefreshService`, before it adds the
+  request's `userAgent`: JSON drops a key that is `undefined`, and the merge
+  needs it to be present. Never parse in the preload, which would bring the
+  bridge copy back.
+- Text the page cannot read fails the refresh like any other error, with a
+  message that does not quote the text. It is not downloaded again.
+- Startup auto-update, URL import and file import still answer with objects.
+  Auto-update relies on an explicit `userAgent: undefined` in its result.
+
+`refreshPlaylist` called from the page on a local file, one production build
+with both forms alternating (cloud VM, median of five each). The time runs
+from the call to a usable object and includes reading and parsing the M3U
+file; the window's longest pause is the longest gap of a 4 ms timer in the
+page:
+
+| Channels | As an object | As text | Longest pause of the window |
+| --- | --- | --- | --- |
+| 10,000 | 404 ms | 226 ms | 122 -> 23 ms |
+| 100,000 | 3,700 ms | 1,135 ms | 1,822 -> 261 ms |
+
+`IPTVNATOR_DISABLE_PLAYLIST_TEXT_REFRESH=1` at Electron launch makes the
+bridge stop offering the text form, and the refresh answers with the object
+again. Remove within two releases.
 
 ### Refresh Cancellation Performance Regression
 
@@ -1704,7 +1812,12 @@ These URLs are playlist-scoped by default:
   strict scope (their own programmes come from the portal), and the
   any-source flag is part of the scope identity so the two never share an
   answer. Wiring: `DashboardLiveEpgPresenter` in
-  `libs/workspace/dashboard/feature/src/lib/rails/`. The channel list keeps the strict scope. Single-channel current
+  `libs/workspace/dashboard/feature/src/lib/rails/`. The channel list keeps the strict scope.
+  The M3U rows of the Favorites and Recently viewed live lists read "on now" with one source-less
+  `getCurrentProgramsBatch` call per load (`m3u-current-programs.ts` in
+  `portal/shared/data-access`), never a full schedule per row; only a preload
+  without the batch endpoint, or `localStorage['iptvnator.collectionEpgBatch'] = 'off'`
+  (remove by 0.29.0), reads schedules per row. Single-channel current
   program lookups include the source URL set in their cache and in-flight keys,
   so playlist-local and global lookups deduplicate without reusing the wrong
   source scope. Batch current-program lookups use the same source-scoped
@@ -1798,6 +1911,25 @@ These URLs are playlist-scoped by default:
 - **Features**: Read-only channel details context menu, row-level and context-menu removal
 
 ## EPG Integration
+
+### Renderer XMLTV backend
+
+`EPG_RUNTIME_BACKEND` from `@iptvnator/services` resolves a partial
+`EpgRuntimeBackend` per call. By default it reads the current desktop
+preload. An override owns the whole XMLTV surface. A missing method disables
+its capability, even when the preload has it. Preserve method receivers and
+resolve pending reads after preference hydration. Keep the same backend
+identity while a guide is active. The Xtream name cache uses this identity
+to discard stale IDs and pending matches on a switch.
+
+`EpgRuntimeBridgeService` retains preference and revision guards.
+Source reconciliation resolves the handler after playlist inventory loads.
+Only a reconciliation through the preload acknowledges the native scheduler
+preference.
+Xtream name matches, programme lookups and batch-only mappings keep their
+individual method checks. Explore airings still require parental access.
+The native scheduler preference, provider guides and provider catch-up use
+their own runtime contracts. No browser XMLTV backend is registered yet.
 
 ### Global EPG preference
 
@@ -1910,11 +2042,13 @@ side — over one shared `EpgQueueService`:
 
 ### Streaming XMLTV parser
 
-The Electron worker feeds decoded text to `StreamingEpgParser` from
-`@iptvnator/shared/epg-parser`. Create one parser per source, call `write`
-for each chunk and `finish` once at EOF. Channel and programme callbacks
-receive batches before the complete guide is available. The worker owns
-source access, decompression, cancellation, IPC and database publication.
+The Electron worker opens an authorized source and passes its decoded byte
+stream to `runEpgImport` from `@iptvnator/shared/epg-store`. The store uses
+one `StreamingEpgParser` from `@iptvnator/shared/epg-parser` per source,
+feeds it UTF-8 chunks with `write` and calls `finish` at EOF. Channel and
+programme callbacks stage batches before the complete guide is available.
+The worker owns authorization, proxy and trust settings, the cancellation
+signal, progress IPC and the writer permit.
 
 The parser keeps a bounded timestamp cache and reads adjacent simple records
 directly after a confirmed SAX programme boundary. Other input, including
@@ -1923,9 +2057,35 @@ disables the fast path. The database imports the timestamp helpers from
 `@iptvnator/shared/epg-parser/time` so legacy timestamps and XMLTV use
 the same normalization without loading the SAX parser in the database worker.
 
+### XMLTV import and publication
+
+Open one dedicated SQLite connection per import. Construct `EpgImportWriter`
+with that connection, the optional separate catalogue path used for archive
+retention and the availability of the HTTP validator table. Close the
+connection in the runtime after success, cancellation or failure. This also
+releases file-backed staging tables. Never reuse that connection for a second
+source. The [desktop cache](../../libs/shared/database/README.md#desktop-xmltv-cache)
+owns the schema, legacy fallback and migration.
+
+The opener returns a stream for a full response. It may return `undefined`
+only after validating a conditional 304, waiting for the earlier writer and
+checking archive cutoff and channel ownership. For full imports the store
+waits before publishing. The worker can overlap one additional remote guide
+when saving at least 100,000 staged programmes on the dedicated cache. The
+staged count accounts for duplicates and invalid intervals. Progress during
+publication reports committed work in 10,000-row increments. A rejected final
+commit rolls back metadata, programmes and validators together.
+
+Keep the per-connection tuning and fast import switches. A large publish can
+temporarily grow the default 8 MiB page cache to 32 MiB, restoring the budget
+in a finally block. Preflight archive decisions apply only when the SQLite
+data version still matches. If it has changed, reconcile against current data
+under the writer lock. Import and clear use the same surviving channel
+metadata rules.
+
 ### XMLTV response compression
 
-The Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse
+The shared decoder used by the Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse
 order before parsing XMLTV. URL (including redirects), MIME type and filename
 checks identify gzip (`.gz`) and XZ (`.xz`) files independently of HTTP
 compression. Remote responses without any file-compression hint are not probed.
@@ -1948,7 +2108,7 @@ file layers or change XML parsing, source reconciliation, or database persistenc
 contracts. Decoder tests cover split signatures, HTTP layers, corrupt/truncated
 files, source errors and cancellation for both file formats.
 
-After all decompression stages, the parser worker uses a single UTF-8 stream
+After all decompression stages, the store uses a single UTF-8 stream
 decoder per import. It retains incomplete multibyte characters across chunks
 and flushes before finishing SAX parsing, preserving channel IDs and programme
 text in both remote and local feeds without buffering the whole guide.
@@ -2144,6 +2304,14 @@ chronological order regardless of the offset in the stored time.
   playback target (or hands the URL to the configured external player).
   Selecting another channel,
   closing the player, or "Return to live" clears the override.
+- That tab's rail loads "now playing" for all rows at once, one provider or
+  IPC request per row (`unified-live-epg-refresh.ts`). It loads when the list,
+  the display offset, a channel mapping or the guide setting changes. Selecting
+  a channel reloads only when the last load is more than a minute old, and a
+  played row that only moves to the top of Recently viewed does not reload a
+  fresh map. New signals read by a selection must stay out of the load effect.
+  `localStorage['iptvnator.collectionEpgFreshness'] = 'off'` reloads on every
+  selection again (remove by 0.29.0).
 - Catch-up activation is never silent: if the replay URL cannot be resolved
   for a programme the user clicked, both hosts surface a
   `EPG.TIMELINE.CATCHUP_FAILED` snackbar instead of doing nothing.
@@ -2939,7 +3107,10 @@ no URL or credential). A result kept for an edited address or account is
 ignored, and the next check starts the history over. Deleting a source or
 resetting the library clears its entry. The Sources page keeps every
 library source checked while it is open (`keepSourcesChecked`), so a status
-filter never hides the sources it is waiting for. See the [UI guidelines](iptvnator-ui-guidelines.md#network-source-indicators-electron).
+filter never hides the sources it is waiting for. The choice between several
+copies of a title reads the same status, see
+[which source a title opens in](tmdb-metadata-enrichment.md#which-source-a-title-opens-in).
+See the [UI guidelines](iptvnator-ui-guidelines.md#network-source-indicators-electron).
 
 Checks are demand-driven, never a startup readiness barrier: four at a time,
 two per origin, shared between surfaces. Known results remain visible during
@@ -2961,7 +3132,10 @@ and successful checks do not broadcast catalog response events. When newer accou
 during a probe, both the cache and the waiting caller retain that newer result.
 
 Account-disabled/expired evidence is separate from authorization errors,
-network failures and connectivity-guard pauses. Only explicit account evidence
+network failures and connectivity-guard pauses. The Xtream probe asks up to
+three actions, and two failures open the guard: the refusal of the third does
+not replace the failure before it, or a dead portal would stay "unknown".
+Only explicit account evidence
 is eligible for automatic cleanup selection. Live snapshots are session-only.
 Committed SQLite connection edits and deletions publish inventory events that
 invalidate pending evidence, including deferred explicit retries. Retry now explicitly

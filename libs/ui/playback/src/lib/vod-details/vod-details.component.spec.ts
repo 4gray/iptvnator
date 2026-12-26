@@ -290,7 +290,6 @@ describe('VodDetailsComponent offline playback', () => {
                     useValue: {
                         isAvailable: false,
                         matchRecommendations: vi.fn().mockResolvedValue([]),
-                        buildLink: vi.fn(),
                         visible: <T>(items: T[]) => items,
                     },
                 },

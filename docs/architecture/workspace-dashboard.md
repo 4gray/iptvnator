@@ -521,8 +521,11 @@ all, and none inside the hero.
        seed contributed. A watched title the viewer switched off and a
        card they dismissed on the For you page (`ForYouPreferencesService`,
        [labs.md](labs.md), "The For you lab") are left out, and while that
-       lab is on the rail's "See all" link opens the page. `trendingCards` shows TMDB's weekly trending and
-       falls back to a prefilled global search for unmatched titles.
+       lab is on the rail's "See all" link opens the page. `trendingCards`
+       shows TMDB's weekly trending and falls back to a prefilled global
+       search for unmatched titles. Both open the copy whose source
+       responds; a title held only by a source that does not is dropped
+       from the recommendations and searched for from the trending rail.
        Contracts: `docs/architecture/tmdb-metadata-enrichment.md`
        ("Dashboard Integration").
     6. `sourceCards` — maps `recentPlaylists()` to rail cards. `recentPlaylists()`

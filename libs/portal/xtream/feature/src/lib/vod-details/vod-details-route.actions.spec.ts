@@ -313,7 +313,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: false,
-                        buildLink: jest.fn(),
                         matchRecommendations: jest.fn(),
                         visible: <T>(items: T[]) => items,
                     },

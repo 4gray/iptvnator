@@ -1,7 +1,9 @@
 import { extractYear } from '@iptvnator/shared/interfaces';
 import {
+    catalogTitleMatchKey,
     groupTitleMatchesByKey,
     pickTitleMatch,
+    type SourceRankOf,
 } from '@iptvnator/services/catalog-title-match';
 import { tmdbPosterUrl } from '@iptvnator/shared/tmdb-runtime';
 import type { CatalogTitleLookup } from '@iptvnator/services/catalog-title-match';
@@ -259,27 +261,28 @@ export function toCandidates(
  * duplicate cards opening the same item, while same-titled remakes
  * resolve to different rows and both belong on the rail. Pure, so the
  * service can rebuild the rail from the matches the parental lock does
- * not withhold whenever the lock changes.
+ * not withhold whenever the lock changes, and move a card to another copy
+ * when `rankOf` stops preferring its source.
  */
 export function buildRecommendationItems(
     candidates: readonly RecommendationCandidate[],
     matches: readonly CatalogTitleMatch[],
-    limit: number
+    limit: number,
+    rankOf?: SourceRankOf
 ): DashboardRecommendationItem[] {
     const grouped = groupTitleMatchesByKey(matches);
     const items: DashboardRecommendationItem[] = [];
     const claimedRows = new Set<string>();
     for (const candidate of candidates) {
-        const match = pickTitleMatch(candidateLookup(candidate), grouped);
+        const match = pickTitleMatch(
+            candidateLookup(candidate),
+            grouped,
+            rankOf
+        );
         if (!match) {
             continue;
         }
-        // Every Stalker row carries xtreamId 0: its section and portal id
-        // tell them apart (ids are only unique within a section)
-        const rowId = match.stalker
-            ? `${match.stalker.section}:${match.stalker.providerId}`
-            : match.xtreamId;
-        const rowKey = `${match.playlistId}:${match.type}:${rowId}`;
+        const rowKey = catalogTitleMatchKey(match);
         if (claimedRows.has(rowKey)) {
             continue;
         }

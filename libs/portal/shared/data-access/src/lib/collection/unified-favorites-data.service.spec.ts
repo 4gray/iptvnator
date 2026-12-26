@@ -509,6 +509,7 @@ describe('UnifiedFavoritesDataService', () => {
         playlistsService.getPlaylistById.mockReturnValue(
             of({
                 _id: 'm3u-1',
+                updateDate: 100,
                 favorites: ['https://example.com/2.m3u8', 'channel-1'],
                 playlist: {
                     items: m3uChannels,
@@ -530,6 +531,7 @@ describe('UnifiedFavoritesDataService', () => {
         expect(items[0].radio).toBe('true');
         expect(items[0].m3uChannel).toBe(m3uChannels[1]);
         expect(items[1].m3uChannel).toBe(m3uChannels[0]);
+        expect(items[0].m3uUpdateDate).toBe(100);
         store.select.mockReturnValue(
             of([{ _id: 'm3u-1', title: 'M3U List', favorites: [] }])
         );

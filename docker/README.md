@@ -141,15 +141,35 @@ services:
 
 The entrypoint renders the nginx config from `docker/nginx.conf`, starts the
 backend, waits for `/health`, and only then starts nginx. The nginx config
-serves the PWA with SPA fallback, avoids caching `assets/app-config.js`, and
-proxies `/api/*` to the internal backend. The Dockerfile and compose file both
-define a health check against `/api/health`. If nginx or the backend exits
-after startup, the entrypoint exits the container so Docker Compose can apply
-the `restart: unless-stopped` policy.
+serves the PWA gzipped with SPA fallback, avoids caching
+`assets/app-config.js`, and proxies `/api/*` to the internal backend. The
+Dockerfile and compose file both define a health check against `/api/health`.
+If nginx or the backend exits after startup, the entrypoint exits the container
+so Docker Compose can apply the `restart: unless-stopped` policy.
 
 The bundled nginx requires Alpine package `1.30.7-r0` or later for
 CVE-2026-123007 and CVE-2026-123633. The default configuration serves HTTP/1.1.
 If a separate nginx reverse proxy terminates HTTP/2, update that proxy too.
+
+### Request logs
+
+The bundled nginx keeps no access log, because provider user names and passwords
+are part of the `/api/` query string and nothing rotates log files inside the
+container. Only critical nginx errors go to the container log (`docker logs`).
+nginx adds the request URL to an error tied to a request, so a rare one, such as
+a full disk, can still show it. Check a log before sharing it.
+
+To get an access log back, copy `docker/nginx.conf`, add this line above
+`server {`:
+
+```nginx
+log_format no_query '$remote_addr [$time_local] $request_method $uri $status $body_bytes_sent';
+```
+
+Then replace `access_log off;` with `access_log /dev/stdout no_query;` and mount
+the copy at `/etc/nginx/http.d/default.conf.template`. This format leaves out the
+query string; nginx's default format would log the credentials. The log then goes
+to `docker logs`, whose size limit is a setting of your Docker logging driver.
 
 ## Run the server from the desktop app
 

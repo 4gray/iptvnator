@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
@@ -65,6 +66,10 @@ describe('ForYouService', () => {
                         enrichTv: jest.fn().mockResolvedValue(null),
                         language: () => 'en',
                     },
+                },
+                {
+                    provide: SourceChoiceService,
+                    useValue: { rankOf: () => undefined },
                 },
                 { provide: TmdbApiService, useValue: {} },
                 { provide: TmdbRuntimeService, useValue: {} },

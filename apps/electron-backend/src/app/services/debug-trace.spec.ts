@@ -98,6 +98,10 @@ describe('debug trace redaction', () => {
             );
             expect(output).toContain('"channels":1');
         }
+        // As the answer of a manual refresh.
+        expect(summarizeForTrace({ document })).toEqual({
+            document: { type: 'string', length: document.length },
+        });
         expect(summarizeForTrace({ document: null })).toEqual({
             document: null,
         });

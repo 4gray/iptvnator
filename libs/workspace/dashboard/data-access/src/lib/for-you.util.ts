@@ -119,6 +119,8 @@ export interface ForYouGroupingInput {
     readonly genresByCard?: ReadonlyMap<string, readonly string[]>;
     /** Only cards of this genre; `null` or absent: all. */
     readonly genre?: string | null;
+    /** Which copy of a title to open, as on the dashboard rails. */
+    readonly rankOf?: Parameters<typeof buildRecommendationItems>[3];
 }
 
 /** Fewer shared recommendations than this stay in their seeds' groups. */
@@ -140,7 +142,8 @@ export function buildForYouView(input: ForYouGroupingInput): ForYouView {
             (candidate) => !input.dismissed.has(forYouCardKey(candidate))
         ),
         input.matches,
-        Number.MAX_SAFE_INTEGER
+        Number.MAX_SAFE_INTEGER,
+        input.rankOf
     );
     for (const item of items) {
         const key = forYouCardKey(item);

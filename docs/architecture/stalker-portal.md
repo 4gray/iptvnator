@@ -1878,6 +1878,20 @@ library features over a whole catalog instead of one server page.
       portal; the portal's page of the same number holds other titles.
     - A copy is as fresh as its last pass: a title the portal added since
       shows up after the next refresh from the sync panel.
+- **Genre bar.** A movie or series list whose first page came from the copy
+  shows the genre bar of the Xtream catalogs (`catalog-genres.ts` in
+  `@iptvnator/portal/shared/util` maps the names). After that page the store
+  asks `DB_GET_STALKER_CATALOG_GENRES` for the distinct `genres_str` texts of
+  the list with their title counts (category, search phrase, order;
+  hidden and locked categories left out) and counts genres from those few
+  hundred texts (`with-stalker-content.genres.ts`). A chosen genre goes back
+  as `listing.genreTexts`, the portal's own texts that name it, so the
+  worker needs no genre table and the schema has no genre column. Rules:
+    - The portal cannot narrow by genre: a list it answers (provider order,
+      no finished copy, lab off) has no bar. When the copy stops answering
+      while a genre is chosen, the choice is dropped and the list restarts.
+    - The choice belongs to one source, section and category and ends when
+      another category loads. Search and order keep it.
 - **Detail address.** With the lab on, an open movie or series detail on a
   category route writes its portal id into the address (`?item=<id>`) and is
   reopened from it after a reload, a pasted address, browser Back or
@@ -1898,9 +1912,9 @@ library features over a whole catalog instead of one server page.
   the parental lock is applied by `CatalogTitleMatchService`. A caller opts
   in with `matchTitles(titles, { includeStalker: true })`, which the
   service honours only while the lab is on. The actor page's "All portals"
-  scope and the dashboard's recommendation and trending rails do (their
-  cards open through `getTitleMatchNavigation`); Explore and the
-  cross-portal "Similar" list still match Xtream alone.
+  scope, the dashboard's recommendation and trending rails and the
+  "Similar" rails do (their cards open through `titleMatchNavigation`);
+  Explore still matches Xtream alone.
 - **Not yet.** The
   second-stream picker's untyped listing still asks the portal; playback does not pause the crawl, and there is no
   scheduled refresh.

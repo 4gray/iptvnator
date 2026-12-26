@@ -20,6 +20,7 @@ import {
     PlaylistRefreshCancelledResult,
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
+    PlaylistRefreshTextResult,
     summarizeAutoUpdateOutcomes,
 } from '@iptvnator/shared/interfaces';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
@@ -49,6 +50,9 @@ export default class PlaylistEvents {
 }
 
 const playlistWriteAuthorizer = new PlaylistWriteAuthorizer();
+
+/** A refreshed playlist, as text when the page asked for it. */
+type Outcome = Playlist | PlaylistRefreshTextResult;
 
 type ActivePlaylistRefresh = {
     cancel: () => Promise<void>;
@@ -202,7 +206,7 @@ ipcMain.handle(
     async (event, payload: PlaylistRefreshPayload) => {
         const worker = resolvePlaylistRefreshWorker();
 
-        return await new Promise<Playlist | PlaylistRefreshCancelledResult>(
+        return await new Promise<Outcome | PlaylistRefreshCancelledResult>(
             (resolve, reject) => {
                 let cleanupPromise: Promise<void> | null = null;
                 let lastPhase: PlaylistRefreshEvent['phase'] = payload.url
@@ -253,7 +257,7 @@ ipcMain.handle(
 
                 worker.on(
                     'message',
-                    async (message: PlaylistRefreshWorkerMessage<Playlist>) => {
+                    async (message: PlaylistRefreshWorkerMessage<Outcome>) => {
                         if (settled) {
                             return;
                         }
@@ -279,7 +283,7 @@ ipcMain.handle(
                         await cleanup();
 
                         const response =
-                            message as PlaylistRefreshWorkerResponseMessage<Playlist>;
+                            message as PlaylistRefreshWorkerResponseMessage<Outcome>;
                         if (response.success && response.result) {
                             resolve(response.result);
                             return;

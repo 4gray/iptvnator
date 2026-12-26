@@ -51,6 +51,7 @@ export type PlaylistDocumentStore = Pick<
             | 'dbGetM3uDocumentMeta'
             | 'dbSaveM3uDocumentMeta'
             | 'dbGetAppPlaylistFavoriteChannels'
+            | 'dbGetM3uFavoritesDocument'
             | 'dbGetAppPlaylistMetas'
             | 'dbMigrateAppPlaylists'
             | 'dbRecoverLegacyPlaylists'

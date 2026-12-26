@@ -59,7 +59,10 @@ import {
     GlobalSearchResult,
     GlobalSearchResultSource,
 } from './global-search-result.interface';
-import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import {
+    M3uFavoriteChannel,
+    M3uFavoritesDocument,
+} from './m3u-favorite-channel.interface';
 import {
     RecordingProgramSnapshot,
     RecordingSourceType,
@@ -77,6 +80,7 @@ import {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
 } from './playlist-refresh.interface';
+import type { PlaylistRefreshTextResult } from './playlist-refresh-text';
 import { Playlist } from './playlist.interface';
 import {
     PlayerContentInfo,
@@ -94,6 +98,8 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogGenreQuery,
+    StalkerCatalogGenreText,
     StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
@@ -1177,9 +1183,17 @@ export interface ElectronBridgeApi {
         url: string,
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeStreamSniffResult>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `refreshPlaylist` answers with text when the
+     * payload has `textResult`; callers use `PlaylistRefreshService`.
+     */
+    textPlaylistRefreshEnabled?: boolean;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
-    ) => Promise<Playlist | PlaylistRefreshCancelledResult>;
+    ) => Promise<
+        Playlist | PlaylistRefreshTextResult | PlaylistRefreshCancelledResult
+    >;
     cancelPlaylistRefresh: (
         operationId: string
     ) => Promise<ElectronBridgeResult>;
@@ -1261,6 +1275,9 @@ export interface ElectronBridgeApi {
     dbGetAppPlaylistFavoriteChannels: (
         playlistId: string
     ) => Promise<M3uFavoriteChannel[]>;
+    dbGetM3uFavoritesDocument: (
+        playlistId: string
+    ) => Promise<M3uFavoritesDocument | null>;
     dbUpdatePlaylist: (
         playlistId: string,
         updates: Partial<Playlist> | ElectronBridgePlaylistInput,
@@ -1524,6 +1541,14 @@ export interface ElectronBridgeApi {
         playlistId: string,
         query: StalkerCatalogSearchQuery
     ) => Promise<StalkerCatalogSearchPage | null>;
+    /**
+     * The genre texts of a list the local copy can answer, with their title
+     * counts; `null` when the portal has to answer that list.
+     */
+    dbGetStalkerCatalogGenres: (
+        playlistId: string,
+        query: StalkerCatalogGenreQuery
+    ) => Promise<StalkerCatalogGenreText[] | null>;
     /**
      * One title of the local copy by its portal id, as the portal listed it;
      * `null` when the copy does not hold it.

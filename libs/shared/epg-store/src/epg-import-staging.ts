@@ -5,7 +5,7 @@ import {
     EPG_CACHE_SOURCE_INDEXES,
     epgCacheReady,
 } from '@iptvnator/shared/database/epg-cache';
-import { EpgImportCancelledError } from './epg-cancel-signal';
+import { EpgImportCancelledError } from './epg-cancelled';
 import { prepareEpgCoverage } from './epg-import-coverage';
 import {
     epgProgrammeTitle,

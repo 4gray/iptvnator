@@ -1,3 +1,4 @@
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
 import { EpgPreferencesService } from './epg-preferences.service';
 import { EpgSourceSettingsService } from './epg-source-settings.service';
 import { type DestroyableInjector, Injector } from '@angular/core';
@@ -51,6 +52,7 @@ describe('SettingsStore dashboard rail settings', () => {
                 EpgPreferencesService,
                 SettingsStore,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: StorageMap,
                     useValue: storage,
@@ -316,6 +318,7 @@ describe('SettingsStore dashboard rail settings', () => {
                         EpgPreferencesService,
                         SettingsStore,
                         EpgSourceSettingsService,
+                        { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                         { provide: StorageMap, useValue: storage },
                     ],
                 });
@@ -1114,6 +1117,7 @@ describe('SettingsStore storage failure reporting', () => {
                 EpgPreferencesService,
                 SettingsStore,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: StorageMap,
                     useValue: storage,

@@ -56,9 +56,9 @@ describe('shouldGunzipEpgResponse', () => {
 
     it('returns true when a redirect lands on a .gz URL', () => {
         expect(
-            shouldGunzipEpgResponse('http://epg.vcboy.com', {
+            shouldGunzipEpgResponse('https://guide.test/redirect', {
                 headers: new Headers(),
-                url: 'http://iptv-worker.sapireli.workers.dev/epg.xml.gz',
+                url: 'https://cdn.test/epg.xml.gz',
             })
         ).toBe(true);
     });

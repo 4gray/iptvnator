@@ -105,6 +105,12 @@
             "removeIn": "0.28.0"
         },
         {
+            "name": "iptvnator.collectionEpgBatch",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "xtream-import:project-content-fields",
             "kind": "localStorage",
             "added": "0.26.0",
@@ -171,8 +177,20 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "IPTVNATOR_DISABLE_PLAYLIST_TEXT_REFRESH",
+            "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "IPTVNATOR_DISABLE_PLAYLIST_TEXT_WRITE",
             "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "app-version:latest-release",
+            "kind": "localStorage",
             "added": "0.27.0",
             "removeIn": "0.29.0"
         },
@@ -207,6 +225,12 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "settings:hosted-hidden-poll-pause",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "dashboard:m3u-favorite-loads",
             "kind": "localStorage",
             "added": "0.27.0",
@@ -214,6 +238,12 @@
         },
         {
             "name": "iptvnator.hlsPausedLiveStopLoad",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.m3uFavoritesRead",
             "kind": "localStorage",
             "added": "0.27.0",
             "removeIn": "0.29.0"
@@ -231,7 +261,19 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "iptvnator.m3uRowSource",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "xtream-open:cached-first",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.stalkerRowEpgCache",
             "kind": "localStorage",
             "added": "0.27.0",
             "removeIn": "0.29.0"
@@ -293,6 +335,12 @@
         {
             "name": "IPTVNATOR_DISABLE_LAZY_MAIN_MODULES",
             "kind": "env",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
+            "name": "iptvnator.collectionEpgFreshness",
+            "kind": "localStorage",
             "added": "0.27.0",
             "removeIn": "0.29.0"
         }

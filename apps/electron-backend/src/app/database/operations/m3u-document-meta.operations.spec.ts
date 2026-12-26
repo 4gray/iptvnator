@@ -135,6 +135,25 @@ describe('M3U document fields without the channels', () => {
         ]);
     });
 
+    it('keeps a new position in the source list and the channels in place', async () => {
+        await upsertAppPlaylist(db, m3u({ position: 0 }));
+        const before = storedDocument();
+
+        saveM3uDocumentMeta(db, {
+            ...getM3uDocumentMeta(db, 'list'),
+            position: 2,
+        });
+
+        expect(await getAppPlaylistMetas(db)).toEqual([
+            expect.objectContaining({ _id: 'list', position: 2 }),
+        ]);
+        expect(await getAppPlaylist(db, 'list')).toMatchObject({
+            position: 2,
+            playlist: { items: [channel] },
+        });
+        expect(storedDocument()).toBe(before);
+    });
+
     it('gives the same playlist as a whole-document write of the same change', async () => {
         const change = {
             title: 'Renamed list',

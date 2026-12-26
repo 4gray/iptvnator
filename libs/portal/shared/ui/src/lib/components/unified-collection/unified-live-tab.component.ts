@@ -60,6 +60,7 @@ import {
     createUnifiedLiveEpgMap,
     createUnifiedLiveEpgVisibility,
 } from './unified-live-epg-map';
+import { setupUnifiedLiveEpgRefresh } from './unified-live-epg-refresh';
 import { createUnifiedLiveEpgView } from './unified-live-epg-view';
 import { createLiveEpgPanelState } from '../../live-epg-panel/live-epg-panel-state';
 import { createUnifiedLiveRecording } from './unified-live-recording-metadata';
@@ -275,14 +276,15 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     }
 
     constructor() {
+        setupUnifiedLiveEpgRefresh({
+            items: this.items,
+            activeUid: this.activeUid,
+            visibility: this.epgVisibility,
+            programs: this.epgPrograms,
+        });
+
         effect(() => {
             const items = this.items();
-            if (this.epgVisibility.any) {
-                this.epgPrograms.load(items);
-            } else {
-                this.epgPrograms.clear();
-            }
-
             const activeUid = this.activeUid();
             const selected = items.find((item) => item.uid === activeUid);
             // During a switch the highlight belongs to the pending selection,

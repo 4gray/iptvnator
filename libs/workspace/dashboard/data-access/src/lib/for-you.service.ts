@@ -1,4 +1,5 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import {
     CatalogTitleMatch,
@@ -86,6 +87,8 @@ export class ForYouService {
     private readonly data = inject(DashboardDataService);
     private readonly preferences = inject(ForYouPreferencesService);
     private readonly lists = inject(ForYouListsService);
+    /** A title that only a source that does not answer holds is left out. */
+    private readonly rankOf = inject(SourceChoiceService).rankOf();
 
     private readonly loaded = signal<ForYouLoaded>(EMPTY);
     readonly loading = signal(false);
@@ -106,6 +109,7 @@ export class ForYouService {
             matches: this.titleMatch.visibleMatches(matches),
             dismissed: this.preferences.dismissedKeys(),
             genre: this.genre(),
+            rankOf: this.rankOf,
         });
     });
 

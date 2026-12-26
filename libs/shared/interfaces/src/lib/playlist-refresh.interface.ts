@@ -27,6 +27,12 @@ export interface PlaylistRefreshPayload {
     url?: string;
     userAgent?: string;
     trustedInsecureTlsHosts?: string[];
+    /**
+     * Asks for the playlist as text (`PlaylistRefreshTextResult`). Set only
+     * while the bridge has `textPlaylistRefreshEnabled`; the answer can
+     * still be an object.
+     */
+    textResult?: true;
 }
 
 export const PLAYLIST_REFRESH_CANCELLED_RESULT_TYPE =

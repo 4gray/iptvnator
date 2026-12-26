@@ -67,6 +67,10 @@ handleBridgeWorkerRequest(
         playlistId,
     })
 );
+handleBridgeWorkerRequest(
+    'DB_GET_M3U_FAVORITES_DOCUMENT',
+    (playlistId: string) => ({ playlistId })
+);
 handleBridgeWorkerRequest('DB_GET_PLAYLIST', (playlistId: string) => ({
     playlistId,
 }));

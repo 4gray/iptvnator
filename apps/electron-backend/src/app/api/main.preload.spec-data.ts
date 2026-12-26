@@ -72,6 +72,11 @@ const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
 };
+const stalkerCatalogGenreQuery = {
+    type: 'vod',
+    term: '',
+    listing: { categoryId: '7', sortBy: 'added' },
+};
 const stalkerCatalogPage = {
     type: 'vod',
     status: 'running',
@@ -235,6 +240,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         method: 'dbGetAppPlaylistFavoriteChannels',
         args: [playlistId],
         channel: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbGetM3uFavoritesDocument',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_FAVORITES_DOCUMENT',
         forwardedArgs: [playlistId],
     },
     {
@@ -799,6 +810,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
         channel: 'DB_SEARCH_STALKER_CATALOG',
         forwardedArgs: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+    },
+    {
+        method: 'dbGetStalkerCatalogGenres',
+        args: ['playlist-1', stalkerCatalogGenreQuery],
+        channel: 'DB_GET_STALKER_CATALOG_GENRES',
+        forwardedArgs: ['playlist-1', stalkerCatalogGenreQuery],
     },
     {
         method: 'dbGetStalkerCatalogItem',

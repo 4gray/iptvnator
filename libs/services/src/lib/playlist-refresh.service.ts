@@ -5,6 +5,7 @@ import {
     Playlist,
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
+    readPlaylistRefreshResult,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/shared/logging';
 
@@ -40,7 +41,13 @@ export class PlaylistRefreshService {
         );
 
         try {
-            const result = await window.electron.refreshPlaylist(payload);
+            const result = readPlaylistRefreshResult(
+                await window.electron.refreshPlaylist(
+                    window.electron.textPlaylistRefreshEnabled === true
+                        ? { ...payload, textResult: true }
+                        : payload
+                )
+            );
             if (isPlaylistRefreshCancelledResult(result)) {
                 const error = new Error(
                     `Playlist refresh "${result.operationId}" was cancelled`

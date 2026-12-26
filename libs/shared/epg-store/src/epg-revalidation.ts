@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { createHash } from 'node:crypto';
-import { EpgImportCancelledError } from './epg-cancel-signal';
+import { EpgImportCancelledError } from './epg-cancelled';
 
 type Counts = { totalChannels: number; totalPrograms: number };
 type Validator = { target: string; etag: string };

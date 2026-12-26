@@ -83,6 +83,9 @@ describe('StalkerCatalogFacadeService', () => {
             page: signal(0),
             selectedCategoryId: signal<string | null>('5'),
             searchPhrase: signal(''),
+            genreFacets: signal([{ key: 'drama', count: 2 }]),
+            activeGenre: signal<string | null>(null),
+            setGenreFilter: jest.fn(),
             contentSortMode: signal<'date-desc' | 'name-asc' | 'provider'>(
                 'date-desc'
             ),
@@ -665,6 +668,24 @@ describe('StalkerCatalogFacadeService', () => {
         categoryId.set('5');
         expect(service.consumeSavedScrollPosition()).toBe(420);
         // One-shot: consumed positions do not restore twice.
+        expect(service.consumeSavedScrollPosition()).toBeNull();
+    });
+
+    it('passes the genre bar through and keeps an offset per genre', () => {
+        const service = TestBed.inject(StalkerCatalogFacadeService);
+        expect(service.genreFacets()).toEqual([{ key: 'drama', count: 2 }]);
+        service.saveScrollPosition(420);
+
+        service.setGenreFilter('drama');
+        expect(stalkerStoreMock['setGenreFilter']).toHaveBeenCalledWith(
+            'drama'
+        );
+        (
+            stalkerStoreMock['activeGenre'] as ReturnType<
+                typeof signal<string | null>
+            >
+        ).set('drama');
+        expect(service.genreFilter()).toBe('drama');
         expect(service.consumeSavedScrollPosition()).toBeNull();
     });
 
