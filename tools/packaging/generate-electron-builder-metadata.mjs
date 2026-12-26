@@ -119,17 +119,16 @@ function writeFlatpakMetainfo(root, version) {
     );
     const stable = releases.find((entry) => entry.version === version);
     const nightly = /-nightly\.(\d{4})(\d{2})(\d{2})\.\d+$/.exec(version);
+    // Unreleased snapshots use their latest indexed base date so cached
+    // metadata stays reproducible and AppStream gets a required date.
     const date = nightly
         ? `${nightly[1]}-${nightly[2]}-${nightly[3]}`
-        : stable?.date;
-    if (
-        !/^[\w.+-]+$/.test(version) ||
-        (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))
-    ) {
+        : (stable ?? releases[0])?.date;
+    if (!/^[\w.+-]+$/.test(version) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         throw new Error('Invalid AppStream release metadata.');
     }
     const type = stable ? 'stable' : 'development';
-    const release = `<release version="${version}" type="${type}"${date ? ` date="${date}"` : ''}/>`;
+    const release = `<release version="${version}" type="${type}" date="${date}"/>`;
     const dir = path.join(root, 'dist/packaging');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(

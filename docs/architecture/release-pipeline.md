@@ -556,8 +556,9 @@ four nonempty PNG files at their published paths. Every Linux packaging
 profile performs the same screenshot check and validates the AppStream XML
 and packaged metadata. The builder metadata target writes the Flatpak AppStream
 file to `dist/packaging`. Its first release uses the package version and the
-date from the release index or nightly version. Linux CI validates that generated
-file after packaging.
+date from the release index or nightly version. For other development builds,
+the date of the latest indexed release supplies a reproducible base date.
+Linux CI validates that generated file after packaging.
 
 Every non-fork PR build publishes its artifacts to a rolling **draft** release
 tagged `test-pr-<n>`; a non-PR, non-tag build (a dispatch on a branch) uses

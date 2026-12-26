@@ -29,7 +29,7 @@ async function createFixture(t) {
     };
 }
 
-test('Flatpak advertises the version being packaged for stable and nightly builds', async (t) => {
+test('Flatpak dates stable, nightly and unindexed development builds', async (t) => {
     const { appDir } = await createFixture(t);
     const config = require('../../electron-builder.json');
     const name = 'com.fourgray.iptvnator.metainfo.xml';
@@ -59,6 +59,7 @@ test('Flatpak advertises the version being packaged for stable and nightly build
     for (const [version, type, date] of [
         ['1.2.3', 'stable', '2026-03-24'],
         ['1.2.4-nightly.20260402.51', 'development', '2026-04-02'],
+        ['1.3.0', 'development', '2026-03-24'],
     ]) {
         await fs.writeFile(
             path.join(appDir, 'package.json'),
