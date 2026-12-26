@@ -1,6 +1,7 @@
 import { Injectable, WritableSignal, inject, signal } from '@angular/core';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import { DataService, resetHostConnectivityGuard } from '@iptvnator/services';
+import { DataService } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import {
     isFullStalkerPortalPlaylist,
     type PlaylistMeta,

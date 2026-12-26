@@ -414,11 +414,6 @@
             "Async method 'removeSelected'": [21]
         }
     },
-    "libs/portal/shared/data-access/src/lib/source-health-probes.service.ts": {
-        "complexity": {
-            "Async method 'check'": [22]
-        }
-    },
     "libs/portal/shared/data-access/src/lib/source-health.service.ts": {
         "complexity": {
             "Method 'check'": [30]
@@ -490,11 +485,6 @@
             "Async function 'fetchStalkerSeriesPages'": [33]
         }
     },
-    "libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts": {
-        "complexity": {
-            "Async method 'matchTitle'": [24]
-        }
-    },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
         "complexity": {
             "Async method 'applyMappedItvEpg'": [23]
@@ -538,7 +528,7 @@
     },
     "libs/portal/stalker/feature/src/lib/stalker-catalog-watch-filter.ts": {
         "max-lines-per-function": {
-            "Function 'createStalkerCatalogWatchFilter'": [163]
+            "Function 'createStalkerCatalogWatchFilter'": [156]
         }
     },
     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts": {
@@ -589,7 +579,7 @@
             "Async method 'startPlayback'": [26]
         },
         "max-lines-per-function": {
-            "Constructor": [224]
+            "Constructor": [223]
         }
     },
     "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-harness.ts": {
@@ -651,8 +641,8 @@
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts": {
         "max-lines-per-function": {
-            "Arrow function": [191],
-            "Function 'withSelection'": [346]
+            "Arrow function": [187],
+            "Function 'withSelection'": [343]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.ts": {
@@ -747,11 +737,6 @@
     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.ts": {
         "complexity": {
             "Function 'buildXtreamVodFallbackViewModel'": [71]
-        }
-    },
-    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts": {
-        "complexity": {
-            "Function 'resolveVodMultiSourceMovie'": [21]
         }
     },
     "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts": {

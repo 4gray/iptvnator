@@ -3,11 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import {
+    SourceChoiceService,
+    SourceStatusService,
     WorkspaceBackNavigationService,
     WorkspaceBackParent,
 } from '@iptvnator/portal/shared/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { CatalogTitleMatchService } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import {
     DiscoverTitle,
     TmdbEnrichmentService,
@@ -96,6 +98,17 @@ describe('XtreamDiscoverRouteComponent — catalog readiness', () => {
                 {
                     provide: TmdbEnrichmentService,
                     useValue: { discoverTitles, isEnabled: () => true },
+                },
+                {
+                    provide: SourceStatusService,
+                    useValue: { supportsStatusFilter: false },
+                },
+                {
+                    provide: SourceChoiceService,
+                    useValue: {
+                        sources: () => new Map(),
+                        rankOf: () => () => ({ group: 1, order: 0 }),
+                    },
                 },
                 {
                     provide: CatalogTitleMatchService,

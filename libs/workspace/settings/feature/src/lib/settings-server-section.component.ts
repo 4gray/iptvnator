@@ -7,12 +7,12 @@ import {
 import { matchesServerAddress, serverAddressControl } from './server-address';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
     disconnectAndroidHostedLibrary,
     getAndroidLibraryControls,
     getAndroidSettingsControls,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/android-shell-controls';
 import { SettingsHistorySectionComponent } from './settings-history-section.component';
 import { SettingsFavoritesSectionComponent } from './settings-favorites-section.component';
 import {

@@ -1,7 +1,9 @@
 import {
     buildCatalogGenreFacets,
+    buildGenreTextFacets,
     catalogGenreKeys,
     filterByCatalogGenre,
+    genreTextsNaming,
     summarizeCatalogGenres,
 } from './catalog-genres';
 
@@ -66,6 +68,25 @@ describe('catalog genres', () => {
             filterByCatalogGenre(items, 'drama').map((item) => item.title)
         ).toEqual(['A', 'B']);
         expect(filterByCatalogGenre(items, null)).toBe(items);
+    });
+
+    it('counts and picks from distinct texts with their item counts', () => {
+        const texts = [
+            ['Drama, Crime', 3],
+            ['drama', 2],
+            ['Talk', 4],
+            ['Comedy', 1],
+        ] as const;
+        expect(buildGenreTextFacets(texts)).toEqual([
+            { key: 'drama', count: 5 },
+            { key: 'crime', count: 3 },
+            { key: 'comedy', count: 1 },
+        ]);
+        expect(genreTextsNaming(texts, 'drama')).toEqual([
+            'Drama, Crime',
+            'drama',
+        ]);
+        expect(genreTextsNaming(texts, 'war')).toEqual([]);
     });
 
     it('summarizes coverage and unmapped names', () => {
