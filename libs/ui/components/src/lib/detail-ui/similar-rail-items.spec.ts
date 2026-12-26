@@ -1,5 +1,8 @@
 import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
-import { findOtherSourceItem, otherSourceRailItems } from './similar-rail-items';
+import {
+    findOtherSourceItem,
+    otherSourceRailItems,
+} from './similar-rail-items';
 
 function item(title: string, playlistId: string): CrossPortalSimilarItem {
     const match = {

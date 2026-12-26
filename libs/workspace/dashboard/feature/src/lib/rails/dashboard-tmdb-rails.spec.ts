@@ -153,7 +153,10 @@ describe('keepDashboardTmdbSourcesChecked', () => {
                 },
             ],
         });
-        const shown = signal({ tmdbTrending: true, tmdbRecommendations: false });
+        const shown = signal({
+            tmdbTrending: true,
+            tmdbRecommendations: false,
+        });
         const rail = (playlistId: string) => {
             const match = { playlistId } as CatalogTitleMatch;
             return {
