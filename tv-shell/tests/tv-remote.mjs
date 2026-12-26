@@ -212,15 +212,19 @@ if (await sourceMenu.count()) {
     await key('Escape');
     await expect(switcherSearch).toBeFocused();
 }
-await switcherSearch.fill('sy');
+await switcherSearch.fill('mo');
 await switcherSearch.focus();
 await switcherSearch.evaluate((input) => input.setSelectionRange(1, 1));
 await key('ArrowLeft');
 check(await switcherSearch.evaluate((input) => input === document.activeElement && input.selectionStart === 0),
     'horizontal arrows still move the caret inside an expanded search');
+await expect.poll(() => switcherSearch.evaluate((input) =>
+    document.getElementById(input.getAttribute('aria-activedescendant'))?.getAttribute('role')
+)).toBe('option');
 await key('ArrowRight');
 check(await switcherSearch.evaluate((input) => input === document.activeElement && input.selectionStart === 1),
     'Right moves the caret while there is text to its right');
+await expect(sourceMenu).toHaveCount(0);
 await switcherSearch.fill('');
 await key('ArrowDown');
 await key('F10');
