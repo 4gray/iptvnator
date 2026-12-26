@@ -2456,8 +2456,10 @@ read when the player page opens, restores the reload on every meta change and
 drops `revision` (remove within two releases).
 
 **Backend contract**: `EpgGuideQueryService`
-(`apps/electron-backend/src/app/events/epg-guide-query.service.ts`) answers
-both IPCs from one `guideWindowCondition()` predicate — when the request
+(`apps/electron-backend/src/app/events/epg-guide-query.service.ts`) supplies
+the active guide and channel resolver to `EpgGuideQueries` from
+`@iptvnator/shared/epg-store/queries`. Both IPCs use the same
+`guideWindowCondition()` predicate. When the request
 carries `sourceUrls` (portal hosts only; the M3U host never does), a row
 qualifies if it belongs to one of those sources OR carries no source at all
 (legacy pre-per-source-tracking data), never if it belongs to a _different_

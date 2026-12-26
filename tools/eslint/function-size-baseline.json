@@ -14,11 +14,6 @@
             "Function 'toXtreamContentValue'": [35]
         }
     },
-    "apps/electron-backend/src/app/database/operations/epg-search.operations.ts": {
-        "complexity": {
-            "Generator function 'unindexedPages'": [22]
-        }
-    },
     "apps/electron-backend/src/app/database/operations/favorite-restore.ts": {
         "complexity": {
             "Function 'favoriteValue'": [45]
@@ -80,14 +75,6 @@
     "apps/electron-backend/src/app/events/epg-fetch.service.ts": {
         "complexity": {
             "Async function 'handleFetchEpg'": [23]
-        }
-    },
-    "apps/electron-backend/src/app/events/epg-query.service.ts": {
-        "complexity": {
-            "Async method 'getCurrentProgramsBatch'": [21]
-        },
-        "max-lines-per-function": {
-            "Async method 'getCurrentProgramsBatch'": [151]
         }
     },
     "apps/electron-backend/src/app/events/epg.events.ts": {
