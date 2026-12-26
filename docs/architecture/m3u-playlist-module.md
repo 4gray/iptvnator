@@ -2375,6 +2375,19 @@ with an empty list, so a caller can tell "queried, nothing found" apart from
 "not queried at all". An invalid window (bad instants, `fromMs >= toMs`, no
 usable keys) returns `{}`/`[]` rather than throwing.
 
+Coverage only feeds the "Only with EPG" toggle, so it must not hold up
+programmes: the main process answers guide reads strictly in order.
+`epg-guide-coverage-queue.ts` sends the scan one chunk at a time (2,000 keys, the IPC cap), starting one
+microtask late so that the rows requested in the same block go first. A day,
+scope or revision change and closing the guide drop the unsent chunks, and a
+new scan waits for the old one's last chunk. The answer is applied once, after
+the last chunk; until then, and after a failed chunk, coverage is unknown and no
+row is hidden, so a guide opened with the toggle remembered as on starts
+unfiltered. Sources with `deferredCoverage` (Xtream) keep sending all their
+chunks at once, each reading its channels one after another. Rollback:
+`localStorage['epg-guide:rows-first'] = 'off'`, read when the guide opens,
+sends all chunks at once again (remove within two releases).
+
 ### External Player Request Headers
 
 The built-in web players inherit the playlist-level custom
