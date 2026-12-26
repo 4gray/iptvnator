@@ -1019,6 +1019,7 @@ describe('Embedded MPV native source recording invariants', () => {
     it('keeps Electron Builder defaults and exact Snap runtime plugs', () => {
         expect(electronBuilderConfig.snap?.plugs).toEqual([
             'default',
+            'screen-inhibit-control',
             {
                 'graphics-core22': {
                     interface: 'content',
