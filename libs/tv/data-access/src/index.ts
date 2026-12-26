@@ -91,7 +91,8 @@ export function createBrowsingProvider(
             new ServerCatalogueLibrary(
                 settings.url,
                 settings.token,
-                settings.instanceId
+                settings.instanceId,
+                settings.access
             )
     );
 }
@@ -138,5 +139,23 @@ export * from './tv-history-store';
 export * from './tv-history-writer';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
-export { catalogueArtwork } from './catalogue-artwork';
+export { catalogueArtwork, safeCataloguePoster } from './catalogue-artwork';
 export { checkpointFingerprint } from './playback-journal';
+
+export { libraryFetch } from './native-library-fetch';
+export {
+    nativeFreshStateStore,
+    FRESH_STATE_KEY,
+    FRESH_STATE_LIMIT,
+} from './db8-server-state-store';
+export {
+    createFreshStateDatabase,
+    freshClientStateDatabase,
+} from './fresh-client-state-db';
+
+export { authorizeTv, TvPairingExpiredError } from './cloudflare-tv-enrollment';
+export { accessFor, libraryCredentialKey, subscribeAccessRenewal, validateAccess } from './cloudflare-access-session';
+
+export { nativeTrackLists, nativeTrackOptions, type TrackOption } from './native-media-tracks';
+
+export { NativeLiveStall } from './native-live-stall';

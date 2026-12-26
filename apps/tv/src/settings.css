@@ -9,11 +9,15 @@
 }
 /*
  * The settings root owns the page header (its phone setup belongs to this
- * screen's focus order) and lays out as part of the page column, so the header
- * stays above any connection alert.
+ * screen's focus order). A real flex column is supported by Chromium 53;
+ * the header and scrolling panels stay independently bounded.
  */
 .settings-screen {
-    display: contents;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
 }
 .settings-screen > .page-header {
     order: -1;
@@ -170,4 +174,39 @@
     left: 0;
     z-index: 20;
     background: rgba(0, 0, 0, 0.65);
+}
+
+/* No font-dependent disclosure glyph: C9 draws unsupported Unicode as '?'.
+   Only the panel scrolls; actions retain their own stable focus order. */
+.settings-workspace .connection-step {
+    margin: var(--tv-space-4) 0 var(--tv-space-2);
+    font-size: var(--tv-type-body);
+    font-weight: 600;
+    color: var(--tv-text);
+}
+.settings-workspace .connection-next {
+    border-top: 1px solid var(--tv-line);
+    padding-top: var(--tv-space-3);
+}
+.settings-workspace .backend-connection summary,
+.settings-workspace .library-advanced summary {
+    display: block;
+}
+.settings-workspace .backend-connection summary::-webkit-details-marker,
+.settings-workspace .library-advanced summary::-webkit-details-marker {
+    display: none;
+}
+.settings-workspace .backend-connection summary::before,
+.settings-workspace .library-advanced summary::before {
+    content: '';
+    display: inline-block;
+    width: 0;
+    height: 0;
+    margin-right: 12px;
+    border-left: 6px solid currentColor;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+}
+.settings-workspace details[open] > summary::before {
+    transform: rotate(90deg);
 }

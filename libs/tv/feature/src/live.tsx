@@ -1,4 +1,5 @@
 import { isBackKey } from '@iptvnator/tv/util';
+import { backspaceEdits, imeOwnsKey } from '@iptvnator/tv/ui';
 import { LiveChannels } from './live-channels';
 import { useLiveBrowse } from './use-live-browse';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -61,6 +62,8 @@ export function Live({
                 if (
                     !tv.fullscreen &&
                     isBackKey(event) &&
+                    !backspaceEdits(event) &&
+                    !imeOwnsKey(event) &&
                     !(event.target as HTMLElement).closest('.category-pane')
                 ) {
                     event.preventDefault();
