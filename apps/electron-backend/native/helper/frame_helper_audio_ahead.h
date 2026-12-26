@@ -459,8 +459,7 @@ private:
                                      media_.c_str(), nullptr};
             const int result = mpv_command(mpv_, command);
             media = drain.finish();
-            /* Nothing but the file header. */
-            if (result < 0 || media.size() < 1024) return false;
+            if (result < 0 || media.empty()) return false;
         }
         chunk.pcm = decode(media);
         /* Timestamps are rebased to zero and only the end of the range is
