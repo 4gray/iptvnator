@@ -2,7 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { TranslateModule } from '@ngx-translate/core';
-import { type RecordingItem, RecordingsService } from '@iptvnator/services';
+import {
+    type RecordingItem,
+    RecordingsService,
+} from '@iptvnator/services/recordings';
 import { DialogService } from '@iptvnator/ui/components';
 import { RecordingManagerActionsService } from './recording-manager-actions.service';
 

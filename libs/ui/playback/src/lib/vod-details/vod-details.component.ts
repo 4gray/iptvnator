@@ -11,7 +11,9 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     createDiscoverFacetNavigation,
     createExternalPlaybackButtonState,
+    titleMatchNavigation,
 } from '@iptvnator/portal/shared/util';
+import { createSimilarInSources } from '@iptvnator/portal/shared/data-access';
 import {
     AgeRatingChipComponent,
     CastCrewRowComponent,
@@ -25,6 +27,7 @@ import {
     PortalDetailShellComponent,
     SimilarRailComponent,
     DETAIL_SIMILAR_SOURCE,
+    findOtherSourceItem,
     mergeSimilarRailItems,
     TrailerDialogService,
     VodMoreMenuComponent,
@@ -46,14 +49,9 @@ import {
     normalizeVodDetails,
     youtubeEmbedUrl,
 } from '@iptvnator/shared/interfaces';
-import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
-    DownloadsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     TmdbEnrichmentService,
     type TmdbMatchContext,
@@ -61,14 +59,10 @@ import {
 import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
 import { injectVodExplore } from './vod-details-explore';
 import { createVodDetailsHeroState } from './vod-details-hero.state';
-import {
-    buildVodActorRoute,
-    findSimilarByRailKey,
-} from './vod-details-navigation.util';
+import { buildVodActorRoute } from './vod-details-navigation.util';
 import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import { PortalInlinePlayerComponent } from '../portal-inline-player/portal-inline-player.component';
 import { createVodLocalDownloadState } from './vod-download-state.util';
-import { createVodSimilarInPortals } from './vod-similar-in-portals.state';
 
 /**
  * Unified VOD details component for both Xtream and Stalker portals.
@@ -213,9 +207,11 @@ export class VodDetailsComponent {
     private readonly downloadsService = inject(DownloadsService);
 
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
     private readonly externalPlaybackActions = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly router = inject(Router);
+    private readonly localSimilar = inject(DETAIL_SIMILAR_SOURCE, {
+        optional: true,
+    });
     private readonly settingsStore = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
@@ -281,19 +277,16 @@ export class VodDetailsComponent {
     );
 
     /**
-     * TMDB recommendations found in the user's OTHER portals (batched DB
-     * match, Electron only). Loaded async — the section appears when
-     * resolved; staleness-guarded against item changes in flight.
-     * Filtered on read: a relock hides matches cached while unlocked.
+     * TMDB recommendations found in the user's OTHER sources (Electron
+     * only). A host with a catalog of its own (`localSimilar`) lists the
+     * titles of the open source itself.
      */
-    readonly similarInPortals = createVodSimilarInPortals(
-        this.normalizedMeta,
-        this.crossPortalSimilar
-    );
-
-    openSimilarInPortals(item: CrossPortalSimilarItem): void {
-        void this.router.navigate(this.crossPortalSimilar.buildLink(item));
-    }
+    readonly similarInPortals = createSimilarInSources({
+        type: 'movie',
+        recommendations: () => this.normalizedMeta().tmdbRecommendations,
+        excludePlaylistId: () =>
+            this.localSimilar ? this.item().playlistId : null,
+    });
 
     /**
      * Whether there's a playback position to resume from. A watched movie
@@ -385,9 +378,6 @@ export class VodDetailsComponent {
 
     readonly scrollToCast = scrollToCastCrewRow;
 
-    private readonly localSimilar = inject(DETAIL_SIMILAR_SOURCE, {
-        optional: true,
-    });
     readonly similarRailItems = computed(() =>
         mergeSimilarRailItems(
             this.localSimilar?.items() ?? [],
@@ -396,12 +386,14 @@ export class VodDetailsComponent {
     );
 
     openSimilarRailItem(item: SimilarRailItem): void {
-        const match = findSimilarByRailKey(this.similarInPortals(), item.key);
-        if (match) {
-            this.localSimilar?.rememberOrigin();
-            this.openSimilarInPortals(match);
-        } else {
+        const other = findOtherSourceItem(this.similarInPortals(), item.key);
+        if (!other) {
             this.localSimilar?.open(item);
+        } else if (this.localSimilar) {
+            this.localSimilar.openInOtherSource(other.match);
+        } else {
+            const target = titleMatchNavigation(other.match, this.router.url);
+            void this.router.navigate(target.link, { state: target.state });
         }
     }
 

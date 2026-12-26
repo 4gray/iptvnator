@@ -42,6 +42,26 @@
         ) {
         display: none !important;
     }
+
+    // An error is its title here: the advice and its buttons cannot be
+    // pressed in the window, and the page of the stream shows them.
+    ::ng-deep app-playback-diagnostic-panel {
+        .web-player-diagnostic {
+            padding: var(--app-space-4);
+            overflow: hidden;
+        }
+
+        .web-player-diagnostic__content > :not(h2, header) {
+            display: none;
+        }
+
+        .web-player-diagnostic__headline {
+            gap: var(--app-space-2);
+            font-size: var(--app-text-md);
+            font-weight: 600;
+            line-height: 1.35;
+        }
+    }
 }
 
 .mini-player__chrome {

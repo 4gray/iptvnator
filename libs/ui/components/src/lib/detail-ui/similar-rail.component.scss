@@ -35,7 +35,11 @@
     margin-bottom: 6px;
     border-radius: 10px;
     object-fit: cover;
-    background: color-mix(in srgb, var(--app-on-surface, #e6e1e5) 8%, transparent);
+    background: color-mix(
+        in srgb,
+        var(--app-on-surface, #e6e1e5) 8%,
+        transparent
+    );
     transition: transform 0.15s ease;
 
     &--fallback {
@@ -60,6 +64,14 @@
 .similar-card__year {
     color: var(--app-eyebrow-color, #6b7384);
     font-size: var(--app-text-xs);
+}
+
+.similar-card__source {
+    overflow: hidden;
+    color: var(--app-eyebrow-color, #6b7384);
+    font-size: var(--app-text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

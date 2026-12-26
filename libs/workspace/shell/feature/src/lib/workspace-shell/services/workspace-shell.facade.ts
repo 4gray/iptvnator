@@ -15,11 +15,11 @@ import {
     WorkspaceResolvedCommandItem,
 } from '@iptvnator/portal/shared/util';
 import {
-    DownloadsService,
     ParentalLockService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import {
     CommandBuilderActions,
     CommandBuilderContext,
