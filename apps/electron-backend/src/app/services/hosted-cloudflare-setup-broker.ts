@@ -1,6 +1,3 @@
-import { X509Certificate, createPrivateKey } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
 import type {
     CloudflareSetupChoice,
     CloudflareSetupCommand,
@@ -13,15 +10,19 @@ import type {
     HostedServerStatus,
 } from '@iptvnator/shared/interfaces';
 import {
-    CloudflareCliFailure,
     CloudflareCleanupFailure,
     type CloudflareSetupCli,
 } from './cloudflare-setup-cli';
 import {
     findCloudflareSetupRoutes,
     parseCloudflareChoices,
-    requireTunnelToken,
 } from './cloudflare-setup-discovery';
+
+import {
+    validateTlsFiles,
+    requestRouteToken,
+    startLocalRoute,
+} from './hosted-cloudflare-setup-route';
 
 type Active = {
     cli: CloudflareSetupCli;
@@ -352,34 +353,13 @@ export class HostedCloudflareSetupBroker {
         if (fresh.tlsHostname) {
             this.mark('tls-check');
             try {
-                const owned = this.ownedTls();
-                certificatePath ||= owned?.certificatePath;
-                keyPath ||= owned?.keyPath;
-                if (
-                    !certificatePath ||
-                    !keyPath ||
-                    !isAbsolute(certificatePath) ||
-                    !isAbsolute(keyPath)
-                )
-                    throw new Error('Missing TLS files');
-                const cert = new X509Certificate(readFileSync(certificatePath));
-                if (
-                    !fresh.tlsCaPath ||
-                    resolve(fresh.tlsCaPath).toLowerCase() !==
-                        resolve(certificatePath).toLowerCase() ||
-                    !cert.verify(cert.publicKey)
-                )
-                    throw new Error(
-                        'Origin CA does not match the existing local certificate'
-                    );
-                const key = createPrivateKey(readFileSync(keyPath));
-                if (
-                    !cert.checkHost(fresh.tlsHostname) ||
-                    !cert.checkPrivateKey(key) ||
-                    Date.now() < Date.parse(cert.validFrom) ||
-                    Date.now() >= Date.parse(cert.validTo)
-                )
-                    throw new Error('Invalid TLS files');
+                ({ certificatePath, keyPath } = validateTlsFiles(
+                    fresh,
+                    fresh.tlsHostname,
+                    () => this.ownedTls(),
+                    certificatePath,
+                    keyPath
+                ));
             } catch {
                 return {
                     stage: 'routes',
@@ -391,43 +371,11 @@ export class HostedCloudflareSetupBroker {
             certificatePath = '';
             keyPath = '';
         }
-        let rawToken: unknown;
-        this.mark('credential-request');
-        try {
-            rawToken = await active.cli.request(
-                ['tunnels', 'token', 'get', active.tunnel],
-                active.abort.signal,
-                active.account
-            );
-        } catch (error) {
-            if (active.abort.signal.aborted) return { stage: 'cancelled' };
-            const reason =
-                error instanceof CloudflareCliFailure
-                    ? error.reason
-                    : undefined;
-            return {
-                stage: 'routes',
-                routes: active.routes,
-                issue:
-                    reason === 'permission-denied'
-                        ? 'token-permission'
-                        : reason === 'timeout'
-                          ? 'token-timeout'
-                          : reason === 'invalid-response'
-                            ? 'token-response'
-                            : 'token-command',
-            };
-        }
-        let token: string;
-        try {
-            token = requireTunnelToken(rawToken);
-        } catch {
-            return {
-                stage: 'routes',
-                routes: active.routes,
-                issue: 'token-response',
-            };
-        }
+        const credential = await requestRouteToken(active, (phase) =>
+            this.mark(phase)
+        );
+        if ('result' in credential) return credential.result;
+        const { token } = credential;
         this.requireActive();
         // Delete the temporary account authorization before persisting the tunnel token.
         this.mark('session-cleanup');
@@ -447,23 +395,11 @@ export class HostedCloudflareSetupBroker {
             keyPath: keyPath || '',
             managed: true,
         };
-        this.mark('local-start');
-        try {
-            const status = await this.connect(configuration, token);
-            if (status.state !== 'running') {
-                const issue =
-                    status.error === 'connector'
-                        ? 'host-connector'
-                        : status.error === 'tls'
-                          ? 'host-tls'
-                          : status.error === 'port'
-                            ? 'host-port'
-                            : 'host-start';
-                return { stage: 'error', issue };
-            }
-            return { stage: 'connected', status };
-        } catch {
-            return { stage: 'error', issue: 'host-start' };
-        }
+        return startLocalRoute(
+            configuration,
+            token,
+            (config, value) => this.connect(config, value),
+            (phase) => this.mark(phase)
+        );
     }
 }
