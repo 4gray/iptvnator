@@ -1472,6 +1472,14 @@ once per poll. Because a window no longer re-announces on every poll, the
 local invalidation is also posted on a same-origin `BroadcastChannel`, so
 sibling tabs sharing the store reload their views; a receiving tab dispatches
 it locally and never re-posts it.
+The favorites refresh follows the same contract with its own skip rule: it reads
+the source's local rows once, on the first listed entry, and calls `mutate` only
+when mirroring the server entry would change the record. It compares whole
+records, not revisions: an edit made while opted out keeps the server revision
+and must still be replaced once favorites sync is on again. Consent and source
+incarnation are rechecked after that read and for every entry, including the
+skipped ones, and a write recomputes the record inside `mutate`, so a stale
+snapshot never decides what is stored.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 
