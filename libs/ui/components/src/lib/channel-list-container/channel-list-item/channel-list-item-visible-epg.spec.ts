@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
-import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import { VisibleEpgKeys } from '../visible-epg-keys';
 import { ChannelListItemComponent } from './channel-list-item.component';
 
@@ -18,7 +17,6 @@ describe('ChannelListItemComponent rendered EPG key', () => {
                 TranslateModule.forRoot(),
             ],
             providers: [
-                { provide: EpgProgrammeDialogService, useValue: {} },
                 { provide: VisibleEpgKeys, useValue: keys },
             ],
         }).compileComponents();

@@ -5,7 +5,10 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     resetMockServers,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
@@ -217,6 +220,67 @@ test.describe('VOD multi-source', () => {
             await expect(
                 app.mainWindow.locator('[data-test-id="vod-menu-sources"]')
             ).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('shows one card for the versions of a movie when the setting is on', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const versions = { username: 'versions', password: 'versions' };
+        const vodFixture = await fetchXtreamVodFixture(request, versions);
+        const hdTitle = vodFixture.items
+            .map(getXtreamTitle)
+            .find((title) => title.endsWith(' HD')) as string;
+        const film = hdTitle.slice(0, -' HD'.length);
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            await addXtreamPortal(page, { ...versions, name: 'One Portal' });
+            await waitForXtreamWorkspaceReady(page);
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            const cards = page
+                .locator('app-grid-list mat-card')
+                .filter({ hasText: film });
+            await expect(cards).toHaveCount(3);
+
+            const setGrouping = async (on: boolean) => {
+                await openSettings(page);
+                await openSettingsSection(page, 'appearance');
+                const toggle = page
+                    .getByTestId('group-versions-toggle')
+                    .getByRole('switch');
+                await expect(toggle).toBeChecked({ checked: !on });
+                await toggle.click();
+                await saveSettings(page);
+                await page.getByTestId('workspace-header-back').click();
+            };
+            await setGrouping(true);
+            await expect(cards).toHaveCount(1);
+            await expect(
+                cards.locator('[data-test-id="grid-version-formats"]')
+            ).toHaveText('4K · FHD · HD');
+            await expect(cards.locator('.title')).toHaveText(film);
+
+            // The card leads to the page that offers every version.
+            await cards.click();
+            await expect(
+                page.locator('[data-testid="vod-versions"] button')
+            ).toContainText('3 versions', { timeout: 20000 });
+
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            await setGrouping(false);
+            await expect(cards).toHaveCount(3);
         } finally {
             await closeElectronApp(app);
         }

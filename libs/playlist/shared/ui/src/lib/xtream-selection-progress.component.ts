@@ -6,7 +6,7 @@ import {
     inject,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     DialogShellComponent,
     ImportProgressComponent,

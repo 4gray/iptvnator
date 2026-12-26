@@ -303,6 +303,18 @@ export interface Settings {
     vlcReuseInstance: boolean;
     remoteControl: boolean;
     remoteControlPort: number;
+    /**
+     * Desktop couch mode: navigation with a TV remote's arrows, OK and Back.
+     * Switching it on applies at once, switching it off at the next start.
+     */
+    couchMode?: boolean;
+    /**
+     * Couch mode: typed channel number = position in the live list + offset.
+     * -1 when the list starts with an entry that is not channel 1.
+     */
+    couchChannelOffset?: number;
+    /** Couch mode: play the last live channel again at start. On by default. */
+    couchResumeLastChannel?: boolean;
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
     /** Custom live recording folder path (uses system Downloads folder if not set) */
@@ -353,6 +365,12 @@ export interface Settings {
      * carry meta rows the overlay cannot hold.
      */
     showCoverTitles?: boolean;
+    /**
+     * Xtream movie grids: one card for the versions (HD, 4K, a second upload)
+     * of a film. Off by default. Desktop only, where the movie page offers
+     * the versions behind the card.
+     */
+    groupMovieVersions?: boolean;
     /**
      * Favorites, Recently viewed and Watched: a "This source / All sources"
      * switch in their header while a source is open (default), or always

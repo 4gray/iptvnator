@@ -16,6 +16,7 @@ import {
     SettingsService,
 } from '@iptvnator/workspace/runtime/data-access';
 import { AppDateLocaleService } from '@iptvnator/workspace/runtime/data-access';
+import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
 import { SettingsComponent } from './settings.component';
 import {
     configureSettingsComponentTestBed,
@@ -69,6 +70,7 @@ describe('SettingsComponent form', () => {
 
     afterEach(() => {
         window.electron = originalElectron;
+        document.documentElement.classList.remove(COUCH_MODE_CLASS);
     });
 
     it.each([
@@ -1002,6 +1004,30 @@ describe('SettingsComponent form', () => {
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
+            expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('asks for a restart only to switch a running couch mode off', async () => {
+            const root = document.documentElement;
+            root.classList.remove(COUCH_MODE_CLASS);
+            const save = async (couchMode: boolean) => {
+                component.settingsForm.get('couchMode')?.setValue(couchMode);
+                component.settingsForm.markAsDirty();
+                component.onSubmit();
+                await fixture.whenStable();
+            };
+
+            // Switching it on applies at once.
+            await save(true);
+            expect(component.form.restartPendingControls()).toEqual([]);
+
+            root.classList.add(COUCH_MODE_CLASS);
+            await save(false);
+            expect(component.form.restartPendingControls()).toEqual([
+                'couchMode',
+            ]);
+
+            await save(true);
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 

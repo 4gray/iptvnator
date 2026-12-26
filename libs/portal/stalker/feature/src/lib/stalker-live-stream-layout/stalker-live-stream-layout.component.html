@@ -345,7 +345,7 @@
             <app-channel-list-skeleton
                 [count]="9"
                 [showEpg]="supportsProviderEpg && !isRadioMode()"
-                [actionCount]="1"
+                [actionCount]="0"
             />
         } @else if (!panelSearchTerm && searchMatchedNothing()) {
             <!-- The result is expected here, so the way out sits here too. -->
@@ -408,7 +408,7 @@
                     [isRadio]="isRadioMode()"
                     [showFavoriteButton]="true"
                     [canFavorite]="favoritesReady"
-                    [showProgramInfoButton]="true"
+                    [showProgramDetails]="true"
                     [showDetailsContextMenu]="true"
                     [showContextMenuButton]="showFavoriteFolderMenu()"
                     [isFavorite]="isLiveFavorite(item)"
