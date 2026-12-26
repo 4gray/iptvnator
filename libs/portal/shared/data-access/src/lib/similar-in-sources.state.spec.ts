@@ -122,4 +122,49 @@ describe('createSimilarInSources', () => {
         await settle();
         expect(similar()).toEqual([]);
     });
+
+    it('keeps the rail through item writes that carry the same recommendations', async () => {
+        const list = [recommendation('Night Ferry')];
+        const page = signal({ season: 1, recommendations: list });
+        const playlist = signal({ id: 'browsed', revision: 1 });
+        matchRecommendations.mockResolvedValue([item('Night Ferry')]);
+        const similar = TestBed.runInInjectionContext(() =>
+            createSimilarInSources({
+                type: 'series',
+                recommendations: () => page().recommendations,
+                excludePlaylistId: () => playlist().id,
+            })
+        );
+        await settle();
+        expect(similar()).toHaveLength(1);
+
+        page.set({ season: 2, recommendations: list });
+        playlist.set({ id: 'browsed', revision: 2 });
+        TestBed.tick();
+        expect(similar()).toHaveLength(1);
+        await settle();
+        expect(similar()).toHaveLength(1);
+        expect(matchRecommendations).toHaveBeenCalledTimes(1);
+
+        page.set({
+            season: 2,
+            recommendations: [recommendation('Glass Coast')],
+        });
+        await settle();
+        expect(matchRecommendations).toHaveBeenCalledTimes(2);
+        expect(matchRecommendations).toHaveBeenLastCalledWith(
+            page().recommendations,
+            'series',
+            { excludePlaylistId: 'browsed' }
+        );
+
+        playlist.set({ id: 'another', revision: 1 });
+        await settle();
+        expect(matchRecommendations).toHaveBeenCalledTimes(3);
+        expect(matchRecommendations).toHaveBeenLastCalledWith(
+            page().recommendations,
+            'series',
+            { excludePlaylistId: 'another' }
+        );
+    });
 });
