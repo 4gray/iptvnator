@@ -15,7 +15,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import { tmdbBackdropUrl, tmdbPosterUrl } from '@iptvnator/shared/tmdb-runtime';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     Channel,
     ResolvedPortalPlayback,

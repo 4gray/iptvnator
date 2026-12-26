@@ -26,7 +26,7 @@ test('@stalker @electron @persistence keeps hidden categories after a cold resta
         const movie = () =>
             app.mainWindow
                 .locator('app-grid-list')
-                .getByRole('button', { name: 'Fixture Beta', exact: true });
+                .getByRole('button', { name: /^Fixture Beta( |$)/ });
         await expect(movie()).toBeVisible();
         await manage().click();
         await dialog()
@@ -49,7 +49,7 @@ test('@stalker @electron @persistence keeps hidden categories after a cold resta
         );
         const result = page
             .getByRole('main')
-            .getByRole('button', { name: 'Fixture Beta', exact: true });
+            .getByRole('button', { name: /^Fixture Beta( |$)/ });
         const visibleOnly = page.getByRole('checkbox', {
             name: 'Visible categories only',
         });

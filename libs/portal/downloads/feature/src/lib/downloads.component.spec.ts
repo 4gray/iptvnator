@@ -13,13 +13,15 @@ import {
     Router,
 } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { PlaylistsService } from '@iptvnator/services';
 import {
     type DownloadItem,
     DownloadsService,
-    PlaylistsService,
+} from '@iptvnator/services/downloads';
+import {
     type RecordingItem,
     RecordingsService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/recordings';
 import {
     PORTAL_SHELL_ACTIONS,
     PortalCollectionContextService,

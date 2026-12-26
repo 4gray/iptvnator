@@ -1,4 +1,5 @@
-import { RuntimeCapabilitiesService, takeSlowStart } from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { takeSlowStart } from '@iptvnator/services/server-slow-start';
 import type { ServerInstanceInfo } from '@iptvnator/shared/interfaces';
 import type { IptvnatorRuntimeConfig } from '../services/runtime-config';
 

@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    PortalStatusService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { PortalStatusService } from '@iptvnator/services/portal-status';
 import {
     PlaylistMeta,
     SourceHealthHistoryEntry,

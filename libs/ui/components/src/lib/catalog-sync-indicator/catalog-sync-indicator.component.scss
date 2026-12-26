@@ -375,16 +375,19 @@
         color: var(--mat-sys-on-surface-variant);
     }
 
-    &[data-tone='new'] mat-icon {
+    // The tone colours the status icon only, not the close button.
+    &[data-tone='new'] > mat-icon {
         color: var(--app-status-success);
     }
 
-    &[data-tone='trouble'] mat-icon {
+    &[data-tone='trouble'] > mat-icon {
         color: var(--app-status-warning);
     }
 }
 
 .catalog-sync__result-body {
+    // Takes the width up to the close button in the report's corner.
+    flex: 1;
     display: grid;
     gap: var(--app-space-0-5);
     min-width: 0;
@@ -399,18 +402,29 @@
 }
 
 .catalog-sync__result-action {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--app-selection-color);
-    font: inherit;
+    margin-top: var(--app-space-1-5);
+    // The shape of the panel's other buttons.
+    --mat-button-filled-container-shape: 8px;
+    --mat-button-filled-container-height: 28px;
+    --mat-button-filled-horizontal-padding: var(--app-space-3);
     font-size: var(--app-text-xs, 0.75rem);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
+}
 
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: 2px);
+.catalog-sync__result-dismiss {
+    flex: none;
+    // Into the report's corner padding, without changing the layout.
+    position: relative;
+    inset-block-start: calc(-1 * var(--app-space-1-5));
+    inset-inline-end: calc(-1 * var(--app-space-1-5));
+    --mat-icon-button-state-layer-size: 28px;
+    --mat-icon-button-icon-size: 16px;
+    padding: var(--app-space-1-5);
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+        color: var(--mat-sys-on-surface-variant);
     }
 }
 
