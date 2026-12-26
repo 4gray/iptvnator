@@ -987,6 +987,14 @@ It resolves a playlist's favorite IDs to matching channel payloads inside the
 DB worker and returns only the matched channels plus favorite order metadata.
 Renderer code must still fall back to `DB_GET_APP_PLAYLIST` when the fast path
 is unavailable or the SQLite playlist migration has not completed.
+It answers with the first entry of a URL listed twice; the Favorites page
+shows the last one, so it does not use this operation.
+
+`DB_GET_M3U_FAVORITES_DOCUMENT(playlistId)` returns `{ favorites, updateDate,
+playlist: { items } }` with only the channels whose id or URL is a favorite,
+every entry of a repeated URL included, or `null` when the playlist is missing
+or has no channel list. The Favorites page resolves it like a whole playlist:
+[M3U favorites without the other channels](m3u-playlist-module.md#m3u-favorites-without-the-other-channels-electron).
 
 `DB_TOUCH_M3U_HISTORY(playlistId, item)` is the same kind of write for the
 watch history: it moves the watched channel to the front of

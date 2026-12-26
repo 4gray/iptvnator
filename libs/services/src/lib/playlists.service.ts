@@ -43,6 +43,7 @@ import {
     DbStores,
     isM3uRecentlyViewedItem,
     M3uFavoriteChannel,
+    M3uFavoritesDocument,
     M3uRecentlyViewedItem,
     Playlist,
     type PlaylistMeta,
@@ -1377,6 +1378,16 @@ export class PlaylistsService {
                 return getFavoriteChannels(playlistId);
             })()
         );
+    }
+
+    /** Never save the result: it lacks the other channels. `null`: read the playlist. */
+    getM3uFavoritesDocument(
+        playlistId: string
+    ): Observable<M3uFavoritesDocument | null> {
+        const read = this.usesElectronStorage
+            ? this.documentStore?.dbGetM3uFavoritesDocument
+            : undefined;
+        return read ? this.runOnSqlite(() => read(playlistId)) : of(null);
     }
 
     preparePortalFavoriteActions() {

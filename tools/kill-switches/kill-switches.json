@@ -237,6 +237,12 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "iptvnator.m3uFavoritesRead",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "iptvnator.tv.disableFavoritesProjection",
             "kind": "localStorage",
             "added": "0.26.0",

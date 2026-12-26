@@ -107,6 +107,7 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     dbGetAppPlaylists: 'DB_GET_APP_PLAYLISTS',
     dbGetAppPlaylistMetas: 'DB_GET_APP_PLAYLIST_METAS',
     dbGetAppPlaylistFavoriteChannels: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
+    dbGetM3uFavoritesDocument: 'DB_GET_M3U_FAVORITES_DOCUMENT',
     dbDeletePlaylist: 'DB_DELETE_PLAYLIST',
     dbRestoreXtreamFavorites: 'DB_RESTORE_XTREAM_FAVORITES',
     dbRestoreXtreamUserData: 'DB_RESTORE_XTREAM_USER_DATA',
