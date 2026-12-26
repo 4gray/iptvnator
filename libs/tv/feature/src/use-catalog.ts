@@ -15,7 +15,7 @@ import {
 import { Route } from './navigation';
 const empty = (): Catalog => ({ items: [], total: 0, page: 0, categories: [] });
 const EMPTY_VISIBLE = empty();
-export const SEARCH_IDLE_MS = 300;
+const SEARCH_IDLE_MS = 300;
 const LOAD_FAILED = 'Could not load titles. Check the connection and retry.';
 /** A size limit retrying cannot pass; only a home server's is a setting. */
 export const SIZE_LIMIT_ADVICE =
