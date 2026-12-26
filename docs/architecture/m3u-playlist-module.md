@@ -545,16 +545,19 @@ readable. Remove within two releases.
 
 ## M3U document fields without the channels (Electron)
 
-A settings, favorites or history change of an M3U playlist used to read the
-whole document into the renderer, change one field and write all of it
-back. `PlaylistsService.openForMetaWrite` now asks the worker for the
+A settings, favorites, history or custom order change of an M3U playlist used
+to read the whole document into the renderer, change one field and write all
+of it back. `PlaylistsService.openForMetaWrite` now asks the worker for the
 document without `playlist.items` (`DB_GET_M3U_DOCUMENT_META`), applies the
 same renderer logic as before (`mergePlaylistMeta`, `mutateFavoritePlaylist`,
 `mutatePlaylistHistory`) and saves the result with
 `DB_SAVE_M3U_DOCUMENT_META`, which updates the row's columns and the
 playlist's row in `playlist_document_meta`
 (`playlist-document-meta-table.ts`). It is used by `updatePlaylistMeta`,
-`transformPlaylistFavorites` and the history remove/clear/add fallback.
+`transformPlaylistFavorites`, `updatePlaylistPositions` and the history
+remove/clear/add fallback. A drag on the Sources page sends only the sources
+whose position changes (a missing one counts as changed), which is the only
+saving for Xtream and Stalker sources, the PWA and the self-hosted server.
 
 - A `playlist_document_meta` row supersedes every field of the document in
   `playlist_payloads` except the channels; `parseAppPlaylist(row, meta)`

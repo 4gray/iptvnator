@@ -1446,23 +1446,12 @@ export class PlaylistsService {
         return combineLatest(
             positionUpdates.map((item) =>
                 this.serializePlaylistWrite(item.id, async () => {
-                    const playlist = await firstValueFrom(
-                        this.getPlaylistById(item.id)
+                    const { playlist, save } = await this.openForMetaWrite(
+                        item.id
                     );
-                    if (!playlist) {
-                        return null;
-                    }
-
-                    const nextPlaylist: Playlist = {
-                        ...playlist,
-                        position: item.changes.position,
-                    };
-
-                    const saved =
-                        await this.persistPlaylistMutation(nextPlaylist);
-                    return (
-                        this.usesDocumentStore ? saved : nextPlaylist
-                    ) as Playlist;
+                    return playlist
+                        ? save({ ...playlist, position: item.changes.position })
+                        : null;
                 })
             )
         );
