@@ -591,6 +591,41 @@ channels); nothing crosses IPC for it.
 changes through the whole-document path again; fields already saved stay in
 effect. Remove within two releases.
 
+## M3U favorites without the other channels (Electron)
+
+The Favorites page read the whole document of every M3U playlist that has a
+favorite, only to show those few channels.
+`UnifiedFavoritesDataService.extractM3uFavorites` now asks for an
+`M3uFavoritesDocument` (`DB_GET_M3U_FAVORITES_DOCUMENT`, through
+`PlaylistsService.getM3uFavoritesDocument`): the stored favorites and the
+channels they can stand for, in document order. The page resolves it with the
+same code as a whole playlist, so order, positions, repeated URLs and missing
+favorites cannot differ. Never save this document: it lacks the other
+channels.
+
+The whole playlist is read as before when
+
+- favorites are shared or belong to a profile (`FAVORITES_PLAYLIST_BRIDGE`
+  `active()`, checked before and after the read), because their projection
+  needs every channel;
+- the caller must fail loudly (`getPlaylistFavoritesForMembership`);
+- the storage is not the desktop database, or the read fails or answers
+  `null`.
+
+Click on Favorites to the first five rows, one playlist with five favorites
+(cloud VM, median of ten, two alternating rounds; the worker still parses the
+document, so the time keeps growing with the playlist):
+
+| Channels | IPC answer | Favorites shown | Longest page pause |
+| --- | --- | --- | --- |
+| 1,000 | 559 KB -> 3 KB | 85 / 110 -> 82 / 95 ms | 32 / 35 -> 32 / 36 ms |
+| 10,000 | 5.7 MB -> 3 KB | 153 / 178 -> 94 / 104 ms | 41 / 51 -> 33 / 35 ms |
+| 50,000 | 28.7 MB -> 3 KB | 451 / 405 -> 233 / 216 ms | 127 / 99 -> 41 / 36 ms |
+| 100,000 | 57.4 MB -> 3 KB | 880 / 748 -> 413 / 411 ms | 301 / 226 -> 27 / 43 ms |
+
+`localStorage['iptvnator.m3uFavoritesRead'] = 'off'` reads the whole playlist
+again. Remove within two releases.
+
 ## M3U document read in two parts (Electron)
 
 Opening a large M3U source used to wait for copies, not for the database.

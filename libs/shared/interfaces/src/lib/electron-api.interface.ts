@@ -59,7 +59,10 @@ import {
     GlobalSearchResult,
     GlobalSearchResultSource,
 } from './global-search-result.interface';
-import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import {
+    M3uFavoriteChannel,
+    M3uFavoritesDocument,
+} from './m3u-favorite-channel.interface';
 import {
     RecordingProgramSnapshot,
     RecordingSourceType,
@@ -1263,6 +1266,9 @@ export interface ElectronBridgeApi {
     dbGetAppPlaylistFavoriteChannels: (
         playlistId: string
     ) => Promise<M3uFavoriteChannel[]>;
+    dbGetM3uFavoritesDocument: (
+        playlistId: string
+    ) => Promise<M3uFavoritesDocument | null>;
     dbUpdatePlaylist: (
         playlistId: string,
         updates: Partial<Playlist> | ElectronBridgePlaylistInput,
