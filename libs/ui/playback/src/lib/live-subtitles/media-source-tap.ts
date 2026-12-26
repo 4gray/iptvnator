@@ -202,7 +202,7 @@ export class MediaSourceTap {
                 ctor &&
                 typeof source === 'object' &&
                 source !== null &&
-                ctor.prototype.isPrototypeOf(source)
+                Object.prototype.isPrototypeOf.call(ctor.prototype, source)
         );
         if (!isMediaSource) {
             return;
@@ -237,10 +237,7 @@ export class MediaSourceTap {
             list.push(buffer);
             this.buffersBySource.set(source, list);
         };
-        prototype.addSourceBuffer = function (
-            this: MediaSource,
-            type: string
-        ) {
+        prototype.addSourceBuffer = function (this: MediaSource, type: string) {
             const buffer = original.call(this, type);
             track(this, buffer, type);
             return buffer;
@@ -311,7 +308,8 @@ export class MediaSourceTap {
             tapped.recent.push({ bytes, timestampOffset });
             tapped.recentBytes += bytes.byteLength;
             while (tapped.recentBytes > limit && tapped.recent.length > 1) {
-                tapped.recentBytes -= tapped.recent.shift()?.bytes.byteLength ?? 0;
+                tapped.recentBytes -=
+                    tapped.recent.shift()?.bytes.byteLength ?? 0;
             }
         }
         if (!listeners?.size) {

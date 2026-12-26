@@ -140,7 +140,8 @@ export class LiveSubtitleSession {
         this.unsubscribe = null;
         this.pipeline.close();
         this.pipeline = this.createPipeline();
-        this.cues.clear();
+        // Cues stay: after a seek back they show at once, and what the
+        // engine hears again replaces them.
         this.lateCursor = 0;
         this.missedAudio = false;
     }

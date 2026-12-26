@@ -876,7 +876,9 @@ them to one code).
   touch these settings. After a pick the list is the viewer's and is not overridden again until
   another list arrives. Opening the subtitle file picker counts as a pick
   too (nothing is remembered), so the loaded file stays selected when it
-  joins the list.
+  joins the list. The "Live translation" entry of the live subtitles lab
+  ([live-subtitles.md](live-subtitles.md)) has no language and is not
+  remembered globally either.
 - **Per series.** In an episode, a pick is also kept for its series
   (`SeriesTrackChoiceStore` in `series-track-choice.ts`) and comes before the
   global languages in the next episodes, with the same

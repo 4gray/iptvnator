@@ -72,7 +72,8 @@ export class LiveSubtitleEngineClient {
         }
         if (socket.readyState === 0) {
             this.queue.push(message);
-            this.queuedSeconds += frame.pcm.length / this.config.start.sampleRate;
+            this.queuedSeconds +=
+                frame.pcm.length / this.config.start.sampleRate;
             while (
                 this.queuedSeconds > MAX_QUEUED_SECONDS &&
                 this.queue.length > 1

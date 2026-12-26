@@ -105,7 +105,7 @@ has a stored value. Add the next moved setting to `LEGACY_LAB_SWITCHES`.
 6. **Options page (optional).** Set `optionsSection`, write the section
    component with `SettingsLabsFacade.setOptions('<id>', patch)`, and add
    its `@case` to `settings.component.html`. Add search rows for its
-   settings to `settings-search-entries-profiles-labs.ts` with
+   settings to `settings-search-entries-labs.ts` with
    `requires: ['lab-<id>']`.
 7. **Entry points in other screens.** Read the switch with
    `isLabEnabled(settingsStore.labs?.(), '<id>')` so the entry exists only
@@ -123,6 +123,8 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 
 - Explore and Sports: described below.
 - Mini player: [mini-player.md](mini-player.md).
+- Live subtitles with translation (`liveSubtitles`, web players, needs a
+  local engine the viewer starts): [live-subtitles.md](live-subtitles.md).
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".

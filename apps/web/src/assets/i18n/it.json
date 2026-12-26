@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "I canali vengono collegati alla guida tramite il loro ID, così puoi avviare la visione da una partita. I canali Stalker non vengono ancora collegati.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copia è salvata nel database dell'app desktop.",
                 "STALKER_SOURCE": "Una sorgente Stalker",
-                "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione."
+                "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione.",
+                "LIVE_SUBTITLES_RUNTIME": "Decodifica audio nell'app",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "Integrata nell'app desktop. Un browser ha bisogno di Media Source Extensions e WebCodecs.",
+                "LIVE_SUBTITLES_ENGINE": "Motore dei sottotitoli avviato",
+                "LIVE_SUBTITLES_ENGINE_HINT": "Il motore è un piccolo programma che avvii tu. La cartella e il comando di avvio sono nella documentazione del progetto. L'app lo cerca all'indirizzo indicato nelle opzioni.",
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 o ArtPlayer come lettore",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV e i lettori esterni decodificano l'audio da soli, quindi l'app non può ascoltarlo."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Copia locale dei cataloghi Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Aggiunge un pulsante di sincronizzazione alle sorgenti Stalker. Consente di salvare film e serie di una sorgente su questo dispositivo, lentamente e una pagina alla volta, per non sovraccaricare il portale. Quando una copia è completa, gli elenchi di film e serie e la ricerca vengono letti da essa.",
             "SHOW_DETAILS": "Mostra dettagli",
-            "HIDE_DETAILS": "Nascondi dettagli"
+            "HIDE_DETAILS": "Nascondi dettagli",
+            "LIVE_SUBTITLES": "Sottotitoli dal vivo con traduzione",
+            "LIVE_SUBTITLES_DESCRIPTION": "Sottotitoli scritti dal parlato di ciò che guardi e tradotti nella tua lingua durante la riproduzione. Riconoscimento e traduzione girano in un motore separato sul tuo computer, quindi nulla viene inviato a un servizio online. Pensato per i Mac con Apple Silicon."
         },
         "EXPLORE": {
             "TITLE": "Esplora",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "Impossibile connettersi:",
         "PROXY_SAVE": "Salva",
         "PROXY_SAVE_FAILED": "Impossibile salvare le impostazioni del proxy:",
-        "PROXY_SOCKS_AUTH_NOTE": "Il lettore integrato non supporta ancora SOCKS5 con nome utente. Le richieste di playlist ed EPG usano queste credenziali."
+        "PROXY_SOCKS_AUTH_NOTE": "Il lettore integrato non supporta ancora SOCKS5 con nome utente. Le richieste di playlist ed EPG usano queste credenziali.",
+        "NAV_LIVE_SUBTITLES": "Sottotitoli dal vivo"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Impossibile salvare sul server. Controlla la connessione e riprova.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "Impossibile caricare i canali",
         "LOAD_FAILED_HINT": "Controlla la connessione e riprova.",
         "SAVE_FAILED": "Impossibile salvare la modifica"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "Traduzione dal vivo",
+        "CONNECTING": "Connessione al motore dei sottotitoli",
+        "HOLDING": "Immagine trattenuta per {{seconds}} s perché i sottotitoli tengano il passo",
+        "LISTENING": "In ascolto",
+        "PROBLEM_ENGINE_UNREACHABLE": "Il motore dei sottotitoli non è avviato. Avvialo e i sottotitoli si collegheranno da soli.",
+        "PROBLEM_ENGINE_ERROR": "Il motore dei sottotitoli ha segnalato un errore. Controlla la sua finestra.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "I sottotitoli dal vivo non riescono a leggere l'audio di questo flusso.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "I sottotitoli dal vivo non supportano ancora questo formato audio.",
+        "PROBLEM_DECODE_ERROR": "Impossibile decodificare l'audio di questo flusso.",
+        "SETTINGS": {
+            "DESCRIPTION": "Opzioni dei sottotitoli dal vivo. Si applicano subito. Attiva i sottotitoli nell'elenco dei sottotitoli del lettore.",
+            "ENGINE": "Indirizzo del motore",
+            "ENGINE_HINT": "Dove è in ascolto il motore dei sottotitoli. Lascia il valore predefinito se gira su questo computer.",
+            "ENGINE_CHECKING": "Ricerca del motore",
+            "ENGINE_FOUND": "Connesso: {{engine}}",
+            "ENGINE_MISSING": "Nessun motore risponde a questo indirizzo.",
+            "ENGINE_INVALID": "Inserisci un indirizzo come ws://127.0.0.1:8765",
+            "TARGET": "Lingua dei sottotitoli",
+            "TARGET_HINT": "La lingua in cui viene tradotto il parlato.",
+            "TARGET_INTERFACE": "Come l'interfaccia",
+            "SOURCE": "Lingua parlata",
+            "SOURCE_HINT": "Impostala se il motore sbaglia lingua.",
+            "SOURCE_AUTO": "Rileva",
+            "HOLD": "Trattieni l'immagine in diretta",
+            "HOLD_HINT": "I canali in diretta vanno in pausa una volta per qualche secondo quando partono i sottotitoli, così ogni riga arriva prima di essere pronunciata. Senza questa opzione le righe compaiono in ritardo."
+        }
     }
 }

@@ -10,7 +10,7 @@
 export const LIVE_SUBTITLE_PROTOCOL_VERSION = 1;
 
 /** Bytes in front of the PCM of an audio message: the media time, float64 LE. */
-export const LIVE_SUBTITLE_AUDIO_HEADER_BYTES = 8;
+const LIVE_SUBTITLE_AUDIO_HEADER_BYTES = 8;
 
 /** `auto` lets the engine detect the spoken language. */
 export type LiveSubtitleSourceLanguage = 'auto' | string;
@@ -33,7 +33,7 @@ export interface LiveSubtitleHelloMessage {
 }
 
 /** The engine's answer to `start`: it now takes audio. */
-export interface LiveSubtitleReadyMessage {
+interface LiveSubtitleReadyMessage {
     readonly type: 'ready';
     readonly engine: string;
 }
@@ -49,7 +49,7 @@ export interface LiveSubtitleCueMessage {
     readonly language?: string;
 }
 
-export interface LiveSubtitleErrorMessage {
+interface LiveSubtitleErrorMessage {
     readonly type: 'error';
     readonly code: string;
     readonly message?: string;

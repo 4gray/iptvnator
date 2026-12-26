@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "Kanały są łączone z programem TV po identyfikatorze, więc mecz można włączyć prosto z listy. Kanały Stalker nie są jeszcze dopasowywane.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Kopia jest przechowywana w bazie danych aplikacji na komputer.",
                 "STALKER_SOURCE": "Źródło Stalker",
-                "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku."
+                "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku.",
+                "LIVE_SUBTITLES_RUNTIME": "Dekodowanie dźwięku w aplikacji",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "Wbudowane w aplikację na komputer. Przeglądarka potrzebuje Media Source Extensions i WebCodecs.",
+                "LIVE_SUBTITLES_ENGINE": "Silnik napisów uruchomiony",
+                "LIVE_SUBTITLES_ENGINE_HINT": "Silnik to mały program, który uruchamiasz samodzielnie. Jego folder i polecenie startowe opisano w dokumentacji projektu. Aplikacja szuka go pod adresem z opcji.",
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 lub ArtPlayer jako odtwarzacz",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV i zewnętrzne odtwarzacze dekodują dźwięk samodzielnie, więc aplikacja nie może go słuchać."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Lokalna kopia katalogów Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Dodaje do źródeł Stalker przycisk synchronizacji. Pozwala zapisać filmy i seriale źródła na tym urządzeniu, powoli i strona po stronie, aby nie przeciążać portalu. Gdy kopia jest gotowa, listy filmów i seriali oraz wyszukiwanie są wczytywane z niej.",
             "SHOW_DETAILS": "Pokaż szczegóły",
-            "HIDE_DETAILS": "Ukryj szczegóły"
+            "HIDE_DETAILS": "Ukryj szczegóły",
+            "LIVE_SUBTITLES": "Napisy na żywo z tłumaczeniem",
+            "LIVE_SUBTITLES_DESCRIPTION": "Napisy tworzone z mowy tego, co oglądasz, i tłumaczone na twój język w trakcie odtwarzania. Rozpoznawanie i tłumaczenie działają w osobnym silniku na twoim komputerze, więc nic nie trafia do usług online. Przeznaczone dla komputerów Mac z Apple Silicon."
         },
         "EXPLORE": {
             "TITLE": "Odkrywaj",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "Nie udało się połączyć:",
         "PROXY_SAVE": "Zapisz",
         "PROXY_SAVE_FAILED": "Nie udało się zapisać ustawień proxy:",
-        "PROXY_SOCKS_AUTH_NOTE": "Wbudowany odtwarzacz nie obsługuje jeszcze SOCKS5 z nazwą użytkownika. Żądania playlist i EPG używają tych danych logowania."
+        "PROXY_SOCKS_AUTH_NOTE": "Wbudowany odtwarzacz nie obsługuje jeszcze SOCKS5 z nazwą użytkownika. Żądania playlist i EPG używają tych danych logowania.",
+        "NAV_LIVE_SUBTITLES": "Napisy na żywo"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Nie udało się zapisać na serwerze. Sprawdź połączenie i spróbuj ponownie.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "Nie udało się wczytać kanałów",
         "LOAD_FAILED_HINT": "Sprawdź połączenie i spróbuj ponownie.",
         "SAVE_FAILED": "Nie udało się zapisać zmiany"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "Tłumaczenie na żywo",
+        "CONNECTING": "Łączenie z silnikiem napisów",
+        "HOLDING": "Obraz wstrzymany na {{seconds}} s, aby napisy nadążały",
+        "LISTENING": "Słucham",
+        "PROBLEM_ENGINE_UNREACHABLE": "Silnik napisów nie jest uruchomiony. Uruchom go, a napisy połączą się same.",
+        "PROBLEM_ENGINE_ERROR": "Silnik napisów zgłosił błąd. Sprawdź jego okno.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "Napisy na żywo nie mogą odczytać dźwięku tego strumienia.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "Napisy na żywo nie obsługują jeszcze tego formatu dźwięku.",
+        "PROBLEM_DECODE_ERROR": "Nie udało się zdekodować dźwięku tego strumienia.",
+        "SETTINGS": {
+            "DESCRIPTION": "Opcje napisów na żywo. Działają od razu. Napisy włącza się na liście napisów w odtwarzaczu.",
+            "ENGINE": "Adres silnika",
+            "ENGINE_HINT": "Gdzie nasłuchuje silnik napisów. Zostaw wartość domyślną, jeśli działa na tym komputerze.",
+            "ENGINE_CHECKING": "Szukam silnika",
+            "ENGINE_FOUND": "Połączono: {{engine}}",
+            "ENGINE_MISSING": "Pod tym adresem nie odpowiada żaden silnik.",
+            "ENGINE_INVALID": "Wpisz adres w rodzaju ws://127.0.0.1:8765",
+            "TARGET": "Język napisów",
+            "TARGET_HINT": "Język, na który tłumaczona jest mowa.",
+            "TARGET_INTERFACE": "Taki jak interfejs",
+            "SOURCE": "Język mowy",
+            "SOURCE_HINT": "Ustaw, gdy silnik błędnie rozpoznaje język.",
+            "SOURCE_AUTO": "Wykrywaj",
+            "HOLD": "Wstrzymuj obraz na żywo",
+            "HOLD_HINT": "Kanały na żywo zatrzymują się raz na kilka sekund, gdy startują napisy, aby każda linia pojawiała się, zanim zostanie wypowiedziana. Bez tego linie pojawiają się z opóźnieniem."
+        }
     }
 }

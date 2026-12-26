@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "チャンネルは番組表 ID で番組表に結び付けるため、試合からそのまま視聴を始められます。Stalker のチャンネルにはまだ対応していません。",
                 "STALKER_CATALOG_RUNTIME_HINT": "コピーはデスクトップアプリのデータベースに保存されます。",
                 "STALKER_SOURCE": "Stalker ソース",
-                "STALKER_SOURCE_HINT": "Stalker ポータルを追加し、そのヘッダーにある同期ボタンでコピーを開始します。"
+                "STALKER_SOURCE_HINT": "Stalker ポータルを追加し、そのヘッダーにある同期ボタンでコピーを開始します。",
+                "LIVE_SUBTITLES_RUNTIME": "アプリ内での音声デコード",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "デスクトップアプリには組み込まれています。ブラウザーでは Media Source Extensions と WebCodecs が必要です。",
+                "LIVE_SUBTITLES_ENGINE": "字幕エンジンが起動している",
+                "LIVE_SUBTITLES_ENGINE_HINT": "エンジンは自分で起動する小さなプログラムです。フォルダーと起動コマンドはプロジェクトのドキュメントにあります。アプリはオプションのアドレスでエンジンを探します。",
+                "LIVE_SUBTITLES_PLAYER": "プレーヤーが Video.js、HTML5、ArtPlayer のいずれか",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV と外部プレーヤーは音声を自分でデコードするため、アプリは音声を聞き取れません。"
             },
             "SPORTS": "スポーツ",
             "SPORTS_DESCRIPTION": "番組表から見つけた試合を、チャンネルをまたいでまとめます。生中継か再放送か、どこで見られるかが分かります。番組表だけで動作し、スポーツ情報サービスは使いません。",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Stalker カタログのローカルコピー",
             "STALKER_CATALOG_DESCRIPTION": "Stalker ソースに同期ボタンを追加します。ポータルに負荷をかけないよう、ソースの映画とシリーズを 1 ページずつゆっくりこのデバイスに保存できます。コピーが完了すると、映画とシリーズの一覧と検索はコピーから読み込まれます。",
             "SHOW_DETAILS": "詳細を表示",
-            "HIDE_DETAILS": "詳細を隠す"
+            "HIDE_DETAILS": "詳細を隠す",
+            "LIVE_SUBTITLES": "翻訳付きライブ字幕",
+            "LIVE_SUBTITLES_DESCRIPTION": "視聴中の音声から字幕を書き起こし、再生しながらあなたの言語に翻訳します。認識と翻訳はお使いのコンピューター上の別のエンジンで動くため、オンラインサービスには何も送信されません。Apple Silicon 搭載の Mac 向けです。"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "接続できませんでした:",
         "PROXY_SAVE": "保存",
         "PROXY_SAVE_FAILED": "プロキシ設定を保存できませんでした:",
-        "PROXY_SOCKS_AUTH_NOTE": "内蔵プレーヤーは、ユーザー名付きの SOCKS5 にまだ対応していません。プレイリストと EPG の要求にはこの認証情報が使われます。"
+        "PROXY_SOCKS_AUTH_NOTE": "内蔵プレーヤーは、ユーザー名付きの SOCKS5 にまだ対応していません。プレイリストと EPG の要求にはこの認証情報が使われます。",
+        "NAV_LIVE_SUBTITLES": "ライブ字幕"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "サーバーに保存できませんでした。接続を確認して、もう一度お試しください。",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "チャンネルを読み込めませんでした",
         "LOAD_FAILED_HINT": "接続を確認して、もう一度お試しください。",
         "SAVE_FAILED": "変更を保存できませんでした"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "ライブ翻訳",
+        "CONNECTING": "字幕エンジンに接続しています",
+        "HOLDING": "字幕が追いつくように映像を {{seconds}} 秒保留しています",
+        "LISTENING": "聞き取り中",
+        "PROBLEM_ENGINE_UNREACHABLE": "字幕エンジンが起動していません。起動すると字幕は自動で接続されます。",
+        "PROBLEM_ENGINE_ERROR": "字幕エンジンがエラーを報告しました。エンジンのウィンドウを確認してください。",
+        "PROBLEM_UNSUPPORTED_SOURCE": "ライブ字幕はこのストリームの音声を読み取れません。",
+        "PROBLEM_UNSUPPORTED_AUDIO": "ライブ字幕はこの音声形式にまだ対応していません。",
+        "PROBLEM_DECODE_ERROR": "このストリームの音声をデコードできませんでした。",
+        "SETTINGS": {
+            "DESCRIPTION": "ライブ字幕のオプションです。すぐに反映されます。字幕はプレーヤーの字幕リストでオンにします。",
+            "ENGINE": "エンジンのアドレス",
+            "ENGINE_HINT": "字幕エンジンが待ち受けている場所です。このコンピューターで動かしている場合は既定のままにしてください。",
+            "ENGINE_CHECKING": "エンジンを探しています",
+            "ENGINE_FOUND": "接続済み: {{engine}}",
+            "ENGINE_MISSING": "このアドレスで応答するエンジンがありません。",
+            "ENGINE_INVALID": "ws://127.0.0.1:8765 のようなアドレスを入力してください",
+            "TARGET": "字幕の言語",
+            "TARGET_HINT": "音声を翻訳する先の言語です。",
+            "TARGET_INTERFACE": "インターフェースと同じ",
+            "SOURCE": "音声の言語",
+            "SOURCE_HINT": "エンジンが言語を誤判定する場合に指定します。",
+            "SOURCE_AUTO": "自動判定",
+            "HOLD": "ライブ映像を保留する",
+            "HOLD_HINT": "字幕の開始時にライブチャンネルを一度だけ数秒間一時停止し、各行が話される前に届くようにします。オフにすると行が遅れて表示されます。"
+        }
     }
 }

@@ -15,7 +15,7 @@ import type { LiveSubtitleRun, LiveSubtitlesPort } from './live-subtitle-track';
 import { MediaSourceTap } from './media-source-tap';
 
 /** How far a held live picture runs behind its audio, in seconds. */
-export const LIVE_SUBTITLE_LEAD_SECONDS = 12;
+const LIVE_SUBTITLE_LEAD_SECONDS = 12;
 
 const TEXT = 'LIVE_SUBTITLES';
 

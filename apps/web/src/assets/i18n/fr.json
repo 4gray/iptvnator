@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "Les chaînes sont reliées au guide par leur identifiant, ce qui permet de lancer un match directement. Les chaînes Stalker ne sont pas encore reliées.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copie est enregistrée dans la base de données de l'application de bureau.",
                 "STALKER_SOURCE": "Une source Stalker",
-                "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête."
+                "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête.",
+                "LIVE_SUBTITLES_RUNTIME": "Décodage audio dans l'application",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "Intégré à l'application de bureau. Un navigateur a besoin de Media Source Extensions et de WebCodecs.",
+                "LIVE_SUBTITLES_ENGINE": "Moteur de sous-titres lancé",
+                "LIVE_SUBTITLES_ENGINE_HINT": "Le moteur est un petit programme que vous lancez vous-même. Son dossier et la commande de démarrage sont dans la documentation du projet. L'application le cherche à l'adresse indiquée dans les options.",
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 ou ArtPlayer comme lecteur",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV et les lecteurs externes décodent le son eux-mêmes, l'application ne peut donc pas l'écouter."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Les matchs trouvés dans votre guide TV, regroupés par chaînes : ce qui est en direct, ce qui est une rediffusion et où le regarder. Fonctionne avec le guide seul, sans service sportif.",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Copie locale des catalogues Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Ajoute un bouton de synchronisation aux sources Stalker. Il permet d'enregistrer les films et séries d'une source sur cet appareil, lentement et page par page, pour ne pas surcharger le portail. Une fois la copie terminée, les listes de films et de séries et la recherche sont lues depuis celle-ci.",
             "SHOW_DETAILS": "Afficher les détails",
-            "HIDE_DETAILS": "Masquer les détails"
+            "HIDE_DETAILS": "Masquer les détails",
+            "LIVE_SUBTITLES": "Sous-titres en direct avec traduction",
+            "LIVE_SUBTITLES_DESCRIPTION": "Des sous-titres écrits à partir de la parole de ce que vous regardez et traduits dans votre langue pendant la lecture. La reconnaissance et la traduction tournent dans un moteur séparé sur votre ordinateur, rien n'est envoyé à un service en ligne. Conçu pour les Mac avec Apple Silicon."
         },
         "EXPLORE": {
             "TITLE": "Explorer",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "Connexion impossible :",
         "PROXY_SAVE": "Enregistrer",
         "PROXY_SAVE_FAILED": "Impossible d’enregistrer les paramètres du proxy :",
-        "PROXY_SOCKS_AUTH_NOTE": "Le lecteur intégré ne prend pas encore en charge SOCKS5 avec un nom d’utilisateur. Les requêtes de playlist et d’EPG utilisent ces identifiants."
+        "PROXY_SOCKS_AUTH_NOTE": "Le lecteur intégré ne prend pas encore en charge SOCKS5 avec un nom d’utilisateur. Les requêtes de playlist et d’EPG utilisent ces identifiants.",
+        "NAV_LIVE_SUBTITLES": "Sous-titres en direct"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Impossible d’enregistrer sur le serveur. Vérifiez la connexion et réessayez.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "Impossible de charger les chaînes",
         "LOAD_FAILED_HINT": "Vérifiez la connexion et réessayez.",
         "SAVE_FAILED": "Impossible d'enregistrer la modification"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "Traduction en direct",
+        "CONNECTING": "Connexion au moteur de sous-titres",
+        "HOLDING": "Image retenue pendant {{seconds}} s pour que les sous-titres suivent",
+        "LISTENING": "Écoute",
+        "PROBLEM_ENGINE_UNREACHABLE": "Le moteur de sous-titres n'est pas lancé. Démarrez-le et les sous-titres se connecteront tout seuls.",
+        "PROBLEM_ENGINE_ERROR": "Le moteur de sous-titres a signalé une erreur. Vérifiez sa fenêtre.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "Les sous-titres en direct ne peuvent pas lire le son de ce flux.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "Les sous-titres en direct ne prennent pas encore en charge ce format audio.",
+        "PROBLEM_DECODE_ERROR": "Le son de ce flux n'a pas pu être décodé.",
+        "SETTINGS": {
+            "DESCRIPTION": "Options des sous-titres en direct. Elles s'appliquent tout de suite. Activez les sous-titres dans la liste des sous-titres du lecteur.",
+            "ENGINE": "Adresse du moteur",
+            "ENGINE_HINT": "Là où le moteur de sous-titres écoute. Gardez la valeur par défaut s'il tourne sur cet ordinateur.",
+            "ENGINE_CHECKING": "Recherche du moteur",
+            "ENGINE_FOUND": "Connecté : {{engine}}",
+            "ENGINE_MISSING": "Aucun moteur ne répond à cette adresse.",
+            "ENGINE_INVALID": "Saisissez une adresse du type ws://127.0.0.1:8765",
+            "TARGET": "Langue des sous-titres",
+            "TARGET_HINT": "La langue dans laquelle la parole est traduite.",
+            "TARGET_INTERFACE": "Comme l'interface",
+            "SOURCE": "Langue parlée",
+            "SOURCE_HINT": "À définir si le moteur se trompe de langue.",
+            "SOURCE_AUTO": "Détecter",
+            "HOLD": "Retenir l'image du direct",
+            "HOLD_HINT": "Les chaînes en direct se mettent une fois en pause quelques secondes au démarrage des sous-titres, pour que chaque ligne arrive avant d'être prononcée. Sans cela, les lignes apparaissent en retard."
+        }
     }
 }

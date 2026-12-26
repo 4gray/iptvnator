@@ -1,0 +1,153 @@
+# Live subtitles with translation
+
+Live subtitles is a lab (Settings → Labs → Live subtitles with translation,
+off by default, see [labs.md](labs.md)). With it on, the subtitle list of the
+web players gets one more entry, "Live translation". Choosing it writes
+subtitles from the speech of what is playing and translates them into the
+viewer's language while it plays.
+
+Recognition and translation do not run inside the app. They run in a separate
+local program, the engine, that the viewer starts. The app sends it the audio
+of the playing stream and draws the lines it answers with. Nothing leaves the
+machine unless the viewer points the lab at an engine on another machine.
+
+## Parts
+
+| Part | Where | Job |
+| --- | --- | --- |
+| Lab definition, options, language list | `libs/shared/interfaces/src/lib/labs-live-subtitles.ts` | `liveSubtitles` + `liveSubtitlesOptions` (`engineUrl`, `targetLanguage`, `sourceLanguage`, `holdLivePicture`) |
+| Requirement checks | `libs/workspace/shell/util/src/lib/lab-requirements-live-subtitles.ts` | Audio decoding available, engine answers, player is a web player |
+| Options page | `libs/workspace/settings/feature/src/lib/settings-live-subtitles-section.component.*` | Engine address with a live status line, the two languages, the hold switch |
+| fMP4 reading, resampling, protocol, cue store | `libs/playback/util/src/lib/live-subtitles/` | Pure code without DOM access |
+| Tap, audio pipeline, engine client, session, hold, overlay, track | `libs/ui/playback/src/lib/live-subtitles/` | Everything bound to the media element |
+| Engine | `tools/live-subtitles-engine/` | Phrase cutting, speech recognition, translation |
+
+`WebVideoControlsAdapter` owns one `LiveSubtitleTrack` per player.
+`connectWebVideoPicture` hands it `LiveSubtitlesService` as its port, so the
+adapter itself has no Angular dependency on the lab.
+
+## From the stream to a line on screen
+
+1. **Tap.** While the lab is on, `MediaSourceTap` wraps
+   `MediaSource.prototype.addSourceBuffer`,
+   `SourceBuffer.prototype.appendBuffer` / `changeType` and
+   `URL.createObjectURL`. Video.js, hls.js and mpegts.js all feed the media
+   element through Media Source buffers with fragmented MP4, whatever the
+   stream's own container is, so one tap covers the three engines. The tap
+   never changes what a player appends; it hands listeners a copy.
+2. **Replay window.** Audio is appended ahead of the playhead, for a film
+   often minutes ahead. A listener that subscribes later (subtitles turned on
+   in the middle, a seek, the engine coming back) would hear nothing. The tap
+   therefore keeps, per buffer, the last init segment and the most recent
+   appends: 6 MB for an audio-only buffer, 32 MB for a buffer that may carry
+   audio next to the picture, nothing for a picture-only buffer. A new
+   listener gets them in order before live appends.
+3. **Audio pipeline.** `Fmp4AudioDemuxer` picks the audio track out of the
+   appended bytes and yields encoded frames with their media time.
+   `LiveSubtitleAudioPipeline` decodes them with WebCodecs `AudioDecoder`,
+   mixes to mono and resamples to 16 kHz (`PcmResampler`).
+4. **Session.** `LiveSubtitleSession` ticks every 100 ms. It forwards PCM to
+   the engine with the media time of its first sample, skips audio that is
+   more than a second behind the playhead, stores the cues that come back and
+   reports a status (`connecting`, `waiting`, `holding`, `listening`,
+   `running`, `problem`). On `seeking` and when the engine returns it starts
+   a fresh pipeline and subscribes again, which replays the window. Cues it
+   already has are kept; a phrase heard again replaces its old cue.
+5. **Overlay.** `LiveSubtitleOverlay` is a `div` over the video with the
+   current cue or a status notice. It lifts itself above the shared controls
+   bar while that is visible. During a hold the notice wins over a cue.
+6. **Track.** `LiveSubtitleTrack` adds the pseudo track (id `900000`) to the
+   adapter's subtitle list and starts or stops the session when it is chosen.
+   The entry has no language, so picking it leaves the remembered subtitle
+   language alone. It has a fixed title, so the per-series track choice of
+   the [controls contract](player-controls-contract.md) finds it again in
+   the next episode.
+
+## Holding a live stream
+
+A line can only appear in time if its phrase was heard before it is shown.
+Films are buffered far ahead, so this is free. A live stream is buffered a few
+seconds ahead, and a phrase of up to eight seconds has to end before it can be
+translated.
+
+With "Hold back live picture" on (the default), a live stream that has less
+than 12 seconds of audio ahead is paused once until it has. The decision waits
+one second so the replayed window is read first. The hold ends when the lead
+is reached, when the audio stops growing for four seconds, when the viewer
+presses play, or after 22 seconds at the latest. With the option off, lines of
+a live stream arrive after the words.
+
+## Engine protocol, version 1
+
+One WebSocket per viewer session. Text messages are JSON.
+
+| Direction | Message |
+| --- | --- |
+| engine → app | `{"type":"hello","protocol":1,"engine":"<display name>"}` right after connect |
+| app → engine | `{"type":"start","protocol":1,"sampleRate":16000,"sourceLanguage":"auto"` or a code`,"targetLanguage":"<code>"}` |
+| engine → app | `{"type":"ready","engine":"<display name>"}` or `{"type":"error","code":"<reason>"}` |
+| app → engine | binary: float64 little-endian media time of the first sample, then int16 little-endian mono PCM |
+| engine → app | `{"type":"cue","start":<s>,"end":<s>,"text":"…","sourceText":"…","language":"<code>"}` |
+
+Times are seconds on the media element's timeline. A jump of more than 0.3 s
+between two audio messages tells the engine that the viewer seeked or changed
+the channel: it drops the phrases still waiting and forgets the translation
+context. The options page and the requirement check use the `hello` message
+alone (`probeLiveSubtitleEngine`) and never send audio.
+
+The app reconnects after 2, 5, 10 and then every 20 seconds.
+
+## The engine
+
+`tools/live-subtitles-engine/engine.py` is a Python program, not part of the
+packaged app. It cuts the audio into phrases (Silero VAD, a forced cut at
+eight seconds), recognizes each phrase and translates it with the two
+previous phrases as context. One worker serves all viewers in turn; when more
+than twelve phrases wait, the oldest are dropped.
+
+| Backend | Models | Runs on |
+| --- | --- | --- |
+| `mlx` (default) | Whisper large-v3-turbo, TranslateGemma 12B or 4B (4-bit) | Apple Silicon only |
+| `captions` | a sherpa-onnx transducer model | any CPU, recognition without translation; used for tests |
+
+Running it is described in the
+[engine README](../../tools/live-subtitles-engine/README.md). The engine
+listens on `127.0.0.1` unless told otherwise and has no authentication, so
+`--host 0.0.0.0` is for a trusted home network only.
+
+## Limits
+
+- Web players only (Video.js, HTML5, ArtPlayer). Embedded MPV and external
+  players decode on their own, the app cannot hear them.
+- Only playback through Media Source buffers. A plain progressive file that
+  the media element loads by itself is not heard; the track then shows that
+  the sound cannot be read.
+- AAC and MP3 audio. AC-3, E-AC-3 and Opus report "format not supported".
+- The engine with translation needs an Apple Silicon Mac, about 8 GB of
+  downloads and about 10 GB of memory with the 12B translator.
+- After a seek into the middle of a phrase the phrase starts cut off.
+- Subtitles are not saved and are not available to the mini player window or
+  multiview tiles unless the track is chosen there.
+
+## Rules that must hold
+
+- The tap is installed only while the lab is on and never alters, delays or
+  drops an append.
+- The bytes the tap shares are read-only for every listener.
+- No audio and no recognized text is logged or stored by the app.
+- The app never starts the engine and never downloads models.
+- A protocol change that an older engine cannot read bumps
+  `LIVE_SUBTITLE_PROTOCOL_VERSION` and `PROTOCOL` in `engine.py` together.
+  The engine answers a `start` of another version with the error
+  `protocol-mismatch` instead of guessing.
+
+## Tests
+
+- Unit specs sit next to the code in both `live-subtitles` folders, with the
+  synthetic fMP4 builder `libs/shared/testing/src/lib/fmp4-audio-fixture.ts`.
+- `apps/electron-backend-e2e/src/live-subtitles-lab.e2e.ts` plays a local
+  stream in Video.js against a stand-in engine (`page.routeWebSocket`) and
+  checks the lab switch, the status line, the track, the audio that reaches
+  the engine and the line on screen.
+- A check with the real models is manual: start the engine and play any
+  stream with speech.

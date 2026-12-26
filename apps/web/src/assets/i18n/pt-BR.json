@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, então você pode começar a assistir a partir de um jogo. Os canais Stalker ainda não são ligados.",
                 "STALKER_CATALOG_RUNTIME_HINT": "A cópia fica armazenada no banco de dados do aplicativo para computador.",
                 "STALKER_SOURCE": "Uma fonte Stalker",
-                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele."
+                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no cabeçalho dele.",
+                "LIVE_SUBTITLES_RUNTIME": "Decodificação de áudio no aplicativo",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "Integrada ao aplicativo para computador. Um navegador precisa de Media Source Extensions e WebCodecs.",
+                "LIVE_SUBTITLES_ENGINE": "Motor de legendas em execução",
+                "LIVE_SUBTITLES_ENGINE_HINT": "O motor é um pequeno programa que você mesmo inicia. A pasta e o comando de início estão na documentação do projeto. O aplicativo procura por ele no endereço das opções.",
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 ou ArtPlayer como reprodutor",
+                "LIVE_SUBTITLES_PLAYER_HINT": "O Embedded MPV e os reprodutores externos decodificam o som por conta própria, então o aplicativo não consegue ouvi-lo."
             },
             "SPORTS": "Esportes",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está ao vivo, o que é reprise e onde você pode assistir. Funciona só com o guia, sem serviço esportivo.",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Cópia local dos catálogos Stalker",
             "STALKER_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Ele permite salvar os filmes e séries de uma fonte neste dispositivo, devagar e uma página por vez, para não sobrecarregar o portal. Quando a cópia está completa, as listas de filmes e séries e a busca são lidas dela.",
             "SHOW_DETAILS": "Mostrar detalhes",
-            "HIDE_DETAILS": "Ocultar detalhes"
+            "HIDE_DETAILS": "Ocultar detalhes",
+            "LIVE_SUBTITLES": "Legendas ao vivo com tradução",
+            "LIVE_SUBTITLES_DESCRIPTION": "Legendas escritas a partir da fala do que você assiste e traduzidas para o seu idioma durante a reprodução. O reconhecimento e a tradução rodam em um motor separado no seu computador, então nada é enviado a um serviço online. Feito para Macs com Apple Silicon."
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "Não foi possível conectar:",
         "PROXY_SAVE": "Salvar",
         "PROXY_SAVE_FAILED": "Não foi possível salvar as configurações de proxy:",
-        "PROXY_SOCKS_AUTH_NOTE": "O player integrado ainda não é compatível com SOCKS5 com nome de usuário. As solicitações de playlist e EPG usam essas credenciais."
+        "PROXY_SOCKS_AUTH_NOTE": "O player integrado ainda não é compatível com SOCKS5 com nome de usuário. As solicitações de playlist e EPG usam essas credenciais.",
+        "NAV_LIVE_SUBTITLES": "Legendas ao vivo"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Não foi possível salvar no servidor. Verifique a conexão e tente novamente.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "Não foi possível carregar os canais",
         "LOAD_FAILED_HINT": "Verifique a conexão e tente de novo.",
         "SAVE_FAILED": "Não foi possível salvar a alteração"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "Tradução ao vivo",
+        "CONNECTING": "Conectando ao motor de legendas",
+        "HOLDING": "Imagem retida por {{seconds}} s para as legendas acompanharem",
+        "LISTENING": "Ouvindo",
+        "PROBLEM_ENGINE_UNREACHABLE": "O motor de legendas não está em execução. Inicie-o e as legendas se conectam sozinhas.",
+        "PROBLEM_ENGINE_ERROR": "O motor de legendas informou um erro. Verifique a janela dele.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "As legendas ao vivo não conseguem ler o som desta transmissão.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "As legendas ao vivo ainda não aceitam este formato de áudio.",
+        "PROBLEM_DECODE_ERROR": "Não foi possível decodificar o som desta transmissão.",
+        "SETTINGS": {
+            "DESCRIPTION": "Opções das legendas ao vivo. Elas valem na hora. Ative as legendas na lista de legendas do reprodutor.",
+            "ENGINE": "Endereço do motor",
+            "ENGINE_HINT": "Onde o motor de legendas escuta. Mantenha o padrão se ele roda neste computador.",
+            "ENGINE_CHECKING": "Procurando o motor",
+            "ENGINE_FOUND": "Conectado: {{engine}}",
+            "ENGINE_MISSING": "Nenhum motor responde neste endereço.",
+            "ENGINE_INVALID": "Digite um endereço como ws://127.0.0.1:8765",
+            "TARGET": "Idioma das legendas",
+            "TARGET_HINT": "O idioma para o qual a fala é traduzida.",
+            "TARGET_INTERFACE": "Igual à interface",
+            "SOURCE": "Idioma falado",
+            "SOURCE_HINT": "Defina quando o motor errar o idioma.",
+            "SOURCE_AUTO": "Detectar",
+            "HOLD": "Reter a imagem ao vivo",
+            "HOLD_HINT": "Os canais ao vivo pausam uma vez por alguns segundos quando as legendas começam, para que cada linha chegue antes de ser falada. Sem isso, as linhas aparecem atrasadas."
+        }
     }
 }

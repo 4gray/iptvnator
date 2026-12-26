@@ -9,7 +9,7 @@ import {
 } from './fmp4-boxes';
 
 /** One encoded audio frame with its position on the track timeline. */
-export interface Fmp4AudioSample {
+interface Fmp4AudioSample {
     readonly data: Uint8Array;
     /** Decode time in seconds (the buffer's `timestampOffset` not included). */
     readonly time: number;
@@ -163,82 +163,114 @@ export class Fmp4AudioDemuxer {
         if (!tfhd || readUint32(bytes, tfhd.payload + 4) !== track.trackId) {
             return;
         }
-        const tfhdFlags = readUint32(bytes, tfhd.payload) & 0xffffff;
-        let cursor = tfhd.payload + 8;
-        if (tfhdFlags & TFHD_BASE_DATA_OFFSET) {
-            cursor += 8;
-        }
-        if (tfhdFlags & TFHD_SAMPLE_DESCRIPTION) {
-            cursor += 4;
-        }
-        let defaultDuration = track.defaultSampleDuration;
-        if (tfhdFlags & TFHD_DEFAULT_DURATION) {
-            defaultDuration = readUint32(bytes, cursor);
-            cursor += 4;
-        }
-        let defaultSize = track.defaultSampleSize;
-        if (tfhdFlags & TFHD_DEFAULT_SIZE) {
-            defaultSize = readUint32(bytes, cursor);
-        }
-
         const tfdt = children.find((box) => box.type === 'tfdt');
-        let decodeTime = tfdt
-            ? bytes[tfdt.payload] === 1
-                ? readUint64(bytes, tfdt.payload + 4)
-                : readUint32(bytes, tfdt.payload + 4)
-            : 0;
-        // Without a data offset, a run continues where the previous one ended.
-        let dataOffset = moof.end - moof.start + 8;
-
+        const cursor: RunCursor = {
+            ...readFragmentDefaults(bytes, tfhd, track),
+            decodeTime: tfdt ? readDecodeTime(bytes, tfdt) : 0,
+            // Without a data offset, a run continues where the previous one ended.
+            dataOffset: moof.end - moof.start + 8,
+        };
         for (const trun of children) {
-            if (trun.type !== 'trun') {
-                continue;
-            }
-            const flags = readUint32(bytes, trun.payload) & 0xffffff;
-            const count = readUint32(bytes, trun.payload + 4);
-            let entry = trun.payload + 8;
-            if (flags & TRUN_DATA_OFFSET) {
-                dataOffset = readInt32(bytes, entry);
-                entry += 4;
-            }
-            if (flags & TRUN_FIRST_SAMPLE_FLAGS) {
-                entry += 4;
-            }
-            const entryBytes =
-                (flags & TRUN_DURATION ? 4 : 0) +
-                (flags & TRUN_SIZE ? 4 : 0) +
-                (flags & TRUN_FLAGS ? 4 : 0) +
-                (flags & TRUN_COMPOSITION_OFFSET ? 4 : 0);
-            if (entry + count * entryBytes > trun.end) {
+            if (
+                trun.type === 'trun' &&
+                !readRun(bytes, trun, cursor, track.timescale, spans)
+            ) {
                 return;
-            }
-            for (let index = 0; index < count; index += 1) {
-                let duration = defaultDuration;
-                let size = defaultSize;
-                if (flags & TRUN_DURATION) {
-                    duration = readUint32(bytes, entry);
-                    entry += 4;
-                }
-                if (flags & TRUN_SIZE) {
-                    size = readUint32(bytes, entry);
-                    entry += 4;
-                }
-                entry +=
-                    (flags & TRUN_FLAGS ? 4 : 0) +
-                    (flags & TRUN_COMPOSITION_OFFSET ? 4 : 0);
-                if (size > 0) {
-                    spans.push({
-                        offset: dataOffset,
-                        size,
-                        time: decodeTime / track.timescale,
-                        duration: duration / track.timescale,
-                    });
-                }
-                dataOffset += size;
-                decodeTime += duration;
             }
         }
     }
+}
+
+/** Where the next sample of a track fragment is, and what it defaults to. */
+interface RunCursor {
+    defaultDuration: number;
+    defaultSize: number;
+    decodeTime: number;
+    dataOffset: number;
+}
+
+function readFragmentDefaults(
+    bytes: Uint8Array,
+    tfhd: Mp4Box,
+    track: Fmp4AudioTrack
+): Pick<RunCursor, 'defaultDuration' | 'defaultSize'> {
+    const flags = readUint32(bytes, tfhd.payload) & 0xffffff;
+    let cursor = tfhd.payload + 8;
+    if (flags & TFHD_BASE_DATA_OFFSET) {
+        cursor += 8;
+    }
+    if (flags & TFHD_SAMPLE_DESCRIPTION) {
+        cursor += 4;
+    }
+    let defaultDuration = track.defaultSampleDuration;
+    if (flags & TFHD_DEFAULT_DURATION) {
+        defaultDuration = readUint32(bytes, cursor);
+        cursor += 4;
+    }
+    const defaultSize =
+        flags & TFHD_DEFAULT_SIZE
+            ? readUint32(bytes, cursor)
+            : track.defaultSampleSize;
+    return { defaultDuration, defaultSize };
+}
+
+function readDecodeTime(bytes: Uint8Array, tfdt: Mp4Box): number {
+    return bytes[tfdt.payload] === 1
+        ? readUint64(bytes, tfdt.payload + 4)
+        : readUint32(bytes, tfdt.payload + 4);
+}
+
+/** Adds one run's samples to `spans`; `false` when the run is cut short. */
+function readRun(
+    bytes: Uint8Array,
+    trun: Mp4Box,
+    cursor: RunCursor,
+    timescale: number,
+    spans: SampleSpan[]
+): boolean {
+    const flags = readUint32(bytes, trun.payload) & 0xffffff;
+    const count = readUint32(bytes, trun.payload + 4);
+    let entry = trun.payload + 8;
+    if (flags & TRUN_DATA_OFFSET) {
+        cursor.dataOffset = readInt32(bytes, entry);
+        entry += 4;
+    }
+    if (flags & TRUN_FIRST_SAMPLE_FLAGS) {
+        entry += 4;
+    }
+    const hasDuration = (flags & TRUN_DURATION) !== 0;
+    const hasSize = (flags & TRUN_SIZE) !== 0;
+    const skipped =
+        (flags & TRUN_FLAGS ? 4 : 0) +
+        (flags & TRUN_COMPOSITION_OFFSET ? 4 : 0);
+    const entryBytes = (hasDuration ? 4 : 0) + (hasSize ? 4 : 0) + skipped;
+    if (entry + count * entryBytes > trun.end) {
+        return false;
+    }
+    for (let index = 0; index < count; index += 1) {
+        let duration = cursor.defaultDuration;
+        let size = cursor.defaultSize;
+        if (hasDuration) {
+            duration = readUint32(bytes, entry);
+            entry += 4;
+        }
+        if (hasSize) {
+            size = readUint32(bytes, entry);
+            entry += 4;
+        }
+        entry += skipped;
+        if (size > 0) {
+            spans.push({
+                offset: cursor.dataOffset,
+                size,
+                time: cursor.decodeTime / timescale,
+                duration: duration / timescale,
+            });
+        }
+        cursor.dataOffset += size;
+        cursor.decodeTime += duration;
+    }
+    return true;
 }
 
 function concat(pending: Uint8Array, chunk: Uint8Array): Uint8Array {

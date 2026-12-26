@@ -112,7 +112,8 @@ export class LiveSubtitleTrack {
             video,
             () => options.isLive?.() ?? video.duration === Infinity,
             (view) => {
-                if (view.text) {
+                // A held picture stands still: say why, not what was said.
+                if (view.text && view.status.kind !== 'holding') {
                     overlay.show(view.text, 'cue');
                 } else {
                     overlay.show(port.describe(view.status), 'notice');

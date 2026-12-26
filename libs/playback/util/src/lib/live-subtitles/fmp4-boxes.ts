@@ -16,7 +16,7 @@ export interface Mp4Box {
 }
 
 /** Larger boxes than this are treated as a parse error, not as data. */
-export const MAX_MP4_BOX_BYTES = 512 * 1024 * 1024;
+const MAX_MP4_BOX_BYTES = 512 * 1024 * 1024;
 
 export function readUint32(bytes: Uint8Array, offset: number): number {
     return (

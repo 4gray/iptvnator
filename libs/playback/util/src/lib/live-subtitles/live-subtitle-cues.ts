@@ -133,15 +133,12 @@ function nearestBreak(
 ): number | null {
     let best: number | null = null;
     pattern.lastIndex = 0;
-    for (
-        let match = pattern.exec(text);
-        match;
-        match = pattern.exec(text)
-    ) {
+    for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
         const index = match.index + match[0].length - 1;
         if (
             Math.abs(index - target) <= reach &&
-            (best === null || Math.abs(index - target) < Math.abs(best - target))
+            (best === null ||
+                Math.abs(index - target) < Math.abs(best - target))
         ) {
             best = index;
         }

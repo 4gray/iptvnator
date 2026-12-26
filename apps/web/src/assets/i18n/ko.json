@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "채널은 편성표 ID로 편성표에 연결되므로 경기에서 바로 시청을 시작할 수 있습니다. Stalker 채널은 아직 연결되지 않습니다.",
                 "STALKER_CATALOG_RUNTIME_HINT": "사본은 데스크톱 앱의 데이터베이스에 저장됩니다.",
                 "STALKER_SOURCE": "Stalker 소스",
-                "STALKER_SOURCE_HINT": "Stalker 포털을 추가한 다음 헤더의 동기화 버튼으로 복사를 시작하세요."
+                "STALKER_SOURCE_HINT": "Stalker 포털을 추가한 다음 헤더의 동기화 버튼으로 복사를 시작하세요.",
+                "LIVE_SUBTITLES_RUNTIME": "앱에서 오디오 디코딩",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "데스크톱 앱에는 내장되어 있습니다. 브라우저에는 Media Source Extensions와 WebCodecs가 필요합니다.",
+                "LIVE_SUBTITLES_ENGINE": "자막 엔진 실행 중",
+                "LIVE_SUBTITLES_ENGINE_HINT": "엔진은 직접 시작하는 작은 프로그램입니다. 폴더와 시작 명령은 프로젝트 문서에 있습니다. 앱은 옵션에 있는 주소에서 엔진을 찾습니다.",
+                "LIVE_SUBTITLES_PLAYER": "플레이어가 Video.js, HTML5 또는 ArtPlayer",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV와 외부 플레이어는 소리를 직접 디코딩하므로 앱이 소리를 들을 수 없습니다."
             },
             "SPORTS": "스포츠",
             "SPORTS_DESCRIPTION": "편성표에서 찾은 경기를 채널별로 묶어 보여 줍니다. 무엇이 생중계이고 무엇이 재방송인지, 어디서 볼 수 있는지 알 수 있습니다. 스포츠 서비스 없이 편성표만으로 작동합니다.",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Stalker 카탈로그 로컬 사본",
             "STALKER_CATALOG_DESCRIPTION": "Stalker 소스에 동기화 버튼을 추가합니다. 포털에 부담을 주지 않도록 소스의 영화와 시리즈를 한 번에 한 페이지씩 천천히 이 기기에 저장할 수 있습니다. 사본이 완성되면 영화 및 시리즈 목록과 검색을 사본에서 불러옵니다.",
             "SHOW_DETAILS": "세부 정보 보기",
-            "HIDE_DETAILS": "세부 정보 숨기기"
+            "HIDE_DETAILS": "세부 정보 숨기기",
+            "LIVE_SUBTITLES": "번역이 포함된 실시간 자막",
+            "LIVE_SUBTITLES_DESCRIPTION": "시청 중인 콘텐츠의 음성에서 자막을 만들고 재생하는 동안 내 언어로 번역합니다. 인식과 번역은 내 컴퓨터의 별도 엔진에서 실행되므로 온라인 서비스로 전송되는 것은 없습니다. Apple Silicon Mac용으로 만들어졌습니다."
         },
         "EXPLORE": {
             "TITLE": "탐색",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "연결할 수 없습니다:",
         "PROXY_SAVE": "저장",
         "PROXY_SAVE_FAILED": "프록시 설정을 저장할 수 없습니다:",
-        "PROXY_SOCKS_AUTH_NOTE": "내장 플레이어는 아직 사용자 이름이 있는 SOCKS5를 지원하지 않습니다. 재생목록 및 EPG 요청에는 이 자격 증명이 사용됩니다."
+        "PROXY_SOCKS_AUTH_NOTE": "내장 플레이어는 아직 사용자 이름이 있는 SOCKS5를 지원하지 않습니다. 재생목록 및 EPG 요청에는 이 자격 증명이 사용됩니다.",
+        "NAV_LIVE_SUBTITLES": "실시간 자막"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "서버에 저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "채널을 불러올 수 없습니다",
         "LOAD_FAILED_HINT": "연결을 확인하고 다시 시도하세요.",
         "SAVE_FAILED": "변경 사항을 저장할 수 없습니다"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "실시간 번역",
+        "CONNECTING": "자막 엔진에 연결하는 중",
+        "HOLDING": "자막이 따라올 수 있도록 화면을 {{seconds}}초 동안 지연합니다",
+        "LISTENING": "듣는 중",
+        "PROBLEM_ENGINE_UNREACHABLE": "자막 엔진이 실행되고 있지 않습니다. 시작하면 자막이 자동으로 연결됩니다.",
+        "PROBLEM_ENGINE_ERROR": "자막 엔진이 오류를 보고했습니다. 엔진 창을 확인하세요.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "실시간 자막이 이 스트림의 소리를 읽을 수 없습니다.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "실시간 자막은 아직 이 오디오 형식을 지원하지 않습니다.",
+        "PROBLEM_DECODE_ERROR": "이 스트림의 소리를 디코딩할 수 없습니다.",
+        "SETTINGS": {
+            "DESCRIPTION": "실시간 자막 옵션입니다. 바로 적용됩니다. 자막은 플레이어의 자막 목록에서 켭니다.",
+            "ENGINE": "엔진 주소",
+            "ENGINE_HINT": "자막 엔진이 대기하는 위치입니다. 이 컴퓨터에서 실행 중이면 기본값을 그대로 두세요.",
+            "ENGINE_CHECKING": "엔진을 찾는 중",
+            "ENGINE_FOUND": "연결됨: {{engine}}",
+            "ENGINE_MISSING": "이 주소에서 응답하는 엔진이 없습니다.",
+            "ENGINE_INVALID": "ws://127.0.0.1:8765 같은 주소를 입력하세요",
+            "TARGET": "자막 언어",
+            "TARGET_HINT": "음성을 번역할 언어입니다.",
+            "TARGET_INTERFACE": "인터페이스와 동일",
+            "SOURCE": "음성 언어",
+            "SOURCE_HINT": "엔진이 언어를 잘못 판단할 때 지정하세요.",
+            "SOURCE_AUTO": "자동 감지",
+            "HOLD": "실시간 화면 지연",
+            "HOLD_HINT": "자막이 시작될 때 실시간 채널이 몇 초 동안 한 번 일시정지하여 각 줄이 말해지기 전에 도착합니다. 끄면 줄이 늦게 나타납니다."
+        }
     }
 }

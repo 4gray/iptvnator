@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import {
     closeElectronApp,
@@ -43,10 +44,8 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
     );
-    const address = server.address();
-    if (!address || typeof address === 'string')
-        throw new Error('Missing local fixture port');
-    const origin = `http://localhost:${address.port}`;
+    const { port } = server.address() as AddressInfo;
+    const origin = `http://localhost:${port}`;
 
     const engine = {
         start: null as Record<string, unknown> | null,

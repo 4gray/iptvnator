@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Die Kopie wird in der Datenbank der Desktop-App gespeichert.",
                 "STALKER_SOURCE": "Eine Stalker-Quelle",
-                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile."
+                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile.",
+                "LIVE_SUBTITLES_RUNTIME": "Audiodekodierung in der App",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "In der Desktop-App eingebaut. Ein Browser braucht Media Source Extensions und WebCodecs.",
+                "LIVE_SUBTITLES_ENGINE": "Untertitel-Engine läuft",
+                "LIVE_SUBTITLES_ENGINE_HINT": "Die Engine ist ein kleines Programm, das du selbst startest. Ordner und Startbefehl stehen in der Projektdokumentation. Die App sucht sie unter der Adresse aus den Optionen.",
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 oder ArtPlayer als Player",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV und externe Player dekodieren den Ton selbst, deshalb kann die App nicht mithören."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Lokale Kopie von Stalker-Katalogen",
             "STALKER_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Sobald eine Kopie vollständig ist, kommen Film- und Serienlisten sowie die Suche aus ihr.",
             "SHOW_DETAILS": "Details anzeigen",
-            "HIDE_DETAILS": "Details ausblenden"
+            "HIDE_DETAILS": "Details ausblenden",
+            "LIVE_SUBTITLES": "Live-Untertitel mit Übersetzung",
+            "LIVE_SUBTITLES_DESCRIPTION": "Untertitel werden aus der Sprache dessen erzeugt, was du schaust, und während der Wiedergabe in deine Sprache übersetzt. Erkennung und Übersetzung laufen in einer eigenen Engine auf deinem Computer, es wird nichts an einen Onlinedienst gesendet. Gedacht für Macs mit Apple Silicon."
         },
         "EXPLORE": {
             "TITLE": "Erkunden",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "Verbindung nicht möglich:",
         "PROXY_SAVE": "Speichern",
         "PROXY_SAVE_FAILED": "Die Proxy-Einstellungen konnten nicht gespeichert werden:",
-        "PROXY_SOCKS_AUTH_NOTE": "Der integrierte Player unterstützt SOCKS5 mit Benutzernamen noch nicht. Playlist- und EPG-Anfragen verwenden diese Zugangsdaten."
+        "PROXY_SOCKS_AUTH_NOTE": "Der integrierte Player unterstützt SOCKS5 mit Benutzernamen noch nicht. Playlist- und EPG-Anfragen verwenden diese Zugangsdaten.",
+        "NAV_LIVE_SUBTITLES": "Live-Untertitel"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Speichern auf dem Server fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "Die Kanäle konnten nicht geladen werden",
         "LOAD_FAILED_HINT": "Prüfe die Verbindung und versuche es erneut.",
         "SAVE_FAILED": "Die Änderung konnte nicht gespeichert werden"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "Live-Übersetzung",
+        "CONNECTING": "Verbindung zur Untertitel-Engine wird hergestellt",
+        "HOLDING": "Das Bild wird {{seconds}} s angehalten, damit die Untertitel mitkommen",
+        "LISTENING": "Höre zu",
+        "PROBLEM_ENGINE_UNREACHABLE": "Die Untertitel-Engine läuft nicht. Starte sie, dann verbinden sich die Untertitel von selbst.",
+        "PROBLEM_ENGINE_ERROR": "Die Untertitel-Engine hat einen Fehler gemeldet. Sieh in ihrem Fenster nach.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "Live-Untertitel können den Ton dieses Streams nicht lesen.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "Live-Untertitel unterstützen dieses Audioformat noch nicht.",
+        "PROBLEM_DECODE_ERROR": "Der Ton dieses Streams konnte nicht dekodiert werden.",
+        "SETTINGS": {
+            "DESCRIPTION": "Optionen für Live-Untertitel. Sie gelten sofort. Eingeschaltet werden die Untertitel in der Untertitelliste des Players.",
+            "ENGINE": "Adresse der Engine",
+            "ENGINE_HINT": "Wo die Untertitel-Engine erreichbar ist. Lass den Standardwert, wenn sie auf diesem Computer läuft.",
+            "ENGINE_CHECKING": "Engine wird gesucht",
+            "ENGINE_FOUND": "Verbunden: {{engine}}",
+            "ENGINE_MISSING": "Unter dieser Adresse antwortet keine Engine.",
+            "ENGINE_INVALID": "Gib eine Adresse wie ws://127.0.0.1:8765 ein",
+            "TARGET": "Untertitelsprache",
+            "TARGET_HINT": "Die Sprache, in die das Gesprochene übersetzt wird.",
+            "TARGET_INTERFACE": "Wie die Oberfläche",
+            "SOURCE": "Gesprochene Sprache",
+            "SOURCE_HINT": "Lege sie fest, wenn die Engine die Sprache falsch erkennt.",
+            "SOURCE_AUTO": "Erkennen",
+            "HOLD": "Livebild zurückhalten",
+            "HOLD_HINT": "Livesender pausieren einmal für einige Sekunden, wenn die Untertitel starten, damit jede Zeile da ist, bevor sie gesprochen wird. Ohne diese Option erscheinen die Zeilen verspätet."
+        }
     }
 }

@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本保存在桌面应用的数据库中。",
                 "STALKER_SOURCE": "一个 Stalker 源",
-                "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。"
+                "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。",
+                "LIVE_SUBTITLES_RUNTIME": "应用内音频解码",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "桌面应用已内置。浏览器需要 Media Source Extensions 和 WebCodecs。",
+                "LIVE_SUBTITLES_ENGINE": "字幕引擎正在运行",
+                "LIVE_SUBTITLES_ENGINE_HINT": "引擎是一个需要你自己启动的小程序。它的文件夹和启动命令见项目文档。应用会在选项中的地址查找它。",
+                "LIVE_SUBTITLES_PLAYER": "播放器为 Video.js、HTML5 或 ArtPlayer",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV 和外部播放器自行解码声音，因此应用无法监听。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Stalker 目录本地副本",
             "STALKER_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。副本完成后，电影和剧集列表以及搜索将从副本读取。",
             "SHOW_DETAILS": "显示详情",
-            "HIDE_DETAILS": "隐藏详情"
+            "HIDE_DETAILS": "隐藏详情",
+            "LIVE_SUBTITLES": "带翻译的实时字幕",
+            "LIVE_SUBTITLES_DESCRIPTION": "根据你正在观看内容的语音生成字幕，并在播放时翻译成你的语言。识别和翻译在你电脑上的独立引擎中运行，不会向任何在线服务发送内容。适用于搭载 Apple Silicon 的 Mac。"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "无法连接：",
         "PROXY_SAVE": "保存",
         "PROXY_SAVE_FAILED": "无法保存代理设置：",
-        "PROXY_SOCKS_AUTH_NOTE": "内置播放器尚不支持带用户名的 SOCKS5。播放列表和 EPG 请求会使用这些凭据。"
+        "PROXY_SOCKS_AUTH_NOTE": "内置播放器尚不支持带用户名的 SOCKS5。播放列表和 EPG 请求会使用这些凭据。",
+        "NAV_LIVE_SUBTITLES": "实时字幕"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "无法保存到服务器。请检查连接后重试。",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "无法加载频道",
         "LOAD_FAILED_HINT": "请检查连接后重试。",
         "SAVE_FAILED": "无法保存更改"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "实时翻译",
+        "CONNECTING": "正在连接字幕引擎",
+        "HOLDING": "画面已延后 {{seconds}} 秒，让字幕跟上",
+        "LISTENING": "正在聆听",
+        "PROBLEM_ENGINE_UNREACHABLE": "字幕引擎未运行。启动后字幕会自动连接。",
+        "PROBLEM_ENGINE_ERROR": "字幕引擎报告了错误。请查看它的窗口。",
+        "PROBLEM_UNSUPPORTED_SOURCE": "实时字幕无法读取此流的声音。",
+        "PROBLEM_UNSUPPORTED_AUDIO": "实时字幕暂不支持这种音频格式。",
+        "PROBLEM_DECODE_ERROR": "无法解码此流的声音。",
+        "SETTINGS": {
+            "DESCRIPTION": "实时字幕的选项，修改后立即生效。在播放器的字幕列表中开启字幕。",
+            "ENGINE": "引擎地址",
+            "ENGINE_HINT": "字幕引擎监听的位置。如果它运行在这台电脑上，请保留默认值。",
+            "ENGINE_CHECKING": "正在查找引擎",
+            "ENGINE_FOUND": "已连接：{{engine}}",
+            "ENGINE_MISSING": "此地址没有引擎响应。",
+            "ENGINE_INVALID": "请输入类似 ws://127.0.0.1:8765 的地址",
+            "TARGET": "字幕语言",
+            "TARGET_HINT": "语音被翻译成的语言。",
+            "TARGET_INTERFACE": "与界面相同",
+            "SOURCE": "语音语言",
+            "SOURCE_HINT": "引擎判断错语言时请在此指定。",
+            "SOURCE_AUTO": "自动检测",
+            "HOLD": "延后直播画面",
+            "HOLD_HINT": "字幕开始时，直播频道会暂停几秒一次，让每一行在说出之前到达。不开启时字幕会滞后出现。"
+        }
     }
 }

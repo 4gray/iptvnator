@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本儲存在桌面應用程式的資料庫中。",
                 "STALKER_SOURCE": "一個 Stalker 來源",
-                "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。"
+                "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。",
+                "LIVE_SUBTITLES_RUNTIME": "應用程式內音訊解碼",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "桌面應用程式已內建。瀏覽器需要 Media Source Extensions 和 WebCodecs。",
+                "LIVE_SUBTITLES_ENGINE": "字幕引擎正在執行",
+                "LIVE_SUBTITLES_ENGINE_HINT": "引擎是一個需要你自行啟動的小程式。它的資料夾和啟動指令請見專案文件。應用程式會在選項中的位址尋找它。",
+                "LIVE_SUBTITLES_PLAYER": "播放器為 Video.js、HTML5 或 ArtPlayer",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV 和外部播放器會自行解碼聲音，因此應用程式無法聆聽。"
             },
             "SPORTS": "體育",
             "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Stalker 目錄本機副本",
             "STALKER_CATALOG_DESCRIPTION": "為 Stalker 來源加入同步按鈕。它可以把來源的電影和影集儲存到此裝置，緩慢地逐頁進行，以免入口網站過載。副本完成後，電影和影集清單以及搜尋會從副本讀取。",
             "SHOW_DETAILS": "顯示詳細資料",
-            "HIDE_DETAILS": "隱藏詳細資料"
+            "HIDE_DETAILS": "隱藏詳細資料",
+            "LIVE_SUBTITLES": "附翻譯的即時字幕",
+            "LIVE_SUBTITLES_DESCRIPTION": "根據你正在觀看內容的語音產生字幕，並在播放時翻譯成你的語言。辨識與翻譯在你電腦上的獨立引擎中執行，不會向任何線上服務傳送內容。適用於搭載 Apple Silicon 的 Mac。"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "無法連線：",
         "PROXY_SAVE": "儲存",
         "PROXY_SAVE_FAILED": "無法儲存代理伺服器設定：",
-        "PROXY_SOCKS_AUTH_NOTE": "內建播放器尚不支援含使用者名稱的 SOCKS5。播放清單和 EPG 要求會使用這些憑證。"
+        "PROXY_SOCKS_AUTH_NOTE": "內建播放器尚不支援含使用者名稱的 SOCKS5。播放清單和 EPG 要求會使用這些憑證。",
+        "NAV_LIVE_SUBTITLES": "即時字幕"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "無法儲存到伺服器。請檢查連線後再試一次。",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "無法載入頻道",
         "LOAD_FAILED_HINT": "請檢查連線後再試一次。",
         "SAVE_FAILED": "無法儲存變更"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "即時翻譯",
+        "CONNECTING": "正在連線到字幕引擎",
+        "HOLDING": "畫面已延後 {{seconds}} 秒，讓字幕跟上",
+        "LISTENING": "正在聆聽",
+        "PROBLEM_ENGINE_UNREACHABLE": "字幕引擎未執行。啟動後字幕會自動連線。",
+        "PROBLEM_ENGINE_ERROR": "字幕引擎回報了錯誤。請查看它的視窗。",
+        "PROBLEM_UNSUPPORTED_SOURCE": "即時字幕無法讀取此串流的聲音。",
+        "PROBLEM_UNSUPPORTED_AUDIO": "即時字幕尚不支援這種音訊格式。",
+        "PROBLEM_DECODE_ERROR": "無法解碼此串流的聲音。",
+        "SETTINGS": {
+            "DESCRIPTION": "即時字幕的選項，修改後立即生效。請在播放器的字幕清單中開啟字幕。",
+            "ENGINE": "引擎位址",
+            "ENGINE_HINT": "字幕引擎監聽的位置。如果它在這台電腦上執行，請保留預設值。",
+            "ENGINE_CHECKING": "正在尋找引擎",
+            "ENGINE_FOUND": "已連線：{{engine}}",
+            "ENGINE_MISSING": "此位址沒有引擎回應。",
+            "ENGINE_INVALID": "請輸入類似 ws://127.0.0.1:8765 的位址",
+            "TARGET": "字幕語言",
+            "TARGET_HINT": "語音被翻譯成的語言。",
+            "TARGET_INTERFACE": "與介面相同",
+            "SOURCE": "語音語言",
+            "SOURCE_HINT": "引擎判斷錯語言時請在此指定。",
+            "SOURCE_AUTO": "自動偵測",
+            "HOLD": "延後直播畫面",
+            "HOLD_HINT": "字幕開始時，直播頻道會暫停幾秒一次，讓每一行在說出之前到達。未開啟時字幕會延遲出現。"
+        }
     }
 }

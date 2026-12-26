@@ -38,6 +38,8 @@ describe('normalizeLabsSettings', () => {
             miniPlayer: false,
             stalkerCatalog: false,
             webCatchUp: false,
+            liveSubtitles: false,
+            liveSubtitlesOptions: DEFAULT_LABS_SETTINGS.liveSubtitlesOptions,
         });
         // A lab without options keeps only its switch.
         expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);

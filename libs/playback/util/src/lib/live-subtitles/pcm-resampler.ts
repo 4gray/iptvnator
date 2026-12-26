@@ -96,8 +96,7 @@ function buildTable(sourceRate: number, targetRate: number): Float32Array {
             const x = Math.PI * distance * cutoff;
             const sinc = x === 0 ? 1 : Math.sin(x) / x;
             const window =
-                0.54 +
-                0.46 * Math.cos((Math.PI * distance) / (TAPS / 2));
+                0.54 + 0.46 * Math.cos((Math.PI * distance) / (TAPS / 2));
             const value = Math.abs(distance) >= TAPS / 2 ? 0 : sinc * window;
             table[phase * TAPS + tap] = value;
             sum += value;

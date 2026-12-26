@@ -1061,7 +1061,13 @@
                 "SPORTS_CHANNELS_HINT": "Kanallar rehbere rehber kimliğiyle bağlanır, böylece bir maçtan izlemeye başlayabilirsiniz. Stalker kanalları henüz eşleştirilmiyor.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Kopya, masaüstü uygulamasının veritabanında saklanır.",
                 "STALKER_SOURCE": "Bir Stalker kaynağı",
-                "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın."
+                "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın.",
+                "LIVE_SUBTITLES_RUNTIME": "Uygulamada ses çözme",
+                "LIVE_SUBTITLES_RUNTIME_HINT": "Masaüstü uygulamasında yerleşiktir. Bir tarayıcının Media Source Extensions ve WebCodecs desteği gerekir.",
+                "LIVE_SUBTITLES_ENGINE": "Altyazı motoru çalışıyor",
+                "LIVE_SUBTITLES_ENGINE_HINT": "Motor, kendiniz başlattığınız küçük bir programdır. Klasörü ve başlatma komutu proje belgelerinde yer alır. Uygulama onu seçeneklerdeki adreste arar.",
+                "LIVE_SUBTITLES_PLAYER": "Oynatıcı olarak Video.js, HTML5 veya ArtPlayer",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV ve harici oynatıcılar sesi kendileri çözer, bu yüzden uygulama sesi dinleyemez."
             },
             "SPORTS": "Spor",
             "SPORTS_DESCRIPTION": "TV rehberinizde bulunan maçlar, kanallar arasında gruplanmış olarak: hangisi canlı, hangisi tekrar ve nereden izleyebilirsiniz. Yalnızca rehberle çalışır, spor servisi gerekmez.",
@@ -1069,7 +1075,9 @@
             "STALKER_CATALOG": "Stalker kataloglarının yerel kopyası",
             "STALKER_CATALOG_DESCRIPTION": "Stalker kaynaklarına bir eşitleme düğmesi ekler. Bir kaynağın filmlerini ve dizilerini bu cihaza, portalı aşırı yüklememek için yavaşça ve sayfa sayfa kaydedebilir. Kopya tamamlandığında film ve dizi listeleri ile arama kopyadan okunur.",
             "SHOW_DETAILS": "Ayrıntıları göster",
-            "HIDE_DETAILS": "Ayrıntıları gizle"
+            "HIDE_DETAILS": "Ayrıntıları gizle",
+            "LIVE_SUBTITLES": "Çevirili canlı altyazılar",
+            "LIVE_SUBTITLES_DESCRIPTION": "İzlediğiniz içeriğin konuşmasından yazılan ve oynatma sırasında dilinize çevrilen altyazılar. Tanıma ve çeviri bilgisayarınızdaki ayrı bir motorda çalışır, bu yüzden çevrimiçi bir hizmete hiçbir şey gönderilmez. Apple Silicon işlemcili Mac'ler için tasarlandı."
         },
         "EXPLORE": {
             "TITLE": "Keşfet",
@@ -1105,7 +1113,8 @@
         "PROXY_TEST_FAILED": "Bağlanılamadı:",
         "PROXY_SAVE": "Kaydet",
         "PROXY_SAVE_FAILED": "Proxy ayarları kaydedilemedi:",
-        "PROXY_SOCKS_AUTH_NOTE": "Yerleşik oynatıcı, kullanıcı adlı SOCKS5’i henüz desteklemiyor. Oynatma listesi ve EPG istekleri bu bilgileri kullanır."
+        "PROXY_SOCKS_AUTH_NOTE": "Yerleşik oynatıcı, kullanıcı adlı SOCKS5’i henüz desteklemiyor. Oynatma listesi ve EPG istekleri bu bilgileri kullanır.",
+        "NAV_LIVE_SUBTITLES": "Canlı altyazılar"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Sunucuya kaydedilemedi. Bağlantıyı kontrol edip tekrar deneyin.",
@@ -3590,5 +3599,33 @@
         "LOAD_FAILED": "Kanallar yüklenemedi",
         "LOAD_FAILED_HINT": "Bağlantıyı kontrol edip yeniden deneyin.",
         "SAVE_FAILED": "Değişiklik kaydedilemedi"
+    },
+    "LIVE_SUBTITLES": {
+        "TRACK": "Canlı çeviri",
+        "CONNECTING": "Altyazı motoruna bağlanılıyor",
+        "HOLDING": "Altyazılar yetişsin diye görüntü {{seconds}} sn bekletiliyor",
+        "LISTENING": "Dinleniyor",
+        "PROBLEM_ENGINE_UNREACHABLE": "Altyazı motoru çalışmıyor. Başlatın, altyazılar kendiliğinden bağlanır.",
+        "PROBLEM_ENGINE_ERROR": "Altyazı motoru bir hata bildirdi. Penceresine bakın.",
+        "PROBLEM_UNSUPPORTED_SOURCE": "Canlı altyazılar bu yayının sesini okuyamıyor.",
+        "PROBLEM_UNSUPPORTED_AUDIO": "Canlı altyazılar bu ses biçimini henüz desteklemiyor.",
+        "PROBLEM_DECODE_ERROR": "Bu yayının sesi çözülemedi.",
+        "SETTINGS": {
+            "DESCRIPTION": "Canlı altyazı seçenekleri. Hemen uygulanır. Altyazıları oynatıcının altyazı listesinden açın.",
+            "ENGINE": "Motor adresi",
+            "ENGINE_HINT": "Altyazı motorunun dinlediği yer. Bu bilgisayarda çalışıyorsa varsayılanı bırakın.",
+            "ENGINE_CHECKING": "Motor aranıyor",
+            "ENGINE_FOUND": "Bağlandı: {{engine}}",
+            "ENGINE_MISSING": "Bu adreste yanıt veren bir motor yok.",
+            "ENGINE_INVALID": "ws://127.0.0.1:8765 gibi bir adres girin",
+            "TARGET": "Altyazı dili",
+            "TARGET_HINT": "Konuşmanın çevrildiği dil.",
+            "TARGET_INTERFACE": "Arayüzle aynı",
+            "SOURCE": "Konuşulan dil",
+            "SOURCE_HINT": "Motor dili yanlış tahmin ederse ayarlayın.",
+            "SOURCE_AUTO": "Algıla",
+            "HOLD": "Canlı görüntüyü beklet",
+            "HOLD_HINT": "Altyazılar başladığında canlı kanallar bir kez birkaç saniye duraklar, böylece her satır söylenmeden önce gelir. Bu olmadan satırlar geç görünür."
+        }
     }
 }
