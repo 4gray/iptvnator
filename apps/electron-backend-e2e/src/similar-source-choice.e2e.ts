@@ -1,5 +1,3 @@
-import { createServer, request as httpRequest } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import {
     addStalkerPortal,
     addXtreamPortal,
@@ -15,7 +13,6 @@ import {
     setSwitch,
     test,
     waitForXtreamWorkspaceReady,
-    xtreamMockServer,
 } from './electron-test-fixtures';
 import {
     fetchStalkerCategoryFixture,
@@ -23,36 +20,8 @@ import {
     getStalkerTitle,
     getXtreamTitle,
 } from './portal-mock-fixtures';
+import { openAppUrl, startStoppablePortal } from './support/stoppable-portal';
 import { applyTheme } from './theme-contrast';
-
-/** An Xtream portal that passes the mock server on until it is stopped. */
-async function startStoppablePortal() {
-    const server = createServer((incoming, response) => {
-        const upstream = httpRequest(
-            new URL(incoming.url ?? '/', xtreamMockServer),
-            { method: incoming.method, headers: { connection: 'close' } },
-            (answer) => {
-                response.writeHead(answer.statusCode ?? 502, answer.headers);
-                answer.pipe(response);
-            }
-        );
-        upstream.on('error', () => response.destroy());
-        incoming.pipe(upstream);
-    });
-    await new Promise<void>((resolve) =>
-        server.listen(0, 'localhost', resolve)
-    );
-    const { port } = server.address() as AddressInfo;
-    return {
-        url: `http://localhost:${port}`,
-        stop: () => {
-            server.closeAllConnections();
-            return new Promise<void>((resolve) =>
-                server.close(() => resolve())
-            );
-        },
-    };
-}
 
 test('@stalker @electron a recommendation opens in a source that answers', async ({
     dataDir,
@@ -126,10 +95,7 @@ test('@stalker @electron a recommendation opens in a source that answers', async
             });
         });
         // Straight to the catalog: the Sources page would run the checks.
-        await page.evaluate((url) => {
-            history.pushState(null, '', url);
-            dispatchEvent(new PopStateEvent('popstate'));
-        }, stalkerCatalog);
+        await openAppUrl(page, stalkerCatalog);
         await clickCategoryById(page, stalker.categoryId);
         await clickGridListCardByTitle(page, title);
         const rail = page.getByTestId('tmdb-similar');

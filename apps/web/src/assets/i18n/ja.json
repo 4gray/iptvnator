@@ -2004,6 +2004,7 @@
         "LOADING_EPISODES": "エピソードを読み込み中...",
         "EPISODES_LOAD_FAILED": "エピソードを読み込めませんでした。",
         "DETAILS_LOAD_FAILED": "詳細を読み込めませんでした。",
+        "ALSO_IN_OTHER_SOURCES": "{{title}} は他のソースにもあります",
         "LOADING_ALL_CHANNELS": "全チャンネルリストを読み込み中…",
         "REFRESH_CHANNEL_LIST": "チャンネルリストを更新",
         "NO_CHANNELS_IN_CATEGORY": "このカテゴリーにチャンネルがありません",
