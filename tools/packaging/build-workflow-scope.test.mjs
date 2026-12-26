@@ -406,6 +406,49 @@ test(
     }
 );
 
+test('master pushes run the unit suite and the journeys on the newest commit only', (t) => {
+    const ci = parse(
+        fs.readFileSync(
+            new URL('../../.github/workflows/ci.yml', import.meta.url),
+            'utf8'
+        )
+    );
+    for (const name of ['unit-and-typecheck', 'performance-journeys']) {
+        const job = ci.jobs[name];
+        assert.match(job.if, /needs\.lint\.outputs\.superseded != 'true'/);
+        assert.equal(job.concurrency['cancel-in-progress'], false);
+        assert.match(
+            job.concurrency.group,
+            /github\.event_name == 'push' && github\.run_attempt == 1 && 'master' \|\| github\.run_id/
+        );
+    }
+    // Compares each push with the previous one, so no push may skip it.
+    assert.doesNotMatch(ci.jobs['initial-bytes-ratchet'].if, /superseded/);
+
+    const step = ci.jobs.lint.steps.find(({ id }) => id === 'superseded');
+    assert.equal(
+        step.if,
+        "github.event_name == 'push' && github.run_attempt == 1"
+    );
+    if (process.platform === 'win32') return;
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'superseded-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const output = path.join(root, 'output');
+    for (const [git, expected] of [
+        ["printf 'aaa\\trefs/heads/master\\n'", ''],
+        ["printf 'bbb\\trefs/heads/master\\n'", 'value=true\n'],
+        ['return 128', ''],
+    ]) {
+        fs.writeFileSync(output, '');
+        const result = spawnSync('bash', ['-c', `git() { ${git}; }\n${step.run}`], {
+            encoding: 'utf8',
+            env: { ...process.env, GITHUB_SHA: 'aaa', GITHUB_OUTPUT: output },
+        });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(fs.readFileSync(output, 'utf8'), expected);
+    }
+});
+
 test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () => {
     // A caller's env does not reach a reusable workflow, so both files set it.
     for (const name of ['ci.yml', 'e2e-tests.yaml']) {

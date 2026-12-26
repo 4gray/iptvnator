@@ -13,7 +13,9 @@ on:
 # unique group (run_id) because GitHub keeps at most one pending run per
 # group even with cancel-in-progress: false — a shared ref group would let a
 # rapid master push silently replace a queued sibling and leave a merged
-# commit without a lint/test record.
+# commit without a lint record or a baseline-direction check. The unit suite
+# and the journeys do skip to the newest master commit, through job-level
+# groups below.
 concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -129,6 +131,8 @@ jobs:
         name: Lint
         runs-on: ubuntu-latest
         timeout-minutes: 30
+        outputs:
+            superseded: ${{ steps.superseded.outputs.value }}
 
         steps:
             - name: Checkout code
@@ -193,6 +197,26 @@ jobs:
 
             - name: Typecheck web and Electron entry points
               run: pnpm run typecheck:ci
+
+            # In a burst of merges the unit suite and the journeys (about 25
+            # runner minutes) are only worth running on the newest commit, whose
+            # tree contains the older ones. If master has already moved on, this
+            # commit keeps its lint, typecheck and byte-budget record and skips
+            # them. Asked here, right before those jobs start, and on the first
+            # attempt only: re-run all jobs to test a skipped commit. A failed
+            # lookup runs everything.
+            - name: Detect a newer master commit
+              id: superseded
+              if: github.event_name == 'push' && github.run_attempt == 1
+              run: |
+                  set -euo pipefail
+                  head="$(git ls-remote origin refs/heads/master | cut -f1)" || head=""
+                  if [ -z "$head" ]; then
+                      echo "::warning::Could not read the master head; running every check."
+                  elif [ "$head" != "$GITHUB_SHA" ]; then
+                      echo "value=true" >> "$GITHUB_OUTPUT"
+                      echo "::notice::master moved on to $head; its run covers the unit suite and the performance journeys."
+                  fi
 
     pr-e2e:
         name: PR E2E
@@ -361,7 +385,16 @@ jobs:
             ${{ !cancelled() &&
                 needs.fast-gates.result == 'success' &&
                 needs.lint.result == 'success' &&
+                needs.lint.outputs.superseded != 'true' &&
                 needs.fast-gates.outputs.run == 'true' }}
+        # First attempts of master pushes share a group: the running job
+        # finishes and only the newest waiting one follows it (the older one
+        # shows as cancelled). The superseded check keeps a commit whose lint
+        # ended late from displacing a newer one. Every other run is alone in
+        # its group.
+        concurrency:
+            group: ci-journeys-${{ github.event_name == 'push' && github.run_attempt == 1 && 'master' || github.run_id }}
+            cancel-in-progress: false
         runs-on: ubuntu-latest
         # The electron-performance build is the bulk of the time; each journey
         # (launch, open-source, playback, search) is six fresh Electron
@@ -445,8 +478,13 @@ jobs:
         if: >-
             ${{ !cancelled() &&
                 needs.fast-gates.result == 'success' &&
-                needs.lint.result == 'success' }}
+                needs.lint.result == 'success' &&
+                needs.lint.outputs.superseded != 'true' }}
         name: Unit Tests and Typechecks
+        # Same rule as the performance-journeys job.
+        concurrency:
+            group: ci-unit-${{ github.event_name == 'push' && github.run_attempt == 1 && 'master' || github.run_id }}
+            cancel-in-progress: false
         runs-on: ubuntu-latest
         timeout-minutes: 45
 
@@ -620,7 +658,7 @@ jobs:
             # notes, other workflows, website, E2E and mock-server apps, release
             # and packaging tooling, a scripts-only package.json edit) skips the
             # suite. The allowlist lives in a unit-tested script; anything it
-            # does not know runs everything, and master always runs everything.
+            # does not know runs everything, and so does a master run.
             - name: Decide unit coverage scope
               id: scope
               env:
