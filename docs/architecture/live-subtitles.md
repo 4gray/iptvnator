@@ -183,13 +183,22 @@ What the helper does when there is nothing ahead:
   The lines then come after the words, through the same late lines as a plain
   file in the web players. Only when the reading falls more than four seconds
   behind does it skip to the playhead.
+- A range can only start at a keyframe that is in the cache. A live stream
+  that has just been joined has none until the next one arrives, so its first
+  ranges fail. A failed range is asked for again a second later.
 - A stream that plays but has no sound in the cache for five seconds (no audio
   track, or no audio output on the machine, which makes mpv drop the track)
-  and five failed ranges in a row both end in the `unavailable` event, and
-  the track reports that the sound cannot be read.
+  and ranges that keep failing for fifteen seconds both end in the
+  `unavailable` event, and the track reports that the sound cannot be read.
+- When mpv starts the stream once more (a reconnect) the helper sends
+  `reloaded` and reads from the new playhead. The stream may count its time
+  from zero again, so the session drops the lines it kept, and a reported
+  "cannot read the sound" is taken back. The hold is not repeated: after a
+  reconnect the lines of a live stream come late.
 - mpv before 0.39 reports no cache end per stream. The helper then takes the
-  end of the seekable range around the playhead, which is where the shortest
-  stream ends.
+  end of the whole cache, which puts a line up to about 0.2 s off. The
+  seekable range is of no use for this: it stops at the last keyframe of the
+  picture.
 
 The capability `audioAhead` says whether the running engine can do this.
 
@@ -239,8 +248,9 @@ The capability `audioAhead` says whether the running engine can do this.
   session, the track and `WebPlayerCrossOriginRetry`.
   A third test plays a film in Embedded MPV with the frame-copy engine and
   checks that more sound reaches the engine than was played. It is skipped
-  where the engine cannot read ahead. On Linux it needs a sound device, a
-  null ALSA device is enough: without one mpv plays the film without its
-  audio track and the track reports that the sound cannot be read.
+  where the engine cannot read ahead. It gives mpv the silent output
+  `ao=null`: on a runner without a sound device mpv would otherwise play the
+  film without its audio track, and the track would report that the sound
+  cannot be read.
 - A check with the real models is manual: start the engine and play any
   stream with speech.

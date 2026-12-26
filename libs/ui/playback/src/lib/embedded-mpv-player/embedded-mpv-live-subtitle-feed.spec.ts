@@ -72,6 +72,22 @@ describe('EmbeddedMpvLiveSubtitleFeed', () => {
         expect(unavailable).toHaveBeenCalledTimes(1);
     });
 
+    it('says when the stream was loaded again', () => {
+        const { emit, feed, unavailable } = setup();
+        const emptied = vi.fn();
+        feed.addEventListener('emptied', emptied);
+        const bytes = new Uint8Array(new Int16Array(16000).buffer);
+        emit({ sessionId: ID, type: 'audio', mediaTime: 40, pcm: bytes });
+        emit({ sessionId: 'other', type: 'reloaded' });
+        expect(emptied).not.toHaveBeenCalled();
+
+        emit({ sessionId: ID, type: 'reloaded' });
+        expect(emptied).toHaveBeenCalledTimes(1);
+        // The clock may have started over: nothing is known to be ahead.
+        expect(feed.endTime).toBeNull();
+        expect(unavailable).not.toHaveBeenCalled();
+    });
+
     it('runs its clock on between the reports', () => {
         const { clock, feed, seeks } = setup();
         expect(feed.currentTime).toBe(0);

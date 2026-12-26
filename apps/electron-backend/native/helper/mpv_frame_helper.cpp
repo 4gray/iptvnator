@@ -646,6 +646,9 @@ void runMpvEventLoop() {
             maybeEmitSnapshot();
             continue;
         }
+        if (event->event_id == MPV_EVENT_START_FILE) {
+            g_state.audioAhead.reload();
+        }
 
         {
             std::lock_guard<std::mutex> lock(g_state.mutex);
@@ -1379,6 +1382,12 @@ int main(int argc, char** argv) {
         emitLine(JsonWriter()
                      .str("event", "audio-ahead")
                      .boolean("unavailable", true)
+                     .finish());
+    };
+    g_state.audioAhead.onReloaded = [] {
+        emitLine(JsonWriter()
+                     .str("event", "audio-ahead")
+                     .boolean("reloaded", true)
                      .finish());
     };
     g_state.audioAhead.start(g_state.mpv);

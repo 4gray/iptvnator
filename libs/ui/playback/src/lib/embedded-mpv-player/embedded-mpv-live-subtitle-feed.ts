@@ -78,6 +78,9 @@ export class EmbeddedMpvLiveSubtitleFeed
                         event.mediaTime +
                         pcm.length / LIVE_SUBTITLE_SAMPLE_RATE;
                     onAudio({ mediaTime: event.mediaTime, pcm });
+                } else if (event.type === 'reloaded') {
+                    this.end = null;
+                    this.dispatchEvent(new Event('emptied'));
                 } else {
                     onUnavailable();
                 }

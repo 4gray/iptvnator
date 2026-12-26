@@ -21,4 +21,16 @@ export interface LiveSubtitleFeed extends LiveSubtitleClock {
     /** Hands out the sound from the playhead on once more. */
     restart(): void;
     stop(): void;
+    /**
+     * `emptied`: the stream was loaded again and its clock may have started
+     * over, as on a `<video>`.
+     */
+    addEventListener(
+        type: 'play' | 'seeking' | 'emptied',
+        listener: () => void
+    ): void;
+    removeEventListener(
+        type: 'play' | 'seeking' | 'emptied',
+        listener: () => void
+    ): void;
 }

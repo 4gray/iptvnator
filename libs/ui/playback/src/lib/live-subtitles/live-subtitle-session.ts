@@ -113,6 +113,14 @@ export class LiveSubtitleSession {
     private missedAudio = false;
     private stopped = false;
     private readonly onSeeking = () => this.resync();
+    /** A stream that was loaded again may count its time from zero. */
+    private readonly onEmptied = () => {
+        this.cues.clear();
+        this.lateLines.clear();
+        if (this.problem === 'unsupported-source') {
+            this.problem = null;
+        }
+    };
 
     constructor(private readonly config: LiveSubtitleSessionConfig) {
         const source = config.source;
@@ -121,6 +129,7 @@ export class LiveSubtitleSession {
         this.pipeline = this.createPipeline();
         this.hold = new LiveSubtitleHold(this.clock, config.leadSeconds);
         this.clock.addEventListener('seeking', this.onSeeking);
+        this.feed?.addEventListener('emptied', this.onEmptied);
         this.connect();
         this.feed?.start(
             (frame) => this.handleAudio(frame),
@@ -191,6 +200,7 @@ export class LiveSubtitleSession {
         }
         this.stopped = true;
         this.clock.removeEventListener('seeking', this.onSeeking);
+        this.feed?.removeEventListener('emptied', this.onEmptied);
         this.feed?.stop();
         if (this.timer !== null) {
             clearInterval(this.timer);

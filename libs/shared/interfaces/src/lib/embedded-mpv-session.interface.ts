@@ -56,6 +56,11 @@ export type EmbeddedMpvAudioAheadEvent = { readonly sessionId: string } & (
       }
     /** The sound of this stream cannot be read ahead. */
     | { readonly type: 'unavailable' }
+    /**
+     * The stream was loaded again (a reconnect): its timeline may have
+     * started over, so the sound and the lines from before are of no use.
+     */
+    | { readonly type: 'reloaded' }
 );
 
 /**

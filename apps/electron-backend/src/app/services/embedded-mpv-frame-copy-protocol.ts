@@ -162,6 +162,9 @@ function readAudioAheadEvent(
     if (event.unavailable === true) {
         return { sessionId, type: 'unavailable' };
     }
+    if (event.reloaded === true) {
+        return { sessionId, type: 'reloaded' };
+    }
     if (typeof event.pcm === 'string' && typeof event.mediaTime === 'number') {
         return {
             sessionId,

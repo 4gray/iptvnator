@@ -416,6 +416,46 @@ describe('LiveSubtitleSession', () => {
         expect(feed.stop).toHaveBeenCalledTimes(1);
     });
 
+    it('drops the lines of a feed whose stream was loaded again', () => {
+        const player = new FakeVideo();
+        const heard: Parameters<LiveSubtitleFeed['start']>[] = [];
+        const feed = Object.assign(player, {
+            endTime: 30,
+            start: (...listeners: Parameters<LiveSubtitleFeed['start']>) =>
+                void heard.push(listeners),
+            restart: vi.fn(),
+            stop: vi.fn(),
+        });
+        const { start, last } = setup({
+            source: { feed: feed as unknown as LiveSubtitleFeed },
+        });
+        const session = start();
+        FakeEngineSocket.last.open();
+        const [[hear, refuse]] = heard;
+        player.currentTime = 20;
+        hear({ mediaTime: 20, pcm: new Int16Array(16000) });
+        FakeEngineSocket.last.message({
+            type: 'cue',
+            start: 25,
+            end: 27,
+            text: 'Before the reconnect',
+        });
+        refuse();
+        tick();
+        expect(last().status.kind).toBe('problem');
+
+        // The stream comes back and counts its time from zero: the line
+        // kept for second 25 belongs to the old clock.
+        player.currentTime = 0;
+        player.dispatchEvent(new Event('emptied'));
+        tick();
+        expect(last().status.kind).not.toBe('problem');
+        player.currentTime = 25.5;
+        tick();
+        expect(last().text).toBeNull();
+        session.stop();
+    });
+
     it('lets go of everything on stop', () => {
         const { tap, video, start, views } = setup({
             isLive: () => true,

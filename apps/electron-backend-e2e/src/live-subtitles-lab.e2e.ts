@@ -313,6 +313,13 @@ test('@playback @embedded-mpv Live subtitles lab hears Embedded MPV ahead of the
         await page.getByTestId('select-video-player').click();
         await page.getByTestId('embedded-mpv').click();
         await saveSettings(page);
+        // A runner without a sound device cannot open an audio output, and
+        // mpv then drops the audio track, which leaves nothing to read.
+        await page.evaluate(() =>
+            window.electron.updateSettings({
+                embeddedMpvExtraOptions: 'ao=null',
+            })
+        );
         await playFromRawPlaylist(
             page,
             FILM,

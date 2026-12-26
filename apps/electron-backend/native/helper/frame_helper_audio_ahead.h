@@ -195,8 +195,12 @@ class AudioAhead {
 public:
     std::function<void(const AudioAheadChunk&)> onChunk;
     std::function<void(const AudioAheadClock&)> onClock;
-    /* The sound of this stream cannot be taken; fired once per enable. */
+    /* The sound of this stream cannot be taken; fired once per enable and
+     * per load of the stream. */
     std::function<void()> onUnavailable;
+    /* The stream was loaded again while enabled: its timeline may have
+     * started over, so what was handed out before is of no use. */
+    std::function<void()> onReloaded;
 
     ~AudioAhead() { stop(); }
 
@@ -210,6 +214,15 @@ public:
         if (enabled && !thread_.joinable() && !stopping_ && mpv_) {
             thread_ = std::thread([this] { run(); });
         }
+        wake_.notify_all();
+    }
+
+    /* mpv starts a file: the first one, or the same stream once more after a
+     * reconnect. Reading starts over, and so does giving up. */
+    void reload() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        epoch_++;
+        reloaded_ = enabled_;
         wake_.notify_all();
     }
 
@@ -232,7 +245,12 @@ private:
     static constexpr double FALLEN_BEHIND = 4;
     static constexpr double LEAD_IN_SECONDS[] = {0, 5, 12, 25};
     static constexpr int TICK_MS = 200;
-    static constexpr int GIVE_UP_AFTER = 5;
+    /* A range that failed is asked for again after this many ticks. */
+    static constexpr int RETRY_TICKS = 5;
+    /* Ranges that fail for this long mean the sound cannot be taken. A live
+     * stream fails at first: its cache holds no keyframe to start from until
+     * the next one arrives, which can take ten seconds. */
+    static constexpr int GIVE_UP_SECONDS = 15;
     static constexpr int BLIND_TICKS = 25;
 
     void run() {
@@ -265,11 +283,15 @@ private:
         uint64_t epoch = 0;
         double coveredFrom = -1;
         double coveredTo = -1;
-        int failures = 0;
+        bool gaveUp = false;
+        bool failing = false;
+        std::chrono::steady_clock::time_point failingSince;
+        int retryIn = 0;
         int blindTicks = 0;
         bool widened = false;
         while (true) {
             bool enabled;
+            bool reloaded = false;
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 wake_.wait_for(lock, std::chrono::milliseconds(TICK_MS),
@@ -279,11 +301,15 @@ private:
                 if (epoch != epoch_) {
                     epoch = epoch_;
                     coveredTo = -1;
-                    failures = 0;
+                    gaveUp = failing = false;
+                    retryIn = 0;
                     blindTicks = 0;
                     leadIn_ = 0;
+                    reloaded = reloaded_ && enabled;
+                    reloaded_ = false;
                 }
             }
+            if (reloaded && onReloaded) onReloaded();
             /* Every tick while enabled: a reload of the stream (a reconnect)
              * applies the short live cache again. */
             if (enabled) {
@@ -296,12 +322,12 @@ private:
             if (!enabled || !readClock(position)) continue;
             double cached = 0;
             bool complete = false;
-            if (failures >= GIVE_UP_AFTER) continue;
-            if (!readCache(position, cached, complete)) {
+            if (gaveUp) continue;
+            if (!readCache(cached, complete)) {
                 /* Playing, yet no sound in the cache: a stream without an
                  * audio track, or a cache that is switched off. */
                 if (++blindTicks == BLIND_TICKS) {
-                    failures = GIVE_UP_AFTER;
+                    gaveUp = true;
                     onUnavailable();
                 }
                 continue;
@@ -319,13 +345,26 @@ private:
                 coveredTo - position > LOOK_AHEAD) {
                 continue;
             }
+            if (retryIn > 0) {
+                retryIn--;
+                continue;
+            }
             const double end = coveredTo + std::min(available, LONGEST_CHUNK);
             AudioAheadChunk chunk;
             if (!take(coveredTo, end, chunk)) {
-                if (++failures == GIVE_UP_AFTER) onUnavailable();
+                const auto now = std::chrono::steady_clock::now();
+                if (!failing) {
+                    failing = true;
+                    failingSince = now;
+                } else if (now - failingSince >
+                           std::chrono::seconds(GIVE_UP_SECONDS)) {
+                    gaveUp = true;
+                    onUnavailable();
+                }
+                retryIn = RETRY_TICKS;
                 continue;
             }
-            failures = 0;
+            failing = false;
             coveredTo = end;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
@@ -395,7 +434,7 @@ private:
     }
 
     /* How far the audio track is cached, on the playback timeline. */
-    bool readCache(double position, double& cached, bool& complete) {
+    bool readCache(double& cached, bool& complete) {
         mpv_node state;
         if (mpv_get_property(mpv_, "demuxer-cache-state", MPV_FORMAT_NODE,
                              &state) < 0) {
@@ -429,28 +468,15 @@ private:
             }
         }
         if (raw) cached -= startTime;
-        if (!found) found = readSeekableEnd(state, position, cached);
+        /* mpv before 0.39 reports no end per stream. The end of the whole
+         * cache is close to where the sound ends; the range that can be
+         * seeked in is not, it stops at the last keyframe of the picture. */
+        if (!found && std::isfinite(total)) {
+            cached = total;
+            found = true;
+        }
         mpv_free_node_contents(&state);
         return found;
-    }
-
-    /* mpv before 0.39 reports no end per stream. The range that can be
-     * seeked in ends where the shortest stream does, so the sound reaches at
-     * least that far; it is already on the playback timeline. */
-    static bool readSeekableEnd(const mpv_node& state, double position,
-                                double& cached) {
-        const mpv_node* ranges = field(state, "seekable-ranges");
-        if (!ranges || ranges->format != MPV_FORMAT_NODE_ARRAY) return false;
-        for (int i = 0; i < ranges->u.list->num; i++) {
-            const mpv_node& range = ranges->u.list->values[i];
-            const double start = number(field(range, "start"));
-            const double end = number(field(range, "end"));
-            if (start - 1 <= position && position <= end + 1) {
-                cached = end;
-                return true;
-            }
-        }
-        return false;
     }
 
     static double number(const mpv_node* node) {
@@ -570,6 +596,7 @@ private:
     std::condition_variable wake_;
     bool enabled_ = false;
     bool stopping_ = false;
+    bool reloaded_ = false;
     uint64_t epoch_ = 1;
     /* Index into LEAD_IN_SECONDS; the worker's own. */
     size_t leadIn_ = 0;

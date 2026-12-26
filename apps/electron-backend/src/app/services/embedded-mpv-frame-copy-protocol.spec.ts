@@ -135,6 +135,9 @@ describe('audio-ahead events', () => {
         expect(forward({ unavailable: true })).toEqual([
             { sessionId: 'session-1', type: 'unavailable' },
         ]);
+        expect(forward({ reloaded: true })).toEqual([
+            { sessionId: 'session-1', type: 'reloaded' },
+        ]);
     });
 
     it('drops what it cannot read', () => {
