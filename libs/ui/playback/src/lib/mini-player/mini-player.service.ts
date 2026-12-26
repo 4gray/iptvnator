@@ -33,10 +33,12 @@ import {
     pagePath,
     type MiniPlayerReturnTarget,
 } from './mini-player-return';
-import type {
-    MiniPlayerOffer,
-    MiniPlayerSession,
-    MiniPlayerNextEpisode,
+import {
+    type MiniPlayerOffer,
+    type MiniPlayerSession,
+    type MiniPlayerNextEpisode,
+    canFloatPlayer,
+    prepareMiniPlayerSession,
 } from './mini-player-session';
 export {
     MINI_PLAYER_ACTION,
@@ -154,10 +156,13 @@ export class MiniPlayerService {
                             : currentHistoryState()
                     ),
                 };
-                if (!closing) this.offered = null;
+                if (!closing) {
+                    this.offered = null;
+                    if (this.pages()[0]?.() === false) this.leaving = null;
+                }
                 // Unanswered, it is not for the next page.
                 this.reopening.set(null);
-                this.handover.expectTakeover(this.enabled());
+                this.handover.expectTakeover(this.enabled() && !!this.leaving);
                 // Kept across the page's own query changes (a list search):
                 // losing it would rebuild the playback without its start.
                 if (
@@ -255,6 +260,7 @@ export class MiniPlayerService {
         player?: VideoPlayer | null,
         ready?: () => boolean
     ): void {
+        this.sequence++;
         this.pages.update((pages) => [...pages, ready]);
         // The page opens what the window plays, with the engine that can
         // take a running session: it moves over instead of starting again.
@@ -292,7 +298,12 @@ export class MiniPlayerService {
      * dropped, so `offerReturnState` can still name it.
      */
     closingInPlace(): void {
-        if (!this.enabled() || this.pages().length === 0) return;
+        if (
+            !this.enabled() ||
+            !this.pages().length ||
+            this.pages()[0]?.() === false
+        )
+            return;
         const state = this.withPageReturnState(currentHistoryState());
         // Only a page that can open the title again hands it over: without
         // the item in the return state (Stalker search), going back from
@@ -471,21 +482,23 @@ export class MiniPlayerService {
         this.handover.expectTakeover(false);
         // Already settled when the title was closed in place.
         if (!leaving) return;
-        const session = await this.sessionFor(url, leaving, offer);
+        const stays =
+            !leaving.inPlace && pagePath(url) === pagePath(leaving.url);
+        if (!offer || stays) return this.handover.endParked();
+        const sequence = ++this.sequence;
+        const session = await this.sessionFor(sequence, leaving, offer);
+        // A new owner may have taken over during an asynchronous link renewal.
+        if (this.sequence !== sequence) return;
         // Without a window, a stream the page left running has no taker.
-        if (session) this.current.set(session);
+        if (session && !this.pages().length) this.current.set(session);
         else this.handover.endParked();
     }
 
     private async sessionFor(
-        url: string,
-        leaving: Leaving | null,
-        offer: MiniPlayerOffer | null
+        sequence: number,
+        leaving: Leaving,
+        offer: MiniPlayerOffer
     ): Promise<MiniPlayerSession | null> {
-        const stays =
-            !leaving?.inPlace && pagePath(url) === pagePath(leaving?.url ?? '');
-        if (!leaving || !offer || stays) return null;
-        const sequence = ++this.sequence;
         if (offer.player === VideoPlayer.EmbeddedMpv) {
             // In-place closes can settle during teardown. Let the controller
             // park first, then use the real session without another IPC probe.
@@ -493,37 +506,16 @@ export class MiniPlayerService {
             if (!this.handover.hasPlayingSession(offer.playback.streamUrl))
                 return null;
         } else if (!(await this.canFloat(offer.player))) return null;
-        // A page player that mounted meanwhile owns playback now.
-        if (sequence !== this.sequence || this.pages().length > 0) return null;
-        return {
-            ...offer,
-            // Embedded MPV takes its start from the descriptor itself.
-            playback: offer.isLive
-                ? offer.playback
-                : { ...offer.playback, startTime: offer.position },
-            key: `mini-player-${sequence}`,
-            returnUrl: leaving.url,
-            returnState: leaving.state,
-        };
+        return prepareMiniPlayerSession(
+            offer,
+            leaving,
+            sequence,
+            this.loadNextEpisode
+        );
     }
 
-    /**
-     * The native-view Embedded MPV engine draws in a platform window under
-     * the page, which cannot follow a floating element yet.
-     */
-    async canFloat(engine?: VideoPlayer | null): Promise<boolean> {
-        const player = engine ?? this.settings.player?.();
-        if (player === VideoPlayer.MPV || player === VideoPlayer.VLC)
-            return false;
-        if (player !== VideoPlayer.EmbeddedMpv) return true;
-        try {
-            const support = await window.electron?.getEmbeddedMpvSupport?.();
-            return (
-                support?.supported === true && support.engine === 'frame-copy'
-            );
-        } catch {
-            return false;
-        }
+    canFloat(engine?: VideoPlayer | null): Promise<boolean> {
+        return canFloatPlayer(engine ?? this.settings.player?.());
     }
 }
 

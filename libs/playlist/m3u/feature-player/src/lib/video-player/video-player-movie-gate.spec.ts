@@ -398,9 +398,14 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
         });
     });
 
-    it.each([false, true])(
-        'reopens the exact row on the same page after a mini player handover (archive: %s)',
-        async (archive) => {
+    it.each([
+        [false, false],
+        [true, false],
+        [false, true],
+        [true, true],
+    ])(
+        'reopens the right row after a mini player handover (archive: %s, refreshed: %s)',
+        async (archive, refreshed) => {
             const mini = TestBed.inject(MiniPlayerService);
             const selected = {
                 ...liveChannel,
@@ -445,12 +450,25 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
             await mini.expand(48);
             fixture.detectChanges();
             expect(mini.reopenInPlace()).not.toBeNull();
-            channels.set([liveChannel, selected]);
+            const expected = refreshed
+                ? { ...selected, id: 'new-id' }
+                : selected;
+            if (refreshed) {
+                channels.set([liveChannel, expected]);
+                fixture.detectChanges();
+                expect(mini.reopenInPlace()).not.toBeNull();
+                expect(storeMock.dispatch).not.toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        type: ChannelActions.setActiveChannel.type,
+                    })
+                );
+            }
+            channels.set(refreshed ? [expected] : [liveChannel, selected]);
             fixture.detectChanges();
             expect(mini.reopenInPlace()).toBeNull();
             expect(storeMock.dispatch).toHaveBeenCalledWith(
                 ChannelActions.setActiveChannel({
-                    channel: selected,
+                    channel: expected,
                     ...(archive ? { skipExternalPlayback: true } : {}),
                 })
             );

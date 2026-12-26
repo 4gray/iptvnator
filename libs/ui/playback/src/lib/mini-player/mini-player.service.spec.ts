@@ -51,7 +51,10 @@ describe('MiniPlayerService', () => {
         const seriesAutoplay = signal(true);
         const locked = signal(false);
         const external = signal<unknown>(null);
-        const nextEpisode = { next: vi.fn(async () => null as unknown) };
+        const nextEpisode = {
+            next: vi.fn(async () => null as unknown),
+            renew: vi.fn<() => Promise<ResolvedPortalPlayback | null>>(),
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: router },
@@ -89,6 +92,71 @@ describe('MiniPlayerService', () => {
             nextEpisode,
         };
     }
+
+    it('rejects a web player that stalled after its last playing report', async () => {
+        const { service, events } = setup();
+        const dashboard = '/workspace/dashboard';
+        const ready = () => false;
+        service.pageStreamOpened(
+            offer.playback.streamUrl,
+            VideoPlayer.VideoJs,
+            ready
+        );
+        events.next(new NavigationStart(1, dashboard));
+        service.pageStreamClosed(offer, ready);
+        events.next(new NavigationEnd(1, dashboard, dashboard));
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(service.session()).toBeNull();
+    });
+
+    it('renews a single-use link with the current position and fresh headers', async () => {
+        const { service, leave, nextEpisode } = setup();
+        const fresh = {
+            streamUrl: 'https://new.example.test/movie',
+            title: 'New',
+        };
+        nextEpisode.renew.mockResolvedValue(fresh);
+        await leave('/workspace/dashboard', {
+            ...offer,
+            player: VideoPlayer.VideoJs,
+            playback: {
+                ...offer.playback,
+                requiresFreshStreamUrl: true,
+                headers: { Origin: 'https://old.example.test' },
+            },
+        });
+        await vi.waitFor(() =>
+            expect(service.session()?.playback.streamUrl).toBe(fresh.streamUrl)
+        );
+        expect(service.session()?.playback.headers).toBeUndefined();
+        expect(service.session()?.playback.startTime).toBe(offer.position);
+        expect(service.session()?.player).toBe(VideoPlayer.VideoJs);
+    });
+
+    it('drops a late link renewal after another page has taken ownership', async () => {
+        const { service, leave, nextEpisode } = setup();
+        let finish!: (value: ResolvedPortalPlayback) => void;
+        const later = new Promise<ResolvedPortalPlayback>((resolve) => {
+            finish = resolve;
+        });
+        nextEpisode.renew.mockReturnValue(later);
+        await leave('/workspace/dashboard', {
+            ...offer,
+            playback: { ...offer.playback, requiresFreshStreamUrl: true },
+        });
+        await vi.waitFor(() =>
+            expect(nextEpisode.renew).toHaveBeenCalledOnce()
+        );
+        service.pageStreamOpened(
+            'https://media.example.test/another',
+            VideoPlayer.VideoJs
+        );
+        service.pageStreamClosed(null);
+        finish(offer.playback);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(service.session()).toBeNull();
+    });
 
     it('requires explicit frame-copy support for MPV, even on bridge failure', async () => {
         const { service } = setup();

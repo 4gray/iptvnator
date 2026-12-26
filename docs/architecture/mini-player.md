@@ -37,6 +37,13 @@ reopens the resolved stream with the web engine that played it.
    one stream plays at a time, which also keeps single-connection providers
    working.
 
+A temporary Stalker movie or episode link belongs to its first connection.
+For a web player the window resolves the same item again through
+`SecondStreamVodService` and uses the fresh address and headers. A failed
+lookup never retries the old link. Live web streams requiring a fresh link
+stay on the page because the live selection owns their resolver.
+The running frame-copy session needs no new connection.
+
 The window's player is marked with the `MINI_PLAYER_HOST` token, so it never
 offers itself.
 
@@ -208,6 +215,8 @@ again, `createCollectionDetailState` pushes the detail's history entry
 again. The title then resumes exactly as after a navigation.
 
 M3U uses the active channel id so duplicate URLs return to the right row.
+If a refresh regenerated the ids, the window can match one unique address
+within the same playlist. The fallback stays out of browser history.
 The page also consumes `reopenInPlace` when already on the same playlist.
 For catch-up, the window keeps the programme and stream in memory. After
 matching the playlist and channel, the page restores the archive override
@@ -252,7 +261,10 @@ stream is playing. The action rechecks freshness and eligibility on press.
 With the window open it asks the window to go back to the page
 (`requestReturn()`; the window flushes its position first). On a page whose
 player can minimize (`pagePlaying`) it runs the page's Back, which hands the
-title over, or opens the dashboard when the page has no Back. It does
+title over, or opens the dashboard when the page has no Back. M3U always
+opens the dashboard because Back can reuse the player across tabs.
+Stalker search has no return target and cannot minimize. Buffering disables
+both the action and automatic handover. The shortcut does
 nothing while typing, with the setting off, or while a dialog, a menu or a
 fullscreen player is up.
 

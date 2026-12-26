@@ -2,6 +2,7 @@ import type { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import type { EmbeddedMpvPlayerComponent } from '../embedded-mpv-player/embedded-mpv-player.component';
 import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
+import { isVideoStalled } from '../player-controls/web-video-controls.media-helpers';
 import type { SecondStreamComponent } from '../second-stream/second-stream.component';
 import type { WebPlayerViewComponent } from './web-player-view.component';
 
@@ -19,16 +20,23 @@ export function createPlayerHistory(
     });
 }
 
+type EmbeddedPlayer = Pick<
+    EmbeddedMpvPlayerComponent,
+    'support' | 'session' | 'stalled'
+>;
+
 /** A floating player can own only a single, working inline stream. */
 export function canMinimizePlayer(
     view: Pick<
         WebPlayerViewComponent,
-        'selectedPlayer' | 'visiblePlaybackDiagnostic' | 'recoveryPending'
+        | 'selectedPlayer'
+        | 'visiblePlaybackDiagnostic'
+        | 'recoveryPending'
+        | 'resolvedPlayback'
+        | 'fullscreenSurface'
+        | 'resolvedIsLive'
     >,
-    embedded?: Pick<
-        EmbeddedMpvPlayerComponent,
-        'support' | 'session' | 'stalled'
-    >,
+    embedded?: EmbeddedPlayer,
     companion?: Pick<SecondStreamComponent, 'multiviewOpen'>
 ): boolean {
     if (
@@ -39,8 +47,23 @@ export function canMinimizePlayer(
     )
         return false;
     const player = view.selectedPlayer();
-    if (player !== VideoPlayer.EmbeddedMpv)
-        return player !== VideoPlayer.MPV && player !== VideoPlayer.VLC;
+    if (player !== VideoPlayer.EmbeddedMpv) {
+        if (player === VideoPlayer.MPV || player === VideoPlayer.VLC)
+            return false;
+        // A web engine needs a new connection. Only a movie or episode
+        // can be resolved again without its live page and selection.
+        const playback = view.resolvedPlayback();
+        if (
+            playback.requiresFreshStreamUrl &&
+            (view.resolvedIsLive() || !playback.contentInfo)
+        )
+            return false;
+        return !isVideoStalled(view.fullscreenSurface.querySelector('video'));
+    }
+    return canMoveEmbeddedPlayer(embedded);
+}
+
+function canMoveEmbeddedPlayer(embedded?: EmbeddedPlayer): boolean {
     const support = embedded?.support();
     const session = embedded?.session();
     return (

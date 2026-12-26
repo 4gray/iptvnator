@@ -230,6 +230,10 @@ export class WorkspaceKeyboardShortcutsService implements MiniPlayerAction {
         return (
             this.miniPlayerEnabled() &&
             !this.miniPlayer.session() &&
+            // Search closes its inline detail without a return target.
+            !/^\/workspace\/stalker\/[^/]+\/search(?:[/?#]|$)/.test(
+                this.router.url
+            ) &&
             this.miniPlayer.pagePlaying
         );
     }
@@ -237,6 +241,13 @@ export class WorkspaceKeyboardShortcutsService implements MiniPlayerAction {
     /** Shared by the controls and the I shortcut. Recheck before leaving the page. */
     minimize(): boolean {
         if (!this.canMinimize()) return false;
+        // Moving between M3U tabs reuses the player. Leave the playlist
+        // entirely so its running stream is offered to the window.
+        if (this.router.url.startsWith('/workspace/playlists/')) {
+            if (this.backGestures.peek() === 'blocked') return false;
+            void this.router.navigateByUrl('/workspace/dashboard');
+            return true;
+        }
         const result = this.backGestures.goBack('keyboard');
         if (result === 'none')
             void this.router.navigateByUrl('/workspace/dashboard');

@@ -97,6 +97,32 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
         expect(backGestures.goBack).toHaveBeenCalledTimes(2);
     });
 
+    it('leaves a reused M3U player even when Back only changes the tab', () => {
+        const { action, miniPlayer, backGestures, router } = setup();
+        miniPlayer.pagePlaying = true;
+        router.url = '/workspace/playlists/p1/groups';
+        backGestures.peek.mockReturnValue('blocked');
+        expect(action.minimize()).toBe(false);
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+        backGestures.peek.mockReturnValue('back');
+        expect(action.minimize()).toBe(true);
+        expect(router.navigateByUrl).toHaveBeenCalledWith(
+            '/workspace/dashboard'
+        );
+        expect(backGestures.goBack).not.toHaveBeenCalled();
+    });
+
+    it('keeps a Stalker search detail open without a return target', () => {
+        const { action, miniPlayer, router, press, backGestures } = setup();
+        miniPlayer.pagePlaying = true;
+        router.url = '/workspace/stalker/p1/search?query=example';
+        expect(action.canMinimize()).toBe(false);
+        expect(action.minimize()).toBe(false);
+        press();
+        expect(backGestures.goBack).not.toHaveBeenCalled();
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
     it('stays out of the way when there is nothing to move', () => {
         const { miniPlayer, backGestures, press } = setup();
 
