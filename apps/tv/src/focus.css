@@ -159,7 +159,7 @@ button:disabled {
     color: var(--tv-on-focus-muted);
 }
 
-/* Cards: the artwork lifts and the rest of its row or grid dims. */
+/* Cards: the focused artwork lifts; siblings retain their own visual state. */
 .poster-card,
 .resume-card,
 .person-chip,
@@ -187,16 +187,6 @@ button:disabled {
 .person-chip:focus .person-avatar {
     background: var(--tv-focus-bg);
     color: var(--tv-on-focus);
-}
-.rail:focus-within > .poster-card:not(:focus),
-.rail:focus-within > .channel-card:not(:focus),
-.rail:focus-within > .person-chip:not(:focus),
-.people-list:focus-within .person-chip:not(:focus),
-.station-grid:focus-within .channel-card:not(:focus),
-.rail:focus-within > .resume-entry:not(:focus-within),
-.episode-rail:focus-within > .episode:not(:focus),
-.poster-grid:focus-within .poster-card:not(:focus) {
-    opacity: var(--tv-unfocused-opacity);
 }
 .poster-card:focus strong,
 .resume-card:focus strong,

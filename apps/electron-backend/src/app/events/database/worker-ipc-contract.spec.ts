@@ -212,15 +212,32 @@ describe('database worker IPC contract', () => {
                     ![
                         'DB_CANCEL_OPERATION',
                         'DB_RECOVER_LEGACY_PLAYLISTS',
+                        // Owner-bound cross-database read is intentionally main-only.
+                        'DB_READ_STANDALONE_CATEGORY_SELECTION',
                     ].includes(channel)
             )
             .sort();
 
         expect(registeredDbChannels).toEqual([...rendererOperations].sort());
+        expect(
+            mockRegisteredHandlers.has('DB_READ_STANDALONE_CATEGORY_SELECTION')
+        ).toBe(true);
         expect(mockRegisteredHandlers.has('DB_CANCEL_OPERATION')).toBe(true);
         expect(mockRegisteredHandlers.has('DB_RECOVER_LEGACY_PLAYLISTS')).toBe(
             true
         );
+    });
+
+    it('rejects a standalone category import for another instance before opening databases', () => {
+        expect(() =>
+            getHandler('DB_READ_STANDALONE_CATEGORY_SELECTION')(
+                createIpcEvent(),
+                playlistId,
+                'live',
+                'other-instance'
+            )
+        ).toThrow('No verified connected category import owner');
+        expect(mockWorkerRequest).not.toHaveBeenCalled();
     });
 
     it.each(workerIpcContractCases)(

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { resolve } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -16,9 +16,74 @@ const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
 export default defineConfig({
     root: resolve(workspace, 'apps/tv'),
     base: './',
-    define: { __TV_BUILD_INFO__: JSON.stringify(buildInfo) },
+    define: {
+        __TV_BUILD_INFO__: JSON.stringify(buildInfo),
+        __TV_SERVER_CLIENT_ENABLED__: JSON.stringify(
+            buildInfo.serverClient === true
+        ),
+    },
     plugins: [
         preact({ devToolsEnabled: false }),
+        {
+            name: 'tv-local-mpegts-engine',
+            apply: 'build',
+            closeBundle() {
+                const output = resolve(workspace, 'dist/apps/tv/engines');
+                mkdirSync(output, { recursive: true });
+                const source = readFileSync(
+                    require.resolve('mpegts.js'),
+                    'utf8'
+                );
+                // Replace only the pinned webpack browser global lookup.
+                // Chromium 53 has no globalThis; self exists in a window/worker.
+                const engine = source.replace(
+                    /if\("object"==typeof globalThis\)return globalThis;/g,
+                    'if("object"==typeof self)return self;'
+                );
+                writeFileSync(
+                    resolve(output, 'mpegts.js'),
+                    engine.replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '')
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/LICENSE'),
+                    resolve(output, 'LICENSE')
+                );
+                copyFileSync(
+                    require.resolve('mpegts.js/dist/mpegts.js.LICENSE.txt'),
+                    resolve(output, 'mpegts.js.LICENSE.txt')
+                );
+            },
+        },
+        {
+            name: 'tv-local-hls-engine',
+            apply: 'build',
+            closeBundle() {
+                const output = resolve(workspace, 'dist/apps/tv/engines');
+                mkdirSync(output, { recursive: true });
+                // HLS.js 1.7.5 light UMD explicitly targets Chrome 47+
+                // ES2016; do not use its ESM or larger ES2017 full variant.
+                const source = readFileSync(
+                    require.resolve('hls.js/dist/hls.light.min.js'),
+                    'utf8'
+                );
+                const globalLookup =
+                    '"undefined"!=typeof globalThis?globalThis:r||self';
+                if (!source.includes(globalLookup))
+                    throw new Error('Unexpected pinned HLS engine wrapper');
+                const engine = source.replace(globalLookup, 'r||self');
+                writeFileSync(
+                    resolve(output, 'hls.js'),
+                    engine.replace(/\r?\n\/\/# sourceMappingURL=[^\r\n]+/, '')
+                );
+                copyFileSync(
+                    resolve(
+                        require.resolve('hls.js/package.json'),
+                        '../LICENSE'
+                    ),
+                    resolve(output, 'HLS-LICENSE.txt')
+                );
+            },
+        },
         {
             name: 'tv-legacy-unicode-regex',
             apply: 'build',
@@ -61,6 +126,8 @@ export default defineConfig({
                 app.id = buildInfo.appId;
                 app.title = buildInfo.title;
                 app.version = buildInfo.version;
+                if (buildInfo.serverClient)
+                    app.requiredACG.push('database.operation');
                 writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
                 const file = resolve(output, 'index.html');
                 // Packaged file:// pages need a classic script, not a CORS module fetch.

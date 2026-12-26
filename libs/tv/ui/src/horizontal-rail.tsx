@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { TvIcon } from './icon';
+import { focusWithoutScroll } from './focus-scroll';
 
 export function HorizontalRail({
     label,
@@ -62,11 +63,13 @@ export function HorizontalRail({
             }
         );
         if (target) {
-            target.focus({ preventScroll: true });
-            target.scrollIntoView({
-                block: 'nearest',
-                inline: direction > 0 ? 'start' : 'end',
-            });
+            focusWithoutScroll(target);
+            const rect = target.getBoundingClientRect();
+            const left = bounds.left + row.clientLeft;
+            row.scrollLeft +=
+                direction > 0
+                    ? rect.left - left
+                    : rect.right - (left + row.clientWidth);
         } else row.scrollLeft += direction * row.clientWidth;
         measure();
     };

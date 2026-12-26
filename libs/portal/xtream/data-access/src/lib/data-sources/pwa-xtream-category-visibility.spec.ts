@@ -1,3 +1,7 @@
+import {
+    activePersonalScope,
+    setActivePersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import {
@@ -5,9 +9,18 @@ import {
     XtreamCredentials,
 } from '../services/xtream-api.service';
 import { ParentalLockService } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
+
+jest.mock('@iptvnator/services/source-sync/connection', () => ({
+    ...jest.requireActual('@iptvnator/services/source-sync/connection'),
+    sourceConnection: jest.fn(),
+}));
 
 describe('PwaXtreamDataSource category visibility', () => {
     let dataSource: PwaXtreamDataSource;
+    const readSelection = jest.fn();
     let apiService: {
         getStreams: jest.Mock;
         getCategories: jest.Mock;
@@ -20,6 +33,8 @@ describe('PwaXtreamDataSource category visibility', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        (sourceConnection as jest.Mock).mockReturnValue(null);
+        readSelection.mockReset();
 
         apiService = {
             getStreams: jest.fn(),
@@ -28,6 +43,10 @@ describe('PwaXtreamDataSource category visibility', () => {
         TestBed.configureTestingModule({
             providers: [
                 PwaXtreamDataSource,
+                {
+                    provide: CategorySelectionService,
+                    useValue: { read: readSelection },
+                },
                 {
                     provide: ParentalLockService,
                     useValue: {
@@ -47,6 +66,178 @@ describe('PwaXtreamDataSource category visibility', () => {
 
     afterEach(() => {
         localStorage.clear();
+        (sourceConnection as jest.Mock).mockReturnValue(null);
+        readSelection.mockReset();
+    });
+
+    it('uses the inherited and overridden synced selection before matching even with the legacy include-hidden toggle', async () => {
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'server',
+            apiUrl: 'https://example.test',
+        });
+        const selection: CategorySelectionSnapshot = {
+            version: 1,
+            address: {
+                instanceId: 'server',
+                sourceId: 'source',
+                sourceIncarnation: 'incarnation',
+                provider: 'xtream',
+                section: 'movie',
+                scope: 'profile:19aba9d5-1f35-4800-8e03-70a9eec81bcc',
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: false,
+                choices: [{ categoryId: '1', enabled: true }],
+            },
+            overrides: {
+                revision: 1,
+                choices: [
+                    { categoryId: '1', enabled: false },
+                    { categoryId: '2', enabled: true },
+                ],
+            },
+            etag: '"selection"',
+        };
+        readSelection.mockResolvedValue(selection);
+        apiService.getCategories.mockResolvedValue([
+            { category_id: '1', category_name: 'Hidden' },
+            { category_id: '2', category_name: 'Selected' },
+            { category_id: '3', category_name: 'Unknown' },
+        ]);
+        apiService.getStreams.mockResolvedValue([
+            { stream_id: 1, name: 'Synthetic first', category_id: '1' },
+            { stream_id: 2, name: 'Synthetic selected', category_id: '2' },
+            { stream_id: 3, name: 'Synthetic third', category_id: '3' },
+        ]);
+        const categories = await dataSource.getCategories(
+            'source',
+            credentials,
+            'vod'
+        );
+        expect(categories.map((category) => category.category_id)).toEqual([
+            '2',
+        ]);
+        await dataSource.getContent('source', credentials, 'movie');
+        const rows = await dataSource.searchContent(
+            'source',
+            'synthetic',
+            ['movie'],
+            false
+        );
+        expect(rows.map((row) => row.title)).toEqual(['Synthetic selected']);
+        expect(
+            (await dataSource.getAllCategories('source', 'movies')).length
+        ).toBe(3);
+    });
+
+    it('rejects an outstanding lazy search if the active profile changes before selection arrives', async () => {
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'server',
+            apiUrl: 'https://example.test',
+        });
+        readSelection.mockResolvedValue(undefined);
+        apiService.getStreams.mockResolvedValue([
+            { stream_id: 1, name: 'Synthetic title', category_id: '1' },
+        ]);
+        await dataSource.getContent('source', credentials, 'movie');
+        let entered!: () => void;
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+            entered = resolve;
+        });
+        const held = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        readSelection.mockImplementation(async () => {
+            entered();
+            await held;
+            return undefined;
+        });
+        const original = activePersonalScope();
+        try {
+            const request = dataSource.searchContent(
+                'source',
+                'synthetic',
+                ['movie'],
+                false
+            );
+            const rejected = expect(request).rejects.toThrow(
+                'The profile has changed'
+            );
+            await pending;
+            setActivePersonalScope('profile:synthetic-other');
+            release();
+            await rejected;
+        } finally {
+            release();
+            setActivePersonalScope(original);
+        }
+    });
+
+    it('distinguishes exact raw provider keys 007 and 7 only for linked selection', async () => {
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'server',
+            apiUrl: 'https://example.test',
+        });
+        const selection: CategorySelectionSnapshot = {
+            version: 1,
+            address: {
+                instanceId: 'server',
+                sourceId: 'source',
+                sourceIncarnation: 'inc',
+                provider: 'xtream',
+                section: 'movie',
+                scope: 'shared',
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: false,
+                choices: [{ categoryId: '007', enabled: true }],
+            },
+            overrides: null,
+            etag: '"raw"',
+        };
+        readSelection.mockResolvedValue(selection);
+        apiService.getCategories.mockResolvedValue([
+            { category_id: '007', category_name: 'Leading zero' },
+            { category_id: '7', category_name: 'Plain seven' },
+        ]);
+        apiService.getStreams.mockResolvedValue([
+            {
+                stream_id: 1,
+                name: 'Synthetic leading zero',
+                category_id: '007',
+            },
+            { stream_id: 2, name: 'Synthetic plain seven', category_id: '7' },
+        ]);
+        expect(
+            (await dataSource.getCategories('source', credentials, 'vod')).map(
+                (row) => row.category_id
+            )
+        ).toEqual(['007']);
+        await dataSource.getContent('source', credentials, 'movie');
+        expect(
+            (
+                await dataSource.searchContent(
+                    'source',
+                    'synthetic',
+                    ['movie'],
+                    false
+                )
+            ).map((row) => row.title)
+        ).toEqual(['Synthetic leading zero']);
+        expect(
+            (await dataSource.getAllCategories('source', 'movies')).map(
+                (row) => [
+                    row.xtream_id,
+                    row.rawCategoryId ?? String(row.xtream_id),
+                ]
+            )
+        ).toEqual([
+            [7, '007'],
+            [7, '7'],
+        ]);
     });
 
     it.each([

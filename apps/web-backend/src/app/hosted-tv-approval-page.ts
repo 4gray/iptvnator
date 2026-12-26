@@ -163,7 +163,32 @@ if (!claimId) {
 }
 `;
 
+const tvLandingPage =
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pair your TV with IPTVnator</title><style>:root{color-scheme:dark;font:18px/1.6 system-ui,sans-serif;background:#101114;color:#f3f4f6}body{margin:0;padding:32px 24px}main{max-width:440px;margin:8vh auto}h1{font-size:32px;line-height:1.2}li{margin:16px 0}p{color:#bec2cc}a{display:inline-block;color:#fff;background:#343b4a;border-radius:12px;padding:12px 20px;text-decoration:none}a[hidden]{display:none}</style><script src="/approve-tv.js" defer></script></head><body><main><h1>Pair your TV</h1><p id="tv-status">Use IPTVnator on your paired phone to approve this TV.</p><a id="open-iptvnator" hidden>Open IPTVnator</a><ol><li>Open IPTVnator on this phone.</li><li>Open Settings and tap Scan TV QR.</li><li>Scan the code on your TV, approve the request, then complete sign-in.</li></ol><p>If your browser lost the pairing link during sign-in, use the scanner inside IPTVnator. If the TV code expired, select Pair with phone on the TV for a fresh code.</p></main></body></html>';
+const tvLandingScript =
+    "(function () {\n    var request = location.href;\n    var parameters = new URLSearchParams(location.hash.slice(1));\n    var shortState = /^[A-Za-z0-9_-]{43}$/.test(location.hash.slice(1));\n    var state = shortState ? location.hash.slice(1) : parameters.get('state');\n    var authorization = parameters.get('authorize');\n    history.replaceState(null, '', '/approve-tv');\n    var button = document.getElementById('open-iptvnator');\n    var status = document.getElementById('tv-status');\n    if (location.protocol !== 'https:' || request.length > 8192 ||\n        !/^[A-Za-z0-9_-]{43}$/.test(state || '') || (!shortState && !authorization)) {\n        status.textContent = 'This pairing link is missing or expired. Open IPTVnator on your phone and scan a fresh TV code from Settings > Scan TV QR.';\n        return;\n    }\n    button.href = 'iptvnator://approve-tv?request=' + encodeURIComponent(request);\n    button.hidden = false;\n    status.textContent = 'Open IPTVnator to review and approve this TV. You will be asked before approval.';\n})();\n";
+
 export function mountHostedTvApprovalPage(app: Express): void {
+    app.get('/approve-tv.js', (_req, res) => {
+        res.set({
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+            'X-Content-Type-Options': 'nosniff',
+        })
+            .type('js')
+            .send(tvLandingScript);
+    });
+    app.get('/approve-tv', (_req, res) => {
+        res.set({
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy':
+                "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+        })
+            .type('html')
+            .send(tvLandingPage);
+    });
     app.get(['/approve-device', '/approve-device/:claimId'], (_req, res) => {
         res.set({
             'Cache-Control': 'no-store',
