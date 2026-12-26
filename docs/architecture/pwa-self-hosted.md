@@ -123,6 +123,16 @@ using OS-backed encryption. Worker, connector and public Access route status
 are shown separately. **Pair a device** stays visible while the public route
 check verifies the OAuth challenge. The button becomes available when the
 challenge is detected.
+
+**Settings > Connectivity** reads the server and connector status every three
+seconds, and the device list every two seconds while the list or a Cloudflare
+invitation is open. In Cloudflare mode each server status read also starts the
+public route check, unless one is already running. A hidden window skips these
+reads; the first status read, which fills the form, and the local invitation
+expiry check still run. The section reads once as soon as the window is visible
+again. `localStorage['settings:hosted-hidden-poll-pause'] = 'off'` restores
+reads in a hidden window (remove by 0.29.0).
+
 The hosted web player leaves Cloudflare authorization and discovery paths to
 the edge. Android requests an isolated browser session for sign-in and bypasses
 older service workers when opening the same-origin authorization endpoint.
