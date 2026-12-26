@@ -675,6 +675,33 @@ the page to parse it and render the first rows.
 bridge stop offering the two-part read (`splitPlaylistReadEnabled`), and
 every reader gets the whole object again. Remove within two releases.
 
+## Starting an M3U channel from Favorites or Recently viewed
+
+A live row of these lists already carries its channel (`m3uChannel`, with its
+own request headers and DRM data) and `m3uUpdateDate`, the `updateDate` of the
+stored playlist it was read from (`null`: never refreshed).
+`M3uRowSourceService` (`m3u-row-source.service.ts` in
+`portal/shared/data-access`) lets `StreamResolverService` start that channel
+without `getPlaylistById`; the playlist's User-Agent, Referrer and Origin come
+from its store entity. The whole playlist is read as before when any of these
+does not hold:
+
+- the row has both fields and the playlist is in the store;
+- the store's `updateDate` equals the row's;
+- `PlaylistStorageBackend.kind()` is `electron`. A browser database can be
+  refreshed by another tab and a shared source by another device, and a shared
+  source replaces channels without a new `updateDate`.
+
+So every path that replaces the channels of a stored playlist must change its
+`updateDate`: the canonical refresh merge and a backup restored onto an
+existing source do. A published refresh that is already saved keeps its stored
+date in the store (`publishedUpdateDate`); one that is still being saved is
+dated now, which matches no stored row. A playlist that lists one URL twice
+plays the entry the row shows; the whole read took the first one.
+
+`localStorage['iptvnator.m3uRowSource'] = 'off'` always reads the playlist
+(remove by 0.29.0).
+
 ## M3U document save as text (Electron)
 
 Saving a large M3U playlist waited for the same copies in the other
