@@ -5,7 +5,7 @@ describe('isAndroidShellRuntime', () => {
     const scope = window as unknown as Record<string, unknown>;
 
     afterEach(() => {
-        classes.remove('android-tv-shell', 'tv-shell');
+        classes.remove('android-tv-shell', 'tv-shell', 'couch-mode');
         Reflect.deleteProperty(scope, 'TvShell');
         Reflect.deleteProperty(scope, 'HostedAccessApi');
     });
@@ -36,4 +36,9 @@ describe('isAndroidShellRuntime', () => {
             expect(isAndroidShellRuntime()).toBe(true);
         }
     );
+
+    it('does not take the desktop couch mode for the TV Shell', () => {
+        classes.add('tv-shell', 'couch-mode');
+        expect(isAndroidShellRuntime()).toBe(false);
+    });
 });

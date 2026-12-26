@@ -59,6 +59,7 @@ import {
     SettingsService,
 } from '@iptvnator/workspace/runtime/data-access';
 import { SettingsComponent } from '../settings.component';
+import { COUCH_SETTINGS_STUB } from './couch-settings.stub';
 
 /**
  * Shared fixtures for the settings specs.

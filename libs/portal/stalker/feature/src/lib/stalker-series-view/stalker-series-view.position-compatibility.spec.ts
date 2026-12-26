@@ -17,11 +17,9 @@ import {
 } from '@iptvnator/portal/stalker/data-access';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import {
-    CrossPortalSimilarService,
-    DownloadsService,
-    PlaybackPositionRuntimeBridgeService,
-} from '@iptvnator/services';
+import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
+import { CrossPortalSimilarService } from '@iptvnator/services/cross-portal-similar';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { EMPTY, of } from 'rxjs';
 import { StalkerSeriesViewComponent } from './stalker-series-view.component';
@@ -298,7 +296,6 @@ describe('StalkerSeriesViewComponent position compatibility', () => {
                     useValue: {
                         isAvailable: false,
                         matchRecommendations: jest.fn(),
-                        buildLink: jest.fn(),
                     },
                 },
                 {

@@ -10,7 +10,7 @@ import {
 } from '@ngx-translate/core';
 import { SeasonDownloadCoordinator } from '@iptvnator/portal/shared/data-access';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { of } from 'rxjs';

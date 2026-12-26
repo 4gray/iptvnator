@@ -24,6 +24,8 @@ const build = jest.fn();
 function setup() {
     const folders = signal<unknown[]>([]);
     const foldersFolded = signal(false);
+    const selectionMode = signal(false);
+    const selectableCount = signal(0);
     const lists = signal<unknown[]>([]);
     const listsFolded = signal(false);
     const filtered = signal(false);
@@ -31,6 +33,8 @@ function setup() {
     const folderView = {
         folders,
         panelFolded: foldersFolded,
+        selectionMode,
+        selectableCount,
         showPanel: jest.fn(),
         folderItems: () => [ITEM],
         currentFolder: () => undefined,
@@ -53,6 +57,7 @@ function setup() {
         hasLive: signal(true),
         enableFavoriteFolders: signal(true),
         alternateContent: signal<unknown>(null),
+        nothingSaved: signal(false),
         selectedContentType: signal<CollectionContentType>('live'),
         folderView,
         gridTab: grid,
@@ -67,6 +72,8 @@ function setup() {
         grid,
         folders,
         foldersFolded,
+        selectionMode,
+        selectableCount,
         lists,
         listsFolded,
         filtered,
@@ -118,6 +125,33 @@ describe('createCollectionHeaderState', () => {
         s.page.selectedContentType.set('live');
         s.page.mode.set('recent');
         expect(s.header.canExportFavorites()).toBe(false);
+    });
+
+    it('offers the first folder in the header until a folder exists', () => {
+        const s = setup();
+        expect(s.header.firstFolder()).toBe(s.folderView);
+        s.page.nothingSaved.set(true);
+        expect(s.header.firstFolder()).toBeNull();
+        s.page.nothingSaved.set(false);
+        s.page.selectedContentType.set('movie');
+        expect(s.header.firstFolder()).toBeNull();
+        s.page.selectedContentType.set('live');
+        s.folders.set([{}]);
+        expect(s.header.firstFolder()).toBeNull();
+    });
+
+    it('offers channel selection with or without folders, until it starts', () => {
+        const s = setup();
+        expect(s.header.channelSelection()).toBeNull();
+        s.selectableCount.set(2);
+        expect(s.header.channelSelection()).toBe(s.folderView);
+        s.folders.set([{}]);
+        expect(s.header.channelSelection()).toBe(s.folderView);
+        s.selectionMode.set(true);
+        expect(s.header.channelSelection()).toBeNull();
+        s.selectionMode.set(false);
+        s.page.selectedContentType.set('movie');
+        expect(s.header.channelSelection()).toBeNull();
     });
 
     it('offers the folded folders rail on Live TV, in the header', () => {

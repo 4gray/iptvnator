@@ -25,9 +25,9 @@ import {
     DataService,
     ParentalLockService,
     PlaylistsService,
-    resetHostConnectivityGuard,
     SettingsStore,
 } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import {
     GLOBAL_SEARCH_MIN_LENGTH,
     isFullStalkerPortalPlaylist,

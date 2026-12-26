@@ -10,7 +10,7 @@ import {
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
-import { filterXtreamVodByWatchState } from './xtream-vod-watch-filter';
+import { createWatchFilteredContent } from './xtream-vod-watch-filter';
 import { injectVisibleXtreamLive } from './xtream-visible-live';
 import { ContentType } from '../../xtream-state';
 import {
@@ -30,6 +30,10 @@ import {
     createCatalogGenreState,
     withCatalogGenreFilter,
 } from './with-catalog-genre-filter.feature';
+import {
+    createCatalogVersionsState,
+    withCatalogVersions,
+} from './with-catalog-versions.feature';
 import {
     sortByMode,
     buildCountMap,
@@ -181,30 +185,23 @@ export function withSelection() {
                     sorted: sortedContent,
                 })
             );
-            const genre = createCatalogGenreState(
+            const versions = createCatalogVersionsState(
                 refinedContent,
+                store.groupVersions,
+                store.selectedContentType,
+                () =>
+                    (store as ParentSelectionStoreLike).vodCategories?.() || []
+            );
+            const genre = createCatalogGenreState(
+                versions.cards,
                 store.genreFilter,
                 store.selectedContentType
             );
-            const filteredAndSortedContent = genre.filtered;
-
-            const watchFilteredContent = computed(() => {
-                const content = filteredAndSortedContent();
-                const filter = store.watchStateFilter();
-                if (store.selectedContentType() !== 'vod' || filter === null)
-                    return content;
-                if (
-                    store.positionsPlaylistId() !==
-                        store.currentPlaylist()?.id ||
-                    store.positionsLoadState() !== 'ready'
-                )
-                    return [];
-                return filterXtreamVodByWatchState(
-                    content,
-                    filter,
-                    store.playbackPositions()
-                );
-            });
+            const watchFilteredContent = createWatchFilteredContent(
+                store,
+                genre.filtered,
+                versions.versions
+            );
 
             return {
                 visibleLiveStreams: visibleLive.streams,
@@ -307,6 +304,10 @@ export function withSelection() {
                 /** Genres of the refined list before the genre filter */
                 genreFacets: genre.facets,
                 activeGenre: genre.active,
+
+                /** Versions behind the cards while "Group versions" is on */
+                catalogVersions: versions.versions,
+                groupedCatalogCards: versions.cardsOf,
 
                 selectedTypeContentLoading,
 
@@ -553,6 +554,7 @@ export function withSelection() {
                 patchState(store, initialSelectionState);
             },
         })),
-        withCatalogGenreFilter()
+        withCatalogGenreFilter(),
+        withCatalogVersions()
     );
 }

@@ -161,8 +161,9 @@ export function createFavoriteFoldersView(options: {
 
     function finishSelection(): void {
         resetSelection();
+        // Selecting starts in the page menu, so focus goes back to it.
         focusAfterRender(
-            '[data-test-id="favorite-folder-actions"]',
+            '[data-test-id="collection-more-actions"]',
             '[data-test-id="favorite-folder-heading"]',
             '[data-test-id="favorite-first-folder"]'
         );

@@ -233,6 +233,34 @@ describe('AppComponent', () => {
         expect(component).toBeTruthy();
     });
 
+    describe('couch mode', () => {
+        // The couch mode loads on demand; once loaded, it reads the saved setting.
+        const start = async () => {
+            const couchMode = jest
+                .spyOn(TestBed.inject(SettingsStore), 'couchMode')
+                .mockReturnValue(false);
+            const created = TestBed.createComponent(AppComponent);
+            created.detectChanges();
+            for (let turn = 0; turn < 5; turn++) {
+                await created.whenStable();
+                await new Promise((resolve) => setTimeout(resolve));
+            }
+            return couchMode;
+        };
+
+        it('does not load it where the runtime does not support it', async () => {
+            Object.assign(runtimeCapabilities, { supportsCouchMode: false });
+
+            expect(await start()).not.toHaveBeenCalled();
+        });
+
+        it('starts it where the runtime supports it', async () => {
+            Object.assign(runtimeCapabilities, { supportsCouchMode: true });
+
+            expect(await start()).toHaveBeenCalled();
+        });
+    });
+
     it('reserves space only for visible custom window controls', () => {
         const settings = unprotected(TestBed.inject(SettingsStore));
         const hasSpace = () =>

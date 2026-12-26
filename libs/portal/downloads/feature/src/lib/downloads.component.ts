@@ -14,14 +14,16 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { PlaylistsService } from '@iptvnator/services';
 import {
     type DownloadItem,
     DownloadsService,
-    PlaylistsService,
+} from '@iptvnator/services/downloads';
+import {
     type RecordingItem,
     RecordingsService,
-    injectTranslationTick,
-} from '@iptvnator/services';
+} from '@iptvnator/services/recordings';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     PORTAL_SHELL_ACTIONS,
     PortalCollectionContextService,

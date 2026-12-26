@@ -29,11 +29,8 @@ import type { VodSourceRowTag } from './vod-source-tags';
                 } @else if (tag.icon) {
                     <mat-icon class="source-tag__icon">{{ tag.icon }}</mat-icon>
                 }
-                @if (tag.prefix) {
-                    <span class="source-tag__prefix">{{ tag.prefix }}</span>
-                }
                 @if (tag.labelKey) {
-                    <span>{{ tag.labelKey | translate }}</span>
+                    <span>{{ tag.labelKey | translate: tag.labelParams }}</span>
                 } @else {
                     <span>{{ tag.text }}</span>
                 }
