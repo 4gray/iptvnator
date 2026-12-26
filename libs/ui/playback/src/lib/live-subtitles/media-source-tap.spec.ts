@@ -11,7 +11,7 @@ function fakeGlobals() {
     class FakeSourceBuffer {
         timestampOffset = 0;
         type = '';
-        appendBuffer(data: BufferSource): void {
+        appendBuffer(data: ArrayBufferView | ArrayBuffer): void {
             appended.push(
                 ArrayBuffer.isView(data)
                     ? new Uint8Array(
@@ -35,7 +35,7 @@ function fakeGlobals() {
     }
     let urls = 0;
     const fakeUrl = {
-        createObjectURL: () => `blob:app/${++urls}`,
+        createObjectURL: (source: object) => `blob:app/${source && ++urls}`,
     };
     return {
         appended,
