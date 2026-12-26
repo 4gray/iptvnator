@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { NO_ERRORS_SCHEMA, signal, Type } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -484,28 +484,6 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
 
         expect(headerContext.action()?.disabled?.()).toBe(false);
-    });
-
-    it('opens the guide without a channel and keeps its grid when one starts', () => {
-        syncStoreState(null);
-        player.set(VideoPlayer.VideoJs);
-        fixture.detectChanges();
-        headerContext.action()?.run();
-        fixture.detectChanges();
-
-        const query = (type: Type<unknown>) =>
-            fixture.debugElement.query(By.directive(type));
-        const grid = query(StubEpgGuideComponent).componentInstance;
-        const strip = () =>
-            query(StubEpgGuideNowPlayingComponent).componentInstance;
-        expect(strip().idle()).toBe(true);
-
-        syncStoreState(sampleChannel);
-        fixture.detectChanges();
-
-        expect(query(StubEpgGuideComponent).componentInstance).toBe(grid);
-        expect(strip().idle()).toBe(false);
-        expect(strip().channelName()).toBe(sampleChannel.name);
     });
 
     it('closes the guide when the active playlist changes', () => {

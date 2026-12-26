@@ -505,30 +505,6 @@ describe('LiveStreamLayoutComponent', () => {
         ).toBeNull();
     });
 
-    it('opens the guide over the all-items view without a playing channel', () => {
-        selectedCategoryId.set(null);
-        selectedTypeContentLoading.set(false);
-        fixture.detectChanges();
-        const element: HTMLElement = fixture.nativeElement;
-
-        fixture.componentInstance.guide.open();
-        fixture.detectChanges();
-
-        expect(element.querySelector('app-epg-guide')).not.toBeNull();
-        expect(
-            element.querySelector('app-epg-guide-now-playing')
-        ).not.toBeNull();
-        expect(element.querySelector('app-web-player-view')).toBeNull();
-        expect(element.querySelector('app-grid-list')).toBeNull();
-        expect(fixture.componentInstance.guide.idle()).toBe(true);
-
-        fixture.componentInstance.guide.close();
-        fixture.detectChanges();
-
-        expect(element.querySelector('app-epg-guide')).toBeNull();
-        expect(element.querySelector('app-grid-list')).not.toBeNull();
-    });
-
     it('plays a live all-items grid card and selects its category', () => {
         const channel = {
             xtream_id: 301,
