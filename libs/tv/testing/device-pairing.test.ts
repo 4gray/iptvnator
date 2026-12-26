@@ -212,3 +212,82 @@ test('only transient transport, rate limit and server errors retry the same unex
         fetch.mock.restore();
     }
 });
+
+test('legacy packaged webOS uses typed native claim transport with no browser fallback or secret in QR', async (t) => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    const requests: Array<Record<string, unknown>> = [];
+    let refuse = false;
+    class Bridge {
+        onservicecallback?: (text: string) => void;
+        cancel() {
+            /* synthetic native operation */
+        }
+        call(uri: string, body: string) {
+            assert.equal(
+                uri,
+                'luna://com.iptvnator.tv.prototype.service/libraryPairing'
+            );
+            const input = JSON.parse(body);
+            requests.push(input);
+            const reply = refuse
+                ? { returnValue: false, errorText: 'Library identity changed.' }
+                : {
+                      returnValue: true,
+                      status: 200,
+                      body:
+                          input.action === 'instance'
+                              ? identity
+                              : input.action === 'start'
+                                ? claimReply()
+                                : { status: 'approved', token, instanceId },
+                  };
+            queueMicrotask(() =>
+                this.onservicecallback?.(JSON.stringify(reply))
+            );
+        }
+    }
+    Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: {
+            location: {
+                protocol: 'file:',
+                origin: 'file://com.iptvnator.tv.prototype',
+            },
+            PalmSystem: { identifier: 'com.iptvnator.tv.prototype' },
+            PalmServiceBridge: Bridge,
+            __IPTVNATOR_LEGACY_FETCH__: true,
+        },
+    });
+    t.after(() =>
+        previous
+            ? Object.defineProperty(globalThis, 'window', previous)
+            : Reflect.deleteProperty(globalThis, 'window')
+    );
+    const browser = t.mock.method(globalThis, 'fetch', async () => {
+        throw Error('Unexpected browser fallback');
+    });
+    const current = await startDevicePairing(backend, signal());
+    assert.equal(current.approvalUrl, claimReply().approvalUrl);
+    assert.ok(!current.approvalUrl.includes(claimSecret));
+    assert.deepEqual(await completeDevicePairing(current, signal()), {
+        backend,
+        instanceId,
+        token,
+    });
+    assert.deepEqual(requests, [
+        { backend, action: 'instance' },
+        { backend, action: 'start', instanceId },
+        { backend, action: 'complete', instanceId, claimId, claimSecret },
+    ]);
+    refuse = true;
+    await assert.rejects(
+        completeDevicePairing(current, signal()),
+        /identity changed/
+    );
+    Reflect.deleteProperty(window, 'PalmServiceBridge');
+    await assert.rejects(
+        startDevicePairing(backend, signal()),
+        /Native pairing service unavailable/
+    );
+    assert.equal(browser.mock.callCount(), 0);
+});

@@ -141,6 +141,8 @@ export interface XtreamCategoryFromDb {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
+    /** Exact provider category ID when it differs from the legacy numeric index. */
+    rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index; see ParentalLockService. */
     locked: boolean;
