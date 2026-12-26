@@ -303,9 +303,9 @@ test('warm catalogue missing covers recover by exact metadata without blocking s
         );
         assert.equal(found.has(items[0].id), false);
         assert.deepEqual(exactIds, ['1', '2', '3', '4']);
-        console.info(
-            'warm missing sibling first poster ms',
-            performance.now() - start
+        t.diagnostic(
+            'warm missing sibling first poster ms ' +
+                (performance.now() - start)
         );
     } finally {
         release();

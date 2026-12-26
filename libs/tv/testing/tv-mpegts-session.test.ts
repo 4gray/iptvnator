@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
     TvMpegTsSession,
     mpegTsErrorDiagnostic,
-} from '../data-access/src/tv-mpegts-session';
+} from '@iptvnator/tv/data-access/tv-mpegts-session';
 import type mpegts from 'mpegts.js';
 
 function fixture(supported = true) {
