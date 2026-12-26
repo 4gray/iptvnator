@@ -123,6 +123,82 @@ final class HostedAccessSession {
         }
     }
 
+    String pairingIdentity() { return pairingId; }
+
+    private Call callTvApproval(JSONObject input, String token, RequestBody body) throws Exception {
+        requireCurrentPairing();
+        return HostedApiRequest.tvApproval(origin, instance, token, deviceKey, input, body);
+    }
+    synchronized boolean acceptsTvAuthorization(String address) {
+        if (HostedOrigin.sameOrigin(origin, address)) return true;
+        try {
+            java.net.URI provider = new java.net.URI(credential.optString("tokenEndpoint"));
+            java.net.URI authority = new java.net.URI(provider.getScheme(), null,
+                provider.getHost(), provider.getPort(), null, null, null);
+            return HostedOrigin.sameOrigin(HostedOrigin.normalize(authority.toString()), address);
+        } catch (java.net.URISyntaxException | IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+
+    JSONObject tvOAuthRequest(String state) throws Exception {
+        if (!PairingLink.opaqueId(state)) throw new IOException("Invalid TV request");
+        JSONObject input = new JSONObject()
+            .put("path", "/api/v1/device-pairing/tv-oauth/request").put("method", "POST");
+        RequestBody body = RequestBody.create(new JSONObject().put("state", state).toString(),
+            MediaType.get("application/json"));
+        String token = accessToken(null);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try (Response response = callTvApproval(input, token, body).execute()) {
+                if (response.code() == 401 && attempt == 0) { token = accessToken(token); continue; }
+                if (response.code() != 200) throw new PairingTransport.StatusException(response.code());
+                if (response.body() == null || response.body().source().request(8193))
+                    throw new IOException("Invalid TV request details");
+                JSONObject details = new JSONObject(response.body().string());
+                requireCurrentPairing();
+                if (details.getLong("expiresAt") <= System.currentTimeMillis())
+                    throw new PairingTransport.StatusException(404);
+                return details;
+            }
+        }
+        throw new IOException("TV request unavailable");
+    }
+
+    void approveTvOAuth(String state) throws Exception {
+        if (!PairingLink.opaqueId(state)) throw new IOException("Invalid TV request");
+        JSONObject input = new JSONObject()
+            .put("path", "/api/v1/device-pairing/tv-oauth/approve").put("method", "POST");
+        RequestBody body = RequestBody.create(new JSONObject().put("state", state).toString(),
+            MediaType.get("application/json"));
+        String token = accessToken(null);
+        try (Response response = callTvApproval(input, token, body).execute()) {
+            if (response.code() == 204) { requireCurrentPairing(); return; }
+            if (response.code() != 401) throw new PairingTransport.StatusException(response.code());
+        }
+        try (Response response = callTvApproval(input, accessToken(token), body).execute()) {
+            if (response.code() != 204) throw new PairingTransport.StatusException(response.code());
+            requireCurrentPairing();
+        }
+    }
+
+    void completeTvOAuth(String state, String code) throws Exception {
+        if (!PairingLink.opaqueId(state)) throw new IOException("Invalid TV request");
+        JSONObject input = new JSONObject()
+            .put("path", "/api/v1/device-pairing/tv-oauth/complete").put("method", "POST");
+        RequestBody body = RequestBody.create(new JSONObject().put("state", state).put("code", code).toString(),
+            MediaType.get("application/json"));
+        String token = accessToken(null);
+        try (Response response = callTvApproval(input, token, body).execute()) {
+            if (response.code() == 204) { requireCurrentPairing(); return; }
+            if (response.code() != 401) throw new PairingTransport.StatusException(response.code());
+        }
+        try (Response response = callTvApproval(input, accessToken(token), body).execute()) {
+            if (response.code() != 204) throw new PairingTransport.StatusException(response.code());
+            requireCurrentPairing();
+        }
+    }
+
     private String deviceInvite(Response response) throws Exception {
         if (response.code() == 403) throw new PairingTransport.StatusException(403);
         if (response.code() != 201 || response.body() == null

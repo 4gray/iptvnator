@@ -38,7 +38,8 @@ export class TvHistoryTransport {
         this.server = new ServerLibrary(
             library.url,
             library.token,
-            library.instanceId
+            library.instanceId,
+            library.access
         );
         for (const binding of this.consent.contexts ?? []) {
             if (
