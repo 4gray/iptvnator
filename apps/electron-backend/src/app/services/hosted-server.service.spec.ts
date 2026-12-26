@@ -27,6 +27,7 @@ import {
 } from './hosted-server.service';
 import { getHostedServerAccessCode } from './hosted-server-session';
 import * as cloudflare from './hosted-cloudflare.service';
+import * as cloudflareSetup from './hosted-cloudflare-setup-events';
 import {
     HOSTED_SERVER_ENABLED,
     HOSTED_SERVER_CONFIGURATIONS,
@@ -515,6 +516,74 @@ describe('desktop hosted server lifecycle', () => {
             configuration: https,
             savedConfigurations: { lan, cloudflare: tunnel, https },
         });
+    });
+
+    it('serializes the guided setup connection and refuses to replace a running worker', async () => {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        const setup = jest.spyOn(
+            cloudflareSetup,
+            'registerHostedCloudflareSetup'
+        );
+        registerHostedServerEvents(
+            () => ({ webContents }) as unknown as BrowserWindow
+        );
+        const [, stopped, connect] = setup.mock.calls[0];
+        expect(stopped()).toBe(true);
+        const configuration = {
+            mode: 'cloudflare' as const,
+            origin: 'https://tunnel.example.test',
+            team: 'example-team',
+            audience: 'a'.repeat(64),
+            managed: true,
+            certificatePath: '',
+            keyPath: '',
+        };
+        const connector = jest
+            .spyOn(cloudflare, 'startHostedCloudflare')
+            .mockResolvedValue({
+                state: 'running',
+                savedToken: true,
+                secureStorage: true,
+            });
+        jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(null, { status: 403 })
+        );
+        const worker = nextWorker(ready);
+        await expect(
+            connect(configuration, 'synthetic_token_example')
+        ).resolves.toMatchObject({
+            state: 'running',
+            endpoint: configuration.origin,
+        });
+        expect(stopped()).toBe(false);
+        await expect(
+            connect(configuration, 'synthetic_other_token')
+        ).rejects.toThrow('Stop hosting first');
+        expect(connector).toHaveBeenCalledTimes(1);
+        expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
+        expect(worker.postMessage).not.toHaveBeenCalledWith('stop');
+        expect(settings.get(HOSTED_SERVER_MODE)).toEqual(configuration);
+    });
+
+    it('kills only the owned worker if graceful shutdown IPC fails', async () => {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+        const worker = nextWorker(ready);
+        await control({ start: true });
+        worker.postMessage.mockImplementationOnce(() => {
+            throw new Error('synthetic closed IPC');
+        });
+        await expect(stopHostedServerForRestart()).resolves.toMatchObject({
+            state: 'stopped',
+        });
+        expect(worker.postMessage).toHaveBeenCalledWith('stop');
+        expect(worker.kill).toHaveBeenCalledTimes(1);
+        expect(getHostedServerAccessCode()).toBe('');
     });
 
     it('stops a worker when its managed tunnel fails to start and can retry', async () => {
