@@ -1,4 +1,5 @@
 import type { EmbeddedMpvSession } from '@iptvnator/shared/interfaces';
+import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 /** Far more than the lag between mpv's duration and buffer reports. */
 const UNLOADED_TAIL_SECONDS = 60;
@@ -33,4 +34,16 @@ export function isFiniteEmbeddedMpvSource(
         duration - session.positionSeconds - bufferedAhead >
             UNLOADED_TAIL_SECONDS
     );
+}
+
+/** What Embedded MPV reports to its host for one session snapshot. */
+export function embeddedMpvTimeUpdate(
+    session: EmbeddedMpvSession
+): PlayerTimeUpdate {
+    return {
+        currentTime: session.positionSeconds,
+        duration: session.durationSeconds ?? 0,
+        playing: session.status === 'playing',
+        ...(isFiniteEmbeddedMpvSource(session) ? { finiteSource: true } : {}),
+    };
 }

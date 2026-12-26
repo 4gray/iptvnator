@@ -628,7 +628,7 @@ export class VideoPlayerComponent
             thumbnail: activeChannel.tvg?.logo ?? null,
             isLive:
                 looksLive && this.finiteStreams.durationOf(streamUrl) === null,
-            isLiveAssumed: looksLive || undefined,
+            isLiveAssumed: looksLive,
             catalogIdentity:
                 playlist && !this.activePlaybackUrl()
                     ? {

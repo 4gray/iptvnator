@@ -1183,7 +1183,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
-            "Constructor": [190]
+            "Constructor": [186]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {

@@ -446,7 +446,7 @@ export class StreamResolverService {
             title: channel.name,
             thumbnail: channel.tvg?.logo ?? null,
             isLive: !isLikelyM3uVod(channel),
-            isLiveAssumed: !isLikelyM3uVod(channel) || undefined,
+            isLiveAssumed: !isLikelyM3uVod(channel),
             drm: channel.drm ?? extractDrmFromRaw(channel.raw),
             headers: Object.keys(headers).length > 0 ? headers : undefined,
             userAgent,
