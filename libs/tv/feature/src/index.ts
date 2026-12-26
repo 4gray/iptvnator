@@ -10,3 +10,10 @@ export type { VodSequence } from './use-vod-sequence';
 export { usePlayerControls } from './player-controls';
 export { useProfileSession } from './profile-session';
 export { useFavoritesSync } from './use-favorites-sync';
+
+export { TvSearchField } from './tv-search-field';
+export { Live } from './live';
+export { LiveOverlay, useLiveOverlay } from './live-overlay';
+export { createCatalogueArtworkCache, useCatalogueArtwork } from './use-catalogue-artwork';
+
+export { CategorySelectionSettings } from './category-selection-settings';
