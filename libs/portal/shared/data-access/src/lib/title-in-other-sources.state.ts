@@ -17,6 +17,7 @@ import {
     type SourceStatus,
     normalizeTitleKeys,
     releaseTagYear,
+    titleYearsCompatible,
 } from '@iptvnator/shared/interfaces';
 import { keepChosenSourcesChecked } from './source-choice-checks';
 import { SourceChoiceService } from './source-choice.service';
@@ -30,6 +31,11 @@ export interface TitleInSource {
 /** A handful is a choice; the sources left out answer no better. */
 const SHOWN_SOURCES = 4;
 
+/** "Blade Runner 2049": a year still to come is a name, not a release tag. */
+function isReleaseYear(year: number): boolean {
+    return year <= new Date().getFullYear() + 1;
+}
+
 /** What to look for when all that is known is a provider's catalog row. */
 export function catalogRowLookup(
     type: CatalogTitleLookup['type'],
@@ -40,16 +46,26 @@ export function catalogRowLookup(
     }
 ): CatalogTitleLookup {
     const { base, trailingYear } = normalizeTitleKeys(row.title);
+    // The recorded year settles whether a number that ends the title is a
+    // release tag ("Night Ferry 2024") or its name ("Wonder Woman 1984",
+    // released in 2020). Without one, a past year is taken as a tag.
+    const tagged =
+        trailingYear !== null &&
+        isReleaseYear(trailingYear) &&
+        titleYearsCompatible(row.release_year, trailingYear);
+    const tagYear = releaseTagYear(row.title);
     return {
         type,
         // A year in the query is taken as part of the name ("Blade Runner
         // 2049"), so a release tag needs the title without it as well.
         titles: [
             row.title,
-            ...(trailingYear === null ? [] : [base]),
+            ...(tagged ? [base] : []),
             ...(row.original_title ? [row.original_title] : []),
         ],
-        year: row.release_year ?? releaseTagYear(row.title),
+        year:
+            row.release_year ??
+            (tagYear !== null && isReleaseYear(tagYear) ? tagYear : null),
     };
 }
 
@@ -94,7 +110,11 @@ export function createTitleInOtherSources(options: {
         const excluded = options.excludePlaylistId();
         const bySource = new Map<string, CatalogTitleMatch[]>();
         for (const match of titleMatch.visibleMatches(matched())) {
-            if (match.playlistId !== excluded) {
+            // A row whose title goes on with such a year is another film.
+            const sameName =
+                match.trailingYear === null ||
+                isReleaseYear(match.trailingYear);
+            if (match.playlistId !== excluded && sameName) {
                 const rows = bySource.get(match.playlistId) ?? [];
                 bySource.set(match.playlistId, [...rows, match]);
             }

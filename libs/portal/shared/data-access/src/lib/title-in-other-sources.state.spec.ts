@@ -132,6 +132,15 @@ describe('createTitleInOtherSources', () => {
         expect(sources().map(({ match }) => match.xtreamId)).toEqual([2]);
     });
 
+    it('leaves out a sequel whose name goes on with a year', async () => {
+        lookup.set({ type: 'movie', titles: ['Blade Runner'], year: null });
+        const sources = await offered([
+            copyIn('a', { queryTitle: 'Blade Runner', trailingYear: 2049 }),
+            copyIn('b', { queryTitle: 'Blade Runner', trailingYear: 1982 }),
+        ]);
+        expect(ids(sources)).toEqual(['b']);
+    });
+
     it('drops the answer for a title the user has left', async () => {
         let answerFirst: (matches: CatalogTitleMatch[]) => void = () =>
             undefined;
@@ -181,4 +190,19 @@ describe('catalogRowLookup', () => {
             year: 2023,
         });
     });
+
+    it.each([
+        ['Blade Runner 2049', undefined, null],
+        ['Blade Runner 2049', 2017, 2017],
+        ['Wonder Woman 1984', 2020, 2020],
+    ])(
+        'keeps a year that belongs to the name: %s, recorded as %s',
+        (title, release_year, year) => {
+            expect(catalogRowLookup('movie', { title, release_year })).toEqual({
+                type: 'movie',
+                titles: [title],
+                year,
+            });
+        }
+    );
 });
