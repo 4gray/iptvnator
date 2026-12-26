@@ -247,10 +247,11 @@ for (const close of ['dismiss', 'timeout']) {
         }
         await expect(warning).toHaveCount(0);
         await failNextSave();
-        // Let focus restoration and the controls' idle timer run in order.
-        await page.clock.runFor(10_000);
+        // Check the next write before a repeated warning could time out.
+        await page.clock.runFor(close === 'timeout' ? 2_500 : 10_000);
         await expect(video).toHaveAttribute('data-save-failed', '');
         await expect(warning).toHaveCount(0);
+        if (close === 'timeout') await page.clock.runFor(7_500);
         await expect(page.locator('.player-controls')).toHaveClass(/dormant/);
 
         await page.keyboard.press('Enter');
@@ -295,6 +296,18 @@ test('TV Left still opens the channel drawer with an older progress warning', as
     await expect(retry).toBeVisible();
     await page.keyboard.press('ArrowLeft');
     await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(3_000);
+    await expect(retry).toHaveCount(0);
+
+    // Saving the second channel cannot settle the first one's failed write.
+    await page.evaluate(() =>
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', { keyCode: 413, bubbles: true })
+        )
+    );
+    await expect(page.locator('.native-player')).toBeHidden();
+    await expect(retry).toBeVisible();
 });
 
 test('TV Live comfort failed resolution and retry leave confirmed pair and recents untouched', async ({

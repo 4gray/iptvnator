@@ -60,34 +60,36 @@ export function useProgressSaveNotice(activeTitle?: string) {
         save: () => Promise<void>;
         progress: Progress;
     }>();
-    const quietTitle = useRef<string>();
+    const [quietTitle, setQuietTitle] = useState<string>();
     const title = notice?.progress.item.id;
     const playing = activeTitle !== undefined;
+    const hidden = playing && quietTitle === title;
     useLayoutEffect(() => {
-        quietTitle.current = undefined;
+        // Moving on must not make an older, silent failure pop up again.
+        setQuietTitle((previous) =>
+            activeTitle === undefined || activeTitle === previous
+                ? undefined
+                : previous
+        );
     }, [activeTitle]);
     function dismiss() {
-        quietTitle.current = title;
+        setQuietTitle(title);
         setNotice(undefined);
     }
-    // Further failures update Retry without extending the warning's lifetime.
-    // After stop, a failed final checkpoint can block a profile switch. Keep
-    // its retry available until the viewer acts.
+    // A timeout only hides the warning. Stopping a different title can
+    // leave the original failed checkpoint blocking a profile switch.
     useLayoutEffect(() => {
-        if (!playing || title === undefined) return;
-        const timer = setTimeout(dismiss, 8000);
+        if (!playing || title === undefined || hidden) return;
+        const timer = setTimeout(() => setQuietTitle(title), 8000);
         return () => clearTimeout(timer);
-    }, [playing, title]);
+    }, [playing, title, hidden]);
     return {
-        message: notice?.message,
+        message: hidden ? undefined : notice?.message,
         report: (
             message: string,
             save: () => Promise<void>,
             progress: Progress
-        ) => {
-            if (!playing || quietTitle.current !== progress.item.id)
-                setNotice({ message, save, progress });
-        },
+        ) => setNotice({ message, save, progress }),
         saved: (progress: Progress | undefined) => {
             if (!progress) return;
             setNotice((current) => {
