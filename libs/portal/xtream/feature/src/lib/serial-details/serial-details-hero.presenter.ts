@@ -13,6 +13,8 @@ import {
     createSeriesHeroState,
     TrailerDialogService,
     type SeriesHeroQuickStart,
+    findOtherSourceItem,
+    otherSourceRailItems,
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
@@ -94,13 +96,7 @@ export class SerialDetailsHeroPresenter {
             posterUrl: item.posterUrl,
             year: item.year,
         })),
-        ...(this.bindings()?.similarInPortals() ?? []).map((item) => ({
-            key: `x${item.match.playlistId}-${item.match.xtreamId}`,
-            title: item.title,
-            posterUrl: item.posterUrl,
-            year: item.year,
-            tooltip: `${item.title} — ${item.match.playlistName}`,
-        })),
+        ...otherSourceRailItems(this.bindings()?.similarInPortals() ?? []),
     ]);
 
     readonly trailerEmbedUrl = computed(() =>
@@ -129,13 +125,10 @@ export class SerialDetailsHeroPresenter {
             bindings?.openSimilar(local);
             return;
         }
-        const crossPortal = bindings
-            ?.similarInPortals()
-            .find(
-                (candidate) =>
-                    `x${candidate.match.playlistId}-${candidate.match.xtreamId}` ===
-                    item.key
-            );
+        const crossPortal = findOtherSourceItem(
+            bindings?.similarInPortals() ?? [],
+            item.key
+        );
         if (crossPortal) {
             bindings?.openSimilarInPortals(crossPortal);
         }

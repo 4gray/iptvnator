@@ -2939,7 +2939,10 @@ no URL or credential). A result kept for an edited address or account is
 ignored, and the next check starts the history over. Deleting a source or
 resetting the library clears its entry. The Sources page keeps every
 library source checked while it is open (`keepSourcesChecked`), so a status
-filter never hides the sources it is waiting for. See the [UI guidelines](iptvnator-ui-guidelines.md#network-source-indicators-electron).
+filter never hides the sources it is waiting for. The choice between several
+copies of a title reads the same status, see
+[which source a title opens in](tmdb-metadata-enrichment.md#which-source-a-title-opens-in).
+See the [UI guidelines](iptvnator-ui-guidelines.md#network-source-indicators-electron).
 
 Checks are demand-driven, never a startup readiness barrier: four at a time,
 two per origin, shared between surfaces. Known results remain visible during
@@ -2961,7 +2964,10 @@ and successful checks do not broadcast catalog response events. When newer accou
 during a probe, both the cache and the waiting caller retain that newer result.
 
 Account-disabled/expired evidence is separate from authorization errors,
-network failures and connectivity-guard pauses. Only explicit account evidence
+network failures and connectivity-guard pauses. The Xtream probe asks up to
+three actions, and two failures open the guard: the refusal of the third does
+not replace the failure before it, or a dead portal would stay "unknown".
+Only explicit account evidence
 is eligible for automatic cleanup selection. Live snapshots are session-only.
 Committed SQLite connection edits and deletions publish inventory events that
 invalidate pending evidence, including deferred explicit retries. Retry now explicitly

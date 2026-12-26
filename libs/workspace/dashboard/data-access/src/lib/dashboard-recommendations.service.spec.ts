@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
@@ -14,6 +15,11 @@ interface ActivityStub {
 }
 
 describe('DashboardRecommendationsService', () => {
+    /** Sources known not to answer: a rail opens nothing in them. */
+    const silentSources = signal(new Set<string>());
+    const sourceRank = ({ playlistId }: CatalogTitleMatch) =>
+        silentSources().has(playlistId) ? null : { group: 1, order: 0 };
+
     // The parental lock's view of each match's category, as a signal so a
     // relock re-runs the services' computed filters.
     const withheldCategories = signal(new Set<number>());
@@ -110,6 +116,10 @@ describe('DashboardRecommendationsService', () => {
     ): DashboardRecommendationsService {
         TestBed.configureTestingModule({
             providers: [
+                {
+                    provide: SourceChoiceService,
+                    useValue: { rankOf: () => sourceRank },
+                },
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
@@ -217,6 +227,30 @@ describe('DashboardRecommendationsService', () => {
         expect(
             service.items().every((item) => item.match.playlistName === 'Other')
         ).toBe(true);
+    });
+
+    it('moves cards to a copy whose source answers, and drops them without one', async () => {
+        matchTitles.mockImplementation(async (titles: string[]) =>
+            titles.flatMap((title) => [
+                match(title),
+                match(title, { playlistId: 'pl-2', playlistName: 'Other' }),
+            ])
+        );
+        const service = createService();
+        await service.load();
+        expect(service.items()[0].match.playlistName).toBe('My Portal');
+
+        silentSources.set(new Set(['pl-1']));
+        expect(service.items()).toHaveLength(recTitles.length);
+        expect(
+            service.items().every((item) => item.match.playlistName === 'Other')
+        ).toBe(true);
+
+        silentSources.set(new Set(['pl-1', 'pl-2']));
+        expect(service.items()).toEqual([]);
+        // The checks still know what to ask again.
+        expect(service.candidates()).toHaveLength(recTitles.length * 2);
+        silentSources.set(new Set());
     });
 
     it('does nothing when TMDB is disabled', async () => {

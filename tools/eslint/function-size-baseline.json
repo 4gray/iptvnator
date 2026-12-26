@@ -414,11 +414,6 @@
             "Async method 'removeSelected'": [21]
         }
     },
-    "libs/portal/shared/data-access/src/lib/source-health-probes.service.ts": {
-        "complexity": {
-            "Async method 'check'": [22]
-        }
-    },
     "libs/portal/shared/data-access/src/lib/source-health.service.ts": {
         "complexity": {
             "Method 'check'": [30]
@@ -488,11 +483,6 @@
     "libs/portal/stalker/data-access/src/lib/stalker-series-pagination.ts": {
         "complexity": {
             "Async function 'fetchStalkerSeriesPages'": [33]
-        }
-    },
-    "libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts": {
-        "complexity": {
-            "Async method 'matchTitle'": [24]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
@@ -589,7 +579,7 @@
             "Async method 'startPlayback'": [26]
         },
         "max-lines-per-function": {
-            "Constructor": [224]
+            "Constructor": [223]
         }
     },
     "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-harness.ts": {
