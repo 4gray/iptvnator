@@ -17,7 +17,7 @@ function requestedMethod(request: IncomingMessage): string | undefined {
         : request.method;
 }
 
-export function isTvOAuthEnrollment(request: IncomingMessage): boolean {
+function isTvOAuthEnrollment(request: IncomingMessage): boolean {
     const path = requestPath(request);
     const method = requestedMethod(request);
     return (
