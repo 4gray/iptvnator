@@ -71,6 +71,29 @@ describe('ArtPlayerSourceSession', () => {
         expect(hls.destroy).toHaveBeenCalledTimes(1);
     });
 
+    it('knows a fixed end once the HLS manifest proves it', () => {
+        const { session, player, video } = createSession({
+            sharedControls: true,
+        });
+        expect(session.isFiniteSource()).toBe(false);
+
+        session.attach(player);
+        session.customType['m3u8']?.call(
+            player,
+            video,
+            'https://example.test/film.m3u8',
+            player
+        );
+        expect(session.isFiniteSource()).toBe(false);
+
+        Object.assign(hlsInstances[0], { latestLevelDetails: { live: true } });
+        expect(session.isFiniteSource()).toBe(false);
+        Object.assign(hlsInstances[0], { latestLevelDetails: { live: false } });
+        expect(session.isFiniteSource()).toBe(true);
+
+        session.destroy();
+    });
+
     it('keeps the legacy HLS audio menu and does not attach shared controls', () => {
         const { session, player, video, adapter, settingAdd } = createSession({
             sharedControls: false,
