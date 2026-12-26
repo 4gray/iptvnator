@@ -3605,6 +3605,7 @@
         "CONNECTING": "字幕エンジンに接続しています",
         "HOLDING": "字幕が追いつくように映像を {{seconds}} 秒保留しています",
         "LISTENING": "聞き取り中",
+        "LISTENING_LATE": "聞き取り中。この種類のファイルでは、各行は音声の数秒後に表示されます。",
         "PROBLEM_ENGINE_UNREACHABLE": "字幕エンジンが起動していません。起動すると字幕は自動で接続されます。",
         "PROBLEM_ENGINE_ERROR": "字幕エンジンがエラーを報告しました。エンジンのウィンドウを確認してください。",
         "PROBLEM_UNSUPPORTED_SOURCE": "ライブ字幕はこのストリームの音声を読み取れません。",

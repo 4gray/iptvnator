@@ -126,6 +126,24 @@ describe('LiveSubtitlesService', () => {
         expect(FakeEngineSocket.last.closed).toBe(true);
     });
 
+    it('remembers once, and only for a while, that a reload was for the subtitles', () => {
+        vi.useFakeTimers();
+        try {
+            const { service } = setup(false);
+            expect(service.takeKept()).toBe(false);
+
+            service.keepAcrossReload();
+            expect(service.takeKept()).toBe(true);
+            expect(service.takeKept()).toBe(false);
+
+            service.keepAcrossReload();
+            vi.advanceTimersByTime(20_001);
+            expect(service.takeKept()).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('names every status it can show', () => {
         const { service } = setup(false);
         expect(service.trackLabel()).toBe('LIVE_SUBTITLES.TRACK');
@@ -141,6 +159,9 @@ describe('LiveSubtitlesService', () => {
         );
         expect(service.describe({ kind: 'listening' })).toBe(
             'LIVE_SUBTITLES.LISTENING'
+        );
+        expect(service.describe({ kind: 'listening', late: true })).toBe(
+            'LIVE_SUBTITLES.LISTENING_LATE'
         );
         expect(
             service.describe({ kind: 'problem', problem: 'engine-unreachable' })

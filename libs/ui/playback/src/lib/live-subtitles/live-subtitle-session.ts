@@ -5,8 +5,15 @@ import {
     createLiveSubtitleStartMessage,
 } from '@iptvnator/playback/util';
 import { LiveSubtitleAudioPipeline } from './live-subtitle-audio-pipeline';
+import {
+    type LiveSubtitleCapture,
+    type LiveSubtitleCaptureStarter,
+    startLiveSubtitleCapture,
+} from './live-subtitle-element-capture';
 import { LiveSubtitleEngineClient } from './live-subtitle-engine-client';
 import { LiveSubtitleHold } from './live-subtitle-hold';
+import { LiveSubtitleLateLines } from './live-subtitle-late-lines';
+import type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
 import type { MediaSourceTap } from './media-source-tap';
 
 export type LiveSubtitleProblem =
@@ -14,7 +21,7 @@ export type LiveSubtitleProblem =
     | 'engine-unreachable'
     /** The engine answered with an error. */
     | 'engine-error'
-    /** This playback does not go through Media Source buffers. */
+    /** Neither Media Source buffers nor the element's sound can be read. */
     | 'unsupported-source'
     /** The stream's audio format cannot be read. */
     | 'unsupported-audio'
@@ -27,7 +34,7 @@ export type LiveSubtitleStatus =
     /** A live picture is held back so the translation gets ahead of it. */
     | { readonly kind: 'holding'; readonly seconds: number }
     /** Audio flows; no phrase has come back yet. */
-    | { readonly kind: 'listening' }
+    | { readonly kind: 'listening'; readonly late?: boolean }
     | { readonly kind: 'running' }
     | { readonly kind: 'problem'; readonly problem: LiveSubtitleProblem };
 
@@ -47,7 +54,13 @@ export interface LiveSubtitleSessionConfig {
     /** How far a live picture runs behind its audio; 0 never holds it. */
     readonly leadSeconds: number;
     readonly onView: (view: LiveSubtitleView) => void;
+    /**
+     * Asks the host to load the media again so that its sound may be read
+     * (see `LiveSubtitleCapture`); `false` when it cannot.
+     */
+    readonly reloadReadable?: () => boolean;
     /** Injectable for specs. */
+    readonly capture?: LiveSubtitleCaptureStarter;
     readonly webSocket?: typeof WebSocket;
     readonly codecs?: ConstructorParameters<
         typeof LiveSubtitleAudioPipeline
@@ -57,14 +70,13 @@ export interface LiveSubtitleSessionConfig {
 const TICK_MS = 100;
 /** Playback without a Media Source for this long is not going to get one. */
 const NO_SOURCE_AFTER_MS = 4000;
+/** How long a reload that makes the sound readable may take. */
+const RELOAD_WAIT_MS = 15_000;
+const CAPTURE_RETRY_MS = 500;
 /** The last delay repeats: the engine may be started at any time. */
 const RECONNECT_DELAYS_MS = [2000, 5000, 10000, 20000];
 /** Buffered audio this far behind the playhead is not worth recognizing. */
 const BEHIND_PLAYHEAD_SECONDS = 1;
-/** A phrase that arrives after the picture passed it is still shown, later. */
-const LATE_TOLERANCE_SECONDS = 0.3;
-const DROP_LATE_AFTER_SECONDS = 20;
-const LATE_CHARACTERS_PER_SECOND = 17;
 
 /**
  * Live subtitles for one playback on one `<video>`: taps the audio the
@@ -73,7 +85,12 @@ const LATE_CHARACTERS_PER_SECOND = 17;
  */
 export class LiveSubtitleSession {
     private readonly cues = new LiveSubtitleCueStore();
+    private readonly lateLines = new LiveSubtitleLateLines();
     private pipeline: LiveSubtitleAudioPipeline;
+    /** Set when the element's own sound is read instead of the tap. */
+    private capture: LiveSubtitleCapture | null = null;
+    private captureTriedAt = 0;
+    private reloadAskedAt = 0;
     private readonly hold: LiveSubtitleHold;
     private client: LiveSubtitleEngineClient | null = null;
     private unsubscribe: (() => void) | null = null;
@@ -85,8 +102,6 @@ export class LiveSubtitleSession {
     private connected = false;
     private heardCue = false;
     private problem: LiveSubtitleProblem | null = null;
-    /** Where the next late cue goes, so late ones queue instead of piling up. */
-    private lateCursor = 0;
     private lastView = '';
     /** Audio was decoded while no engine was there to take it. */
     private missedAudio = false;
@@ -105,26 +120,24 @@ export class LiveSubtitleSession {
     private createPipeline(): LiveSubtitleAudioPipeline {
         return new LiveSubtitleAudioPipeline({
             codecs: this.config.codecs,
-            onAudio: (frame) => {
-                this.lastAudioAt = Date.now();
-                const end =
-                    frame.mediaTime +
-                    frame.pcm.length / LIVE_SUBTITLE_SAMPLE_RATE;
-                // A replay starts with audio the picture has passed.
-                if (
-                    end <
-                    this.config.video.currentTime - BEHIND_PLAYHEAD_SECONDS
-                ) {
-                    return;
-                }
-                if (this.client) {
-                    this.client.sendAudio(frame);
-                } else {
-                    this.missedAudio = true;
-                }
-            },
+            onAudio: (frame) => this.handleAudio(frame),
             onIssue: (issue) => this.setProblem(issue),
         });
+    }
+
+    private handleAudio(frame: LiveSubtitleAudioFrame): void {
+        this.lastAudioAt = Date.now();
+        const end =
+            frame.mediaTime + frame.pcm.length / LIVE_SUBTITLE_SAMPLE_RATE;
+        // A replay starts with audio the picture has passed.
+        if (end < this.config.video.currentTime - BEHIND_PLAYHEAD_SECONDS) {
+            return;
+        }
+        if (this.client) {
+            this.client.sendAudio(frame);
+        } else {
+            this.missedAudio = true;
+        }
     }
 
     /**
@@ -136,14 +149,19 @@ export class LiveSubtitleSession {
         if (this.stopped) {
             return;
         }
+        // Cues stay: after a seek back they show at once, and what the
+        // engine hears again replaces them.
+        this.lateLines.clear();
+        this.missedAudio = false;
+        if (this.capture) {
+            // Nothing to replay: the element is heard only as it plays.
+            this.capture.reanchor();
+            return;
+        }
         this.unsubscribe?.();
         this.unsubscribe = null;
         this.pipeline.close();
         this.pipeline = this.createPipeline();
-        // Cues stay: after a seek back they show at once, and what the
-        // engine hears again replaces them.
-        this.lateCursor = 0;
-        this.missedAudio = false;
     }
 
     stop(): void {
@@ -163,8 +181,11 @@ export class LiveSubtitleSession {
         this.client?.close();
         this.client = null;
         this.pipeline.close();
+        this.capture?.stop();
+        this.capture = null;
         this.hold.release();
         this.cues.clear();
+        this.lateLines.clear();
     }
 
     private connect(): void {
@@ -228,22 +249,47 @@ export class LiveSubtitleSession {
     private addCue(start: number, end: number, text: string): void {
         const now = this.config.video.currentTime;
         this.heardCue = true;
-        if (start >= now - LATE_TOLERANCE_SECONDS) {
-            this.cues.add(start, end, text);
+        const late = LiveSubtitleLateLines.isLate(start, now);
+        // Heard before (the viewer went back): its cue is already in place.
+        const known = late && this.cues.covers(start, end);
+        this.cues.add(start, end, text);
+        if (late && !known) {
+            this.lateLines.add(now, start, end, text);
+        }
+    }
+
+    /**
+     * Without a Media Source there is nothing to tap: listen to the element
+     * itself. Media loaded without permission to read it is loaded again by
+     * the host, once; the capture then starts on the reloaded media.
+     */
+    private startCapture(): void {
+        const now = Date.now();
+        if (now - this.captureTriedAt < CAPTURE_RETRY_MS) {
             return;
         }
-        if (end < now - DROP_LATE_AFTER_SECONDS) {
-            return;
-        }
-        // The picture is already past this phrase: show it now, or right
-        // after the late phrase before it, for as long as it takes to read.
-        const from = Math.max(now, this.lateCursor);
-        const seconds = Math.min(
-            Math.max(end - start, 1.5),
-            Math.max(1.5, text.length / LATE_CHARACTERS_PER_SECOND)
+        this.captureTriedAt = now;
+        const start = this.config.capture ?? startLiveSubtitleCapture;
+        const capture = start(this.config.video, (frame) =>
+            this.handleAudio(frame)
         );
-        this.lateCursor = from + seconds;
-        this.cues.add(from, from + seconds, text);
+        if (typeof capture === 'object') {
+            this.capture = capture;
+            return;
+        }
+        if (capture === 'cross-origin' && !this.reloadAskedAt) {
+            if (this.config.reloadReadable?.()) {
+                this.reloadAskedAt = now;
+                return;
+            }
+        }
+        if (
+            capture === 'unsupported' ||
+            !this.reloadAskedAt ||
+            now - this.reloadAskedAt > RELOAD_WAIT_MS
+        ) {
+            this.setProblem('unsupported-source');
+        }
     }
 
     private tick(): void {
@@ -251,7 +297,7 @@ export class LiveSubtitleSession {
             return;
         }
         const video = this.config.video;
-        if (!this.unsubscribe) {
+        if (!this.unsubscribe && !this.capture) {
             this.unsubscribe = this.config.tap.subscribe(video, (chunk) =>
                 this.pipeline.push(chunk)
             );
@@ -259,21 +305,30 @@ export class LiveSubtitleSession {
                 !this.unsubscribe &&
                 !this.problem &&
                 video.readyState >= 2 &&
-                Date.now() - this.startedAt > NO_SOURCE_AFTER_MS
+                (isPlainSource(video) ||
+                    Date.now() - this.startedAt > NO_SOURCE_AFTER_MS)
             ) {
-                this.setProblem('unsupported-source');
+                this.startCapture();
             }
         }
         if (Date.now() - this.lastAudioAt > 300) {
             this.pipeline.flush();
+            this.capture?.flush();
         }
-        const audioEnd = this.pipeline.audioEndTime;
+        const audioEnd = this.capture
+            ? this.capture.endTime
+            : this.pipeline.audioEndTime;
+        // A captured element cannot be heard ahead, so holding it is no use.
         const holdSeconds =
-            this.problem || !this.connected
+            this.problem || !this.connected || this.capture
                 ? null
                 : this.hold.update(audioEnd, this.config.isLive());
-        this.cues.prune(video.currentTime);
-        const text = this.cues.activeAt(video.currentTime)?.text ?? null;
+        const time = video.currentTime;
+        this.cues.prune(time);
+        this.lateLines.prune(time);
+        const text =
+            (this.lateLines.activeAt(time) ?? this.cues.activeAt(time))?.text ??
+            null;
         const status = this.status(audioEnd, holdSeconds);
         const signature = `${text ?? ''}\u0000${JSON.stringify(status)}`;
         if (signature !== this.lastView) {
@@ -298,6 +353,17 @@ export class LiveSubtitleSession {
         if (audioEnd === null) {
             return { kind: 'waiting' };
         }
-        return { kind: this.heardCue ? 'running' : 'listening' };
+        if (this.heardCue) {
+            return { kind: 'running' };
+        }
+        return this.capture
+            ? { kind: 'listening', late: true }
+            : { kind: 'listening' };
     }
+}
+
+/** A file the element loads by itself; a Media Source shows as `blob:`. */
+function isPlainSource(video: HTMLVideoElement): boolean {
+    const source = video.currentSrc;
+    return !!source && !source.startsWith('blob:') && video.srcObject == null;
 }

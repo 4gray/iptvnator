@@ -12,6 +12,7 @@ import {
     type AndroidPlaybackActions,
 } from '../player-controls/android-playback-actions';
 import { PLAYER_SERIES_KEY } from '../player-controls/series-track-choice';
+import { LIVE_SUBTITLE_HOST } from '../live-subtitles/live-subtitle-host';
 import {
     WEB_PLAYER_EMBEDDED_MPV_MOVE,
     type WebPlayerEmbeddedMpvMove,
@@ -24,7 +25,8 @@ vi.doMock('videojs-contrib-quality-levels', () => ({}));
 vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('provideWebPlayerView', () => {
-    it('resolves the Android menu, the Embedded MPV move and the series from the view', () => {
+    it('resolves the Android menu, the Embedded MPV move, the subtitle host and the series from the view', () => {
+        const liveSubtitleHost = { reloadReadable: () => false };
         const embeddedMpvMove = {} as WebPlayerEmbeddedMpvMove;
         const androidMenu = {} as AndroidPlaybackActions;
         const resolvedPlayback = signal<ResolvedPortalPlayback>({
@@ -41,6 +43,7 @@ describe('provideWebPlayerView', () => {
             providers: provideWebPlayerView(() => ({
                 androidMenu,
                 embeddedMpvMove,
+                recovery: { crossOriginRetry: liveSubtitleHost },
                 resolvedPlayback,
             })),
         });
@@ -49,6 +52,7 @@ describe('provideWebPlayerView', () => {
         expect(TestBed.inject(WEB_PLAYER_EMBEDDED_MPV_MOVE)).toBe(
             embeddedMpvMove
         );
+        expect(TestBed.inject(LIVE_SUBTITLE_HOST)).toBe(liveSubtitleHost);
         const seriesKey = TestBed.inject(PLAYER_SERIES_KEY);
         expect(seriesKey()).toBe('["shared","playlist",7]');
         resolvedPlayback.update((playback) => ({

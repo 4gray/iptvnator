@@ -1,5 +1,6 @@
 import type { WebVideoControlsOptions } from '../player-controls/web-video-controls.adapter';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
+import type { LiveSubtitleHost } from './live-subtitle-host';
 import { LiveSubtitleOverlay } from './live-subtitle-overlay';
 import type {
     LiveSubtitleStatus,
@@ -27,8 +28,16 @@ export interface LiveSubtitlesPort {
     start(
         video: HTMLVideoElement,
         isLive: () => boolean,
-        onView: (view: LiveSubtitleView) => void
+        onView: (view: LiveSubtitleView) => void,
+        reloadReadable?: () => boolean
     ): LiveSubtitleRun;
+    /**
+     * The playback is about to load again for the subtitles' sake: the
+     * player that comes back turns them on by itself.
+     */
+    keepAcrossReload(): void;
+    /** `true` once after `keepAcrossReload`, while it is still fresh. */
+    takeKept(): boolean;
 }
 
 /**
@@ -40,14 +49,19 @@ export interface LiveSubtitlesPort {
  */
 export class LiveSubtitleTrack {
     private port: LiveSubtitlesPort | null = null;
+    private host: LiveSubtitleHost | null = null;
     private video: HTMLVideoElement | null = null;
     private run: LiveSubtitleRun | null = null;
     private overlay: LiveSubtitleOverlay | null = null;
 
     constructor(private readonly refresh: () => void) {}
 
-    setPort(port: LiveSubtitlesPort | null): void {
+    setPort(
+        port: LiveSubtitlesPort | null,
+        host: LiveSubtitleHost | null = null
+    ): void {
         this.port = port;
+        this.host = host;
     }
 
     /** Binds to the video of a new attachment and returns wrapped accessors. */
@@ -60,6 +74,10 @@ export class LiveSubtitleTrack {
         const port = this.port;
         if (!port) {
             return options;
+        }
+        if (port.takeKept()) {
+            // This player replaces one that was reloaded for the subtitles.
+            this.start(port, options);
         }
         return {
             ...options,
@@ -112,12 +130,23 @@ export class LiveSubtitleTrack {
             video,
             () => options.isLive?.() ?? video.duration === Infinity,
             (view) => {
+                if (view.status.kind === 'listening') {
+                    // Heard on this player: no reload is pending any more.
+                    port.takeKept();
+                }
                 // A held picture stands still: say why, not what was said.
                 if (view.text && view.status.kind !== 'holding') {
                     overlay.show(view.text, 'cue');
                 } else {
                     overlay.show(port.describe(view.status), 'notice');
                 }
+            },
+            () => {
+                const reloading = this.host?.reloadReadable() ?? false;
+                if (reloading) {
+                    port.keepAcrossReload();
+                }
+                return reloading;
             }
         );
         this.refresh();

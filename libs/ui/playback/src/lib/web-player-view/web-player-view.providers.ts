@@ -1,5 +1,9 @@
 import type { Provider, Signal } from '@angular/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    LIVE_SUBTITLE_HOST,
+    type LiveSubtitleHost,
+} from '../live-subtitles/live-subtitle-host';
 import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls';
 import {
     ANDROID_PLAYBACK_ACTIONS,
@@ -17,6 +21,8 @@ import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
 export interface WebPlayerViewProviderHost {
     readonly androidMenu: AndroidPlaybackActions;
     readonly embeddedMpvMove: WebPlayerEmbeddedMpvMove;
+    /** Live subtitles read a plain file's sound, which needs CORS. */
+    readonly recovery: { readonly crossOriginRetry: LiveSubtitleHost };
     readonly resolvedPlayback: Signal<ResolvedPortalPlayback>;
 }
 
@@ -45,6 +51,10 @@ export function provideWebPlayerView(
         {
             provide: WEB_PLAYER_EMBEDDED_MPV_MOVE,
             useFactory: () => host().embeddedMpvMove,
+        },
+        {
+            provide: LIVE_SUBTITLE_HOST,
+            useFactory: () => host().recovery.crossOriginRetry,
         },
     ];
 }

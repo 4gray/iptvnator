@@ -87,4 +87,30 @@ describe('WebPlayerCrossOriginRetry', () => {
         const { retry } = setup(MOVIE, false);
         expect(retry.tryRetry(issue())).toBe(false);
     });
+
+    it('restarts a playing movie with CORS on request, once', () => {
+        const { retry, reload } = setup();
+
+        expect(retry.reloadReadable()).toBe(true);
+        expect(retry.active()).toBe(true);
+        expect(retry.reloadReadable()).toBe(false);
+        expect(reload).toHaveBeenCalledTimes(1);
+        // The failure retry is the same reload and is spent with it.
+        expect(retry.tryRetry(issue())).toBe(false);
+    });
+
+    it.each<[string, ResolvedPortalPlayback, boolean]>([
+        ['live streams', { ...MOVIE, isLive: true }, true],
+        [
+            'HLS',
+            { ...MOVIE, streamUrl: 'https://provider.example/1.m3u8' },
+            true,
+        ],
+        ['single-use links', { ...MOVIE, requiresFreshStreamUrl: true }, true],
+        ['a runtime that cannot add CORS headers', MOVIE, false],
+    ])('refuses a request for %s', (_name, playback, supported) => {
+        const { retry, reload } = setup(playback, supported);
+        expect(retry.reloadReadable()).toBe(false);
+        expect(reload).not.toHaveBeenCalled();
+    });
 });

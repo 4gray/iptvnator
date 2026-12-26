@@ -312,7 +312,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackExternallyTransferable = computed(() =>
         isPlaybackExternallyTransferable(this.resolvedPlayback())
     );
-    private readonly recovery = new WebPlayerRecoveryController({
+    /** Read by the view's providers; not for templates. */
+    readonly recovery = new WebPlayerRecoveryController({
         recoverySession: this.recoverySession,
         externalRecovery: this.externalRecovery,
         applicationHandoff: this.applicationHandoff,

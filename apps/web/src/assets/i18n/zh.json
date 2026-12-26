@@ -3605,6 +3605,7 @@
         "CONNECTING": "正在连接字幕引擎",
         "HOLDING": "画面已延后 {{seconds}} 秒，让字幕跟上",
         "LISTENING": "正在聆听",
+        "LISTENING_LATE": "正在聆听。这类文件的每一行会在语音之后几秒出现。",
         "PROBLEM_ENGINE_UNREACHABLE": "字幕引擎未运行。启动后字幕会自动连接。",
         "PROBLEM_ENGINE_ERROR": "字幕引擎报告了错误。请查看它的窗口。",
         "PROBLEM_UNSUPPORTED_SOURCE": "实时字幕无法读取此流的声音。",

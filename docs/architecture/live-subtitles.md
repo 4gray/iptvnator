@@ -19,7 +19,8 @@ machine unless the viewer points the lab at an engine on another machine.
 | Requirement checks | `libs/workspace/shell/util/src/lib/lab-requirements-live-subtitles.ts` | Audio decoding available, engine answers, player is a web player |
 | Options page | `libs/workspace/settings/feature/src/lib/settings-live-subtitles-section.component.*` | Engine address with a live status line, the two languages, the hold switch |
 | fMP4 reading, resampling, protocol, cue store | `libs/playback/util/src/lib/live-subtitles/` | Pure code without DOM access |
-| Tap, audio pipeline, engine client, session, hold, overlay, track | `libs/ui/playback/src/lib/live-subtitles/` | Everything bound to the media element |
+| Tap, audio pipeline, element capture, engine client, session, hold, overlay, track | `libs/ui/playback/src/lib/live-subtitles/` | Everything bound to the media element |
+| Reload of a film with CORS | `libs/ui/playback/src/lib/web-player-view/web-player-cross-origin-retry.ts` | Provided to the track as `LIVE_SUBTITLE_HOST` |
 | Engine | `tools/live-subtitles-engine/` | Phrase cutting, speech recognition, translation |
 
 `WebVideoControlsAdapter` owns one `LiveSubtitleTrack` per player.
@@ -62,6 +63,39 @@ adapter itself has no Angular dependency on the lab.
    language alone. It has a fixed title, so the per-series track choice of
    the [controls contract](player-controls-contract.md) finds it again in
    the next episode.
+
+## A film that plays as a plain file
+
+A movie or an episode that the media element loads by itself (a direct link
+to an MP4 or MKV file) never passes a Media Source buffer, so the tap has
+nothing to hand out. The session notices that (`currentSrc` is not a `blob:`
+address, or no buffer shows up within four seconds) and listens to the
+element instead: `startLiveSubtitleCapture` reads the sound of
+`video.captureStream()` through `MediaStreamTrackProcessor` and feeds the
+same PCM stage as the decoder (`LiveSubtitlePcmStage`).
+
+- **Late lines.** The element is heard only as it plays, so a phrase comes
+  back after it was spoken. `LiveSubtitleLateLines` shows such a line when it
+  arrives, one after another, for as long as it takes to read. The status
+  notice says so (`listening` with `late`). There is no hold: nothing can be
+  heard ahead.
+- **Going back.** Every phrase is also kept at its true time. After a seek
+  back the lines appear with the speech, and a phrase heard a second time is
+  not queued as a late line again.
+- **Media time.** A captured block is placed at `currentTime` minus its own
+  length. A gap of 0.4 s (pause, seek) or a drift of more than a second
+  starts a new run, which the engine treats like a seek.
+- **Permission to read.** Chromium hands out an element's sound only for
+  media it may read. The packaged desktop window may; a window served over
+  HTTP (development) may not, and `captureStream()` throws a
+  `SecurityError`. The session then asks its host once to load the media
+  again with `crossorigin="anonymous"`
+  (`WebPlayerCrossOriginRetry.reloadReadable`, the same reload the player
+  uses for redirected range requests, with the same conditions). The service
+  remembers for 20 seconds that the reload was for the subtitles, so the
+  track of the reloaded player turns itself on again. If the reload is
+  refused or does not come within 15 seconds, the track reports that the
+  sound cannot be read.
 
 ## Holding a live stream
 
@@ -119,10 +153,14 @@ listens on `127.0.0.1` unless told otherwise and has no authentication, so
 
 - Web players only (Video.js, HTML5, ArtPlayer). Embedded MPV and external
   players decode on their own, the app cannot hear them.
-- Only playback through Media Source buffers. A plain progressive file that
-  the media element loads by itself is not heard; the track then shows that
-  the sound cannot be read.
-- AAC and MP3 audio. AC-3, E-AC-3 and Opus report "format not supported".
+- A film that plays as a plain file gets its lines a few seconds after the
+  speech (see above). In the PWA such a file is heard only when it comes
+  from the app's own origin; otherwise the track shows that the sound cannot
+  be read.
+- Through Media Source buffers: AAC and MP3 audio; AC-3, E-AC-3 and Opus
+  report "format not supported". A plain file is heard in whatever format
+  the browser itself plays, so a file whose sound the browser cannot decode
+  stays silent for the subtitles too.
 - The engine with translation needs an Apple Silicon Mac, about 8 GB of
   downloads and about 10 GB of memory with the 12B translator.
 - After a seek into the middle of a phrase the phrase starts cut off.
@@ -149,5 +187,9 @@ listens on `127.0.0.1` unless told otherwise and has no authentication, so
   stream in Video.js against a stand-in engine (`page.routeWebSocket`) and
   checks the lab switch, the status line, the track, the audio that reaches
   the engine and the line on screen.
+  A second test plays a plain MP4 file and checks that the element's sound
+  reaches the engine. The E2E window is the packaged one, which may read the
+  element as it is; the reload with CORS is covered by the unit specs of the
+  session, the track and `WebPlayerCrossOriginRetry`.
 - A check with the real models is manual: start the engine and play any
   stream with speech.

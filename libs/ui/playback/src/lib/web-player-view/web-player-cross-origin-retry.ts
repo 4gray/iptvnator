@@ -54,28 +54,49 @@ export class WebPlayerCrossOriginRetry {
 
     /** `true` when playback restarts and the failure must not be shown. */
     tryRetry(issue: PlaybackDiagnostic): boolean {
-        const { supported, playback, isLive, player, reload } = this.deps;
-        const source = playback();
         if (
             this.active() ||
-            !supported() ||
-            isLive() ||
-            source.drm ||
-            // A single-use link would already be spent.
-            source.requiresFreshStreamUrl ||
-            !WEB_PLAYERS.has(player()) ||
+            !this.allowed() ||
             !RETRYABLE_CODES.has(issue.code) ||
-            (issue.httpStatus !== undefined && issue.httpStatus >= 400) ||
-            resolvePlaybackUrlSourceKind(
-                source.streamUrl,
-                source.sourceKind
-            ) !== PlaybackSourceKind.Native
+            (issue.httpStatus !== undefined && issue.httpStatus >= 400)
         ) {
             return false;
         }
         this.retried.set(this.key());
-        reload();
+        this.deps.reload();
         return true;
+    }
+
+    /**
+     * Restarts a playing movie or episode with CORS because something has to
+     * read its data (live subtitles listen to the element's sound, which
+     * Chromium only hands out for CORS-clean media). `true` when playback
+     * restarts; `false` when it already runs with CORS or may not.
+     */
+    reloadReadable(): boolean {
+        if (this.active() || !this.allowed()) {
+            return false;
+        }
+        this.retried.set(this.key());
+        this.deps.reload();
+        return true;
+    }
+
+    private allowed(): boolean {
+        const { supported, playback, isLive, player } = this.deps;
+        const source = playback();
+        return (
+            supported() &&
+            !isLive() &&
+            !source.drm &&
+            // A single-use link would already be spent.
+            !source.requiresFreshStreamUrl &&
+            WEB_PLAYERS.has(player()) &&
+            resolvePlaybackUrlSourceKind(
+                source.streamUrl,
+                source.sourceKind
+            ) === PlaybackSourceKind.Native
+        );
     }
 
     private key(): string {

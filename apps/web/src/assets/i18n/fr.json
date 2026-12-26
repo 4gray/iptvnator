@@ -3605,6 +3605,7 @@
         "CONNECTING": "Connexion au moteur de sous-titres",
         "HOLDING": "Image retenue pendant {{seconds}} s pour que les sous-titres suivent",
         "LISTENING": "Écoute",
+        "LISTENING_LATE": "Écoute. Avec ce type de fichier, chaque ligne arrive quelques secondes après la parole.",
         "PROBLEM_ENGINE_UNREACHABLE": "Le moteur de sous-titres n'est pas lancé. Démarrez-le et les sous-titres se connecteront tout seuls.",
         "PROBLEM_ENGINE_ERROR": "Le moteur de sous-titres a signalé une erreur. Vérifiez sa fenêtre.",
         "PROBLEM_UNSUPPORTED_SOURCE": "Les sous-titres en direct ne peuvent pas lire le son de ce flux.",

@@ -3605,6 +3605,7 @@
         "CONNECTING": "Altyazı motoruna bağlanılıyor",
         "HOLDING": "Altyazılar yetişsin diye görüntü {{seconds}} sn bekletiliyor",
         "LISTENING": "Dinleniyor",
+        "LISTENING_LATE": "Dinleniyor. Bu tür dosyada her satır konuşmadan birkaç saniye sonra gelir.",
         "PROBLEM_ENGINE_UNREACHABLE": "Altyazı motoru çalışmıyor. Başlatın, altyazılar kendiliğinden bağlanır.",
         "PROBLEM_ENGINE_ERROR": "Altyazı motoru bir hata bildirdi. Penceresine bakın.",
         "PROBLEM_UNSUPPORTED_SOURCE": "Canlı altyazılar bu yayının sesini okuyamıyor.",

@@ -3605,6 +3605,7 @@
         "CONNECTING": "正在連線到字幕引擎",
         "HOLDING": "畫面已延後 {{seconds}} 秒，讓字幕跟上",
         "LISTENING": "正在聆聽",
+        "LISTENING_LATE": "正在聆聽。這類檔案的每一行會在語音之後幾秒出現。",
         "PROBLEM_ENGINE_UNREACHABLE": "字幕引擎未執行。啟動後字幕會自動連線。",
         "PROBLEM_ENGINE_ERROR": "字幕引擎回報了錯誤。請查看它的視窗。",
         "PROBLEM_UNSUPPORTED_SOURCE": "即時字幕無法讀取此串流的聲音。",

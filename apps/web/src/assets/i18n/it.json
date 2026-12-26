@@ -3605,6 +3605,7 @@
         "CONNECTING": "Connessione al motore dei sottotitoli",
         "HOLDING": "Immagine trattenuta per {{seconds}} s perché i sottotitoli tengano il passo",
         "LISTENING": "In ascolto",
+        "LISTENING_LATE": "In ascolto. Con questo tipo di file ogni riga arriva qualche secondo dopo il parlato.",
         "PROBLEM_ENGINE_UNREACHABLE": "Il motore dei sottotitoli non è avviato. Avvialo e i sottotitoli si collegheranno da soli.",
         "PROBLEM_ENGINE_ERROR": "Il motore dei sottotitoli ha segnalato un errore. Controlla la sua finestra.",
         "PROBLEM_UNSUPPORTED_SOURCE": "I sottotitoli dal vivo non riescono a leggere l'audio di questo flusso.",

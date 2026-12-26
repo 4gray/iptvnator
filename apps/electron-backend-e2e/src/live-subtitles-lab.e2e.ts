@@ -17,6 +17,93 @@ const ENGINE_URL = 'ws://127.0.0.1:8765';
 const CHANNEL = 'Synthetic Speech Channel';
 const LINE = 'A synthetic translated line';
 
+const FILM = 'Synthetic Plain File';
+const FIXTURES = join(__dirname, '../../xtream-mock-server/src/fixtures');
+
+type Page = Awaited<ReturnType<typeof launchElectronApp>>['mainWindow'];
+
+interface StandInEngine {
+    start: Record<string, unknown> | null;
+    samples: number;
+    firstMediaTime: number | null;
+}
+
+/** Answers on the engine's address: one cue for the first audio it gets. */
+async function routeStandInEngine(page: Page): Promise<StandInEngine> {
+    const engine: StandInEngine = {
+        start: null,
+        samples: 0,
+        firstMediaTime: null,
+    };
+    await page.routeWebSocket(ENGINE_URL, (socket) => {
+        socket.send(
+            JSON.stringify({
+                type: 'hello',
+                protocol: 1,
+                engine: 'Stand-in engine',
+            })
+        );
+        socket.onMessage((message) => {
+            if (typeof message === 'string') {
+                engine.start = JSON.parse(message);
+                socket.send(
+                    JSON.stringify({ type: 'ready', engine: 'Stand-in engine' })
+                );
+                return;
+            }
+            engine.samples += (message.byteLength - 8) / 2;
+            if (engine.firstMediaTime !== null) return;
+            engine.firstMediaTime = message.readDoubleLE(0);
+            socket.send(
+                JSON.stringify({
+                    type: 'cue',
+                    start: engine.firstMediaTime,
+                    end: engine.firstMediaTime + 60,
+                    text: LINE,
+                    sourceText: 'Eine synthetische Zeile',
+                    language: 'de',
+                })
+            );
+        });
+    });
+    return engine;
+}
+
+async function enableLab(page: Page): Promise<void> {
+    await openSettings(page);
+    await openSettingsSection(page, 'labs');
+    await setSwitch(
+        page.getByTestId('labs-liveSubtitles-toggle').getByRole('switch'),
+        true
+    );
+}
+
+async function playFromRawPlaylist(
+    page: Page,
+    name: string,
+    url: string
+): Promise<void> {
+    await page.locator('[data-test-id="header-add-source"]').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
+    await dialog
+        .locator('textarea')
+        .fill(`#EXTM3U\n#EXTINF:-1,${name}\n${url}`);
+    await dialog
+        .getByRole('button', { name: 'Add source', exact: true })
+        .click();
+    await page.locator('[data-test-id="channel-item"]').first().click();
+}
+
+async function pickSubtitles(page: Page, name: string): Promise<void> {
+    await page.locator('app-vjs-player').hover();
+    await page.getByTestId('player-controls-settings-button').click();
+    await page
+        .getByTestId('player-settings-subtitles')
+        .getByRole('radio', { name, exact: true })
+        .click();
+}
+
 /**
  * The Live subtitles lab end to end with a stand-in engine: the app reads
  * the audio Video.js appends to its Media Source, sends it as 16 kHz PCM
@@ -26,9 +113,7 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
     dataDir,
 }, testInfo) => {
     test.setTimeout(90000);
-    const segment = readFileSync(
-        join(__dirname, '../../xtream-mock-server/src/fixtures/live.mpegts')
-    );
+    const segment = readFileSync(join(FIXTURES, 'live.mpegts'));
     const server = createServer((req, res) => {
         res.setHeader('Access-Control-Allow-Origin', '*');
         if (req.url?.includes('.m3u8')) {
@@ -47,55 +132,11 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
     const { port } = server.address() as AddressInfo;
     const origin = `http://localhost:${port}`;
 
-    const engine = {
-        start: null as Record<string, unknown> | null,
-        samples: 0,
-        firstMediaTime: null as number | null,
-    };
     const launched = await launchElectronApp(dataDir);
     const page = launched.mainWindow;
     try {
-        await page.routeWebSocket(ENGINE_URL, (socket) => {
-            socket.send(
-                JSON.stringify({
-                    type: 'hello',
-                    protocol: 1,
-                    engine: 'Stand-in engine',
-                })
-            );
-            socket.onMessage((message) => {
-                if (typeof message === 'string') {
-                    engine.start = JSON.parse(message);
-                    socket.send(
-                        JSON.stringify({
-                            type: 'ready',
-                            engine: 'Stand-in engine',
-                        })
-                    );
-                    return;
-                }
-                engine.samples += (message.byteLength - 8) / 2;
-                if (engine.firstMediaTime !== null) return;
-                engine.firstMediaTime = message.readDoubleLE(0);
-                socket.send(
-                    JSON.stringify({
-                        type: 'cue',
-                        start: engine.firstMediaTime,
-                        end: engine.firstMediaTime + 60,
-                        text: LINE,
-                        sourceText: 'Eine synthetische Zeile',
-                        language: 'de',
-                    })
-                );
-            });
-        });
-
-        await openSettings(page);
-        await openSettingsSection(page, 'labs');
-        await setSwitch(
-            page.getByTestId('labs-liveSubtitles-toggle').getByRole('switch'),
-            true
-        );
+        const engine = await routeStandInEngine(page);
+        await enableLab(page);
         await openSettingsSection(page, 'live-subtitles');
         await expect(
             page.getByTestId('live-subtitles-engine-status')
@@ -108,28 +149,13 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
             path: testInfo.outputPath('live-subtitles-settings.png'),
         });
 
-        await page.locator('[data-test-id="header-add-source"]').click();
-        const dialog = page.getByRole('dialog');
-        await dialog.getByRole('radio', { name: /Raw m3u text/ }).click();
-        await dialog
-            .locator('textarea')
-            .fill(`#EXTM3U\n#EXTINF:-1,${CHANNEL}\n${origin}/speech.m3u8`);
-        await dialog
-            .getByRole('button', { name: 'Add source', exact: true })
-            .click();
-        await page.locator('[data-test-id="channel-item"]').first().click();
+        await playFromRawPlaylist(page, CHANNEL, `${origin}/speech.m3u8`);
         const video = page.locator('app-vjs-player video');
         await expect
             .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
             .toBeGreaterThan(0.2);
 
-        await page.locator('app-vjs-player').hover();
-        await page.getByTestId('player-controls-settings-button').click();
-        await page
-            .getByTestId('player-settings-subtitles')
-            .getByRole('radio', { name: 'Live translation', exact: true })
-            .click();
-
+        await pickSubtitles(page, 'Live translation');
         await page.getByTestId('player-settings-close').click();
 
         const overlay = page.getByTestId('live-subtitles');
@@ -165,13 +191,69 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
             path: testInfo.outputPath('live-subtitles-player-controls.png'),
         });
 
-        await page.locator('app-vjs-player').hover();
-        await page.getByTestId('player-controls-settings-button').click();
-        await page
-            .getByTestId('player-settings-subtitles')
-            .getByRole('radio', { name: 'Off', exact: true })
-            .click();
+        await pickSubtitles(page, 'Off');
         await expect(overlay).toHaveCount(0);
+    } finally {
+        await closeElectronApp(launched);
+        server.closeAllConnections();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+});
+
+/**
+ * A film that plays as a plain file keeps no Media Source buffers, so the
+ * app listens to the media element itself and shows the engine's line. The
+ * packaged window may read the element's sound as it is; a window served
+ * over HTTP has to load the file again with CORS first, which the unit
+ * specs of the session and the track cover.
+ */
+test('Live subtitles lab hears a film that plays as a plain file', async ({
+    dataDir,
+}) => {
+    test.setTimeout(90000);
+    const film = readFileSync(join(FIXTURES, 'live.mp4'));
+    const server = createServer((req, res) => {
+        const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
+        const start = range ? Number(range[1]) : 0;
+        const end = range?.[2] ? Number(range[2]) : film.length - 1;
+        res.writeHead(range ? 206 : 200, {
+            'Accept-Ranges': 'bytes',
+            'Content-Length': end - start + 1,
+            'Content-Type': 'video/mp4',
+            ...(range
+                ? { 'Content-Range': `bytes ${start}-${end}/${film.length}` }
+                : {}),
+        });
+        res.end(film.subarray(start, end + 1));
+    });
+    await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+
+    const launched = await launchElectronApp(dataDir);
+    const page = launched.mainWindow;
+    try {
+        const engine = await routeStandInEngine(page);
+        await enableLab(page);
+        await playFromRawPlaylist(
+            page,
+            FILM,
+            `http://localhost:${port}/film.mp4`
+        );
+        const video = page.locator('app-vjs-player video');
+        await expect
+            .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState))
+            .toBeGreaterThanOrEqual(2);
+        // The clip is six seconds long: keep it going.
+        await video.evaluate((v: HTMLVideoElement) => (v.loop = true));
+
+        await pickSubtitles(page, 'Live translation');
+        await page.getByTestId('player-settings-close').click();
+
+        const overlay = page.getByTestId('live-subtitles');
+        await expect(overlay).toHaveText(LINE, { timeout: 30000 });
+        await expect.poll(() => engine.samples).toBeGreaterThan(16000);
     } finally {
         await closeElectronApp(launched);
         server.closeAllConnections();

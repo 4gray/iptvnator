@@ -46,6 +46,18 @@ export class LiveSubtitleCueStore {
         }
     }
 
+    /** Whether stored cues already cover more than half of this span. */
+    covers(start: number, end: number): boolean {
+        let covered = 0;
+        for (const cue of this.cues) {
+            covered += Math.max(
+                0,
+                Math.min(cue.end, end) - Math.max(cue.start, start)
+            );
+        }
+        return end > start && covered > (end - start) / 2;
+    }
+
     /** The cue to show at `time`, or `null`. */
     activeAt(time: number): LiveSubtitleCue | null {
         const cues = this.cues;

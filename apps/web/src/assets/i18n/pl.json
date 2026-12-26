@@ -3605,6 +3605,7 @@
         "CONNECTING": "Łączenie z silnikiem napisów",
         "HOLDING": "Obraz wstrzymany na {{seconds}} s, aby napisy nadążały",
         "LISTENING": "Słucham",
+        "LISTENING_LATE": "Słucham. Przy tego rodzaju pliku każda linia pojawia się kilka sekund po wypowiedzi.",
         "PROBLEM_ENGINE_UNREACHABLE": "Silnik napisów nie jest uruchomiony. Uruchom go, a napisy połączą się same.",
         "PROBLEM_ENGINE_ERROR": "Silnik napisów zgłosił błąd. Sprawdź jego okno.",
         "PROBLEM_UNSUPPORTED_SOURCE": "Napisy na żywo nie mogą odczytać dźwięku tego strumienia.",

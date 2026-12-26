@@ -3605,6 +3605,7 @@
         "CONNECTING": "Verbindung zur Untertitel-Engine wird hergestellt",
         "HOLDING": "Das Bild wird {{seconds}} s angehalten, damit die Untertitel mitkommen",
         "LISTENING": "Höre zu",
+        "LISTENING_LATE": "Höre zu. Bei dieser Art von Datei kommt jede Zeile einige Sekunden nach dem Gesprochenen.",
         "PROBLEM_ENGINE_UNREACHABLE": "Die Untertitel-Engine läuft nicht. Starte sie, dann verbinden sich die Untertitel von selbst.",
         "PROBLEM_ENGINE_ERROR": "Die Untertitel-Engine hat einen Fehler gemeldet. Sieh in ihrem Fenster nach.",
         "PROBLEM_UNSUPPORTED_SOURCE": "Live-Untertitel können den Ton dieses Streams nicht lesen.",

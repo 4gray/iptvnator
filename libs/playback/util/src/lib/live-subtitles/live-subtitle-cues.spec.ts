@@ -42,6 +42,16 @@ describe('LiveSubtitleCueStore', () => {
         expect(store.activeAt(12)?.text).toBe('new wording');
     });
 
+    it('knows a span it already holds cues for', () => {
+        const store = new LiveSubtitleCueStore();
+        expect(store.covers(10, 14)).toBe(false);
+        store.add(10, 12.5, 'first half and a little more');
+        expect(store.covers(10, 14)).toBe(true);
+        expect(store.covers(11.5, 15)).toBe(false);
+        expect(store.covers(20, 24)).toBe(false);
+        expect(store.covers(12, 12)).toBe(false);
+    });
+
     it('forgets what is far behind the playhead', () => {
         const store = new LiveSubtitleCueStore();
         store.add(10, 12, 'old');

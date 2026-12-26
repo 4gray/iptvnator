@@ -3605,6 +3605,7 @@
         "CONNECTING": "Connecting to the subtitle engine",
         "HOLDING": "Holding the picture for {{seconds}} s so the subtitles can keep up",
         "LISTENING": "Listening",
+        "LISTENING_LATE": "Listening. With this kind of file each line comes a few seconds after the speech.",
         "PROBLEM_ENGINE_UNREACHABLE": "The subtitle engine is not running. Start it and the subtitles will connect by themselves.",
         "PROBLEM_ENGINE_ERROR": "The subtitle engine reported an error. Check its window.",
         "PROBLEM_UNSUPPORTED_SOURCE": "Live subtitles cannot read the sound of this stream.",

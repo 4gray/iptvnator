@@ -17,6 +17,9 @@ import { MediaSourceTap } from './media-source-tap';
 /** How far a held live picture runs behind its audio, in seconds. */
 const LIVE_SUBTITLE_LEAD_SECONDS = 12;
 
+/** A reload for the subtitles' sake brings its player back within this. */
+const KEEP_ACROSS_RELOAD_MS = 20_000;
+
 const TEXT = 'LIVE_SUBTITLES';
 
 /** Whether this runtime can read and decode a player's buffered audio. */
@@ -42,6 +45,7 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
     private readonly translate = inject(TranslateService);
     private readonly tap = new MediaSourceTap();
     private readonly supported = liveSubtitlesSupported();
+    private keptUntil = 0;
 
     constructor() {
         effect(() => {
@@ -71,7 +75,9 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
                     seconds: status.seconds,
                 });
             case 'listening':
-                return this.translate.instant(`${TEXT}.LISTENING`);
+                return this.translate.instant(
+                    `${TEXT}.${status.late ? 'LISTENING_LATE' : 'LISTENING'}`
+                );
             case 'running':
                 return null;
             case 'problem':
@@ -86,7 +92,8 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
     start(
         video: HTMLVideoElement,
         isLive: () => boolean,
-        onView: (view: LiveSubtitleView) => void
+        onView: (view: LiveSubtitleView) => void,
+        reloadReadable?: () => boolean
     ): LiveSubtitleRun {
         const options =
             this.settings.resolvedLabs().liveSubtitlesOptions ??
@@ -105,7 +112,18 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
                 ? LIVE_SUBTITLE_LEAD_SECONDS
                 : 0,
             onView,
+            reloadReadable,
         });
+    }
+
+    keepAcrossReload(): void {
+        this.keptUntil = Date.now() + KEEP_ACROSS_RELOAD_MS;
+    }
+
+    takeKept(): boolean {
+        const kept = Date.now() < this.keptUntil;
+        this.keptUntil = 0;
+        return kept;
     }
 
     private enabled(): boolean {

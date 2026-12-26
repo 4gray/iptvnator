@@ -26,14 +26,28 @@ function setup(available = true) {
         trackLabel: () => 'Live translation',
         describe: (status: LiveSubtitleStatus) =>
             status.kind === 'running' ? null : `status: ${status.kind}`,
+        starts: 0,
+        kept: false,
+        reload: null as (() => boolean) | null,
         start(
             _video: HTMLVideoElement,
             isLive: () => boolean,
-            onView: (view: LiveSubtitleView) => void
+            onView: (view: LiveSubtitleView) => void,
+            reloadReadable?: () => boolean
         ) {
+            this.starts += 1;
             this.emit = onView;
             this.live = isLive;
+            this.reload = reloadReadable ?? null;
             return { stop: () => (this.stops += 1) };
+        },
+        keepAcrossReload() {
+            this.kept = true;
+        },
+        takeKept() {
+            const kept = this.kept;
+            this.kept = false;
+            return kept;
         },
     };
     const engine = {
@@ -141,5 +155,46 @@ describe('LiveSubtitleTrack', () => {
         void again.setSubtitleTrack?.(LIVE_SUBTITLE_TRACK_ID);
         track.bind(video, {});
         expect(port.stops).toBe(2);
+    });
+
+    it('comes back by itself on the player that replaces one reloaded for it', () => {
+        const { track, wrapped, port, video, overlay } = setup();
+        const host = { reloads: 0, allow: true };
+        track.setPort(port, {
+            reloadReadable: () => {
+                host.reloads += 1;
+                return host.allow;
+            },
+        });
+        void wrapped.setSubtitleTrack?.(LIVE_SUBTITLE_TRACK_ID);
+        expect(port.reload?.()).toBe(true);
+        expect(host.reloads).toBe(1);
+        expect(port.kept).toBe(true);
+
+        // The view mounts the media again: the same choice is still on.
+        const reloaded = track.bind(video, {});
+        expect(port.stops).toBe(1);
+        expect(port.starts).toBe(2);
+        expect(reloaded.getSubtitleTracks?.()[0].selected).toBe(true);
+        expect(overlay()).not.toBeNull();
+
+        // Only once: the next attachment starts without it.
+        const next = track.bind(video, {});
+        expect(port.starts).toBe(2);
+        expect(next.getSubtitleTracks?.()[0].selected).toBe(false);
+    });
+
+    it('does not wait for a reload the host refuses or that is not needed', () => {
+        const { track, wrapped, port } = setup();
+        void wrapped.setSubtitleTrack?.(LIVE_SUBTITLE_TRACK_ID);
+        // No host at all: nothing can reload.
+        expect(port.reload?.()).toBe(false);
+        expect(port.kept).toBe(false);
+
+        track.setPort(port, { reloadReadable: () => true });
+        expect(port.reload?.()).toBe(true);
+        // The sound came on this very player after all.
+        port.emit?.({ text: null, status: { kind: 'listening', late: true } });
+        expect(port.kept).toBe(false);
     });
 });

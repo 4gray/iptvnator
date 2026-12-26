@@ -1,18 +1,15 @@
 import {
     Fmp4AudioDemuxer,
     type Fmp4AudioTrack,
-    LIVE_SUBTITLE_SAMPLE_RATE,
-    PcmResampler,
-    floatToPcm16,
     fmp4AudioDecoderConfig,
 } from '@iptvnator/playback/util';
+import {
+    type LiveSubtitleAudioFrame,
+    LiveSubtitlePcmStage,
+} from './live-subtitle-pcm-stage';
 import type { MediaSourceTapChunk } from './media-source-tap';
 
-/** Mono 16 kHz PCM with the media time of its first sample. */
-export interface LiveSubtitleAudioFrame {
-    readonly mediaTime: number;
-    readonly pcm: Int16Array;
-}
+export type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
 
 /** Why no audio comes out: a format the tap cannot read, or a decoder fault. */
 export type LiveSubtitleAudioIssue = 'unsupported-audio' | 'decode-error';
@@ -27,11 +24,6 @@ export interface LiveSubtitleAudioPipelineConfig {
     };
 }
 
-/** Frames are sent on in pieces of at least this many samples (0.25 s). */
-const MIN_FRAME_SAMPLES = LIVE_SUBTITLE_SAMPLE_RATE / 4;
-/** A larger step between two decoded blocks is a break in the audio. */
-const GAP_TOLERANCE_SECONDS = 0.06;
-
 /**
  * Turns the fragmented MP4 a player appends into 16 kHz mono PCM: finds the
  * audio track, decodes it with WebCodecs in one continuous decoder (so
@@ -41,24 +33,19 @@ const GAP_TOLERANCE_SECONDS = 0.06;
  */
 export class LiveSubtitleAudioPipeline {
     private readonly demuxers = new Map<number, Fmp4AudioDemuxer>();
-    private readonly resampler = new PcmResampler();
+    private readonly stage: LiveSubtitlePcmStage;
     private activeBufferId: number | null = null;
     private decoder: AudioDecoder | null = null;
     private decoderGeneration = 0;
-    /** Media time expected for the next decoded block. */
-    private nextInputTime: number | null = null;
-    /** Media time of the next resampled sample. */
-    private outputTime = 0;
-    private pending: Int16Array[] = [];
-    private pendingSamples = 0;
-    private pendingTime = 0;
     private closed = false;
 
-    constructor(private readonly config: LiveSubtitleAudioPipelineConfig) {}
+    constructor(private readonly config: LiveSubtitleAudioPipelineConfig) {
+        this.stage = new LiveSubtitlePcmStage(config.onAudio);
+    }
 
     /** Media time up to which audio has been handed on, or `null` before any. */
     get audioEndTime(): number | null {
-        return this.nextInputTime;
+        return this.stage.endTime;
     }
 
     push(chunk: MediaSourceTapChunk): void {
@@ -99,27 +86,14 @@ export class LiveSubtitleAudioPipeline {
 
     /** Sends on whatever is batched; called when the appends pause. */
     flush(): void {
-        if (this.pendingSamples === 0) {
-            return;
-        }
-        const pcm = new Int16Array(this.pendingSamples);
-        let offset = 0;
-        for (const part of this.pending) {
-            pcm.set(part, offset);
-            offset += part.length;
-        }
-        const mediaTime = this.pendingTime;
-        this.pending = [];
-        this.pendingSamples = 0;
-        this.config.onAudio({ mediaTime, pcm });
+        this.stage.flush();
     }
 
     close(): void {
         this.closed = true;
         this.closeDecoder();
         this.demuxers.clear();
-        this.pending = [];
-        this.pendingSamples = 0;
+        this.stage.discard();
     }
 
     private codecs() {
@@ -148,7 +122,7 @@ export class LiveSubtitleAudioPipeline {
         const decoder = new AudioDecoder({
             output: (data) => {
                 if (generation === this.decoderGeneration && !this.closed) {
-                    this.handleDecoded(data);
+                    this.stage.accept(data, data.timestamp / 1e6);
                 }
                 data.close();
             },
@@ -175,47 +149,6 @@ export class LiveSubtitleAudioPipeline {
         this.decoder = decoder;
     }
 
-    private handleDecoded(data: AudioData): void {
-        const time = data.timestamp / 1e6;
-        const frames = data.numberOfFrames;
-        const rate = data.sampleRate;
-        if (
-            this.nextInputTime === null ||
-            Math.abs(time - this.nextInputTime) > GAP_TOLERANCE_SECONDS
-        ) {
-            this.flush();
-            this.resampler.reset();
-            this.outputTime = time;
-        }
-        this.nextInputTime = time + frames / rate;
-
-        const mono = new Float32Array(frames);
-        const channels = data.numberOfChannels;
-        const plane = channels > 1 ? new Float32Array(frames) : mono;
-        for (let channel = 0; channel < channels; channel += 1) {
-            data.copyTo(plane, { planeIndex: channel, format: 'f32-planar' });
-            if (channels > 1) {
-                for (let index = 0; index < frames; index += 1) {
-                    mono[index] += plane[index] / channels;
-                }
-            }
-        }
-
-        const resampled = this.resampler.process(mono, rate);
-        if (resampled.length === 0) {
-            return;
-        }
-        if (this.pendingSamples === 0) {
-            this.pendingTime = this.outputTime;
-        }
-        this.pending.push(floatToPcm16(resampled));
-        this.pendingSamples += resampled.length;
-        this.outputTime += resampled.length / LIVE_SUBTITLE_SAMPLE_RATE;
-        if (this.pendingSamples >= MIN_FRAME_SAMPLES) {
-            this.flush();
-        }
-    }
-
     private fail(issue: LiveSubtitleAudioIssue): void {
         this.closeDecoder();
         this.config.onIssue(issue);
@@ -225,7 +158,7 @@ export class LiveSubtitleAudioPipeline {
         this.decoderGeneration += 1;
         const decoder = this.decoder;
         this.decoder = null;
-        this.nextInputTime = null;
+        this.stage.restart();
         if (decoder && decoder.state !== 'closed') {
             try {
                 decoder.close();

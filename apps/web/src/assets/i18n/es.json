@@ -3605,6 +3605,7 @@
         "CONNECTING": "Conectando con el motor de subtítulos",
         "HOLDING": "Imagen retenida {{seconds}} s para que los subtítulos lleguen a tiempo",
         "LISTENING": "Escuchando",
+        "LISTENING_LATE": "Escuchando. Con este tipo de archivo cada línea llega unos segundos después del habla.",
         "PROBLEM_ENGINE_UNREACHABLE": "El motor de subtítulos no está en marcha. Inícialo y los subtítulos se conectarán solos.",
         "PROBLEM_ENGINE_ERROR": "El motor de subtítulos ha informado de un error. Revisa su ventana.",
         "PROBLEM_UNSUPPORTED_SOURCE": "Los subtítulos en directo no pueden leer el sonido de esta emisión.",

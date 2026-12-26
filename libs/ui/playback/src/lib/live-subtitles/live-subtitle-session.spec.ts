@@ -3,6 +3,7 @@ import {
     type LiveSubtitleSessionConfig,
     type LiveSubtitleView,
 } from './live-subtitle-session';
+import type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
 import {
     FakeEngineSocket,
     FakeVideo,
@@ -113,14 +114,18 @@ describe('LiveSubtitleSession', () => {
         const session = start();
         FakeEngineSocket.last.open();
         video.currentTime = 50;
-        for (const text of ['first late line', 'second late line']) {
-            FakeEngineSocket.last.message({
-                type: 'cue',
-                start: 45,
-                end: 47,
-                text,
-            });
-        }
+        FakeEngineSocket.last.message({
+            type: 'cue',
+            start: 45,
+            end: 47,
+            text: 'first late line',
+        });
+        FakeEngineSocket.last.message({
+            type: 'cue',
+            start: 47.2,
+            end: 49,
+            text: 'second late line',
+        });
         FakeEngineSocket.last.message({
             type: 'cue',
             start: 10,
@@ -133,6 +138,118 @@ describe('LiveSubtitleSession', () => {
         tick();
         expect(last().text).toBe('second late line');
         session.stop();
+    });
+
+    it('listens to the element itself when a plain file plays, with lines after the speech', () => {
+        const { tap, video, start, last } = setup({
+            capture: (_video, onAudio) => {
+                ears.onAudio = onAudio;
+                return capture;
+            },
+            isLive: () => true,
+            leadSeconds: 12,
+        });
+        const ears: { onAudio?: (frame: LiveSubtitleAudioFrame) => void } = {};
+        const capture = {
+            endTime: null as number | null,
+            flushes: 0,
+            reanchors: 0,
+            stops: 0,
+            flush() {
+                this.flushes += 1;
+            },
+            reanchor() {
+                this.reanchors += 1;
+            },
+            stop() {
+                this.stops += 1;
+            },
+        };
+        tap.source = false;
+        video.currentSrc = 'http://localhost/film.mkv';
+        video.currentTime = 30;
+        const session = start();
+        FakeEngineSocket.last.open();
+        tick();
+        expect(ears.onAudio).toBeDefined();
+        capture.endTime = 31;
+        ears.onAudio?.({ mediaTime: 30, pcm: new Int16Array(16000) });
+        tick(400);
+        // No hold although the stream is live: there is nothing to wait for.
+        expect(video.pauses).toBe(0);
+        expect(last().status).toEqual({ kind: 'listening', late: true });
+        expect(FakeEngineSocket.last.audioTimes()).toEqual([30]);
+        expect(capture.flushes).toBeGreaterThan(0);
+
+        video.currentTime = 36;
+        FakeEngineSocket.last.message({
+            type: 'cue',
+            start: 30,
+            end: 33,
+            text: 'a line after the speech',
+        });
+        tick();
+        expect(last().text).toBe('a line after the speech');
+
+        // Back to the phrase: its cue is in place, and hearing it again
+        // does not show it a second time.
+        video.currentTime = 30.5;
+        video.dispatchEvent(new Event('seeking'));
+        expect(capture.reanchors).toBe(1);
+        tick();
+        expect(last().text).toBe('a line after the speech');
+        video.currentTime = 36;
+        FakeEngineSocket.last.message({
+            type: 'cue',
+            start: 30.1,
+            end: 33,
+            text: 'a line after the speech',
+        });
+        tick();
+        expect(last().text).toBeNull();
+        session.stop();
+        expect(capture.stops).toBe(1);
+    });
+
+    it('asks the host to reload a plain file whose sound may not be read', () => {
+        const reloads = { asked: 0, allow: true };
+        const { tap, video, start, last } = setup({
+            capture: () => 'cross-origin',
+            reloadReadable: () => {
+                reloads.asked += 1;
+                return reloads.allow;
+            },
+        });
+        tap.source = false;
+        video.currentSrc = 'http://localhost/film.mp4';
+        const session = start();
+        FakeEngineSocket.last.open();
+        tick(2000);
+        expect(reloads.asked).toBe(1);
+        expect(last().status.kind).toBe('waiting');
+        // The reload never came: say so instead of waiting for ever.
+        tick(15_000);
+        expect(last().status).toEqual({
+            kind: 'problem',
+            problem: 'unsupported-source',
+        });
+        session.stop();
+
+        reloads.allow = false;
+        const refused = setup({
+            capture: () => 'cross-origin',
+            reloadReadable: () => false,
+        });
+        refused.tap.source = false;
+        refused.video.currentSrc = 'http://localhost/film.mp4';
+        const second = refused.start();
+        FakeEngineSocket.last.open();
+        tick(200);
+        expect(refused.last().status).toEqual({
+            kind: 'problem',
+            problem: 'unsupported-source',
+        });
+        second.stop();
     });
 
     it('starts from the buffered audio around the playhead when turned on mid-film', () => {
