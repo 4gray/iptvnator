@@ -193,7 +193,9 @@ What the helper does when there is nothing ahead:
 - When mpv starts the stream once more (a reconnect) the helper sends
   `reloaded` and reads from the new playhead. The stream may count its time
   from zero again, so the session drops the lines it kept, and a reported
-  "cannot read the sound" is taken back. The hold is not repeated: after a
+  "cannot read the sound" is taken back. The engine still answers the phrase
+  that the break cut off, with its time on the old clock: from then on the
+  session takes no line that starts after the sound it has sent. The hold is not repeated: after a
   reconnect the lines of a live stream come late.
 - mpv before 0.39 reports no cache end per stream. The helper then takes the
   end of the whole cache, which puts a line up to about 0.2 s off. The

@@ -112,11 +112,18 @@ export class LiveSubtitleSession {
     /** Audio was decoded while no engine was there to take it. */
     private missedAudio = false;
     private stopped = false;
+    /**
+     * Once the stream was loaded again: how far its new clock was sent to
+     * the engine. A line past that is the phrase the break cut off, which
+     * the engine still answers with its time on the old clock.
+     */
+    private heardSinceReload: number | null = null;
     private readonly onSeeking = () => this.resync();
     /** A stream that was loaded again may count its time from zero. */
     private readonly onEmptied = () => {
         this.cues.clear();
         this.lateLines.clear();
+        this.heardSinceReload = 0;
         if (this.problem === 'unsupported-source') {
             this.problem = null;
         }
@@ -157,6 +164,9 @@ export class LiveSubtitleSession {
         }
         if (this.client) {
             this.client.sendAudio(frame);
+            if (this.heardSinceReload !== null) {
+                this.heardSinceReload = Math.max(this.heardSinceReload, end);
+            }
         } else {
             this.missedAudio = true;
         }
@@ -279,6 +289,9 @@ export class LiveSubtitleSession {
     }
 
     private addCue(start: number, end: number, text: string): void {
+        if (this.heardSinceReload !== null && start > this.heardSinceReload) {
+            return;
+        }
         const now = this.clock.currentTime;
         this.heardCue = true;
         const late = LiveSubtitleLateLines.isLate(start, now);

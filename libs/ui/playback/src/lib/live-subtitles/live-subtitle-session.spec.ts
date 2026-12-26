@@ -453,6 +453,29 @@ describe('LiveSubtitleSession', () => {
         player.currentTime = 25.5;
         tick();
         expect(last().text).toBeNull();
+
+        // The phrase the break cut off is answered late, with its time on
+        // the old clock, which the new one has not reached.
+        player.currentTime = 1;
+        hear({ mediaTime: 0, pcm: new Int16Array(32000) });
+        FakeEngineSocket.last.message({
+            type: 'cue',
+            start: 28,
+            end: 30,
+            text: 'Cut off by the reconnect',
+        });
+        FakeEngineSocket.last.message({
+            type: 'cue',
+            start: 1.5,
+            end: 3,
+            text: 'After the reconnect',
+        });
+        player.currentTime = 28.5;
+        tick();
+        expect(last().text).toBeNull();
+        player.currentTime = 2;
+        tick();
+        expect(last().text).toBe('After the reconnect');
         session.stop();
     });
 
