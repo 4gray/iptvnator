@@ -127,10 +127,10 @@ Two portal modes exist, persisted per playlist as
   of the JSON envelope (`{js: {error|msg}}`) some panels answer instead —
   lives in `libs/shared/interfaces/src/lib/stalker-auth-failure.util.ts`, so
   the Electron main process (where the bodies actually arrive) and the
-  renderer classify identically; `stalker-portal-discovery.utils.ts`
-  re-exports it. The body match is anchored to the whole reply: these are
-  bare phrases, and a substring rule also accepted a short proxy or WAF page
-  containing one, which then triggered portal reclassification against a
+  renderer classify identically. `stalker-portal-discovery.utils.ts`
+  re-exports the response and message matchers. Body matching is anchored to
+  the whole reply. A substring rule also accepted a short proxy or WAF page
+  containing one of the phrases, triggering reclassification against a
   portal that never answered. The structured `js.error`/`js.msg` fields keep
   the wider phrase set (`Invalid token`, `Auth failed`, bare `unauthorized`),
   since a panel fills those in deliberately. While a full portal is the

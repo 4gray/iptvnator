@@ -147,7 +147,6 @@ export function buildStalkerPortalPageCandidates(pageUrl: string): string[] {
  * repair and the session service already import it from this module.
  */
 export {
-    isStalkerAuthFailureBody,
     isStalkerAuthFailureMessage,
     isStalkerAuthFailureResponse,
 } from '@iptvnator/shared/interfaces';
