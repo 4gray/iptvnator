@@ -23,7 +23,7 @@ import {
     SportsVisitMemory,
     sportsDayWindow,
     type SportsGuideResult,
-} from '@iptvnator/services';
+} from '@iptvnator/services/sports';
 import {
     epgOffsetMs,
     playlistDisplayLabel,
@@ -39,6 +39,10 @@ import {
     type SportsViewState,
     type SportsWatchRequest,
 } from '@iptvnator/ui/shared-portals';
+import {
+    MiniPlayerPreviewService,
+    previewChannelKey,
+} from '@iptvnator/ui/playback/mini-player-preview';
 
 const CLOCK_TICK_MS = 30_000;
 const MINUTE_MS = 60_000;
@@ -68,6 +72,7 @@ const SEARCH_DEBOUNCE_MS = 250;
             [follows]="sports.follows()"
             [query]="query()"
             [memory]="viewMemory"
+            [playing]="preview.playing()"
             (queryCleared)="clearQuery()"
             (filtersChanged)="setFilters($event)"
             (followsChanged)="sports.setFollows($event)"
@@ -75,7 +80,7 @@ const SEARCH_DEBOUNCE_MS = 250;
             (playlistChanged)="playlistId.set($event)"
             (selectionChanged)="selection.set($event)"
             (refresh)="reload(true)"
-            (watch)="watch($event)"
+            (watch)="toggle($event)"
             (programme)="showProgramme($event)"
             (settingsRequested)="openEpgSettings()"
         />
@@ -85,6 +90,7 @@ const SEARCH_DEBOUNCE_MS = 250;
 })
 export class SportsRouteComponent {
     protected readonly sports = inject(SportsGuideService);
+    protected readonly preview = inject(MiniPlayerPreviewService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
@@ -264,7 +270,18 @@ export class SportsRouteComponent {
         this.forced.update((count) => count + 1);
     }
 
-    watch({ option, title }: SportsWatchRequest): void {
+    /** Play on a channel, or on the one already playing to stop it. */
+    toggle(request: SportsWatchRequest): void {
+        if (previewChannelKey(request.option) === this.preview.playing())
+            this.preview.stop();
+        else void this.watch(request);
+    }
+
+    /**
+     * Tries the channel out in the mini player's window, so the list stays
+     * for the next one; where the window cannot play it, opens its page.
+     */
+    async watch({ option, title }: SportsWatchRequest): Promise<void> {
         const type = this.guide()?.playlists.find(
             (list) => list.id === option.playlistId
         )?.type;
@@ -282,8 +299,22 @@ export class SportsRouteComponent {
                         option.itemId ?? ''
                     )
                   : null;
-        if (target)
-            void this.router.navigate(target.link, { state: target.state });
+        if (!target) return;
+        const url = this.router.createUrlTree(target.link);
+        const shown = await this.preview.open(
+            {
+                playlistId: option.playlistId,
+                itemId: option.itemId ?? '',
+                name: option.name || title,
+            },
+            {
+                url: this.router.serializeUrl(url),
+                state: target.state,
+                resume: false,
+            }
+        );
+        if (!shown)
+            await this.router.navigate(target.link, { state: target.state });
     }
 
     /**
@@ -305,7 +336,9 @@ export class SportsRouteComponent {
                 primaryAction: option ? 'live' : null,
             })
             .subscribe((action) => {
-                if (action === 'live' && option) this.watch({ option, title });
+                if (action !== 'live' || !option) return;
+                if (previewChannelKey(option) !== this.preview.playing())
+                    void this.watch({ option, title });
             });
     }
 

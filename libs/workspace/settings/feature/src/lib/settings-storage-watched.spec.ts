@@ -1,4 +1,4 @@
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { findWatchedDownloads } from './settings-storage-watched';
 

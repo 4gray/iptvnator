@@ -5,8 +5,14 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+    SourceChoiceService,
+    SourceStatusService,
+} from '@iptvnator/portal/shared/data-access';
+import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
+import {
     connectDashboardTmdbRails,
     type DashboardTmdbRailsHost,
+    keepDashboardTmdbSourcesChecked,
 } from './dashboard-tmdb-rails';
 
 function connect() {
@@ -113,5 +119,66 @@ describe('connectDashboardTmdbRails', () => {
 
         expect(trendingLoad).toHaveBeenCalledTimes(1);
         expect(recommendationsLoad).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('keepDashboardTmdbSourcesChecked', () => {
+    it('checks the sources of the rails that are shown', () => {
+        const ensureChecked = jest.fn();
+        const source = (id: string) => ({
+            playlist: { _id: id, title: id, url: `http://${id}.test` },
+            status: { reachability: 'unknown' },
+        });
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: SourceChoiceService,
+                    useValue: {
+                        sources: () =>
+                            new Map(
+                                ['trending', 'similar'].map((id) => [
+                                    id,
+                                    source(id),
+                                ])
+                            ),
+                    },
+                },
+                {
+                    provide: SourceStatusService,
+                    useValue: {
+                        supportsStatusFilter: true,
+                        tracks: () => true,
+                        ensureChecked,
+                    },
+                },
+            ],
+        });
+        const shown = signal({
+            tmdbTrending: true,
+            tmdbRecommendations: false,
+        });
+        const rail = (playlistId: string) => {
+            const match = { playlistId } as CatalogTitleMatch;
+            return {
+                items: () => [{ match }, { match: null }],
+                candidates: () => [match],
+            };
+        };
+        TestBed.runInInjectionContext(() =>
+            keepDashboardTmdbSourcesChecked(
+                shown,
+                rail('trending'),
+                rail('similar')
+            )
+        );
+        const checked = () =>
+            ensureChecked.mock.calls.map(([playlist]) => playlist._id);
+        TestBed.tick();
+        TestBed.tick();
+        expect(new Set(checked())).toEqual(new Set(['trending']));
+
+        shown.set({ tmdbTrending: true, tmdbRecommendations: true });
+        TestBed.tick();
+        expect(checked()).toContain('similar');
     });
 });

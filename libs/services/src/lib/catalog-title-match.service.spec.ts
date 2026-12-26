@@ -8,6 +8,7 @@ import {
     TITLE_MATCH_TITLE_LIMIT,
     groupTitleMatchesByKey,
     pickTitleMatch,
+    type SourceRank,
 } from './catalog-title-match.service';
 import { ParentalLockService } from './parental-lock/parental-lock.service';
 import { SettingsStore } from './settings-store.service';
@@ -193,6 +194,55 @@ describe('catalog title matching', () => {
             expect(
                 pick({ titles: ['Unmatched'], year: null }, [match()])
             ).toBeNull();
+        });
+
+        describe('with a source ranking', () => {
+            const ranks: Record<string, SourceRank | null> = {
+                current: { group: 0, order: 0 },
+                answers: { group: 1, order: 0 },
+                unknown: { group: 1, order: 1 },
+                silent: { group: 2, order: 0 },
+                expired: null,
+            };
+            const pickFrom = (rows: Partial<CatalogTitleMatch>[]) =>
+                pickTitleMatch(
+                    { type: 'movie', titles: ['Dune'], year: 2021 },
+                    groupTitleMatchesByKey(rows.map(match)),
+                    ({ playlistId }) => ranks[playlistId]
+                )?.playlistId ?? null;
+
+            it('prefers the browsed source, then one that may answer, over a better year', () => {
+                const silent = { playlistId: 'silent', trailingYear: 2021 };
+                const answers = { playlistId: 'answers', trailingYear: 2021 };
+                expect(pickFrom([silent, { playlistId: 'unknown' }])).toBe(
+                    'unknown'
+                );
+                expect(pickFrom([answers, { playlistId: 'current' }])).toBe(
+                    'current'
+                );
+            });
+
+            it('lets the year decide between sources that may answer, then the source', () => {
+                expect(
+                    pickFrom([
+                        { playlistId: 'answers' },
+                        { playlistId: 'unknown', trailingYear: 2021 },
+                    ])
+                ).toBe('unknown');
+                expect(
+                    pickFrom([
+                        { playlistId: 'unknown' },
+                        { playlistId: 'answers' },
+                    ])
+                ).toBe('answers');
+            });
+
+            it('never picks an excluded source or a contradicting year', () => {
+                expect(pickFrom([{ playlistId: 'expired' }])).toBeNull();
+                expect(
+                    pickFrom([{ playlistId: 'current', trailingYear: 1984 }])
+                ).toBeNull();
+            });
         });
     });
 });
@@ -388,6 +438,23 @@ describe('CatalogTitleMatchService requests', () => {
             );
         }
     );
+
+    it('shares a batch that is still running, and asks again afterwards', async () => {
+        const dbMatchTitles = jest.fn(async (batch: string[]) =>
+            batch.map(match)
+        );
+        const service = setUp(dbMatchTitles);
+
+        const [first, second] = await Promise.all([
+            service.matchTitles(['A']),
+            service.matchTitles(['A', 'A']),
+        ]);
+        expect(second).toEqual(first);
+        expect(dbMatchTitles).toHaveBeenCalledTimes(1);
+
+        await service.matchTitles(['A']);
+        expect(dbMatchTitles).toHaveBeenCalledTimes(2);
+    });
 
     it('drops duplicates and blanks and keeps the overall title cap', async () => {
         const dbMatchTitles = jest.fn(async (batch: string[]) =>

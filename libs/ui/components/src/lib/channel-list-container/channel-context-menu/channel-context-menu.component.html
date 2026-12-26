@@ -9,6 +9,33 @@
 ></div>
 
 <mat-menu #menu="matMenu">
+    @if (rowActions()?.programme) {
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="channel-program-details"
+            (click)="openProgramme()"
+        >
+            <mat-icon>info</mat-icon>
+            <span>{{ 'CHANNELS.SHOW_PROGRAM_DETAILS' | translate }}</span>
+        </button>
+    }
+    @if (rowActions()?.favorite; as favorite) {
+        <button
+            mat-menu-item
+            type="button"
+            data-testid="channel-toggle-favorite"
+            (click)="toggleFavorite(favorite, $event)"
+        >
+            <mat-icon>{{ favoriteIcon(favorite.active) }}</mat-icon>
+            <span>{{
+                (favorite.active
+                    ? 'CHANNELS.REMOVE_FAVORITE'
+                    : 'CHANNELS.ADD_FAVORITE'
+                ) | translate
+            }}</span>
+        </button>
+    }
     @if (showMapEpg()) {
         <button mat-menu-item type="button" (click)="mapEpg.emit()">
             <mat-icon>settings_remote</mat-icon>
@@ -17,7 +44,7 @@
     }
     @if (showDetails()) {
         <button mat-menu-item type="button" (click)="details.emit()">
-            <mat-icon>info</mat-icon>
+            <mat-icon>live_tv</mat-icon>
             <span>{{ 'CHANNELS.SHOW_DETAILS' | translate }}</span>
         </button>
     }

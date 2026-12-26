@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { DataService, SettingsStore } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import type {
     PlaylistMeta,
     TmdbRecommendation,
@@ -37,12 +38,21 @@ describe(StalkerSimilarService.name, () => {
     const send = jest.fn();
     let service: StalkerSimilarService;
     let localCatalog = false;
+    const matchTitles = jest.fn();
 
     beforeEach(() => {
         send.mockReset();
+        matchTitles.mockReset().mockResolvedValue([]);
         localCatalog = false;
         TestBed.configureTestingModule({
             providers: [
+                {
+                    provide: CatalogTitleMatchService,
+                    useValue: {
+                        matchTitles,
+                        visibleMatches: (matches: unknown[]) => matches,
+                    },
+                },
                 { provide: DataService, useValue: { sendIpcEvent: send } },
                 {
                     provide: SettingsStore,
@@ -222,5 +232,51 @@ describe(StalkerSimilarService.name, () => {
         } finally {
             delete (window as unknown as { electron?: unknown }).electron;
         }
+    });
+
+    it('takes every title from the local copy, one of several copies included', async () => {
+        localCatalog = true;
+        const titles = Array.from(
+            { length: 6 },
+            (_, index) => `Fictional Ridge ${index + 10}`
+        );
+        const copy = (id: string, queryTitle: string, playlistId: string) => ({
+            queryTitle,
+            playlistId,
+            type: 'movie',
+            stalker: {
+                section: 'vod',
+                providerId: id,
+                categoryId: 'fixture-category',
+                item: row(id, queryTitle),
+            },
+        });
+        matchTitles.mockResolvedValue([
+            copy('90', titles[0], 'other-source'),
+            ...titles.map((title, index) =>
+                copy(String(index + 1), title, 'fixture-source')
+            ),
+            copy('91', titles[0], 'fixture-source'),
+        ]);
+
+        const results = await service.match(
+            playlist,
+            current,
+            titles.map((title, index) => recommendation(title, 40 + index)),
+            new AbortController().signal
+        );
+
+        expect(results.map(({ item }) => item.id)).toEqual([
+            '1',
+            '2',
+            '3',
+            '4',
+            '5',
+            '6',
+        ]);
+        expect(matchTitles).toHaveBeenCalledWith(titles, {
+            includeStalker: true,
+        });
+        expect(send).not.toHaveBeenCalled();
     });
 });

@@ -45,6 +45,7 @@
                 "
                 [posterUrl]="item.posterUrl ?? ''"
                 [title]="item.name"
+                [sourceLabel]="sourceLabel(item)"
                 [type]="item.contentType"
                 [showTypeBadge]="false"
                 [date]="item.addedAt ?? item.viewedAt"
