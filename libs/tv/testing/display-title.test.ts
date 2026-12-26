@@ -4,10 +4,10 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { mediaTitle, type Media, type Progress } from '@iptvnator/tv/util';
 import { Poster, Hero, ResumeCard, ChannelCard } from '@iptvnator/tv/ui';
-import { tvDisplayTitle } from '../ui/src/display-title';
+import { tvDisplayTitle } from '@iptvnator/tv/ui';
 import { browser } from './dom';
-import { EpisodeCard } from '../feature/src/episode-card';
-import type { TvModel } from '../feature/src/use-tv';
+import { EpisodeCard } from '@iptvnator/tv/feature/episode-card';
+import type { TvModel } from '@iptvnator/tv/feature';
 
 test('only known decorative tokens after a language prefix are replaced for TV display', () => {
     for (const [raw, expected] of [
@@ -156,7 +156,7 @@ test('channel and episode display sanitize only provider media titles and retain
                     tv,
                     item: episode,
                     index: 0,
-                    onFocus: () => {},
+                    onFocus: () => undefined,
                 }),
                 root
             )
