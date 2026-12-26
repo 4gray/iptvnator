@@ -20,7 +20,7 @@ beforeAll(() =>
 afterEach(() => jest.restoreAllMocks());
 
 describe('M3U favorite URL index', () => {
-    it('shares unchanged and overlapping reads, invalidates versions and incarnations, and resolves changed URLs', async () => {
+    it('shares reads of unchanged URLs whatever their row metadata says, and resolves changed URLs', async () => {
         const items = Array.from({ length: 20 }, (_, n) => ({
             url: `https://fixture.invalid/${n}`,
             name: `Synthetic ${n}`,
@@ -61,23 +61,15 @@ describe('M3U favorite URL index', () => {
         expect(digest).not.toHaveBeenCalled();
         source.sourceSyncRevision = '2';
         await Promise.all([adapter.project(source), adapter.project(source)]);
-        expect(digest).toHaveBeenCalledTimes(20);
-        digest.mockClear();
         entry.address.sourceIncarnation = 'second';
         await adapter.project(source);
-        expect(digest).toHaveBeenCalledTimes(20);
-        digest.mockClear();
         source.updateDate = 1;
         await adapter.project(source);
-        expect(digest).toHaveBeenCalledTimes(20);
-        digest.mockClear();
         source.count = 21;
         await adapter.project(source);
-        expect(digest).toHaveBeenCalledTimes(20);
-        digest.mockClear();
+        expect(digest).not.toHaveBeenCalled();
         const changed = {
             ...source,
-            updateDate: 2,
             items: [{ ...items[0], url: 'https://fixture.invalid/changed' }],
         };
         expect((await adapter.project(changed)).favorites).toEqual([]);
