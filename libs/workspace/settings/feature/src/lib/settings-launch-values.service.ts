@@ -1,4 +1,6 @@
-import { Injectable } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { inject, Injectable } from '@angular/core';
+import { isCouchModeActive } from '@iptvnator/shared/interfaces';
 import { SETTINGS_RESTART_CONTROLS } from './settings-change-tracking';
 
 /**
@@ -10,6 +12,7 @@ import { SETTINGS_RESTART_CONTROLS } from './settings-change-tracking';
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsLaunchValuesService {
+    private readonly document = inject(DOCUMENT);
     private values: Record<string, unknown> | null = null;
     /** Saved values whose restart reminder the user dismissed with Later. */
     private dismissed: Record<string, unknown> = {};
@@ -39,6 +42,19 @@ export class SettingsLaunchValuesService {
 
     get(): Readonly<Record<string, unknown>> {
         return this.values ?? {};
+    }
+
+    /**
+     * What to compare the saved settings with. The couch mode switches on
+     * without a restart, so only switching a running one off waits for it.
+     */
+    current(
+        saved: Readonly<Record<string, unknown>>
+    ): Readonly<Record<string, unknown>> {
+        return {
+            ...this.get(),
+            couchMode: isCouchModeActive(this.document) || saved['couchMode'],
+        };
     }
 
     /** Later: this saved value needs no further reminder this app run. */

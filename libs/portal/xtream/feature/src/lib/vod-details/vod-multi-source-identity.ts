@@ -20,6 +20,8 @@ export interface VodMultiSourceMovie {
     playlistName: string;
     contentId: number;
     title: string;
+    /** Name in the catalog list; the details may call the film otherwise. */
+    catalogTitle?: string;
     year: number | null;
     tmdbId?: number | string | null;
     /**
@@ -40,6 +42,10 @@ export interface VodMultiSourceMovie {
 
 type CatalogItem =
     (Partial<XtreamVodStream> & { title?: string }) | null | undefined;
+
+function catalogTitleOf(item: CatalogItem): string | undefined {
+    return item?.title?.trim() || item?.name?.trim() || undefined;
+}
 
 /**
  * Resolve the movie identity, or null while it is not yet knowable.
@@ -66,10 +72,8 @@ export function resolveVodMultiSourceMovie(input: {
         return null;
     }
 
-    const title =
-        vodInfo?.name?.trim() ||
-        catalogItem?.title?.trim() ||
-        catalogItem?.name?.trim();
+    const catalogTitle = catalogTitleOf(catalogItem);
+    const title = vodInfo?.name?.trim() || catalogTitle;
     if (!title) {
         return null;
     }
@@ -79,6 +83,7 @@ export function resolveVodMultiSourceMovie(input: {
         playlistName: input.playlistName?.trim() || playlistId,
         contentId: vodId,
         title,
+        catalogTitle,
         // The title is read for a release TAG only. Here the year is part of
         // the movie's identity — it gates discovery and keys the pin — so a
         // year that is part of the NAME ("2001: A Space Odyssey") would reject
@@ -115,6 +120,7 @@ export function vodMultiSourceMovieKey(movie: VodMultiSourceMovie): string {
         movie.playlistId,
         movie.contentId,
         movie.title,
+        movie.catalogTitle ?? '',
         movie.year ?? '',
         movie.tmdbId ?? '',
     ].join(':');

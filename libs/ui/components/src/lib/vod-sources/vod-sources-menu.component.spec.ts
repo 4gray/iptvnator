@@ -16,31 +16,31 @@ class FakeTranslateLoader implements TranslateLoader {
                 MULTI_SOURCE: {
                     SOURCE: 'Source',
                     SOURCES_FOR: 'Sources for “{{title}}”',
-                    MATCHED_BY_TMDB: 'matched by TMDB',
-                    MATCHED_BY_TITLE: 'matched by title',
-                    MATCH_BY_TITLE: 'by title',
+                    MATCHED_BY_TMDB: 'Matched by TMDB',
+                    MATCHED_BY_TITLE: 'Matched by title',
+                    MATCH_BY_TITLE: 'By title',
                     AUTO_FAILOVER: 'Auto-switch on error',
                     PLAYING: 'Playing',
                     CURRENT: 'Current',
                     PLAY_FROM_SOURCE: 'Play from this source',
                     PIN_SOURCE: 'Make this the main source',
                     UNPIN_SOURCE: 'Unpin this source',
-                    CHECK: 'check',
+                    CHECK: 'Check',
                     CHECK_TOOLTIP: 'Check availability',
-                    PROBE_OK: 'available',
-                    PROBE_FAIL: 'unavailable',
-                    PROBE_CHECKING: 'checking',
+                    PROBE_OK: 'Available',
+                    PROBE_FAIL: 'Unavailable',
+                    PROBE_CHECKING: 'Checking',
                     OPEN_SOURCES: 'Show alternative sources',
-                    CHECK_ALL: 'check all',
+                    CHECK_ALL: 'Check all',
                     FILTER_PLACEHOLDER: 'Filter by playlist',
                     NO_MATCHES: 'No playlists match that filter',
-                    COPIES: '{{count}} copies in this playlist',
+                    VERSIONS: '{{count}} versions',
+                    FROM_TITLE: '{{value}}, from the title',
                     FILTER_ALL: 'All',
                     FILTER_AVAILABLE: 'Available',
                     FILTER_HD: 'HD+',
                     ALL_LANGUAGES: 'All languages',
                     LANGUAGE: 'Language',
-                    SAME_AS_ABOVE: 'same as above',
                     SHOWING_OF_TOTAL: '{{visible}} of {{total}}',
                 },
             },
@@ -122,7 +122,7 @@ describe('VodSourcesMenuComponent', () => {
         ).toBe(0);
     });
 
-    it('marks a parsed value as a guess with ~ and the warn tone', () => {
+    it('says in words that a parsed value comes from the title', () => {
         render([
             createSource({
                 quality: { value: '2160p', provenance: 'parsed' },
@@ -135,8 +135,19 @@ describe('VodSourcesMenuComponent', () => {
         expect(warnTags.length).toBe(1);
 
         const text = (warnTags[0].nativeElement.textContent ?? '').trim();
-        expect(text).toContain('~');
-        expect(text).toContain('4K');
+        expect(text).toBe('4K, from the title');
+    });
+
+    it('puts every guess of a row behind one note, after the facts', () => {
+        render([
+            createSource({
+                quality: { value: '2160p', provenance: 'parsed' },
+                codec: { value: 'HEVC', provenance: 'parsed' },
+                container: { value: 'mkv', provenance: 'api' },
+            }),
+        ]);
+
+        expect(tagTexts()).toEqual(['MKV', '4K HEVC, from the title']);
     });
 
     it('renders no tag for an unknown field and offers the check chip instead', () => {
@@ -153,8 +164,8 @@ describe('VodSourcesMenuComponent', () => {
         const texts = tagTexts().join(' | ');
         expect(texts).not.toContain('unknown');
         expect(texts).not.toContain('—');
-        // Portal type, the one known field, and the probe outcome — nothing else.
-        expect(tagTexts().length).toBe(3);
+        // The one known field and the probe outcome, nothing else.
+        expect(tagTexts().length).toBe(2);
         expect(checkChip()).not.toBeNull();
     });
 
@@ -191,13 +202,13 @@ describe('VodSourcesMenuComponent', () => {
         expect(okTag).not.toBeNull();
 
         const text = (okTag.nativeElement.textContent ?? '').trim();
-        expect(text).toContain('available');
+        expect(text).toContain('Available');
         expect(text).toContain('0.4s');
         // Nothing left unknown, so the check chip stands down.
         expect(checkChip()).toBeNull();
     });
 
-    it('orders tags portal type → quality → codec → container → audio → probe', () => {
+    it('orders tags quality → codec → container → audio → probe', () => {
         render([
             createSource({
                 quality: { value: '2160p', provenance: 'api' },
@@ -209,16 +220,12 @@ describe('VodSourcesMenuComponent', () => {
         ]);
 
         const texts = tagTexts();
-        expect(texts[0]).toContain('Xtream');
-        expect(texts[1]).toContain('4K');
-        expect(texts[2]).toContain('hevc');
-        expect(texts[3]).toContain('mp4');
-        expect(texts[4]).toContain('dub');
-        expect(texts[5]).toContain('available');
-        expect(texts.length).toBe(6);
+        expect(texts.slice(0, 4)).toEqual(['4K', 'hevc', 'MP4', 'dub']);
+        expect(texts[4]).toContain('Available');
+        expect(texts.length).toBe(5);
     });
 
-    it('flags a fuzzy match with ~ and the year that disambiguates it', () => {
+    it('flags a fuzzy match in words, with the year that disambiguates it', () => {
         render([
             createSource({
                 matchConfidence: 'fuzzy',
@@ -231,8 +238,7 @@ describe('VodSourcesMenuComponent', () => {
         expect(warnTag).not.toBeNull();
 
         const text = (warnTag.nativeElement.textContent ?? '').trim();
-        expect(text).toContain('~');
-        expect(text).toContain('by title');
+        expect(text).toContain('By title');
         expect(text).toContain('2024');
     });
 
@@ -283,12 +289,12 @@ describe('VodSourcesMenuComponent', () => {
                     ?.nativeElement.textContent ?? ''
             ).trim();
 
-        expect(badge()).toBe('Current');
+        expect(badge()).toContain('Current');
 
         fixture.componentRef.setInput('playbackLive', true);
         fixture.detectChanges();
 
-        expect(badge()).toBe('Playing');
+        expect(badge()).toContain('Playing');
     });
 
     describe('filter chips', () => {
@@ -545,21 +551,26 @@ describe('VodSourcesMenuComponent', () => {
             const copyTags = fixture.debugElement
                 .queryAll(By.css('app-vod-source-copy-row .source-tag'))
                 .map((el) => (el.nativeElement.textContent ?? '').trim());
-            // The HD copy differs in quality only; the shared container and
-            // the identical primary copy contribute no tags at all.
-            expect(copyTags).toEqual(['1080p']);
+            // The HD copy differs in quality only, so the shared container is
+            // left out; the parent's own copy keeps its quality to compare.
+            expect(copyTags).toEqual(['720p', '1080p']);
         });
 
-        it('marks the parent-identical copy with "same as above" instead of tags', () => {
+        it('marks the copy in use once: on its own line, or on the row when closed', () => {
             render([primaryCopy, hdCopy]);
 
-            const sameNotes = fixture.debugElement.queryAll(
-                By.css('.copy-row__same')
-            );
-            expect(sameNotes.length).toBe(1);
-            expect(sameNotes[0].nativeElement.textContent).toContain(
-                'same as above'
-            );
+            const marks = () =>
+                ['.source-row__badge', '.copy-row__badge'].map(
+                    (selector) =>
+                        fixture.debugElement.queryAll(By.css(selector)).length
+                );
+            expect(marks()).toEqual([0, 1]);
+
+            fixture.debugElement
+                .query(By.css('.sources-menu__variants-toggle'))
+                .nativeElement.click();
+            fixture.detectChanges();
+            expect(marks()).toEqual([1, 0]);
         });
 
         it('opens the playlist in use and leaves the others collapsed', () => {
@@ -620,7 +631,7 @@ describe('VodSourcesMenuComponent', () => {
         fixture.detectChanges();
 
         const hint = fixture.debugElement.query(By.css('.sources-menu__hint'));
-        expect(hint.nativeElement.textContent.trim()).toBe('matched by TMDB');
+        expect(hint.nativeElement.textContent.trim()).toBe('Matched by TMDB');
 
         fixture.componentRef.setInput(
             'resumeLabel',
