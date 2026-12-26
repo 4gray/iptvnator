@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { Poster } from '@iptvnator/tv/ui';
-import { ARTWORK_RETRY_MS } from '../ui/src/artwork-image';
+import { ARTWORK_RETRY_MS } from '@iptvnator/tv/ui/artwork-image';
 import { browser } from './dom';
 import type { Media } from '@iptvnator/tv/util';
 
@@ -21,7 +21,10 @@ test('a transient artwork load error retries once, and changed art never inherit
     const show = (src: string) =>
         act(() =>
             render(
-                h(Poster, { item: { ...media, poster: src }, open: () => {} }),
+                h(Poster, {
+                    item: { ...media, poster: src },
+                    open: () => undefined,
+                }),
                 root
             )
         );
