@@ -115,6 +115,9 @@ test('TV Live comfort previous toggles confirmed channels and preserves drawer, 
     await expect(
         page.getByRole('dialog', { name: 'Multi-channel programme guide' })
     ).toBeVisible();
+    // Opening the guide moves focus on the next frame. Otherwise the grid
+    // trigger may still appear focused while its restoration is pending.
+    await expect(page.locator('[data-focus="grid-close"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-focus="player-grid"]')).toBeFocused();
     await previous(page).focus();
