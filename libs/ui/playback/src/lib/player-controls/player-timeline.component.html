@@ -14,7 +14,7 @@
         (pointerleave)="label().clear()"
     >
         <div class="player-controls__timeline-track" aria-hidden="true">
-            @for (segment of timeline().segments(); track $index) {
+            @for (segment of drawnSegments(); track $index) {
                 <div
                     class="player-controls__timeline-segment"
                     [class.player-controls__timeline-segment--titled]="
@@ -37,6 +37,15 @@
                 }
             }
         </div>
+        @if (pointedChapter(); as chapter) {
+            <div
+                class="player-controls__timeline-chapter"
+                data-test-id="player-controls-timeline-chapter"
+                [style.left.%]="chapter.startPercent"
+                [style.width.%]="chapter.share * 100"
+                aria-hidden="true"
+            ></div>
+        }
         @if (canSeek()) {
             <div
                 class="player-controls__timeline-knob"
@@ -70,6 +79,19 @@
                     class="player-controls__timeline-label-time"
                     data-test-id="player-controls-timeline-label-time"
                     >{{ text.time }}</span
+                >
+            </div>
+        } @else if (scene(); as scene) {
+            <div
+                class="player-controls__timeline-scene"
+                data-test-id="player-controls-timeline-scene"
+                aria-hidden="true"
+            >
+                <span class="player-controls__timeline-scene-title">{{
+                    scene.title
+                }}</span>
+                <span class="player-controls__timeline-scene-number"
+                    >{{ scene.number }} / {{ sceneCount() }}</span
                 >
             </div>
         }

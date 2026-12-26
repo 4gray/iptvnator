@@ -35,8 +35,18 @@ function session(
 describe('embeddedMpvTimelineSegments', () => {
     it('maps mpv chapters when the host passes no segments', () => {
         const expected = [
-            { startSeconds: 0, endSeconds: 1410, title: 'Opening' },
-            { startSeconds: 1410, endSeconds: 1500, title: 'Ending' },
+            {
+                startSeconds: 0,
+                endSeconds: 1410,
+                title: 'Opening',
+                chapter: true,
+            },
+            {
+                startSeconds: 1410,
+                endSeconds: 1500,
+                title: 'Ending',
+                chapter: true,
+            },
         ];
         expect(embeddedMpvTimelineSegments(null, session())).toEqual(expected);
         expect(embeddedMpvTimelineSegments([], session())).toEqual(expected);
@@ -64,9 +74,9 @@ describe('embeddedMpvTimelineSegments', () => {
 describe('embeddedMpvSkipSegments', () => {
     const chapters = [
         { timeSeconds: 0, title: 'Recap' },
-        { timeSeconds: 35, title: 'Opening' },
+        { timeSeconds: 35, title: 'Opening', chapter: true },
         { timeSeconds: 125, title: 'Part A' },
-        { timeSeconds: 1410, title: 'Ending' },
+        { timeSeconds: 1410, title: 'Ending', chapter: true },
     ];
     const on = { enabled: true, autoSkip: false };
 

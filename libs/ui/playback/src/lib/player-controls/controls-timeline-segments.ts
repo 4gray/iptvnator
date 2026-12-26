@@ -5,6 +5,8 @@ export interface TimelineSegmentView {
     startSeconds: number;
     endSeconds: number;
     title: string | null;
+    /** See `PlayerTimelineSegment.chapter`. */
+    chapter?: true;
     /** Share of the whole duration, 0..1. */
     share: number;
     /** Left edge on the track, 0..100 — the same mapping the seek input uses. */
@@ -23,7 +25,8 @@ export interface TimelineSegmentView {
 /** Gap (px) after every segment except the last; its separator fills it. */
 export const TIMELINE_SEGMENT_GAP_PX = 2;
 
-const WHOLE_TIMELINE: TimelineSegmentView = {
+/** One untitled segment: the plain bar. */
+export const WHOLE_TIMELINE: TimelineSegmentView = {
     startSeconds: 0,
     endSeconds: 0,
     title: null,
@@ -59,13 +62,14 @@ export function normalizeTimelineSegments(
             startSeconds: clamp(segment.startSeconds),
             endSeconds: clamp(segment.endSeconds),
             title: segment.title?.trim() || null,
+            chapter: segment.chapter,
         }))
         .filter((segment) => segment.endSeconds > segment.startSeconds)
         .sort((a, b) => a.startSeconds - b.startSeconds);
 
     const cover: Pick<
         TimelineSegmentView,
-        'startSeconds' | 'endSeconds' | 'title'
+        'startSeconds' | 'endSeconds' | 'title' | 'chapter'
     >[] = [];
     let cursor = 0;
     for (const segment of ordered) {

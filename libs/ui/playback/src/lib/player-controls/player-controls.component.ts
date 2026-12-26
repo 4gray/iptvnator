@@ -27,12 +27,13 @@ import { ControlsFullscreen } from './controls-fullscreen';
 import { ControlsLayout } from './controls-layout';
 import { injectControlsMenuSelection } from './controls-menu-selection';
 import { type ControlsMenu, ControlsMenuState } from './controls-menu-state';
+import { ControlsScenes } from './controls-scenes';
 import { ControlsSettings } from './controls-settings';
 import { ControlsShortcuts } from './controls-shortcuts';
 import { ControlsStreamStats } from './controls-stream-stats';
 import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
-import { ControlsTimelineLabel } from './controls-timeline-label';
+import { createTimelineLabel } from './controls-timeline-label';
 import { ControlsTransport } from './controls-transport';
 import { ControlsUpNext } from './controls-up-next';
 import { ControlsVisibility } from './controls-visibility';
@@ -54,7 +55,6 @@ import type {
 import type { MultiviewLayout } from '../second-stream/second-stream-open-stream';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerSkipSegmentButtonComponent } from './player-skip-segment-button.component';
-import { PlayerTimelineComponent } from './player-timeline.component';
 import { PLAYER_CONTROLS_EXTRAS } from './player-controls-extras';
 
 @Component({
@@ -69,7 +69,6 @@ import { PLAYER_CONTROLS_EXTRAS } from './player-controls-extras';
         TranslatePipe,
         PlayerSettingsPanelComponent,
         PlayerSkipSegmentButtonComponent,
-        PlayerTimelineComponent,
         PLAYER_CONTROLS_EXTRAS,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -190,6 +189,9 @@ export class PlayerControlsComponent implements OnDestroy {
 
     readonly state = computed(() => this.controller().state());
     readonly capabilities = computed(() => this.controller().capabilities());
+    private readonly canSeek = computed(
+        () => this.capabilities().seek && this.state().canSeek
+    );
     readonly androidPlayback = inject(ANDROID_PLAYBACK_ACTIONS, {
         optional: true,
     });
@@ -205,19 +207,20 @@ export class PlayerControlsComponent implements OnDestroy {
         state: this.state,
         capabilities: this.capabilities,
         showControls: this.showControls,
-        settingsOpen: this.settings.isOpen,
+        settingsOpen: this.menus.cornerPanelOpen,
         segments: this.timelineSegments,
     });
     private readonly controllerVolume = computed(() => this.state().volume);
     readonly timeline = new ControlsTimeline(this.state, this.timelineSegments);
-    readonly timelineLabel = new ControlsTimelineLabel({
-        duration: this.timeline.duration,
-        interactive: computed(
-            () => this.capabilities().seek && this.state().canSeek
-        ),
-        segments: this.timeline.segments,
-        value: this.timeline.value,
-        scrubbing: computed(() => this.timeline.scrubPosition() !== null),
+    readonly timelineLabel = createTimelineLabel(this.timeline, this.canSeek);
+    /** The file's chapters: list, step buttons, Page Up / Page Down. */
+    readonly scenes = new ControlsScenes({
+        controller: this.controller,
+        timeline: this.timeline,
+        menus: this.menus,
+        feedback: this.feedback,
+        reveal: () => this.reveal(),
+        translate: this.translate,
     });
     /** `−7:03` while a finite duration is known; the dock prefers it to the total. */
     readonly remainingTimeText = computed(() =>
@@ -265,7 +268,7 @@ export class PlayerControlsComponent implements OnDestroy {
             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
             hostElement: () => this.host,
             canTogglePaused: () => this.vm.canTogglePlay(),
-            canSeek: () => this.capabilities().seek && this.state().canSeek,
+            canSeek: this.canSeek,
             canAdjustVolume: () => this.capabilities().volume,
             canToggleFullscreen: () => this.vm.canFullscreen(),
             captureInlineEscape: true,
@@ -278,6 +281,7 @@ export class PlayerControlsComponent implements OnDestroy {
             adjustVolume: (delta) => this.volumeInteractions.adjust(delta),
             toggleMute: () => this.volumeInteractions.toggleMute(),
             skipOffer: this.skip,
+            stepScene: (direction) => this.scenes.step(direction),
         });
         effect(() => {
             if (this.canOpenMultiview()) untracked(() => this.settings.close());
@@ -364,11 +368,7 @@ export class PlayerControlsComponent implements OnDestroy {
         this.reveal();
         const target = this.timeline.readEventValue(event);
         this.timeline.scrubPosition.set(null);
-        if (
-            target === null ||
-            !this.capabilities().seek ||
-            !this.state().canSeek
-        ) {
+        if (target === null || !this.canSeek()) {
             return;
         }
         this.controller().commands.seekTo(target);

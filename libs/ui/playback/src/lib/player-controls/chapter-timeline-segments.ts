@@ -45,6 +45,7 @@ export function buildChapterTimelineSegments(
         startSeconds: chapter.startSeconds,
         endSeconds: starts[index + 1]?.startSeconds ?? durationSeconds,
         title: chapter.title?.trim() || null,
+        chapter: true,
     }));
 }
 
@@ -63,6 +64,7 @@ export function sameTimelineSegments(
         (segment, index) =>
             segment.startSeconds === b[index].startSeconds &&
             segment.endSeconds === b[index].endSeconds &&
-            segment.title === b[index].title
+            segment.title === b[index].title &&
+            segment.chapter === b[index].chapter
     );
 }

@@ -583,7 +583,8 @@ seek sent to the player in both dock layouts.
 **Chapter producer.** Embedded MPV reports the file's own chapters: the
 addons and the frame-copy helper observe mpv `chapter-list` and publish it
 as `EmbeddedMpvSession.chapters` (`{ timeSeconds, title? }`, validated in
-main by `normalizeEmbeddedMpvChapters`). `buildChapterTimelineSegments`
+main by `normalizeEmbeddedMpvChapters`, which moves a first chapter that
+mpv places under a second before 0, because the streams start late, to 0). `buildChapterTimelineSegments`
 (`chapter-timeline-segments.ts`) runs each chapter from its start to the
 next one's, the last to the duration, orders them and drops repeated or
 out-of-range starts; an untitled chapter becomes an untitled segment, and
@@ -595,6 +596,29 @@ always win; `sameTimelineSegments` keeps a re-polled, unchanged list from
 counting as a change. The Linux native-view `mpv --wid` backend reads no
 chapters, and the web engines report none (streamed HLS/DASH carries no
 chapter track), so their VOD and series stay one plain bar.
+
+**Crowded chapters.** A ripped film can carry a hundred chapters, whose
+separators read as noise. `buildChapterTimelineSegments` marks its segments
+`chapter: true`, and `chaptersCrowdBar` (`controls-scenes.ts`) draws the bar
+as one plain segment while the average chapter is narrower than 24px of the
+measured bar, so a wider player can show them again. Only drawing changes:
+the label, `aria-valuetext` and the steps below still know every chapter.
+Under the pointer or during a scrub the bar highlights the one chapter the
+label names. Catch-up programmes carry no `chapter` flag and are always
+drawn, as their boundaries are what the viewer looks for.
+
+**Scene list.** `ControlsScenes` turns the chapter segments into scenes.
+`sceneTitle` treats empty, numbered ("Chapter 12") and time-code titles as
+placeholders. When at least half of two or more chapters carry a real name,
+the roomy dock offers a list (`PlayerSceneListComponent`, menu `scenes`), the
+previous and next buttons (`PlayerSceneStepsComponent`) and the current name
+over the bar while no hover label shows. The compact dock has none of the
+three. A row seeks and keeps the list open. "Previous" returns to the start
+of the current scene when more than 3 s into it, else to the scene before.
+Page Up and Page Down step through any chapters, named or not, in either
+layout and flash the name. They are left alone without chapters, and in live
+views the channel list zaps with them first and prevents the event. The open
+list hides the Up next card and the skip offer like the settings panel does.
 
 **Catch-up producer.** Archive playback of a live channel passes the EPG
 programmes overlapping its archive window.
@@ -1382,7 +1406,8 @@ be.
 
 Unmodified Space/K, F, arrow keys, and M are playback shortcuts. `S` skips
 the intro or recap on offer (or undoes the last skip) and is left alone when
-there is neither. Playback keys
+there is neither. Page Up and Page Down step through the file's chapters (see
+Timeline segments) and are left alone when it has none. Playback keys
 with Meta/Cmd, Control, or Alt are ignored and are not prevented, so app and OS
 accelerators retain ownership. Escape remains available to close controls
 popovers even when a modifier is held or playback shortcuts are unavailable.
@@ -2224,6 +2249,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── player-controls.component.ts
 ├── player-controls.component.html
 ├── player-controls.component.scss
+├── _player-dock-button.scss
 ├── _player-palette.scss
 ├── player-palette.ts
 ├── controls-feedback.ts
@@ -2232,6 +2258,7 @@ libs/ui/playback/src/lib/player-controls/
 ├── controls-timeline-label.ts
 ├── controls-timeline-segments.ts
 ├── controls-transport.ts
+├── controls-scenes.ts
 ├── controls-settings.ts
 ├── controls-settings-groups.ts
 ├── controls-up-next.ts
@@ -2243,6 +2270,11 @@ libs/ui/playback/src/lib/player-controls/
 ├── player-timeline.component.ts
 ├── player-timeline.component.html
 ├── player-timeline.component.scss
+├── player-scene-list.component.ts
+├── player-scene-list.component.html
+├── player-scene-list.component.scss
+├── player-scene-steps.component.ts
+├── player-scene-steps.component.scss
 ├── player-skip-segment-button.component.ts
 ├── player-skip-segment-button.component.html
 ├── player-skip-segment-button.component.scss

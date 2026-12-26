@@ -1,0 +1,107 @@
+@use 'player-dock-button' as dock-button;
+
+// The panel is placed against the dock (`.player-controls__bar`), not the
+// button, so it lines up with the timeline's right end and never covers it.
+:host {
+    display: contents;
+}
+
+@include dock-button.styles;
+
+:host :is(button[mat-icon-button]:hover),
+:host :is(.player-scene-list__button--open) {
+    color: #ffffff;
+    background: var(--pc-hover);
+}
+
+.player-scene-list {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 12px);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(340px, 100%);
+    // Ends under the Stream info button in the top corner.
+    max-height: min(420px, calc(100cqh - 184px));
+    padding: var(--app-space-3) var(--app-space-1-5) var(--app-space-1-5);
+    color: var(--pc-text);
+    background: var(--pc-glass-bg-dense);
+    border: 1px solid var(--pc-glass-border);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(18px) saturate(1.3);
+}
+
+.player-scene-list__header {
+    display: flex;
+    flex: none;
+    justify-content: space-between;
+    padding: 0 var(--app-space-2-5) var(--app-space-2);
+    font-size: var(--app-text-md);
+    font-weight: 600;
+}
+
+.player-scene-list__count {
+    color: var(--pc-text-secondary);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.player-scene-list__rows {
+    position: relative;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+}
+
+.player-scene-list__row {
+    display: flex;
+    gap: var(--app-space-3);
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+    padding: var(--app-space-1) var(--app-space-2-5);
+    border: 0;
+    border-radius: 8px;
+    color: var(--pc-text);
+    background: transparent;
+    font: inherit;
+    font-size: var(--app-text-sm);
+    text-align: start;
+    cursor: pointer;
+}
+
+.player-scene-list__row:hover {
+    background: var(--pc-hover);
+}
+
+.player-scene-list__row[aria-current] {
+    background: color-mix(in srgb, var(--pc-accent-blue) 30%, transparent);
+    font-weight: 600;
+}
+
+.player-scene-list__row:focus-visible {
+    outline: 2px solid var(--pc-text);
+    outline-offset: -2px;
+}
+
+.player-scene-list__time {
+    flex: 0 0 7ch;
+    color: var(--pc-text-secondary);
+    font-family: var(--pc-font-mono);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.player-scene-list__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

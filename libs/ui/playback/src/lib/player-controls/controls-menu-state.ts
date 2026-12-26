@@ -8,7 +8,7 @@ import type {
     PlayerControlsState,
 } from './player-controls.model';
 
-const CONTROL_MENUS = ['volume', 'settings', 'stats'] as const;
+const CONTROL_MENUS = ['volume', 'settings', 'stats', 'scenes'] as const;
 
 export type ControlsMenu = (typeof CONTROL_MENUS)[number];
 export type ControlsMenuAvailability = Readonly<Record<ControlsMenu, boolean>>;
@@ -26,6 +26,8 @@ function getControlsMenuAvailability(
                 getSettingsGroupAvailability(capabilities, state)
             ),
         stats: showControls && capabilities.streamStats,
+        // Which files have a scene list is `ControlsScenes`' call.
+        scenes: showControls && capabilities.seek,
     };
 }
 
@@ -39,9 +41,19 @@ export class ControlsMenuState {
     readonly volumeOpen = signal(false);
     readonly settingsOpen = signal(false);
     readonly statsOpen = signal(false);
+    readonly scenesOpen = signal(false);
 
     readonly anyOpen = computed(
-        () => this.volumeOpen() || this.settingsOpen() || this.statsOpen()
+        () =>
+            this.volumeOpen() ||
+            this.settingsOpen() ||
+            this.statsOpen() ||
+            this.scenesOpen()
+    );
+
+    /** A panel fills the bottom-right corner; cards and offers yield it. */
+    readonly cornerPanelOpen = computed(
+        () => this.settingsOpen() || this.scenesOpen()
     );
 
     toggle(menu: ControlsMenu): void {
@@ -67,6 +79,7 @@ export class ControlsMenuState {
         this.volumeOpen.set(false);
         this.settingsOpen.set(false);
         this.statsOpen.set(false);
+        this.scenesOpen.set(false);
     }
 
     reconcile(availability: ControlsMenuAvailability): boolean {
@@ -99,6 +112,8 @@ export class ControlsMenuState {
                 return this.settingsOpen;
             case 'stats':
                 return this.statsOpen;
+            case 'scenes':
+                return this.scenesOpen;
         }
     }
 }

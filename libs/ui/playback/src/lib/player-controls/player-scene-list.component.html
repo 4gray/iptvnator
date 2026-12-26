@@ -1,0 +1,51 @@
+<button
+    mat-icon-button
+    type="button"
+    class="player-controls__button"
+    [class.player-scene-list__button--open]="scenes().listOpen()"
+    data-test-id="player-controls-scenes-button"
+    (click)="scenes().toggleList()"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="scenes().listOpen()"
+    [attr.aria-label]="'EMBEDDED_MPV.PLAYER.SCENES' | translate"
+    [matTooltip]="'EMBEDDED_MPV.PLAYER.SCENES' | translate"
+    matTooltipPosition="above"
+>
+    <mat-icon>format_list_bulleted</mat-icon>
+</button>
+@if (scenes().listOpen()) {
+    <div
+        class="player-scene-list"
+        role="dialog"
+        data-test-id="player-controls-scene-list"
+        [attr.aria-label]="'EMBEDDED_MPV.PLAYER.SCENES' | translate"
+    >
+        <div class="player-scene-list__header">
+            <span>{{ 'EMBEDDED_MPV.PLAYER.SCENES' | translate }}</span>
+            <span class="player-scene-list__count">{{
+                scenes().scenes().length
+            }}</span>
+        </div>
+        <ol #list class="player-scene-list__rows">
+            @for (scene of scenes().scenes(); track scene.number) {
+                <li>
+                    <button
+                        type="button"
+                        class="player-scene-list__row"
+                        [attr.aria-current]="
+                            $index === scenes().currentIndex() ? 'true' : null
+                        "
+                        (click)="scenes().goTo(scene)"
+                    >
+                        <span class="player-scene-list__time">{{
+                            formatTime(scene.startSeconds)
+                        }}</span>
+                        <span class="player-scene-list__title">{{
+                            scenes().titleOf(scene)
+                        }}</span>
+                    </button>
+                </li>
+            }
+        </ol>
+    </div>
+}
