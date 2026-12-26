@@ -201,6 +201,14 @@ describe.each(['favorites', 'history'] as const)(
             expect(digest).not.toHaveBeenCalled();
         });
 
+        it('hashes no channels when nothing refers to an M3U channel', async () => {
+            const { full } = rows(document(channels(5)));
+            const project = await adapters[kind](full, []);
+            digest.mockClear();
+            expect(await project(full())).toEqual([]);
+            expect(digest).not.toHaveBeenCalled();
+        });
+
         it('answers overlapping builds from their own channels', async () => {
             const first = rows(document([channel(0), channel('first')]));
             const second = rows(document([channel(0), channel('second')]));
@@ -297,5 +305,34 @@ describe('M3uChannelUrlIndex', () => {
         const find = await index.lookup(source([channel(0)]));
         expect(find(wanted)?.name).toBe('Synthetic 0');
         expect(digest).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads channels kept at the top level and accepts a row without any', async () => {
+        const index = new M3uChannelUrlIndex();
+        const wanted = await key(url(0));
+        const topLevel = { _id: 'source', items: [channel(0)] };
+        const find = await index.lookup(topLevel as unknown as Playlist);
+        expect(find(wanted)?.name).toBe('Synthetic 0');
+        const none = await index.lookup({ _id: 'source' } as Playlist);
+        expect(none(wanted)).toBeUndefined();
+    });
+
+    it('keeps the newer index when an older build fails late', async () => {
+        const index = new M3uChannelUrlIndex();
+        const wanted = await key(url(1));
+        let fail!: (error: Error) => void;
+        digest.mockReturnValueOnce(
+            new Promise((_, reject) => {
+                fail = reject;
+            })
+        );
+        const older = index.lookup(source([channel(0)]));
+        await index.lookup(source([channel(1)]));
+        fail(new Error('Synthetic digest failure'));
+        await expect(older).rejects.toThrow('Synthetic digest failure');
+        digest.mockClear();
+        const find = await index.lookup(source([channel(1)]));
+        expect(find(wanted)?.name).toBe('Synthetic 1');
+        expect(digest).not.toHaveBeenCalled();
     });
 });
