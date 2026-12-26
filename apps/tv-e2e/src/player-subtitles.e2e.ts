@@ -94,7 +94,9 @@ const say = (page: Page, text: string) =>
         text
     );
 async function playMovie(page: Page) {
-    // The mock server varies the file type; only MKV and MP4 go to AVPlay.
+    await start(page);
+    // After `start`, whose own route would win otherwise. The mock server varies
+    // the file type; only MKV and MP4 go to AVPlay.
     await page.route('**/xtream?**', async (route) => {
         const response = await route.fetch();
         const body = await response.text();
@@ -103,7 +105,6 @@ async function playMovie(page: Page) {
             body: body.replace(/("container_extension":\s*)"\w+"/g, '$1"mkv"'),
         });
     });
-    await start(page);
     await addSource(page, 'xtream');
     await nav(page, 'Movies');
     await page.locator('.poster-card').first().click();
