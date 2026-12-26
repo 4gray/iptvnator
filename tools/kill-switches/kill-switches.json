@@ -93,6 +93,12 @@
             "removeIn": "0.28.0"
         },
         {
+            "name": "epg-guide:rows-first",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "m3u-channel-list:epg-fast-path",
             "kind": "localStorage",
             "added": "0.26.0",

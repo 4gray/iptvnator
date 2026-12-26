@@ -612,6 +612,7 @@ describe('EpgGuideProgramsService', () => {
         expect(service.isCovered('b')).toBe(true);
         service.setWindow(1_000, 2_000);
         await flush();
+        await flush();
         expect(loadCoverage).toHaveBeenCalledTimes(1);
         expect(service.coverageLoaded()).toBe(true);
         expect(service.isCovered('a')).toBe(true);
