@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TvMpegTsSession } from '../data-access/src/tv-mpegts-session';
+import { TvMpegTsSession } from '@iptvnator/tv/data-access/tv-mpegts-session';
 import type mpegts from 'mpegts.js';
 
 function fixture(supported = true) {

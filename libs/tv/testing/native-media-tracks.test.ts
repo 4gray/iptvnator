@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nativeTrackOptions } from '@iptvnator/tv/data-access';
-import { NativeResumeAudio } from '../data-access/src/native-media-tracks';
+import { NativeResumeAudio } from '@iptvnator/tv/data-access/native-media-tracks';
 
 const model = () => {
     const audio = [
