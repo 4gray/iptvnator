@@ -1,8 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { accessFor, subscribeAccessRenewal } from '@iptvnator/tv/data-access';
-import type { TvAccessSession } from '@iptvnator/tv/util';
+import {
+    accessFor,
+    subscribeAccessRenewal,
+    ServerLibrary,
+    CloudflareRenewalError,
+    UserDataRepository,
+} from '@iptvnator/tv/data-access';
+import { initialData, type TvAccessSession } from '@iptvnator/tv/util';
 
 const origin = 'https://synthetic.example.test',
     endpoint = 'https://test.cloudflareaccess.com/oauth/token',
@@ -138,8 +144,7 @@ test('revoked OAuth grant remains rejected; stored session is not overwritten', 
 
 test('expired saved access runs the native refresh path and preserves session on issuer HTTP 400', async (t) => {
     resetRenewalCache();
-    const { ServerLibrary, subscribeAccessRenewal, CloudflareRenewalError } =
-        await import('@iptvnator/tv/data-access');
+
     const original = session(Date.now() - 1000);
     let renewals = 0,
         profileRequests = 0,
@@ -229,8 +234,7 @@ test('expired saved access runs the native refresh path and preserves session on
 
 test('explicit same-device reauthorization preserves every non-grant field and rejects stale or foreign writes', async (t) => {
     resetRenewalCache();
-    const { UserDataRepository } = await import('@iptvnator/tv/data-access');
-    const { initialData } = await import('@iptvnator/tv/util');
+
     const old = session(Date.now() - 1000);
     const initial = {
         ...initialData(),
@@ -302,9 +306,7 @@ test('explicit same-device reauthorization preserves every non-grant field and r
 
 test('same-device reauthorization fences an older delayed refresh grant before storage', async (t) => {
     resetRenewalCache();
-    const { UserDataRepository, accessFor, subscribeAccessRenewal } =
-        await import('@iptvnator/tv/data-access');
-    const { initialData } = await import('@iptvnator/tv/util');
+
     const old = session(Date.now() - 1000);
     let stored = {
         ...initialData(),

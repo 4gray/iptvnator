@@ -6,8 +6,8 @@ import { JSDOM } from 'jsdom';
 import {
     TvHlsSession,
     hlsErrorDiagnostic,
-} from '../data-access/src/tv-hls-session';
-import { NativePlayer } from '../data-access/src/player';
+} from '@iptvnator/tv/data-access/tv-hls-session';
+import { NativePlayer } from '@iptvnator/tv/data-access';
 import type { Media } from '@iptvnator/tv/util';
 
 const hls = 'https://fixture.invalid/live/exact.m3u8?token=synthetic';

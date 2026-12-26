@@ -5,10 +5,10 @@ import { act } from 'preact/test-utils';
 import { browser } from './dom';
 import { fixture, library, source } from './server-catalog-fixture';
 import { identity, type Media } from '@iptvnator/tv/util';
-import { useHomeArtwork } from '../feature/src/use-home-artwork';
-import { createCatalogueArtworkCache } from '../feature/src/use-catalogue-artwork';
-import type { TvModel } from '../feature/src/use-tv';
-import type { HomeFeature } from '../feature/src/use-home-feature';
+import { useHomeArtwork } from '@iptvnator/tv/feature/use-home-artwork';
+import { createCatalogueArtworkCache } from '@iptvnator/tv/feature';
+import type { TvModel } from '@iptvnator/tv/feature';
+import type { HomeFeature } from '@iptvnator/tv/feature/use-home-feature';
 
 test('Home continue watching exact saved artwork starts while provider catalogue is busy/unready', async (t) => {
     browser(t);
@@ -46,7 +46,7 @@ test('Home continue watching exact saved artwork starts while provider catalogue
         history: [progress],
         item,
         progress,
-        select: () => {},
+        select: () => undefined,
     } as unknown as HomeFeature;
     let resolve!: ReturnType<typeof useHomeArtwork>;
     function View() {

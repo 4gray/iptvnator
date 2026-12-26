@@ -1,15 +1,18 @@
+import { findLibraryUploadMatch } from './library-upload-match';
 import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
 import { LibraryError, libraryErrorForStatus } from './library-error';
 import { readLibrarySources } from './library-read-sources';
-export { LibraryError } from './library-error';
 import type {
     HistoryScope,
     HistoryOperation,
 } from '@iptvnator/shared/interfaces/history-sync';
 import { HISTORY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/history-sync';
 import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
-import type { Playlist, ServerInstanceInfo } from '@iptvnator/shared/interfaces';
+import type {
+    Playlist,
+    ServerInstanceInfo,
+} from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PERSONAL_SCOPE,
     parsePersonalScope,
@@ -30,8 +33,9 @@ import { needsNativePairing } from './native-pairing';
 import { hasLunaBus } from './luna';
 import { validatedProfileList } from './validated-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
-import { librarySource, sameLibrarySource, sourceDocument } from './library-sources';
+import { librarySource, sourceDocument } from './library-sources';
 
+export { LibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
     requireCatalogueFence?: boolean;
@@ -387,20 +391,7 @@ export class ServerLibrary {
     }
     async upload(source: Source, signal: AbortSignal) {
         const current = await this.read(signal);
-        // Existing server data wins; never overwrite a library, favorites or history.
-        const match = current.sources.find(
-            (s) =>
-                sameLibrarySource(s, source) ||
-                (s.libraryId === source.id &&
-                    source.m3uItems !== undefined &&
-                    JSON.stringify(s.m3uItems) ===
-                        JSON.stringify(source.m3uItems))
-        );
-        if (!match && current.sources.some((s) => s.libraryId === source.id))
-            throw new LibraryError(
-                'A different server source already uses this ID. No source was overwritten.'
-            );
-        if (!match) {
+        if (!findLibraryUploadMatch(current.sources, source)) {
             await this.identify(signal);
             await this.request(
                 `/playlists/${encodeURIComponent(source.id)}`,

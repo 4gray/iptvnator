@@ -6,6 +6,7 @@ import {
     accessFor,
     subscribeAccessRenewal,
     ServerLibrary,
+    reauthorizeCloudflareTv,
 } from '@iptvnator/tv/data-access';
 
 import type { TvAccessSession } from '@iptvnator/tv/util';
@@ -223,8 +224,6 @@ for (const outcome of [
     'cancelled',
 ] as const) {
     test(`explicit same-device reauthorization: ${outcome}`, async (t) => {
-        const { reauthorizeCloudflareTv } =
-            await import('../data-access/src/cloudflare-tv-enrollment');
         const previous = session(Date.now() - 1000);
         const abort = new AbortController();
         const now = Date.now();
@@ -331,8 +330,6 @@ for (const outcome of [
 }
 
 test('same-device authorization rejects an unverified stored origin before making a request', async (t) => {
-    const { reauthorizeCloudflareTv } =
-        await import('../data-access/src/cloudflare-tv-enrollment');
     t.mock.method(globalThis, 'fetch', async () => assert.fail('no request'));
     await assert.rejects(
         reauthorizeCloudflareTv(
