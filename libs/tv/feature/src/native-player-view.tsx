@@ -152,43 +152,13 @@ export function NativePlayerView({
                     }
                     hidden={!!overlay.panel}
                 >
-                    <div class="player-top">
-                        <button data-focus="player-back" onClick={back}>
-                            ← Back
-                        </button>
-                        {current?.kind === 'live' ? (
-                            <div class="actions">
-                                {tv.previousChannel ? (
-                                    <button
-                                        data-focus="player-previous"
-                                        disabled={previousChannel.pending}
-                                        onClick={previousChannel.play}
-                                    >
-                                        Previous channel ·{' '}
-                                        {tv.previousChannel.title}
-                                    </button>
-                                ) : null}
-                                <button
-                                    data-focus="player-channels"
-                                    onClick={overlay.openChannels}
-                                >
-                                    Channels
-                                </button>
-                                <button
-                                    data-focus="player-grid"
-                                    onClick={overlay.openGrid}
-                                >
-                                    TV Guide
-                                </button>
-                                <button
-                                    data-focus="player-guide"
-                                    onClick={overlay.openGuide}
-                                >
-                                    Programme
-                                </button>
-                            </div>
-                        ) : null}
-                    </div>
+                    <PlayerTop
+                        tv={tv}
+                        current={current}
+                        back={back}
+                        overlay={overlay}
+                        previousChannel={previousChannel}
+                    />
                     <div class="player-bottom">
                         <PlayerEyebrow item={current} />
                         <h1>{current && mediaTitle(current)}</h1>
@@ -330,6 +300,56 @@ export function NativePlayerView({
                             focusFallback="player-toggle"
                         />
                     </div>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+function PlayerTop({
+    tv,
+    current,
+    back,
+    overlay,
+    previousChannel,
+}: {
+    tv: TvModel;
+    current?: Media;
+    back: () => void;
+    overlay: ReturnType<typeof useLiveOverlay>;
+    previousChannel: { play: () => void; pending: boolean };
+}) {
+    return (
+        <div class="player-top">
+            <button data-focus="player-back" onClick={back}>
+                ← Back
+            </button>
+            {current?.kind === 'live' ? (
+                <div class="actions">
+                    {tv.previousChannel ? (
+                        <button
+                            data-focus="player-previous"
+                            disabled={previousChannel.pending}
+                            onClick={previousChannel.play}
+                        >
+                            Previous channel · {tv.previousChannel.title}
+                        </button>
+                    ) : null}
+                    <button
+                        data-focus="player-channels"
+                        onClick={overlay.openChannels}
+                    >
+                        Channels
+                    </button>
+                    <button data-focus="player-grid" onClick={overlay.openGrid}>
+                        TV Guide
+                    </button>
+                    <button
+                        data-focus="player-guide"
+                        onClick={overlay.openGuide}
+                    >
+                        Programme
+                    </button>
                 </div>
             ) : null}
         </div>
