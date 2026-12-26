@@ -22,6 +22,8 @@ export interface StalkerCatalogCheckResult {
     scheduled: boolean;
     /** The user has opened the panel that reports it. */
     seen: boolean;
+    /** The user closed the report: the panel no longer shows it. */
+    dismissed?: boolean;
 }
 
 export interface StalkerCatalogCheckRecord {
@@ -195,6 +197,17 @@ export class StalkerCatalogChecksService {
             this.write(playlistId, {
                 ...record,
                 last: { ...record.last, seen: true },
+            });
+        }
+    }
+
+    /** Closes the report of the last check; a new check reports again. */
+    dismiss(playlistId: string): void {
+        const record = this.record(playlistId);
+        if (record.last && !record.last.dismissed) {
+            this.write(playlistId, {
+                ...record,
+                last: { ...record.last, seen: true, dismissed: true },
             });
         }
     }

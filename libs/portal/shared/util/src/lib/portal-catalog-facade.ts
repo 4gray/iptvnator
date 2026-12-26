@@ -35,6 +35,12 @@ export interface PortalCatalogPlaylistMeta {
 export interface PortalCatalogItemProgress {
     progress?: number;
     watchState?: PortalWatchState;
+    /** Set on a card that stands for several versions of one film. */
+    versionCount?: number;
+    /** Formats those versions state (4K, FHD, HD), best first. */
+    versionFormats?: readonly string[];
+    /** The film's name when the row's own title names one format only. */
+    title?: string;
 }
 
 /** Optional exclusion filter for server-paged catalogs; source totals stay raw. */

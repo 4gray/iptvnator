@@ -1,5 +1,5 @@
 import { isPortalPlaybackWatched } from '@iptvnator/portal/shared/util';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 
 /** Finished downloads the active profile has watched to the end. */

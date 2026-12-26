@@ -12,10 +12,8 @@ import type {
     CatalogSyncAction,
     CatalogSyncView,
 } from '@iptvnator/ui/components';
-import {
-    RuntimeCapabilitiesService,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { withBackgroundSync } from './helpers/workspace-shell-background-sync';
 import { buildXtreamCatalogIdleView } from './helpers/workspace-shell-catalog-sync';
 import { formatLocalizedNumber } from './helpers/workspace-shell-import-labels';

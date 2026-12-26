@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { CatalogTitleMatchService } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { TmdbApiService } from '../tmdb-api.service';
 import { TmdbEnrichmentService } from '../tmdb-enrichment.service';
 import { TmdbRuntimeService } from '../tmdb-runtime.service';

@@ -2,7 +2,12 @@ import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { CatalogTitleMatchService } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
+import {
+    SourceChoiceService,
+    SourceStatusService,
+    type SourceChoiceOptions,
+} from '@iptvnator/portal/shared/data-access';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
     createTitleScopeState,
@@ -40,6 +45,13 @@ function match(
 
 describe('createTitleScopeState', () => {
     const navigate = vi.fn();
+    const rankOf = vi.fn(
+        (options: SourceChoiceOptions) =>
+            ({ playlistId }: CatalogTitleMatch) => ({
+                group: playlistId === options.currentPlaylistId ? 0 : 1,
+                order: 0,
+            })
+    );
     let matchTitles: Mock;
     const titles = signal<readonly Title[]>([]);
     const subject = signal<unknown>('a');
@@ -70,6 +82,14 @@ describe('createTitleScopeState', () => {
         subject.set('a');
         TestBed.configureTestingModule({
             providers: [
+                {
+                    provide: SourceStatusService,
+                    useValue: { supportsStatusFilter: false },
+                },
+                {
+                    provide: SourceChoiceService,
+                    useValue: { sources: () => new Map(), rankOf },
+                },
                 {
                     provide: Router,
                     useValue: { navigate, url: '/workspace/person/7' },
@@ -148,13 +168,10 @@ describe('createTitleScopeState', () => {
         expect(state.showAvailabilityFilter()).toBe(true);
 
         state.openItem(heat);
-        expect(navigate).toHaveBeenLastCalledWith([
-            '/workspace/xtreams',
-            'xt-2',
-            'vod',
-            7,
-            70,
-        ]);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace/xtreams', 'xt-2', 'vod', '7', '70'],
+            { state: undefined }
+        );
         // No local hit: the global search, which also asks Stalker portals
         state.openItem(fargo);
         expect(navigate).toHaveBeenLastCalledWith(['/workspace/search'], {
@@ -204,6 +221,23 @@ describe('createTitleScopeState', () => {
                 },
             }
         );
+    });
+
+    it('opens the copy of the browsed source, and lists silent sources last', async () => {
+        matchTitles.mockResolvedValue([
+            match('Heat', { trailingYear: 1995 }),
+            match('Heat', { playlistId: 'pl-1', playlistName: 'Browsed' }),
+        ]);
+        const state = create();
+        state.onScopeChanged('global');
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(state.items()[0].availableIn).toBe('Browsed');
+        expect(rankOf).toHaveBeenCalledWith({
+            currentPlaylistId: 'pl-1',
+            allowUnreachable: true,
+        });
     });
 
     it('sends every first name before any alternate name', async () => {
