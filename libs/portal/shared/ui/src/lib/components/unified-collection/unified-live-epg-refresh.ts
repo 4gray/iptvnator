@@ -5,6 +5,13 @@ import type { UnifiedLiveEpgMap } from './unified-live-epg-map';
 /** A selection re-asks what is on in the rail only past this age. */
 const LIVE_EPG_ROWS_MAX_AGE_MS = 60_000;
 
+/**
+ * Temporary: `localStorage['iptvnator.collectionEpgFreshness'] = 'off'` treats
+ * every load as old, so each selection and list change asks again. Remove by
+ * the release in `tools/kill-switches/kill-switches.json`.
+ */
+const EPG_FRESHNESS_KILL_SWITCH_KEY = 'iptvnator.collectionEpgFreshness';
+
 /** Which rows the last "now playing" load asked for, and when. */
 interface UnifiedLiveEpgLoadState {
     mark(items: UnifiedCollectionItem[]): void;
@@ -29,7 +36,10 @@ export function createUnifiedLiveEpgLoadState(): UnifiedLiveEpgLoadState {
             // A negative age means the system clock was set back.
             const ageMs = Date.now() - loadedAtMs;
             return (
-                rows !== null && ageMs >= 0 && ageMs <= LIVE_EPG_ROWS_MAX_AGE_MS
+                rows !== null &&
+                ageMs >= 0 &&
+                ageMs <= LIVE_EPG_ROWS_MAX_AGE_MS &&
+                !isFreshnessDisabled()
             );
         },
         isReorder(items): boolean {
@@ -75,6 +85,14 @@ export function setupUnifiedLiveEpgRefresh(options: {
             if (visibility.any) programs.refreshStale(options.items());
         });
     });
+}
+
+function isFreshnessDisabled(): boolean {
+    try {
+        return localStorage.getItem(EPG_FRESHNESS_KILL_SWITCH_KEY) === 'off';
+    } catch {
+        return false;
+    }
 }
 
 /** Playing a channel only moves its row and stamps a new `viewedAt`. */

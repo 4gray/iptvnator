@@ -2150,6 +2150,8 @@ chronological order regardless of the offset in the stored time.
   a channel reloads only when the last load is more than a minute old, and a
   played row that only moves to the top of Recently viewed does not reload a
   fresh map. New signals read by a selection must stay out of the load effect.
+  `localStorage['iptvnator.collectionEpgFreshness'] = 'off'` reloads on every
+  selection again (remove by 0.29.0).
 - Catch-up activation is never silent: if the replay URL cannot be resolved
   for a programme the user clicked, both hosts surface a
   `EPG.TIMELINE.CATCHUP_FAILED` snackbar instead of doing nothing.

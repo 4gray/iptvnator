@@ -106,6 +106,7 @@ describe('Unified live tab "now playing" loads', () => {
 
     afterEach(() => {
         fixture.destroy();
+        localStorage.removeItem('iptvnator.collectionEpgFreshness');
         jest.restoreAllMocks();
     });
 
@@ -151,6 +152,14 @@ describe('Unified live tab "now playing" loads', () => {
 
         expect(loadEpgForItems).toHaveBeenCalledTimes(1);
         expect(loadEpgForItems).toHaveBeenCalledWith(items);
+    });
+
+    it('reloads on every selection with the kill switch on', async () => {
+        localStorage.setItem('iptvnator.collectionEpgFreshness', 'off');
+        await click(0);
+        await click(1);
+
+        expect(loadEpgForItems).toHaveBeenCalledTimes(2);
     });
 
     it('does not reload when an old selection is closed', async () => {
