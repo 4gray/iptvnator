@@ -148,7 +148,7 @@ describe('GlobalFavoritesListComponent', () => {
         }
     );
 
-    it('keeps only history removal in the context menu of an unavailable live Recent row', async () => {
+    it('keeps only the favorite toggle and history removal in the context menu of an unavailable live Recent row', async () => {
         const item = buildChannel('gone', 'Gone channel', {
             sourceType: 'xtream',
             xtreamId: 42,
@@ -176,11 +176,12 @@ describe('GlobalFavoritesListComponent', () => {
         fixture.detectChanges();
         const actions =
             document.querySelectorAll<HTMLElement>('[role="menuitem"]');
-        expect(actions).toHaveLength(1);
-        expect(actions[0].textContent).toContain(
+        expect(actions).toHaveLength(2);
+        expect(actions[0].textContent).toContain('CHANNELS.ADD_FAVORITE');
+        expect(actions[1].textContent).toContain(
             'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY'
         );
-        actions[0].click();
+        actions[1].click();
         expect(remove).toHaveBeenCalledWith(
             expect.objectContaining({ uid: item.uid })
         );

@@ -27,12 +27,8 @@ import {
     PlaylistContextFacade,
     SourcesViewStateService,
 } from '@iptvnator/playlist/shared/util';
-import {
-    RuntimeCapabilitiesService,
-    SortBy,
-    SortOrder,
-    SortService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { SortBy, SortOrder, SortService } from '@iptvnator/services/sort';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     MenuItemRadioCheckDirective,

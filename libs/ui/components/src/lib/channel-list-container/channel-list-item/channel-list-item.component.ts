@@ -19,11 +19,12 @@ import { MatCheckbox } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { EpgProgrammeDialogService, getProgramTimeMs } from '@iptvnator/ui/epg';
+import { getProgramTimeMs } from '@iptvnator/ui/epg';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { favoriteIcon } from '../../app-icons/app-icons';
+import { offerRowMenuActions } from '../channel-context-menu/channel-row-menu-actions';
 import { isM3uChannelListFastPathEnabled } from '../epg-enrichment.util';
 import { VisibleEpgKeys } from '../visible-epg-keys';
 
@@ -43,7 +44,6 @@ import { VisibleEpgKeys } from '../visible-epg-keys';
     ],
 })
 export class ChannelListItemComponent {
-    private readonly programmeDialog = inject(EpgProgrammeDialogService);
     // Bound in the template, not set on the element: a recycled virtual row
     // must show the next channel's logo again.
     protected readonly logoFailed = signal(false);
@@ -64,6 +64,8 @@ export class ChannelListItemComponent {
     readonly hidden = input(false);
     readonly statusLabel = input('');
     readonly statusIcon = input('');
+    /** Where the channel comes from; set in lists that mix sources. */
+    readonly sourceLabel = input('');
     readonly displayName = computed(() =>
         applyChannelNameStrip(
             this.name(),
@@ -73,7 +75,10 @@ export class ChannelListItemComponent {
     readonly showFavoriteButton = input(false);
     readonly canFavorite = input(true);
     readonly showAuxActionButton = input(false);
-    readonly showProgramInfoButton = input(true);
+    /** Offers the programme on air in the row's menu. */
+    readonly showProgramDetails = input(true);
+    /** Off in lists where every row is a favorite. */
+    readonly showFavoriteMark = input(true);
     readonly showDetailsContextMenu = input(false);
     readonly showContextMenuButton = input(false);
     readonly isFavorite = input(false);
@@ -122,6 +127,26 @@ export class ChannelListItemComponent {
         () =>
             `scaleX(${Math.min(Math.max(this.progressPercentage(), 0), 100) / 100})`
     );
+    readonly hasMenu = computed(
+        () => this.showContextMenuButton() || this.showDetailsContextMenu()
+    );
+    readonly rowActionCount = computed(
+        () =>
+            [
+                this.showFavoriteButton(),
+                this.showAuxActionButton(),
+                this.hasMenu(),
+            ].filter(Boolean).length
+    );
+    /** Without hover the menu stands in for the favorite toggle. */
+    readonly rowTouchActionCount = computed(
+        () =>
+            this.rowActionCount() -
+            Number(this.showFavoriteButton() && this.hasMenu())
+    );
+    readonly hasTimeline = computed(
+        () => this.showEpg() && !this.statusLabel() && !!this.epgProgram()
+    );
     readonly auxActionIcon = input('delete');
     readonly auxActionTooltip = input('');
 
@@ -139,27 +164,6 @@ export class ChannelListItemComponent {
             this.logo();
             this.logoFailed.set(false);
         });
-    }
-
-    /**
-     * Opens the dialog with details about the current EPG program
-     * @param program EPG program to show details for
-     * @param event Mouse event to stop propagation
-     */
-    showProgramDescription(program: EpgProgram, event: MouseEvent): void {
-        event.stopPropagation();
-        this.programmeDialog.open(program);
-    }
-
-    /** Guarded click for the reserved (possibly still empty) info slot. */
-    onProgramInfoClick(event: MouseEvent): void {
-        const program = this.epgProgram();
-        if (!program) {
-            event.stopPropagation();
-            return;
-        }
-
-        this.showProgramDescription(program, event);
     }
 
     /** Programme boundary in display time (raw time + the EPG display offset). */
@@ -196,12 +200,24 @@ export class ChannelListItemComponent {
     }
 
     onContextMenu(event: MouseEvent): void {
-        if (!this.showDetailsContextMenu() && !this.showContextMenuButton()) {
-            return;
-        }
+        if (!this.hasMenu()) return;
 
         event.preventDefault();
         event.stopPropagation();
+        offerRowMenuActions(event, {
+            programme:
+                this.showProgramDetails() && this.showEpg()
+                    ? (this.epgProgram() ?? null)
+                    : null,
+            favorite:
+                this.showFavoriteButton() && this.canFavorite()
+                    ? {
+                          active: this.isFavorite(),
+                          toggle: (toggleEvent) =>
+                              this.onFavoriteClick(toggleEvent),
+                      }
+                    : null,
+        });
         this.contextMenuRequested.emit(event);
     }
 

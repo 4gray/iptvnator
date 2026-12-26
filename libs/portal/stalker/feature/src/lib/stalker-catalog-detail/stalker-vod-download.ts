@@ -1,4 +1,4 @@
-import type { DownloadsService } from '@iptvnator/services';
+import type { DownloadsService } from '@iptvnator/services/downloads';
 import { createMovieDownloadSnapshot } from '@iptvnator/portal/shared/util';
 import type {
     TmdbEnrichedCastMember,

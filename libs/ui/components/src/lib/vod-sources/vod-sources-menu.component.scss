@@ -1,8 +1,6 @@
 @use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/focus-ring';
 
-$font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
-
 // The popover is height-capped by its overlay to the space beside the anchor,
 // so everything from the host down must let the list — and only the list —
 // give way and scroll. Header, toolbar, chips and footer stay visible.
@@ -21,42 +19,38 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     flex-direction: column;
     min-height: 0;
     max-height: 100%;
-    padding: 8px;
-    border-radius: 14px;
+    padding: var(--app-space-2);
+    border-radius: var(--app-radius-2xl);
     background: var(--app-widget-bg, #161a22);
-    outline: 1px solid var(--app-widget-border, rgba(255, 255, 255, 0.08));
+    outline: 1px solid var(--app-line-strong);
     color: var(--app-on-surface);
 }
 
 .sources-menu__header {
-    flex: none;
     display: flex;
+    flex: none;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 14px 10px;
+    gap: var(--app-space-2-5);
+    // One height with and without the "check all" action.
+    min-height: 32px;
+    padding: var(--app-space-2) var(--app-space-2) var(--app-space-2);
 }
 
 .sources-menu__title {
     margin: 0;
     min-width: 0;
-    // Reads as the panel's heading. Previously it sat at the same weight and
-    // size as the hint and the action beside it, so all three scanned as
-    // column headers over the list.
+    overflow: hidden;
+    color: var(--app-heading-color);
     font-size: var(--app-text-lg);
     font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--app-on-surface);
-    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .sources-menu__hint {
     flex: none;
-    font-size: var(--app-text-2xs);
-    line-height: 1.35;
-    color: var(--app-eyebrow-color);
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
 }
 
 .sources-menu__list {
@@ -79,15 +73,15 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .sources-menu__footer {
-    flex: none;
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px 8px;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-1);
+    padding: var(--app-space-2-5) var(--app-space-2) var(--app-space-1);
     border-top: 1px solid var(--app-widget-border);
-    margin-top: 4px;
-    font-size: var(--app-text-xs);
-    color: var(--app-eyebrow-color);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
 }
 
 .sources-menu__footer-label {
@@ -102,40 +96,21 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .sources-menu__check-all {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 8px;
-    border: 1px solid var(--app-widget-border);
-    border-radius: 999px;
-    background: none;
-    color: var(--app-eyebrow-color);
-    font: inherit;
-    font-size: var(--app-text-2xs);
-    cursor: pointer;
+    @include controls.ghost-button;
 
-    &:hover {
-        background: var(--app-card-hover-bg);
-        color: var(--app-on-surface);
-    }
-
-    mat-icon {
-        font-size: 14px;
-        width: 14px;
-        height: 14px;
-        line-height: 14px;
-    }
+    flex: none;
+    margin-inline-start: auto;
 }
 
 .sources-menu__filter {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 8px;
-    margin: 0 12px 6px;
-    padding: 6px 10px;
+    gap: var(--app-space-2);
+    margin: 0 var(--app-space-2) var(--app-space-2);
+    padding: var(--app-space-1-5) var(--app-space-2-5);
     border: 1px solid var(--app-widget-border);
-    // Concentric with the row radius one level in.
-    border-radius: 8px;
+    border-radius: var(--app-radius-md);
     background: var(--app-card-hover-bg);
 
     &:focus-within {
@@ -149,7 +124,7 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     width: 16px;
     height: 16px;
     line-height: 16px;
-    color: var(--app-eyebrow-color);
+    color: var(--app-body-color);
 }
 
 .sources-menu__filter-input {
@@ -163,7 +138,7 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     font-size: var(--app-text-sm);
 
     &::placeholder {
-        color: var(--app-eyebrow-color);
+        color: var(--app-body-color);
     }
 }
 
@@ -171,70 +146,47 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     margin: 0;
     padding: 18px 12px;
     text-align: center;
-    color: var(--app-eyebrow-color);
+    color: var(--app-body-color);
     font-size: var(--app-text-sm);
-}
-
-// Controls live on their own line, below the heading, so nothing in the header
-// can be mistaken for a column label.
-.sources-menu__toolbar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 14px 10px;
-}
-
-.sources-menu__toolbar .sources-menu__filter {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-}
-
-.sources-menu__toolbar .sources-menu__check-all {
-    flex: none;
-    margin-left: auto;
 }
 
 // ── Filter chips ────────────────────────────────────────────────────────────
 
 .sources-menu__chips {
-    flex: none;
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 6px;
-    padding: 0 14px 11px;
+    gap: var(--app-space-1-5);
+    padding: 0 var(--app-space-2) var(--app-space-2-5);
 }
 
+// Filters that combine, so chips and not the segmented control: each one is on
+// or off by itself.
 .filter-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 5px 12px;
-    border: 1px solid var(--app-widget-border);
-    border-radius: 999px;
-    background: none;
-    color: var(--app-eyebrow-color);
+    gap: var(--app-space-1-5);
+    height: 28px;
+    padding: 0 var(--app-space-3);
+    border: 0;
+    border-radius: var(--app-radius-full);
+    background: color-mix(in srgb, var(--app-on-surface) 6%, transparent);
+    color: var(--app-body-color);
     font: inherit;
-    font-size: var(--app-text-2xs);
+    font-size: var(--app-text-xs);
     font-weight: 600;
     cursor: pointer;
     transition:
         color 0.15s ease,
-        background 0.15s ease,
-        border-color 0.15s ease;
+        background 0.15s ease;
 
     &:hover {
-        color: var(--app-on-surface);
+        color: var(--app-heading-color);
     }
 
-    &--on {
-        background: color-mix(
-            in srgb,
-            var(--app-selection-color) 16%,
-            transparent
-        );
-        border-color: var(--app-selection-color);
+    &--on,
+    &--on:hover {
+        background: var(--app-list-selected-bg);
         color: var(--app-selection-text-color);
     }
 
@@ -244,29 +196,14 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .filter-chip__count {
-    font-family: $font-mono;
-    font-weight: 700;
-    font-size: var(--app-text-2xs);
-    opacity: 0.7;
-
-    // Faded, it falls under 4.5:1 on the chosen chip's tint.
-    .filter-chip--on & {
-        opacity: 1;
-    }
-}
-
-.filter-chip__icon {
-    font-size: 13px;
-    width: 13px;
-    height: 13px;
-    line-height: 13px;
+    font-variant-numeric: tabular-nums;
 }
 
 .sources-menu__reduced {
-    margin-left: 6px;
-    font-family: $font-mono;
-    font-size: var(--app-text-2xs);
-    color: var(--app-eyebrow-color);
+    margin-inline-start: var(--app-space-1-5);
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
@@ -275,8 +212,8 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 .sources-menu__lang {
     min-width: 0;
     max-width: 40%;
-    margin-left: auto;
-    padding-inline-end: 8px;
+    margin-inline-start: auto;
+    padding-inline-end: var(--app-space-2);
 }
 
 .sources-menu__lang-label {
@@ -294,40 +231,44 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     }
 }
 
-// ── Copies expansion ────────────────────────────────────────────────────────
+// ── Versions of one source ──────────────────────────────────────────────────
+
+// Both start at the row's text column, past its icon: the source already named
+// itself on the row above, so its versions hang off that name.
+$text-column: 28px;
 
 .sources-menu__variants-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    // Aligned under the row's info block, past the monogram, so it reads as
-    // belonging to the row above rather than as a list item of its own.
-    margin: 0 0 2px 48px;
-    padding: 2px 8px;
+    gap: var(--app-space-1);
+    margin: 0 0 var(--app-space-0-5);
+    margin-inline-start: $text-column;
+    padding: var(--app-space-1) var(--app-space-2);
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--app-radius-sm);
     background: none;
-    color: var(--app-eyebrow-color);
+    color: var(--app-body-color);
     font: inherit;
-    font-size: var(--app-text-2xs);
+    font-size: var(--app-text-xs);
     cursor: pointer;
 
     &:hover {
-        background: var(--app-card-hover-bg);
-        color: var(--app-on-surface);
+        color: var(--app-heading-color);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
     }
 
     mat-icon {
-        font-size: 14px;
         width: 14px;
         height: 14px;
+        font-size: 14px;
         line-height: 14px;
     }
 }
 
 .sources-menu__copies {
-    // Indented to sit under the parent's text column: the playlist already
-    // named itself on the row above, so its copies hang off that name.
-    margin: 0 0 4px;
-    padding-left: 47px;
+    margin-bottom: var(--app-space-1);
+    padding-inline-start: $text-column;
 }
