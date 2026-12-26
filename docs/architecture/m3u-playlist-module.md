@@ -675,6 +675,33 @@ the page to parse it and render the first rows.
 bridge stop offering the two-part read (`splitPlaylistReadEnabled`), and
 every reader gets the whole object again. Remove within two releases.
 
+## Starting an M3U channel from Favorites or Recently viewed
+
+A live row of these lists already carries its channel (`m3uChannel`, with its
+own request headers and DRM data) and `m3uUpdateDate`, the `updateDate` of the
+stored playlist it was read from (`null`: never refreshed).
+`M3uRowSourceService` (`m3u-row-source.service.ts` in
+`portal/shared/data-access`) lets `StreamResolverService` start that channel
+without `getPlaylistById`; the playlist's User-Agent, Referrer and Origin come
+from its store entity. The whole playlist is read as before when any of these
+does not hold:
+
+- the row has both fields and the playlist is in the store;
+- the store's `updateDate` equals the row's;
+- `PlaylistStorageBackend.kind()` is `electron`. A browser database can be
+  refreshed by another tab and a shared source by another device, and a shared
+  source replaces channels without a new `updateDate`.
+
+So every path that replaces the channels of a stored playlist must change its
+`updateDate`: the canonical refresh merge and a backup restored onto an
+existing source do. A published refresh that is already saved keeps its stored
+date in the store (`publishedUpdateDate`); one that is still being saved is
+dated now, which matches no stored row. A playlist that lists one URL twice
+plays the entry the row shows; the whole read took the first one.
+
+`localStorage['iptvnator.m3uRowSource'] = 'off'` always reads the playlist
+(remove by 0.29.0).
+
 ## M3U document save as text (Electron)
 
 Saving a large M3U playlist waited for the same copies in the other
@@ -1704,7 +1731,12 @@ These URLs are playlist-scoped by default:
   strict scope (their own programmes come from the portal), and the
   any-source flag is part of the scope identity so the two never share an
   answer. Wiring: `DashboardLiveEpgPresenter` in
-  `libs/workspace/dashboard/feature/src/lib/rails/`. The channel list keeps the strict scope. Single-channel current
+  `libs/workspace/dashboard/feature/src/lib/rails/`. The channel list keeps the strict scope.
+  The M3U rows of the Favorites and Recently viewed live lists read "on now" with one source-less
+  `getCurrentProgramsBatch` call per load (`m3u-current-programs.ts` in
+  `portal/shared/data-access`), never a full schedule per row; only a preload
+  without the batch endpoint, or `localStorage['iptvnator.collectionEpgBatch'] = 'off'`
+  (remove by 0.29.0), reads schedules per row. Single-channel current
   program lookups include the source URL set in their cache and in-flight keys,
   so playlist-local and global lookups deduplicate without reusing the wrong
   source scope. Batch current-program lookups use the same source-scoped
@@ -1910,11 +1942,13 @@ side — over one shared `EpgQueueService`:
 
 ### Streaming XMLTV parser
 
-The Electron worker feeds decoded text to `StreamingEpgParser` from
-`@iptvnator/shared/epg-parser`. Create one parser per source, call `write`
-for each chunk and `finish` once at EOF. Channel and programme callbacks
-receive batches before the complete guide is available. The worker owns
-source access, decompression, cancellation, IPC and database publication.
+The Electron worker opens an authorized source and passes its decoded byte
+stream to `runEpgImport` from `@iptvnator/shared/epg-store`. The store uses
+one `StreamingEpgParser` from `@iptvnator/shared/epg-parser` per source,
+feeds it UTF-8 chunks with `write` and calls `finish` at EOF. Channel and
+programme callbacks stage batches before the complete guide is available.
+The worker owns authorization, proxy and trust settings, the cancellation
+signal, progress IPC and the writer permit.
 
 The parser keeps a bounded timestamp cache and reads adjacent simple records
 directly after a confirmed SAX programme boundary. Other input, including
@@ -1923,9 +1957,35 @@ disables the fast path. The database imports the timestamp helpers from
 `@iptvnator/shared/epg-parser/time` so legacy timestamps and XMLTV use
 the same normalization without loading the SAX parser in the database worker.
 
+### XMLTV import and publication
+
+Open one dedicated SQLite connection per import. Construct `EpgImportWriter`
+with that connection, the optional separate catalogue path used for archive
+retention and the availability of the HTTP validator table. Close the
+connection in the runtime after success, cancellation or failure. This also
+releases file-backed staging tables. Never reuse that connection for a second
+source. The [desktop cache](../../libs/shared/database/README.md#desktop-xmltv-cache)
+owns the schema, legacy fallback and migration.
+
+The opener returns a stream for a full response. It may return `undefined`
+only after validating a conditional 304, waiting for the earlier writer and
+checking archive cutoff and channel ownership. For full imports the store
+waits before publishing. The worker can overlap one additional remote guide
+when saving at least 100,000 staged programmes on the dedicated cache. The
+staged count accounts for duplicates and invalid intervals. Progress during
+publication reports committed work in 10,000-row increments. A rejected final
+commit rolls back metadata, programmes and validators together.
+
+Keep the per-connection tuning and fast import switches. A large publish can
+temporarily grow the default 8 MiB page cache to 32 MiB, restoring the budget
+in a finally block. Preflight archive decisions apply only when the SQLite
+data version still matches. If it has changed, reconcile against current data
+under the writer lock. Import and clear use the same surviving channel
+metadata rules.
+
 ### XMLTV response compression
 
-The Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse
+The shared decoder used by the Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse
 order before parsing XMLTV. URL (including redirects), MIME type and filename
 checks identify gzip (`.gz`) and XZ (`.xz`) files independently of HTTP
 compression. Remote responses without any file-compression hint are not probed.
@@ -1948,7 +2008,7 @@ file layers or change XML parsing, source reconciliation, or database persistenc
 contracts. Decoder tests cover split signatures, HTTP layers, corrupt/truncated
 files, source errors and cancellation for both file formats.
 
-After all decompression stages, the parser worker uses a single UTF-8 stream
+After all decompression stages, the store uses a single UTF-8 stream
 decoder per import. It retains incomplete multibyte characters across chunks
 and flushes before finishing SAX parsing, preserving channel IDs and programme
 text in both remote and local feeds without buffering the whole guide.
@@ -2144,6 +2204,14 @@ chronological order regardless of the offset in the stored time.
   playback target (or hands the URL to the configured external player).
   Selecting another channel,
   closing the player, or "Return to live" clears the override.
+- That tab's rail loads "now playing" for all rows at once, one provider or
+  IPC request per row (`unified-live-epg-refresh.ts`). It loads when the list,
+  the display offset, a channel mapping or the guide setting changes. Selecting
+  a channel reloads only when the last load is more than a minute old, and a
+  played row that only moves to the top of Recently viewed does not reload a
+  fresh map. New signals read by a selection must stay out of the load effect.
+  `localStorage['iptvnator.collectionEpgFreshness'] = 'off'` reloads on every
+  selection again (remove by 0.29.0).
 - Catch-up activation is never silent: if the replay URL cannot be resolved
   for a programme the user clicked, both hosts surface a
   `EPG.TIMELINE.CATCHUP_FAILED` snackbar instead of doing nothing.

@@ -54,6 +54,13 @@
         "description": "Tier A projects collect and trend source coverage. Tier B projects are validated without percentage coverage. Tier C projects are excluded from the source coverage baseline.",
         "tierA": [
             {
+                "name": "shared-epg-store",
+                "root": "libs/shared/epg-store",
+                "sourceRoot": "libs/shared/epg-store/src",
+                "validationCommand": "pnpm nx test shared-epg-store",
+                "e2eTags": ["@epg"]
+            },
+            {
                 "name": "shared-epg-parser",
                 "root": "libs/shared/epg-parser",
                 "sourceRoot": "libs/shared/epg-parser/src",

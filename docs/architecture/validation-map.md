@@ -91,6 +91,7 @@ images.
 | Unit specs and performance harness | `pnpm run typecheck:spec`           |
 | Full unit suite (all projects)     | `pnpm run test:unit:ci`             |
 | Streaming XMLTV parser             | `pnpm nx test shared-epg-parser`      |
+| XMLTV import and maintenance       | `pnpm nx test shared-epg-store`       |
 | EPG data access                    | `pnpm nx test epg-data-access`      |
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
 | Shared SQLite schema/connection    | `pnpm nx test database`             |
@@ -489,8 +490,11 @@ checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
 by spec file because the suite is sequential). Ubuntu always runs the whole
-suite in four shards (Playwright balances them by test count, not by time, so
-a fourth keeps the slowest one short).
+suite in four shards. Playwright splits them by test count, not by time, so the
+Linux step sets `PWTEST_SHARD_WEIGHTS` to give the shard with the slowest specs
+fewer tests. The variable is undocumented: without it the shards return to equal
+shares and still run every test. The comment on the step in `e2e-tests.yaml`
+explains how to refit the weights; their number must equal the shard count.
 On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
 the four Ubuntu shards
 and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual

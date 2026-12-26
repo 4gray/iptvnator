@@ -123,6 +123,16 @@ using OS-backed encryption. Worker, connector and public Access route status
 are shown separately. **Pair a device** stays visible while the public route
 check verifies the OAuth challenge. The button becomes available when the
 challenge is detected.
+
+**Settings > Connectivity** reads the server and connector status every three
+seconds, and the device list every two seconds while the list or a Cloudflare
+invitation is open. In Cloudflare mode each server status read also starts the
+public route check, unless one is already running. A hidden window skips these
+reads; the first status read, which fills the form, and the local invitation
+expiry check still run. The section reads once as soon as the window is visible
+again. `localStorage['settings:hosted-hidden-poll-pause'] = 'off'` restores
+reads in a hidden window (remove by 0.29.0).
+
 The hosted web player leaves Cloudflare authorization and discovery paths to
 the edge. Android requests an isolated browser session for sign-in and bypasses
 older service workers when opening the same-origin authorization endpoint.
@@ -1238,13 +1248,22 @@ Default runtime values:
 better-sqlite3 is a native addon, so the Dockerfile builds it in a separate
 `native` stage that is not pinned to `$BUILDPLATFORM`; multi-arch builds
 produce it for each target platform. nginx raises `client_max_body_size` to
-64 MB for `/api/` and gzips JSON responses.
+64 MB for `/api/` and gzips JSON responses. Static text files (HTML, JavaScript,
+CSS, JSON, SVG) of 1 KB and more are gzipped too; the service worker hashes the
+decoded content, so its precache checks are unaffected.
 
 The bundled nginx uses a 300-second read timeout for `/api/parse` and 120
 seconds for other API routes. The playlist route sends its first response bytes
 after the provider download and parsing finish. The backend allows up to 120
 seconds of provider inactivity per HTTP hop, so the proxy needs room for the
 rest of the transfer and parsing.
+
+The bundled nginx (also `docker/tv/nginx.conf`) writes no access log and sends
+only `crit` and worse errors to `/dev/stderr`: `/api/xtream` carries the provider
+login in its query string, nginx prints the request line with every
+request-bound error, and nothing rotates files in the container. Configuration
+and bind errors still reach the container log. A `crit` error bound to a request,
+such as a full disk while buffering, still includes its URL.
 
 When hosting behind another domain, set `CLIENT_URL` to the browser origin and
 keep `BACKEND_URL=/api` unless the reverse proxy exposes the backend elsewhere.
@@ -1472,6 +1491,14 @@ once per poll. Because a window no longer re-announces on every poll, the
 local invalidation is also posted on a same-origin `BroadcastChannel`, so
 sibling tabs sharing the store reload their views; a receiving tab dispatches
 it locally and never re-posts it.
+The favorites refresh follows the same contract with its own skip rule: it reads
+the source's local rows once, on the first listed entry, and calls `mutate` only
+when mirroring the server entry would change the record. It compares whole
+records, not revisions: an edit made while opted out keeps the server revision
+and must still be replaced once favorites sync is on again. Consent and source
+incarnation are rechecked after that read and for every entry, including the
+skipped ones, and a write recomputes the record inside `mutate`, so a stale
+snapshot never decides what is stored.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 
@@ -1904,7 +1931,11 @@ Projection filters locked categories first; archival import stays complete.
 History refresh first reuses the source service to verify transport after startup
 or an outage. Verified contexts are persisted in canonical source-ID order, so
 unchanged polling cannot trigger reciprocal storage-event refreshes between tabs
-with different context insertion orders. History invalidation reuses the
+with different context insertion orders. An idle history poll does not write: it
+reads the stored record and commits only when the record is missing or the server
+state is not older and differs from the stored base. Consent, profile and source
+incarnation are rechecked after that read, and a commit decides again on the
+record it replaces, so queued and local work survives. History invalidation reuses the
 collection page's guarded reload, retaining nested detail/player ownership.
 Mixed-runtime tests are in `history-sync.e2e.ts` and `history-provider-sync.e2e.ts`
 under the isolated source-sync Playwright configuration. Protocol, real multi-tab

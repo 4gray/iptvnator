@@ -155,6 +155,108 @@ describe('history polling', () => {
         await second.client.refresh('source');
         expect(second.options.changed).toHaveBeenCalledTimes(1);
     });
+    it('creates the record on the first read and commits nothing on idle polls', async () => {
+        const f = fixture();
+        const mutate = jest.spyOn(f.store, 'mutate');
+        await f.client.refresh('source');
+        expect(mutate).toHaveBeenCalledTimes(1);
+        expect(await f.store.read(scope)).toEqual(emptyHistoryRecord());
+
+        mutate.mockClear();
+        await f.client.refresh('source');
+        await f.client.refresh('source');
+        expect(mutate).not.toHaveBeenCalled();
+        expect(f.options.changed).toHaveBeenCalledTimes(1);
+        expect(f.options.remember).toHaveBeenCalledTimes(3);
+    });
+    it('keeps queued and local work through idle, older and changed server states', async () => {
+        const f = fixture();
+        const base = { revision: 4, cleared: 4, items: [] };
+        const operation: HistoryOperation = {
+            kind: 'touch',
+            reference,
+            operationId: 'queued',
+            deviceId: 'device',
+            baseRevision: 4,
+            viewedAt: 1,
+        };
+        const record: HistoryRecord = {
+            hideArchive: true,
+            archive: [operation],
+            base,
+            pending: [{ consent: 'first', operation }],
+            local: [{ ...operation, operationId: 'local' }],
+        };
+        await f.store.mutate(scope, () => record);
+        const mutate = jest.spyOn(f.store, 'mutate');
+        f.remote(base);
+        await f.client.refresh('source');
+        f.remote({ revision: 3, cleared: 3, items: [] });
+        await f.client.refresh('source');
+        expect(mutate).not.toHaveBeenCalled();
+        expect(await f.store.read(scope)).toEqual(record);
+
+        const moved = { revision: 5, cleared: 5, items: [] };
+        f.remote(moved);
+        await f.client.refresh('source');
+        expect(mutate).toHaveBeenCalledTimes(1);
+        expect(await f.store.read(scope)).toEqual({ ...record, base: moved });
+    });
+    it('writes a state that differs under the same server revision', async () => {
+        const f = fixture();
+        f.remote({ revision: 4, cleared: 0, items: [] });
+        await f.client.refresh('source');
+        f.remote({ revision: 4, cleared: 4, items: [] });
+        await f.client.refresh('source');
+        expect((await f.store.read(scope))?.base.cleared).toBe(4);
+    });
+    it('decides the write on the current record, not on the earlier read', async () => {
+        const f = fixture();
+        const newer = { revision: 9, cleared: 9, items: [] };
+        const read = f.store.read.bind(f.store);
+        jest.spyOn(f.store, 'read').mockImplementationOnce(async (address) => {
+            const stale = await read(address);
+            await f.store.mutate(scope, () => ({
+                ...emptyHistoryRecord(),
+                base: newer,
+            }));
+            return stale;
+        });
+        f.remote({ revision: 8, cleared: 8, items: [] });
+        await f.client.refresh('source');
+        expect((await read(scope))?.base).toEqual(newer);
+    });
+    it.each(['opt-out', 'consent', 'profile', 'source'] as const)(
+        'rejects an idle poll if %s changes during the stored read',
+        async (change) => {
+            const f = fixture();
+            await f.client.refresh('source');
+            f.options.changed.mockClear();
+            const mutate = jest.spyOn(f.store, 'mutate');
+            const read = f.store.read.bind(f.store);
+            jest.spyOn(f.store, 'read').mockImplementationOnce(
+                async (address) => {
+                    const record = await read(address);
+                    if (change === 'opt-out') f.consent(null);
+                    else if (change === 'consent') f.consent('replacement');
+                    else if (change === 'profile') f.active(false);
+                    else
+                        f.client.contexts.set('source', {
+                            ...scope,
+                            sourceIncarnation: 'replacement',
+                        });
+                    return record;
+                }
+            );
+            await expect(f.client.refresh('source')).rejects.toThrow(
+                change === 'profile' || change === 'source'
+                    ? 'superseded'
+                    : 'consent changed'
+            );
+            expect(mutate).not.toHaveBeenCalled();
+            expect(f.options.changed).not.toHaveBeenCalled();
+        }
+    );
 });
 describe('history delivery and consent', () => {
     it('keeps the original confirmation time in the outbox and local archive', async () => {

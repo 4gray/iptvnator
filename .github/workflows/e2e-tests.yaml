@@ -157,9 +157,10 @@ jobs:
         # runner each, split by spec file). Windows uses four shards: with
         # three, different shards reached the 30-minute job limit on slower
         # runners, including setup, without test failures. Linux uses four:
-        # Playwright balances shards by test count, not by time, so with
-        # three the slowest ran 22-24 minutes of tests against 16 for the
-        # fastest and set the wall time of every pull request.
+        # Playwright splits by test count, not by time, so with three the
+        # slowest ran 22-24 minutes of tests against 16 for the fastest and
+        # set the wall time of every pull request. The Linux step below also
+        # weights its shards (PWTEST_SHARD_WEIGHTS) to even out their time.
         # macOS uses three shards now that PR E2E scoping keeps macOS runner
         # queues short: two shards ran 50-54 minutes against the 60-minute
         # timeout. Reserve 60 minutes on macOS as headroom for slower runners.
@@ -238,6 +239,17 @@ jobs:
               run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
+                  # Share of tests per shard. With equal shares the 4th shard
+                  # was the slowest in 76 of 80 runs, because its specs take
+                  # longer (measured 2026-12-24 to 2026-12-26).
+                  # Refit: sum the spec durations per file from the shards'
+                  # results.json over recent runs, keep the file order, and
+                  # pick the weights with the lowest slowest-shard time.
+                  # Undocumented Playwright variable: if a release drops it,
+                  # shards return to equal shares and every test still runs.
+                  # The number of weights must equal shard-total, otherwise
+                  # Playwright fails the run. An empty value is ignored.
+                  PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'full' && '29:25:30:16' || '' }}
 
             - name: Run Electron E2E Tests (Windows/Mac)
               if: runner.os != 'Linux'

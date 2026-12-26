@@ -8,6 +8,7 @@ import {
 import { PlaylistActions } from '../actions';
 import { playlistsAdapter } from '../playlists.state';
 import { PlaylistState } from '../state';
+import { publishedUpdateDate } from './published-update-date';
 
 /** Keep channel payloads out of the long-lived playlist metadata map. */
 function toEntityMeta(playlist: PlaylistMeta): PlaylistMeta {
@@ -157,7 +158,7 @@ export const playlistReducers = [
                                   ? { autoImportEpg }
                                   : {}),
                               _id: action.playlistId,
-                              updateDate: Date.now(),
+                              updateDate: publishedUpdateDate(action),
                               count: action.playlist.playlist.items.length,
                               userAgent:
                                   action.playlist.userAgent ??

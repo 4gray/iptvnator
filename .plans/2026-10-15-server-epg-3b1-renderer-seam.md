@@ -1,6 +1,9 @@
 # Server EPG 3b-1: Renderer EPG Backend Seam Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **2026-12-26 update.** The [current roadmap](2026-10-15-server-epg.md)
+> supersedes the October task order, review gates and code samples.
+> Keep provider guide capability separate from XMLTV. Test
+> the narrower runtime capabilities and preserve the desktop read workers.
 
 **Goal:** Route every renderer EPG call and every `supportsEpg*` capability through one injectable EPG runtime backend (default: `window.electron`), without changing behavior, so PR 3d can provide a server-backed backend with the same method shapes.
 

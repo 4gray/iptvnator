@@ -423,7 +423,10 @@ Stalker copies, in one batched match (`DB_MATCH_TITLES`, sent in small
 requests, see "Sending a batched match"; Electron only,
 same two-tier + year rule). Stalker and Xtream detail views append these
 matches after matches from the current catalog and remove duplicates
-(`createSimilarInSources`). Once a rail holds a title of another source,
+(`createSimilarInSources`). The match runs once per recommendations array and
+excluded source, compared by reference: an item write that keeps the array
+(each enriched season) neither matches again nor empties the rail, so a writer
+must not copy the array. Once a rail holds a title of another source,
 every card names where it opens: the source, or "This source".
 
 #### Which source a title opens in
