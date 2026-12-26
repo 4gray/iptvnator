@@ -112,8 +112,8 @@ export class ExploreRouteComponent {
     private readonly requirements = injectLabRequirements(EXPLORE_LAB);
 
     readonly state = signal<ExploreViewState>('loading');
-    readonly graph = signal<ExploreGraph | null>(null);
     private readonly matching = createExploreAvailability();
+    readonly graph = this.matching.graph;
     readonly availability = this.matching.availability;
     readonly isMatching = signal(false);
     readonly seeds = signal<ExploreNode[]>([]);
@@ -361,29 +361,12 @@ export class ExploreRouteComponent {
         this.remember(ring);
         this.matching.reset();
         this.loadAirings([...ring, ...rest], current);
-        this.graph.set(
-            filter
-                ? { ...graph, links: graph.links.slice(0, options.maxLinks) }
-                : graph
-        );
+        this.matching.show(graph, filter ? options.maxLinks : null);
         this.state.set('ready');
         if (!this.explore.canMatchLibrary && known.length === 0) return;
         this.isMatching.set(true);
         try {
             if (!(await this.matching.match(ring, known, current))) return;
-            if (filter) {
-                const onRing = this.availability();
-                this.graph.set({
-                    ...graph,
-                    links: graph.links
-                        .filter(
-                            (link) =>
-                                link.node.kind === 'person' ||
-                                onRing.has(link.node.key)
-                        )
-                        .slice(0, options.maxLinks),
-                });
-            }
             if (rest.length === 0) return;
             await this.matching.match(rest, known, current);
         } finally {
@@ -405,7 +388,7 @@ export class ExploreRouteComponent {
         this.remember(seeds);
         this.seeds.set(seeds);
         this.loadAirings(seeds, current);
-        this.graph.set(null);
+        this.matching.show(null);
         this.state.set('start');
     }
 

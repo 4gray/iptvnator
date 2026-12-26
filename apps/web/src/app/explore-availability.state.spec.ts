@@ -10,6 +10,7 @@ import type {
     SourceStatus,
 } from '@iptvnator/shared/interfaces';
 import {
+    type ExploreGraph,
     ExploreGraphService,
     type ExploreNode,
     TmdbApiService,
@@ -73,10 +74,10 @@ describe('createExploreAvailability', () => {
                         sources: () => new Map<string, SourceStatus>(),
                         rankOf:
                             () =>
-                            ({ playlistId }: { playlistId: string }) => ({
-                                group: ranks()[playlistId],
-                                order: 0,
-                            }),
+                            ({ playlistId }: { playlistId: string }) =>
+                                playlistId in ranks()
+                                    ? { group: ranks()[playlistId], order: 0 }
+                                    : null,
                     },
                 },
             ],
@@ -92,6 +93,35 @@ describe('createExploreAvailability', () => {
         expect(source('movie:1')).toBe('old');
         ranks.set({ old: 2, nova: 1 });
         expect(source('movie:1')).toBe('nova');
+    });
+
+    it('keeps "Only titles I have" true when a source changes', async () => {
+        const nodes = [node(1, 'Quiet Harbour'), node(2, 'Northern Route')];
+        const graph = {
+            centre: node(9, 'Glass Tide'),
+            links: nodes.map((item) => ({ relation: 'similar', node: item })),
+        } as unknown as ExploreGraph;
+        const links = () => state.graph()?.links.map((link) => link.node.key);
+        // The second title is only in a source whose account has expired.
+        matchTitles.mockResolvedValue([
+            row('Quiet Harbour', 'old'),
+            row('Northern Route', 'gone'),
+        ]);
+
+        state.show(graph, 12);
+        expect(links()).toEqual(['movie:1', 'movie:2']);
+        await state.match(nodes, [], () => true);
+        expect(links()).toEqual(['movie:1']);
+
+        const before = state.graph();
+        ranks.set({ old: 2 });
+        expect(state.graph()).toBe(before);
+        ranks.set({ old: 2, gone: 1 });
+        expect(links()).toEqual(['movie:1', 'movie:2']);
+
+        state.show(graph);
+        ranks.set({});
+        expect(links()).toEqual(['movie:1', 'movie:2']);
     });
 
     it('adds the second pass, drops a stale one and starts over', async () => {

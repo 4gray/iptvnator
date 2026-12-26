@@ -5,6 +5,7 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
+    type ExploreGraph,
     ExploreGraphService,
     type ExploreKnownTitle,
     type ExploreNode,
@@ -16,6 +17,12 @@ interface MatchedTitles {
     readonly nodes: readonly ExploreNode[];
     readonly rows: readonly CatalogTitleMatch[];
     readonly known: readonly ExploreKnownTitle[];
+}
+
+interface ShownGraph {
+    readonly graph: ExploreGraph;
+    /** "Only titles I have": how many links stay; null shows them all. */
+    readonly ownedLinks: number | null;
 }
 
 const NOTHING: MatchedTitles = { nodes: [], rows: [], known: [] };
@@ -51,8 +58,40 @@ export function createExploreAvailability() {
         }),
     });
 
+    const shown = signal<ShownGraph | null>(null);
+    /**
+     * The map's graph. "Only titles I have" applies once the titles are
+     * matched, and again when a source's state brings one in or out.
+     */
+    const graph = computed<ExploreGraph | null>(
+        () => {
+            const current = shown();
+            if (!current || current.ownedLinks === null) {
+                return current?.graph ?? null;
+            }
+            const links =
+                matched() === NOTHING
+                    ? current.graph.links
+                    : current.graph.links.filter(
+                          ({ node }) =>
+                              node.kind === 'person' ||
+                              availability().has(node.key)
+                      );
+            return {
+                ...current.graph,
+                links: links.slice(0, current.ownedLinks),
+            };
+        },
+        { equal: isSameGraph }
+    );
+
     return {
         availability,
+        graph,
+
+        show(next: ExploreGraph | null, ownedLinks: number | null = null) {
+            shown.set(next && { graph: next, ownedLinks });
+        },
 
         reset(): void {
             matched.set(NOTHING);
@@ -74,4 +113,16 @@ export function createExploreAvailability() {
             return true;
         },
     };
+}
+
+/** A status change that moves no link must not lay the map out again. */
+function isSameGraph(a: ExploreGraph | null, b: ExploreGraph | null): boolean {
+    return (
+        a === b ||
+        (!!a &&
+            !!b &&
+            a.centre === b.centre &&
+            a.links.length === b.links.length &&
+            a.links.every((link, index) => link === b.links[index]))
+    );
 }
