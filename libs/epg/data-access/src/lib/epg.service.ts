@@ -53,8 +53,11 @@ export class EpgService {
                 );
             }
             wasEnabled = enabled;
+            if (!enabled) return;
+            // Lists and guides hold answers of the previous source set.
+            this.epgDataRefreshed.next();
             // The remaining sources may still carry the channel's schedule.
-            if (enabled) this.withScheduleFeed((feed) => feed.refill());
+            this.withScheduleFeed((feed) => feed.refill());
         });
         // An import finished anywhere — a refresh or retry from Settings,
         // a startup or background import — replaces the stored programmes,
@@ -115,7 +118,7 @@ export class EpgService {
     }
 
     readonly epgAvailable$ = this.epgAvailable.asObservable();
-    /** Emits whenever stored EPG data or channel mappings are invalidated. */
+    /** Emits whenever stored EPG data, its sources or mappings change. */
     readonly epgDataRefreshed$ = this.epgDataRefreshed.asObservable();
     readonly currentEpgPrograms$ = this.currentEpgPrograms.asObservable();
 
