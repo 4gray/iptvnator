@@ -5,6 +5,7 @@ import {
     type Server,
     type ServerResponse,
 } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type express from 'express';
 
 export interface RunningTestServer {
@@ -103,7 +104,8 @@ export async function waitFor(
             return;
         } catch (error) {
             lastError = error;
-            await new Promise((resolve) => setTimeout(resolve, 5));
+            // Poll real socket events even when the test controls delay timers.
+            await sleep(5);
         }
     }
     throw lastError;

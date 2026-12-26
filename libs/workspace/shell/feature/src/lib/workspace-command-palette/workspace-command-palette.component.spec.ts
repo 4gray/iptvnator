@@ -101,8 +101,7 @@ describe('WorkspaceCommandPaletteComponent', () => {
         fixture.detectChanges();
     });
 
-    it('creates and applies initial query', () => {
-        expect(component).toBeTruthy();
+    it('applies the initial query', () => {
         expect(component.query()).toBe('search');
     });
 

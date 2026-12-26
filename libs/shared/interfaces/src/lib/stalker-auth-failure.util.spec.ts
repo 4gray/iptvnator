@@ -13,12 +13,14 @@ describe('classifyStalkerAuthFailureBody', () => {
         // The stock server appends a numeric debug counter to this body only.
         ['Authorization failed. 75', 'Authorization failed.'],
         ['authorization failed', 'Authorization failed.'],
+        ['  Authorization failed.  ', 'Authorization failed.'],
         ['Access denied.', 'Access denied.'],
         ['access denied', 'Access denied.'],
         ['Unauthorized request.', 'Unauthorized request.'],
         ['  Unauthorized request.\n', 'Unauthorized request.'],
     ])('classifies %j as %j', (body, expected) => {
         expect(classifyStalkerAuthFailureBody(body)).toBe(expected);
+        expect(isStalkerAuthFailureBody(body)).toBe(true);
     });
 
     it('rejects a short proxy/WAF page that merely contains the phrase', () => {
@@ -75,15 +77,13 @@ describe('isStalkerAuthFailureResponse', () => {
     });
 
     it('recognizes the wider structured-field phrases', () => {
-        expect(
-            isStalkerAuthFailureResponse({ js: { error: 'Invalid token' } })
-        ).toBe(true);
-        expect(
-            isStalkerAuthFailureResponse({ js: { msg: 'Auth failed' } })
-        ).toBe(true);
-        expect(
-            isStalkerAuthFailureResponse({ js: { error: 'unauthorized' } })
-        ).toBe(true);
+        for (const field of ['error', 'msg']) {
+            for (const phrase of ['Invalid token', 'Auth failed', 'unauthorized']) {
+                expect(
+                    isStalkerAuthFailureResponse({ js: { [field]: phrase } })
+                ).toBe(true);
+            }
+        }
     });
 
     it('recognizes a phrase placed directly in js', () => {
@@ -94,6 +94,11 @@ describe('isStalkerAuthFailureResponse', () => {
 
     it('leaves ordinary responses alone', () => {
         expect(isStalkerAuthFailureResponse({ js: { data: [] } })).toBe(false);
+        expect(
+            isStalkerAuthFailureResponse({
+                js: { error: 'Unknown action: get_genres' },
+            })
+        ).toBe(false);
         expect(isStalkerAuthFailureResponse({ js: [] })).toBe(false);
         expect(isStalkerAuthFailureResponse({ js: false })).toBe(false);
         expect(isStalkerAuthFailureResponse(undefined)).toBe(false);
@@ -154,16 +159,27 @@ describe('extractStalkerAuthFailureBody', () => {
 
 describe('isStalkerAuthFailureMessage', () => {
     it('accepts messages our own auth layer produces', () => {
-        expect(
-            isStalkerAuthFailureMessage('Profile error: Invalid token')
-        ).toBe(true);
-        expect(isStalkerAuthFailureMessage('Authorization failed. 75')).toBe(
-            true
-        );
+        for (const message of [
+            'Profile error: Invalid token',
+            'Profile error: Auth failed',
+            'Profile error: Access denied.',
+            'Authorization failed. 75',
+        ]) {
+            expect(isStalkerAuthFailureMessage(message)).toBe(true);
+        }
+    });
+
+    it('accepts a token error in a controlled message but not in a raw body', () => {
+        expect(isStalkerAuthFailureBody('Invalid token')).toBe(false);
+        expect(isStalkerAuthFailureMessage('Invalid token')).toBe(true);
     });
 
     it('rejects unrelated messages', () => {
         expect(isStalkerAuthFailureMessage('HTTP Error 404: Not Found')).toBe(
+            false
+        );
+        expect(isStalkerAuthFailureMessage('nothing_to_play')).toBe(false);
+        expect(isStalkerAuthFailureMessage('timeout of 15000ms exceeded')).toBe(
             false
         );
         expect(isStalkerAuthFailureMessage(undefined)).toBe(false);

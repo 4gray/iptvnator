@@ -1372,18 +1372,14 @@ describe('StalkerSessionService identity payloads', () => {
                 },
             });
 
-        await expect(
-            service.authenticate(portalUrl, macAddress)
-        ).rejects.toMatchObject({
+        const authentication = service.authenticate(portalUrl, macAddress);
+        await expect(authentication).rejects.toBeInstanceOf(StalkerPortalError);
+        await expect(authentication).rejects.toMatchObject({
             name: 'StalkerPortalError',
             kind: 'device-conflict',
             portalText:
                 'device conflict - device_id mismatch — Your STB is damaged. Call the provider.',
         });
-    });
-
-    it('keeps StalkerPortalError recognizable via instanceof', () => {
-        expect(new StalkerPortalError('blocked')).toBeInstanceOf(Error);
     });
 
     it('passes an explicit serial into the initial handshake request', async () => {

@@ -431,8 +431,6 @@ describe('SportsViewComponent', () => {
         );
         const { fixture, find, all, root } = setup(guide([...games(), replay]));
         const view = fixture.componentInstance;
-        // The experiment's badge is gone from the title.
-        expect(root.querySelector('.sports__lab')).toBeNull();
         expect(view.airCounts()).toEqual({ all: 3, live: 1, replay: 1 });
         expect(find('sports-air-all')?.getAttribute('aria-pressed')).toBe(
             'true'

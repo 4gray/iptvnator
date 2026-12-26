@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-import { readResolvedProjects } from './nx-coverage-projects.mjs';
+import { batchTestCommands, readResolvedProjects } from './nx-coverage-projects.mjs';
 
 const workspaceRoot = process.cwd();
 const policyPath = path.join(workspaceRoot, 'tools/coverage/coverage-policy.json');
@@ -46,7 +46,7 @@ const testProjects = projectsWithTarget('test');
 const e2eProjects = projectsWithTarget('e2e');
 
 function runNonTierA() {
-    let failed = false;
+    const validations = [];
 
     for (const project of [...tiers.tierB, ...tiers.tierC]) {
         if (e2eProjects.has(project.name)) {
@@ -68,7 +68,16 @@ function runNonTierA() {
             continue;
         }
 
-        console.log(`\n==> Validating ${project.name}: ${command}`);
+        validations.push({
+            name: project.name,
+            command,
+            hasTest: testProjects.has(project.name),
+        });
+    }
+
+    let failed = false;
+    for (const command of batchTestCommands(validations)) {
+        console.log(`\n==> ${command}`);
         const result = spawnSync(command, {
             cwd: workspaceRoot,
             shell: true,
