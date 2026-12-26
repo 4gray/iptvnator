@@ -1,61 +1,33 @@
 # Server-side EPG for the Self-hosted PWA — Overview
 
 Spec: `docs/superpowers/specs/2026-10-15-server-epg-design.md`.
-Branch base: `origin/master` at `ea1ac41fc` (2026-10-15).
+Updated 2026-12-26 against `c40046165`. The current contracts below take
+precedence over the October file maps and snippets. Follow the repository's
+[workflow](../docs/development/agent-workflow.md) for installs, scoped checks,
+review rounds, integration and the final pre-push gate.
 
 ## Order of work
 
-Six pull requests. Each one leaves the app working and fully tested.
+| Step | Deliverable | Dependency and verification |
+| --- | --- | --- |
+| [3a](2026-10-15-server-epg-3a-provider-epg.md) | Provider EPG in the browser, merged in #1963 | Preserve Xtream and Stalker independently of XMLTV. |
+| Parser | Shared Node parser, merged in #2803 | Keep plain XML, chunk boundaries, CDATA (#2770), multilingual fields and date normalization. |
+| [3b-2a](2026-10-15-server-epg-3b2-epg-store.md) | Shared XMLTV import and SQLite maintenance | Compare both full and unchanged imports with the desktop worker. No schema or IPC change. |
+| 3b-2b | Shared read operations | Extract the schedule, current programme, metadata, freshness, time range and search queries behind injected readers. Exercise both the catalogue fallback and the dedicated guide. |
+| [3b-1](2026-10-15-server-epg-3b1-renderer-seam.md) | Select the EPG backend at the renderer boundary | Independent of the store. Default to the existing Electron bridge. Test each capability separately. |
+| [3c](2026-10-15-server-epg-3c-backend.md) | Opt-in server worker and versioned API | Requires 3b-2a and 3b-2b. Validate stream limits, cancellation, profile isolation, restart and stale-source refresh. |
+| [3d](2026-10-15-server-epg-3d-pwa.md) | M3U XMLTV in the PWA | Requires 3b-1 and 3c. Check enabled, disabled and offline operation. Release note, screenshots and #444. |
+| 3e | Channel mappings and optional XMLTV fallback | After 3d, retain source and profile scoping. See the outline below. |
 
-| Plan | PR title | Depends on | Release note |
-| --- | --- | --- | --- |
-| [3a: provider EPG](2026-10-15-server-epg-3a-provider-epg.md) | `feat(pwa): show Xtream and Stalker EPG in the browser version` | — | `.changes/pwa-provider-epg.md`, closes #1683 |
-| [3b-1: renderer seam](2026-10-15-server-epg-3b1-renderer-seam.md) | `refactor(epg): pluggable EPG runtime backend` | — | none, label `no-release-note` |
-| [3b-2: epg-store library](2026-10-15-server-epg-3b2-epg-store.md) | `refactor(epg): move XMLTV import and queries into @iptvnator/shared/epg-store` | #1941, #1946, #1947 (+#1800) merged | none, label `no-release-note` |
-| [3c: server](2026-10-15-server-epg-3c-backend.md) | `feat(self-hosted): XMLTV import and EPG API in web-backend` | 3b-2 | none, label `no-release-note` (`IPTVNATOR_EPG` defaults to `off`) |
-| [3d: PWA](2026-10-15-server-epg-3d-pwa.md) | `feat(self-hosted): EPG for M3U playlists from the server` | 3b-1, 3c | `.changes/self-hosted-server-epg.md`, closes #444 |
-| 3e: mapping | `feat(self-hosted): shared EPG channel mapping` | 3d | yes; plan written after 3d merges (outline below) |
-
-3a and 3b-1 start now and run in parallel. 3b-2 starts when the four open
-EPG pipeline PRs are merged (or closed); refresh its move map against
-`master` first, because they change the files it moves.
-
-## Branches and worktrees
-
-- One worktree per PR under `.claude/worktrees/`, each with its own
-  `pnpm install --frozen-lockfile` (AGENTS.md).
-- `claude/server-epg` holds the spec and these plans. The 3a branch
-  `claude/server-epg-provider` is created from it, so the 3a PR carries the
-  spec and plans to `master`.
-- 3b-1: `claude/server-epg-seam` from `origin/master`; merge `origin/master`
-  after 3a lands.
-- 3b-2: `claude/server-epg-store`, 3c: `claude/server-epg-backend`,
-  3d: `claude/server-epg-pwa`, each from `origin/master` after its
-  dependencies merged. Never stack on an unmerged branch unless the
-  maintainer asks.
-- Updates to an open PR arrive as merges of `origin/master`, never as a
-  rebase or force-push (auto-fix and the review bots track the head).
-
-## Gates for every PR (AGENTS.md)
-
-1. Targeted unit tests and lint of every touched project
-   (`pnpm nx test <project>`, `pnpm nx lint <project>`).
-2. `pnpm run typecheck:ci`.
-3. Affected E2E from `docs/architecture/validation-map.md`.
-4. Docs updated in the canonical owner (listed per plan).
-5. `pnpm run release:notes:validate` when a note is added; label
-   `no-release-note` otherwise.
-6. Local review gate: commit, `git fetch origin`, then
-   `codex review --base origin/master -c model_reasoning_effort=high` and
-   `greptile review --json` on the same commit; fix, repeat until both are
-   clean or findings repeat, at most five rounds, then ask the maintainer.
-7. Push once, open the PR, report checks, skipped checks with reasons, docs
-   and release-note status.
+Each reviewable change starts in a separate worktree from a current base.
+Keep dependent changes local until the prerequisite is merged unless the
+maintainer requests stacked PRs. Keep open branch history intact. Apply
+`no-release-note` to behavior-preserving refactors. Include the synthetic
+before/after table and verify result equality alongside timing, peak RSS
+and the existing rollback switches. Use fresh copies of the same starting
+database for each run. Keep provider inputs and profile details private.
 
 ## Shared contracts
-
-These names and shapes are fixed across plans. A plan that needs to change
-one updates this section and every plan that uses it.
 
 ### A. Renderer EPG backend (3b-1; used by 3d)
 
@@ -72,6 +44,7 @@ import type { ElectronBridgeApi } from './electron-api.interface';
 export const EPG_RUNTIME_BACKEND_METHODS = [
     'fetchEpg',
     'forceFetchEpg',
+    'cancelEpgFetch',
     'openEpgFileDialog',
     'clearEpgData',
     'clearEpgDataForSource',
@@ -79,10 +52,12 @@ export const EPG_RUNTIME_BACKEND_METHODS = [
     'getChannelPrograms',
     'getCurrentProgramsBatch',
     'getEpgChannelMetadata',
+    'getEpgChannels',
     'checkEpgFreshness',
     'getEpgProgramsForChannels',
     'getEpgProgramCoverage',
     'searchEpgPrograms',
+    'findEpgAirings',
     'onEpgProgress',
     'getEpgMapping',
     'getEpgMappingsBatch',
@@ -132,105 +107,70 @@ export const EPG_RUNTIME_BACKEND = new InjectionToken<EpgRuntimeBackendResolver>
   caches the backend object. 3d provides a resolver that creates the server
   backend lazily on its first call (a DI cycle with `ServerStorageSession`
   otherwise).
+- Keep cancellation independent from progress. Explore airings require a
+  separate optional method and the existing parental lock checks. The server
+  does not implement that method in 3c. Desktop enablement of the background
+  scheduler remains a desktop preference.
 - `supportsProviderEpg` (3a) is a separate getter on
   `RuntimeCapabilitiesService` and does not use this token.
 
-### B. `@iptvnator/shared/epg-store` (3b-2; used by 3c)
+### B. Shared storage and queries (3b-2a, 3b-2b and 3c)
 
-`libs/shared/epg-store`, Nx project `shared-epg-store`, Node only, tags
-`scope:shared`, `domain:shared-runtime`, `type:data-access`; a
-`no-restricted-imports` rule keeps renderer projects from importing it (Nx
-tags cannot, since `services` and `database` share them). The epg_* DDL
-lives in `libs/shared/database/src/lib/epg-schema-sql.ts`, used by both
-`connection.ts` and `ensureEpgSchema`. Public API (`src/index.ts`):
+The [store entry point](../libs/shared/epg-store/src/index.ts) and the
+[XMLTV contract](../docs/architecture/m3u-playlist-module.md#streaming-xmltv-parser)
+define the import API. Pass one dedicated connection to `EpgImportWriter`.
+Call `runEpgImport` with that writer, the URL and an opener which supplies a
+decoded byte stream. Close the connection in the runtime's finally block.
+`clearAllEpgData` and `clearEpgSource` take the connection and an explicit
+flag for the validators table. Desktop catalogue handoff stays in Electron.
+
+Preserve the following measured work from master in every runtime.
+
+- #2686 and #2743 use a bounded timestamp cache and parse simple records
+  directly. HTTP content decoding precedes gzip/XZ file detection.
+- #2751 uses file-backed staging with 16 KiB pages, 250-row batches, indexed
+  coverage and archive comparison. Recheck the data version at publication.
+- #2759 skips unchanged payloads, handles sparse rescheduling and maintains
+  only known indexes. Keep legacy files, custom indexes and rollback safe.
+- #2772 raises the default 8 MiB guide cache to 32 MiB for a large publish
+  and restores the previous budget even on failure. #2774 allows preparation
+  of one additional remote guide during publication of at least 100,000 rows.
+  A single writer publishes in order. Never bypass it on a 304.
+- Keep conditional requests tied to the final target, strong ETag, ownership
+  and retention boundary. Keep cancellation, commit heartbeats and freshness
+  changes in the same transaction as the data.
+
+For 3b-2b, preserve the current read-worker path, fallback on catalogue
+migration, UTC instant comparisons, manual mappings and access checks.
+Compare results and query plans on a populated guide, including a scoped
+current-programme batch, one schedule, one guide window and search.
+Keep reader dependencies out of the import worker.
+
+Proposed query contract for 3b-2b:
 
 ```ts
 import type BetterSqlite3 from 'better-sqlite3';
-import type { RunResult } from 'better-sqlite3';
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
-import type { Readable } from 'node:stream';
 import type {
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgFreshnessResult,
     ElectronBridgeEpgGuideWindow,
+    ElectronBridgeEpgLookupOptions,
     ElectronBridgeEpgSearchProgram,
     EpgChannelMetadata,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 
-// Schema: the epg_* DDL shared with libs/shared/database's connection.ts.
-export function ensureEpgSchema(
-    db: BetterSqlite3.Database,
-    options: { fts: boolean }
-): void;
-
-// Import
-export interface EpgSourceResponse {
-    readonly stream: Readable;          // raw body, before Content-Encoding
-    readonly requestUrl: string;
-    readonly finalUrl: string;          // after redirects
-    readonly headers: Readonly<Record<string, string | string[] | undefined>>;
-    /** Electron's local files: gzip is detected from the first bytes only. */
-    readonly kind?: 'http' | 'file';
-}
-export type EpgSourceOpener = (
-    url: string,
-    signal: AbortSignal
-) => Promise<EpgSourceResponse>;
-export interface EpgImportStats {
-    readonly totalChannels: number;
-    readonly totalPrograms: number;
-}
-export const EPG_IMPORT_ERROR_CODES = {
-    Empty: 'epg_empty',
-    ParseFailed: 'epg_parse_failed',
-    TooLarge: 'epg_too_large',
-    Aborted: 'epg_aborted',
-} as const;
-export type EpgImportErrorCode =
-    (typeof EPG_IMPORT_ERROR_CODES)[keyof typeof EPG_IMPORT_ERROR_CODES];
-export class EpgImportError extends Error {
-    constructor(readonly code: EpgImportErrorCode, message?: string);
-}
-export interface RunEpgImportOptions {
-    readonly url: string;
-    readonly db: BetterSqlite3.Database;
-    readonly openSource: EpgSourceOpener;   // its errors propagate unchanged
-    readonly signal: AbortSignal;
-    readonly onProgress?: (stats: EpgImportStats) => void;
-    /**
-     * Called once right before the synchronous publish transaction, which
-     * sends no progress; a stall watcher suspends its timer here.
-     */
-    readonly onPublishStart?: () => void;
-    readonly maxDecompressedBytes?: number;
-}
-/**
- * Stages, then publishes atomically (#1941); nothing is published on throw.
- * Raises only the four codes above itself; zlib (`Z_*`), transport, opener
- * and SQLite errors pass through unchanged. Never sets pragmas or closes `db`.
- */
-export function runEpgImport(options: RunEpgImportOptions): Promise<EpgImportStats>;
-
-// Maintenance
-export function clearAllEpgData(db: BetterSqlite3.Database): void;
-export function clearEpgSource(db: BetterSqlite3.Database, sourceUrl: string): void;
-/** Deletes programmes that stopped before now − olderThanDays; returns the count. */
-export function pruneEpgPrograms(
-    db: BetterSqlite3.Database,
-    options: { olderThanDays: number; now?: Date }
-): number;
-
 // Queries
 /** Structural, so any drizzle instance over the epg_* tables fits. */
 export type EpgDrizzle = Pick<
-    BaseSQLiteDatabase<'sync', RunResult>,
+    BaseSQLiteDatabase<'sync', BetterSqlite3.RunResult>,
     'select' | 'selectDistinct' | 'all'
 >;
 /** Loads drizzle's better-sqlite3 driver only when called. */
 export function createEpgDrizzle(db: BetterSqlite3.Database): EpgDrizzle;
 export interface EpgQueries {
-    getChannelPrograms(channelId: string, options?: { sourceUrls?: string[] }): Promise<EpgProgram[]>;
+    getChannelPrograms(channelId: string, options?: ElectronBridgeEpgLookupOptions): Promise<EpgProgram[]>;
     getCurrentProgramsBatch(channelIds: string[], options?: ElectronBridgeCurrentProgramsOptions): Promise<Record<string, EpgProgram | null>>;
     getChannelMetadata(channelIds: string[], options?: { sourceUrls?: string[] }): Promise<Record<string, EpgChannelMetadata | null>>;
     getProgramsForChannels(window: ElectronBridgeEpgGuideWindow): Promise<Record<string, EpgProgram[]>>;
@@ -247,11 +187,23 @@ export function createEpgQueries(options: {
     readonly resolveMappings?: (keys: string[]) => Promise<Map<string, string>>;
 }): EpgQueries;
 
-// Also exported: epgLogger, isEpgSourceFresh, EPG_FRESHNESS_MAX_AGE_HOURS;
-// `@iptvnator/shared/epg-store/testing` exports seedEpgSource.
+// Retain the freshness predicate and max age. Inject any runtime-specific
+// logger. Use only synthetic guide data for shared test helpers.
 ```
 
-3b-2 also gives `ValidatedHttpClient` (web-backend) a streaming mode for 3c:
+For 3c, bootstrap a dedicated guide using the existing
+`@iptvnator/shared/database/epg-cache` schema and indexes, add the validator
+table and verify migration idempotence. Use the same archive policy during
+publication. Keep scheduled maintenance separate from playlist metadata and
+invalidate stale HTTP validators if it removes programmes.
+
+Introduce bounded streaming in the web backend before exposing server import.
+Keep the existing `/parse-xml` response and provider limits compatible for
+external callers. The PWA should query windows through `/v1/epg`. Maintain
+independent limits for wire and decompressed bytes, validate every redirect,
+abort and close on overflow, and reject local files. The opener applies
+decoding, passes transport errors through and maps failures at the server
+boundary. Proposed `ValidatedHttpClient` streaming mode:
 `stream(url, { maxBytes, timeout?, signal?, headers?, params?, onConnect? })`
 resolves at the final 2xx headers with
 `WebBackendHttpStream { stream, requestUrl, finalUrl, headers, status }`,
@@ -432,8 +384,8 @@ export interface ServerInstanceFeatures {
 ## Decisions to keep in mind
 
 - Never add files to `tools/eslint/max-lines-baseline.mjs`. New production
-  files stay under 300 lines; the moved `epg-query.service.ts` (976 lines,
-  baselined) is split, and its baseline entry is removed.
+  files stay under 300 lines; split oversized query services at the read boundary
+  and remove their obsolete exceptions.
 - Never log XMLTV URLs, query strings or fetched bodies; log error names,
   codes and hosts.
 - Source URLs travel only in JSON bodies, never in query strings.
@@ -441,7 +393,7 @@ export interface ServerInstanceFeatures {
   `electron-backend` suite and the Electron EPG E2E (`epg.e2e.ts`) are the
   regression signal.
 - `apps/electron-backend/build-worker.js` keeps its own esbuild alias table:
-  add `@iptvnator/shared/epg-store` there (3b-2).
+  keep the store alias in sync with the public entry points.
 - New i18n keys are translated in all locales; `pnpm run i18n:check` must
   pass (3a, 3d).
 

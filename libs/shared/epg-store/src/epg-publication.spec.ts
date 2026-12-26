@@ -4,7 +4,7 @@ import {
     EPG_CACHE_SOURCE_INDEXES,
 } from '@iptvnator/shared/database/epg-cache';
 import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
-import { EpgImportCancelledError } from './epg-cancel-signal';
+import { EpgImportCancelledError } from './epg-cancelled';
 import { EpgImportStaging } from './epg-import-staging';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
 

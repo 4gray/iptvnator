@@ -41,7 +41,7 @@ describe('SettingsAppUpdateFacade', () => {
 
     beforeEach(() => {
         window.electron = createElectronStub();
-        getReleases.mockReset().mockReturnValue(of([{ name: '1.0.0' }]));
+        getReleases.mockReset().mockReturnValue(of({ name: '1.0.0' }));
 
         TestBed.configureTestingModule({
             providers: [

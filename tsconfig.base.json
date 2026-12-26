@@ -47,6 +47,9 @@
                 "libs/shared/tmdb/src/lib/tmdb-matcher.ts"
             ],
             "@iptvnator/shared/epg": ["libs/shared/epg/src/index.ts"],
+            "@iptvnator/shared/epg-store": [
+                "libs/shared/epg-store/src/index.ts"
+            ],
             "@iptvnator/shared/epg-parser": [
                 "libs/shared/epg-parser/src/index.ts"
             ],

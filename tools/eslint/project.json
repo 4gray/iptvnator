@@ -13,12 +13,13 @@
                 "{workspaceRoot}/tools/eslint/max-lines-baseline.mjs",
                 "{workspaceRoot}/tools/eslint/generate-max-lines-baseline.mjs",
                 "{workspaceRoot}/tools/eslint/max-lines-baseline.test.mjs",
+                "{workspaceRoot}/tools/eslint/epg-store-boundary.test.mjs",
                 "{workspaceRoot}/apps/**/*.{ts,tsx}",
                 "{workspaceRoot}/libs/**/*.{ts,tsx}",
                 "{workspaceRoot}/tools/**/*.{ts,tsx}"
             ],
             "options": {
-                "command": "node --test tools/eslint/max-lines-baseline.test.mjs",
+                "command": "node --test tools/eslint/max-lines-baseline.test.mjs tools/eslint/epg-store-boundary.test.mjs",
                 "cwd": "{workspaceRoot}"
             }
         },

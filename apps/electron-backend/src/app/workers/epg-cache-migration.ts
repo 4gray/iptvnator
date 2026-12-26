@@ -12,7 +12,7 @@ import {
     hasEpgStartSearchIndex,
     CREATE_EPG_START_INSTANT_INDEX,
 } from '@iptvnator/shared/database/epg-cache';
-import { CREATE_EPG_VALIDATORS } from './epg-revalidation';
+import { CREATE_EPG_VALIDATORS } from '@iptvnator/shared/epg-store';
 
 const PENDING = 'epg-cache:pending:v1';
 
