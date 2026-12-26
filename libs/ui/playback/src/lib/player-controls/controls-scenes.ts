@@ -23,8 +23,6 @@ const MIN_AVERAGE_CHAPTER_WIDTH_PX = 24;
 
 /** Further than this into a scene, "previous" returns to the scene's start. */
 const RESTART_SCENE_AFTER_SECONDS = 3;
-/** An exact seek may land on a frame that starts just before the chapter. */
-const SCENE_START_TOLERANCE_SECONDS = 0.1;
 /** How long a requested scene stands in for the position while a seek runs. */
 const SEEK_SETTLE_MS = 1500;
 
@@ -120,9 +118,7 @@ export class ControlsScenes {
         let index = scenes.length - 1;
         while (
             index >= 0 &&
-            Math.floor(
-                scenes[index].startSeconds - SCENE_START_TOLERANCE_SECONDS
-            ) > position
+            Math.floor(scenes[index].startSeconds) > position
         ) {
             index -= 1;
         }

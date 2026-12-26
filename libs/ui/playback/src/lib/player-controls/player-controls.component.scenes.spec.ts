@@ -196,8 +196,7 @@ describe('PlayerControlsComponent scenes', () => {
         expect(seekTo).toHaveBeenLastCalledWith(250);
 
         settle();
-        // An exact seek may land one frame early; it is still this scene.
-        show(NAMED, { positionSeconds: 249.96 });
+        show(NAMED, { positionSeconds: 250 });
         press('PageUp');
         expect(seekTo).toHaveBeenLastCalledWith(0);
         settle();
@@ -222,6 +221,12 @@ describe('PlayerControlsComponent scenes', () => {
         );
         press('PageDown');
         expect(seekTo).toHaveBeenLastCalledWith(500);
+    });
+
+    it('does not enter a scene a second early', () => {
+        show(NAMED, { positionSeconds: 249 });
+        press('PageDown');
+        expect(seekTo).toHaveBeenLastCalledWith(250);
     });
 
     it('adds up quick steps before the position catches up', () => {
