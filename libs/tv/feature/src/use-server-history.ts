@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
     createHistoryConsent,
@@ -20,7 +21,7 @@ import type { useUserData } from './user-data';
 
 function client(data: UserData) {
     const lib = data.library!;
-    return new ServerLibrary(lib.url, lib.token, lib.instanceId);
+    return new ServerLibrary(lib.url, lib.token, lib.instanceId, lib.access);
 }
 async function receive(
     started: UserData,
@@ -222,7 +223,7 @@ function useHistoryRefresh(
         user.data.historyReadConsent?.generation,
         user.data.library?.url,
         user.data.library?.instanceId,
-        user.data.library?.token,
+        libraryCredentialKey(user.data.library),
         user.data.sources,
         playing,
     ]);

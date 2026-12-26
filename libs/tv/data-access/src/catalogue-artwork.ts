@@ -10,7 +10,7 @@ import {
     verifyCatalogueSource,
 } from './server-catalog-provider';
 
-function safePoster(value: unknown, source: Source) {
+export function safeCataloguePoster(value: unknown, source: Source) {
     const poster = artwork(value);
     if (!poster) return undefined;
     try {
@@ -43,7 +43,7 @@ export async function catalogueArtwork(
     source: Source,
     items: Media[],
     signal: AbortSignal,
-    publish: (posters: Map<string, string>) => void
+    publish: (posters: Map<string, string>, checked: Media[]) => void
 ) {
     if (
         source.provider !== 'xtream' ||
@@ -94,7 +94,7 @@ export async function catalogueArtwork(
             )
                 return;
             const found = collectPosters(result.items, batch, kind, source);
-            if (found.size && !signal.aborted) publish(found);
+            if (!signal.aborted) publish(found, batch);
         }
     }
 }
@@ -115,7 +115,10 @@ function collectPosters(
                         : (row.stream_id ?? row.id)
                 ) === item.providerId
         );
-        const poster = safePoster(row?.stream_icon ?? row?.cover, source);
+        const poster = safeCataloguePoster(
+            row?.stream_icon ?? row?.cover,
+            source
+        );
         if (poster) found.set(item.id, poster);
     }
     return found;

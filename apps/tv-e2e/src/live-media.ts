@@ -3,7 +3,7 @@ import { workspaceRoot } from '@nx/devkit';
 import { expect, Page } from '@playwright/test';
 import { nav } from './helpers';
 
-export async function prepareLiveMedia(page: Page) {
+export async function prepareLiveMedia(page: Page, openAllChannels = true) {
     // Serve native media directly: redirected requests bypass Playwright routing.
     await page.route('**/*', (route) =>
         route.request().resourceType() === 'media'
@@ -16,7 +16,7 @@ export async function prepareLiveMedia(page: Page) {
               })
             : route.fallback()
     );
-    await nav(page, 'TV');
+    await nav(page, 'TV', openAllChannels);
     const video = page.locator('video');
     await video.evaluate((v: HTMLVideoElement) => {
         // Chromium does not decode provider HLS. Keep native decoding and loads,

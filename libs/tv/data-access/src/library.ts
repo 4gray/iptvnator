@@ -1,3 +1,8 @@
+import { findLibraryUploadMatch } from './library-upload-match';
+import { readLibrarySources } from './library-read-sources';
+import { libraryFetch, libraryRequestInit } from './native-library-fetch';
+import { accessFor } from './cloudflare-access-session';
+import { LibraryError } from './library-error';
 import type {
     HistoryScope,
     HistoryOperation,
@@ -9,36 +14,39 @@ import type {
     ServerInstanceInfo,
 } from '@iptvnator/shared/interfaces';
 import {
-    DEFAULT_PROFILE_ID,
     DEFAULT_PERSONAL_SCOPE,
     parsePersonalScope,
     type PersonalScope,
-    PROFILE_LIMIT,
     PROFILES_CAPABILITY,
-    parseServerProfileList,
     parseUnlockResponse,
     type ServerProfile,
     type ServerProfileList,
 } from '@iptvnator/shared/interfaces/profiles';
-import type { Source, LibrarySettings } from '@iptvnator/tv/util';
+import type {
+    Source,
+    LibrarySettings,
+    TvAccessSession,
+} from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
+import { XTREAM_CATALOGUE_CAPABILITY } from '@iptvnator/shared/interfaces';
+import { needsNativePairing } from './native-pairing';
+import { hasLunaBus } from './luna';
+import { validatedProfileList } from './validated-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
-import {
-    librarySource,
-    sameLibrarySource,
-    sourceDocument,
-} from './library-sources';
+import { librarySource, sourceDocument } from './library-sources';
 
+export { LibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
+    requireCatalogueFence?: boolean;
 };
-export class LibraryError extends Error {}
 export class ServerLibrary {
     readonly url: string;
     constructor(
         url: string,
         private token: string,
-        protected expectedInstance = ''
+        protected expectedInstance = '',
+        private access?: TvAccessSession
     ) {
         try {
             this.url = backendUrl(url);
@@ -62,18 +70,35 @@ export class ServerLibrary {
         if (signal.aborted) cancel();
         const timer = setTimeout(cancel, timeout);
         try {
-            const response = await fetch(`${this.url}/v1${path}`, {
-                ...init,
-                signal: controller.signal,
-                cache: 'no-store',
-                redirect: 'error',
-                headers: {
-                    ...(!publicRequest && this.token
-                        ? { Authorization: `Bearer ${this.token}` }
-                        : {}),
-                    ...init.headers,
-                },
-            });
+            if (this.access)
+                this.access = await accessFor(
+                    this.access,
+                    this.url,
+                    this.expectedInstance,
+                    controller.signal
+                );
+            const request = libraryRequestInit(
+                init,
+                controller.signal,
+                publicRequest ? undefined : this.token
+            );
+            if (this.access) {
+                const headers = new Headers(request.headers);
+                headers.set(
+                    'authorization',
+                    'Bearer ' + this.access.accessToken
+                );
+                headers.set('x-iptvnator-device-key', this.access.deviceKey);
+                headers.set('x-iptvnator-instance-id', this.expectedInstance);
+                request.headers = headers;
+            }
+            const response = await libraryFetch(
+                this.url,
+                '/v1' + path,
+                this.expectedInstance,
+                request,
+                timeout
+            );
             if (!response.ok) {
                 if (namedHistory) await preserveRefusal(response);
                 throw new LibraryError(
@@ -149,7 +174,7 @@ export class ServerLibrary {
             !info.capabilities.includes(PROFILES_CAPABILITY)
         )
             return false;
-        if (info.auth === 'token' && !this.token)
+        if (info.auth === 'token' && !this.token && !this.access)
             throw new LibraryError(
                 'Server access denied. Check the library access token.'
             );
@@ -188,20 +213,12 @@ export class ServerLibrary {
         signal: AbortSignal
     ): Promise<ServerProfileList | undefined> {
         if (!(await this.identifyProfiles(signal))) return undefined;
-        const list = parseServerProfileList(
+        return this.readProfiles(signal);
+    }
+    private async readProfiles(signal: AbortSignal) {
+        return validatedProfileList(
             await this.profileRequest('/profiles', signal)
         );
-        if (
-            !list ||
-            list.profiles.length > PROFILE_LIMIT ||
-            list.profiles.some(
-                (profile) =>
-                    profile.kids &&
-                    (profile.id === DEFAULT_PROFILE_ID || profile.hasPin)
-            )
-        )
-            throw new LibraryError('Invalid server profile list.');
-        return list;
     }
 
     /**
@@ -222,7 +239,10 @@ export class ServerLibrary {
         if (!profile.hasPin) return profile;
         if (!/^[0-9]{4,8}$/.test(pin))
             throw new LibraryError('Enter the profile PIN (4 to 8 digits).');
-        if (!(await this.identifyProfiles(signal)))
+        const native = this.canUseNativeTransport();
+        // Native libraryRequest rechecks exact server identity and profiles capability
+        // immediately before each PIN/read; avoid a duplicate remote inspection.
+        if (!native && !(await this.identifyProfiles(signal)))
             throw new LibraryError('Server profiles are no longer available.');
         const result = await this.profileRequest(
             `/profiles/${encodeURIComponent(id)}/unlock`,
@@ -236,7 +256,9 @@ export class ServerLibrary {
         if (!parseUnlockResponse(result))
             throw new LibraryError('Profile unlock failed.');
         // Never publish a selection after the household changed during the PIN request.
-        const current = await this.listProfiles(signal);
+        const current = await (native
+            ? this.readProfiles(signal)
+            : this.listProfiles(signal));
         if (!current?.enabled || current.revision !== list.revision)
             throw new LibraryError('Server profiles changed. Choose again.');
         this.requireProfileRequest(signal);
@@ -249,6 +271,9 @@ export class ServerLibrary {
         )
             throw new LibraryError('Server profiles changed. Choose again.');
         return selected;
+    }
+    protected canUseNativeTransport() {
+        return needsNativePairing() || (!!this.access && hasLunaBus());
     }
     protected async supports(capability: string, signal: AbortSignal) {
         this.requireProfileRequest(signal);
@@ -339,47 +364,30 @@ export class ServerLibrary {
     }
 
     async read(
-        signal: AbortSignal
+        signal: AbortSignal,
+        defaultServerBrowsing = false
     ): Promise<{ settings: LibrarySettings; sources: Source[] }> {
-        const instanceId = await this.identify(signal);
+        const info = await this.inspect(signal);
+        const instanceId = info.instanceId;
+        const remoteBrowsing =
+            defaultServerBrowsing &&
+            Array.isArray(info.capabilities) &&
+            info.capabilities.includes(XTREAM_CATALOGUE_CAPABILITY);
         const documents: unknown = await this.request(
             '/playlists?view=meta',
             signal
         );
-        if (!Array.isArray(documents))
-            throw new LibraryError(
-                'Invalid server library response. Saved sources are unchanged.'
-            );
-        const ids = new Set<string>();
-        const sources: Source[] = [];
-        for (let document of documents as Playlist[]) {
-            if (
-                !document ||
-                typeof document._id !== 'string' ||
-                ids.has(document._id)
-            )
-                throw new LibraryError(
-                    'Invalid source identities in the server library.'
-                );
-            ids.add(document._id);
-            // File/pasted M3Us need their stored payload; URL M3Us use the provider parser.
-            if (!document.serverUrl && !document.macAddress && !document.url)
-                document = await this.request(
-                    `/playlists/${encodeURIComponent(document._id)}`,
-                    signal
-                );
-            try {
-                sources.push(librarySource(document, instanceId));
-            } catch {
-                throw new LibraryError(
-                    'A server source is incomplete or unsupported. Saved sources are unchanged.'
-                );
-            }
-        }
+        const sources = await readLibrarySources(
+            documents,
+            instanceId,
+            remoteBrowsing,
+            (id) => this.request(`/playlists/${encodeURIComponent(id)}`, signal)
+        );
         return {
             settings: {
                 url: this.url,
                 token: this.token,
+                ...(this.access ? { access: this.access } : {}),
                 instanceId,
                 lastSync: 0,
                 originals: {},
@@ -389,20 +397,7 @@ export class ServerLibrary {
     }
     async upload(source: Source, signal: AbortSignal) {
         const current = await this.read(signal);
-        // Existing server data wins; never overwrite a library, favorites or history.
-        const match = current.sources.find(
-            (s) =>
-                sameLibrarySource(s, source) ||
-                (s.libraryId === source.id &&
-                    source.m3uItems !== undefined &&
-                    JSON.stringify(s.m3uItems) ===
-                        JSON.stringify(source.m3uItems))
-        );
-        if (!match && current.sources.some((s) => s.libraryId === source.id))
-            throw new LibraryError(
-                'A different server source already uses this ID. No source was overwritten.'
-            );
-        if (!match) {
+        if (!findLibraryUploadMatch(current.sources, source)) {
             await this.identify(signal);
             await this.request(
                 `/playlists/${encodeURIComponent(source.id)}`,
