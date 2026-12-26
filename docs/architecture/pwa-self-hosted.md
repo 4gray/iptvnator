@@ -1654,10 +1654,14 @@ action; a transport outage creates a durable local namespace until verification.
 Recheck before each shared/local write, archive save,
 order update and final publication; enabling sync never authorizes an earlier
 local action. Playlist and Xtream adapters share this ownership guard.
-M3U projections reuse one URL/hash index per source revision, update timestamp,
-count and incarnation, including cloned payloads read from storage. Unversioned
-legacy rows also require the same catalog array. Concurrent reads share one build;
-failed builds are retried and a new version replaces the old index.
+The favorites and history adapters each keep one URL/hash index per source
+(`m3u-channel-url-index.ts`) and reuse it only when the row's channel URLs match
+the indexed ones in number and order. Row metadata never decides that: on desktop
+a full playlist row carries `sourceSyncRevision` and an inventory row does not, and
+channels can change under an unchanged revision, date and count. The index stores
+channel positions, so URLs, names and logos always come from the projected row;
+the last channel with a duplicate URL wins. Concurrent reads of the same URLs
+share one build, and failed builds are retried.
 Server favorite authorization reads payload-free source metadata. Text-M3U sources
 read the full payload only to establish a missing lifecycle context; source writes
 retire changed identities inside their existing transaction, including A → B → A.
