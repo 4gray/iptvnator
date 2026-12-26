@@ -10,6 +10,7 @@ import {
     SourceStatusService,
 } from '@iptvnator/portal/shared/data-access';
 import type { PortalStatusType } from '@iptvnator/portal/xtream/data-access';
+import type { SourceStatus } from '@iptvnator/shared/interfaces';
 
 /**
  * Opening a source checks its account, and the user sees the answer. The
@@ -29,7 +30,7 @@ export function keepSourceStatusInStep(store: {
     const injector = inject(Injector);
     effect(() => {
         const playlistId = store.playlistId();
-        const answers = store.portalStatus() === 'active';
+        const account = store.portalStatus();
         if (!playlistId || !store.isPortalStatusKnown()) {
             return;
         }
@@ -41,12 +42,31 @@ export function keepSourceStatusInStep(store: {
             if (!source) {
                 return;
             }
-            const { reachability } = source.status;
-            const failing =
-                reachability === 'bad' || reachability === 'expired';
-            if (answers ? failing : !failing) {
+            if (!agrees(source.status, account)) {
                 injector.get(SourceStatusService).recheck(source.playlist);
             }
         });
     });
+}
+
+/** Whether the listed status already says what the account check found. */
+function agrees(
+    { reachability, reason }: SourceStatus,
+    account: PortalStatusType
+): boolean {
+    const failing = reachability === 'bad' || reachability === 'expired';
+    switch (account) {
+        case 'active':
+            return !failing;
+        // An account that cannot play excludes its source, silence does not.
+        case 'expired':
+            return reachability === 'expired';
+        case 'inactive':
+            return (
+                reachability === 'bad' &&
+                (reason === 'disabled' || reason === 'auth')
+            );
+        default:
+            return failing;
+    }
 }

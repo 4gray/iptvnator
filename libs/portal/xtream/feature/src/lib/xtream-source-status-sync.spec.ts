@@ -63,11 +63,27 @@ describe('keepSourceStatusInStep', () => {
         }
     );
 
-    it('asks nothing when the two agree', () => {
-        status.set({ reachability: 'bad' });
-        answer('unavailable');
-        expect(recheck).not.toHaveBeenCalled();
-    });
+    it.each([
+        ['unavailable', { reachability: 'bad', reason: 'network' }],
+        ['expired', { reachability: 'expired' }],
+        ['inactive', { reachability: 'bad', reason: 'disabled' }],
+    ] as [PortalStatusType, SourceStatus][])(
+        'asks nothing when both say %s',
+        (next, listed) => {
+            status.set(listed);
+            answer(next);
+            expect(recheck).not.toHaveBeenCalled();
+        }
+    );
+
+    it.each(['expired', 'inactive'] as const)(
+        'asks a source that was only unreachable when its account is %s',
+        (next) => {
+            status.set({ reachability: 'bad', reason: 'network' });
+            answer(next);
+            expect(recheck).toHaveBeenCalledTimes(1);
+        }
+    );
 
     it('asks a source listed as failing when its account answers', () => {
         status.set({ reachability: 'bad' });

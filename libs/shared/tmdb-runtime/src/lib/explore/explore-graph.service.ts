@@ -20,6 +20,7 @@ import {
 import {
     catalogLibraryMatch,
     indexKnownTitles,
+    isPreferredSource,
     pickKnownTitle,
     type ExploreAvailability,
     type ExploreKnownTitle,
@@ -152,10 +153,10 @@ export class ExploreGraphService {
                 rankOf
             );
             const item = pickKnownTitle(node, index, rankOf);
-            // The catalog row wins unless its source is in a worse state.
+            // The catalog row wins a tie.
             if (
                 item &&
-                (!row || (rankOf(item)?.group ?? 0) < (rankOf(row)?.group ?? 0))
+                (!row || isPreferredSource(rankOf(item), rankOf(row)))
             ) {
                 available.set(node.key, {
                     sourceType: item.sourceType,

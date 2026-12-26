@@ -313,7 +313,9 @@ describe('ExploreGraphService', () => {
         };
         const rankOf = ({ playlistId }: { playlistId: string }) => {
             const group = groups[playlistId];
-            return group === undefined ? null : { group, order: 0 };
+            // The catalog's source is not checked yet, the others answer.
+            const order = playlistId === 'x1' ? 1 : 0;
+            return group === undefined ? null : { group, order };
         };
         const open = (rows: CatalogTitleMatch[]) =>
             service.availability(nodes, rows, history, rankOf).get('movie:2');
@@ -321,9 +323,10 @@ describe('ExploreGraphService', () => {
         expect(open([catalogRow, elsewhere])?.playlistId).toBe('x2');
         // The only catalog row does not answer, the watched copy does.
         expect(open([catalogRow])?.knownUid).toBe('b');
-        // Both fail alike: the catalog row stays first.
-        groups['p1'] = 2;
-        expect(open([catalogRow])?.playlistId).toBe('x1');
+        groups['x1'] = 1;
+        expect(open([catalogRow])?.knownUid).toBe('b');
+        // Both alike: the catalog row stays first.
+        expect(open([elsewhere])?.playlistId).toBe('x2');
         // Sources that must not be opened leave the title out.
         groups['x1'] = groups['p1'] = undefined;
         expect(open([catalogRow])).toBeUndefined();

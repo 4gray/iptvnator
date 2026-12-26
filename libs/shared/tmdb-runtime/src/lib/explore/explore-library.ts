@@ -62,7 +62,7 @@ export type ExploreSourceRankOf = (copy: {
 }) => SourceRank | null;
 
 /** Whether `rank` goes before `other`; a missing rank goes before nothing. */
-function isPreferredSource(
+export function isPreferredSource(
     rank: SourceRank | null,
     other: SourceRank | null
 ): boolean {

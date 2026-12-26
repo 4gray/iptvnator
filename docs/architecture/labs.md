@@ -198,7 +198,7 @@ or 16) and "Only titles I have".
   matched.
 - **Several copies.** A title opens in a source that answers
   (`createExploreAvailability`, with the ranking of `SourceChoiceService`):
-  the catalog row first, a known item when its source is in a better state.
+  the catalog row first, a known item when its source ranks better.
   A copy in a source that does not answer counts when it is the only one; an
   expired or disabled source never does.
 
