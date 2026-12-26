@@ -576,6 +576,11 @@ transaction. Profile-local markers block projection writes until cleanup has
 finished; conditional retry markers cannot remove a newer revision. Existing
 unconditional cleanup markers remain compatible. Ordinary HTTP 304 polls do
 not read the cached payloads. Inventory reconciliation loads lazily.
+`SourceSyncService.inventory` keeps the ID, title and provider-login flag of
+each accepted source in memory, never its connection. It is `null` before the
+first accepted inventory (including an offline start) and between a mutation
+accepted from this window and the next successful refresh; callers then read the
+stored rows.
 Browser cleanup operations also claim one profile-wide owner across tabs,
 including without Web Locks. A separate empty IndexedDB database grants
 ownership only to a version upgrader; its open connection blocks the next
@@ -1477,7 +1482,16 @@ pass with nothing to send is silent. The client's `changed` callback, and with
 it the summary reload and local invalidation, therefore fires only when a
 refresh applied an entry (including one committed before a later page of the
 same pull failed), a delivery was attempted or a source was retired — never
-once per poll. Because a window no longer re-announces on every poll, the
+once per poll. The favorites, history and activity polls and the activity
+summary take their source IDs from `SourceSyncService.inventory` instead of
+`getAllPlaylists()`, which in a browser deserializes every playlist with its
+channels (`localStorage['sync-poll:source-list'] = 'off'` restores that read;
+temporary, removed within two releases). Favorites and history read it after
+their own `sources.refresh()`. Activity does not refresh sources, so a source
+that a sibling tab added or deleted reaches it with this window's next inventory
+refresh: up to 5 seconds with favorites or history sync on, up to 15 otherwise.
+Imports, parked queues and the opt-out mirror still read the stored rows.
+Because a window no longer re-announces on every poll, the
 local invalidation is also posted on a same-origin `BroadcastChannel`, so
 sibling tabs sharing the store reload their views; a receiving tab dispatches
 it locally and never re-posts it.
