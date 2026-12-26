@@ -71,4 +71,65 @@ describe('Stalker catalog tables at startup', () => {
         ).toEqual({ n: 0 });
         second.close();
     });
+    it('adds first_seen to a copy stored before it, keeping its rows as not new', async () => {
+        // The table as builds before this column created it.
+        await initDatabase();
+        const path = getDatabasePath();
+        closeDatabase();
+        const old = new Database(path);
+        old.exec(`
+            DROP INDEX IF EXISTS stalker_catalog_items_first_seen_idx;
+            DROP TABLE stalker_catalog_items;
+            CREATE TABLE stalker_catalog_items (
+                playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                type TEXT NOT NULL CHECK (type IN ('vod', 'series')),
+                provider_id TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                category_id TEXT,
+                added TEXT,
+                run INTEGER NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (playlist_id, type, provider_id)
+            ) WITHOUT ROWID;
+            INSERT INTO playlists (id, name, type) VALUES ('portal', 'Demo', 'stalker');
+            INSERT INTO stalker_catalog_items
+                (playlist_id, type, provider_id, title, run, payload)
+                VALUES ('portal', 'vod', '7', 'Kept', 1, '{"id":"7"}');
+        `);
+        old.close();
+
+        // Twice: the second start must not fail on the added column.
+        await initDatabase();
+        closeDatabase();
+        await initDatabase();
+        closeDatabase();
+
+        const upgraded = new Database(path);
+        const columns = (
+            upgraded
+                .prepare('PRAGMA table_info(stalker_catalog_items)')
+                .all() as Array<{ name: string }>
+        ).map((column) => column.name);
+        expect(columns).toContain('first_seen');
+        expect(
+            upgraded
+                .prepare(
+                    'SELECT provider_id, title, payload, first_seen FROM stalker_catalog_items'
+                )
+                .get()
+        ).toEqual({
+            provider_id: '7',
+            title: 'Kept',
+            payload: '{"id":"7"}',
+            first_seen: null,
+        });
+        expect(
+            upgraded
+                .prepare(
+                    `SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'stalker_catalog_items_first_seen_idx'`
+                )
+                .get()
+        ).toEqual({ name: 'stalker_catalog_items_first_seen_idx' });
+        upgraded.close();
+    });
 });

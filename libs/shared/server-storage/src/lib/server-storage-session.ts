@@ -13,8 +13,8 @@ import {
     createBrowserSessionStorage,
     createBrowserUserDataStorage,
     NotificationService,
-    markSlowStart,
 } from '@iptvnator/services';
+import { markSlowStart } from '@iptvnator/services/server-slow-start';
 import { ServerApiClient, type ServerApiError } from './server-api-client';
 import { ServerPlaylistDocumentStore } from './server-playlist-document-store';
 import { SERVER_STORAGE_CONFIG } from './server-storage.config';

@@ -1,5 +1,5 @@
 import { patchState } from '@ngrx/signals';
-import { resetHostConnectivityGuard } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import {
     hasCachedContentForScope,
     hydrateCachedContentForScope,
