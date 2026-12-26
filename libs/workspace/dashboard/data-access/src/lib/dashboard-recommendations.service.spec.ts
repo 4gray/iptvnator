@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { ParentalLockService } from '@iptvnator/services';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
@@ -139,6 +140,10 @@ describe('DashboardRecommendationsService', () => {
                         visibleMatches: (matches: CatalogTitleMatch[]) =>
                             matches.filter((m) => !isWithheld(m)),
                     },
+                },
+                {
+                    provide: ParentalLockService,
+                    useValue: { version: () => 0 },
                 },
                 {
                     provide: DashboardDataService,
@@ -282,10 +287,8 @@ describe('DashboardRecommendationsService', () => {
         expect(service.loading()).toBe(false);
     });
 
-    it('hides the rail below the minimum match count without latching', async () => {
-        matchTitles.mockImplementationOnce(async (titles: string[]) =>
-            titles.slice(0, 4).map((title) => match(title))
-        );
+    it('hides the rail after a failed match without latching', async () => {
+        matchTitles.mockResolvedValueOnce([]);
         const service = createService();
 
         await service.load();

@@ -1,4 +1,5 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
+import { ParentalLockService } from '@iptvnator/services';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import {
@@ -24,6 +25,7 @@ import {
     dashboardTmdbMatchToken,
     resolveDashboardTmdbDetails,
 } from './dashboard-tmdb-match.util';
+import { RecommendationMatchCache } from './dashboard-recommendation-match-cache';
 import {
     ExclusionIndex,
     RecommendationCandidate,
@@ -89,6 +91,8 @@ const MAX_ITEMS = 18;
 export class DashboardRecommendationsService {
     private readonly enrichment = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
+    private readonly parentalLock = inject(ParentalLockService);
+    private readonly matchCache = new RecommendationMatchCache();
     private readonly data = inject(DashboardDataService);
     /** A title that only a source that does not answer holds is left out. */
     private readonly rankOf = inject(SourceChoiceService).rankOf();
@@ -214,9 +218,8 @@ export class DashboardRecommendationsService {
                     // rest of the session. A seed that simply has no TMDB
                     // match never resolves either, so this rail re-runs on
                     // each visit for that user — bounded work, since the
-                    // enrichment misses are cached and the catalog match is
-                    // one batched `matchTitles` call (worker requests of
-                    // five titles, other reads in between).
+                    // enrichment misses are cached and an unchanged title
+                    // list takes its matches from `matchCache`.
                     this.loadedKey = answered.every((seed) => seed.resolved)
                         ? loadKey
                         : null;
@@ -224,9 +227,8 @@ export class DashboardRecommendationsService {
                     // Below the threshold the rail is hidden — and NOT
                     // latched: an empty match result is indistinguishable
                     // from a transient worker failure at this layer
-                    // (matchTitles maps failures to []), and re-running is
-                    // cheap (cached enrichment + one batched `matchTitles`
-                    // call).
+                    // (matchTitles maps failures to []), and an empty one is
+                    // never kept in `matchCache`, so the retry asks again.
                     // Mirrors the trending rail's retry-on-empty semantics.
                     // The PREVIOUS key must reset too: it described the
                     // rail that was just cleared, and returning to those
@@ -564,9 +566,13 @@ export class DashboardRecommendationsService {
                 queryTitles.push(candidate.originalTitle);
             }
         }
-        const matches = await this.titleMatch.matchTitles(queryTitles, {
-            includeStalker: true,
-        });
+        const matches = await this.matchCache.read(
+            () => [this.catalogKey(), this.parentalLock.version(), queryTitles],
+            () =>
+                this.titleMatch.matchTitles(queryTitles, {
+                    includeStalker: true,
+                })
+        );
         return { candidates, matches };
     }
 }

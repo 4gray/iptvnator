@@ -1040,7 +1040,7 @@ since shipped.)
   `MIN_RECOMMENDATION_MATCHES` (5) hides the rail — and resets
   the latch entirely, because an empty match result is indistinguishable
   from a transient worker failure (`matchTitles` maps failures to `[]`),
-  re-running is cheap (mirrors trending's retry-on-empty), and a
+  the next visit has to load again (mirrors trending's retry-on-empty), and a
   previously successful input set must be reloadable after a hidden
   interlude. The rail header names the seed ("Because you watched X")
   when exactly one seed contributed, else falls back to the generic
@@ -1048,8 +1048,19 @@ since shipped.)
   a seed that did not resolve may have failed transiently, and latching
   on its behalf would drop its recommendations for the session; a seed
   that has no TMDB match never resolves either, so that user's rail
-  re-runs each visit, which is bounded work (cached enrichment misses
-  plus one batched title match). Latched loads are keyed by the TMDB language
+  re-runs each visit. What such a re-run repeats is the seed lookup (cached
+  enrichment misses), not the catalog match: a batch of 60 to 120 ranked
+  searches is the expensive part (see "Sending a batched match").
+  `RecommendationMatchCache` (`dashboard-recommendation-match-cache.ts`)
+  keeps the last answer, one entry, for ten minutes, keyed by the
+  imported-playlist id set, `ParentalLockService.version()` and the exact
+  title list. The key is read again after the request and a changed one
+  keeps nothing; an empty answer is never kept, since it may be a failure.
+  The parental lock and the choice between sources apply on read, to a kept
+  answer as to a new one. A refreshed source keeps its id, so a card for a
+  title it just gained can come up to ten minutes later.
+  `localStorage['dashboard:recommendation-match-cache'] = 'off'` matches on
+  every load again (remove by 0.29.0). Latched loads are keyed by the TMDB language
   (payloads are localized; the facade exposes `language()` for this), the
   seed set, the watched/favorited exclusion set AND the imported-playlist
   id set — watching something new re-seeds on the next dashboard visit,
