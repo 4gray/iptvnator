@@ -94,6 +94,13 @@ describe('desktop hosted server lifecycle', () => {
         );
     }
 
+    function addPackagedAssets() {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+    }
+
     function nextWorker(message?: HostedServerWorkerMessage) {
         const worker = Object.assign(new EventEmitter(), {
             postMessage: jest.fn<void, [unknown]>(() =>
@@ -163,10 +170,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('stops hosting and resets only pairing credentials and saved connection setup', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const worker = nextWorker(ready);
         await control({
             start: true,
@@ -230,10 +234,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('fails closed on ambiguous pairing schema without deleting saved credentials or library data', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const saved = { mode: 'lan', address: lanAddress, access: 'paired' };
         settings.set(HOSTED_SERVER_MODE, saved);
         settings.set(HOSTED_SERVER_ENABLED, true);
@@ -267,10 +268,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('leaves a retired proxy stopped and keeps saved profiles for a manual restart', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const proxy = {
             mode: 'proxy',
             origin: 'https://retired.example.test',
@@ -310,10 +308,7 @@ describe('desktop hosted server lifecycle', () => {
     it.each(['open', 'paired', 'legacy-address'])(
         'restores a missing %s Home network interface on loopback and remembers it for the next launch',
         async (access) => {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             const address = '10.0.0.24';
             const paired = { mode: 'lan', address, access: 'paired' };
             const https = {
@@ -380,10 +375,7 @@ describe('desktop hosted server lifecycle', () => {
     it.each(['10.256.0.1', '203.0.113.18'])(
         'refuses a saved LAN profile with invalid private address %s',
         async (address) => {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             settings.set(HOSTED_SERVER_MODE, {
                 mode: 'lan',
                 address,
@@ -398,10 +390,7 @@ describe('desktop hosted server lifecycle', () => {
     );
 
     it('awaits protected remote probe without following redirects or sending credentials', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         let finish!: (response: Response) => void;
         const fetchMock = jest
             .spyOn(globalThis, 'fetch')
@@ -453,10 +442,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
     });
     it('keeps separate mode profiles and the legacy LAN address across starts and restore', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         jest.spyOn(globalThis, 'fetch').mockResolvedValue(
             new Response(null, {
                 status: 401,
@@ -519,10 +505,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('serializes the guided setup connection and refuses to replace a running worker', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const setup = jest.spyOn(
             cloudflareSetup,
             'registerHostedCloudflareSetup'
@@ -569,10 +552,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('kills only the owned worker if graceful shutdown IPC fails', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const worker = nextWorker(ready);
         await control({ start: true });
         worker.postMessage.mockImplementationOnce(() => {
@@ -587,10 +567,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('stops a worker when its managed tunnel fails to start and can retry', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const configuration = {
             mode: 'cloudflare',
             origin: 'https://tunnel.example.test',
@@ -642,10 +619,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('uses guarded loopback IPC for device pairing and management', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const fetchMock = jest.spyOn(globalThis, 'fetch');
         const invite = () =>
             invoke(HOSTED_DEVICE_CONTROL, { action: 'invite' });
@@ -759,10 +733,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('keeps phone approval password management on guarded loopback IPC', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const worker = nextWorker(ready);
         await control({ start: true });
         const fetchMock = jest.spyOn(globalThis, 'fetch');
@@ -975,10 +946,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('restarts a local-only worker on the selected LAN address and preserves its access code', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const firstWorker = nextWorker(ready);
         await control({ start: true });
         const code = invoke(HOSTED_SERVER_ACCESS_CODE);
@@ -1010,10 +978,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('restores the previous LAN binding when the requested address fails to start', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const replacementAddress = '192.168.40.6';
         const previousWorker = nextWorker(ready);
         await control({ start: true, lanAddress });
@@ -1047,10 +1012,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('rejects LAN rebinding while HTTPS sharing is active', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const worker = nextWorker(ready);
         await control({ start: true });
         worker.postMessage.mockImplementation((command: unknown) => {
@@ -1079,10 +1041,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('enables and stops HTTPS independently while preserving the running LAN worker and access code', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const worker = nextWorker(ready);
         await control({ start: true, lanAddress });
         const code = invoke(HOSTED_SERVER_ACCESS_CODE);
@@ -1124,10 +1083,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('queues connector start behind an in-flight HTTPS shutdown', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const worker = nextWorker(ready);
         await control({ start: true });
         let closeRequest:
@@ -1192,10 +1148,7 @@ describe('desktop hosted server lifecycle', () => {
     ] as const)(
         'reports a %s and lets the user disable automatic hosting',
         async (_label, message, error) => {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             settings.set(HOSTED_SERVER_ENABLED, true);
             nextWorker(message);
             expect(await restoreHostedServer()).toMatchObject({
@@ -1215,10 +1168,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(await control({ start: true })).toEqual({
             state: 'unavailable',
         });
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const hostedDir = join(directory, 'hosted-server');
         mkdirSync(hostedDir);
         writeFileSync(join(hostedDir, 'access-code'), 'invalid');
