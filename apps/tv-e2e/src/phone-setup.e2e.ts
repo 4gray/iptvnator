@@ -28,6 +28,11 @@ async function session(
     expect(response.status()).toBe(201);
     const data = await response.json();
     await expect(page.locator('.pairing-qr')).toBeVisible();
+    await expect(
+        page.locator('.phone-pairing').getByRole('heading', {
+            name: 'Add a TV source',
+        })
+    ).toBeVisible();
     expect(await page.locator('.pairing-qr').getAttribute('src')).toMatch(
         /^data:image\/png;base64,/
     );
@@ -48,6 +53,9 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
         try {
             await phone.goto(`${backend}/tv/setup#${s.id}.${s.phoneToken}`);
             await expect(phone.getByLabel('Source type')).toBeVisible();
+            await expect(
+                phone.getByRole('heading', { name: 'Add a TV source' })
+            ).toBeVisible();
             expect(new URL(phone.url()).hash).toBe('');
             await phone.getByLabel('Source type').selectOption(provider);
             await phone

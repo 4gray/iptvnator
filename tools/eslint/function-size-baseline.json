@@ -274,7 +274,7 @@
     },
     "apps/tv-setup/src/main.ts": {
         "max-lines-per-function": {
-            "Function 'phoneClient'": [169]
+            "Function 'phoneClient'": [164]
         }
     },
     "apps/tv-webos-service/src/server.ts": {
@@ -1053,7 +1053,7 @@
     },
     "libs/tv/feature/src/phone-setup.tsx": {
         "max-lines-per-function": {
-            "Function 'PhoneSetup'": [273]
+            "Function 'PhoneSetup'": [270]
         }
     },
     "libs/tv/feature/src/programme-guide.tsx": {
