@@ -12,10 +12,12 @@ const isFavoriteWrite = (channel) =>
 function fullPlaylists(value) {
     if (!value || typeof value !== 'object') return [];
     if (Array.isArray(value)) return value.flatMap(fullPlaylists);
-    // A playlist read in two parts: the channels cross as text, with their
-    // count beside it.
+    // A playlist read in two parts or saved as text: the channels cross as
+    // text, with their count beside it. A save carries its id itself.
     if (typeof value.document === 'string') {
-        return [{ id: value.playlist?._id, items: value.channels }];
+        return [
+            { id: value.playlist?._id ?? value._id, items: value.channels },
+        ];
     }
     const items = value.playlist?.items ?? value.items;
     if (Array.isArray(items)) {

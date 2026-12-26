@@ -2,7 +2,7 @@ import type {
     VodMultiSourceController,
     VodSourceResolverService,
 } from '@iptvnator/portal/shared/data-access';
-import type { StreamProbeService } from '@iptvnator/services';
+import type { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceProbeResult } from '@iptvnator/shared/interfaces';
 
 /**

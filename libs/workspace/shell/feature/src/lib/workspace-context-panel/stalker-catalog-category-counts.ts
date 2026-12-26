@@ -1,5 +1,9 @@
 import { computed, type Signal } from '@angular/core';
-import type { StalkerCatalogTypeState } from '@iptvnator/shared/interfaces';
+import {
+    STALKER_CATALOG_NEW_CATEGORY_ID,
+    type StalkerCatalogTypeState,
+} from '@iptvnator/shared/interfaces';
+import type { WorkspaceCategoryViewItem } from './components/workspace-context-category-view.component';
 
 interface CountedCategory {
     readonly id?: string | number;
@@ -50,6 +54,47 @@ export function stalkerCatalogCategoryCounts(
     return result;
 }
 
+/**
+ * How many new titles the section's "New" row lists: the copy's new titles
+ * outside the categories the page leaves out (`withheld`: hidden or locked,
+ * also ones the portal no longer lists). 0 without a finished copy.
+ */
+export function stalkerNewTitlesCount(
+    types: readonly StalkerCatalogTypeState[] | null | undefined,
+    section: string,
+    withheld: ReadonlySet<string>
+): number {
+    const counts = types?.find((state) => state.type === section)?.newCounts;
+    return Object.entries(counts ?? {}).reduce(
+        (total, [id, count]) => (withheld.has(id) ? total : total + count),
+        0
+    );
+}
+
+/**
+ * The rail with its "New" row on top, while the section has new titles and
+ * no category search narrows the rail.
+ */
+export function withNewTitlesRow<T extends WorkspaceCategoryViewItem>(
+    categories: readonly T[],
+    count: number,
+    searchTerm: string
+): ReadonlyArray<T | WorkspaceCategoryViewItem> {
+    return count > 0 && !searchTerm.trim()
+        ? [
+              {
+                  id: STALKER_CATALOG_NEW_CATEGORY_ID,
+                  category_id: STALKER_CATALOG_NEW_CATEGORY_ID,
+                  labelKey: 'WORKSPACE.CONTEXT.NEW_TITLES',
+                  appRow: true,
+                  ownCount: count,
+                  accent: 'new',
+              },
+              ...categories,
+          ]
+        : categories;
+}
+
 interface BadgeDeps {
     readonly store: {
         readonly itvCategoryItemCounts: Signal<Map<number, number>>;
@@ -62,6 +107,8 @@ interface BadgeDeps {
     readonly categories: Signal<readonly CountedCategory[]>;
     /** The section's categories, hidden and locked ones included. */
     readonly allCategories: Signal<readonly CountedCategory[]>;
+    /** Category ids the section's pages leave out (hidden or locked). */
+    readonly withheld: Signal<ReadonlySet<string>>;
 }
 
 /**
@@ -81,6 +128,15 @@ export function stalkerCategoryBadges(deps: BadgeDeps) {
     );
     const liveTv = computed(() => deps.isStalker() && deps.section() === 'itv');
     return {
+        newTitles: computed(() =>
+            deps.isStalker()
+                ? stalkerNewTitlesCount(
+                      deps.catalogTypes?.(),
+                      deps.section(),
+                      deps.withheld()
+                  )
+                : 0
+        ),
         itemCounts: computed(() => catalog() ?? store.itvCategoryItemCounts()),
         showCounts: computed(
             () =>

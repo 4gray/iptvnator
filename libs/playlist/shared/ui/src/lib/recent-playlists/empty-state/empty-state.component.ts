@@ -12,7 +12,7 @@ import {
     getAndroidLibraryControls,
     getAndroidSettingsControls,
     getAndroidShellControls,
-} from '@iptvnator/services';
+} from '@iptvnator/services/android-shell-controls';
 import { StandbyViewComponent } from '@iptvnator/ui/state';
 import { WelcomePasteComponent } from './welcome-paste/welcome-paste.component';
 import type { PlaylistType } from '../../add-playlist-menu/playlist-type';

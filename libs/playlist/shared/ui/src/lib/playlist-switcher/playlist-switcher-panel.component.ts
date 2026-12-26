@@ -35,11 +35,8 @@ import {
     sourceSortName,
     SourcesTypeFilter,
 } from '@iptvnator/playlist/shared/util';
-import {
-    SortBy,
-    SortService,
-    SourceActivityService,
-} from '@iptvnator/services';
+import { SourceActivityService } from '@iptvnator/services';
+import { SortBy, SortService } from '@iptvnator/services/sort';
 import { PlaylistMeta, PlaylistSourceKind } from '@iptvnator/shared/interfaces';
 import { ImeInputDirective } from '@iptvnator/ui/components';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
