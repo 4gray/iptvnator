@@ -101,16 +101,7 @@ export async function nativeLinkedProviderMeta(
     sourceFenced?: () => void
 ): Promise<unknown> {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    if (
-        source.provider !== 'xtream' ||
-        source.searchBrowsing !== 'server' ||
-        !source.libraryId ||
-        params.username !== (source.username?.trim() ?? '') ||
-        params.password !== (source.password?.trim() ?? '')
-    )
-        throw new Error(
-            'Linked provider account is not selected for server browsing.'
-        );
+    requireLinkedAccount(source, params);
     const access = library.access
         ? await accessFor(
               library.access,
@@ -135,6 +126,36 @@ export async function nativeLinkedProviderMeta(
         PROVIDER_CLIENT_TIMEOUT_MS.portal
     );
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const {
+        status,
+        value,
+        sourceFenced: fenced,
+    } = await decodeMetadataReply(reply, signal);
+    const payload = metadataResult(status, value);
+    if (fenced === true) sourceFenced?.();
+    return payload;
+}
+
+function requireLinkedAccount(
+    source: Source,
+    params: Record<string, string | number>
+) {
+    if (
+        source.provider !== 'xtream' ||
+        source.searchBrowsing !== 'server' ||
+        !source.libraryId ||
+        params.username !== (source.username?.trim() ?? '') ||
+        params.password !== (source.password?.trim() ?? '')
+    )
+        throw new Error(
+            'Linked provider account is not selected for server browsing.'
+        );
+}
+
+async function decodeMetadataReply(
+    reply: Awaited<ReturnType<typeof lunaCall>>,
+    signal: AbortSignal
+) {
     if (reply?.returnValue !== true || typeof reply.status !== 'number')
         throw new Error(
             typeof reply?.errorText === 'string'
@@ -156,7 +177,5 @@ export async function nativeLinkedProviderMeta(
             'INVALID_REPLY'
         );
     }
-    const payload = metadataResult(reply.status, value);
-    if (reply.sourceFenced === true) sourceFenced?.();
-    return payload;
+    return { status: reply.status, value, sourceFenced: reply.sourceFenced };
 }
