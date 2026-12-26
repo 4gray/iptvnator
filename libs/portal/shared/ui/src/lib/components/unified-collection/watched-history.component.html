@@ -9,6 +9,7 @@
                 @for (item of gridItems(); track item.uid) {
                     <app-content-card
                         [title]="item.name"
+                        [sourceLabel]="sourceLabel(item)"
                         [type]="displayType(item)"
                         [posterUrl]="item.posterUrl ?? undefined"
                         [allowPostersOnly]="false"

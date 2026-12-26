@@ -1,34 +1,28 @@
 <div class="copy-row" [class.copy-row--active]="source().isActive">
     <div class="copy-row__main">
-        <div class="copy-row__title-line">
-            @if (language(); as lang) {
-                <span class="copy-row__lang" aria-hidden="true">{{
-                    lang
-                }}</span>
-            }
-            <span class="copy-row__title" [title]="title()">{{ title() }}</span>
-            @if (source().isActive) {
-                <span class="copy-row__badge">{{
-                    (playbackLive()
-                        ? 'PORTALS.MULTI_SOURCE.PLAYING'
-                        : 'PORTALS.MULTI_SOURCE.CURRENT'
-                    ) | translate
-                }}</span>
-            }
-        </div>
-
+        @if (language(); as lang) {
+            <span class="copy-row__lang" aria-hidden="true">{{ lang }}</span>
+        }
+        <span class="copy-row__title" [title]="title()">{{ title() }}</span>
         <div class="copy-row__tags">
             <app-vod-source-tag-list [tags]="tags()" />
-            @if (isPrimaryCopy()) {
-                <span class="copy-row__same">{{
-                    'PORTALS.MULTI_SOURCE.SAME_AS_ABOVE' | translate
-                }}</span>
+            @if (source().isActive) {
+                <span class="copy-row__badge">
+                    <mat-icon aria-hidden="true">check</mat-icon>
+                    {{
+                        (playbackLive()
+                            ? 'PORTALS.MULTI_SOURCE.PLAYING'
+                            : 'PORTALS.MULTI_SOURCE.CURRENT'
+                        ) | translate
+                    }}</span
+                >
             }
         </div>
     </div>
 
     <div class="copy-row__actions">
         <button
+            mat-icon-button
             type="button"
             class="copy-row__action"
             (click)="onCheck($event)"
@@ -39,6 +33,7 @@
         </button>
         @if (showPin()) {
             <button
+                mat-icon-button
                 type="button"
                 class="copy-row__action"
                 [class.is-active]="source().isPinned"
@@ -51,6 +46,7 @@
             </button>
         }
         <button
+            mat-icon-button
             type="button"
             class="copy-row__action copy-row__action--play"
             (click)="onPlay($event)"

@@ -17,6 +17,7 @@ import {
 import {
     filterSportsMatches,
     isSportsMine,
+    sportsChannelKey,
     sportsChannels,
     sportsCounts,
     sportsDayKey,
@@ -628,6 +629,30 @@ describe('SportsViewComponent', () => {
         expect(
             find('sports-detail-status')?.querySelector('[role="progressbar"]')
         ).not.toBeNull();
+    });
+
+    it('marks the channel in the mini player window, and stops that one', () => {
+        const second = option({ itemId: 'other', name: 'Arena Extra' });
+        const game = match('a', [
+            show(0, 100, { options: [option(), second] }),
+        ]);
+        const { fixture, find, all, root } = setup(guide([game]));
+        const requests: SportsWatchRequest[] = [];
+        fixture.componentInstance.watch.subscribe((request) =>
+            requests.push(request)
+        );
+        expect(root.textContent).not.toContain('equalizer');
+        fixture.componentRef.setInput('playing', sportsChannelKey(second));
+        fixture.detectChanges();
+        const pressed = all('sports-watch-show').map((button) =>
+            button.getAttribute('aria-pressed')
+        );
+        expect(pressed.sort()).toEqual(['false', 'true']);
+        // The row stands for the match: its button is about what plays.
+        const row = find('sports-watch-row');
+        expect(row?.textContent).toContain('equalizer');
+        row?.click();
+        expect(requests[0].option).toEqual(second);
     });
 
     it('offers no start for a name hint and says the binding is weak', () => {
