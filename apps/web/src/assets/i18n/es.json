@@ -2963,6 +2963,17 @@
         }
     },
     "HOSTED_SERVER": {
+        "GUIDED_TITLE": "Configurar el acceso remoto de Cloudflare",
+        "GUIDED_INTRO": "Completa estos pasos una sola vez. IPTVnator reutilizará la credencial del túnel guardada en los próximos inicios.",
+        "GUIDED_ACCESS": "En el panel de Cloudflare, crea una aplicación de Access autohospedada para el nombre de host elegido, añade tu política de autorización y activa Managed OAuth (registro dinámico de clientes). En Android, usa la URI de redirección exacta org.tvshell.iptvnator://oauth/callback. Protege el nombre de host antes de publicar el túnel.",
+        "GUIDED_DASHBOARD": "Abrir el panel de Cloudflare",
+        "GUIDED_ACCESS_DOC": "Guía de configuración de Access",
+        "GUIDED_TUNNEL": "Crea o elige un túnel administrado de forma remota. Añade una ruta de aplicación publicada y protegida para el mismo nombre de host, que apunte al origen HTTP local (conserva el encabezado Host público):",
+        "GUIDED_TUNNEL_DOC": "Guía de configuración del túnel",
+        "GUIDED_VALUES": "Copia el nombre de host HTTPS público, el nombre o dominio del equipo de Access y la etiqueta AUD de la aplicación en los campos siguientes. Pega el token del túnel o el comando de instalación del conector de Cloudflare. No ejecutes ese comando; IPTVnator inicia su propio conector.",
+        "GUIDED_LIMITATION": "Iniciar sesión en Cloudflare no concede a IPTVnator acceso para configurar tu cuenta. Completa tú mismo los pasos en el panel. Nunca pegues una clave API de la cuenta. El token del túnel se guarda en el almacén seguro de credenciales de tu dispositivo; la vinculación remota sigue desactivada hasta que se verifiquen el conector y la ruta protegida.",
+        "GUIDED_MANUAL": "Usar la configuración avanzada/manual",
+        "GUIDED_SHOW": "Mostrar la configuración guiada",
         "MODE": "Modo servidor",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "Solo este equipo",

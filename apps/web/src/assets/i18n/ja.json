@@ -2963,6 +2963,17 @@
         }
     },
     "HOSTED_SERVER": {
+        "GUIDED_TITLE": "Cloudflare リモートアクセスを設定",
+        "GUIDED_INTRO": "これらの手順は一度だけ行ってください。以降の起動時には IPTVnator が保存済みのトンネル認証情報を再利用します。",
+        "GUIDED_ACCESS": "Cloudflare ダッシュボードで、選択したホスト名のセルフホスト型 Access アプリケーションを作成し、許可ポリシーを追加して Managed OAuth（動的クライアント登録）を有効にしてください。Android ではリダイレクト URI として org.tvshell.iptvnator://oauth/callback を正確に指定してください。トンネルを公開する前にホスト名を保護してください。",
+        "GUIDED_DASHBOARD": "Cloudflare ダッシュボードを開く",
+        "GUIDED_ACCESS_DOC": "Access 設定ガイド",
+        "GUIDED_TUNNEL": "リモート管理トンネルを作成または選択してください。同じホスト名でローカル HTTP オリジンを指す、公開済みの保護されたアプリケーションルートを追加します（公開 Host ヘッダーを維持）：",
+        "GUIDED_TUNNEL_DOC": "トンネル設定ガイド",
+        "GUIDED_VALUES": "公開 HTTPS ホスト名、Access のチーム名またはチームドメイン、およびアプリケーションの AUD タグを下の欄にコピーしてください。トンネルトークンまたは Cloudflare コネクターのインストールコマンドを貼り付けてください。このコマンドは実行しないでください。IPTVnator が独自のコネクターを起動します。",
+        "GUIDED_LIMITATION": "Cloudflare にサインインしても、IPTVnator にアカウントを設定する権限は付与されません。ダッシュボードでの手順はご自身で完了してください。アカウントの API キーは絶対に貼り付けないでください。トンネルトークンはデバイスの安全な認証情報ストアに保存されます。コネクターと保護されたルートが確認されるまでリモートペアリングは無効のままです。",
+        "GUIDED_MANUAL": "詳細設定・手動設定を使用",
+        "GUIDED_SHOW": "設定ガイドを表示",
         "MODE": "サーバーモード",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "このコンピューターのみ",

@@ -2963,6 +2963,17 @@
         }
     },
     "HOSTED_SERVER": {
+        "GUIDED_TITLE": "Cloudflare uzaktan erişimini kur",
+        "GUIDED_INTRO": "Bu adımları bir kez tamamlayın. IPTVnator sonraki başlatmalarda kaydedilen tünel kimlik bilgisini yeniden kullanacaktır.",
+        "GUIDED_ACCESS": "Cloudflare panosunda seçtiğiniz ana makine adı için kendi sunucunuzda barındırılan bir Access uygulaması oluşturun, izin verme ilkenizi ekleyin ve Yönetilen OAuth'u (dinamik istemci kaydı) etkinleştirin. Android için tam olarak org.tvshell.iptvnator://oauth/callback yönlendirme URI'sini kullanın. Tüneli yayımlamadan önce ana makine adını koruyun.",
+        "GUIDED_DASHBOARD": "Cloudflare panosunu aç",
+        "GUIDED_ACCESS_DOC": "Access kurulum kılavuzu",
+        "GUIDED_TUNNEL": "Uzaktan yönetilen bir tünel oluşturun veya seçin. Aynı ana makine adı için yerel HTTP kaynağına işaret eden korumalı, yayımlanmış bir uygulama rotası ekleyin (genel Host başlığını koruyun):",
+        "GUIDED_TUNNEL_DOC": "Tünel kurulum kılavuzu",
+        "GUIDED_VALUES": "Genel HTTPS ana makine adını, Access ekip adını veya alan adını ve uygulamanın AUD etiketini aşağıdaki alanlara kopyalayın. Tünel belirtecini veya Cloudflare bağlayıcısının kurulum komutunu yapıştırın. Bu komutu çalıştırmayın; IPTVnator kendi bağlayıcısını başlatır.",
+        "GUIDED_LIMITATION": "Cloudflare'da oturum açmak IPTVnator'a hesabınızı yapılandırma yetkisi vermez. Panodaki adımları kendiniz tamamlayın. Hesap API anahtarını asla yapıştırmayın. Tünel belirteci cihazınızın güvenli kimlik bilgisi deposunda saklanır; bağlayıcı ve korumalı rota doğrulanana kadar uzaktan eşleştirme devre dışı kalır.",
+        "GUIDED_MANUAL": "Gelişmiş/elle kurulumu kullan",
+        "GUIDED_SHOW": "Yönlendirmeli kurulumu göster",
         "MODE": "Sunucu modu",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "Yalnızca bu bilgisayar",

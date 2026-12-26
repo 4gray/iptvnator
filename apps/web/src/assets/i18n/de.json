@@ -2963,6 +2963,17 @@
         }
     },
     "HOSTED_SERVER": {
+        "GUIDED_TITLE": "Cloudflare-Fernzugriff einrichten",
+        "GUIDED_INTRO": "Führen Sie diese Schritte einmal aus. IPTVnator verwendet die gespeicherten Tunnel-Anmeldedaten bei zukünftigen Starts wieder.",
+        "GUIDED_ACCESS": "Erstellen Sie im Cloudflare-Dashboard eine selbst gehostete Access-Anwendung für den gewählten Hostnamen, fügen Sie Ihre Zulassungsrichtlinie hinzu und aktivieren Sie Managed OAuth (dynamische Clientregistrierung). Verwenden Sie für Android exakt die Umleitungs-URI org.tvshell.iptvnator://oauth/callback. Schützen Sie den Hostnamen vor Veröffentlichung des Tunnels.",
+        "GUIDED_DASHBOARD": "Cloudflare-Dashboard öffnen",
+        "GUIDED_ACCESS_DOC": "Anleitung zur Access-Einrichtung",
+        "GUIDED_TUNNEL": "Erstellen oder wählen Sie einen remote verwalteten Tunnel. Fügen Sie für denselben Hostnamen eine geschützte veröffentlichte Anwendungsroute zum lokalen HTTP-Ursprung hinzu (öffentlichen Host-Header beibehalten):",
+        "GUIDED_TUNNEL_DOC": "Anleitung zur Tunnel-Einrichtung",
+        "GUIDED_VALUES": "Kopieren Sie den öffentlichen HTTPS-Hostnamen, den Access-Teamnamen oder die Team-Domain und das AUD-Tag der Anwendung in die folgenden Felder. Fügen Sie das Tunnel-Token oder den Installationsbefehl des Cloudflare-Connectors ein. Führen Sie diesen Befehl nicht aus; IPTVnator startet seinen eigenen Connector.",
+        "GUIDED_LIMITATION": "Die Anmeldung bei Cloudflare berechtigt IPTVnator nicht zur Konfiguration Ihres Kontos. Schließen Sie die Schritte im Dashboard selbst ab. Fügen Sie niemals einen Konto-API-Schlüssel ein. Das Tunnel-Token wird im sicheren Anmeldedatenspeicher Ihres Geräts gespeichert; die Fernkopplung bleibt deaktiviert, bis Connector und geschützte Route geprüft wurden.",
+        "GUIDED_MANUAL": "Erweiterte/manuelle Einrichtung verwenden",
+        "GUIDED_SHOW": "Geführte Einrichtung anzeigen",
         "MODE": "Server-Modus",
         "TUNNEL": "Cloudflare-Tunnel",
         "PC_ONLY": "Nur dieser Computer",

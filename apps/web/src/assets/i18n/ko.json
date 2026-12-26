@@ -2963,6 +2963,17 @@
         }
     },
     "HOSTED_SERVER": {
+        "GUIDED_TITLE": "Cloudflare 원격 액세스 설정",
+        "GUIDED_INTRO": "이 단계는 한 번만 완료하면 됩니다. 이후 시작 시 IPTVnator가 저장된 터널 인증 정보를 다시 사용합니다.",
+        "GUIDED_ACCESS": "Cloudflare 대시보드에서 선택한 호스트 이름에 대해 자체 호스팅 Access 애플리케이션을 생성하고 허용 정책을 추가한 다음 Managed OAuth(동적 클라이언트 등록)를 활성화하세요. Android에서는 정확한 리디렉션 URI인 org.tvshell.iptvnator://oauth/callback 을 사용하세요. 터널을 게시하기 전에 호스트 이름을 보호하세요.",
+        "GUIDED_DASHBOARD": "Cloudflare 대시보드 열기",
+        "GUIDED_ACCESS_DOC": "Access 설정 안내",
+        "GUIDED_TUNNEL": "원격으로 관리되는 터널을 생성하거나 선택하세요. 동일한 호스트 이름에 대해 로컬 HTTP 원본을 가리키는 보호된 공개 애플리케이션 경로를 추가하세요(공개 Host 헤더 유지):",
+        "GUIDED_TUNNEL_DOC": "터널 설정 안내",
+        "GUIDED_VALUES": "아래 필드에 공개 HTTPS 호스트 이름, Access 팀 이름 또는 팀 도메인, 애플리케이션 AUD 태그를 복사하세요. 터널 토큰이나 Cloudflare 커넥터 설치 명령을 붙여넣으세요. 해당 명령은 실행하지 마세요. IPTVnator가 자체 커넥터를 시작합니다.",
+        "GUIDED_LIMITATION": "Cloudflare에 로그인해도 IPTVnator에 계정을 구성할 권한이 부여되지는 않습니다. 대시보드에서 직접 설정 단계를 완료하세요. 계정 API 키를 절대 붙여넣지 마세요. 터널 토큰은 기기의 보안 인증 정보 저장소에 저장되며, 커넥터와 보호된 경로가 확인될 때까지 원격 페어링이 비활성화됩니다.",
+        "GUIDED_MANUAL": "고급/수동 설정 사용",
+        "GUIDED_SHOW": "설정 안내 표시",
         "MODE": "서버 모드",
         "TUNNEL": "Cloudflare Tunnel",
         "PC_ONLY": "이 컴퓨터에서만 사용",
