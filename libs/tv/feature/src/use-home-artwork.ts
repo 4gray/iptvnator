@@ -16,7 +16,7 @@ import type { TvModel } from './use-tv';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
 
 /** Only the bounded visible Home rails, never the full personal catalogue. */
-export function useHomeArtwork(
+function useHomeArtwork(
     tv: TvModel,
     feature: HomeFeature,
     cache: CatalogueArtworkCache

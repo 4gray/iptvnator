@@ -122,6 +122,10 @@ test('browse dropdown exposes Manage categories, unfiltered exact rows and expli
     await click('[role="dialog"] .tv-dialog-header button');
     assert.equal(document.querySelector('[role="dialog"]'), null);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
 test('Live categories rail management preserves named profile overrides; closing a draft is not a write', async (t) => {
     browser(t);
@@ -180,4 +184,8 @@ test('Live categories rail management preserves named profile overrides; closing
         ['live', [{ categoryId: '2', enabled: null }], undefined],
     ]);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
