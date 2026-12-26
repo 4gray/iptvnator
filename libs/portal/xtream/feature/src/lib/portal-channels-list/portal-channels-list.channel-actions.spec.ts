@@ -37,6 +37,27 @@ describe('Xtream live channel menu: stream address and details', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
+    it('reads the selected mapping before and after the mapping dialog', async () => {
+        const key = 'xtream:playlist:9';
+        const { component } = setup();
+        const runtime = { supportsEpgMapping: false };
+        const getEpgMapping = jest
+            .fn()
+            .mockResolvedValueOnce({ epgChannelId: ' guide ' })
+            .mockResolvedValueOnce(null);
+        Object.assign(component, {
+            runtime,
+            epgPreferences: { enabled: () => true },
+            backend: () => ({ getEpgMapping }),
+        });
+        expect(await component['readEpgMapping'](key)).toBeNull();
+        expect(getEpgMapping).not.toHaveBeenCalled();
+        runtime.supportsEpgMapping = true;
+        expect(await component['readEpgMapping'](key)).toBe('guide');
+        expect(await component['readEpgMapping'](key)).toBeNull();
+        expect(getEpgMapping).toHaveBeenCalledWith(key);
+    });
+
     it('copies the live address without selecting the channel', () => {
         const { component, constructStreamUrl, copy } = setup();
 

@@ -2,6 +2,7 @@ import { inject, Injectable, OnDestroy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { EpgItem } from '@iptvnator/shared/interfaces';
 import {
+    EPG_RUNTIME_BACKEND,
     EpgPreferencesService,
     EpgSourceSettingsService,
     SettingsStore,
@@ -69,6 +70,7 @@ export class EpgQueueService implements OnDestroy {
     private readonly apiService = inject(XtreamApiService);
     private readonly fallbackService = inject(XtreamXmltvFallbackService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly sourceSubscription = inject(
         EpgSourceSettingsService
@@ -248,8 +250,13 @@ export class EpgQueueService implements OnDestroy {
         // correct EPG channel ID for the XMLTV batch call that follows.
         // Guarded so environments without the bridge (PWA) skip the await
         // entirely and the enqueue keeps its original microtask timing.
-        if (typeof window.electron?.getEpgMappingsBatch === 'function') {
-            await this.resolveManualMappings(normalized);
+        const backend = this.backend();
+        if (typeof backend?.getEpgMappingsBatch === 'function') {
+            await resolveManualEpgMappings(
+                normalized,
+                backend.getEpgMappingsBatch.bind(backend),
+                (message) => this.logger.info(message)
+            );
         }
 
         // Mapping resolution is asynchronous too. Do not let a superseded
@@ -402,29 +409,6 @@ export class EpgQueueService implements OnDestroy {
     ): Promise<Record<string, EpgItem>> {
         if (epgChannelIds.length === 0) return {};
         return this.fallbackService.getCurrentProgramsBatch(epgChannelIds);
-    }
-
-    /**
-     * Resolve manual EPG mappings for the queued entries.
-     *
-     * The user may have opened the mapping dialog (right-click → "Map EPG")
-     * from any channel list; the stored key is the playlist-scoped Xtream
-     * key, which does not match the provider's epg_channel_id, so the batch
-     * IPC handler's resolveChannelIds() would miss it.  We resolve here,
-     * upfront, so the XMLTV batch call later uses the *mapped* epgChannelId
-     * — the actual EPG channel that carries the XMLTV data. A mapping also
-     * supplies an epgChannelId to entries whose provider did not send one.
-     */
-    private async resolveManualMappings(
-        entries: EpgQueueEntry[]
-    ): Promise<void> {
-        await resolveManualEpgMappings(
-            entries,
-            typeof window.electron?.getEpgMappingsBatch === 'function'
-                ? window.electron.getEpgMappingsBatch
-                : null,
-            (message) => this.logger.info(message)
-        );
     }
 
     private async processQueue(): Promise<void> {

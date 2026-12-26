@@ -242,7 +242,7 @@ describe('the capability', () => {
     });
 
     it('requires SQLite, an explicit enabled flag, and both methods', () => {
-        const service = new RuntimeCapabilitiesService();
+        const service = TestBed.inject(RuntimeCapabilitiesService);
         host.electron = {
             dbGetM3uDocumentMeta: jest.fn(),
             dbSaveM3uDocumentMeta: jest.fn(),

@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { ParentalLockService, SettingsStore } from '@iptvnator/services';
+import { EPG_RUNTIME_BACKEND, ParentalLockService, SettingsStore } from '@iptvnator/services';
 import { epgProviderClockMs } from '@iptvnator/shared/interfaces';
 import type { ExploreNode } from './explore-graph';
 import {
@@ -15,6 +15,7 @@ import {
  */
 @Injectable({ providedIn: 'root' })
 export class ExploreAiringsService {
+    private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly settings = inject(SettingsStore);
     private readonly parentalLock = inject(ParentalLockService);
 
@@ -22,10 +23,7 @@ export class ExploreAiringsService {
     readonly offsetMinutes = this.settings.resolvedEpgOffsetMinutes;
 
     get isAvailable(): boolean {
-        return (
-            typeof window !== 'undefined' &&
-            typeof window.electron?.findEpgAirings === 'function'
-        );
+        return typeof this.backend()?.findEpgAirings === 'function';
     }
 
     async find(
@@ -33,8 +31,9 @@ export class ExploreAiringsService {
         nowMs = Date.now()
     ): Promise<Map<string, ExploreAiring[]>> {
         const queries = exploreAiringQueries(nodes);
-        const bridge = this.isAvailable ? window.electron : null;
-        if (!bridge?.findEpgAirings || !queries.length) return new Map();
+        const bridge = this.backend();
+        if (typeof bridge?.findEpgAirings !== 'function' || !queries.length)
+            return new Map();
         // The stored lock flags are not trusted while the lock withholds all.
         if (this.parentalLock.withholdsEverything()) return new Map();
         const lockVersion = this.parentalLock.version();
