@@ -6,12 +6,12 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { XtreamRefreshFlowService } from '@iptvnator/playlist/shared/ui';
 import {
-    DownloadsService,
     PlaybackPositionRuntimeBridgeService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { TmdbCacheService } from '@iptvnator/shared/tmdb-runtime';
 import { NotificationService } from '@iptvnator/services/notifications';
 import type {

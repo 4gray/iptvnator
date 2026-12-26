@@ -54,4 +54,3 @@ export function groupVodSources(
         hasActive: groupSources.some((s) => s.isActive),
     }));
 }
-

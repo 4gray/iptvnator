@@ -126,6 +126,54 @@ describe('requestStalkerContentPage', () => {
         expect(await request()).toBe(PORTAL_PAGE);
     });
 
+    it('reads the new titles from the copy alone, without withheld categories', async () => {
+        runtime = {
+            ...runtime,
+            parentalLock: { active: () => false },
+        } as unknown as StalkerContentRuntime;
+        const withHidden = {
+            ...playlist,
+            hiddenStalkerCategories: { vod: ['9'] },
+        } as PlaylistMeta;
+        const asked = params({
+            category: '@new',
+            sortBy: null,
+            currentPlaylist: withHidden,
+        });
+        const answer = () =>
+            requestStalkerContentPage(
+                runtime,
+                withHidden,
+                asked,
+                '@new',
+                QUERY,
+                () => current
+            );
+
+        expect(await answer()).toEqual({
+            js: { data: [{ id: 'c1' }], total_items: 250 },
+        });
+        expect(copy).toHaveBeenCalledWith('portal', {
+            type: 'vod',
+            term: '',
+            page: 1,
+            pageSize: STALKER_LOCAL_CATALOG_PAGE_SIZE,
+            listing: {
+                categoryId: '@new',
+                sortBy: 'added',
+                excludeCategoryIds: ['9'],
+            },
+        });
+
+        // Neither the experiment off nor a copy without an answer asks
+        // the portal for a category it does not have.
+        copy.mockResolvedValue(null);
+        await expect(answer()).rejects.toThrow();
+        enabled = false;
+        await expect(answer()).rejects.toThrow();
+        expect(portalRequest).not.toHaveBeenCalled();
+    });
+
     it('keeps later pages with the side that answered page 1', async () => {
         await request();
         await request({ pageIndex: 2 });
