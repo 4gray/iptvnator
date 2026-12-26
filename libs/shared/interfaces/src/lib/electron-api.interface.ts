@@ -80,6 +80,7 @@ import {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
 } from './playlist-refresh.interface';
+import type { PlaylistRefreshTextResult } from './playlist-refresh-text';
 import { Playlist } from './playlist.interface';
 import {
     PlayerContentInfo,
@@ -1182,9 +1183,17 @@ export interface ElectronBridgeApi {
         url: string,
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeStreamSniffResult>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `refreshPlaylist` answers with text when the
+     * payload has `textResult`; callers use `PlaylistRefreshService`.
+     */
+    textPlaylistRefreshEnabled?: boolean;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
-    ) => Promise<Playlist | PlaylistRefreshCancelledResult>;
+    ) => Promise<
+        Playlist | PlaylistRefreshTextResult | PlaylistRefreshCancelledResult
+    >;
     cancelPlaylistRefresh: (
         operationId: string
     ) => Promise<ElectronBridgeResult>;

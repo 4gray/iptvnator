@@ -55,6 +55,7 @@ export * from './lib/preload-performance-marker.interface';
 export * from './lib/playlist-recently-viewed.interface';
 export * from './lib/playlist-recently-viewed.utils';
 export * from './lib/playlist-refresh.interface';
+export * from './lib/playlist-refresh-text';
 export * from './lib/playlist.interface';
 export * from './lib/app-playlist-split-read';
 export * from './lib/app-playlist-text-write';
