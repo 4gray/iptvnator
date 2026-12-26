@@ -2,7 +2,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    Injectable,
     computed,
     inject,
     signal,
@@ -22,7 +21,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { timer } from 'rxjs';
 import {
-    parseHostedHttpsOrigin,
     type HostedCloudflareStatus,
     type HostedServerMode,
     type HostedServerCommand,
@@ -37,52 +35,29 @@ import { SERVER_GUIDES } from './settings-server-about-dialog.component';
 import { SettingsHostedDevicesComponent } from './settings-hosted-devices.component';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 
-type Mode = Exclude<HostedServerMode['mode'], 'proxy'>;
+import { CloudflareSetupGuideComponent } from './cloudflare-setup-guide.component';
+import {
+    parseTunnelToken,
+    validCloudflareAccountFields,
+} from './cloudflare-guided-setup';
 
-const ACCESS_MODE_LABELS = {
-    lan: 'HOSTED_SERVER.HOME_NETWORK',
-    https: 'HOSTED_SERVER.CUSTOM_HTTPS',
-    cloudflare: 'HOSTED_SERVER.TUNNEL',
-} satisfies Record<Mode, string>;
-
-const SERVER_STATUS_LABELS = {
-    unavailable: '',
-    stopped: 'HOSTED_SERVER.STATE_stopped',
-    starting: 'HOSTED_SERVER.STATE_starting',
-    running: 'HOSTED_SERVER.STATE_running',
-    stopping: 'HOSTED_SERVER.STATE_stopping',
-    error: 'HOSTED_SERVER.STATE_error',
-} satisfies Record<HostedServerStatus['state'], string>;
-
-const SERVER_ERROR_LABELS = {
-    port: 'HOSTED_SERVER.ERROR_port',
-    startup: 'HOSTED_SERVER.ERROR_startup',
-    tls: 'HOSTED_SERVER.ERROR_tls',
-    connector: 'HOSTED_SERVER.ERROR_connector',
-} satisfies Record<NonNullable<HostedServerStatus['error']>, string>;
-
-type ServerDraft = {
-    address: string;
-    origin: string;
-    certificate: string;
-    key: string;
-    team: string;
-    audience: string;
-    managed: boolean;
-    token: string;
-};
-
-@Injectable({ providedIn: 'root' })
-class HostedServerDrafts {
-    mode?: Mode;
-    readonly values = new Map<Mode, ServerDraft>();
-}
+import {
+    ACCESS_MODE_LABELS,
+    SERVER_STATUS_LABELS,
+    SERVER_ERROR_LABELS,
+    CONNECTOR_STATUS_LABELS,
+    HostedServerDrafts,
+    resolveHostedServerDraft,
+    buildHostedConfiguration,
+    type Mode,
+} from './hosted-server-draft';
 
 @Component({
     selector: 'app-settings-hosted-server',
     providers: [provideFormFieldDefaults()],
     imports: [
         SettingsHostedDevicesComponent,
+        CloudflareSetupGuideComponent,
         SettingsSyncStatusComponent,
         FormsModule,
         MatButtonModule,
@@ -113,14 +88,7 @@ export class SettingsHostedServerComponent {
         const connector = this.connector();
         return !!connector?.secureStorage && connector.state !== 'unavailable';
     });
-    readonly connectorStatusLabels = {
-        unavailable: 'HOSTED_SERVER.CONNECTOR_unavailable',
-        stopped: 'HOSTED_SERVER.CONNECTOR_stopped',
-        starting: 'HOSTED_SERVER.CONNECTOR_starting',
-        running: 'HOSTED_SERVER.CONNECTOR_running',
-        stopping: 'HOSTED_SERVER.CONNECTOR_stopping',
-        error: 'HOSTED_SERVER.CONNECTOR_error',
-    } satisfies Record<HostedCloudflareStatus['state'], string>;
+    readonly connectorStatusLabels = CONNECTOR_STATUS_LABELS;
     readonly statusLabel = computed(
         () => SERVER_STATUS_LABELS[this.status().state]
     );
@@ -144,6 +112,8 @@ export class SettingsHostedServerComponent {
     readonly audience = signal('');
     readonly managed = signal(false);
     readonly token = signal('');
+    readonly guidedSetup = signal(false);
+    readonly guidedConfirmed = signal(false);
     readonly endpoint = computed(
         () =>
             this.status().endpoint ??
@@ -162,14 +132,44 @@ export class SettingsHostedServerComponent {
                   : 'lan'
         ];
     });
+    readonly managedCloudflare = computed(() => {
+        const { configuration, mode } = this.status();
+        return (
+            mode === 'cloudflare' &&
+            configuration?.mode === 'cloudflare' &&
+            configuration.managed
+        );
+    });
+    readonly connectorState = computed(() => {
+        const connector = this.connector();
+        if (connector?.state === 'running' && connector.ready !== true)
+            return 'error';
+        return connector?.state ?? 'unavailable';
+    });
+    readonly canRetryConnector = computed(() => {
+        const connector = this.connector();
+        return (
+            this.status().state === 'running' &&
+            this.managedCloudflare() &&
+            !this.busy() &&
+            !!connector?.savedToken &&
+            !!connector.secureStorage &&
+            (connector.state === 'error' || connector.state === 'stopped')
+        );
+    });
     readonly canPair = computed(
         () =>
+            this.status().state === 'running' &&
             !!this.endpoint() &&
             (this.status().mode !== 'cloudflare' ||
-                this.status().publicRoute === 'access-protected')
+                (this.status().publicRoute === 'access-protected' &&
+                    (!this.managedCloudflare() ||
+                        this.connectorState() === 'running')))
     );
     readonly pairingUnavailableReason = computed(() => {
         const { mode, publicRoute } = this.status();
+        if (this.managedCloudflare() && this.connectorState() !== 'running')
+            return this.connectorStatusLabels[this.connectorState()];
         return mode === 'cloudflare' && !this.canPair()
             ? `HOSTED_SERVER.ROUTE_${publicRoute ?? 'unchecked'}`
             : undefined;
@@ -188,11 +188,17 @@ export class SettingsHostedServerComponent {
         if (this.mode() === 'https')
             return !!this.certificate().trim() && !!this.key().trim();
         return !!(
-            this.team().trim() &&
-            this.audience().trim() &&
+            validCloudflareAccountFields(
+                this.origin(),
+                this.team(),
+                this.audience()
+            ) &&
+            (!this.guidedSetup() || this.guidedConfirmed()) &&
             (!this.managed() ||
                 (this.canManageConnector() &&
-                    (this.token().trim() || this.connector()?.savedToken)))
+                    (this.token().trim()
+                        ? parseTunnelToken(this.token())
+                        : this.connector()?.savedToken)))
         );
     });
 
@@ -223,40 +229,17 @@ export class SettingsHostedServerComponent {
     async start(): Promise<void> {
         if (!this.canSubmit()) return;
         const mode = this.mode();
-        const address = this.address();
         let configuration: HostedServerMode;
         try {
-            if (mode === 'lan') {
-                configuration = {
-                    mode,
-                    address,
-                    access: 'paired',
-                };
-            } else {
-                const origin = parseHostedHttpsOrigin(
-                    this.origin().trim()
-                ).origin;
-                const certificatePath = this.certificate().trim();
-                const keyPath = this.key().trim();
-                configuration =
-                    mode === 'cloudflare'
-                        ? {
-                              mode,
-                              origin,
-                              certificatePath,
-                              keyPath,
-                              team: this.team().trim(),
-                              audience: this.audience().trim(),
-                              managed: this.managed(),
-                          }
-                        : { mode, origin, address, certificatePath, keyPath };
-            }
+            configuration = buildHostedConfiguration(mode, this.readDraft());
         } catch {
             this.error.set('HOSTED_SERVER.HTTPS_INVALID');
             return;
         }
         const connectorToken =
-            mode === 'cloudflare' && this.managed() ? this.token().trim() : '';
+            mode === 'cloudflare' && this.managed()
+                ? parseTunnelToken(this.token())
+                : undefined;
         if (mode === 'cloudflare') this.token.set('');
         await this.control({
             start: true,
@@ -277,6 +260,26 @@ export class SettingsHostedServerComponent {
         this.address.set(address);
         await this.start();
         if (this.endpoint()) this.lanShareAddress.set('');
+    }
+
+    async retryConnector(): Promise<void> {
+        if (!this.canRetryConnector()) return;
+        const previous = this.connector()!;
+        this.busy.set(true);
+        this.revision++;
+        this.error.set('');
+        this.connector.set({ ...previous, state: 'starting' });
+        try {
+            this.connector.set(
+                await window.electron.hostedCloudflareControl!({ start: true })
+            );
+        } catch {
+            this.connector.set({ ...previous, state: 'error' });
+            this.error.set('HOSTED_SERVER.ERROR_connector');
+        } finally {
+            this.busy.set(false);
+            void this.readStatus();
+        }
     }
 
     async forgetToken(): Promise<void> {
@@ -347,7 +350,11 @@ export class SettingsHostedServerComponent {
     private rememberDraft(): void {
         const mode = this.mode();
         this.drafts.mode = mode;
-        this.drafts.values.set(mode, {
+        this.drafts.values.set(mode, this.readDraft());
+    }
+
+    private readDraft() {
+        return {
             address: this.address(),
             origin: this.origin(),
             certificate: this.certificate(),
@@ -356,35 +363,29 @@ export class SettingsHostedServerComponent {
             audience: this.audience(),
             managed: this.managed(),
             token: this.token(),
-        });
+            guided: this.guidedSetup(),
+        };
     }
 
     private showMode(mode: Mode, status: HostedServerStatus): void {
-        const config =
-            status.configuration?.mode === mode
-                ? status.configuration
-                : status.savedConfigurations?.[mode];
-        const draft = this.drafts.values.get(mode);
-        const tls = config && config.mode !== 'lan' ? config : undefined;
-        const tunnel = config?.mode === 'cloudflare' ? config : undefined;
-        this.mode.set(mode);
-        const defaultAddress =
-            mode === 'lan'
-                ? (status.lanAddress ?? status.availableAddresses?.[0] ?? '')
-                : '';
-        this.address.set(
-            draft?.address ??
-                (config && 'address' in config
-                    ? config.address
-                    : defaultAddress)
+        const draft = resolveHostedServerDraft(
+            mode,
+            status,
+            this.drafts.values.get(mode),
+            !!this.connector()?.savedToken,
+            this.canManageConnector()
         );
-        this.origin.set(draft?.origin ?? tls?.origin ?? '');
-        this.certificate.set(draft?.certificate ?? tls?.certificatePath ?? '');
-        this.key.set(draft?.key ?? tls?.keyPath ?? '');
-        this.team.set(draft?.team ?? tunnel?.team ?? '');
-        this.audience.set(draft?.audience ?? tunnel?.audience ?? '');
-        this.managed.set(draft?.managed ?? tunnel?.managed ?? false);
-        this.token.set(draft?.token ?? '');
+        this.mode.set(mode);
+        this.address.set(draft.address);
+        this.origin.set(draft.origin);
+        this.certificate.set(draft.certificate);
+        this.key.set(draft.key);
+        this.team.set(draft.team);
+        this.audience.set(draft.audience);
+        this.guidedSetup.set(draft.guided);
+        this.guidedConfirmed.set(false);
+        this.managed.set(draft.managed);
+        this.token.set(draft.token);
         this.drafts.values.delete(mode);
     }
 

@@ -1,0 +1,89 @@
+import {
+    ipcMain,
+    type IpcMainInvokeEvent,
+    type UtilityProcess,
+} from 'electron';
+import type {
+    HostedServerMode,
+    HostedServerStatus,
+} from '@iptvnator/shared/interfaces';
+import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
+import { legacyHostedControl } from './hosted-legacy-control';
+import {
+    validateHostedMode,
+    validateHostedTunnelToken,
+} from './hosted-mode-config';
+import { HOSTED_SERVER_ENABLED, store } from './store.service';
+
+interface HostedLifecycle {
+    state(): HostedServerStatus;
+    setState(state: HostedServerStatus): void;
+    worker(): UtilityProcess | undefined;
+    status(): HostedServerStatus;
+    verifyPublicRoute(): void;
+    availableAddresses(): string[];
+    savedAddress(): string;
+    stop(): Promise<void>;
+    start(
+        address: string,
+        configuration?: HostedServerMode,
+        token?: string
+    ): Promise<void>;
+    run(operation: () => Promise<void>): Promise<HostedServerStatus>;
+}
+
+export function registerHostedServerControl(
+    checkSender: (event: IpcMainInvokeEvent) => void,
+    lifecycle: HostedLifecycle
+) {
+    handleBridgeInvoke(
+        ipcMain,
+        'hostedServerControl',
+        (event, command: unknown) => {
+            checkSender(event);
+            if (command === 'status') {
+                lifecycle.verifyPublicRoute();
+                return lifecycle.status();
+            }
+            if (command === 'stop')
+                return lifecycle.run(async () => {
+                    store.set(HOSTED_SERVER_ENABLED, false);
+                    await lifecycle.stop();
+                });
+            if (
+                command &&
+                typeof command === 'object' &&
+                'start' in command &&
+                command.start === true
+            ) {
+                if ('configuration' in command) {
+                    const mode = validateHostedMode(
+                        command.configuration,
+                        lifecycle.availableAddresses()
+                    );
+                    const token = validateHostedTunnelToken(command, mode);
+                    return lifecycle.run(async () => {
+                        await lifecycle.stop();
+                        await lifecycle.start(
+                            mode.mode === 'lan' ? mode.address : '',
+                            mode,
+                            token
+                        );
+                    });
+                }
+                const address =
+                    'lanAddress' in command ? command.lanAddress : '';
+                if (
+                    typeof address !== 'string' ||
+                    (address &&
+                        !lifecycle.availableAddresses().includes(address))
+                )
+                    throw new Error('Invalid hosted server address');
+                return lifecycle.run(() => lifecycle.start(address));
+            }
+            const result = legacyHostedControl(command, lifecycle);
+            if (result) return result;
+            throw new Error('Invalid hosted server command');
+        }
+    );
+}

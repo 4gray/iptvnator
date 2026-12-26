@@ -141,4 +141,6 @@ export interface HostedCloudflareStatus {
     state: 'unavailable' | 'stopped' | 'starting' | 'running' | 'stopping' | 'error';
     savedToken: boolean;
     secureStorage: boolean;
+    /** True only when the managed connector's loopback /ready endpoint succeeds. */
+    ready?: boolean;
 }

@@ -191,19 +191,40 @@
                                         | translate
                                 }}
                             </p>
+                            <a
+                                mat-button
+                                [href]="endpoint()"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-test-id="hosted-test-remote-connection"
+                            >
+                                {{
+                                    'HOSTED_SERVER.TEST_REMOTE_CONNECTION'
+                                        | translate
+                                }}
+                            </a>
                         </div>
                     }
-                    @if (managed()) {
-                        @if (connector(); as current) {
-                            <div class="setting-item__sub setting-item__meta">
-                                <p>
-                                    {{
-                                        connectorStatusLabels[current.state]
-                                            | translate
-                                    }}
-                                </p>
-                            </div>
-                        }
+                    @if (managedCloudflare()) {
+                        <div class="setting-item">
+                            <app-settings-sync-status
+                                [state]="connectorState()"
+                                [stateKey]="
+                                    connectorStatusLabels[connectorState()]
+                                "
+                                testId="hosted-connector-status"
+                            />
+                            @if (canRetryConnector()) {
+                                <button
+                                    mat-button
+                                    type="button"
+                                    (click)="retryConnector()"
+                                    data-test-id="hosted-connector-retry"
+                                >
+                                    {{ 'RETRY' | translate }}
+                                </button>
+                            }
+                        </div>
                     }
                 }
             } @else {
@@ -279,6 +300,32 @@
                 @if (mode() === 'lan') {
                     <div class="setting-item__sub setting-item__meta">
                         <p>{{ 'HOSTED_SERVER.LAN_WARNING' | translate }}</p>
+                    </div>
+                }
+                @if (mode() === 'cloudflare') {
+                    <div class="setting-item setting-item--full-control">
+                        <div class="setting-item__meta">
+                            @if (guidedSetup()) {
+                                <app-cloudflare-setup-guide />
+                            }
+                            <button
+                                mat-button
+                                type="button"
+                                [disabled]="busy()"
+                                data-test-id="cloudflare-toggle-guided"
+                                (click)="
+                                    guidedSetup.set(!guidedSetup());
+                                    guidedConfirmed.set(false)
+                                "
+                            >
+                                {{
+                                    (guidedSetup()
+                                        ? 'HOSTED_SERVER.GUIDED_MANUAL'
+                                        : 'HOSTED_SERVER.GUIDED_SHOW'
+                                    ) | translate
+                                }}
+                            </button>
+                        </div>
                     </div>
                 }
                 @if (mode() !== 'lan') {
@@ -475,6 +522,29 @@
                                         [disabled]="busy()"
                                     />
                                 </app-field>
+                            }
+                            @if (guidedSetup()) {
+                                <mat-checkbox
+                                    [checked]="guidedConfirmed()"
+                                    (change)="
+                                        guidedConfirmed.set($event.checked)
+                                    "
+                                    [disabled]="busy()"
+                                    data-test-id="cloudflare-setup-confirmed"
+                                >
+                                    {{
+                                        'HOSTED_SERVER.CLOUDFLARE_PROTECTED'
+                                            | translate
+                                    }}
+                                </mat-checkbox>
+                                @if (!canManageConnector()) {
+                                    <p>
+                                        {{
+                                            'HOSTED_SERVER.CLOUDFLARE_STORAGE_UNAVAILABLE'
+                                                | translate
+                                        }}
+                                    </p>
+                                }
                             }
                             @if (connector()?.savedToken) {
                                 <button

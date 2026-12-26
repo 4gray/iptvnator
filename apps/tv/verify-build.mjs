@@ -25,7 +25,14 @@ const servicePackage = JSON.parse(
 assert.equal(servicePackage.name, serviceId);
 assert.equal(servicePackage.version, version);
 assert.equal(servicePackage.main, 'bootstrap.cjs');
-for (const file of ['bootstrap.cjs', 'native-pairing.cjs', 'isrg-root-x2.pem'])
+for (const file of [
+    'bootstrap.cjs',
+    'native-pairing.cjs',
+    'native-library.cjs',
+    'native-library-http.cjs',
+    'native-library-replies.cjs',
+    'isrg-root-x2.pem',
+])
     assert(
         existsSync(service + '/' + file),
         'Missing typed native pairing runtime ' + file
@@ -39,6 +46,8 @@ assert.deepEqual(
 assert.deepEqual(services.services[0].commands, [
     { name: 'start', public: false },
     { name: 'libraryPairing', public: false },
+    { name: 'libraryRequest', public: false },
+    { name: 'libraryReply', public: false },
 ]);
 const bundle = readdirSync(base + '/assets').find((f) => f.endsWith('.js'));
 const appCode = readFileSync(`${base}/assets/${bundle}`, 'utf8');
