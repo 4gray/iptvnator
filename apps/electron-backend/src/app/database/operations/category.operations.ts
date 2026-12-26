@@ -1,3 +1,8 @@
+import {
+    selectedXtreamCategoryCondition,
+    singleCategoryPolicy,
+} from './search-category-selection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
@@ -127,10 +132,20 @@ export async function getCategories(
     db: AppDatabase,
     playlistId: string,
     type: 'live' | 'movies' | 'series',
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
+    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+    snapshot?: CategorySelectionSnapshot
 ) {
     // Startup refresh retains category IDs and stores the new provider order.
     // Older rows and first imports are already numbered in provider order.
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.(false, false);
     const query = db
         .select(categoryWireShape)
         .from(schema.categories)
@@ -138,7 +153,7 @@ export async function getCategories(
             and(
                 eq(schema.categories.playlistId, playlistId),
                 eq(schema.categories.type, type),
-                eq(schema.categories.hidden, false),
+                selected ?? eq(schema.categories.hidden, false),
                 unlockedCategoryCondition()
             )
         )

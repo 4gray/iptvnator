@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
     CatalogSortPreferences,
+    type CategoryProjections,
     LatestRequest,
     loadHomeCatalogues,
     Media,
@@ -11,6 +12,29 @@ import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+const EMPTY_HOME: Media[] = [];
+
+async function homeTitles(
+    client: ProviderClient,
+    signal: AbortSignal,
+    selections: CategoryProjections
+) {
+    const failures: unknown[] = [];
+    const lists = await loadHomeCatalogues(client, signal, (kind) =>
+        client
+            .catalog(kind, '', 0, '', signal, undefined, selections[kind])
+            .then((c) => c.items.slice(0, 12))
+            .catch((error) => {
+                failures.push(error);
+                return [];
+            })
+    );
+    if (failures.length === 3)
+        throw failures.every(exceedsSizeLimit)
+            ? failures[0]
+            : new Error('Catalog unavailable');
+    return [...lists[0], ...lists[1], ...lists[2]];
+}
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -22,22 +46,18 @@ export function useContent(
     pendingFocus: { current: string },
     sourceId: string,
     pendingScroll: { current?: number },
-    sorts: CatalogSortPreferences
+    sorts: CatalogSortPreferences,
+    selections: CategoryProjections = {},
+    selectionKey = '',
+    selectionReady = true
 ) {
-    const key = JSON.stringify([
-        sourceId,
-        route.view,
-        route.kind,
-        route.category,
-        route.page,
-        route.query,
-        route.item?.id,
-        ready,
-    ]);
+    // Home is a bounded snapshot of this provider/category generation, not
+    // the current route. Keep it across detail/back and while refreshing.
+    const key = JSON.stringify([sourceId, ready, selectionKey, selectionReady]);
     const [homeState, setHomeState] = useState<{ key: string; value: Media[] }>(
         { key: '', value: [] }
     );
-    const home = homeState.key === key ? homeState.value : [];
+    const home = homeState.key === key ? homeState.value : EMPTY_HOME;
     const setHome = (value: Media[]) => setHomeState({ key, value });
     const [episodes, setEpisodes] = useState<Media[]>([]);
     const [busy, setBusy] = useState(false);
@@ -70,6 +90,7 @@ export function useContent(
             !ready ||
             !client ||
             !['home', 'detail'].includes(route.view) ||
+            (route.view === 'home' && !selectionReady) ||
             (route.view === 'detail' && route.item?.sourceId !== sourceId)
         ) {
             setBusy(false);
@@ -80,25 +101,8 @@ export function useContent(
         setBusy(true);
         const load = async () => {
             if (route.view === 'home') {
-                const failures: unknown[] = [];
-                const lists = await loadHomeCatalogues(
-                    client,
-                    job.signal,
-                    (kind) =>
-                        client
-                            .catalog(kind, '', 0, '', job.signal)
-                            .then((c) => c.items.slice(0, 12))
-                            .catch((error: unknown) => {
-                                failures.push(error);
-                                return [];
-                            })
-                );
-                if (failures.length === 3)
-                    throw failures.every(exceedsSizeLimit)
-                        ? failures[0]
-                        : new Error('Catalog unavailable');
+                const items = await homeTitles(client, job.signal, selections);
                 if (lane.owns(job)) {
-                    const items = [...lists[0], ...lists[1], ...lists[2]];
                     setHome(items);
                     // Catalog rows often have only posters. Fill the featured
                     // title's actual provider backdrop without holding the page.
@@ -111,7 +115,16 @@ export function useContent(
                                     setHome(
                                         items.map((item) =>
                                             item.id === detail.id
-                                                ? detail
+                                                ? {
+                                                      ...item,
+                                                      ...detail,
+                                                      poster:
+                                                          detail.poster ||
+                                                          item.poster,
+                                                      backdrop:
+                                                          detail.backdrop ||
+                                                          item.backdrop,
+                                                  }
                                                 : item
                                         )
                                     );
@@ -163,6 +176,8 @@ export function useContent(
         route.item?.id,
         ready,
         sourceId,
+        selectionKey,
+        selectionReady,
     ]);
     const { epg, epgError } = useProgrammeGuide(
         selected,
@@ -173,13 +188,14 @@ export function useContent(
     const catalog = useCatalog(
         route,
         provider,
-        ready,
+        selectionReady ? ready : 0,
         sourceId,
         finishFocus,
         route.kind === 'movie' || route.kind === 'series'
             ? sorts[route.kind]
             : 'provider',
-        setError
+        setError,
+        selections[route.kind]
     );
     return {
         ...catalog,
