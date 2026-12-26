@@ -64,7 +64,7 @@ export function m3uVisibilityTests(fields: M3uHiddenFields | null | undefined) {
     };
 }
 
-export function m3uChannelHiddenTest(
+function m3uChannelHiddenTest(
     fields: M3uHiddenFields | null | undefined
 ): (channel: Channel) => boolean {
     const visibility = m3uVisibilityTests(fields);
