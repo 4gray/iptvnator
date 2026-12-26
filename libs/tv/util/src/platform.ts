@@ -25,15 +25,29 @@ export function phonePairingAvailable(protocol: string): boolean {
     return protocol === 'http:' || protocol === 'https:';
 }
 
-/** Editing controls decide locally whether Backspace belongs to text entry. */
-export function isBackKey(event: { key: string; keyCode: number }): boolean {
-    return (
+/** Some legacy keyboards send only keyCode 8. Never confuse the remote Back codes with erase. */
+export function isEraseKey(event: { key?: string; keyCode?: number }): boolean {
+    if (
         event.keyCode === tvBackCodes.webos ||
-        event.keyCode === tvBackCodes.tizen ||
-        ['Escape', 'BrowserBack', 'Backspace'].includes(event.key)
+        event.keyCode === tvBackCodes.tizen
+    )
+        return false;
+    return (
+        event.key === 'Backspace' ||
+        (event.keyCode === 8 && (!event.key || event.key === 'Unidentified'))
     );
 }
 
+/** Editing controls decide locally whether an erase key belongs to text entry. */
+export function isBackKey(event: { key?: string; keyCode?: number }): boolean {
+    return (
+        event.keyCode === tvBackCodes.webos ||
+        event.keyCode === tvBackCodes.tizen ||
+        event.key === 'Escape' ||
+        event.key === 'BrowserBack' ||
+        isEraseKey(event)
+    );
+}
 export const tvMediaKeys = [
     { name: 'MediaPlay', code: 415, action: 'play' },
     { name: 'MediaPause', code: 19, action: 'pause' },
