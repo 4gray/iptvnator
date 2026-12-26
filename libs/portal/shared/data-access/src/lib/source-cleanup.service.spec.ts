@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PlaylistDeleteActionService } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
 import {
     PlaylistMeta,
     SourceHealthSnapshot,

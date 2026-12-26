@@ -33,11 +33,9 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { DialogService } from '@iptvnator/ui/components';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import {
-    PlaylistDeleteActionService,
-    SettingsStore,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     DashboardDataService,
     DashboardFavoriteItem,
@@ -55,7 +53,10 @@ import {
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
 import { createContinueWatchingPosters } from './dashboard-continue-watching-posters';
-import { connectDashboardTmdbRails } from './dashboard-tmdb-rails';
+import {
+    connectDashboardTmdbRails,
+    keepDashboardTmdbSourcesChecked,
+} from './dashboard-tmdb-rails';
 import { DashboardRailComponent } from './dashboard-rail.component';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
 import type {
@@ -404,6 +405,11 @@ export class WorkspaceDashboardRailsComponent {
             trendingService: this.trendingService,
             recommendationsService: this.recommendationsService,
         });
+        keepDashboardTmdbSourcesChecked(
+            this.dashboardRails,
+            this.trendingService,
+            this.recommendationsService
+        );
     }
 
     onAddPlaylist(type?: WorkspacePlaylistType): void {

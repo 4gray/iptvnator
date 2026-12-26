@@ -4,7 +4,7 @@ import type {
     ElectronBridgeResult,
     Playlist,
 } from '@iptvnator/shared/interfaces';
-import { withSplitPlaylistRead } from './playlist-split-read-store';
+import { withPlaylistTextTransfer } from './playlist-text-transfer-store';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 import {
     sourceConnection,
@@ -151,6 +151,6 @@ export class PlaylistStorageBackend {
             return null;
         }
         const bridge = window.electron as PlaylistDocumentStore | undefined;
-        return bridge ? withSplitPlaylistRead(bridge) : null;
+        return bridge ? withPlaylistTextTransfer(bridge) : null;
     }
 }

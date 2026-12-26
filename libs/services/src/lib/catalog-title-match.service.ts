@@ -51,6 +51,27 @@ export function groupTitleMatchesByKey(
     return grouped;
 }
 
+/** How gladly a catalog row's source is opened; lower goes first. */
+export interface SourceRank {
+    /** Decides before the title evidence does, so 0 beats a better year. */
+    readonly group: number;
+    /** Decides between rows of one group with equal evidence. */
+    readonly order: number;
+}
+
+/** `null` leaves the row out: its source must not be opened from here. */
+export type SourceRankOf = (match: CatalogTitleMatch) => SourceRank | null;
+
+/** Identity of the catalog row behind a match, unique across sources. */
+export function catalogTitleMatchKey(match: CatalogTitleMatch): string {
+    // Every Stalker row carries xtreamId 0: its section and portal id tell
+    // them apart (ids are only unique within a section).
+    const row = match.stalker
+        ? `${match.stalker.section}:${match.stalker.providerId}`
+        : match.xtreamId;
+    return `${match.playlistId}:${match.type}:${row}`;
+}
+
 /**
  * The catalog row this lookup should resolve to, or null.
  *
@@ -63,12 +84,18 @@ export function groupTitleMatchesByKey(
  * away). Untagged rows come next — the only tier reachable when the
  * lookup's own year is unknown — then anything else year-compatible.
  * Alias order survives as the tiebreaker within a tier.
+ *
+ * `rankOf` adds what is known about each row's source: its group outranks
+ * the evidence (every row here is compatible with the lookup, and the best
+ * title in a source that does not answer opens nothing), its order breaks
+ * ties within a tier.
  */
 export function pickTitleMatch(
     lookup: CatalogTitleLookup,
-    grouped: ReadonlyMap<string, CatalogTitleMatch[]>
+    grouped: ReadonlyMap<string, CatalogTitleMatch[]>,
+    rankOf?: SourceRankOf
 ): CatalogTitleMatch | null {
-    const compatible: CatalogTitleMatch[] = [];
+    let best: { row: CatalogTitleMatch; score: number[] } | null = null;
     const seenKeys = new Set<string>();
     for (const title of lookup.titles) {
         const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
@@ -80,20 +107,35 @@ export function pickTitleMatch(
         }
         seenKeys.add(key);
         for (const row of grouped.get(key) ?? []) {
-            if (titleYearsCompatible(lookup.year, row.trailingYear)) {
-                compatible.push(row);
+            if (!titleYearsCompatible(lookup.year, row.trailingYear)) {
+                continue;
+            }
+            const rank = rankOf ? rankOf(row) : { group: 0, order: 0 };
+            if (!rank) {
+                continue;
+            }
+            const score = [rank.group, evidenceTier(lookup, row), rank.order];
+            if (!best || isLower(score, best.score)) {
+                best = { row, score };
             }
         }
     }
+    return best?.row ?? null;
+}
 
-    return (
-        (lookup.year !== null
-            ? compatible.find((row) => row.trailingYear === lookup.year)
-            : undefined) ??
-        compatible.find((row) => row.trailingYear === null) ??
-        compatible[0] ??
-        null
-    );
+function evidenceTier(
+    lookup: CatalogTitleLookup,
+    row: CatalogTitleMatch
+): number {
+    if (lookup.year !== null && row.trailingYear === lookup.year) {
+        return 0;
+    }
+    return row.trailingYear === null ? 1 : 2;
+}
+
+function isLower(left: readonly number[], right: readonly number[]): boolean {
+    const index = left.findIndex((value, at) => value !== right[at]);
+    return index >= 0 && left[index] < right[index];
 }
 
 /**
@@ -128,6 +170,8 @@ const LOCK_CHANGED = Symbol('lock changed');
 export class CatalogTitleMatchService {
     private readonly parentalLock = inject(ParentalLockService);
     private readonly injector = inject(Injector);
+    /** Batches still running, by their titles: see `matchTitles`. */
+    private readonly running = new Map<string, Promise<CatalogTitleMatch[]>>();
 
     get isAvailable(): boolean {
         return (
@@ -165,15 +209,32 @@ export class CatalogTitleMatchService {
                 )
             ),
         ].slice(0, TITLE_MATCH_TITLE_LIMIT);
+        const stalker =
+            options.includeStalker === true && this.stalkerCopiesOn();
+        // A Stalker page asks for the same titles twice at once, for its own
+        // rows and for the other sources'. They share one batch.
+        const key = JSON.stringify([stalker, unique]);
+        const shared = this.running.get(key);
+        if (shared) {
+            return [...(await shared)];
+        }
+        const batch = this.matchBatch(unique, stalker).finally(() =>
+            this.running.delete(key)
+        );
+        this.running.set(key, batch);
+        return batch;
+    }
+
+    private async matchBatch(
+        unique: readonly string[],
+        stalker: boolean
+    ): Promise<CatalogTitleMatch[]> {
         // One request ran under one lock state; a batch must too. If the
         // lock changes between requests (a relock, an unlock, a changed
         // lock list), the earlier answers were filtered under the old state
         // and the batch starts over.
         for (let attempt = 0; attempt < TITLE_MATCH_LOCK_ATTEMPTS; attempt++) {
-            const matches = await this.matchUnderOneLockState(
-                unique,
-                options.includeStalker === true && this.stalkerCopiesOn()
-            );
+            const matches = await this.matchUnderOneLockState(unique, stalker);
             if (matches !== LOCK_CHANGED) {
                 return matches;
             }

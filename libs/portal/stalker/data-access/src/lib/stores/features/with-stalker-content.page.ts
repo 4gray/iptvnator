@@ -1,4 +1,5 @@
 import { patchState } from '@ngrx/signals';
+import type { CatalogGenreKey } from '@iptvnator/portal/shared/util';
 import { type PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerContentItem } from '../../models';
 import { StalkerContentTypes } from '../../stalker-content-types';
@@ -8,7 +9,15 @@ import {
     toStalkerContentItem,
     withoutWithheldStalkerItems,
 } from '../utils';
-import { requestStalkerContentPage } from './with-stalker-content.local';
+import {
+    activeStalkerGenre,
+    publishGenreTexts,
+    stalkerGenreScope,
+} from './with-stalker-content.genres';
+import {
+    isListedByCopy,
+    requestStalkerContentPage,
+} from './with-stalker-content.local';
 import { publishStalkerContentPage } from './with-stalker-content.publish';
 import {
     catalogSortBy,
@@ -26,6 +35,8 @@ export interface StalkerContentParams {
     category: string | null | undefined;
     search: string;
     sortBy: string | null;
+    /** The genre the list is narrowed to, by the local copy only. */
+    genre?: CatalogGenreKey | null;
     pageIndex: number;
     currentPlaylist: PlaylistMeta | undefined;
     itvCacheVersion: number;
@@ -45,6 +56,7 @@ export function stalkerContentParams(
         search:
             store.selectedContentType() === 'itv' ? '' : store.searchPhrase(),
         sortBy: catalogSortBy(runtime),
+        genre: activeStalkerGenre(store),
         pageIndex: store.page() + 1,
         currentPlaylist: store.currentPlaylist(),
         // Re-fires the loader once THIS portal's full ITV
@@ -112,6 +124,11 @@ export async function loadStalkerContentPage(
             ...(params.pageIndex === 1 ? { paginatedContent: [] } : {}),
             contentError: null,
             appendError: null,
+            // A genre chosen in a category the user has left is over.
+            ...(store.genreChoice() &&
+            store.genreChoice()?.scope !== stalkerGenreScope(store)
+                ? { genreChoice: null }
+                : {}),
         });
 
         const response = await requestStalkerContentPage(
@@ -138,7 +155,7 @@ export async function loadStalkerContentPage(
         const rawItems = response.js.data.map((item) =>
             toStalkerContentItem(item, playlist.portalUrl ?? '')
         );
-        return publishStalkerContentPage(runtime, {
+        const rows = publishStalkerContentPage(runtime, {
             params,
             rawItems,
             newItems: withoutWithheldStalkerItems(
@@ -149,6 +166,15 @@ export async function loadStalkerContentPage(
             totalItems: response.js.total_items ?? 0,
             isCurrentRequest,
         });
+        if (params.pageIndex === 1) {
+            void publishGenreTexts(
+                runtime,
+                playlist,
+                params,
+                isListedByCopy(runtime, params)
+            );
+        }
+        return rows;
     } catch (error) {
         if (!isCurrentRequest()) {
             return [];
@@ -293,6 +319,7 @@ function isCurrentContentRequest(
         (params.contentType === 'itv' ||
             params.search === store.searchPhrase()) &&
         params.sortBy === catalogSortBy(runtime) &&
+        (params.genre ?? null) === activeStalkerGenre(store) &&
         params.pageIndex === store.page() + 1 &&
         stalkerPlaylistKey(params.currentPlaylist) ===
             stalkerPlaylistKey(currentPlaylist) &&

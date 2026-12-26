@@ -106,8 +106,15 @@ test('@a11y @xtream header, catalog cards and detail links carry their label and
                 .join('')
                 .trim()
         );
+    // The mock portal may state a year between the two.
+    const [title, rating] = [
+        await visibleText('.title'),
+        await visibleText('.rating'),
+    ];
     await expect(rated).toHaveAccessibleName(
-        `${await visibleText('.rating')} ${await visibleText('.title')}`
+        new RegExp(
+            `^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (\\d{4} )?${rating}$`
+        )
     );
 
     await rated.click();
