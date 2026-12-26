@@ -263,10 +263,20 @@ describe('ForYouService', () => {
             ['Picked two', ['Ten']],
         ]);
 
-        // A title switched off in the list stops counting.
+        // A title switched off in the list stops counting at once.
         lists.setTitlesOff(id, true, 'tmdb:movie:502');
+        expect(groupsOf(service)).toEqual([['Picked one', ['Nine']]]);
         await service.load();
         expect(groupsOf(service)).toEqual([['Picked one', ['Nine']]]);
+
+        // Removed from the list, it may be suggested by the other title.
+        lists.removeTitle(id, 'tmdb:movie:502');
+        await service.load();
+        expect(groupsOf(service)).toEqual([
+            ['Picked one', ['Nine', 'Picked two']],
+        ]);
+        lists.addTitle(id, pick(502, 'Picked two'));
+        await service.load();
 
         lists.select(null);
         await service.load();
@@ -317,5 +327,33 @@ describe('ForYouService', () => {
         matchChoice = { mode: 'manual', tmdbId: 777 };
         await service.load();
         expect(asked()).toBeGreaterThan(before);
+    });
+
+    it('shows nothing of the previous viewer after a profile switch', async () => {
+        const { service } = create();
+        await service.load();
+        expect(service.view().total).toBeGreaterThan(0);
+
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(service.view().total).toBe(0);
+        expect(service.seeds()).toEqual([]);
+    });
+
+    it('drops the answer of a load that a profile switch overtook', async () => {
+        let release: () => void = () => undefined;
+        matchTitles.mockImplementationOnce(
+            (titles: string[]) =>
+                new Promise((resolve) => {
+                    release = () => resolve(titles.map(match));
+                })
+        );
+        const { service } = create();
+        const running = service.load();
+        await Promise.resolve();
+        await Promise.resolve();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        release();
+        await running;
+        expect(service.view().total).toBe(0);
     });
 });

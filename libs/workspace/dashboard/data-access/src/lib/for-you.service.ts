@@ -31,7 +31,11 @@ import {
     forYouCardKey,
     forYouSeedKey,
 } from './for-you-preferences.service';
-import { ForYouListsService, forYouPickKey } from './for-you-lists.service';
+import {
+    ForYouList,
+    ForYouListsService,
+    forYouPickKey,
+} from './for-you-lists.service';
 import { SeedAnswer, listSeeds, toAnswer } from './for-you-seeds';
 import { ForYouSeed, buildForYouView, pickForYouSeeds } from './for-you.util';
 
@@ -95,11 +99,27 @@ export class ForYouService {
     /** The genre the page is narrowed to; `null`: every genre. */
     readonly genre = signal<string | null>(null);
 
-    /** Seeds that count now: the loaded ones the viewer has not muted since. */
+    /**
+     * Seeds that count now: the loaded ones the viewer has not muted since,
+     * or, in a list, the ones still in it and switched on.
+     */
     readonly seeds = computed(() => {
+        const list = this.lists.activeList();
+        const { seeds } = this.loaded();
+        if (list) {
+            const counted = new Set(listSeeds(list).map((seed) => seed.key));
+            return seeds.filter((seed) => counted.has(seed.key));
+        }
         const muted = this.preferences.mutedKeys();
-        return this.loaded().seeds.filter((seed) => !muted.has(seed.key));
+        return seeds.filter(
+            (seed) => seed.origin !== 'picked' && !muted.has(seed.key)
+        );
     });
+
+    /** Every catalog copy the cards could open, for the source checks. */
+    readonly candidateMatches = computed(() =>
+        this.titleMatch.visibleMatches(this.loaded().matches)
+    );
 
     readonly view = computed(() => {
         const { matches, ...loaded } = this.loaded();
@@ -116,6 +136,24 @@ export class ForYouService {
     private loadedKey: string | null = null;
     private shownListId: string | null = null;
     private rerunQueued = false;
+    /** Raised when what is on screen no longer belongs to a running load. */
+    private generation = 0;
+
+    constructor() {
+        if (typeof window !== 'undefined') {
+            // Another viewer must not see this one's titles, not even
+            // until their own load answers.
+            window.addEventListener('iptvnator-profile-switched', () =>
+                this.clear()
+            );
+        }
+    }
+
+    private clear(): void {
+        this.generation++;
+        this.loadedKey = null;
+        this.loaded.set(EMPTY);
+    }
     private matches: TmdbMatchService | null = null;
 
     get isAvailable(): boolean {
@@ -127,45 +165,35 @@ export class ForYouService {
             return;
         }
         this.matches ??= (await this.enrichment.getMatches?.()) ?? null;
+        const list = this.lists.activeList();
+        if ((list?.id ?? null) !== this.shownListId) {
+            // Another list: its cards must not sit under the old titles,
+            // and a load still running for them must not bring them back.
+            this.shownListId = list?.id ?? null;
+            this.clear();
+        }
         if (this.loading()) {
             this.rerunQueued = true;
             return;
         }
-        const list = this.lists.activeList();
         const seeds = list ? listSeeds(list) : this.selectSeeds();
-        if ((list?.id ?? null) !== this.shownListId) {
-            // Another list: its cards must not sit under the old titles.
-            this.shownListId = list?.id ?? null;
-            this.loaded.set(EMPTY);
-        }
         const excluded = buildExclusionIndex([
             ...this.data.globalRecentItems(),
             ...this.data.globalFavoriteItems(),
         ]);
-        const loadKey = [
-            this.enrichment.language(),
-            list?.id ?? '',
-            // A title matched again in its detail view recommends others.
-            seeds
-                .map((seed) => `${seed.key}=${this.matchToken(seed)}`)
-                .join('||'),
-            buildLoadKey(
-                seeds
-                    .map((seed) => seed.item)
-                    .filter((item) => item !== undefined),
-                excluded,
-                this.catalogKey()
-            ),
-        ].join('//');
+        const loadKey = this.loadKeyOf(list, seeds, excluded);
         if (loadKey === this.loadedKey) {
             return;
         }
 
         this.loading.set(true);
         try {
-            const complete = await this.loadSeeds(seeds, excluded);
+            const generation = this.generation;
+            const complete = await this.loadSeeds(seeds, excluded, generation);
             // A seed TMDB did not answer for may answer next time.
-            this.loadedKey = complete ? loadKey : null;
+            if (generation === this.generation) {
+                this.loadedKey = complete ? loadKey : null;
+            }
         } catch (error) {
             logger.warn('For you load failed:', error);
             this.loadedKey = null;
@@ -179,6 +207,31 @@ export class ForYouService {
         }
     }
 
+    /** Everything a load depends on: equal keys mean an equal answer. */
+    private loadKeyOf(
+        list: ForYouList | null,
+        seeds: readonly ForYouSeed[],
+        excluded: ExclusionIndex
+    ): string {
+        return [
+            this.enrichment.language(),
+            list?.id ?? '',
+            // A switched-off title is kept out of the suggestions as well.
+            (list?.titles ?? []).map(forYouPickKey).join(','),
+            // A title matched again in its detail view recommends others.
+            seeds
+                .map((seed) => `${seed.key}=${this.matchToken(seed)}`)
+                .join('||'),
+            buildLoadKey(
+                seeds
+                    .map((seed) => seed.item)
+                    .filter((item) => item !== undefined),
+                excluded,
+                this.catalogKey()
+            ),
+        ].join('//');
+    }
+
     /** Asks again even when nothing the page reads has changed. */
     async refresh(): Promise<void> {
         this.loadedKey = null;
@@ -188,7 +241,8 @@ export class ForYouService {
     /** Returns whether every seed was answered. */
     private async loadSeeds(
         seeds: readonly ForYouSeed[],
-        excluded: ExclusionIndex
+        excluded: ExclusionIndex,
+        generation: number
     ): Promise<boolean> {
         if (seeds.length === 0) {
             this.loaded.set(EMPTY);
@@ -209,6 +263,9 @@ export class ForYouService {
 
         for (const [index, seed] of seeds.entries()) {
             const answer = await pending[index];
+            if (generation !== this.generation) {
+                return false;
+            }
             if (!answer) {
                 complete = false;
                 continue;
@@ -243,6 +300,9 @@ export class ForYouService {
             // so an empty answer is asked for again on the next visit.
             if (fresh.length > 0 && found.length === 0) {
                 complete = false;
+            }
+            if (generation !== this.generation) {
+                return false;
             }
             matches.push(...found);
             this.loaded.set({

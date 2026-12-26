@@ -15,6 +15,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
+import { keepChosenSourcesChecked } from '@iptvnator/portal/shared/data-access';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import {
     DashboardDataService,
@@ -286,6 +287,12 @@ export class ForYouComponent {
             if (genre && !this.view().genres.includes(genre)) {
                 untracked(() => this.genre.set(null));
             }
+        });
+        // A card moves off a source that stopped answering, as on the
+        // dashboard rails.
+        keepChosenSourcesChecked({
+            chosen: () => this.view().mix.map((card) => card.match),
+            candidates: () => this.service.candidateMatches(),
         });
         void this.data.reloadGlobalRecentItems();
         void this.data.reloadGlobalFavorites();

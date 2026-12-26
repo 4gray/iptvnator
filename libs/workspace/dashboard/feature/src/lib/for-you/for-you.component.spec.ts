@@ -17,6 +17,11 @@ import {
 } from '@iptvnator/workspace/dashboard/data-access';
 import { ForYouComponent } from './for-you.component';
 
+jest.mock('@iptvnator/portal/shared/data-access', () => ({
+    ...jest.requireActual('@iptvnator/portal/shared/data-access'),
+    keepChosenSourcesChecked: jest.fn(),
+}));
+
 describe('ForYouComponent', () => {
     const seed: ForYouSeed = {
         key: 'movie:glass harbour',
@@ -78,6 +83,7 @@ describe('ForYouComponent', () => {
                         seeds,
                         loading,
                         genre,
+                        candidateMatches: () => [],
                         load,
                         refresh,
                         get isAvailable() {
