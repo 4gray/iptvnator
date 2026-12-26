@@ -25,7 +25,6 @@ export { CLOUDFLARE_CLI_SCOPES } from './cloudflare-setup-authorization';
 export {
     CloudflareCliFailure,
     CloudflareCleanupFailure,
-    type CloudflareCliFailureReason,
 } from './cloudflare-setup-cli-errors';
 const CLI_VERSION = '1.0.0';
 const OUTPUT_LIMIT = 2 * 1024 * 1024;
