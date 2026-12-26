@@ -17,7 +17,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
-    CategorySelectionService,
     ParentalLockService,
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -25,6 +24,7 @@ import {
     XtreamPendingRestoreService,
     XCategoryFromDb,
 } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';

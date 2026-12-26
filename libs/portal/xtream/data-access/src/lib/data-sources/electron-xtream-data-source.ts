@@ -1,5 +1,3 @@
-import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
-import { requestSourceServer } from '@iptvnator/services/source-sync';
 import {
     capturePersonalScopeGuard,
     personalScopeGeneration,
@@ -9,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     DatabaseService,
-    categorySelectionClientFor,
+    loadCategorySelectionRuntime,
     ParentalLockService,
     PlaybackPositionService,
     XtreamPendingRestoreService,
@@ -21,12 +19,9 @@ import {
     XtreamContentType,
     ContentMetadataPatch,
     type ElectronBridgeXtreamDeferredLiveHistory,
-    type SourceDefinition,
-    type SourceServerResponse,
     PlaybackPositionData,
     PlaylistMeta,
     XtreamPendingRestoreState,
-    XtreamCategory,
     XtreamLiveStream,
     XtreamSerieItem,
     XtreamVodStream,
@@ -50,69 +45,6 @@ import {
     XtreamContentItem,
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
-
-function categorySourceIdentity(item: Partial<XtreamCredentials>): string {
-    return JSON.stringify([
-        item.serverUrl,
-        item.username,
-        item.password ?? '',
-        item.userAgent ?? '',
-        item.origin ?? '',
-        item.referrer ?? '',
-    ]);
-}
-function verifiedCategorySourceEtag(
-    response: SourceServerResponse,
-    sourceId: string,
-    local: XtreamCredentials
-): string | undefined {
-    const source = response.body as SourceDefinition | undefined;
-    return response.status === 200 &&
-        response.etag &&
-        source?.id === sourceId &&
-        source.kind === 'xtream' &&
-        categorySourceIdentity(source) === categorySourceIdentity(local)
-        ? response.etag
-        : undefined;
-}
-function sameCategorySelectionOwner(
-    a: CategorySelectionSnapshot | undefined,
-    b: CategorySelectionSnapshot
-): boolean {
-    return (
-        !!a &&
-        a.address.instanceId === b.address.instanceId &&
-        a.address.sourceIncarnation === b.address.sourceIncarnation &&
-        a.address.scope === b.address.scope
-    );
-}
-
-function categoryRecoveryUnavailable(
-    rows: XtreamCategoryFromDb[],
-    refreshRawIdentity: boolean
-): XtreamCategoryFromDb[] {
-    if (refreshRawIdentity)
-        throw new Error('Linked category source unavailable');
-    return rows;
-}
-function freshCategoryWitnessRows(
-    playlistId: string,
-    type: DbCategoryType,
-    remote: XtreamCategory[]
-): XtreamCategoryFromDb[] {
-    if (!Array.isArray(remote))
-        throw new Error('Category inventory unavailable');
-    return remote.map((row, index) => ({
-        id: -index - 1,
-        playlist_id: playlistId,
-        type,
-        name: row.category_name,
-        xtream_id: Number.parseInt(String(row.category_id), 10),
-        rawCategoryId: String(row.category_id),
-        hidden: false,
-        locked: false,
-    }));
-}
 
 /**
  * Electron implementation of the Xtream data source.
@@ -320,7 +252,14 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         // Fetch from DB directly — avoids a separate 'has' round-trip.
         // An empty result means the cache is cold; proceed to fetch from API.
         options?.signal?.throwIfAborted();
-        if (categorySelectionClientFor(this.injector)?.supports(playlistId))
+        const requireScope = capturePersonalScopeGuard();
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        if (
+            runtime
+                ?.categorySelectionClientFor(this.injector)
+                ?.supports(playlistId)
+        )
             await this.recoverRawCategoryIds(
                 playlistId,
                 dbType,
@@ -393,8 +332,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         }
     }
 
-    /** Old caches discarded leading zeros and collapsed IDs. Recover only
-     * from a fresh, stable linked source/account; DB merges evidence only. */
     private async recoverRawCategoryIds(
         playlistId: string,
         type: DbCategoryType,
@@ -407,61 +344,32 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             !rows.some((row) => row.rawCategoryId == null)
         )
             return rows;
-        const client = categorySelectionClientFor(this.injector);
-        if (!client?.supports(playlistId))
-            return categoryRecoveryUnavailable(rows, refreshRawIdentity);
-        const target = {
-            sourceId: playlistId,
-            provider: 'xtream' as const,
-            section: type === 'movies' ? ('movie' as const) : type,
-        };
         const requireScope = capturePersonalScopeGuard();
-        const snapshot = await client.read(target, true);
-        if (!snapshot)
-            return categoryRecoveryUnavailable(rows, refreshRawIdentity);
-        const local = await this.getPlaylist(playlistId);
-        if (!local) throw new Error('Linked source is unavailable');
-        if (
-            credentials &&
-            categorySourceIdentity(credentials) !==
-                categorySourceIdentity(local)
-        )
-            throw new Error('Linked source account changed');
-        const source = await requestSourceServer({
-            operation: 'get',
-            id: playlistId,
-        });
+        const runtime = await loadCategorySelectionRuntime();
         requireScope();
-        const etag = verifiedCategorySourceEtag(source, playlistId, local);
-        if (!etag)
-            throw new Error('Linked source account could not be verified');
-        const remote = await this.apiService.getCategories(
-            local,
-            type === 'movies' ? 'vod' : type
+        if (!runtime) {
+            if (refreshRawIdentity)
+                throw new Error('Linked category source unavailable');
+            return rows;
+        }
+        const { recoverRawCategoryIds } =
+            await import('./electron-xtream-category-recovery');
+        requireScope();
+        return recoverRawCategoryIds(
+            {
+                injector: this.injector,
+                db: this.dbService,
+                api: this.apiService,
+                getPlaylist: (id) => this.getPlaylist(id),
+            },
+            runtime,
+            playlistId,
+            type,
+            rows,
+            credentials,
+            refreshRawIdentity,
+            requireScope
         );
-        requireScope();
-        const current = await this.getPlaylist(playlistId);
-        const latest = await client.read(target, true);
-        const reread = await requestSourceServer({
-            operation: 'get',
-            id: playlistId,
-        });
-        requireScope();
-        if (
-            !current ||
-            categorySourceIdentity(current) !== categorySourceIdentity(local) ||
-            verifiedCategorySourceEtag(reread, playlistId, local) !== etag ||
-            !sameCategorySelectionOwner(latest, snapshot)
-        )
-            throw new Error('Linked category source changed');
-        // Explicit standalone import needs the actual current provider inventory;
-        // never persist this temporary identity evidence.
-        if (refreshRawIdentity)
-            return freshCategoryWitnessRows(playlistId, type, remote);
-        if (!Array.isArray(remote) || !remote.length) return rows;
-        await this.dbService.saveXtreamCategories(playlistId, remote, type);
-        requireScope();
-        return this.dbService.getAllXtreamCategories(playlistId, type);
     }
     async getAllCategories(
         playlistId: string,
