@@ -455,6 +455,39 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/tv/data-access/native-media-tracks": [
+                "libs/tv/data-access/src/native-media-tracks.ts"
+            ],
+            "@iptvnator/tv/data-access/tv-mpegts-session": [
+                "libs/tv/data-access/src/tv-mpegts-session.ts"
+            ],
+            "@iptvnator/tv/feature/episode-card": [
+                "libs/tv/feature/src/episode-card.tsx"
+            ],
+            "@iptvnator/tv/feature/navigation": [
+                "libs/tv/feature/src/navigation.ts"
+            ],
+            "@iptvnator/tv/feature/use-home-artwork": [
+                "libs/tv/feature/src/use-home-artwork.ts"
+            ],
+            "@iptvnator/tv/feature/use-home-feature": [
+                "libs/tv/feature/src/use-home-feature.ts"
+            ],
+            "@iptvnator/tv/feature/use-metadata": [
+                "libs/tv/feature/src/use-metadata.ts"
+            ],
+            "@iptvnator/tv/feature/use-movie-description": [
+                "libs/tv/feature/src/use-movie-description.ts"
+            ],
+            "@iptvnator/tv/feature/use-programme-guide": [
+                "libs/tv/feature/src/use-programme-guide.ts"
+            ],
+            "@iptvnator/tv/ui/artwork-image": [
+                "libs/tv/ui/src/artwork-image.tsx"
+            ],
+            "@iptvnator/tv/ui/focus-scroll": [
+                "libs/tv/ui/src/focus-scroll.ts"
+            ],
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],
