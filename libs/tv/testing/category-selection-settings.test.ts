@@ -116,6 +116,10 @@ test('TV editor explicit shared default save and profile reset inherit; cancel n
         ['live', [{ categoryId: '2', enabled: null }], undefined],
     ]);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
 
 test('M3U editor saves ungrouped display row using the exact empty category ID', async (t) => {
@@ -156,4 +160,8 @@ test('M3U editor saves ungrouped display row using the exact empty category ID',
         ['live', [{ categoryId: '', enabled: false }], undefined],
     ]);
     await act(() => render(null, root));
+    await act(async () => {
+        for (let i = 0; i < 4; i++)
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 });
