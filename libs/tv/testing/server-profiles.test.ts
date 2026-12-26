@@ -1,55 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ServerLibrary } from '@iptvnator/tv/data-access';
-import { profileScope } from '@iptvnator/shared/interfaces/profiles';
-
-const url = 'https://library.test/api';
-const id = '11111111-2222-4333-8444-555555555555';
-const instance = 'synthetic-library';
-const defaultProfile = {
-    id: 'default',
-    scope: 'shared',
-    name: 'Household',
-    colour: '#123456',
-    hasPin: false,
-    kids: false,
-    sortOrder: 0,
-};
-const adult = {
+import {
+    url,
     id,
-    scope: profileScope(id),
-    name: 'Robin',
-    colour: '#123456',
-    hasPin: true,
-    kids: false,
-    sortOrder: 1,
-};
-const list = { enabled: true, revision: 1, profiles: [defaultProfile, adult] };
-const info = {
-    service: 'iptvnator',
-    apiVersion: 1,
-    instanceId: instance,
-    storage: 'server',
-    auth: 'token',
-    capabilities: ['profiles-v1'],
-};
-
-function fixture(callback: (path: string, init: RequestInit) => unknown) {
-    const requests: Array<{ path: string; init: RequestInit }> = [];
-    const original = globalThis.fetch;
-    globalThis.fetch = async (input, init = {}) => {
-        const path = String(input).replace(url + '/v1', '');
-        requests.push({ path, init });
-        const result = await callback(path, init);
-        return result instanceof Response ? result : Response.json(result);
-    };
-    return {
-        requests,
-        restore: () => {
-            globalThis.fetch = original;
-        },
-    };
-}
+    instance,
+    defaultProfile,
+    adult,
+    list,
+    info,
+    fixture,
+} from './server-profile-fixture';
 
 test('profiles discovery verifies saved instance before sending exact credentials and scope header', async () => {
     const f = fixture((path) => (path === '/instance' ? info : list));

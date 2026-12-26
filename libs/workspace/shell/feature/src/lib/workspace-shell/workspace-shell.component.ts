@@ -45,6 +45,10 @@ import { WorkspaceBackGesturesService } from '../workspace-back-gestures/workspa
 import { WorkspaceKeyboardShortcutsService } from '../workspace-keyboard-shortcuts/workspace-keyboard-shortcuts.service';
 import { WorkspaceLiveCategoriesPopoverService } from '../workspace-live-categories-popover/workspace-live-categories-popover.service';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+import {
+    createHandheldSettingsController,
+    trackWorkspaceDrawer,
+} from '@iptvnator/workspace/shell/util/handheld-settings';
 import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
 
 @Component({
@@ -104,6 +108,19 @@ export class WorkspaceShellComponent {
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
 
     constructor() {
+        const destroyRef = inject(DestroyRef);
+        trackWorkspaceDrawer(inject(Router), destroyRef, () =>
+            this.contextDrawer.close()
+        );
+        const handheld = createHandheldSettingsController(
+            inject(Router),
+            destroyRef,
+            () => this.contextDrawer.close()
+        );
+        if (handheld)
+            destroyRef.onDestroy(
+                this.contextDrawer.attachHandheldSettings(handheld)
+            );
         const settingsStore = inject(SettingsStore);
         warmPlayerChunk(
             inject(Router),
