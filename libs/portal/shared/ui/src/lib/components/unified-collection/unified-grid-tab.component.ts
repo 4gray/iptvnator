@@ -19,6 +19,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { createFavoriteVodListsView } from '../favorite-vod-lists/favorite-vod-lists-view';
+import { createSourceLabel } from './collection-source-label';
 import { createCollectionWatchProgress } from './unified-collection-watch-progress';
 
 @Component({
@@ -38,6 +39,7 @@ import { createCollectionWatchProgress } from './unified-collection-watch-progre
 })
 export class UnifiedGridTabComponent implements OnInit {
     readonly items = input.required<UnifiedCollectionItem[]>();
+    protected readonly sourceLabel = createSourceLabel(this.items);
     readonly mode = input<'favorites' | 'recent'>('favorites');
     readonly contentType = input<CollectionContentType>('movie');
     readonly searchTerm = input('');
