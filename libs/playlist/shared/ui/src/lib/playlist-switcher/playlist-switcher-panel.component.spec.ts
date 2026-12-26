@@ -10,13 +10,13 @@ import {
     PlaylistContextFacade,
     PlaylistRecentHistoryService,
 } from '@iptvnator/playlist/shared/util';
+import { SourceActivityService } from '@iptvnator/services';
 import {
     SortBy,
     SortOptions,
     SortOrder,
     SortService,
-    SourceActivityService,
-} from '@iptvnator/services';
+} from '@iptvnator/services/sort';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
 import { SourceRemovalService } from '../source-removal/source-removal.service';

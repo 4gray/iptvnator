@@ -7,34 +7,37 @@ import {
 import {
     CatalogTitleLookup,
     CatalogTitleMatchService,
+    catalogTitleMatchKey,
     groupTitleMatchesByKey,
     pickTitleMatch,
+    type SourceRankOf,
 } from './catalog-title-match.service';
 
-/** One TMDB recommendation found in an imported Xtream playlist */
+/** One TMDB recommendation found in one of the user's other sources */
 export interface CrossPortalSimilarItem {
     title: string;
     posterUrl: string | null;
     year: number | null;
-    /** Where to navigate: playlist + category + item in that portal */
+    /** The copy to open, see `titleMatchNavigation` */
     match: CatalogTitleMatch;
     /**
      * Every eligible catalog row found for this title (the chosen `match`
-     * included), so `visible()` can fall back to a copy in an unlocked
-     * portal when the parental lock withholds the chosen one.
+     * included), so `visible()` can choose another copy when the parental
+     * lock withholds the chosen one or its source does not answer.
      */
-    candidates?: readonly CatalogTitleMatch[];
+    candidates: readonly CatalogTitleMatch[];
 }
 
-const DEFAULT_LIMIT = 12;
+/** Cards a rail shows at most. */
+const VISIBLE_LIMIT = 12;
 
 /**
- * Matches TMDB recommendations against ALL imported Xtream playlists via
- * one batched `matchTitles` call (DB-worker requests of five titles) —
- * powers the "Similar" rail for portals
- * without a matchable local catalog (Stalker) and supplements the Xtream
- * rail with titles available in the user's other portals. Electron-only:
- * `isAvailable` is false in the PWA and every call resolves to [].
+ * Matches TMDB recommendations against ALL imported Xtream playlists and
+ * the finished local copies of Stalker catalogs via one batched
+ * `matchTitles` call (DB-worker requests of five titles). It powers the
+ * part of the "Similar" rail that opens in the user's other sources.
+ * Electron-only: `isAvailable` is false in the PWA and every call resolves
+ * to [].
  */
 @Injectable({ providedIn: 'root' })
 export class CrossPortalSimilarService {
@@ -47,14 +50,15 @@ export class CrossPortalSimilarService {
     async matchRecommendations(
         recommendations: readonly TmdbRecommendation[] | undefined,
         type: 'movie' | 'series',
-        options: { excludePlaylistId?: string; limit?: number } = {}
+        options: { excludePlaylistId?: string | null } = {}
     ): Promise<CrossPortalSimilarItem[]> {
         if (!recommendations?.length || !this.isAvailable) {
             return [];
         }
 
         const matches = await this.titleMatch.matchTitles(
-            recommendations.map((recommendation) => recommendation.title)
+            recommendations.map((recommendation) => recommendation.title),
+            { includeStalker: true }
         );
         // Filter before grouping so a title also present in another
         // playlist survives the exclusion of the current one
@@ -66,13 +70,9 @@ export class CrossPortalSimilarService {
             )
         );
 
-        const limit = options.limit ?? DEFAULT_LIMIT;
         const seen = new Set<string>();
         const items: CrossPortalSimilarItem[] = [];
         for (const recommendation of recommendations) {
-            if (items.length >= limit) {
-                break;
-            }
             const lookup = {
                 type,
                 titles: [recommendation.title],
@@ -82,7 +82,7 @@ export class CrossPortalSimilarService {
             if (!match) {
                 continue;
             }
-            const dedupeKey = `${match.playlistId}:${match.type}:${match.xtreamId}`;
+            const dedupeKey = catalogTitleMatchKey(match);
             if (seen.has(dedupeKey)) {
                 continue;
             }
@@ -99,31 +99,35 @@ export class CrossPortalSimilarService {
     }
 
     /**
-     * `items` as the parental lock allows them now. An item whose chosen
-     * match is withheld falls back to its best unlocked candidate, and is
-     * dropped only when none is left (or another item already shows that
-     * row). Reactive (see `CatalogTitleMatchService.isWithheld`): call it
-     * inside a `computed` so cached rails follow relock and unlock.
+     * `items` as the parental lock and the state of their sources allow
+     * them now, each with the best of its candidates and at most as many as
+     * a rail shows. An item is dropped only when no candidate is left (or
+     * another item already shows that row). Reactive (see
+     * `CatalogTitleMatchService.isWithheld`): call it inside a `computed` so
+     * cached rails follow relock, unlock and a source that stops answering.
      */
-    visible<T extends CrossPortalSimilarItem>(items: readonly T[]): T[] {
+    visible<T extends CrossPortalSimilarItem>(
+        items: readonly T[],
+        rankOf?: SourceRankOf
+    ): T[] {
         const seen = new Set<string>();
         const visible: T[] = [];
         for (const item of items) {
-            const match = this.titleMatch.isWithheld(item.match)
-                ? pickTitleMatch(
-                      {
-                          type: item.match.type,
-                          titles: [item.title],
-                          year: item.year,
-                      },
-                      groupTitleMatchesByKey(
-                          this.titleMatch.visibleMatches(item.candidates ?? [])
-                      )
-                  )
-                : item.match;
-            const key = match
-                ? `${match.playlistId}:${match.type}:${match.xtreamId}`
-                : null;
+            if (visible.length >= VISIBLE_LIMIT) {
+                break;
+            }
+            const match = pickTitleMatch(
+                {
+                    type: item.match.type,
+                    titles: [item.title],
+                    year: item.year,
+                },
+                groupTitleMatchesByKey(
+                    this.titleMatch.visibleMatches(item.candidates)
+                ),
+                rankOf
+            );
+            const key = match ? catalogTitleMatchKey(match) : null;
             if (!match || !key || seen.has(key)) {
                 continue;
             }
@@ -131,17 +135,6 @@ export class CrossPortalSimilarService {
             visible.push(match === item.match ? item : { ...item, match });
         }
         return visible;
-    }
-
-    /** Route array for one match: the item's detail view in its portal */
-    buildLink(item: CrossPortalSimilarItem): string[] {
-        return [
-            '/workspace/xtreams',
-            item.match.playlistId,
-            item.match.type === 'movie' ? 'vod' : 'series',
-            String(item.match.categoryId),
-            String(item.match.xtreamId),
-        ];
     }
 }
 

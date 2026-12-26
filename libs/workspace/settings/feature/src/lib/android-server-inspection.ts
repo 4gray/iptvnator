@@ -1,7 +1,7 @@
 import type {
     AndroidLibraryControls,
     AndroidServerKind,
-} from '@iptvnator/services';
+} from '@iptvnator/services/android-shell-controls';
 import { assertSourceInstance } from '@iptvnator/services/source-sync';
 
 export function isHostedLibrarySource(

@@ -24,7 +24,7 @@ import {
     sourceDisplayName,
     sourceMetaParts,
 } from '@iptvnator/playlist/shared/util';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { SourceTileComponent } from '../source-row/source-tile.component';
 import { PlaylistSwitcherOpenService } from './playlist-switcher-open.service';
