@@ -81,13 +81,19 @@ f = await focused();
 const onVideo = /^video/.test(f || '');
 check(onVideo, 'picture reachable with Right: ' + f);
 if (onVideo) {
-    // Left returns to the playing channel. The way back passes through its Favorite button.
+    // Left returns to the playing channel. Touch layouts put Favorite in the row menu.
     const back = await key('ArrowLeft', 1, 300);
     const onPlaying = await page.evaluate(() => !!document.activeElement?.closest('.channel-list-item.active'));
     check(/channel-content/.test(back || '') && onPlaying, 'Left from the live picture returns to the playing channel: ' + back);
     await key('ArrowRight', 1, 300);
-    check(await page.evaluate(() => document.activeElement.matches('.channel-list-item.active .favorite-button[aria-pressed]')),
-        'Right from the channel can reach its Favorite button');
+    const actions = page.locator('.channel-list-item.active .context-menu-button');
+    await expect(actions).toBeFocused();
+    await key('Enter');
+    const favorite = page.getByTestId('channel-toggle-favorite');
+    await expect(favorite).toBeVisible();
+    await expect(favorite).toBeEnabled();
+    await key('F9');
+    await expect(favorite).toBeHidden();
     const again = await key('ArrowRight', 1, 300);
     check(/^video/.test(again || ''), 'Right from the row actions reaches the picture: ' + again);
 }
