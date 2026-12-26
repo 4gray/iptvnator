@@ -37,7 +37,6 @@
 #if !defined(_WIN32)
 #include <cerrno>
 #include <fcntl.h>
-#include <poll.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -128,11 +127,17 @@ public:
 private:
     void run() {
         std::vector<uint8_t> buffer(1u << 16);
+        bool waiting = false;
         while (true) {
             /* Read before the check: what the writer left is still taken. */
             const bool last = writerDone_.load();
             const ssize_t count = read(fd_, buffer.data(), buffer.size());
             if (count > 0) {
+                /* mpv holds up playback while it writes, so what it wrote
+                 * must go at once: from here on read() itself waits. (poll()
+                 * can miss data in a FIFO on macOS.) */
+                if (!waiting) fcntl(fd_, F_SETFL, 0);
+                waiting = true;
                 if (data_.size() + (size_t)count > MAX_BYTES) overflow_ = true;
                 if (!overflow_) {
                     data_.insert(data_.end(), buffer.begin(),
@@ -141,13 +146,7 @@ private:
                 continue;
             }
             if (last) return;
-            if (count < 0 && errno == EAGAIN) {
-                struct pollfd waiting = {fd_, POLLIN, 0};
-                poll(&waiting, 1, 5);
-            } else {
-                /* No writer yet: poll() would return at once with POLLHUP. */
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }
 
