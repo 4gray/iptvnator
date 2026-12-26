@@ -27,7 +27,7 @@ test('@pwa @stalker saves hidden genres across reload and restores them with the
     const genre = dialog.getByRole('checkbox', { name: 'Fixture shows' });
     const movie = page
         .locator('app-grid-list')
-        .getByRole('button', { name: 'Fixture Beta', exact: true });
+        .getByRole('button', { name: /^Fixture Beta( |$)/ });
     await expect(movie).toBeVisible();
     await manage.click();
     await dialog.getByRole('searchbox').fill('fixture');

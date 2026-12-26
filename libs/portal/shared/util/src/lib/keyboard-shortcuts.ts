@@ -12,7 +12,6 @@ export { APP_KEYBOARD_SHORTCUTS };
 interface KeyboardShortcutDisplayItem {
     id: string;
     labelKey: string;
-    icon: string;
     chords: readonly KeyboardShortcutDisplayChord[];
 }
 
@@ -26,13 +25,11 @@ interface KeyboardShortcutDisplayKey {
     id: string;
     label: string;
     ariaLabel: string;
-    isModifier: boolean;
 }
 
 export interface KeyboardShortcutDisplayGroup {
     id: KeyboardShortcutGroupId;
     labelKey: string;
-    icon: string;
     items: readonly KeyboardShortcutDisplayItem[];
 }
 
@@ -57,8 +54,6 @@ const KEY_ARIA_LABELS = new Map<string, string>([
     ['[', 'Left bracket'],
 ]);
 
-const MODIFIER_KEYS = new Set(['Cmd', 'Ctrl', 'Alt', 'Shift']);
-
 export function getKeyboardShortcutGroups(options: {
     isMac: boolean;
     isElectron: boolean;
@@ -74,7 +69,6 @@ export function getKeyboardShortcutGroups(options: {
             .map((shortcut) => ({
                 id: shortcut.id,
                 labelKey: shortcut.labelKey,
-                icon: shortcut.icon,
                 chords: shortcut.keys.map((key) =>
                     resolveShortcutChord(key, options.isMac)
                 ),
@@ -190,7 +184,6 @@ function resolveShortcutChord(
             id: shortcutKey.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
             label: KEY_LABELS.get(shortcutKey) ?? shortcutKey,
             ariaLabel: KEY_ARIA_LABELS.get(shortcutKey) ?? shortcutKey,
-            isModifier: MODIFIER_KEYS.has(shortcutKey),
         })),
     };
 }

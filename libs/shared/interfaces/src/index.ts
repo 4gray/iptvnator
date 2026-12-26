@@ -5,6 +5,9 @@ export type { XtreamCategoryVisibility } from './lib/xtream-category-visibility'
 export * from './lib/channel-drm.interface';
 export * from './lib/channel.interface';
 export * from './lib/content-metadata.interface';
+export * from './lib/couch-channel';
+export * from './lib/couch-mode';
+export * from './lib/seek-request';
 export * from './lib/dev-logger.util';
 export * from './lib/download-metadata.interface';
 export * from './lib/embedded-mpv-session.interface';
@@ -54,6 +57,8 @@ export * from './lib/playlist-recently-viewed.utils';
 export * from './lib/playlist-refresh.interface';
 export * from './lib/playlist.interface';
 export * from './lib/app-playlist-split-read';
+export * from './lib/app-playlist-text-write';
+export * from './lib/xtream-content-text-read';
 export * from './lib/stalker-category-visibility';
 export * from './lib/portal-activity-item.interface';
 export * from './lib/portal-debug.interface';

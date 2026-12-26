@@ -220,7 +220,8 @@ tab (collections).
 playback order. It returns nothing for a modified or already handled key, a text
 field, a dialog, menu or overlay, a focused scrollable list (native paging), or
 an inert view. Without a playing or selected channel the key stays with the
-browser.
+browser. In desktop couch mode these keys and the digits are taken earlier, with
+a remote's direction (see [couch mode](couch-mode.md#contracts)).
 
 - File: `libs/portal/shared/util/src/lib/favorites-channel-sort.ts`
 
