@@ -193,7 +193,7 @@ export async function historyRuntimeFixture(native = true, enabled = false) {
             },
             {
                 provide: SourceSyncService,
-                useValue: { refresh, state: sourceState },
+                useValue: { refresh, state: sourceState, inventory: null },
             },
             {
                 provide: ParentalLockService,

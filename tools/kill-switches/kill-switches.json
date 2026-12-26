@@ -87,6 +87,12 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "sync-poll:source-list",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "activity-sync:outbox-coalescing",
             "kind": "localStorage",
             "added": "0.26.0",
