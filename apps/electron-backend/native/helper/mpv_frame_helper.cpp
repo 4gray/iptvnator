@@ -36,11 +36,15 @@
 #include <utility>
 #include <vector>
 
+#include "frame_helper_audio_ahead.h"
 #include "frame_helper_io.h"
 #include "frame_helper_render.h"
 
 namespace {
 
+using frame_helper::AudioAhead;
+using frame_helper::AudioAheadChunk;
+using frame_helper::AudioAheadClock;
 using frame_helper::Command;
 using frame_helper::emitLine;
 using frame_helper::GlContext;
@@ -147,6 +151,7 @@ struct HelperState {
     double originalPanscan = 0;
     bool viewportVideoFit = false;
     RenderPipeline pipeline;
+    AudioAhead audioAhead;
 
     std::mutex mutex;
     SnapshotState snapshot;
@@ -705,6 +710,13 @@ void runMpvEventLoop() {
                         break;
                     }
                     const std::string level = logMessage->level;
+                    /* The cache dump behind live subtitles: neither its
+                     * notices nor its failures concern the playback. */
+                    if (frame_helper::isCacheDumpLog(logMessage->prefix,
+                                                     logMessage->text) &&
+                        !s.recordingActive) {
+                        break;
+                    }
                     if (level == "error" || level == "fatal") {
                         s.error = logMessage->text;
                         markDirtyLocked();
@@ -929,6 +941,8 @@ void handleCommand(const Command& command) {
         }
     } else if (command.name == "render") {
         g_state.pipeline.setPublishing(command.getDouble("value", 1) != 0);
+    } else if (command.name == "audio-ahead") {
+        g_state.audioAhead.setEnabled(command.getDouble("value", 0) != 0);
     } else if (command.name == "quit") {
         g_state.running.store(false);
         mpv_wakeup(g_state.mpv);
@@ -1341,9 +1355,38 @@ int main(int argc, char** argv) {
                  .num("protocolVersion", 1)
                  .finish());
 
+    g_state.audioAhead.onChunk = [](const AudioAheadChunk& chunk) {
+        /* num() keeps six digits, too few for a time late in a long stream. */
+        emitLine(JsonWriter()
+                     .str("event", "audio-ahead")
+                     .raw("mediaTime", std::to_string(chunk.mediaTime))
+                     .str("pcm",
+                          frame_helper::base64Encode(
+                              reinterpret_cast<const uint8_t*>(
+                                  chunk.pcm.data()),
+                              chunk.pcm.size() * sizeof(int16_t)))
+                     .finish());
+    };
+    g_state.audioAhead.onClock = [](const AudioAheadClock& clock) {
+        emitLine(JsonWriter()
+                     .str("event", "audio-ahead")
+                     .raw("position", std::to_string(clock.position))
+                     .num("speed", clock.speed)
+                     .boolean("paused", clock.paused)
+                     .finish());
+    };
+    g_state.audioAhead.onUnavailable = [] {
+        emitLine(JsonWriter()
+                     .str("event", "audio-ahead")
+                     .boolean("unavailable", true)
+                     .finish());
+    };
+    g_state.audioAhead.start(g_state.mpv);
+
     std::thread stdinThread(runStdinLoop);
     runMpvEventLoop();
 
+    g_state.audioAhead.stop();
     g_state.pipeline.stop();
     renderThread.join();
     mpv_terminate_destroy(g_state.mpv);
