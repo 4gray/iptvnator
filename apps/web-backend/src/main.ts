@@ -14,7 +14,7 @@ import { HostedHttpsListener } from './app/hosted-https-listener';
 import { readHostedTls } from './app/hosted-tls';
 import { closeGracefully } from './app/graceful-shutdown';
 import { createCloudflareAccessCheck } from './app/cloudflare-access';
-import { hostedIngressOrigin } from './app/hosted-ingress';
+import { createHostedCloudflareAccess } from './app/hosted-tv-oauth-request';
 import { createHostedWorkerTransport } from './app/hosted-worker-transport';
 import { createWebBackendApp } from './app/web-backend-app';
 import {
@@ -57,9 +57,7 @@ async function start(): Promise<void> {
     if (config.enabled) {
         try {
             storage = await openServerStorage();
-            logger.info(
-                `server storage at ${storage.database.path}`
-            );
+            logger.info(`server storage at ${storage.database.path}`);
         } catch (error) {
             logger.error(
                 `server storage could not open: ${describeStorageError(error)}. Check that IPTVNATOR_DATA_DIR is a writable volume.`
@@ -106,25 +104,19 @@ async function start(): Promise<void> {
                 const protectedApp = createHostedWebApp(
                     app,
                     hostedAssets,
-                    async (req, res, next) => {
-                        if (
-                            hostedIngressOrigin(req) !== mode.origin ||
-                            !(await access(req))
-                        ) {
-                            res.sendStatus(403);
-                            return;
-                        }
-                        next();
-                    }
+                    createHostedCloudflareAccess(mode.origin, access)
                 );
-                const tls = mode.certificatePath ? readHostedTls(mode) : undefined;
+                const tls = mode.certificatePath
+                    ? readHostedTls(mode)
+                    : undefined;
                 listeners.push(
                     await listenHosted(
                         protectedApp,
                         '127.0.0.1',
                         HOSTED_SERVER_HTTPS_PORT,
                         new URL(mode.origin),
-                        tls
+                        tls,
+                        true
                     )
                 );
             } else if (mode?.mode === 'https' || mode?.mode === 'proxy') {

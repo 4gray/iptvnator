@@ -1,4 +1,6 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
+import { selectedXtreamCategoryCondition, singleCategoryPolicy } from './search-category-selection';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
@@ -65,9 +67,10 @@ function contentListConditions(playlistId: string, type: ContentListType) {
 export function buildContentListQuery(
     db: AppDatabase,
     playlistId: string,
-    type: ContentListType
+    type: ContentListType,
+    selected?: SQL
 ) {
-    const conditions = contentListConditions(playlistId, type);
+    const conditions = [...contentListConditions(playlistId, type), ...(selected ? [selected] : [])];
 
     if (!isSourceFirstCatalogReadEnabled()) {
         const typeFirst = db
@@ -165,9 +168,11 @@ export async function getContent(
     db: AppDatabase,
     playlistId: string,
     type: ContentListType,
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
+    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+    snapshot?: CategorySelectionSnapshot
 ) {
-    const query = buildContentListQuery(db, playlistId, type);
+    const selected = snapshot === undefined ? undefined : (await selectedXtreamCategoryCondition(db, singleCategoryPolicy(snapshot)))?.();
+    const query = buildContentListQuery(db, playlistId, type, selected);
 
     return capturePhase
         ? capturePhase.captureAsync(

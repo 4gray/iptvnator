@@ -1,3 +1,4 @@
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 /**
  * Category IPC event handlers
  * Operations for managing categories within playlists
@@ -18,9 +19,14 @@ handleBridgeWorkerRequest(
 
 handleBridgeWorkerRequest(
     'DB_GET_CATEGORIES',
-    (playlistId: string, type: 'live' | 'movies' | 'series') => ({
+    (
+        playlistId: string,
+        type: 'live' | 'movies' | 'series',
+        categorySelection?: CategorySelectionSnapshot
+    ) => ({
         playlistId,
         type,
+        ...(categorySelection === undefined ? {} : { categorySelection }),
     })
 );
 
