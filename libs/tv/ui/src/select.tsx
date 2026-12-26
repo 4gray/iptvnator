@@ -1,9 +1,48 @@
+import type { JSX } from 'preact';
 import { useId, useRef, useState } from 'preact/hooks';
 import { TvDialog } from './dialog';
 
 export interface TvOption {
     value: string;
     label: string;
+}
+function navigateChoices(event: JSX.TargetedKeyboardEvent<HTMLDivElement>) {
+    const key =
+        (
+            {
+                38: 'ArrowUp',
+                40: 'ArrowDown',
+            } as Record<number, string>
+        )[event.keyCode] ?? event.key;
+    if (
+        !['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(
+            key
+        )
+    )
+        return;
+    const choices = Array.from(
+        event.currentTarget.querySelectorAll<HTMLButtonElement>('button')
+    );
+    const index = choices.indexOf(document.activeElement as HTMLButtonElement);
+    if (key === 'ArrowUp' && index === 0) return;
+    const next =
+        key === 'Home'
+            ? 0
+            : key === 'End'
+              ? choices.length - 1
+              : index +
+                (key === 'PageUp'
+                    ? -6
+                    : key === 'PageDown'
+                      ? 6
+                      : key === 'ArrowUp'
+                        ? -1
+                        : 1);
+    const target = choices[Math.max(0, Math.min(choices.length - 1, next))];
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest' });
+    event.preventDefault();
+    event.stopPropagation();
 }
 export function TvSelect({
     label,
@@ -105,59 +144,7 @@ export function TvSelect({
                         class="tv-picker-options"
                         role="listbox"
                         aria-label={label}
-                        onKeyDown={(event) => {
-                            const key =
-                                (
-                                    {
-                                        38: 'ArrowUp',
-                                        40: 'ArrowDown',
-                                    } as Record<number, string>
-                                )[event.keyCode] ?? event.key;
-                            if (
-                                ![
-                                    'ArrowUp',
-                                    'ArrowDown',
-                                    'Home',
-                                    'End',
-                                    'PageUp',
-                                    'PageDown',
-                                ].includes(key)
-                            )
-                                return;
-                            const choices = Array.from(
-                                event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                                    'button'
-                                )
-                            );
-                            const index = choices.indexOf(
-                                document.activeElement as HTMLButtonElement
-                            );
-                            if (key === 'ArrowUp' && index === 0) return;
-                            const next =
-                                key === 'Home'
-                                    ? 0
-                                    : key === 'End'
-                                      ? choices.length - 1
-                                      : index +
-                                        (key === 'PageUp'
-                                            ? -6
-                                            : key === 'PageDown'
-                                              ? 6
-                                              : key === 'ArrowUp'
-                                                ? -1
-                                                : 1);
-                            const target =
-                                choices[
-                                    Math.max(
-                                        0,
-                                        Math.min(choices.length - 1, next)
-                                    )
-                                ];
-                            target?.focus();
-                            target?.scrollIntoView({ block: 'nearest' });
-                            event.preventDefault();
-                            event.stopPropagation();
-                        }}
+                        onKeyDown={navigateChoices}
                     >
                         {filtered.map((option, index) => (
                             <button

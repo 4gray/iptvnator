@@ -455,6 +455,12 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/tv/feature/use-programme-guide": [
+                "libs/tv/feature/src/use-programme-guide.ts"
+            ],
+            "@iptvnator/tv/ui/artwork-image": [
+                "libs/tv/ui/src/artwork-image.tsx"
+            ],
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],
