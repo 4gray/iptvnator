@@ -107,7 +107,8 @@ public:
     static constexpr size_t MAX_BYTES = 256u * 1024 * 1024;
 
     explicit FifoDrain(const std::string& path)
-        : fd_(open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC)) {
+        : path_(path),
+          fd_(open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC)) {
         if (fd_ >= 0) thread_ = std::thread([this] { run(); });
     }
     ~FifoDrain() { finish(); }
@@ -117,7 +118,21 @@ public:
     /* Call once the writer has closed its end. */
     std::vector<uint8_t> finish() {
         writerDone_.store(true);
-        if (thread_.joinable()) thread_.join();
+        if (thread_.joinable()) {
+            /* The reader may sit in a read() that waits for the end of the
+             * file. That end is not always delivered when the writer closes
+             * (seen on macOS: the read stayed blocked with no writer left,
+             * and the helper with it). Opening and closing a writing end
+             * delivers it again, until the reader is out. */
+            fcntl(fd_, F_SETFL, O_NONBLOCK);
+            while (!readerDone_.load()) {
+                const int writer =
+                    open(path_.c_str(), O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+                if (writer >= 0) close(writer);
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            thread_.join();
+        }
         if (fd_ >= 0) close(fd_);
         fd_ = -1;
         if (overflow_) data_.clear();
@@ -145,13 +160,16 @@ private:
                 }
                 continue;
             }
-            if (last) return;
+            if (last) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
+        readerDone_.store(true);
     }
 
+    const std::string path_;
     int fd_ = -1;
     std::atomic<bool> writerDone_{false};
+    std::atomic<bool> readerDone_{false};
     bool overflow_ = false;
     std::vector<uint8_t> data_;
     std::thread thread_;
