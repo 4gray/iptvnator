@@ -1,3 +1,4 @@
+import { directionalTarget, verticalAvailable } from './focus-direction';
 import {
     isBackKey,
     isEraseKey,
@@ -10,10 +11,8 @@ import { editingImeField, imeOwnsKey } from './ime-guard';
 
 const selectors =
     'button:not(:disabled):not([data-tv-pointer-only]),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[data-tv-scroll]';
-
 const textFieldSelector =
     'textarea,input:not([type="checkbox"]):not([type="radio"])';
-
 /** The element is a text field accepting input right now (not read-only). */
 export function editingText(target: Element | null): boolean {
     return (
@@ -21,7 +20,6 @@ export function editingText(target: Element | null): boolean {
         !(target as HTMLInputElement).readOnly
     );
 }
-
 /** The element is a textarea accepting input right now (not read-only). */
 export function editingTextarea(target: Element | null): boolean {
     return (
@@ -29,7 +27,6 @@ export function editingTextarea(target: Element | null): boolean {
         !(target as HTMLTextAreaElement).readOnly
     );
 }
-
 /** Backspace/legacy erase deletes text only while an actual text field is editable. */
 export function backspaceEdits(event: {
     key?: string;
@@ -57,7 +54,6 @@ export function backspaceEdits(event: {
 function setPointerMode(on: boolean) {
     document.documentElement.classList.toggle('tv-pointer', on);
 }
-
 /** A moving pointer enters pointer mode and focuses buttons outside active text edits. */
 export function pointerMoved(event: MouseEvent) {
     if (!event.movementX && !event.movementY) return;
@@ -73,7 +69,6 @@ export function pointerMoved(event: MouseEvent) {
     )
         focusWithoutScroll(button);
 }
-
 /** The element that scrolls the page: Home scrolls its rows, not `main`. */
 export function pageScroller(): HTMLElement | null {
     return (
@@ -125,7 +120,6 @@ function firstFocus(elements: HTMLElement[]) {
               elements[0])
         : elements[0];
 }
-
 /** On the main page, Home is always the rail entry, never the profile.
  * Modal and fullscreen scopes deliberately have no rail exit. */
 function pageRailEntry(
@@ -143,28 +137,9 @@ function pageRailEntry(
         ? home
         : undefined;
 }
-
-/** A leftward step stays in the same horizontal band. Comparing centre
- * points alone can jump into the previous row, or a wider enclosing pane. */
-function contentLeft(from: HTMLElement, candidates: HTMLElement[]) {
-    const rect = from.getBoundingClientRect();
-    return candidates.filter((item) => {
-        if (!item.closest('main') || item.contains(from) || from.contains(item))
-            return false;
-        const other = item.getBoundingClientRect();
-        const overlap =
-            Math.min(rect.bottom, other.bottom) - Math.max(rect.top, other.top);
-        return (
-            other.right <= rect.left + 4 &&
-            overlap >= Math.min(rect.height, other.height) / 2
-        );
-    });
-}
-
 function focusTarget(target?: HTMLElement) {
     focusInView(target);
 }
-
 /** Rows own their order, but the first item must never trap the Left key. */
 function moveHorizontalRow(
     from: HTMLElement,
@@ -188,202 +163,6 @@ function moveHorizontalRow(
     );
     return true;
 }
-
-/** Vertical navigation is a same-region move, never a sideways exit to the rail. */
-function pageVerticalTarget(
-    from: HTMLElement,
-    candidates: HTMLElement[],
-    direction: string,
-    region: Element
-) {
-    const local = candidates.filter((item) => region.contains(item));
-    if (region.matches('aside'))
-        return nearestTarget(from, local, direction, false);
-    const adjacent = adjacentHomeRail(from, local, direction);
-    if (adjacent) return adjacent.target;
-    const origin = from.getBoundingClientRect();
-    const down = direction === 'ArrowDown';
-    const ranked: { item: HTMLElement; gap: number; alignment: number }[] = [];
-    for (const item of local) {
-        if (
-            !verticalAvailable(item) ||
-            item.contains(from) ||
-            from.contains(item)
-        )
-            continue;
-        const rect = item.getBoundingClientRect();
-        const centerDelta =
-            (rect.top + rect.bottom - origin.top - origin.bottom) / 2;
-        const overlap =
-            Math.min(origin.bottom, rect.bottom) -
-            Math.max(origin.top, rect.top);
-        // Differently sized controls in one row are not a vertical destination.
-        if (
-            centerDelta * (down ? 1 : -1) <= 3 ||
-            overlap >= Math.min(rect.height, origin.height) / 2
-        )
-            continue;
-        const gap = Math.max(
-            0,
-            down ? rect.top - origin.bottom : origin.top - rect.bottom
-        );
-        const lateralGap = Math.max(
-            0,
-            origin.left - rect.right,
-            rect.left - origin.right
-        );
-        const centerGap = Math.abs(
-            (rect.left + rect.right - origin.left - origin.right) / 2
-        );
-        ranked.push({ item, gap, alignment: lateralGap * 3 + centerGap });
-    }
-    const nearest = ranked.reduce(
-        (gap, item) => Math.min(gap, item.gap),
-        Infinity
-    );
-    // First reach the nearest row, then its closest column. A small tolerance
-    // keeps unevenly sized controls together, including focused card transforms.
-    return ranked
-        .filter((item) => item.gap <= nearest + 12)
-        .reduce<(typeof ranked)[number] | undefined>(
-            (best, item) =>
-                !best || item.alignment < best.alignment ? item : best,
-            undefined
-        )?.item;
-}
-/** Home's rail order is semantic: its earlier row may be scrolled behind
- * the fixed hero, so raw bounding boxes cannot identify the previous row. */
-function adjacentHomeRail(
-    from: HTMLElement,
-    candidates: HTMLElement[],
-    direction: string
-) {
-    const rail = from.closest('.home-rows .rail');
-    if (!rail) return undefined;
-    const rails = Array.from(
-        rail.closest('.home-rows')!.querySelectorAll('.rail')
-    );
-    const next =
-        rails[rails.indexOf(rail) + (direction === 'ArrowDown' ? 1 : -1)];
-    if (!next)
-        return direction === 'ArrowDown' ? { target: undefined } : undefined;
-    const origin = from.getBoundingClientRect();
-    let target: HTMLElement | undefined;
-    let distance = Infinity;
-    for (const item of candidates) {
-        if (!next.contains(item) || !verticalAvailable(item)) continue;
-        const rect = item.getBoundingClientRect();
-        const gap = Math.abs(
-            (rect.left + rect.right - origin.left - origin.right) / 2
-        );
-        if (gap < distance) {
-            distance = gap;
-            target = item;
-        }
-    }
-    return { target };
-}
-
-function verticalAvailable(item: HTMLElement) {
-    if (
-        !item.getClientRects().length ||
-        item.ownerDocument.defaultView?.getComputedStyle(item).visibility !==
-            'visible'
-    )
-        return false;
-    // Closed details can report a nonzero box without accepting focus.
-    for (
-        let closed = item.closest('details:not([open])');
-        closed;
-        closed = closed.parentElement?.closest('details:not([open])') ?? null
-    )
-        if (!closed.querySelector('summary')?.contains(item)) return false;
-    return true;
-}
-
-function directionalTarget(
-    from: HTMLElement,
-    candidates: HTMLElement[],
-    direction: string,
-    horizontal: boolean,
-    rail?: HTMLElement,
-    page = false
-) {
-    if (direction === 'ArrowLeft' && rail)
-        return (
-            nearestTarget(
-                from,
-                contentLeft(from, candidates),
-                direction,
-                horizontal
-            ) ?? rail
-        );
-    const home = candidates.find((item) => item.dataset.focus === 'nav:home');
-    const profile = candidates.find(
-        (item) => item.dataset.focus === 'nav:profile'
-    );
-    if (from.dataset.focus === 'nav:home' && direction === 'ArrowUp' && profile)
-        return profile;
-    if (
-        from.dataset.focus === 'nav:profile' &&
-        direction === 'ArrowDown' &&
-        home
-    )
-        return home;
-
-    const region = page && !horizontal ? from.closest('main,aside') : null;
-    if (region)
-        return pageVerticalTarget(
-            from,
-            candidates.filter((item) => item !== profile),
-            direction,
-            region
-        );
-    const target = nearestTarget(
-        from,
-        candidates.filter((item) => item !== profile),
-        direction,
-        horizontal
-    );
-    // Entering the menu from content selects Home; Up deliberately reaches
-    // the profile. Without a selectable profile the existing rail is unchanged.
-    if (
-        profile &&
-        home &&
-        direction === 'ArrowLeft' &&
-        !from.closest('aside') &&
-        target?.closest('aside')
-    )
-        return home;
-    return target;
-}
-
-function nearestTarget(
-    from: HTMLElement,
-    candidates: HTMLElement[],
-    direction: string,
-    horizontal: boolean
-) {
-    const rect = from.getBoundingClientRect();
-    const sign = /Left|Up/.test(direction) ? -1 : 1;
-    let score = Infinity;
-    let target: HTMLElement | undefined;
-    for (const element of candidates) {
-        const r = element.getBoundingClientRect();
-        const x = r.left + r.width / 2 - rect.left - rect.width / 2;
-        const y = r.top + r.height / 2 - rect.top - rect.height / 2;
-        const primary = horizontal ? x : y;
-        const secondary = horizontal ? y : x;
-        if (primary * sign <= 3) continue;
-        const distance = Math.abs(primary) + Math.abs(secondary) * 3;
-        if (distance < score) {
-            score = distance;
-            target = element;
-        }
-    }
-    return target;
-}
-
 function remoteDirection(event: KeyboardEvent) {
     const directions: Record<number, string> = {
         37: 'ArrowLeft',
@@ -416,7 +195,6 @@ function rememberPageRegion() {
         dispose: () => document.removeEventListener('focusin', remember),
     };
 }
-
 function recoverPageFocus(
     candidates: HTMLElement[],
     pageFocus: ReturnType<typeof rememberPageRegion>,
@@ -429,7 +207,6 @@ function recoverPageFocus(
             : candidates
     )?.focus();
 }
-
 export function installRemote(
     back: () => void,
     fullscreen: () => boolean,
@@ -540,7 +317,6 @@ export function installRemote(
         document.removeEventListener('keyup', keyup);
     };
 }
-
 /**
  * Space toggles playback in the fullscreen player, never inside text entry.
  * The seek slider is an input too, but Space means nothing to it.

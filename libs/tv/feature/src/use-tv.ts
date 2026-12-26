@@ -1,4 +1,14 @@
 import {
+    sameLivePlayback,
+    usePendingPlayback,
+    committedPlayback,
+    presentPlayback,
+    playbackAllowed,
+    playbackFailure,
+    retryResolvedPlayback,
+    useInitialTvRoute,
+} from './tv-playback-intent';
+import {
     createSourceSaver,
     createSourceSwitcher,
     onSourceSelected,
@@ -10,13 +20,7 @@ import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
 import { useTvSharing } from './use-tv-sharing';
 import { useBackend } from './use-backend';
-import {
-    catalogKind,
-    firstRoute,
-    isSavedView,
-    type View,
-    type Route,
-} from './navigation';
+import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
 import {
     resolutionFailure,
@@ -29,11 +33,12 @@ import { useProfilePlayback, type ProfileSession } from './profile-session';
 import { createStartOver } from './profile-view-actions';
 import { useContent } from './use-content';
 import { useViewCategorySelection } from './use-view-category-selection';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { cancelConnectionOnBack, useProvider } from './use-provider';
 import { useSourceNavigation } from './use-source-navigation';
 import { LatestRequest, Media } from '@iptvnator/tv/util';
 import { focusKey, platformBack, restoreFocus } from '@iptvnator/tv/ui';
+
 export function useTv(
     video: { current: HTMLVideoElement | null },
     session: ProfileSession
@@ -390,133 +395,3 @@ export function useTv(
     };
 }
 export type TvModel = ReturnType<typeof useTv>;
-
-function sameLivePlayback(
-    item: Media,
-    playing: Media | undefined,
-    forceRestart: boolean
-) {
-    return !forceRestart && playing?.id === item.id && item.kind === 'live';
-}
-/** Prevent duplicates without blocking a distinct, deliberately selected title. */
-function usePendingPlayback() {
-    const active = useRef<Media>();
-    const [opening, setOpening] = useState<string>();
-    const cancel = () => {
-        active.current = undefined;
-        setOpening(undefined);
-    };
-    return {
-        opening,
-        accepts: (item: Media, restart: boolean, canPlay: () => boolean) =>
-            canPlay() &&
-            (restart ||
-                active.current?.id !== item.id ||
-                active.current.sourceId !== item.sourceId),
-        begin: (item: Media) => {
-            const pending = { ...item };
-            active.current = pending;
-            setOpening(item.id);
-            return pending;
-        },
-        finish: (pending: Media) => {
-            if (active.current === pending) cancel();
-        },
-        cancel,
-    };
-}
-/** First reveal only: an already visible native element starts the next item synchronously.
- * Publishing a new episode ID retires the previous sequence activation on render. */
-async function committedPlayback(owns: () => boolean) {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    return owns();
-}
-function presentPlayback(p: {
-    item: Media;
-    category: string;
-    origin: NavigationOrigin;
-    route: Route;
-    playerOrigin: ReturnType<typeof usePlaybackOrigin>;
-    setPlaying: (item: Media) => void;
-    setSelected: (item: Media) => void;
-    setFullscreen: (value: boolean) => void;
-    visit: ReturnType<typeof useRouteHistory>['visit'];
-    playingCategory: { current: string };
-}) {
-    p.playerOrigin.remember(p.origin);
-    p.setPlaying(p.item);
-    if (p.item.kind === 'live') {
-        p.playingCategory.current = p.category;
-        if (isSavedView(p.route.view)) {
-            p.setSelected(p.item);
-            p.visit(
-                { ...firstRoute(), view: 'live', kind: 'live' },
-                p.item.id,
-                p.origin
-            );
-        }
-    }
-    if (p.item.kind !== 'live' || isSavedView(p.route.view)) {
-        p.setFullscreen(true);
-        restoreFocus('player-toggle');
-    }
-}
-
-function playbackAllowed(
-    item: Media,
-    ready: number,
-    sourceId: string,
-    owns: () => boolean,
-    signal?: AbortSignal
-) {
-    return owns() && !!ready && item.sourceId === sourceId && !signal?.aborted;
-}
-function playbackFailure(
-    item: Media,
-    category: string,
-    origin: NavigationOrigin
-): FailedPlayback {
-    return { item, category, origin };
-}
-
-function retryResolvedPlayback(
-    failed: FailedPlayback | undefined,
-    playing: Media | undefined,
-    player: { stop: () => void } | undefined,
-    category: string,
-    origin: NavigationOrigin,
-    play: (
-        item: Media,
-        category: string,
-        origin: NavigationOrigin,
-        signal?: AbortSignal,
-        retry?: ResolutionRetry,
-        forceRestart?: boolean
-    ) => Promise<boolean>
-) {
-    const item = failed?.item ?? playing;
-    if (!failed && playing) player?.stop();
-    if (item)
-        void play(
-            item,
-            failed?.category ?? category,
-            failed?.origin ?? origin,
-            undefined,
-            undefined,
-            true
-        );
-}
-
-function useInitialTvRoute(
-    storageReady: boolean,
-    hasSources: boolean,
-    setRoute: (route: ReturnType<typeof firstRoute>) => void
-) {
-    useEffect(() => {
-        if (!storageReady) return;
-        if (!hasSources) {
-            setRoute({ ...firstRoute(), view: 'sources' });
-            restoreFocus('nav:sources');
-        } else restoreFocus('nav:home');
-    }, [storageReady]);
-}

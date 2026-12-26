@@ -5,7 +5,7 @@ import {
     focusWithoutScroll,
     nearestScrollDelta,
     revealInScroller,
-} from '../ui/src/focus-scroll';
+} from '@iptvnator/tv/ui/focus-scroll';
 
 test('legacy focus restores scroll positions even if preventScroll is ignored', (t) => {
     browser(t);
