@@ -1,6 +1,11 @@
 # Server EPG 3c: XMLTV Import and EPG API in web-backend Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **2026-12-26 update.** The [current roadmap](2026-10-15-server-epg.md)
+> supersedes the October task order, review gates and code samples.
+> Use the shared writer and decoded stream opener from contract B.
+> Add bounded HTTP streaming and isolated guide bootstrap here. The old
+> `runEpgImport({ db, signal, ... })` snippets predate the writer, progress
+> callbacks, conditional requests and serialized publication.
 
 **Goal:** With server storage, `web-backend` imports XMLTV guides itself (daily at `HH:MM`, after start for stale sources, and on demand) into `<IPTVNATOR_DATA_DIR>/databases/epg.db`, and serves them over `/v1/epg`, so PR 3d can give the PWA the M3U EPG surfaces. `IPTVNATOR_EPG` defaults to `off` in this PR.
 

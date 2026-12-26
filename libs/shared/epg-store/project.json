@@ -1,0 +1,34 @@
+{
+    "name": "shared-epg-store",
+    "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+    "sourceRoot": "libs/shared/epg-store/src",
+    "projectType": "library",
+    "tags": ["scope:shared", "domain:shared-runtime", "type:data-access"],
+    "targets": {
+        "build": {
+            "executor": "@nx/esbuild:esbuild",
+            "outputs": ["{options.outputPath}"],
+            "options": {
+                "outputPath": "dist/libs/shared/epg-store",
+                "main": "libs/shared/epg-store/src/index.ts",
+                "tsConfig": "libs/shared/epg-store/tsconfig.lib.json",
+                "assets": [],
+                "format": ["cjs"]
+            }
+        },
+        "lint": {
+            "command": "eslint \"libs/shared/epg-store/**/*.ts\""
+        },
+        "test": {
+            "inputs": [
+                "default",
+                "^production",
+                "{workspaceRoot}/jest.preset.js",
+                "{workspaceRoot}/tools/testing/electron/**/*",
+                {
+                    "externalDependencies": ["jest", "@nx/jest", "ts-jest"]
+                }
+            ]
+        }
+    }
+}

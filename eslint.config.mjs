@@ -287,6 +287,32 @@ export default [
         },
     },
     {
+        // Renderer services and database share the same Nx tags. Keep Node
+        // imports out of the web and TV bundles, including workspace overrides.
+        files: [
+            'apps/{web,tv,remote-control-web,website}/src/**/*.{ts,tsx}',
+            'libs/**/*.{ts,tsx}',
+        ],
+        ignores: ['libs/shared/epg-store/**'],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            group: [
+                                '@iptvnator/shared/epg-store',
+                                '@iptvnator/shared/epg-store/*',
+                            ],
+                            message:
+                                'Keep XMLTV storage in a Node backend or worker.',
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+    {
         // The lazy /workspace route is entered at every start. Keep its imports
         // limited to the playback and portal entry points it uses directly.
         files: ['libs/workspace/shell/feature/src/**/*.ts'],

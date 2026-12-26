@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
-import { EpgDatabase } from './epg-database';
+import { EpgImportWriter } from './epg-database';
 import { prepareEpgDelta } from './epg-import-delta';
 import { EpgImportStaging } from './epg-import-staging';
-import type { ParsedChannel, ParsedProgram } from '@iptvnator/shared/epg-parser';
+import type {
+    ParsedChannel,
+    ParsedProgram,
+} from '@iptvnator/shared/epg-parser';
 
 const databases: BetterSqlite3.Database[] = [];
 
@@ -91,10 +94,7 @@ describe('EpgImportStaging', () => {
             jest.spyOn(importDb, 'prepare').mockImplementation((sql) =>
                 sql === dropLegacyIndex.source ? dropLegacyIndex : prepare(sql)
             );
-            const openImportDb = jest.fn(
-                () => importDb
-            ) as unknown as typeof BetterSqlite3;
-            const epg = new EpgDatabase(openImportDb);
+            const epg = new EpgImportWriter(importDb);
             const staged = epg.createImport('https://guide.example/epg.xml');
             staged.insertChannels([
                 { id: 'ch-1', displayName: [], icon: [], url: [] },
@@ -446,9 +446,7 @@ describe('batched XMLTV publication', () => {
         __databaseConnectionTestHooks.createTables(db);
         db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_epg_programs_dedup_v2
                  ON epg_programs(channel_id,start,title,source_url)`);
-        const epg = new EpgDatabase(
-            jest.fn(() => db) as unknown as typeof BetterSqlite3
-        );
+        const epg = new EpgImportWriter(db);
         const source = 'https://guide.example/replay.xml';
         const rows = Array.from({ length: 1009 }, (_, i) => slot(i));
         epg.insertChannels([channel], source);
@@ -555,8 +553,7 @@ describe('batched XMLTV publication', () => {
     it('streams a single publication, checks cancellation mid-statement and can retry', () => {
         const db = stagingDatabase();
         __databaseConnectionTestHooks.createTables(db);
-        const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
-        const staging = new EpgDatabase(open).createImport(
+        const staging = new EpgImportWriter(db).createImport(
             'https://guide.example/test.xml'
         );
         staging.insertChannels([channel]);
@@ -629,8 +626,7 @@ describe('batched XMLTV publication', () => {
                      BEGIN INSERT INTO touches VALUES (NEW.id, 'stop'); END;
                  CREATE TRIGGER edits AFTER UPDATE ON epg_programs
                      BEGIN INSERT INTO touches VALUES (NEW.id, 'any'); END;`);
-        const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
-        const epg = new EpgDatabase(open);
+        const epg = new EpgImportWriter(db);
         const source = 'https://guide.example/test.xml';
         epg.insertChannels([channel], source);
         epg.insertPrograms([slot(1), slot(5), slot(8)], source, true);
@@ -683,8 +679,7 @@ describe('batched XMLTV publication', () => {
                  CREATE TABLE changed_ends (id INTEGER);
                  CREATE TRIGGER watch_ends AFTER UPDATE OF stop ON epg_programs
                     BEGIN INSERT INTO changed_ends VALUES (NEW.id); END;`);
-            const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
-            const epg = new EpgDatabase(open);
+            const epg = new EpgImportWriter(db);
             const source = 'https://guide.example/test.xml';
             epg.insertChannels([channel], source);
             epg.insertPrograms([slot(1), slot(4)], source, true);
@@ -718,8 +713,7 @@ describe('batched XMLTV publication', () => {
         (total) => {
             const db = stagingDatabase();
             __databaseConnectionTestHooks.createTables(db);
-            const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
-            const epg = new EpgDatabase(open);
+            const epg = new EpgImportWriter(db);
             const source = 'https://guide.example/large.xml';
             epg.insertChannels([channel], source);
             epg.insertPrograms([slot(1)], source, true);
@@ -775,10 +769,7 @@ describe('batched XMLTV publication', () => {
                     'CREATE UNIQUE INDEX IF NOT EXISTS idx_epg_programs_dedup_v2 ON epg_programs(channel_id,start,title,source_url)'
                 );
                 const source = 'https://guide.example/test.xml';
-                const open = jest.fn(
-                    () => db
-                ) as unknown as typeof BetterSqlite3;
-                const epg = new EpgDatabase(open);
+                const epg = new EpgImportWriter(db);
                 epg.insertChannels([channel], source);
                 const rows = Array.from({ length: total }, (_, i) =>
                     slot(i + 1)
