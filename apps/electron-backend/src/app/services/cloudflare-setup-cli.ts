@@ -11,87 +11,25 @@ import {
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-export const CLOUDFLARE_CLI_SCOPES = [
-    'account:read',
-    'teams-connector-cloudflared.write',
-    'access-app.read',
-    'access-org.read',
-] as const;
+import {
+    browserAuthorizationUrl,
+    BROWSER_LINE_LIMIT,
+    CLOUDFLARE_CLI_SCOPES,
+    type OpenAuthorizationBrowser,
+} from './cloudflare-setup-authorization';
+import {
+    CloudflareCliFailure,
+    CloudflareCleanupFailure,
+} from './cloudflare-setup-cli-errors';
+export { CLOUDFLARE_CLI_SCOPES } from './cloudflare-setup-authorization';
+export {
+    CloudflareCliFailure,
+    CloudflareCleanupFailure,
+    type CloudflareCliFailureReason,
+} from './cloudflare-setup-cli-errors';
 const CLI_VERSION = '1.0.0';
 const OUTPUT_LIMIT = 2 * 1024 * 1024;
-const BROWSER_LINE_LIMIT = 8192;
-const BROWSER_PREFIX = 'Visit this link to authenticate: ';
-const OAUTH_CLIENT_ID = 'cbca97e7-c331-4cdd-8fd8-e25a451b98bf';
-const OAUTH_CALLBACK = 'http://localhost:8877/oauth/callback';
-const OAUTH_ENDPOINT = 'https://dash.cloudflare.com/oauth2/auth';
-type OpenAuthorizationBrowser = (url: string) => Promise<void>;
-
-/** Strictly match the pinned cf 1.0.0 localhost PKCE browser handoff. Never log the URL. */
-function browserAuthorizationUrl(line: string): string | undefined {
-    if (!line.startsWith(BROWSER_PREFIX)) return;
-    const raw = line.slice(BROWSER_PREFIX.length);
-    if (
-        raw.length > BROWSER_LINE_LIMIT ||
-        !raw.startsWith(OAUTH_ENDPOINT + '?') ||
-        /[\s\x00-\x1f\x7f]/.test(raw)
-    )
-        throw new CloudflareCliFailure('command-failed');
-    let url: URL;
-    try {
-        url = new URL(raw);
-    } catch {
-        throw new CloudflareCliFailure('command-failed');
-    }
-    const params = url.searchParams;
-    const expectedKeys = [
-        'response_type',
-        'client_id',
-        'redirect_uri',
-        'scope',
-        'state',
-        'code_challenge',
-        'code_challenge_method',
-    ];
-    const scopes = params.get('scope')?.split(' ') ?? [];
-    if (
-        url.origin + url.pathname !== OAUTH_ENDPOINT ||
-        url.username ||
-        url.password ||
-        url.hash ||
-        [...params.keys()].length !== expectedKeys.length ||
-        expectedKeys.some((key) => params.getAll(key).length !== 1) ||
-        params.get('response_type') !== 'code' ||
-        params.get('client_id') !== OAUTH_CLIENT_ID ||
-        params.get('redirect_uri') !== OAUTH_CALLBACK ||
-        params.get('code_challenge_method') !== 'S256' ||
-        !/^[A-Za-z0-9._~-]{32}$/.test(params.get('state') ?? '') ||
-        !/^[A-Za-z0-9_-]{43}$/.test(params.get('code_challenge') ?? '') ||
-        scopes.length !== CLOUDFLARE_CLI_SCOPES.length + 1 ||
-        ![...CLOUDFLARE_CLI_SCOPES, 'offline_access'].every((scope) =>
-            scopes.includes(scope)
-        )
-    )
-        throw new CloudflareCliFailure('command-failed');
-    return raw;
-}
-
 export type CliBundle = { node: string; entry: string; nativeKeyring?: string };
-export type CloudflareCliFailureReason =
-    | 'permission-denied'
-    | 'timeout'
-    | 'cancelled'
-    | 'command-failed'
-    | 'invalid-response';
-export class CloudflareCliFailure extends Error {
-    constructor(readonly reason: CloudflareCliFailureReason) {
-        super(`Cloudflare CLI: ${reason}`);
-    }
-}
-export class CloudflareCleanupFailure extends Error {
-    constructor(readonly reason: 'profile-delete' | 'local-files') {
-        super(`Cloudflare temporary authorization cleanup: ${reason}`);
-    }
-}
 export interface CloudflareSetupCli {
     authorize(signal: AbortSignal): Promise<void>;
     request(
@@ -167,6 +105,21 @@ export function isolatedCloudflareEnvironment(
     };
 }
 
+function spawnCloudflareCli(
+    bundle: CliBundle,
+    args: readonly string[],
+    directory: string,
+    env: NodeJS.ProcessEnv
+) {
+    return spawn(bundle.node, [bundle.entry, ...args], {
+        cwd: directory,
+        env,
+        shell: false,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+}
+
 function runCli(
     bundle: CliBundle,
     args: readonly string[],
@@ -179,13 +132,7 @@ function runCli(
     return new Promise((resolve, reject) => {
         if (signal.aborted)
             return reject(new CloudflareCliFailure('cancelled'));
-        const child = spawn(bundle.node, [bundle.entry, ...args], {
-            cwd: directory,
-            env,
-            shell: false,
-            windowsHide: true,
-            stdio: ['ignore', 'pipe', 'pipe'],
-        });
+        const child = spawnCloudflareCli(bundle, args, directory, env);
         const output: Buffer[] = [];
         const errors: Buffer[] = [];
         let errorLength = 0;
