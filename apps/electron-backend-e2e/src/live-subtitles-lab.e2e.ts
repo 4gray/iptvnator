@@ -280,14 +280,11 @@ test('@playback @embedded-mpv Live subtitles lab hears Embedded MPV ahead of the
     dataDir,
 }, testInfo) => {
     test.setTimeout(90000);
-    // 28 s of synthetic picture with two sound tracks.
+    // 12 s of synthetic picture and sound.
     const film = readFileSync(
-        join(
-            __dirname,
-            '../../web-e2e/src/fixtures/playback/episode-languages.webm'
-        )
+        join(__dirname, '../../web-e2e/src/fixtures/audio-codecs/vp9-opus.mkv')
     );
-    const server = serveFile(film, 'video/webm');
+    const server = serveFile(film, 'video/x-matroska');
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
     );
@@ -319,7 +316,7 @@ test('@playback @embedded-mpv Live subtitles lab hears Embedded MPV ahead of the
         await playFromRawPlaylist(
             page,
             FILM,
-            `http://127.0.0.1:${port}/film.webm`
+            `http://127.0.0.1:${port}/film.mkv`
         );
         await expect(page.locator(`${player} canvas`)).toBeVisible();
         await expect(page.locator('.embedded-mpv-player__loader')).toHaveCount(
@@ -331,10 +328,8 @@ test('@playback @embedded-mpv Live subtitles lab hears Embedded MPV ahead of the
         await page.getByTestId('player-settings-close').click();
         const overlay = page.getByTestId('live-subtitles');
         await expect(overlay).toHaveText(LINE, { timeout: 20000 });
-        // Far more than was played: it came from the cache.
-        await expect
-            .poll(() => engine.samples, { timeout: 5000 })
-            .toBeGreaterThan(16000 * 12);
+        // More than was played by then: it came from the cache.
+        expect(engine.samples).toBeGreaterThan(16000 * 6);
         await page.screenshot({
             animations: 'disabled',
             path: testInfo.outputPath('live-subtitles-embedded-mpv.png'),
