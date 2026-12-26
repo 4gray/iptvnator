@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { tvLog } from '@iptvnator/tv/data-access';
 import type { Progress } from '@iptvnator/tv/util';
 
@@ -54,14 +54,37 @@ export function connectionNotice(
 }
 
 /** Keep the failed write available when playback has its own recovery action. */
-export function useProgressSaveNotice() {
+export function useProgressSaveNotice(activeTitle?: string) {
     const [notice, setNotice] = useState<{
         message: string;
         save: () => Promise<void>;
         progress: Progress;
     }>();
+    const [quietTitle, setQuietTitle] = useState<string>();
+    const title = notice?.progress.item.id;
+    const playing = activeTitle !== undefined;
+    const hidden = playing && quietTitle === title;
+    useLayoutEffect(() => {
+        // Moving on must not make an older, silent failure pop up again.
+        setQuietTitle((previous) =>
+            activeTitle === undefined || activeTitle === previous
+                ? undefined
+                : previous
+        );
+    }, [activeTitle]);
+    function dismiss() {
+        setQuietTitle(title);
+        setNotice(undefined);
+    }
+    // A timeout only hides the warning. Stopping a different title can
+    // leave the original failed checkpoint blocking a profile switch.
+    useLayoutEffect(() => {
+        if (!playing || title === undefined || hidden) return;
+        const timer = setTimeout(() => setQuietTitle(title), 8000);
+        return () => clearTimeout(timer);
+    }, [playing, title, hidden]);
     return {
-        message: notice?.message,
+        message: hidden ? undefined : notice?.message,
         report: (
             message: string,
             save: () => Promise<void>,
@@ -82,7 +105,7 @@ export function useProgressSaveNotice() {
                     : current;
             });
         },
-        dismiss: () => setNotice(undefined),
+        dismiss,
         retry: () => {
             if (!notice) return;
             void notice.save().then(

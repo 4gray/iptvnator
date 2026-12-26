@@ -26,7 +26,7 @@ export function useUserData(
     const { data, repo, storageReady, view, named } = session;
     const { player, owns } = view;
     const liveChannels = useRef(new ConfirmedLiveChannels());
-    const progressSaveNotice = useProgressSaveNotice();
+    const progressSaveNotice = useProgressSaveNotice(player.current?.item?.id);
     const activityWriter = useRef<TvActivityWriter>();
     const latest = { report, tick, progressSaveNotice, clearPlaybackNotice };
     const callbacks = useRef(latest);
