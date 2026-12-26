@@ -317,6 +317,8 @@ and source I/O in the consuming runtime.
 (`scope:shared`, `domain:shared-runtime`, `type:data-access`). Node runtimes
 import `@iptvnator/shared/epg-store` for stream decoding, import and maintenance.
 The caller supplies a dedicated connection and an authorized source opener.
+Read workers use `@iptvnator/shared/epg-store/queries` separately. The import
+worker must not load Drizzle or the programme search through the store barrel.
 The store uses the parser and the narrow database entry points. Renderer code
 uses the EPG runtime bridge. ESLint bars direct imports of the store there.
 

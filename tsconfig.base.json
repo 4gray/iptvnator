@@ -50,6 +50,9 @@
             "@iptvnator/shared/epg-store": [
                 "libs/shared/epg-store/src/index.ts"
             ],
+            "@iptvnator/shared/epg-store/queries": [
+                "libs/shared/epg-store/src/queries/index.ts"
+            ],
             "@iptvnator/shared/epg-parser": [
                 "libs/shared/epg-parser/src/index.ts"
             ],

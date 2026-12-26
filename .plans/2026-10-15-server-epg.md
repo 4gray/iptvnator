@@ -1,7 +1,7 @@
 # Server-side EPG for the Self-hosted PWA — Overview
 
 Spec: `docs/superpowers/specs/2026-10-15-server-epg-design.md`.
-Updated 2026-12-26 against `c40046165`. The current contracts below take
+Updated 2026-12-26 through `3cffde19a`. The current contracts below take
 precedence over the October file maps and snippets. Follow the repository's
 [workflow](../docs/development/agent-workflow.md) for installs, scoped checks,
 review rounds, integration and the final pre-push gate.
@@ -12,9 +12,9 @@ review rounds, integration and the final pre-push gate.
 | --- | --- | --- |
 | [3a](2026-10-15-server-epg-3a-provider-epg.md) | Provider EPG in the browser, merged in #1963 | Preserve Xtream and Stalker independently of XMLTV. |
 | Parser | Shared Node parser, merged in #2803 | Keep plain XML, chunk boundaries, CDATA (#2770), multilingual fields and date normalization. |
-| [3b-2a](2026-10-15-server-epg-3b2-epg-store.md) | Shared XMLTV import and SQLite maintenance | Compare both full and unchanged imports with the desktop worker. No schema or IPC change. |
+| [3b-2a](2026-10-15-server-epg-3b2-epg-store.md) | Shared XMLTV import and SQLite maintenance, merged in #2876 | Compare both full and unchanged imports with the desktop worker. No schema or IPC change. |
 | 3b-2b | Shared read operations | Extract the schedule, current programme, metadata, freshness, time range and search queries behind injected readers. Exercise both the catalogue fallback and the dedicated guide. |
-| [3b-1](2026-10-15-server-epg-3b1-renderer-seam.md) | Select the EPG backend at the renderer boundary | Independent of the store. Default to the existing Electron bridge. Test each capability separately. |
+| [3b-1](2026-10-15-server-epg-3b1-renderer-seam.md) | Select the EPG backend at the renderer boundary (#2878) | Independent of the store. Default to the existing Electron bridge. Test each capability separately. |
 | [3c](2026-10-15-server-epg-3c-backend.md) | Opt-in server worker and versioned API | Requires 3b-2a and 3b-2b. Validate stream limits, cancellation, profile isolation, restart and stale-source refresh. |
 | [3d](2026-10-15-server-epg-3d-pwa.md) | M3U XMLTV in the PWA | Requires 3b-1 and 3c. Check enabled, disabled and offline operation. Release note, screenshots and #444. |
 | 3e | Channel mappings and optional XMLTV fallback | After 3d, retain source and profile scoping. See the outline below. |
@@ -94,25 +94,35 @@ export const EPG_RUNTIME_BACKEND = new InjectionToken<EpgRuntimeBackendResolver>
 );
 ```
 
-- The EPG flags live in `libs/services/src/lib/epg-runtime-capabilities.ts`
-  and check `typeof resolver()?.[method] === 'function'` instead of
-  `hasElectronMethod`; the method lists per flag stay as they are.
-  `RuntimeCapabilitiesService` keeps its `supportsEpg*` getters as thin
-  delegates, so no consumer changes.
-- `isElectronRuntime()` (main barrel) answers "Electron?" without an
-  injector: `main.ts`'s probe builds `RuntimeCapabilitiesService` with `new`
-  before Angular starts, which an `inject()` field would break.
-- `EpgRuntimeBridgeService` and `EpgSourceSettingsService` keep the
-  resolver and call it per use (`this.backend()?.method(...)`); nobody
-  caches the backend object. 3d provides a resolver that creates the server
-  backend lazily on its first call (a DI cycle with `ServerStorageSession`
-  otherwise).
+- `RuntimeCapabilitiesService` delegates XMLTV checks to
+  `EpgRuntimeCapabilities`. Each check inspects the selected backend only.
+  Missing methods remain unavailable even if a different backend has them.
+- Use `isElectronRuntime()` for the pre-bootstrap server instance probe
+  before Angular injection is available.
+- Resolve pending reads after preference hydration. Reconcile sources
+  after playlist inventory loads. Only a preload acknowledgement updates
+  native scheduler state.
+- Keep a stable backend object per active guide. Xtream uses that identity
+  to invalidate cached and in-flight name matches on a switch. In 3d create
+  the server backend lazily to avoid a DI cycle with `ServerStorageSession`.
 - Keep cancellation independent from progress. Explore airings require a
   separate optional method and the existing parental lock checks. The server
   does not implement that method in 3c. Desktop enablement of the background
   scheduler remains a desktop preference.
 - `supportsProviderEpg` (3a) is a separate getter on
   `RuntimeCapabilitiesService` and does not use this token.
+
+Keep the collection optimizations from master in the server adapter.
+
+- #2877 reads the current programmes for Favorites and Recently viewed in
+  one batch per load. Preserve the provider clock, the absence of a playlist
+  source filter and a null entry for every unresolved key. Split requests at
+  the server key limit after deduplication. Use per-channel schedules only
+  when batch support is unavailable or the existing switch disables it.
+- #2874 reuses fresh rows on selection for up to one minute. Keep the
+  existing invalidation on source, mapping, preference and clock changes.
+  Check both collection rollback switches and their removal dates in
+  `tools/kill-switches/kill-switches.json` before changing these paths.
 
 ### B. Shared storage and queries (3b-2a, 3b-2b and 3c)
 
@@ -146,50 +156,30 @@ Compare results and query plans on a populated guide, including a scoped
 current-programme batch, one schedule, one guide window and search.
 Keep reader dependencies out of the import worker.
 
-Proposed query contract for 3b-2b:
+The [query entry point](../libs/shared/epg-store/src/queries/index.ts)
+is `@iptvnator/shared/epg-store/queries`. Load it from a reader, keeping
+the import worker independent of the query code. The host owns the
+connection, registers the SQLite time functions and selects the active
+guide before any read.
 
 ```ts
-import type BetterSqlite3 from 'better-sqlite3';
-import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
-import type {
-    ElectronBridgeCurrentProgramsOptions,
-    ElectronBridgeEpgFreshnessResult,
-    ElectronBridgeEpgGuideWindow,
-    ElectronBridgeEpgLookupOptions,
-    ElectronBridgeEpgSearchProgram,
-    EpgChannelMetadata,
-    EpgProgram,
-} from '@iptvnator/shared/interfaces';
-
-// Queries
-/** Structural, so any drizzle instance over the epg_* tables fits. */
-export type EpgDrizzle = Pick<
-    BaseSQLiteDatabase<'sync', BetterSqlite3.RunResult>,
-    'select' | 'selectDistinct' | 'all'
->;
-/** Loads drizzle's better-sqlite3 driver only when called. */
-export function createEpgDrizzle(db: BetterSqlite3.Database): EpgDrizzle;
-export interface EpgQueries {
-    getChannelPrograms(channelId: string, options?: ElectronBridgeEpgLookupOptions): Promise<EpgProgram[]>;
-    getCurrentProgramsBatch(channelIds: string[], options?: ElectronBridgeCurrentProgramsOptions): Promise<Record<string, EpgProgram | null>>;
-    getChannelMetadata(channelIds: string[], options?: { sourceUrls?: string[] }): Promise<Record<string, EpgChannelMetadata | null>>;
-    getProgramsForChannels(window: ElectronBridgeEpgGuideWindow): Promise<Record<string, EpgProgram[]>>;
-    getProgramCoverage(window: ElectronBridgeEpgGuideWindow): Promise<string[]>;
-    searchPrograms(term: string, limit?: number): Promise<ElectronBridgeEpgSearchProgram[]>;
-    checkFreshness(urls: string[], maxAgeHours?: number): Promise<ElectronBridgeEpgFreshnessResult>;
-}
-export function createEpgQueries(options: {
-    readonly getDb: () => EpgDrizzle | Promise<EpgDrizzle>;
-    /**
-     * Manual mappings (Electron; server from 3e): channel key → EPG channel
-     * id. A rejection falls back to unmapped ids, except for coverage.
-     */
-    readonly resolveMappings?: (keys: string[]) => Promise<Map<string, string>>;
-}): EpgQueries;
-
-// Retain the freshness predicate and max age. Inject any runtime-specific
-// logger. Use only synthetic guide data for shared test helpers.
+const queries = new EpgQueries({ getDb, nowMs, logger, resolveMapping });
+const guide = new EpgGuideQueries(getDb, queries, logger);
 ```
+
+- Use `queries` for schedules, current programmes, names and metadata.
+  Only Electron supplies the optional manual mapping callback for a single
+  channel. Resolve batch and guide keys in the host. A server without a
+  catalogue must be able to read a standalone guide.
+- Use `guide` for bounded windows and coverage. Keep the existing worker
+  fallback on strict read failures. Preserve the difference between
+  empty coverage and a failed lookup.
+- Pass the native guide handle to `searchEpgPrograms` for index detection.
+  Pass the Drizzle connection and a cutoff to `isEpgSourceFresh`.
+  Source authorization, aggregate freshness and scheduling belong to the host.
+- A source URL filter expresses programme preference, including legacy and
+  fallback matches. It does not isolate profiles. Select an authorized,
+  isolated guide before applying these filters in 3c.
 
 For 3c, bootstrap a dedicated guide using the existing
 `@iptvnator/shared/database/epg-cache` schema and indexes, add the validator
@@ -197,6 +187,8 @@ table and verify migration idempotence. Use the same archive policy during
 publication. Keep scheduled maintenance separate from playlist metadata and
 invalidate stale HTTP validators if it removes programmes.
 
+The static asset gzip configuration in #2880 affects delivery of the PWA.
+Server imports still need independent streaming limits for XMLTV bodies.
 Introduce bounded streaming in the web backend before exposing server import.
 Keep the existing `/parse-xml` response and provider limits compatible for
 external callers. The PWA should query windows through `/v1/epg`. Maintain
@@ -399,9 +391,9 @@ export interface ServerInstanceFeatures {
 
 ## 3e outline (plan written after 3d)
 
-- Mappings stay in `iptvnator.db` (`epg_channel_mappings`, user data, shared
-  by every device); the server resolves them before querying `epg.db`
-  through `createEpgQueries({ resolveMappings })`.
+- Mappings stay in the profile catalogue (`epg_channel_mappings`). Supply
+  `resolveMapping` to `EpgQueries` for one schedule. Resolve batch and
+  guide keys in the host before querying the active guide.
 - Routes: `GET|PUT|DELETE /v1/epg/mappings`, batch read, EPG channel search;
   the server backend gains the mapping methods, so `supportsEpgMapping`
   turns on by itself.
