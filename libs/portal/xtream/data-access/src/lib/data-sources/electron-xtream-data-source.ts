@@ -311,24 +311,12 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         options?.onPhaseChange?.('loading-cached');
         const importStatus = await this.getImportStatus(playlistId, importType);
         options?.signal?.throwIfAborted();
-        // Bootstrap owns recovery; a reader may be observing an active import.
-        if (
-            options?.sessionId &&
-            importStatus !== 'completed' &&
-            (importStatus !== 'idle' ||
-                this.pendingRestoreService.get(playlistId)
-                    ?.preservePlaybackPositions)
-        ) {
-            await awaitRemoteGate(options);
-            const { clearIncompleteCatalog } =
-                await import('./xtream-category-import');
-            options?.signal?.throwIfAborted();
-            await clearIncompleteCatalog(
-                this.dbService,
-                playlistId,
-                importType
-            );
-        }
+        await this.recoverIncompleteCategoryImport(
+            playlistId,
+            importType,
+            importStatus,
+            options
+        );
         // Fetch from DB directly — avoids a separate 'has' round-trip.
         // An empty result means the cache is cold; proceed to fetch from API.
         options?.signal?.throwIfAborted();
@@ -373,6 +361,36 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             dbType,
             options
         );
+    }
+
+    private async recoverIncompleteCategoryImport(
+        playlistId: string,
+        importType: ReturnType<
+            ElectronXtreamDataSource['mapCategoryTypeToImportType']
+        >,
+        importStatus: Awaited<
+            ReturnType<ElectronXtreamDataSource['getImportStatus']>
+        >,
+        options?: XtreamOperationOptions
+    ): Promise<void> {
+        // Bootstrap owns recovery; a reader may be observing an active import.
+        if (
+            options?.sessionId &&
+            importStatus !== 'completed' &&
+            (importStatus !== 'idle' ||
+                this.pendingRestoreService.get(playlistId)
+                    ?.preservePlaybackPositions)
+        ) {
+            await awaitRemoteGate(options);
+            const { clearIncompleteCatalog } =
+                await import('./xtream-category-import');
+            options?.signal?.throwIfAborted();
+            await clearIncompleteCatalog(
+                this.dbService,
+                playlistId,
+                importType
+            );
+        }
     }
 
     /** Old caches discarded leading zeros and collapsed IDs. Recover only
