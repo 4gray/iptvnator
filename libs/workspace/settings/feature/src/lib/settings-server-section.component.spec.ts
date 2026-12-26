@@ -195,7 +195,7 @@ describe('source server settings', () => {
                 );
                 expect(findControl('android-library-connection')).toBeNull();
                 const scan = findControl('android-library-scan');
-                expect(scan?.textContent).toContain('SETTINGS.ANDROID_SCAN_QR');
+                expect(scan?.textContent).toContain('SETTINGS.ANDROID_SCAN_TV_QR');
                 expect(scan?.closest('details')).toBeNull();
                 expect(findControl('android-source-sync-options')).toBeNull();
                 expect(
@@ -783,6 +783,32 @@ describe('source server settings', () => {
         await component.connectHosted(origin);
         expect(configure).toHaveBeenCalledTimes(1);
         expect(component.message()).toBe('HOSTED_SERVER.CODE_FAILED');
+        expect(component.token).toBe('');
+    });
+
+    it('connects a modern local host via its trusted worker without requesting an access code', async () => {
+        const configure = vi.fn().mockResolvedValue(undefined);
+        const accessCode = vi.fn();
+        window.electron = {
+            sourceSyncConfigure: configure,
+            hostedServerAccessCode: accessCode,
+        } as unknown as typeof window.electron;
+        const component = fixture.componentInstance;
+        vi.spyOn(component, 'localServerUrl').mockReturnValue('http://127.0.0.1:4334');
+        fixture.detectChanges();
+        expect(findControl('hosted-library-separate')?.textContent).toContain('HOSTED_SERVER.LOCAL_LIBRARY_SEPARATE');
+        const host = { status: () => ({ mode: 'lan' }) };
+        vi.spyOn(component, 'hostedServer').mockReturnValue(
+            host as unknown as ReturnType<typeof component.hostedServer>
+        );
+        await component.connectHosted('http://127.0.0.1:4334');
+        expect(configure).toHaveBeenCalledWith(
+            'http://127.0.0.1:4334/api',
+            '',
+            true,
+            true
+        );
+        expect(accessCode).not.toHaveBeenCalled();
         expect(component.token).toBe('');
     });
 

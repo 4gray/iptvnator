@@ -1,3 +1,5 @@
+import { tvDisplayTitle } from './display-title';
+import { ArtworkImage } from './artwork-image';
 import { ChannelCard } from './channel-card';
 import { Media } from '@iptvnator/tv/util';
 export * from './focus';
@@ -8,12 +10,14 @@ export function Poster({
     sourceName,
     focusKey,
     plain = false,
+    onArtworkFailure,
     ...attributes
 }: {
     item: Media;
     open: (m: Media) => void;
     /** The page already names this kind and source: no badge or source filler. */
     plain?: boolean;
+    onArtworkFailure?: (src: string) => void;
     saved?: boolean;
     sourceName?: string;
     focusKey?: string;
@@ -26,6 +30,7 @@ export function Poster({
                 open={open}
                 sourceName={sourceName}
                 focusKey={focusKey}
+                onArtworkFailure={onArtworkFailure}
                 {...attributes}
             />
         );
@@ -38,16 +43,15 @@ export function Poster({
         >
             <span class="poster-art">
                 {item.poster ? (
-                    <img
+                    <ArtworkImage
+                        key={item.poster}
                         src={item.poster}
-                        loading="lazy"
-                        alt=""
-                        onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                        }}
+                        onFailure={onArtworkFailure}
                     />
                 ) : null}
-                <span class="poster-fallback">{item.title}</span>
+                <span class="poster-fallback">
+                    {tvDisplayTitle(item.title)}
+                </span>
                 {plain ? null : (
                     <small>
                         {item.kind === 'series'
@@ -58,7 +62,7 @@ export function Poster({
                     </small>
                 )}
             </span>
-            <strong>{item.title}</strong>
+            <strong>{tvDisplayTitle(item.title)}</strong>
             <span class="muted">
                 {sourceName ??
                     (saved

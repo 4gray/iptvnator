@@ -104,6 +104,80 @@ describe('hosted device pairing routes', () => {
             ).toMatchObject({ status: 404 });
         }));
 
+    it('revokes every mode atomically through the owner route, including pending approvals and sessions', () =>
+        withTempStorage(async ({ database }) => {
+            const store = new DevicePairingStore(database.sqlite);
+            const { send } = fixture(store, true);
+            const issue = () => {
+                const claim = store.start('Synthetic TV')!;
+                store.approve(claim.claimId);
+                return claim;
+            };
+            const paired = issue();
+            const result = store.complete(paired.claimId, paired.claimSecret);
+            if (result?.status !== 'approved') throw new Error('Missing token');
+            const pending = issue();
+            const cf = store.invite(origin, true)!;
+            const key = 'a'.repeat(43);
+            expect(
+                store.registerCloudflareDevice(
+                    cf.inviteId,
+                    origin,
+                    'Browser',
+                    key
+                )
+            ).toBe('active');
+            const device = store.list(true).devices[0];
+            expect(store.setApproval(device.id, true, true)).toBe(true);
+            const delegated = store.invite(origin, true, device.id)!;
+            const oldInvite = store.invite()!;
+            store.setPassword(password);
+            const session = store.createSession(password)!;
+            const revoke = { method: 'DELETE', path: '/v1/devices' };
+            expect(
+                await send({
+                    ...revoke,
+                    headers: {
+                        'x-test-browser': 'yes',
+                        authorization: 'Bearer ' + adminCode,
+                    },
+                })
+            ).toMatchObject({ status: 403 });
+            expect(store.accepts(result.token)).toBe(true);
+            expect(store.cloudflareDevice(key)).toBe('active');
+            expect(await send(revoke)).toMatchObject({ status: 204 });
+            expect(store.list().devices).toEqual([]);
+            expect(store.list(true).devices).toEqual([]);
+            expect(store.accepts(result.token)).toBe(false);
+            expect(store.cloudflareDevice(key)).toBe('revoked');
+            expect(store.cloudflareApprover(key)).toBeUndefined();
+            expect(
+                store.registerCloudflareDevice(
+                    delegated.inviteId,
+                    origin,
+                    'Browser',
+                    key
+                )
+            ).toBe('revoked');
+            expect(store.claim(oldInvite.inviteId, 'Late')).toBeNull();
+            expect(
+                store.complete(pending.claimId, pending.claimSecret)
+            ).toBeNull();
+            expect(store.acceptsSession(session)).toBe(false);
+            expect(store.passwordConfigured()).toBe(true);
+            expect(await send(revoke)).toMatchObject({ status: 204 });
+            // Explicit fresh owner approval still works.
+            const fresh = store.invite(origin, true)!;
+            expect(
+                store.registerCloudflareDevice(
+                    fresh.inviteId,
+                    origin,
+                    'Browser',
+                    key
+                )
+            ).toBe('active');
+        }));
+
     it('binds tunnel invitations to the configured origin and reports capacity exhaustion', () =>
         withTempStorage(async ({ database }) => {
             const store = new DevicePairingStore(database.sqlite);

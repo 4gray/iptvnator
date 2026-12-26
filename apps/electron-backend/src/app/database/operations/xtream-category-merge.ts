@@ -83,6 +83,14 @@ export async function mergeXtreamCategories(
                     ],
                     set: {
                         name: sql`excluded.name`,
+                        // Kept numeric rows cannot silently transfer category
+                        // preferences across collapsed or renamed raw IDs.
+                        rawCategoryId: sql`CASE
+                            WHEN excluded.raw_category_id IS NULL OR excluded.raw_category_id = '' THEN ''
+                            WHEN ${schema.categories.rawCategoryId} = '' THEN ''
+                            WHEN ${schema.categories.name} <> excluded.name THEN ''
+                            WHEN ${schema.categories.rawCategoryId} IS NOT NULL AND ${schema.categories.rawCategoryId} <> excluded.raw_category_id THEN ''
+                            ELSE excluded.raw_category_id END`,
                         hidden: sql`excluded.hidden`,
                         locked: sql`excluded.locked`,
                         providerOrder: sql`excluded.provider_order`,
