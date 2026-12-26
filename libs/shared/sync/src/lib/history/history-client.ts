@@ -14,6 +14,7 @@ import {
     type HistoryScope,
     type HistoryStore,
     type HistoryOperation,
+    type HistoryRecord,
     type HistoryResult,
     type HistoryState,
 } from '@iptvnator/shared/interfaces/history-sync';
@@ -30,6 +31,17 @@ type HistoryCommand = Pick<
 > & {
     viewedAt?: number;
 };
+
+/** An older or identical server state leaves the stored record as it is. */
+function replacesHistoryBase(
+    { base }: HistoryRecord,
+    state: HistoryState
+): boolean {
+    return (
+        state.revision >= base.revision &&
+        JSON.stringify(state) !== JSON.stringify(base)
+    );
+}
 
 export interface HistoryOptions {
     instanceId: string;
@@ -136,19 +148,25 @@ export class HistorySyncClient {
         let changed = this.observed.get(sourceId) !== seen;
         this.contexts.set(sourceId, scope);
         this.rememberContexts();
-        await this.store.mutate(scope, (current) => {
+        const assertOwner = (): void => {
             this.current(scope);
             if (this.options.consent() !== generation)
                 throw new Error('History consent changed');
-            const record = current ?? emptyHistoryRecord();
-            if (body.state.revision < record.base.revision) return record;
-            if (
-                !current ||
-                JSON.stringify(body.state) !== JSON.stringify(record.base)
-            )
+        };
+        // An idle poll only reads: committing rewrites the whole record.
+        const stored = await this.store.read(scope);
+        assertOwner();
+        if (!stored || replacesHistoryBase(stored, body.state))
+            await this.store.mutate(scope, (current) => {
+                assertOwner();
+                if (current && !replacesHistoryBase(current, body.state))
+                    return current;
                 changed = true;
-            return { ...record, base: body.state };
-        });
+                return {
+                    ...(current ?? emptyHistoryRecord()),
+                    base: body.state,
+                };
+            });
         this.observed.set(sourceId, seen);
         if (changed) this.options.changed();
         return scope;

@@ -1904,7 +1904,11 @@ Projection filters locked categories first; archival import stays complete.
 History refresh first reuses the source service to verify transport after startup
 or an outage. Verified contexts are persisted in canonical source-ID order, so
 unchanged polling cannot trigger reciprocal storage-event refreshes between tabs
-with different context insertion orders. History invalidation reuses the
+with different context insertion orders. An idle history poll does not write: it
+reads the stored record and commits only when the record is missing or the server
+state is not older and differs from the stored base. Consent, profile and source
+incarnation are rechecked after that read, and a commit decides again on the
+record it replaces, so queued and local work survives. History invalidation reuses the
 collection page's guarded reload, retaining nested detail/player ownership.
 Mixed-runtime tests are in `history-sync.e2e.ts` and `history-provider-sync.e2e.ts`
 under the isolated source-sync Playwright configuration. Protocol, real multi-tab
