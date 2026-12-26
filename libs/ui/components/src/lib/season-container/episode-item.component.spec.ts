@@ -137,6 +137,19 @@ describe('EpisodeItemComponent', () => {
         expect(target.getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('releases pointer focus for playback shortcuts but keeps keyboard focus', () => {
+        fixture.detectChanges();
+        const target = q(
+            '[data-testid="episode-play-target"]'
+        ) as HTMLButtonElement;
+        target.focus();
+        target.click();
+        expect(document.activeElement).toBe(target);
+
+        target.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+        expect(document.activeElement).not.toBe(target);
+    });
+
     it('emits the watched toggle without playing', () => {
         const played = vi.fn();
         const toggled = vi.fn();
