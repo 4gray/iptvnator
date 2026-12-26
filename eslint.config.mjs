@@ -20,6 +20,13 @@ const consoleUsageBaseline = JSON.parse(
     )
 );
 
+// esquery requires escaped slashes in selector regular expressions.
+// Both renderer rule sets below need this check: flat config replaces rule arrays.
+const dynamicEpgStoreImport = {
+    selector: String.raw`ImportExpression[source.value=/^@iptvnator\u002Fshared\u002Fepg-store(\u002F|$)/]`,
+    message: 'Keep XMLTV storage in a Node backend or worker.',
+};
+
 const legacyBareAliases = [
     'components',
     'm3u-state',
@@ -295,6 +302,7 @@ export default [
         ],
         ignores: ['libs/shared/epg-store/**'],
         rules: {
+            'no-restricted-syntax': ['error', dynamicEpgStoreImport],
             '@typescript-eslint/no-restricted-imports': [
                 'error',
                 {
@@ -304,8 +312,7 @@ export default [
                                 '@iptvnator/shared/epg-store',
                                 '@iptvnator/shared/epg-store/*',
                             ],
-                            message:
-                                'Keep XMLTV storage in a Node backend or worker.',
+                            message: dynamicEpgStoreImport.message,
                         },
                     ],
                 },
@@ -431,6 +438,7 @@ export default [
         rules: {
             'no-restricted-syntax': [
                 'error',
+                dynamicEpgStoreImport,
                 {
                     selector: "Literal[value='smooth']",
                     message:

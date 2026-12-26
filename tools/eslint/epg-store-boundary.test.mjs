@@ -3,19 +3,27 @@ import { it } from 'node:test';
 import { ESLint } from 'eslint';
 
 it('keeps the XMLTV store in the Node runtimes even with renderer rule overrides', async () => {
-    const rule = '@typescript-eslint/no-restricted-imports';
     const eslint = new ESLint({
         overrideConfigFile: 'eslint.config.mjs',
-        ruleFilter: ({ ruleId }) => ruleId === rule,
+        ruleFilter: ({ ruleId }) =>
+            [
+                '@typescript-eslint/no-restricted-imports',
+                'no-restricted-syntax',
+            ].includes(ruleId),
     });
     const violations = async (filePath) => {
         const [result] = await eslint.lintText(
-            "import { runEpgImport } from '@iptvnator/shared/epg-store';",
+            [
+                "import { runEpgImport } from '@iptvnator/shared/epg-store';",
+                "export * from '@iptvnator/shared/epg-store';",
+                "const load = () => import('@iptvnator/shared/epg-store');",
+                "const query = () => import('@iptvnator/shared/epg-store/queries');",
+                "const other = () => import('@iptvnator/shared/epg-store-other');",
+            ].join('\n'),
             { filePath }
         );
         assert.equal(result.fatalErrorCount, 0);
-        return result.messages.filter((message) => message.ruleId === rule)
-            .length;
+        return result.messages.map((message) => message.line);
     };
     for (const path of [
         'apps/web/src/main.ts',
@@ -23,12 +31,12 @@ it('keeps the XMLTV store in the Node runtimes even with renderer rule overrides
         'libs/services/src/index.ts',
         'libs/workspace/shell/feature/src/index.ts',
     ]) {
-        assert.equal(await violations(path), 1, path);
+        assert.deepEqual(await violations(path), [1, 2, 3, 4], path);
     }
     for (const path of [
         'apps/electron-backend/src/main.ts',
         'apps/web-backend/src/main.ts',
     ]) {
-        assert.equal(await violations(path), 0, path);
+        assert.deepEqual(await violations(path), [], path);
     }
 });
