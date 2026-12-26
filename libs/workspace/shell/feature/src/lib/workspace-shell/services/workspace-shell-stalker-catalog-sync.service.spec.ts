@@ -18,6 +18,12 @@ jest.mock('./portal-stores/stalker-catalog-sync-loader', () => ({
     ...jest.requireMock('@iptvnator/portal/stalker/data-access'),
     ...jest.requireMock('@iptvnator/portal/stalker/data-access/store'),
     runDueStalkerCatalogChecks: (...args: unknown[]) => runDue(...args),
+    // Hidden category 9 of the movies; no lock.
+    resolveStalkerWithheldCategoryIds: (
+        _lock: unknown,
+        _id: string,
+        type: string
+    ) => new Set(type === 'vod' ? ['9'] : []),
 }));
 jest.mock('@iptvnator/portal/stalker/data-access', () => ({
     StalkerCatalogSyncService: class {},
@@ -66,6 +72,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         record: (id: string) => records()[id] ?? { intervalDays: 0 },
         setInterval: jest.fn(),
         markSeen: jest.fn(),
+        dismiss: jest.fn(),
     };
     const setContentSortMode = jest.fn();
     const reloadContent = jest.fn();
@@ -456,6 +463,35 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
             ]);
         });
 
+        it('drops a closed report and its counts from the panel', async () => {
+            snapshots.set({ 'portal-1': finished() });
+            records.set({
+                'portal-1': result({ added: { vod: 14 } }),
+            });
+            create();
+            await settle();
+            expect(service.view()?.result?.dismissLabel).toBe('CLOSE');
+
+            service.runAction('dismiss-result');
+            expect(checks.dismiss).toHaveBeenCalledWith('portal-1');
+
+            records.set({
+                'portal-1': result({
+                    added: { vod: 14 },
+                    seen: true,
+                    dismissed: true,
+                }),
+            });
+            await settle();
+            const view = service.view();
+            expect(view?.result).toBeUndefined();
+            expect(view?.state).toBe('idle');
+            expect(view?.rows.map((row) => row.delta)).toEqual([
+                undefined,
+                undefined,
+            ]);
+        });
+
         it('says that nothing is new without asking for attention', async () => {
             snapshots.set({ 'portal-1': finished() });
             records.set({ 'portal-1': result({}) });
@@ -520,6 +556,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
 
             localStorage.setItem('stalker-category-sort-mode', 'name-asc');
             service.runAction('show-new');
+            await settle();
             // The new titles lead only a list sorted by date.
             expect(setContentSortMode).toHaveBeenCalledWith('date-desc');
             expect(localStorage.getItem('stalker-category-sort-mode')).toBe(
@@ -533,8 +570,38 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
             ]);
             // The section may already be on screen: the list is read again
             // so it shows what the check stored.
-            expect(reloadContent).not.toHaveBeenCalled();
+            expect(reloadContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('opens the "New" row of the section with more new titles', async () => {
+            const snapshot = finished();
+            snapshots.set({
+                'portal-1': {
+                    ...snapshot,
+                    // Movies: 3 new, 2 of them in hidden category 9.
+                    types: snapshot.types.map((state) => ({
+                        ...state,
+                        newCounts: (state.type === 'vod'
+                            ? { '7': 1, '9': 2 }
+                            : { '3': 1, '': 1 }) as Record<string, number>,
+                    })),
+                },
+            });
+            records.set({ 'portal-1': result({ added: { vod: 1 } }) });
+            create();
             await settle();
+
+            service.runAction('show-new');
+            await settle();
+            expect(router.navigate).toHaveBeenCalledWith([
+                '/workspace',
+                'stalker',
+                'portal-1',
+                'series',
+                '@new',
+            ]);
+            expect(setContentSortMode).not.toHaveBeenCalled();
+            // An open New list is read again as well.
             expect(reloadContent).toHaveBeenCalledTimes(1);
         });
 

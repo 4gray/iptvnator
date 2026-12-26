@@ -11,6 +11,11 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import {
     APP_UPDATE_STATUS_CHANGED,
     OPEN_FILE,
+    COUCH_HOME_PRESSED,
+    COUCH_SET_ACTIVE,
+    COUCH_START_DICTATION,
+    COUCH_TUNE,
+    COUCH_VOICE_PRESSED,
     WINDOW_BACK_REQUESTED,
     WINDOW_GET_ZOOM_LEVEL,
     WINDOW_ZOOM_LEVEL_APPLIED,
@@ -51,6 +56,7 @@ import type {
     EmbeddedMpvSession,
     EmbeddedMpvSupport,
     ElectronBridgeApi,
+    CouchChannelRequest,
     ElectronBridgeBackGestureSource,
     ElectronBridgeAppUpdateStatus,
     ElectronBridgeDbOperationEvent,
@@ -306,11 +312,11 @@ const electronApi: ElectronBridgeApi = {
     },
     // Remote control channel change listener
     onChannelChange: (
-        callback: (data: { direction: 'up' | 'down' }) => void
+        callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => {
         const handler = (
             _event: Electron.IpcRendererEvent,
-            data: { direction: 'up' | 'down' }
+            data: { direction: 'up' | 'down'; steps?: number }
         ) => callback(data);
         ipcRenderer.on('CHANNEL_CHANGE', handler);
         return () => ipcRenderer.off('CHANNEL_CHANGE', handler);
@@ -465,6 +471,21 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(WINDOW_BACK_REQUESTED, handler);
         return () => ipcRenderer.off(WINDOW_BACK_REQUESTED, handler);
     },
+    tuneCouchChannel: (request: CouchChannelRequest) =>
+        ipcRenderer.invoke(COUCH_TUNE, request),
+    setCouchModeActive: (active: boolean) =>
+        ipcRenderer.invoke(COUCH_SET_ACTIVE, active),
+    onCouchHomePressed: (callback: () => void) => {
+        const handler = () => callback();
+        ipcRenderer.on(COUCH_HOME_PRESSED, handler);
+        return () => ipcRenderer.off(COUCH_HOME_PRESSED, handler);
+    },
+    onCouchVoicePressed: (callback: () => void) => {
+        const handler = () => callback();
+        ipcRenderer.on(COUCH_VOICE_PRESSED, handler);
+        return () => ipcRenderer.off(COUCH_VOICE_PRESSED, handler);
+    },
+    startCouchDictation: () => ipcRenderer.invoke(COUCH_START_DICTATION),
     onWindowCloseRequested: (callback: (requestId: number) => void) => {
         const handler = (
             _event: Electron.IpcRendererEvent,
@@ -818,10 +839,14 @@ const electronApi: ElectronBridgeApi = {
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY'] !== '1',
     compactM3uMetadataEnabled:
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_METADATA'] !== '1',
+    textPlaylistWriteEnabled:
+        process.env['IPTVNATOR_DISABLE_PLAYLIST_TEXT_WRITE'] !== '1',
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
     splitPlaylistReadEnabled:
         process.env['IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ'] !== '1',
+    xtreamContentTextReadEnabled:
+        process.env['IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ'] !== '1',
     dbGetAppPlaylist: (
         playlistId: string,
         _operationId?: string,

@@ -12,8 +12,8 @@ import {
     PlaylistsService,
     PlaylistStorageBackend,
     RuntimeCapabilitiesService,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     SettingsDeleteAllPlaylistsDialogComponent,
     SettingsDeleteAllPlaylistsDialogData,

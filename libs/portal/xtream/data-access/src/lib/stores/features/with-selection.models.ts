@@ -63,6 +63,8 @@ export interface SelectionState {
     /** Catalog genre bar selection (movies and series); null shows all */
     genreFilter: CatalogGenreKey | null;
     watchStateFilter: PortalWatchStateFilter;
+    /** Movies: one card for the HD, 4K and other versions of a film */
+    groupVersions: boolean;
     isLoadingDetails: boolean;
     detailsError: string | null;
 }
@@ -81,6 +83,7 @@ export const initialSelectionState: SelectionState = {
     minRating: null,
     genreFilter: null,
     watchStateFilter: null,
+    groupVersions: false,
     isLoadingDetails: false,
     detailsError: null,
 };

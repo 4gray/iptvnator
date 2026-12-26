@@ -19,14 +19,12 @@ import {
     DataService,
     DbOperationEvent,
     PlaybackPositionService,
-    PlaylistDeleteActionService,
-    PlaylistRefreshService,
     RuntimeCapabilitiesService,
-    SortBy,
-    SortOrder,
-    SortService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
+import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
+import { SortBy, SortOrder, SortService } from '@iptvnator/services/sort';
 import {
     CONNECTIVITY_GUARD_RESET,
     PLAYLIST_UPDATE,

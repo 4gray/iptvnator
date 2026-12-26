@@ -9,10 +9,10 @@ import {
     DatabaseService,
     type DbOperationEvent,
     isDbAbortError,
-    resetHostConnectivityGuard,
     SourceActivityService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     PlaylistMeta,

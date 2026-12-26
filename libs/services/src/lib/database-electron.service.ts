@@ -705,7 +705,11 @@ export class DatabaseService {
                     type,
                     guard
                 ),
-            () => window.electron.dbGetContent(playlistId, type)
+            async () => {
+                const { readXtreamContent } =
+                    await import('./xtream-content-read-join');
+                return readXtreamContent(window.electron, playlistId, type);
+            }
         );
     }
 

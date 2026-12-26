@@ -631,11 +631,17 @@ count.
 - Callers do not pass the argument themselves.
   `PlaylistStorageBackend.localDocumentStore()` returns the bridge with
   `dbGetAppPlaylist` replaced by the two-part read
-  (`withSplitPlaylistRead`), so `PlaylistsService`, `SyncedPlaylistStore`
-  and every other reader of the document store get it;
-  `StreamResolverService`, which has no store, calls `readAppPlaylist`. A
-  new reader of `window.electron.dbGetAppPlaylist` must use one of the two;
-  a direct call still works and gets the whole object the slow way.
+  (`withPlaylistTextTransfer`, `playlist-text-transfer-store.ts`), so
+  `PlaylistsService`, `SyncedPlaylistStore` and every other reader of the
+  document store get it; `StreamResolverService`, which has no store, wraps
+  the bridge with `withPlaylistTextTransfer` itself. A new reader of
+  `window.electron.dbGetAppPlaylist` must go through one of the two; a
+  direct call still works and gets the whole object the slow way.
+- The page-side join (`readAppPlaylist`) is not startup code. The store
+  imports it on demand (`playlist-text-transfer-join.ts`) with the first
+  playlist read or save, so it stays out of `launch/renderer.initialBytes`.
+  Do not import `readAppPlaylist` statically from code that loads with the
+  app.
 - `document` and `channels` are `null`, and `playlist` is the whole read,
   for everything the split does not cover: an Xtream or Stalker row (no
   `playlist.items`), a document that is not valid JSON, or one whose
@@ -647,8 +653,9 @@ count.
 - A debug trace reports `document` by its length only
   (`summarizeForTrace`). The depth limit keeps channels of a playlist
   object out of a trace; the head of the text would not.
-- The self-hosted server, the PWA and the write path
-  (`DB_UPSERT_APP_PLAYLIST`) are unchanged.
+- The self-hosted server and the PWA are unchanged. The write path
+  (`DB_UPSERT_APP_PLAYLIST`) has its own text form, described in the next
+  section.
 
 Click on the source row to the first channel row, one build with the kill
 switch set and unset in alternating rounds (cloud VM, median of five; the
@@ -662,12 +669,97 @@ VM is four to five times slower than an Apple Silicon Mac):
 
 What is left at 100,000 channels: about 0.1 s to read the text, 0.15 s for
 SQLite to cut the channels out, 0.1 s to hand the text over and 0.3 s in
-the page to parse it and render the first rows. The write path still sends
-the playlist as an object in the other direction (import, URL refresh).
+the page to parse it and render the first rows.
 
 `IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ=1` at Electron launch makes the
 bridge stop offering the two-part read (`splitPlaylistReadEnabled`), and
 every reader gets the whole object again. Remove within two releases.
+
+## M3U document save as text (Electron)
+
+Saving a large M3U playlist waited for the same copies in the other
+direction. `dbUpsertAppPlaylist` handed the playlist object to the context
+bridge, which copied it channel by channel into the preload; the structured
+clone then copied it to the main process and once more to the worker. It is
+every whole-document write: the import of a file or a URL, a URL refresh
+and any change that goes through `PlaylistsService`. The window does the
+first two copies itself, so it stood still for most of the wait.
+
+The page therefore sends the playlist as text (`AppPlaylistTextWrite`,
+`libs/shared/interfaces/src/lib/app-playlist-text-write.ts`) in place of
+the object:
+
+- `_id`: the playlist id. It stays at the top level because the preload
+  performance markers and the request identity captures of the benchmarks
+  read it from the first argument of the save.
+- `document`: `JSON.stringify(playlist)`, made once in the page.
+- `channels`: how many channels the page counted in
+  `playlist.playlist.items` (0 for a playlist without a channel list).
+
+It is the same bridge method, IPC channel and worker operation, so traces,
+the preload performance markers and the benchmark inventories keyed on
+those names cover both forms. The worker (`upsertAppPlaylistWrite`,
+`playlist-text-write.operations.ts`) parses the text and hands the object
+to the unchanged `upsertAppPlaylist`, so the row codec, the conflict
+update, the search index and the `serialize.playlist` and `sqlite.write`
+phases are those of an object save.
+
+- Callers do not build the text themselves. The store that
+  `PlaylistStorageBackend.localDocumentStore()` returns
+  (`withPlaylistTextTransfer`) has `dbUpsertAppPlaylist` replaced by
+  `writeAppPlaylist`, so the import, the refresh, `SyncedPlaylistStore` and
+  every other writer of the document store get it. It covers every playlist
+  kind; an Xtream or Stalker row is a small text. A direct call of
+  `window.electron.dbUpsertAppPlaylist` with an object still works and is
+  copied the slow way.
+- The worker writes nothing from a text it cannot take as that playlist:
+  text that is not JSON or not an object, another `_id` inside than
+  outside, or another number of channels than the page counted. It answers
+  `{ success: false, textRejected: true }`, and `writeAppPlaylist` then
+  sends the object. A write that fails rejects the call as before and is
+  not sent twice.
+- A playlist without a string `_id`, or one `JSON.stringify` cannot turn
+  into text, is sent as the object.
+- The page-side helper (`writeAppPlaylist`) is not startup code. The store
+  imports it on demand together with the two-part read
+  (`playlist-text-transfer-join.ts`). Do not import it statically from code
+  that loads with the app.
+- A debug trace reports `document` by its length only
+  (`summarizeForTrace`), for the save as for the read.
+- The worker parses the text and `buildPlaylistRow` turns the object into
+  text again (about 0.15 s of the handler at 100,000 channels on the cloud
+  VM). That keeps one write path for both forms; storing the received text
+  as it is would need the codec to accept text.
+- The self-hosted server, the PWA and the batch write of the migrations
+  (`DB_UPSERT_APP_PLAYLISTS`) are unchanged.
+
+`dbUpsertAppPlaylist` called from the page with the stored playlist, one
+build with both forms in alternating rounds (cloud VM, median of five; the
+text column includes `JSON.stringify` in the page):
+
+| Channels | As an object | As text | Main-process handler | Until the preload has the answer |
+| --- | --- | --- | --- | --- |
+| 10,000 | 240 ms | 77 ms | 78 -> 57 ms | 143 -> 65 ms |
+| 50,000 | 1,531 ms | 414 ms | 427 -> 294 ms | 797 -> 339 ms |
+| 100,000 | 3,088 ms | 722 ms | 905 -> 524 ms | 1,641 -> 605 ms |
+
+What is left at 100,000 channels: about 0.12 s in the page for
+`JSON.stringify`, 0.08 s to hand the text over and 0.52 s in the
+main-process handler, which is the worker's parse, row and write.
+
+The app's own import of a file with as many channels, from choosing the
+file to the first channel row, one run each with the kill switch set and
+unset:
+
+| Channels | Object save | Text save | The save inside it (preload) | Main process RSS growth |
+| --- | --- | --- | --- | --- |
+| 10,000 | 1,439 ms | 1,286 ms | 146 -> 84 ms | 42 -> 32 MB |
+| 50,000 | 3,304 ms | 2,610 ms | 986 -> 475 ms | 223 -> 181 MB |
+| 100,000 | 5,447 ms | 3,662 ms | 1,760 -> 954 ms | 472 -> 388 MB |
+
+`IPTVNATOR_DISABLE_PLAYLIST_TEXT_WRITE=1` at Electron launch makes the
+bridge stop offering the text form (`textPlaylistWriteEnabled`), and every
+writer sends the object again. Remove within two releases.
 
 ## M3U channel search index (Electron)
 
@@ -2847,7 +2939,10 @@ no URL or credential). A result kept for an edited address or account is
 ignored, and the next check starts the history over. Deleting a source or
 resetting the library clears its entry. The Sources page keeps every
 library source checked while it is open (`keepSourcesChecked`), so a status
-filter never hides the sources it is waiting for. See the [UI guidelines](iptvnator-ui-guidelines.md#network-source-indicators-electron).
+filter never hides the sources it is waiting for. The choice between several
+copies of a title reads the same status, see
+[which source a title opens in](tmdb-metadata-enrichment.md#which-source-a-title-opens-in).
+See the [UI guidelines](iptvnator-ui-guidelines.md#network-source-indicators-electron).
 
 Checks are demand-driven, never a startup readiness barrier: four at a time,
 two per origin, shared between surfaces. Known results remain visible during
@@ -2869,7 +2964,10 @@ and successful checks do not broadcast catalog response events. When newer accou
 during a probe, both the cache and the waiting caller retain that newer result.
 
 Account-disabled/expired evidence is separate from authorization errors,
-network failures and connectivity-guard pauses. Only explicit account evidence
+network failures and connectivity-guard pauses. The Xtream probe asks up to
+three actions, and two failures open the guard: the refusal of the third does
+not replace the failure before it, or a dead portal would stay "unknown".
+Only explicit account evidence
 is eligible for automatic cleanup selection. Live snapshots are session-only.
 Committed SQLite connection edits and deletions publish inventory events that
 invalidate pending evidence, including deferred explicit retries. Retry now explicitly

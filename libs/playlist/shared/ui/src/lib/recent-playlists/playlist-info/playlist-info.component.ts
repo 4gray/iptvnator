@@ -29,12 +29,12 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, Subscription } from 'rxjs';
 import {
-    createXtreamConnectionTestState,
-    injectTranslationTick,
     PlaylistsService,
     PlaylistStorageBackend,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
+import { createXtreamConnectionTestState } from '@iptvnator/services/xtream-connection-test-state';
 import {
     normalizeStalkerIdentityValue,
     normalizeStalkerMacAddress,
