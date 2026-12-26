@@ -20,11 +20,11 @@ import {
 } from '@iptvnator/m3u-state';
 import {
     ParentalLockService,
-    CategorySelectionService,
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import {
     Channel,
     EpgProgram,

@@ -4,10 +4,8 @@ import {
     XtreamApiService,
     XtreamCredentials,
 } from '../services/xtream-api.service';
-import {
-    CategorySelectionService,
-    ParentalLockService,
-} from '@iptvnator/services';
+import { ParentalLockService } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 
