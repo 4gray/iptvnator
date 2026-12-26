@@ -32,6 +32,35 @@ describe('EPG source settings synchronization', () => {
         injector.destroy();
     });
 
+    it('retries the saved sources when the backend disappears during playlist inventory', async () => {
+        const inventory = new Subject<never[]>();
+        const getAllPlaylists = jest.fn().mockReturnValueOnce(inventory).mockReturnValue(of([]));
+        const stale = jest.fn();
+        let backend: { reconcileEpgSources: jest.Mock } | undefined = {
+            reconcileEpgSources: stale,
+        };
+        const injector = Injector.create({
+            providers: [
+                EpgPreferencesService,
+                EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => backend },
+                { provide: PlaylistsService, useValue: { getAllPlaylists } },
+            ],
+        });
+        const sources = injector.get(EpgSourceSettingsService);
+        const first = sources.synchronize([' guide ']);
+        backend = undefined;
+        inventory.next([]);
+        await expect(first).rejects.toThrow('Failed to reconcile EPG sources');
+        expect(stale).not.toHaveBeenCalled();
+
+        const reconcileEpgSources = jest.fn().mockResolvedValue({ success: true });
+        backend = { reconcileEpgSources };
+        await sources.retryFailedReconciliation();
+        expect(reconcileEpgSources).toHaveBeenCalledWith(['guide']);
+        injector.destroy();
+    });
+
     it('uses the selected backend when queued inventory work executes', async () => {
         const desktop = jest.fn();
         window.electron = { reconcileEpgSources: desktop } as unknown as typeof window.electron;
