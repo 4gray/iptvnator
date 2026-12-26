@@ -615,6 +615,9 @@ previous and next buttons (`PlayerSceneStepsComponent`) and the current name
 over the bar while no hover label shows. The compact dock has none of the
 three. A row seeks and keeps the list open. "Previous" returns to the start
 of the current scene when more than 3 s into it, else to the scene before.
+Embedded MPV reports whole seconds, so a scene counts from the second its
+start falls in, and for 1.5 s after a request the next step counts from the
+requested scene, not from the lagging position.
 Page Up and Page Down step through any chapters, named or not, in either
 layout and flash the name. They are left alone without chapters, and in live
 views the channel list zaps with them first and prevents the event. The open

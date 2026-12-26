@@ -79,6 +79,7 @@ describe('chaptersCrowdBar', () => {
 describe('PlayerControlsComponent scenes', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
     const seekTo = vi.fn();
+    let now = 0;
     const state = signal(createEmptyControlsState());
 
     const query = <T extends HTMLElement>(id: string) =>
@@ -117,6 +118,7 @@ describe('PlayerControlsComponent scenes', () => {
 
     beforeEach(async () => {
         seekTo.mockClear();
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
         }).compileComponents();
@@ -136,7 +138,13 @@ describe('PlayerControlsComponent scenes', () => {
         });
     });
 
-    afterEach(() => fixture.destroy());
+    afterEach(() => {
+        fixture.destroy();
+        vi.restoreAllMocks();
+    });
+
+    /** Long enough for the last seek to have landed. */
+    const settle = () => (now += 5000);
 
     it('lists named scenes, marks the current one and seeks to a row', () => {
         show(NAMED, { positionSeconds: 300 });
@@ -187,12 +195,42 @@ describe('PlayerControlsComponent scenes', () => {
         click('player-controls-previous-scene');
         expect(seekTo).toHaveBeenLastCalledWith(250);
 
+        settle();
         // An exact seek may land one frame early; it is still this scene.
         show(NAMED, { positionSeconds: 249.96 });
         press('PageUp');
         expect(seekTo).toHaveBeenLastCalledWith(0);
+        settle();
         press('PageDown');
         expect(seekTo).toHaveBeenLastCalledWith(500);
+    });
+
+    it('moves on from a fractional start reported in whole seconds', () => {
+        show(
+            buildChapterTimelineSegments(
+                [
+                    { startSeconds: 0, title: 'Harbour' },
+                    { startSeconds: 250.5, title: 'Storm' },
+                    { startSeconds: 500, title: 'Dawn' },
+                ],
+                DURATION
+            ),
+            { positionSeconds: 250 }
+        );
+        expect(query('player-controls-timeline-scene')?.textContent).toContain(
+            'Storm'
+        );
+        press('PageDown');
+        expect(seekTo).toHaveBeenLastCalledWith(500);
+    });
+
+    it('adds up quick steps before the position catches up', () => {
+        show(NAMED, { positionSeconds: 10 });
+        press('PageDown');
+        press('PageDown');
+        expect(seekTo.mock.calls).toEqual([[250], [500]]);
+        press('PageUp');
+        expect(seekTo).toHaveBeenLastCalledWith(250);
     });
 
     it('leaves the keys alone without chapters or for programmes', () => {

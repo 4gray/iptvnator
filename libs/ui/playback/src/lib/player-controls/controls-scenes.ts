@@ -25,6 +25,8 @@ const MIN_AVERAGE_CHAPTER_WIDTH_PX = 24;
 const RESTART_SCENE_AFTER_SECONDS = 3;
 /** An exact seek may land on a frame that starts just before the chapter. */
 const SCENE_START_TOLERANCE_SECONDS = 0.1;
+/** How long a requested scene stands in for the position while a seek runs. */
+const SEEK_SETTLE_MS = 1500;
 
 /** `Chapter 12`, `Kapitel 3`, `Глава 4`: what tools write without a name. */
 const PLACEHOLDER_TITLE =
@@ -71,6 +73,9 @@ export interface ControlsScenesDeps {
  * names, because a hundred rows of "Scene 41" help nobody.
  */
 export class ControlsScenes {
+    /** The last scene asked for, so quick steps add up. */
+    private requested: { index: number; at: number } | null = null;
+
     constructor(private readonly deps: ControlsScenesDeps) {}
 
     readonly scenes = computed<PlayerScene[]>(() =>
@@ -104,13 +109,21 @@ export class ControlsScenes {
         () => this.listAvailable() && this.deps.menus.scenesOpen()
     );
 
-    /** Index of the scene at the current position; -1 before the first. */
+    /**
+     * Index of the scene at the current position; -1 before the first.
+     * Embedded MPV reports whole seconds, rounded down, so a scene counts
+     * from the second its start falls in.
+     */
     readonly currentIndex = computed(() => {
-        const position =
-            this.deps.timeline.value() + SCENE_START_TOLERANCE_SECONDS;
+        const position = this.deps.timeline.value();
         const scenes = this.scenes();
         let index = scenes.length - 1;
-        while (index >= 0 && scenes[index].startSeconds > position) {
+        while (
+            index >= 0 &&
+            Math.floor(
+                scenes[index].startSeconds - SCENE_START_TOLERANCE_SECONDS
+            ) > position
+        ) {
             index -= 1;
         }
         return index;
@@ -146,6 +159,7 @@ export class ControlsScenes {
     goTo(scene: PlayerScene): void {
         this.deps.reveal();
         if (this.canStep()) {
+            this.requested = { index: scene.number - 1, at: Date.now() };
             this.deps.controller().commands.seekTo(scene.startSeconds);
         }
     }
@@ -160,9 +174,14 @@ export class ControlsScenes {
             return false;
         }
         const scenes = this.scenes();
-        const index = this.currentIndex();
-        const intoScene =
-            this.deps.timeline.value() - (scenes[index]?.startSeconds ?? 0);
+        const pending =
+            this.requested && Date.now() - this.requested.at < SEEK_SETTLE_MS
+                ? this.requested
+                : null;
+        const index = pending?.index ?? this.currentIndex();
+        const intoScene = pending
+            ? 0
+            : this.deps.timeline.value() - (scenes[index]?.startSeconds ?? 0);
         const target =
             direction < 0 && intoScene > RESTART_SCENE_AFTER_SECONDS
                 ? index
