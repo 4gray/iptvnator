@@ -1,0 +1,248 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve, join } from 'node:path';
+
+const require = createRequire(
+    join(resolve('apps/tv-webos-service'), 'bootstrap.cjs')
+);
+const {
+    decodeOperation,
+    registerNativeLibrary,
+} = require('./native-library.cjs');
+const owner = 'com.iptvnator.tv.prototype';
+const base = {
+    backend: 'https://synthetic.example/api',
+    instanceId: 'synthetic',
+    path: '/v1/playlists?view=meta',
+    method: 'GET',
+    token: 'paired-secret',
+};
+
+test('scoped library operation allows only existing server routes and generated headers', () => {
+    const parsed = decodeOperation(base);
+    assert.deepEqual(parsed.headers, {
+        Accept: 'application/json',
+        Authorization: 'Bearer paired-secret',
+        'X-IPTVnator-Instance-Id': 'synthetic',
+    });
+    assert.equal(parsed.path, '/v1/playlists?view=meta');
+    for (const bad of [
+        { path: '/v1/instance' }, // public identity cannot carry a token
+        { path: '/anything' },
+        { path: '/v1/playlists?view=meta&view=meta' },
+        { path: '/v1/playlists/%2Fsecret' },
+        { method: 'PATCH' },
+        { headers: { Authorization: 'arbitrary' } },
+        { backend: 'http://public.example/api' },
+    ])
+        assert.throws(
+            () => decodeOperation({ ...base, ...bad }),
+            /Unsupported|Invalid/
+        );
+    assert.equal(
+        decodeOperation({ ...base, path: '/v1/instance', token: undefined })
+            .publicRequest,
+        true
+    );
+    assert.throws(() =>
+        decodeOperation({
+            ...base,
+            path: '/v1/profiles/85a3e9fd-d91b-4752-ac3d-676ec17aab23/unlock',
+            method: 'POST',
+            body: '{"pin":"1234","other":true}',
+        })
+    );
+});
+type Handler = (message: {
+    sender: string;
+    payload: unknown;
+    respond: (reply: { returnValue: boolean; errorText?: string }) => void;
+}) => void;
+test('native library sends no bearer before public instance matches and rejects foreign Luna callers', async () => {
+    const methods = new Map<string, Handler>();
+    const calls: Array<{ path: string; headers: Record<string, string> }> = [];
+    let instance = 'replaced';
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            path: string,
+            _method: string,
+            headers: Record<string, string>,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            calls.push({ path, headers });
+            queueMicrotask(() =>
+                callback(null, {
+                    status: 200,
+                    headers: {},
+                    body: JSON.stringify(
+                        path === '/v1/instance'
+                            ? {
+                                  service: 'iptvnator',
+                                  apiVersion: 1,
+                                  storage: 'server',
+                                  auth: 'token',
+                                  instanceId: instance,
+                              }
+                            : []
+                    ),
+                })
+            );
+            return () => undefined;
+        }
+    );
+    const handler = methods.get('libraryRequest');
+    assert.ok(handler);
+    const call = (sender: string, payload: unknown = base) =>
+        new Promise<{ returnValue: boolean; errorText?: string }>((resolve) =>
+            handler({ sender, payload, respond: resolve })
+        );
+    assert.equal((await call('com.foreign')).returnValue, false);
+    assert.equal(calls.length, 0);
+    assert.equal((await call(owner)).returnValue, false);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].headers.Authorization, undefined);
+    instance = 'synthetic';
+    assert.equal((await call(owner)).returnValue, true);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[1].headers.Authorization, undefined);
+    assert.equal(calls[2].headers.Authorization, 'Bearer paired-secret');
+    const deviceKey = 'a'.repeat(43);
+    instance = 'replaced';
+    assert.equal(
+        (await call(owner, { ...base, deviceKey })).returnValue,
+        false
+    );
+    assert.equal(calls[3].headers.Authorization, 'Bearer paired-secret');
+    assert.equal(calls[3].headers['X-IPTVnator-Device-Key'], undefined);
+    instance = 'synthetic';
+    assert.equal((await call(owner, { ...base, deviceKey })).returnValue, true);
+    assert.equal(calls[4].headers['X-IPTVnator-Device-Key'], undefined);
+    assert.equal(calls[5].headers['X-IPTVnator-Device-Key'], deviceKey);
+});
+
+test('native Default PIN is allowed only at the exact unlock route', () => {
+    const pin = {
+        ...base,
+        method: 'POST',
+        path: '/v1/profiles/default/unlock',
+        body: '{"pin":"1234"}',
+    };
+    assert.equal(decodeOperation(pin).path, pin.path);
+    for (const path of [
+        '/v1/profiles/default',
+        '/v1/profiles/default/unlock/extra',
+        '/v1/profiles/not-a-uuid/unlock',
+    ])
+        assert.throws(() => decodeOperation({ ...pin, path }));
+    assert.throws(() =>
+        decodeOperation({ ...pin, body: '{"pin":"1234","bypass":true}' })
+    );
+});
+
+test('native metadata allows only the advertised bounded source-fenced operation and exact ETag', () => {
+    const req = {
+        ...base,
+        path: '/v1/playlists/source/provider-meta?action=get_series_info&mediaId=42',
+        ifMatch: '"revision"',
+    };
+    assert.equal(decodeOperation(req).headers['If-Match'], '"revision"');
+    for (const patch of [
+        { ifMatch: undefined },
+        { path: req.path + '&password=secret' },
+        { path: '/v1/playlists/source/provider-meta?action=get_account_info' },
+        {
+            path: '/v1/playlists/source/provider-meta?action=get_short_epg&mediaId=42&limit=999',
+        },
+    ])
+        assert.throws(() => decodeOperation({ ...req, ...patch }));
+});
+
+test('native catalogue fence refuses downgraded capability before sending a bearer or page', async () => {
+    let call: Handler | undefined;
+    const paths: string[] = [];
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                if (name === 'libraryRequest') call = handler;
+            },
+        },
+        owner,
+        (
+            _target: unknown,
+            path: string,
+            _method: string,
+            headers: Record<string, string>,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            paths.push(path);
+            assert.equal(headers.Authorization, undefined);
+            queueMicrotask(() =>
+                callback(null, {
+                    status: 200,
+                    headers: {},
+                    body: JSON.stringify({
+                        service: 'iptvnator',
+                        apiVersion: 1,
+                        storage: 'server',
+                        auth: 'token',
+                        instanceId: 'synthetic',
+                        capabilities: ['xtream-catalogue-v1'],
+                    }),
+                })
+            );
+            return () => undefined;
+        }
+    );
+    assert.ok(call);
+    const reply = await new Promise<{ returnValue: boolean }>((resolve) =>
+        call!({
+            sender: owner,
+            payload: {
+                ...base,
+                path: '/v1/playlists/source/catalog?kind=movie&page=0&limit=40',
+                ifMatch: '"revision"',
+                requireCatalogueFence: true,
+            },
+            respond: resolve,
+        })
+    );
+    assert.equal(reply.returnValue, false);
+    assert.deepEqual(paths, ['/v1/instance']);
+    assert.throws(() =>
+        decodeOperation({ ...base, requireCatalogueFence: true })
+    );
+});
+
+test('native warm artwork allows exact bounded IDs only', () => {
+    const catalog = '/v1/playlists/source/catalog?';
+    const ids = encodeURIComponent('["1","2"]');
+    const op = (query: string) =>
+        decodeOperation({
+            ...base,
+            path: catalog + query,
+            ifMatch: '"revision"',
+        });
+    assert.ok(op('kind=movie&cacheOnly=1&ids=' + ids));
+    for (const query of [
+        'cacheOnly=1',
+        'cacheOnly=1&ids=' + ids + '&page=1',
+        'cacheOnly=1&ids=' + ids + '&limit=1',
+        'cacheOnly=1&ids=' + ids + '&refresh=1',
+        'cacheOnly=1&ids=' + ids + '&q=search',
+    ])
+        assert.throws(() => op(query));
+});

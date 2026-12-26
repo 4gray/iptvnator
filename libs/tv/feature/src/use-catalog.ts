@@ -13,6 +13,7 @@ import {
 } from '@iptvnator/tv/util';
 import { Route } from './navigation';
 const empty = (): Catalog => ({ items: [], total: 0, page: 0, categories: [] });
+const EMPTY_VISIBLE = empty();
 const LOAD_FAILED = 'Could not load titles. Check the connection and retry.';
 /** A size limit retrying cannot pass; only a home server's is a setting. */
 export const SIZE_LIMIT_ADVICE =
@@ -187,7 +188,7 @@ export function useCatalog(
         };
     }, [key, active]);
     return {
-        catalog: state.key === key ? state.catalog : empty(),
+        catalog: state.key === key ? state.catalog : EMPTY_VISIBLE,
         catalogBusy: active && state.busy,
         catalogError: state.key === key ? state.error : '',
         hasMore: state.key === key && state.more,

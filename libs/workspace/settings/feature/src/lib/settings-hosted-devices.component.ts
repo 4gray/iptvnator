@@ -28,6 +28,7 @@ import type {
     HostedDeviceResults,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
+import { getAndroidLibraryControls } from '@iptvnator/services/android-shell-controls';
 import {
     FieldComponent,
     FieldControlDirective,
@@ -86,6 +87,9 @@ export class SettingsHostedDevicesComponent {
     readonly list = signal<HostedDeviceList | null>(null);
     readonly listFailed = signal(false);
     readonly busy = signal(false);
+    protected readonly androidLibrary = getAndroidLibraryControls();
+    protected readonly canScanTv =
+        this.androidLibrary?.libraryConnection().canScanQr === true;
     readonly message = signal('');
     readonly passwordMinLength = HOSTED_PAIRING_PASSWORD_MIN_LENGTH;
     readonly passwordMaxLength = HOSTED_PAIRING_PASSWORD_MAX_LENGTH;
@@ -104,6 +108,7 @@ export class SettingsHostedDevicesComponent {
     private readonly dialog = inject(DialogService);
     private readonly translate = inject(TranslateService);
     private loading = false;
+    private listRevision = 0;
 
     constructor() {
         timer(2000, 2000)
@@ -181,6 +186,29 @@ export class SettingsHostedDevicesComponent {
             confirmLabel: this.translate.instant('HOSTED_SERVER.REVOKE_DEVICE'),
             tone: 'destructive',
             onConfirm: () => void this.revoke(device.id),
+        });
+    }
+
+    confirmRevokeAll(): void {
+        void this.dialog.openConfirmDialog({
+            title: this.translate.instant('HOSTED_SERVER.REVOKE_ALL'),
+            subtitle: this.translate.instant('HOSTED_SERVER.PAIRED_DEVICES'),
+            message: this.translate.instant('HOSTED_SERVER.REVOKE_ALL_CONFIRM'),
+            confirmLabel: this.translate.instant('HOSTED_SERVER.REVOKE_ALL'),
+            tone: 'destructive',
+            onConfirm: () => void this.revokeAll(),
+        });
+    }
+
+    private async revokeAll(): Promise<void> {
+        await this.run(async () => {
+            await this.request({ action: 'revoke-all' });
+            this.listRevision++;
+            this.invite.set(null);
+            this.inviteExpired.set(false);
+            this.list.set({ pending: [], devices: [] });
+            this.listFailed.set(false);
+            this.message.set('HOSTED_SERVER.ALL_DEVICES_REVOKED');
         });
     }
 
@@ -268,6 +296,7 @@ export class SettingsHostedDevicesComponent {
     private async readDevices(): Promise<void> {
         if (this.loading || this.destroyRef.destroyed) return;
         this.loading = true;
+        const revision = this.listRevision;
         try {
             const invite = this.invite();
             const fragment = invite ? new URL(invite.url).hash : '';
@@ -279,7 +308,8 @@ export class SettingsHostedDevicesComponent {
                 action: 'list',
                 ...(inviteId ? { inviteId } : {}),
             });
-            if (this.destroyRef.destroyed) return;
+            if (this.destroyRef.destroyed || revision !== this.listRevision)
+                return;
             if (
                 invite &&
                 this.invite() === invite &&
@@ -295,7 +325,7 @@ export class SettingsHostedDevicesComponent {
             this.list.set(snapshot);
             this.listFailed.set(false);
         } catch {
-            this.listFailed.set(true);
+            if (revision === this.listRevision) this.listFailed.set(true);
         } finally {
             this.loading = false;
         }

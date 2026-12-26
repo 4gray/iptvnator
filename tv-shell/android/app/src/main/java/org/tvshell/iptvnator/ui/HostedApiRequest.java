@@ -25,10 +25,20 @@ final class HostedApiRequest {
 
     static Call call(String appBase, String instance, String token, String deviceKey, JSONObject input,
                      RequestBody upload) throws Exception {
+        return call(appBase, instance, token, deviceKey, input, upload, false);
+    }
+
+    static Call tvApproval(String appBase, String instance, String token, String deviceKey,
+                           JSONObject input, RequestBody upload) throws Exception {
+        return call(appBase, instance, token, deviceKey, input, upload, true);
+    }
+
+    private static Call call(String appBase, String instance, String token, String deviceKey, JSONObject input,
+                             RequestBody upload, boolean nativeApproval) throws Exception {
         String relative = input.getString("path");
         String path = relative.split("\\?", 2)[0];
         String method = input.getString("method");
-        if (relative.length() > 32768 || relative.contains("#") || relative.contains("\\") || !allowed(path, method))
+        if (relative.length() > 32768 || relative.contains("#") || relative.contains("\\") || !(nativeApproval ? relative.equals(path) && method.equals("POST") && path.matches("/api/v1/device-pairing/tv-oauth/(request|approve|complete)") : allowed(path, method)))
             throw new IOException("Unsupported hosted request");
         HttpUrl target = HttpUrl.get(appBase + relative);
         String prefix = HttpUrl.get(appBase).encodedPath().replaceFirst("/$", "");
@@ -97,6 +107,7 @@ final class HostedApiRequest {
             return true;
         }
         if (path.equals("/api/v1/instance")) return method.equals("GET") || method.equals("HEAD");
+        if (path.startsWith("/api/v1/profiles")) return HostedProfileRoutes.allowed(path, method);
         if (path.matches("/api/v1/(sources|playlists|activity|favorites|history|user-state|app-state)(/[^/?]+)*")) return true;
         if (path.matches("/api/(parse|parse-xml|xtream|stalker)")) return method.equals("GET");
         return path.matches("/api/(provider-targets|connectivity-guard/reset|v1/tmdb-transfer|v1/device-pairing/cloudflare-invite)") && method.equals("POST");
