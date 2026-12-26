@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { browser } from './dom';
-import { useMovieDescription } from '../feature/src/use-movie-description';
-import { useMetadata } from '../feature/src/use-metadata';
+import { useMovieDescription } from '@iptvnator/tv/feature/use-movie-description';
+import { useMetadata } from '@iptvnator/tv/feature/use-metadata';
 import { TvMetadata } from '@iptvnator/tv/data-access';
 import type { Media, ProviderClient } from '@iptvnator/tv/util';
-import type { Route } from '../feature/src/navigation';
+import type { Route } from '@iptvnator/tv/feature/navigation';
 const media = (id: string): Media => ({
     id,
     providerId: id,
