@@ -14,7 +14,10 @@ import {
     invalidateSourceVerification,
     pairedBrowserTokenKey,
 } from './source-connection';
-import { sourceRequestRoute } from '@iptvnator/shared/interfaces/source-request-route';
+import {
+    sourceRequestRoute,
+    sourceRequestPayload,
+} from '@iptvnator/shared/interfaces/source-request-route';
 
 export async function requestSourceServer(
     request: SourceServerRequest
@@ -100,12 +103,7 @@ export async function requestSourceServer(
     let discoveryRefusal: number | undefined;
     const payload = isProfileOperation(request.operation)
         ? request.profile
-        : request.operation === 'tmdb-transfer'
-          ? request.tmdbTransfer?.request
-          : (request.history ??
-            request.favorite ??
-            request.activity ??
-            request.source);
+        : sourceRequestPayload(request);
     try {
         const response = await fetch(url, {
             method: route.method,
@@ -128,19 +126,7 @@ export async function requestSourceServer(
         });
         // These routes are server-owned; JSON 5xx responses are outages too.
         if (response.status >= 500) throw new Error('SOURCE_SYNC.OFFLINE');
-        if (
-            response.status === 401 &&
-            authorization['Authorization'] &&
-            isServerAccessChallenge(response.status, response.headers.get('www-authenticate'))
-        ) {
-            const key = pairedBrowserTokenKey(connection);
-            // A late refusal must keep a newer pairing completed in another tab.
-            if (
-                key &&
-                authorization['Authorization'] === `Bearer ${localStorage.getItem(key)}`
-            )
-                localStorage.removeItem(key);
-        }
+        clearRefusedBrowserToken(response, authorization, connection);
         if (
             response.status === 401 ||
             (response.status === 403 && !isProfileOperation(request.operation))
@@ -161,8 +147,10 @@ export async function requestSourceServer(
                       // A parsing failure is not permission to create an offline namespace.
                       if (
                           request.operation === 'favorites-context' &&
-                          (response.status !== 200 || error instanceof SyntaxError)
-                      ) return undefined;
+                          (response.status !== 200 ||
+                              error instanceof SyntaxError)
+                      )
+                          return undefined;
                       // A proxy's HTML or empty 403 is a refusal, not downtime.
                       if (
                           response.status === 403 &&
@@ -213,6 +201,30 @@ export async function requestSourceServer(
         // Covers direct import callers as well as SourceSyncService mutations.
         invalidateSourceVerification();
         throw new Error('SOURCE_SYNC.OFFLINE');
+    }
+}
+
+function clearRefusedBrowserToken(
+    response: Response,
+    authorization: Record<string, string>,
+    connection: NonNullable<ReturnType<typeof sourceConnection>>
+) {
+    if (
+        response.status === 401 &&
+        authorization['Authorization'] &&
+        isServerAccessChallenge(
+            response.status,
+            response.headers.get('www-authenticate')
+        )
+    ) {
+        const key = pairedBrowserTokenKey(connection);
+        // A late refusal must keep a newer pairing completed in another tab.
+        if (
+            key &&
+            authorization['Authorization'] ===
+                `Bearer ${localStorage.getItem(key)}`
+        )
+            localStorage.removeItem(key);
     }
 }
 

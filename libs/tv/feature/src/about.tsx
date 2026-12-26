@@ -7,6 +7,8 @@ export interface TvBuildInfo {
     version: string;
     releaseVersion: string;
     appId: string;
+    /** Explicit separate server-client package, never ordinary stable/nightly. */
+    serverClient?: boolean;
     vendor: string;
     license: string;
     projectUrl: string;

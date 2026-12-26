@@ -205,6 +205,9 @@
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],
+            "@iptvnator/workspace/shell/util/handheld-settings": [
+                "libs/workspace/shell/util/src/lib/handheld-settings-controller.ts"
+            ],
             "@iptvnator/workspace/shell/util/settings-context": [
                 "libs/workspace/shell/util/src/lib/settings-context.service.ts"
             ],
@@ -319,6 +322,9 @@
             ],
             "@iptvnator/services/host-connectivity-reset": [
                 "libs/services/src/lib/host-connectivity-reset.ts"
+            ],
+            "@iptvnator/services/category-selection": [
+                "libs/services/src/lib/category-selection/category-selection.service.ts"
             ],
             "@iptvnator/services/player-video-fit": [
                 "libs/services/src/lib/player-video-fit.store.ts"
@@ -452,6 +458,21 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/tv/feature/episode-card": [
+                "libs/tv/feature/src/episode-card.tsx"
+            ],
+            "@iptvnator/tv/feature/use-home-artwork": [
+                "libs/tv/feature/src/use-home-artwork.ts"
+            ],
+            "@iptvnator/tv/feature/use-home-feature": [
+                "libs/tv/feature/src/use-home-feature.ts"
+            ],
+            "@iptvnator/tv/feature/use-programme-guide": [
+                "libs/tv/feature/src/use-programme-guide.ts"
+            ],
+            "@iptvnator/tv/ui/artwork-image": [
+                "libs/tv/ui/src/artwork-image.tsx"
+            ],
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],
@@ -500,6 +521,9 @@
             ],
             "@iptvnator/shared/interfaces/activity-sync": [
                 "libs/shared/interfaces/src/activity-sync.ts"
+            ],
+            "@iptvnator/shared/interfaces/category-selection": [
+                "libs/shared/interfaces/src/category-selection.ts"
             ],
             "@iptvnator/shared/interfaces/profiles": [
                 "libs/shared/interfaces/src/profiles.ts"

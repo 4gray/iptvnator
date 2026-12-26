@@ -154,13 +154,13 @@ aside::before {
     left: 0;
     top: 0;
     bottom: 0;
-    width: calc(var(--tv-rail-open) + 28px);
+    width: calc(var(--tv-rail-open) + 8px);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.18s;
     background: linear-gradient(
         90deg,
-        var(--tv-bg) 88%,
+        var(--tv-bg) 93%,
         rgba(var(--tv-bg-rgb), 0) 100%
     );
 }
@@ -175,7 +175,7 @@ aside:focus-within::before,
     padding-left: 6px;
     margin-bottom: var(--tv-space-2);
     font-family: var(--tv-font-display);
-    font-size: 32px;
+    font-size: 26px;
     font-weight: 700;
     letter-spacing: -1.2px;
     white-space: nowrap;
@@ -238,6 +238,17 @@ nav button::before {
 aside:focus-within nav button::before,
 .tv-pointer aside.rail-open nav button::before {
     width: calc(var(--tv-rail-open) - 2 * var(--tv-rail-inset));
+    top: var(--tv-rail-open-plate-inset);
+    bottom: var(--tv-rail-open-plate-inset);
+    background-clip: border-box;
+}
+/* Compact the visible open plate, not its hit target: pointer/remote
+ * entry must never move an existing row underneath the cursor. */
+.tv-app aside:focus-within nav button,
+.tv-pointer aside.rail-open nav button {
+    padding-top: var(--tv-rail-open-plate-inset);
+    padding-bottom: var(--tv-rail-open-plate-inset);
+    background-clip: content-box;
 }
 /* Sources and Settings sit apart, at the bottom of the rail. */
 nav button[data-focus='nav:sources'] {
@@ -258,10 +269,10 @@ nav button[aria-current='page'] {
 }
 .nav-label {
     flex-shrink: 0;
-    margin-left: 12px;
+    margin-left: 6px;
     max-width: calc(
         var(--tv-rail-open) - 2 * var(--tv-rail-inset) - var(--tv-nav-inset) -
-            var(--tv-nav-icon) - 16px
+            var(--tv-nav-icon) - 10px
     );
     overflow: hidden;
     text-overflow: ellipsis;
@@ -290,6 +301,13 @@ nav button[aria-current='page'] {
 }
 .tv-pointer aside:not(.rail-open) nav button::before {
     width: 100%;
+    top: 0;
+    bottom: 0;
+}
+.tv-pointer aside:not(.rail-open) nav button {
+    padding-top: 0;
+    padding-bottom: 0;
+    background-clip: border-box;
 }
 .tv-pointer aside:not(.rail-open)::before,
 .tv-pointer aside:not(.rail-open) .wordmark::after,
@@ -301,7 +319,8 @@ main {
     margin-left: var(--tv-rail);
     height: 100vh;
     overflow: auto;
-    padding: var(--tv-safe-y) var(--tv-safe-x);
+    padding: var(--tv-safe-y) var(--tv-safe-x) var(--tv-safe-y)
+        var(--tv-content-left);
 }
 .page-header {
     display: flex;
@@ -452,8 +471,8 @@ main.home-page {
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
-    margin: 0 calc(-1 * var(--tv-safe-x));
-    padding: 0 var(--tv-safe-x) var(--tv-safe-y);
+    margin: 0 calc(-1 * var(--tv-safe-x)) 0 calc(-1 * var(--tv-content-left));
+    padding: 0 var(--tv-safe-x) var(--tv-safe-y) var(--tv-content-left);
 }
 .home-rows::-webkit-scrollbar {
     display: none;
@@ -897,7 +916,7 @@ summary {
 }
 .detail-hero {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     margin-top: 32px;
     min-height: 430px;
 }
@@ -911,9 +930,10 @@ summary {
     align-items: center;
     padding: 0;
 }
-/* A loaded backdrop of the title's own already shows its art behind the text. */
+/* Artwork arrival must not move the title's primary controls under a pointer.
+ * Keep the poster column stable even when the backdrop paints late. */
 .page-backdrop.has-art ~ .detail-hero .detail-poster {
-    display: none;
+    visibility: hidden;
 }
 .detail-poster img {
     width: 100%;
@@ -1064,6 +1084,16 @@ main.live-page {
     min-height: 56px;
     display: flex;
     align-items: center;
+}
+.channel-search {
+    display: block;
+    min-width: 0;
+    width: 100%;
+}
+.channel-search input {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
 }
 .channel-pane-header button {
     width: 100%;
@@ -1321,6 +1351,9 @@ main.live-page {
     pointer-events: none;
 }
 @media (max-height: 800px) {
+    :root {
+        --tv-rail-open-plate-inset: 2px;
+    }
     .wordmark {
         height: 52px;
         line-height: 52px;
@@ -1354,7 +1387,7 @@ main.live-page {
         height: 28px;
     }
     main {
-        padding: 28px 35px 30px;
+        padding: 28px 35px 30px var(--tv-content-left);
     }
     header .tv-select {
         max-width: 280px;
@@ -1418,7 +1451,7 @@ main.live-page {
 }
 @media (max-width: 900px) {
     main {
-        padding: 24px 24px 25px;
+        padding: 24px 24px 25px var(--tv-content-left);
     }
     .page-header {
         align-items: flex-start;
@@ -1691,4 +1724,133 @@ main.live-page {
     background: var(--tv-surface);
     padding: 18px 24px;
     margin-bottom: 24px;
+}
+
+/* Use a block wrapper and custom search affordance on old TV WebKit, rather
+ * than relying on native search-field decoration or nested flex sizing. */
+label.tv-search-field {
+    display: block;
+    position: relative;
+    min-width: 0;
+}
+.tv-search-field input[type='search'] {
+    display: block;
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    padding-left: 52px;
+}
+.tv-search-field .tv-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 16px;
+    transform: translateY(-50%);
+    color: var(--tv-text);
+    pointer-events: none;
+}
+/* Search progress is paint-only: never shift the retained rows or the field. */
+.tv-search-pending {
+    position: absolute;
+    right: 12px;
+    bottom: -22px;
+    color: var(--tv-muted);
+    font-size: 14px;
+    line-height: 20px;
+    pointer-events: none;
+}
+.tv-search-field input:focus + .tv-search-icon {
+    color: var(--tv-on-focus);
+}
+.catalogue-page .catalog-filters label.catalog-search {
+    /* Match the other flexed filters after margins consume available space. */
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+@media (max-width: 900px) {
+    .catalogue-page .catalog-filters label.catalog-search {
+        min-width: 0;
+        flex: 0 0 calc(50% - 6px);
+    }
+}
+
+/* Catalogue parity: reclaim the TV page edges while reserving the 12px gutter
+ * for the existing focus lift. This also keeps the header and filters aligned
+ * with the first and last covers, independent of the rail's expanded overlay. */
+main.catalogue-page {
+    --tv-catalogue-gutter: 12px;
+    --tv-card-gap: 24px;
+    --tv-control-height: 56px;
+    --tv-unfocused-opacity: 0.85;
+    padding: 24px var(--tv-catalogue-gutter) 12px;
+}
+.catalogue-page .page-header {
+    margin-bottom: 16px;
+}
+.catalogue-page .catalog-filters {
+    margin-bottom: 20px;
+}
+.catalogue-page .catalog-filters label {
+    flex: 1 1 0;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    margin-right: 12px;
+}
+.catalogue-page .catalog-filters label:last-child {
+    margin-right: 0;
+}
+.catalogue-page .catalog-filters input,
+.catalogue-page .catalog-filters .tv-select {
+    height: var(--tv-control-height);
+}
+.catalogue-page .catalog-filters input,
+.catalogue-page .catalog-filters .tv-select,
+.catalogue-page .page-header button {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+.catalogue-page .poster-grid {
+    grid-gap: 24px var(--tv-card-gap);
+    margin: 0 calc(-1 * var(--tv-catalogue-gutter));
+    padding: 0 var(--tv-catalogue-gutter);
+}
+.catalogue-page .poster-art {
+    margin-bottom: 8px;
+}
+/* Retain supplementary metadata in the accessible button name while letting
+ * the cover and title lead visually. Mixed-kind badges remain meaningful in
+ * Search and for a provider that lists a series among films. */
+.catalogue-page .poster-card > .muted {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    margin: 0;
+}
+@media (min-width: 1401px) {
+    .catalogue-page .poster-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+}
+@media (max-width: 900px) {
+    main.catalogue-page {
+        --tv-card-gap: 16px;
+        --tv-control-height: 52px;
+        padding-top: 16px;
+    }
+    .catalogue-page .catalog-filters label {
+        flex: 0 0 calc(50% - 6px);
+        margin-bottom: 12px;
+    }
+    .catalogue-page .catalog-filters label:nth-child(2n) {
+        margin-right: 0;
+    }
+}
+@media (min-width: 2200px) {
+    main.catalogue-page {
+        --tv-catalogue-gutter: 24px;
+    }
 }

@@ -8,6 +8,7 @@ import {
     CatalogSortPreferences,
     normalizeCatalogSort,
 } from './catalog-sort';
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { CatalogSync } from './catalog-sync';
 import { normalizeTvTheme, type TvTheme } from './themes';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
@@ -80,7 +81,7 @@ export interface Media {
     };
     raw: Record<string, unknown>;
 }
-interface Category {
+export interface Category {
     id: string;
     name: string;
 }
@@ -119,12 +120,28 @@ export interface Program {
     start: number;
     end: number;
 }
+export type LivePlaybackVariant = { format: 'm3u8' | 'ts'; url: string };
 export interface Playback {
     url: string;
+    /** Only alternatives explicitly advertised by the exact provider account. */
+    liveVariants?: LivePlaybackVariant[];
     /** Same media identity, with exact provider metadata recovered during resolution. */
     media?: Media;
     requiresHeaders?: boolean;
 }
+/** A verified, immutable section projection for one catalogue request.
+ * Undefined preserves legacy behavior; a projection that selects none is not undefined.
+ * Its etag is the combined household/profile preference revision.
+ */
+export interface CategoryProjection {
+    etag: string;
+    fence: string;
+    scope: PersonalScope;
+    restricted: boolean;
+    onConflict?: () => void;
+    allows: (id: string) => boolean;
+}
+export type CategoryProjections = Partial<Record<Kind, CategoryProjection>>;
 export interface ProviderClient {
     readonly serverBrowsing?: true;
     readonly capabilities: {
@@ -152,8 +169,11 @@ export interface ProviderClient {
         page: number,
         query: string,
         signal: AbortSignal,
-        sort?: CatalogSort
+        sort?: CatalogSort,
+        selection?: CategoryProjection
     ): Promise<Catalog>;
+    /** Exact provider categories for a settings editor, independent of browse selection. */
+    catalogCategories?(kind: Kind, signal: AbortSignal): Promise<Category[]>;
     details(item: Media, signal: AbortSignal): Promise<Media>;
     episodes(item: Media, signal: AbortSignal): Promise<Media[]>;
     epg(item: Media, signal: AbortSignal): Promise<Program[]>;
@@ -176,6 +196,17 @@ export interface Progress {
     /** In-memory remote overlay only, never persisted as local playback. */
     activityRemote?: boolean;
 }
+/** Renewable private TV Access credential, bound to exactly one HTTPS instance. */
+export interface TvAccessSession {
+    origin: string;
+    instanceId: string;
+    deviceKey: string;
+    provider: string;
+    clientId: string;
+    accessToken: string;
+    refreshToken: string;
+    expiresAt: number;
+}
 export interface LibrarySettings {
     url: string;
     token: string;
@@ -183,6 +214,7 @@ export interface LibrarySettings {
     lastSync: number;
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
+    access?: TvAccessSession;
 }
 /** Read-only server activity consent is bound to the exact library and personal scope. */
 export interface ActivityReadConsent {
@@ -325,32 +357,7 @@ export class LatestRequest {
     }
 }
 
-/** Recent history is bounded; unfinished playback positions are retained independently. */
-export function recordProgress(data: UserData, progress: Progress): UserData {
-    const previous =
-        data.positions[progress.item.id] ??
-        data.history.find((p) => p.item.id === progress.item.id);
-    const previousRevision = previous?.revision ?? 0;
-    const revision = progress.revision ?? 0;
-    if (
-        previous &&
-        (previousRevision > revision ||
-            (previousRevision === revision &&
-                (previous.updated > progress.updated ||
-                    (previousRevision === 0 &&
-                        previous.watchedUpdated !== undefined &&
-                        previous.watchedUpdated >= progress.updated))))
-    )
-        return data;
-    return {
-        ...data,
-        history: [
-            progress,
-            ...data.history.filter((h) => h.item.id !== progress.item.id),
-        ].slice(0, 200),
-        positions: { ...data.positions, [progress.item.id]: progress },
-    };
-}
+export { recordProgress } from './record-progress';
 export function hydrateUserData(saved: Partial<UserData>): UserData {
     const data = { ...initialData(), ...saved };
     data.favoriteScope = saved.favoriteScope === 'current' ? 'current' : 'all';

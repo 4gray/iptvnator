@@ -705,7 +705,15 @@ public class MainActivity extends ComponentActivity {
 
     private void acceptAccessCallback(Intent intent) {
         Uri uri = intent.getData();
+        if (TvOAuthCompletion.handle(this, intent)) { intent.setData(null); return; }
         intent.setData(null);
+        if (uri != null && "iptvnator".equals(uri.getScheme()) && "approve-tv".equals(uri.getHost())) {
+            String request = TvApprovalLink.request(uri);
+            if (request == null || !libraryQrScanner.openTvPairingLink(request))
+                toast(getString(R.string.scan_tv_invalid));
+            return;
+        }
+        if (TvOAuthCompletion.matches(uri)) return;
         accessFlow.callback(uri);
     }
 
