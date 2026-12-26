@@ -1,5 +1,4 @@
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
-import { requestSourceServer } from '@iptvnator/services/source-sync';
 import {
     capturePersonalScopeGuard,
     personalScopeGeneration,
@@ -9,7 +8,7 @@ import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     DatabaseService,
-    categorySelectionClientFor,
+    loadCategorySelectionRuntime,
     ParentalLockService,
     PlaybackPositionService,
     XtreamPendingRestoreService,
@@ -291,7 +290,14 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         // Fetch from DB directly — avoids a separate 'has' round-trip.
         // An empty result means the cache is cold; proceed to fetch from API.
         options?.signal?.throwIfAborted();
-        if (categorySelectionClientFor(this.injector)?.supports(playlistId))
+        const requireScope = capturePersonalScopeGuard();
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        if (
+            runtime
+                ?.categorySelectionClientFor(this.injector)
+                ?.supports(playlistId)
+        )
             await this.recoverRawCategoryIds(
                 playlistId,
                 dbType,
@@ -373,14 +379,16 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         credentials?: XtreamCredentials
     ): Promise<XtreamCategoryFromDb[]> {
         if (!rows.some((row) => row.rawCategoryId == null)) return rows;
-        const client = categorySelectionClientFor(this.injector);
-        if (!client?.supports(playlistId)) return rows;
+        const requireScope = capturePersonalScopeGuard();
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        const client = runtime?.categorySelectionClientFor(this.injector);
+        if (!runtime || !client?.supports(playlistId)) return rows;
         const target = {
             sourceId: playlistId,
             provider: 'xtream' as const,
             section: type === 'movies' ? ('movie' as const) : type,
         };
-        const requireScope = capturePersonalScopeGuard();
         const snapshot = await client.read(target, true);
         if (!snapshot) return rows;
         const local = await this.getPlaylist(playlistId);
@@ -391,7 +399,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 categorySourceIdentity(local)
         )
             throw new Error('Linked source account changed');
-        const source = await requestSourceServer({
+        const source = await runtime.requestSourceServer({
             operation: 'get',
             id: playlistId,
         });
@@ -406,7 +414,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         requireScope();
         const current = await this.getPlaylist(playlistId);
         const latest = await client.read(target, true);
-        const reread = await requestSourceServer({
+        const reread = await runtime.requestSourceServer({
             operation: 'get',
             id: playlistId,
         });

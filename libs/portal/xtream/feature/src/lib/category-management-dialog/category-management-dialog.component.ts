@@ -15,9 +15,6 @@ import {
 import { NotificationService } from '@iptvnator/services/notifications';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
-    categorySelectionClientFor,
-    categorySelectionChanges,
-    categorySelectionInitialized,
     DatabaseService,
     editPwaXtreamVisibility,
     ParentalLockService,
@@ -26,6 +23,11 @@ import {
     USER_DATA_STORAGE,
     XCategoryFromDb,
 } from '@iptvnator/services';
+import {
+    categorySelectionClientFor,
+    categorySelectionChanges,
+    categorySelectionInitialized,
+} from '@iptvnator/services/category-selection';
 import {
     compileCategorySelection,
     type CategorySelectionSnapshot,
