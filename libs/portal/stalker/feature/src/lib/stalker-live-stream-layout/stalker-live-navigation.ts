@@ -216,12 +216,13 @@ export class StalkerLiveNavigation {
         };
     }
 
-    adjacent(direction: 'up' | 'down'): void {
+    adjacent(direction: 'up' | 'down', steps = 1): void {
         const next = getAdjacentChannelItem(
             this.channels(),
             this.activeItem()?.id,
             direction,
-            (item) => item.id
+            (item) => item.id,
+            steps
         );
         if (next) this.options.play(next);
     }

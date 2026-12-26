@@ -1,7 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { TranslateService } from '@ngx-translate/core';
-import { type RecordingItem, RecordingsService } from '@iptvnator/services';
+import {
+    type RecordingItem,
+    RecordingsService,
+} from '@iptvnator/services/recordings';
 import { DialogService } from '@iptvnator/ui/components';
 import type {
     RecordingActionResult,

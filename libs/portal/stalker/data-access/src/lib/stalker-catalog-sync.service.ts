@@ -109,7 +109,12 @@ export class StalkerCatalogSyncService {
         if (!this.isAvailable || !playlist?._id) {
             return;
         }
-        if (!this.snapshot(playlist._id)) {
+        const known = this.snapshot(playlist._id);
+        // A resting copy is read again: its new-title counts age by the day.
+        if (
+            !known ||
+            known.types.every((state) => !RESUMABLE.includes(state.status))
+        ) {
             await this.reload(playlist._id);
         }
         const types = this.snapshot(playlist._id)?.types ?? [];
