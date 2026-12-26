@@ -6,6 +6,7 @@ import {
     inject,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -74,6 +75,12 @@ export class EpgGuideRowComponent {
         return this.source?.channelLogo
             ? this.source.channelLogo(channel)
             : channel.logoUrl;
+    });
+    /** URL that did not load; another URL on the same row gets its own try. */
+    protected readonly failedLogo = signal<string | null>(null);
+    protected readonly visibleLogo = computed(() => {
+        const logo = this.logoUrl();
+        return logo === this.failedLogo() ? null : logo;
     });
 
     /** Single click on the channel cell or the on-now card. */

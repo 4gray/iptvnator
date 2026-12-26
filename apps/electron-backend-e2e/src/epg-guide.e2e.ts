@@ -200,7 +200,22 @@ test('@epg @electron opens the programme guide with the playlist channels, switc
         await openWorkspaceSection(app.mainWindow, 'All channels');
         const newsRow = channelItemByTitle(app.mainWindow, 'Guide News');
         await expect(newsRow).toBeVisible();
-        await newsRow.click();
+
+        // The guide opens before any channel plays and asks for one.
+        const guideShortcut = app.mainWindow.getByTestId('m3u-epg-guide');
+        const strip = app.mainWindow.locator('app-epg-guide-now-playing');
+        await guideShortcut.click();
+        await expect(strip).toContainText('Select a channel');
+        const newsProgramme = app.mainWindow
+            .locator('app-epg-guide app-epg-guide-row')
+            .filter({ hasText: 'Guide Bulletin Now' });
+        await expect(newsProgramme).toBeVisible({ timeout: 20000 });
+        const before = await newsProgramme.boundingBox();
+        await newsProgramme.locator('.epg-guide-row__channel').click();
+        await expect(strip).toContainText('Guide News');
+        expect((await newsProgramme.boundingBox())?.y).toBe(before?.y);
+        await guideShortcut.click();
+        await expect(strip).toHaveCount(0);
 
         const timeline = app.mainWindow.locator('app-epg-timeline');
         await expect(timeline).toBeVisible({ timeout: 20000 });

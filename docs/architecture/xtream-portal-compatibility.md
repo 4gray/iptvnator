@@ -1078,14 +1078,17 @@ one-minute refresh with the channel list; `appVisibleCards` limits the requests
 to the channels on screen.
 
 The Xtream Live TV header, command palette, timeline and list panel, and `G`
-open the shared multi-channel programme guide while a channel is playing.
+open the shared multi-channel programme guide, with or without a playing
+channel. Without one the dock asks for a channel at the height the player will
+take, so the rows do not move under a double-click when the first pick starts.
+The guide stays open when its stream ends or its external player closes.
 On desktop, past programmes in the grid can play from their own channel's
 archive within the provider's retention window. The grid uses the same archive
 playback path as the Live TV EPG panel and keeps its displayed channel order.
 The EPG time correction applies to the programme end and retention checks.
 Replay URLs keep the provider's original timestamps.
 With MPV or VLC selected, the preload must support session updates and closing
-an exact session, and the session must have opened before the guide can open.
+an exact session; no session has to be open yet.
 When the player reports the stream stopped, an open guide keeps its schedule
 visible and lets the user retry. If VLC's playback state cannot be read, Enter
 or a double-click that starts on the active row explicitly retries it, even

@@ -682,7 +682,7 @@
             "Method 'applyLivePlayback'": [44]
         },
         "max-lines-per-function": {
-            "Constructor": [246]
+            "Constructor": [235]
         }
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-external-live-sessions.service.ts": {
