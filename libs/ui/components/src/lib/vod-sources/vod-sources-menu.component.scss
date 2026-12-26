@@ -142,6 +142,14 @@
     }
 }
 
+.sources-menu__section {
+    margin: var(--app-space-3) var(--app-space-2) var(--app-space-1);
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
 .sources-menu__empty {
     margin: 0;
     padding: 18px 12px;

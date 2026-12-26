@@ -144,6 +144,14 @@
 
     <div class="sources-menu__list">
         @for (group of groups(); track group.key) {
+            @if (group.key === firstUnreachableKey()) {
+                <h4
+                    class="sources-menu__section"
+                    data-test-id="sources-unreachable"
+                >
+                    {{ 'WORKSPACE.SOURCES.STATUS_BAD' | translate }}
+                </h4>
+            }
             <div class="sources-menu__group">
                 <app-vod-source-row
                     [source]="group.primary"

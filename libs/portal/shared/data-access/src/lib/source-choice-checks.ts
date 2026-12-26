@@ -8,12 +8,11 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import type {
-    CatalogTitleMatch,
-    PlaylistMeta,
-} from '@iptvnator/shared/interfaces';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { SourceChoiceService } from './source-choice.service';
 import { keepSourcesChecked } from './source-status-checks';
+
+type CopyInSource = { readonly playlistId: string };
 
 /** A failed source is asked again after this long, so that it can return. */
 const FAILURE_RECHECK_MS = 15 * 60_000;
@@ -38,9 +37,9 @@ const FAILURE_AGE_POLL_MS = 5 * 60_000;
  */
 export function keepChosenSourcesChecked(titles: {
     /** The copies the titles open now. */
-    chosen: () => readonly CatalogTitleMatch[];
+    chosen: () => readonly CopyInSource[];
     /** Every copy that could be chosen. */
-    candidates: () => readonly CatalogTitleMatch[];
+    candidates: () => readonly CopyInSource[];
 }): void {
     const choice = inject(SourceChoiceService);
     const injector = inject(Injector);
@@ -49,7 +48,7 @@ export function keepChosenSourcesChecked(titles: {
     const elapsed = signal(0);
 
     const wanted = computed<PlaylistMeta[]>(() => {
-        elapsed();
+        const polls = elapsed();
         const sources = choice.sources();
         const ids = new Set(titles.chosen().map((match) => match.playlistId));
         const answers = [...ids].some(
@@ -60,11 +59,17 @@ export function keepChosenSourcesChecked(titles: {
             const status = sources.get(playlistId)?.status;
             failed ||= status?.reachability === 'bad';
             if (
-                (status?.reachability === 'bad' ||
-                    status?.reachability === 'expired') &&
-                Date.now() - (status.checkedAt ?? 0) > FAILURE_RECHECK_MS
+                status?.reachability !== 'bad' &&
+                status?.reachability !== 'expired'
             ) {
+                continue;
+            }
+            if (Date.now() - (status.checkedAt ?? 0) > FAILURE_RECHECK_MS) {
                 ids.add(playlistId);
+            } else if (polls > 0) {
+                // A source is asked when it joins the list. One that stays
+                // chosen after a failure has to leave it to be asked again.
+                ids.delete(playlistId);
             }
         }
         // The candidates count too: a failed source may have lost its titles.

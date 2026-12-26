@@ -1,9 +1,11 @@
 import { computed, signal } from '@angular/core';
-import type {
-    VodSourceCandidate,
-    VodSourceDescriptor,
-    VodSourceMatchKind,
-    VodSourceProbeResult,
+import {
+    isVodSourceUnreachable,
+    type SourceStatus,
+    type VodSourceCandidate,
+    type VodSourceDescriptor,
+    type VodSourceMatchKind,
+    type VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
 import { factualOnly } from './vod-source-metadata.util';
 
@@ -39,6 +41,13 @@ export class VodMultiSourceController {
     /** Live playback position, carried across a source switch. */
     private resumeSeconds = 0;
 
+    /** `playlistStatusOf`: what is known about the source as a whole. */
+    constructor(
+        private readonly playlistStatusOf: (
+            playlistId: string
+        ) => SourceStatus | undefined = () => undefined
+    ) {}
+
     readonly matchKind = this._matchKind.asReadonly();
     readonly activeSourceId = this._activeSourceId.asReadonly();
 
@@ -54,6 +63,7 @@ export class VodMultiSourceController {
             isPinned: candidate.id === pinnedId,
             isTried: this.tried.has(candidate.id),
             probe: probes[candidate.id] ?? { status: 'idle' },
+            playlistStatus: this.playlistStatusOf(candidate.playlistId),
         }));
     });
 
@@ -164,7 +174,7 @@ export class VodMultiSourceController {
      *   1. never tried this session (a hard filter, not a preference)
      *   2. pinned by the user for this movie
      *   3. probed reachable
-     *   4. not known to have failed recently
+     *   4. in a playlist that answers, and not known to have failed recently
      *   5. richer FACTUAL metadata
      *   6. another playlist over a second copy in the one that just failed:
      *      a portal that is down takes all of its versions with it
@@ -204,6 +214,10 @@ function score(source: VodSourceDescriptor): number {
     }
     if (source.probe.status === 'fail') {
         value -= 100;
+    }
+    // The whole playlist does not answer: after every copy that may play.
+    if (isVodSourceUnreachable(source)) {
+        value -= 200;
     }
     if (source.lastFailedAt) {
         value -= 50;
