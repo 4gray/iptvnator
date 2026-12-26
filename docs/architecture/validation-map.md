@@ -398,6 +398,12 @@ tokenless fork uploads without access to the repository secret. Dependabot
 pull requests also lack Actions secrets, so their uploads use a
 `dependabot:`-prefixed Codecov branch for tokenless authentication.
 
+Master commits whose unit job was skipped or is still queued have no coverage
+report, and Codecov passes `codecov/project` when the base has none. Before the
+upload, `tools/coverage/pick-codecov-base.mjs` therefore names the newest master
+commit under the branch that has a report as the PR's base. Forks and Dependabot
+have no token for this and can still pass without a comparison.
+
 Keep Codecov's default branch set to `master`. The README's Shields badge also
 selects `master` explicitly in its URL path (`/iptvnator/master`); a
 `?branch=master` query parameter does not select a branch for that badge.

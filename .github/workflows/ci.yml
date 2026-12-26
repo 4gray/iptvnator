@@ -489,6 +489,10 @@ jobs:
             cancel-in-progress: false
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        permissions:
+            contents: read
+            # pick-codecov-base.mjs reads Codecov's status on master commits.
+            statuses: read
 
         steps:
             - name: Checkout code
@@ -764,6 +768,31 @@ jobs:
                   flags: unit
                   name: iptvnator-unit-tests
                   override_branch: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && format('dependabot:{0}', github.head_ref) || '' }}
+                  token: ${{ secrets.CODECOV_TOKEN }}
+
+            # Skipped and still queued master commits have no coverage report.
+            # Without a base Codecov passes the project check unseen, so name
+            # the newest master commit under this branch that has one. Forks and
+            # Dependabot have no upload token and keep Codecov's own choice.
+            - name: Find the Codecov base commit
+              id: codecov-base
+              if: >-
+                  ${{ !cancelled() &&
+                      steps.unit-coverage.outcome == 'success' &&
+                      github.event_name == 'pull_request' &&
+                      github.event.pull_request.head.repo.full_name == github.repository &&
+                      github.event.pull_request.user.login != 'dependabot[bot]' }}
+              run: node tools/coverage/pick-codecov-base.mjs
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+            - name: Set the Codecov base commit
+              if: ${{ !cancelled() && steps.codecov-base.outputs.base_sha != '' }}
+              uses: codecov/codecov-action@v7
+              with:
+                  run_command: pr-base-picking
+                  base_sha: ${{ steps.codecov-base.outputs.base_sha }}
                   token: ${{ secrets.CODECOV_TOKEN }}
 
             - name: Upload unit coverage to Codecov

@@ -6,10 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { parse } from 'yaml';
-import {
-    CROSS_PLATFORM_LABEL,
-    evaluatePrE2EScope,
-} from './pr-e2e-scope.mjs';
+import { CROSS_PLATFORM_LABEL, evaluatePrE2EScope } from './pr-e2e-scope.mjs';
 
 const buildWorkflowConfig = parse(
     fs.readFileSync(
@@ -551,7 +548,8 @@ test(
         const unitSteps = ci.jobs['unit-and-typecheck'].steps;
         const scopeIndex = unitSteps.findIndex(({ id }) => id === 'scope');
         const chromiumIndex = unitSteps.findIndex(
-            ({ name }) => name === 'Install Chromium for IndexedDB unit contracts'
+            ({ name }) =>
+                name === 'Install Chromium for IndexedDB unit contracts'
         );
         assert.ok(scopeIndex >= 0 && chromiumIndex > scopeIndex);
         assert.equal(
@@ -560,10 +558,11 @@ test(
         );
 
         const dockerSteps = docker.jobs.build.steps;
-        const qemuStep = dockerSteps.find(
-            ({ name }) => name === 'Set up QEMU'
+        const qemuStep = dockerSteps.find(({ name }) => name === 'Set up QEMU');
+        assert.equal(
+            qemuStep.if,
+            "steps.docker-meta.outputs.publish == 'true'"
         );
-        assert.equal(qemuStep.if, "steps.docker-meta.outputs.publish == 'true'");
         const dockerBuildStep = dockerSteps.find(
             ({ name }) => name === 'Build Docker image'
         );
@@ -782,7 +781,11 @@ test(
                             : otherSuite === 'full'
                               ? fullShards
                               : 1;
-                    assert.equal(shards.length, expectedShards, `${label} ${os}`);
+                    assert.equal(
+                        shards.length,
+                        expectedShards,
+                        `${label} ${os}`
+                    );
                     assert.ok(
                         shards.every(
                             (entry) =>
@@ -815,7 +818,9 @@ test(
             /needs\.unit-and-typecheck\.result == 'success'/
         );
         assert.ok(
-            !pruneJob.steps.some(({ uses }) => uses?.startsWith('actions/checkout')),
+            !pruneJob.steps.some(({ uses }) =>
+                uses?.startsWith('actions/checkout')
+            ),
             'prune-jest-cache needs no repository checkout'
         );
         const pruneStep = pruneJob.steps[0];
@@ -833,14 +838,18 @@ test(
         `;
         const pruneDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prune-jest-'));
         try {
-            const pruneRes = spawnSync('bash', ['-c', pruneStub + pruneStep.run], {
-                cwd: pruneDir,
-                encoding: 'utf8',
-                env: {
-                    ...process.env,
-                    GITHUB_REPOSITORY: 'fixture/project',
-                },
-            });
+            const pruneRes = spawnSync(
+                'bash',
+                ['-c', pruneStub + pruneStep.run],
+                {
+                    cwd: pruneDir,
+                    encoding: 'utf8',
+                    env: {
+                        ...process.env,
+                        GITHUB_REPOSITORY: 'fixture/project',
+                    },
+                }
+            );
             assert.equal(pruneRes.status, 0, pruneRes.stderr);
             assert.deepEqual(
                 fs
@@ -860,7 +869,10 @@ test(
             fs.rmSync(pruneDir, { recursive: true, force: true });
         }
 
-        assert.equal(e2e.jobs['electron-e2e-tests'].needs, 'build-electron-e2e');
+        assert.equal(
+            e2e.jobs['electron-e2e-tests'].needs,
+            'build-electron-e2e'
+        );
         assert.equal(
             e2e.jobs['electron-e2e-tests'].strategy.matrix,
             '${{ fromJson(needs.build-electron-e2e.outputs.matrix) }}'
@@ -884,9 +896,10 @@ test(
         }
 
         // Web E2E sharding and isolated PWA-update artifact.
-        assert.deepEqual(e2e.jobs['web-e2e-tests'].strategy.matrix.shard, [
-            1, 2, 3,
-        ]);
+        assert.deepEqual(
+            e2e.jobs['web-e2e-tests'].strategy.matrix.shard,
+            [1, 2, 3]
+        );
         const pwaStep = e2e.jobs['web-e2e-tests'].steps.find(
             ({ name }) => name === 'Run production PWA update recovery'
         );
@@ -1076,8 +1089,10 @@ test('PR E2E scope stays on Ubuntu, recommends the label for desktop/backend cha
         assert.equal(result.crossPlatformRecommended, true, file);
         assert.match(result.reason, /add label `cross-platform-e2e`/, file);
         assert.equal(
-            evaluatePrE2EScope({ files: [file], labels: [CROSS_PLATFORM_LABEL] })
-                .crossPlatform,
+            evaluatePrE2EScope({
+                files: [file],
+                labels: [CROSS_PLATFORM_LABEL],
+            }).crossPlatform,
             true,
             file
         );
@@ -1143,11 +1158,18 @@ test('PR E2E scope skips local preflight changes and still honors the cross-plat
 });
 
 test('the platform E2E subset lists existing specs and every spec that branches on the platform', () => {
-    const e2eRoot = new URL('../../apps/electron-backend-e2e/', import.meta.url);
+    const e2eRoot = new URL(
+        '../../apps/electron-backend-e2e/',
+        import.meta.url
+    );
     const listed = JSON.parse(
         fs.readFileSync(new URL('platform-specs.json', e2eRoot), 'utf8')
     );
-    assert.deepEqual(listed, [...new Set(listed)].sort(), 'sorted, no duplicates');
+    assert.deepEqual(
+        listed,
+        [...new Set(listed)].sort(),
+        'sorted, no duplicates'
+    );
     const specs = fs
         .readdirSync(new URL('src/', e2eRoot))
         .filter((name) => name.endsWith('.e2e.ts'));
@@ -1160,7 +1182,10 @@ test('the platform E2E subset lists existing specs and every spec that branches 
         'utf8'
     );
     for (const name of listed) {
-        assert.ok(!sourceSync.includes(`/${name}'`), `${name} is a source-sync spec`);
+        assert.ok(
+            !sourceSync.includes(`/${name}'`),
+            `${name} is a source-sync spec`
+        );
     }
     const platformBranch = /process\.platform|['"](darwin|win32)['"]/;
     for (const name of specs) {
@@ -1173,7 +1198,10 @@ test('the platform E2E subset lists existing specs and every spec that branches 
         }
     }
     assert.match(
-        fs.readFileSync(new URL('playwright.platform.config.ts', e2eRoot), 'utf8'),
+        fs.readFileSync(
+            new URL('playwright.platform.config.ts', e2eRoot),
+            'utf8'
+        ),
         /platform-specs\.json/
     );
 });
