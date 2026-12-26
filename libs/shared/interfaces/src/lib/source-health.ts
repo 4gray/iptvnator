@@ -71,14 +71,6 @@ export function accountHealth(
     const value = String(status ?? '')
         .trim()
         .toLowerCase();
-    if (value === 'expired' || (expiration && expiration * 1000 < Date.now())) {
-        return {
-            state: 'expired',
-            reason: 'expired',
-            confirmedInactive: true,
-            expiresAtSeconds: expiration,
-        };
-    }
     if (['disabled', 'banned', 'inactive'].includes(value)) {
         return {
             state: 'inactive',
@@ -87,7 +79,7 @@ export function accountHealth(
             expiresAtSeconds: expiration,
         };
     }
-    if (value === 'active' || authenticated) {
+    if (value === 'active' || value === 'expired' || authenticated) {
         return {
             state: 'active',
             reason: 'available',
