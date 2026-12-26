@@ -194,19 +194,14 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        const bridge = this.backend();
-        const lookup = bridge?.getChannelPrograms;
-        if (!lookup) {
-            return Promise.resolve(null);
-        }
-
-        return this.preferences.run(
-            () =>
-                options
-                    ? lookup.call(bridge, channelId, options)
-                    : lookup.call(bridge, channelId),
-            null
-        );
+        return this.preferences.run(() => {
+            const bridge = this.backend();
+            const lookup = bridge?.getChannelPrograms;
+            if (typeof lookup !== 'function') return Promise.resolve(null);
+            return options
+                ? lookup.call(bridge, channelId, options)
+                : lookup.call(bridge, channelId);
+        }, null);
     }
 
     getCurrentProgramsBatch(
@@ -217,19 +212,14 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        const bridge = this.backend();
-        const lookup = bridge?.getCurrentProgramsBatch;
-        if (!lookup) {
-            return Promise.resolve(null);
-        }
-
-        return this.preferences.run(
-            () =>
-                options
-                    ? lookup.call(bridge, channelIds, options)
-                    : lookup.call(bridge, channelIds),
-            null
-        );
+        return this.preferences.run(() => {
+            const bridge = this.backend();
+            const lookup = bridge?.getCurrentProgramsBatch;
+            if (typeof lookup !== 'function') return Promise.resolve(null);
+            return options
+                ? lookup.call(bridge, channelIds, options)
+                : lookup.call(bridge, channelIds);
+        }, null);
     }
 
     getChannelMetadata(
@@ -240,19 +230,14 @@ export class EpgRuntimeBridgeService {
             return Promise.resolve(null);
         }
 
-        const bridge = this.backend();
-        const lookup = bridge?.getEpgChannelMetadata;
-        if (!lookup) {
-            return Promise.resolve(null);
-        }
-
-        return this.preferences.run(
-            () =>
-                options
-                    ? lookup.call(bridge, channelIds, options)
-                    : lookup.call(bridge, channelIds),
-            null
-        );
+        return this.preferences.run(() => {
+            const bridge = this.backend();
+            const lookup = bridge?.getEpgChannelMetadata;
+            if (typeof lookup !== 'function') return Promise.resolve(null);
+            return options
+                ? lookup.call(bridge, channelIds, options)
+                : lookup.call(bridge, channelIds);
+        }, null);
     }
 
     checkFreshness(

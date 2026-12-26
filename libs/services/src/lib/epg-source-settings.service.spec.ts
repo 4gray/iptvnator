@@ -11,6 +11,27 @@ describe('EPG source settings synchronization', () => {
         window.electron = original;
     });
 
+    it('still updates the native scheduler after a different backend reconciles a saved opt-out', async () => {
+        const setEpgEnabled = jest.fn().mockResolvedValue(undefined);
+        window.electron = { setEpgEnabled } as unknown as typeof window.electron;
+        const backend = {
+            reconcileEpgSources: jest.fn().mockResolvedValue({ success: true }),
+        };
+        const injector = Injector.create({
+            providers: [
+                EpgPreferencesService,
+                EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => backend },
+                { provide: PlaylistsService, useValue: { getAllPlaylists: () => of([]) } },
+            ],
+        });
+        await injector.get(EpgSourceSettingsService).synchronize([], false);
+        await injector.get(EpgPreferencesService).apply(false);
+        expect(backend.reconcileEpgSources).toHaveBeenCalledWith([], false);
+        expect(setEpgEnabled).toHaveBeenCalledWith(false);
+        injector.destroy();
+    });
+
     it('uses the selected backend when queued inventory work executes', async () => {
         const desktop = jest.fn();
         window.electron = { reconcileEpgSources: desktop } as unknown as typeof window.electron;

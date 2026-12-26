@@ -154,8 +154,8 @@ export class EpgSourceSettingsService {
                     this.fetchableUrls.add(url);
                 }
             }
+            const backend = this.backend();
             const reconcile = async () => {
-                const backend = this.backend();
                 if (!backend?.reconcileEpgSources)
                     throw new Error('EPG source reconciliation unavailable');
                 const result =
@@ -168,9 +168,10 @@ export class EpgSourceSettingsService {
                 if (!result.success)
                     throw new Error('EPG source reconciliation failed');
             };
-            if (epgEnabled === undefined) await reconcile();
-            else
+            // Only the preload acknowledges the native scheduler preference.
+            if (epgEnabled !== undefined && backend === globalThis.window?.electron)
                 await this.preferences.synchronizeNative(epgEnabled, reconcile);
+            else await reconcile();
             this.failedReconciliation = undefined;
         } catch {
             this.failedReconciliation = { urls: normalized };

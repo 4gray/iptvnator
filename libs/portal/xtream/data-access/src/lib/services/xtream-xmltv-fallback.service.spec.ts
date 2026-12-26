@@ -85,6 +85,34 @@ describe('XtreamXmltvFallbackService', () => {
         return TestBed.inject(XtreamXmltvFallbackService);
     }
 
+    it('does not reuse cached or pending name matches after a backend switch', async () => {
+        const rows = (id: string) => ({
+            channels: [{ id, displayName: 'Station One' }],
+        });
+        bridge.getEpgChannels.mockResolvedValue(rows('one'));
+        const service = makeService();
+        const find = () => service.findChannelIdsByName(['Station One']);
+        const key = normalizeEpgName('Station One');
+        expect(await find()).toEqual({ [key]: 'one' });
+
+        let complete!: (result: ReturnType<typeof rows>) => void;
+        const pending = new Promise<ReturnType<typeof rows>>((resolve) => {
+            complete = resolve;
+        });
+        const second = jest.fn().mockReturnValue(pending);
+        (window as { electron?: unknown }).electron = { getEpgChannels: second };
+        const older = find();
+        const third = jest.fn().mockResolvedValue(rows('three'));
+        (window as { electron?: unknown }).electron = { getEpgChannels: third };
+        const latest = find();
+        complete(rows('two'));
+        expect(await latest).toEqual({ [key]: 'three' });
+        expect(await older).toEqual({});
+        expect(await find()).toEqual({ [key]: 'three' });
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(third).toHaveBeenCalledTimes(1);
+    });
+
     it('resolves channel names and full schedules on the selected partial backend only', async () => {
         const selected = {
             getChannelPrograms: jest.fn().mockResolvedValue([]),

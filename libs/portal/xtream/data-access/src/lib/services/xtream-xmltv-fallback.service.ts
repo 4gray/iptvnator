@@ -29,6 +29,7 @@ export class XtreamXmltvFallbackService {
     private readonly preferences = inject(EpgPreferencesService);
     private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
+    private nameIndexBackend?: EpgRuntimeBackend;
     private channelNameIndexRevision = -1;
     private channelNameIndex: ChannelNameIndex | null = null;
     private pendingChannelNameIndex:
@@ -134,8 +135,12 @@ export class XtreamXmltvFallbackService {
     ): Promise<Record<string, string | null>> {
         if (!this.preferences.enabled()) return {};
         const revision = this.sources.revision();
-        const indexGeneration = this.nameIndexGeneration;
         const backend = this.backend();
+        if (backend !== this.nameIndexBackend) {
+            this.invalidateChannelNameIndex();
+            this.nameIndexBackend = backend;
+        }
+        const indexGeneration = this.nameIndexGeneration;
         const fn = backend?.getEpgChannels;
         if (typeof fn !== 'function') return {};
         const rawNames = [...new Set(names.map((name) => (name ?? '').trim()).filter(Boolean))];
@@ -152,7 +157,8 @@ export class XtreamXmltvFallbackService {
             const index = await this.getChannelNameIndex(revision, fn.bind(backend));
             if (
                 revision !== this.sources.revision() ||
-                indexGeneration !== this.nameIndexGeneration
+                indexGeneration !== this.nameIndexGeneration ||
+                backend !== this.backend()
             ) return {};
             const candidateGroups = findChannelNameCandidates(
                 namesByKey,
@@ -173,7 +179,8 @@ export class XtreamXmltvFallbackService {
                     : Object.keys(await this.getCurrentProgramsBatch(ambiguousIds));
                 if (
                     revision !== this.sources.revision() ||
-                    indexGeneration !== this.nameIndexGeneration
+                    indexGeneration !== this.nameIndexGeneration ||
+                    backend !== this.backend()
                 ) return {};
                 idsWithPrograms = new Set(programs.filter((id): id is string => !!id));
             }

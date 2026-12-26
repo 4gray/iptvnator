@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { EPG_RUNTIME_BACKEND } from '@iptvnator/services';
+import {
+    EPG_RUNTIME_BACKEND,
+    EpgPreferencesService,
+} from '@iptvnator/services';
 import type { EpgRuntimeBackend } from '@iptvnator/shared/interfaces';
 import { EpgRuntimeBridgeService } from './epg-runtime-bridge.service';
 
@@ -8,6 +11,34 @@ describe('EPG calls on a selected runtime', () => {
     afterEach(() => {
         window.electron = original;
         TestBed.resetTestingModule();
+    });
+
+    it('resolves pending schedule, batch and metadata lookups after loading preferences', async () => {
+        const retired = jest.fn().mockResolvedValue({});
+        let backend: EpgRuntimeBackend = {
+            getChannelPrograms: retired,
+            getCurrentProgramsBatch: retired,
+            getEpgChannelMetadata: retired,
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => backend },
+            ],
+        });
+        const preferences = TestBed.inject(EpgPreferencesService);
+        const bridge = TestBed.inject(EpgRuntimeBridgeService);
+        preferences.beginLoad();
+        const results = Promise.all([
+            bridge.getChannelPrograms('channel'),
+            bridge.getCurrentProgramsBatch(['channel']),
+            bridge.getChannelMetadata(['channel']),
+        ]);
+        const batch = jest.fn().mockResolvedValue({ channel: null });
+        backend = { getCurrentProgramsBatch: batch };
+        await preferences.apply(true);
+        expect(await results).toEqual([null, { channel: null }, null]);
+        expect(retired).not.toHaveBeenCalled();
+        expect(batch.mock.contexts[0]).toBe(backend);
     });
 
     it('preserves receiver, cancellation ID, time and scoping without crossing runtimes', async () => {
