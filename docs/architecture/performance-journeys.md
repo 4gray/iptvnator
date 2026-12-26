@@ -497,6 +497,18 @@ process before the first card.
   (`startup/lazy-main-modules.ts`) evaluates axios and electron-updater with
   the bootstrap again; the narrower imports have none. No counter sees this
   either: the wall-clock entry is `spawnToDidFinishLoadMs`.
+- The main process reads its dependencies from its own two files. The
+  build hook compiles the plain-JavaScript dependencies into `main.app.js`
+  and `deferred-events.js`
+  ([main-process ownership](../development/electron-debugging.md#main-process-ownership)).
+  Before, a launch resolved and read 326 files of 60 packages from
+  `node_modules`; now it reads 50 files of 18 packages (better-sqlite3, and
+  shell-path with its helpers after the load). With the files in the page
+  cache that moved the window by about 20 ms on the cloud VM (598 to 576 ms);
+  with the page cache dropped before each launch the window was shown at
+  1,360 against 1,714 ms and the first card at 1,788 against 2,150 ms
+  (medians of 9 alternating launches, 2026-12-25). This is a build setting,
+  so it has no kill switch.
 
 Prewarm preview (Linux cloud VM, 4 vCPU, Xvfb, 2026-12-25, `master` at
 `789c6f70` against the prewarm build as sibling performance builds, in
@@ -2444,11 +2456,21 @@ complete playlist envelopes crossing the renderer/main boundary in either
 direction. `renderer.fullPlaylistItemsTransferred` counts their items.
 A playlist read in two parts
 ([M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron))
+or saved as text
+([M3U contract](m3u-playlist-module.md#m3u-document-save-as-text-electron))
 is one envelope with the channel count it carries.
 The test-only preload observes public `ipcMain.handle` registrations; it
 never serializes catalogs to measure size. It also observes the existing
 redacted renderer API success trace. No application handlers are replaced
 with synthetic results. There is no production instrumentation change.
+
+The probe's calls into the main process (`control`,
+`m3u-favorites-probe.ts`) answer from a task of their own
+(`setImmediate`). `electronApplication.evaluate` of a function that returns
+a plain value fails with "Resulting promise was garbage collected" when the
+main process runs a major collection between the call and its report, and
+after a 100,000-channel import the first idle poll arrives at about that
+moment.
 
 The observation starts before the click after 500 ms without database
 activity and no database request in flight. Calls before the renderer click
