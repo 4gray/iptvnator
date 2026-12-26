@@ -355,12 +355,25 @@ export function createDevicePairingRouter(
         }
         res.sendStatus(204);
     });
+    mountDeviceRevocationRoutes(router, store, admin, !!cloudflareAccess);
+    return router;
+}
+
+function mountDeviceRevocationRoutes(
+    router: ReturnType<typeof express.Router>,
+    store: DevicePairingStore,
+    admin: RequestHandler,
+    cloudflare: boolean
+): void {
+    router.delete('/devices', admin, (_req, res) => {
+        store.revokeAll();
+        res.sendStatus(204);
+    });
     router.delete('/devices/:id', admin, (req, res) => {
-        if (!store.revoke(String(req.params.id), !!cloudflareAccess)) {
+        if (!store.revoke(String(req.params.id), cloudflare)) {
             res.sendStatus(404);
             return;
         }
         res.sendStatus(204);
     });
-    return router;
 }
