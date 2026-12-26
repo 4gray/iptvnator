@@ -89,6 +89,9 @@ apps/website/public/blog/<vX-Y>/announce-v<N>.png
 apps/website/public/blog/<vX-Y>/announce.png
 ```
 
+When the blog hero is this PNG, also add its two WebP siblings, see
+[heavy hero images](../../apps/website/README.md#heavy-hero-images).
+
 An imagegen cover complements the deterministic highlight cards and guarded
 screenshots; it does not replace their release-pipeline steps. Cover generation
 or selection does not authorize merging, tagging, publication or posting an
