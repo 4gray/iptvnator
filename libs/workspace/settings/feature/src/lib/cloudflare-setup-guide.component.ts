@@ -32,7 +32,7 @@ import { TranslateModule } from '@ngx-translate/core';
                 </li>
                 <li>
                     {{ 'HOSTED_SERVER.GUIDED_TUNNEL' | translate }}
-                    <code>http://127.0.0.1:4335</code>.
+                    <code>{{ localOrigin }}</code>.
                     <a
                         href="https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/"
                         target="_blank"
@@ -74,4 +74,6 @@ import { TranslateModule } from '@ngx-translate/core';
         }
     `,
 })
-export class CloudflareSetupGuideComponent {}
+export class CloudflareSetupGuideComponent {
+    protected readonly localOrigin = 'http://127.0.0.1:4335';
+}
