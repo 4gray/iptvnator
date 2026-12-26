@@ -11,6 +11,9 @@
  *
  * `run` numbers a full pass. Rows a finished pass did not see carry an older
  * number and are the titles the portal has removed.
+ *
+ * `first_seen` is when a pass met a title the finished copy did not hold:
+ * NULL for what the first full pass stored and for rows stored before the column existed.
  */
 export const STALKER_CATALOG_ITEMS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS stalker_catalog_items (
     playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
@@ -21,8 +24,15 @@ export const STALKER_CATALOG_ITEMS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS stalk
     added TEXT,
     run INTEGER NOT NULL,
     payload TEXT NOT NULL,
+    first_seen TEXT,
     PRIMARY KEY (playlist_id, type, provider_id)
 ) WITHOUT ROWID`;
+
+/** Existing tables gain `first_seen` through `COLUMN_MIGRATION_STATEMENTS`. */
+export const STALKER_CATALOG_FIRST_SEEN_COLUMN_SQL = `ALTER TABLE stalker_catalog_items ADD COLUMN first_seen TEXT`;
+
+/** The new titles of a source and type; most rows have no `first_seen`. */
+export const STALKER_CATALOG_FIRST_SEEN_INDEX_SQL = `CREATE INDEX IF NOT EXISTS stalker_catalog_items_first_seen_idx ON stalker_catalog_items(playlist_id, type, first_seen) WHERE first_seen IS NOT NULL`;
 
 export const STALKER_CATALOG_STATE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS stalker_catalog_state (
     playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,

@@ -134,6 +134,98 @@
                 </div>
             </div>
 
+            @if (supportsCouchMode()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="couch-mode"
+                    data-test-id="couch-mode-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title" id="couch-mode-label">
+                            {{ 'SETTINGS.COUCH_MODE' | translate }}
+                        </div>
+                        <p id="couch-mode-description">
+                            {{ 'SETTINGS.COUCH_MODE_DESCRIPTION' | translate }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="couchMode"
+                            aria-labelledby="couch-mode-label"
+                            aria-describedby="couch-mode-description"
+                            data-test-id="couch-mode-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+
+                <div
+                    class="setting-item"
+                    data-setting-id="couch-channel-offset"
+                    data-test-id="couch-channel-offset-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="couch-channel-offset-label"
+                        >
+                            {{ 'SETTINGS.COUCH_CHANNEL_OFFSET' | translate }}
+                        </div>
+                        <p id="couch-channel-offset-description">
+                            {{
+                                'SETTINGS.COUCH_CHANNEL_OFFSET_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            [label]="
+                                'SETTINGS.COUCH_CHANNEL_OFFSET' | translate
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                type="number"
+                                min="-1000"
+                                max="1000"
+                                step="1"
+                                formControlName="couchChannelOffset"
+                                aria-describedby="couch-channel-offset-description"
+                                data-test-id="couch-channel-offset"
+                            />
+                        </app-field>
+                    </div>
+                </div>
+
+                <div
+                    class="setting-item"
+                    data-setting-id="couch-resume"
+                    data-test-id="couch-resume-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="couch-resume-label"
+                        >
+                            {{ 'SETTINGS.COUCH_RESUME' | translate }}
+                        </div>
+                        <p id="couch-resume-description">
+                            {{
+                                'SETTINGS.COUCH_RESUME_DESCRIPTION' | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="couchResumeLastChannel"
+                            aria-labelledby="couch-resume-label"
+                            aria-describedby="couch-resume-description"
+                            data-test-id="couch-resume-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
             @if (supportsStartupWindowMode()) {
                 <div
                     class="setting-item"

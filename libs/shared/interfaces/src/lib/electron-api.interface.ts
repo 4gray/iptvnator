@@ -26,6 +26,7 @@ import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
 import type { XtreamConnectionFailure } from './xtream-connection-test';
+import type { XtreamContentRead } from './xtream-content-text-read';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
@@ -36,6 +37,7 @@ import type {
     SportsGuideResponse,
 } from './sports-guide.interface';
 import type { ZoomLevelAction } from './zoom-level.util';
+import type { CouchChannelRequest } from './couch-channel';
 import type {
     CatchupDownloadMetadata,
     DownloadRecoveryResult,
@@ -98,6 +100,8 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import type {
+    StalkerCatalogGenreQuery,
+    StalkerCatalogGenreText,
     StalkerCatalogPageResult,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchPage,
@@ -815,8 +819,7 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
-    sourceSyncLibraries?: () =>
-        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibraries?: () => import('./source-sync.interface').SavedSourceServerConnection[];
     sourceSyncLibrary?: (
         change: import('./source-sync.interface').SourceLibraryChange
     ) => Promise<number | null>;
@@ -909,6 +912,19 @@ export interface ElectronBridgeApi {
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => () => void;
+    /** Tunes the live view for the couch mode's channel keys and numbers. */
+    tuneCouchChannel?: (request: CouchChannelRequest) => Promise<void>;
+    /**
+     * Tells the main process whether the couch mode runs, so it can keep the
+     * remote's Home key from Windows while the window has the focus.
+     */
+    setCouchModeActive?: (active: boolean) => Promise<void>;
+    /** The Home key the main process reserved. Returns the unsubscribe. */
+    onCouchHomePressed?: (callback: () => void) => () => void;
+    /** The remote's voice button, read by the main process on Windows. */
+    onCouchVoicePressed?: (callback: () => void) => () => void;
+    /** Starts or stops the system's voice typing. */
+    startCouchDictation?: () => Promise<void>;
     /**
      * While active, the main process intercepts window close / app quit and
      * pushes a close request to the renderer instead of closing. Used by the
@@ -1197,6 +1213,13 @@ export interface ElectronBridgeApi {
     dbSaveM3uDocumentMeta?: (
         playlist: Playlist
     ) => Promise<{ success: true } | null>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbUpsertAppPlaylist` also takes the
+     * playlist as text (`AppPlaylistTextWrite`) in place of the object;
+     * callers use `writeAppPlaylist` instead of building it themselves.
+     */
+    textPlaylistWriteEnabled?: boolean;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**
@@ -1308,11 +1331,20 @@ export interface ElectronBridgeApi {
         lockedXtreamIds: number[]
     ) => Promise<ElectronBridgeResult>;
     dbHasContent: (playlistId: string, type: string) => Promise<boolean>;
-    dbGetContent: (
-        playlistId: string,
-        type: string,
-        categorySelection?: CategorySelectionSnapshot
-    ) => Promise<ElectronBridgeXtreamContent[]>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbGetContent` answers with the rows as text
+     * (`XtreamContentTextRead`) when given `XTREAM_CONTENT_TEXT_READ` as its
+     * third argument; callers use `readXtreamContent` instead of passing it
+     * themselves.
+     */
+    xtreamContentTextReadEnabled?: boolean;
+    dbGetContent: XtreamContentRead<ElectronBridgeXtreamContent> &
+        ((
+            playlistId: string,
+            type: string,
+            categorySelection?: CategorySelectionSnapshot
+        ) => Promise<ElectronBridgeXtreamContent[]>);
     /**
      * The first rows of a saved movie or series list in the catalog view's
      * default order; empty while the type's import has not completed.
@@ -1494,6 +1526,14 @@ export interface ElectronBridgeApi {
         query: StalkerCatalogSearchQuery
     ) => Promise<StalkerCatalogSearchPage | null>;
     /**
+     * The genre texts of a list the local copy can answer, with their title
+     * counts; `null` when the portal has to answer that list.
+     */
+    dbGetStalkerCatalogGenres: (
+        playlistId: string,
+        query: StalkerCatalogGenreQuery
+    ) => Promise<StalkerCatalogGenreText[] | null>;
+    /**
      * One title of the local copy by its portal id, as the portal listed it;
      * `null` when the copy does not hold it.
      */
@@ -1503,7 +1543,7 @@ export interface ElectronBridgeApi {
         providerId: string
     ) => Promise<unknown>;
     onChannelChange?: (
-        callback: (data: { direction: 'up' | 'down' }) => void
+        callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => () => void;
     onRemoteControlCommand?: (
         callback: (data: ElectronBridgeRemoteControlCommand) => void

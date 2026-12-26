@@ -1,18 +1,22 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { formatSeriesEpisodeCode } from '@iptvnator/portal/shared/util';
+import {
+    formatSeriesEpisodeCode,
+    titleMatchNavigation,
+} from '@iptvnator/portal/shared/util';
 import { type StalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
-import {
-    SettingsStore,
-    type CrossPortalSimilarItem,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { type CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
 import {
     createSeriesHeroState,
     DETAIL_SIMILAR_SOURCE,
+    findOtherSourceItem,
     mergeSimilarRailItems,
+    otherSourceRailItems,
     TrailerDialogService,
     type SeriesHeroQuickStart,
     type SimilarRailItem,
@@ -24,7 +28,6 @@ interface StalkerSeriesHeroBindings {
     readonly quickStart: Signal<StalkerQuickStartButton | null>;
     readonly yearLabel: (releaseDate: string) => string | null;
     readonly similarInPortals: Signal<readonly CrossPortalSimilarItem[]>;
-    readonly openSimilarInPortals: (item: CrossPortalSimilarItem) => void;
 }
 
 /** Hero presentation of the Stalker series page, see `createSeriesHeroState`. */
@@ -37,6 +40,9 @@ export class StalkerSeriesHeroPresenter {
     private readonly localSimilar = inject(DETAIL_SIMILAR_SOURCE, {
         optional: true,
     });
+    /** Whether the host lists the titles of the open source itself. */
+    readonly listsOwnSource = this.localSimilar !== null;
+    private readonly router = inject(Router);
     private readonly settingsStore = inject(SettingsStore);
     private readonly bindings = signal<StalkerSeriesHeroBindings | null>(null);
     private readonly info = computed(
@@ -96,13 +102,7 @@ export class StalkerSeriesHeroPresenter {
     readonly similarRailItems = computed(() =>
         mergeSimilarRailItems(
             this.localSimilar?.items() ?? [],
-            (this.bindings()?.similarInPortals() ?? []).map((item) => ({
-                key: `x${item.match.playlistId}-${item.match.xtreamId}`,
-                title: item.title,
-                posterUrl: item.posterUrl,
-                year: item.year,
-                tooltip: `${item.title} — ${item.match.playlistName}`,
-            }))
+            otherSourceRailItems(this.bindings()?.similarInPortals() ?? [])
         )
     );
 
@@ -125,19 +125,17 @@ export class StalkerSeriesHeroPresenter {
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {
-        const bindings = this.bindings();
-        const match = bindings
-            ?.similarInPortals()
-            .find(
-                (candidate) =>
-                    `x${candidate.match.playlistId}-${candidate.match.xtreamId}` ===
-                    item.key
-            );
-        if (match) {
-            this.localSimilar?.rememberOrigin();
-            bindings?.openSimilarInPortals(match);
-        } else {
+        const other = findOtherSourceItem(
+            this.bindings()?.similarInPortals() ?? [],
+            item.key
+        );
+        if (!other) {
             this.localSimilar?.open(item);
+        } else if (this.localSimilar) {
+            this.localSimilar.openInOtherSource(other.match);
+        } else {
+            const target = titleMatchNavigation(other.match, this.router.url);
+            void this.router.navigate(target.link, { state: target.state });
         }
     }
 }

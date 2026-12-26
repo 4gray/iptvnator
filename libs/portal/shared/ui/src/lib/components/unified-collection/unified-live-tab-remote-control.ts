@@ -71,7 +71,8 @@ export function setupUnifiedLiveTabRemoteControl(
                 .filter((channel) => !isCatalogUnavailable(channel)),
             activeUid,
             data.direction,
-            (channel) => channel.uid
+            (channel) => channel.uid,
+            data.steps
         );
         if (nextChannel) {
             host.playChannel(nextChannel);

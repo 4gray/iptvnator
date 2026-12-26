@@ -104,14 +104,14 @@ export class WorkspaceKeyboardShortcutsService {
             WorkspaceKeyboardShortcutsDialogData
         >(WorkspaceKeyboardShortcutsDialogComponent, {
             ...dialogSize('lg'),
-            autoFocus: 'first-tabbable',
+            // The dialog itself, not its only tab stop: that one is the whole
+            // body, and opening by key would frame it with the focus ring.
+            autoFocus: 'dialog',
             data: {
                 groups: getKeyboardShortcutGroups({
                     isMac: platform === 'mac',
                     isElectron: this.runtime.isElectron,
                 }),
-                platformIcon:
-                    platform === 'mac' ? 'laptop_mac' : 'desktop_windows',
                 platformLabelKey:
                     platform === 'mac'
                         ? 'WORKSPACE.SHORTCUTS.PLATFORM.MAC'

@@ -680,7 +680,9 @@ export class DatabaseService {
         });
         const rows = selection
             ? await window.electron.dbGetContent(playlistId, type, selection)
-            : await window.electron.dbGetContent(playlistId, type);
+            : await (
+                  await import('./xtream-content-read-join')
+              ).readXtreamContent(window.electron, playlistId, type);
         requireScope();
         return rows;
     }

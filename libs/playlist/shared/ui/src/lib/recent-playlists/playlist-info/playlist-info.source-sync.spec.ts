@@ -10,8 +10,8 @@ import {
     PlaylistStorageBackend,
     RuntimeCapabilitiesService,
     SettingsStore,
-    XtreamConnectionTestService,
 } from '@iptvnator/services';
+import { XtreamConnectionTestService } from '@iptvnator/services/xtream-connection-test';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { PlaylistInfoComponent } from './playlist-info.component';
