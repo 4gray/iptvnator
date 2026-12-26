@@ -69,6 +69,30 @@ describe('favorites outbox in real browser IndexedDB', () => {
                 assert.equal(coldSaved.rows.length, 16);
                 assert.equal(coldSaved.pending.length, 16);
                 for (const row of coldSaved.rows) assert.equal(row.address.sourceIncarnation, coldSaved.contexts.find(c => c.sourceId === row.address.sourceId).sourceIncarnation);
+                const stale = await pages[0].evaluate(async () => {
+                    const store = new window.favoritesTest.IndexedDbFavoriteLocalStore('stale-nas');
+                    const key = 'stale-contexts'; const revision = key + ':revision';
+                    const seen = []; const see = () => { seen.push(localStorage.getItem(key)); };
+                    await store.serialize(() => localStorage.setItem(key, 'written'), key);
+                    const written = localStorage.getItem(revision);
+                    await store.serialize(see, key);
+                    const unchanged = localStorage.getItem(revision);
+                    // What the next lock holder can see before the write reaches its renderer.
+                    localStorage.setItem(key, 'old'); localStorage.removeItem(revision);
+                    const waiting = store.serialize(see, key);
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    const ranEarly = seen.length > 1;
+                    localStorage.setItem(key, 'written'); localStorage.setItem(revision, written);
+                    await waiting;
+                    // A write lost for good must not block the next change.
+                    localStorage.removeItem(revision);
+                    const started = performance.now();
+                    await store.serialize(() => localStorage.setItem(key, 'after loss'), key);
+                    return { written, unchanged, ranEarly, seen, waited: performance.now() - started, repaired: localStorage.getItem(revision) };
+                });
+                assert.equal(stale.written, '1'); assert.equal(stale.unchanged, '1');
+                assert.equal(stale.ranEarly, false); assert.deepEqual(stale.seen, ['written', 'written']);
+                assert.ok(stale.waited >= 900); assert.equal(stale.repaired, '2');
                 const address = { instanceId: 'nas', scope: 'shared', sourceId: 'source', sourceIncarnation: 'first', content: { provider: 'xtream', kind: 'movie', id: '42' } };
                 await Promise.all(pages.map((page, tab) => page.evaluate(async ({ address, tab }) => {
                     const store = new window.favoritesTest.IndexedDbFavoriteLocalStore('nas');
