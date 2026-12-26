@@ -16,9 +16,9 @@ import {
 import {
     ParentalLockService,
     SettingsStore,
-    StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import {
     vodMultiSourceMovieKey,
     vodMultiSourceSessionKey,
@@ -340,6 +340,12 @@ export class VodMultiSourceHostService {
                 this.discovery.discover({
                     title: movie.title,
                     year: movie.year,
+                    catalog: movie.catalogTitle
+                        ? {
+                              playlistId: movie.playlistId,
+                              title: movie.catalogTitle,
+                          }
+                        : undefined,
                 }),
             routeSource,
             publish: () => this.publish(),

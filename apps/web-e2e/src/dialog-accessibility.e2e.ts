@@ -207,6 +207,9 @@ test('focused account and shortcut regions keep playback keys away from a mounte
     const volume = await video.evaluate(
         (element: HTMLVideoElement) => element.volume
     );
+    const muted = await video.evaluate(
+        (element: HTMLVideoElement) => element.muted
+    );
     await page.setViewportSize({ width: 1024, height: 520 });
 
     for (const kind of ['account', 'shortcuts']) {
@@ -225,6 +228,15 @@ test('focused account and shortcut regions keep playback keys away from a mounte
         }
         const dialog = page.getByRole('dialog');
         const region = dialog.getByRole('region');
+        if (kind === 'shortcuts') {
+            // Opens on the dialog itself; the region is the first Tab stop.
+            await expect(dialog).toBeFocused();
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('m');
+            await expect(video).toHaveJSProperty('volume', volume);
+            await expect(video).toHaveJSProperty('muted', muted);
+            await page.keyboard.press('Tab');
+        }
         await expect(region).toBeFocused();
         for (const key of ['ArrowDown', ' ', 'k', 'm']) {
             await page.keyboard.press(key);
@@ -275,6 +287,15 @@ test('reading account and shortcuts while Stalker radio plays keeps its volume u
         } else await page.keyboard.press('?');
         const dialog = page.getByRole('dialog');
         const region = dialog.getByRole('region');
+        if (kind === 'shortcuts') {
+            // Opens on the dialog itself; the region is the first Tab stop.
+            await expect(dialog).toBeFocused();
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('m');
+            await expect(audio).toHaveJSProperty('volume', volume);
+            await expect(audio).toHaveJSProperty('muted', false);
+            await page.keyboard.press('Tab');
+        }
         await expect(region).toBeFocused();
         for (const key of ['ArrowUp', 'ArrowDown', 'm', 'M']) {
             await page.keyboard.press(key);

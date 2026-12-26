@@ -10,12 +10,12 @@ import { sortByName } from '@iptvnator/shared/interfaces';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgSourceSettingsService,
-    injectTranslationTick,
     ParentalLockService,
-    ProviderCatchUpService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { ProviderCatchUpService } from '@iptvnator/services/provider-catch-up';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type {

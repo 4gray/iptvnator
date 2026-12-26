@@ -17,7 +17,7 @@ import {
     EpgRuntimeBridgeService,
 } from '@iptvnator/epg/data-access';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 
 type BadgeStatus =
     'loading' | 'queued' | 'fresh' | 'stale' | 'error' | 'unknown';

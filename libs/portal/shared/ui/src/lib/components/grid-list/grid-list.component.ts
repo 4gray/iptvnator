@@ -31,6 +31,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { resolveGridYear } from './grid-card-year';
 import { createGridWindow } from './grid-window.controller';
 
 interface GridListItem {
@@ -52,8 +53,12 @@ interface GridListItem {
     epgProgram?: EpgProgram;
     epgProgress?: number;
     watchState?: PortalWatchState;
+    versionCount?: number;
+    versionFormats?: readonly string[];
     tv_archive?: number | string | null;
     tv_archive_duration?: number | string | null;
+    /** One line under the title, e.g. a new title's category and day. */
+    caption?: string;
     [key: string]: unknown;
 }
 
@@ -159,6 +164,7 @@ export class GridListComponent {
         );
     }
     protected readonly resolveRating = resolveGridRating;
+    protected readonly resolveYear = resolveGridYear;
     protected readonly ratingLabelKey = (item: GridListItem): string =>
         formatGridRating(item.rating_imdb)
             ? 'XTREAM.IMDB_RATING'

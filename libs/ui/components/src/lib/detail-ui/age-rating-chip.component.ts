@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { type ContentCertification } from '@iptvnator/shared/interfaces';
 import { MetaChipComponent } from './meta-chip.component';
 

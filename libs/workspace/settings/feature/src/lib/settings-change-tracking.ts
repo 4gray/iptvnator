@@ -10,12 +10,16 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     systemDarkTheme: 'appearance',
     coverSize: 'appearance',
     showCoverTitles: 'appearance',
+    groupMovieVersions: 'appearance',
     startupBehavior: 'general',
     startupWindowMode: 'general',
     hideWindowControls: 'general',
     stripCountryPrefix: 'general',
     collectionScope: 'general',
     portalConnectivityGuard: 'general',
+    couchMode: 'general',
+    couchChannelOffset: 'general',
+    couchResumeLastChannel: 'general',
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',
@@ -69,6 +73,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
  */
 export const SETTINGS_RESTART_CONTROLS: Readonly<Record<string, string>> = {
     startupWindowMode: 'SETTINGS.STARTUP_WINDOW_MODE',
+    couchMode: 'SETTINGS.COUCH_MODE',
     // Named after the engine, not the row: picking Embedded MPV for the
     // first time waits for a restart too, with the switch left untouched.
     embeddedMpvNativeView: 'SETTINGS.EMBEDDED_MPV_ENGINE',

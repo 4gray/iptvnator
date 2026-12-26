@@ -37,6 +37,10 @@
 
     var touchLayout = window.__tvShellTouchLayout === true ||
         (document.currentScript && document.currentScript.getAttribute('data-layout') === 'touch');
+    // The desktop app's opt-in couch mode loads this layer too: the same D-pad
+    // navigation, but a mouse and a keyboard stay in use and no shell listens.
+    var desktopLayout = !!document.currentScript &&
+        document.currentScript.getAttribute('data-layout') === 'desktop';
     var bridge = window.TvShell || null;
     var isAndroid = !!bridge && typeof bridge.postMessage === 'function';
     var api = { handheld: isAndroid && !!touchLayout };
@@ -94,10 +98,12 @@
             '.' + FOCUS_CLASS + ':fullscreen,:fullscreen video.' + FOCUS_CLASS + ',' +
             '.' + FOCUS_CLASS + ':-webkit-full-screen,:-webkit-full-screen video.' + FOCUS_CLASS +
             '{outline:none!important;box-shadow:none!important}' +
-            'body.tv-shell ::-webkit-scrollbar{width:0;height:0}' +
-            LITE_MOTION_CSS;
+            (desktopLayout ? '' : TV_ONLY_CSS + LITE_MOTION_CSS);
         (document.head || document.documentElement).appendChild(style);
     }
+
+    /** A television has no scrollbar to drag. */
+    var TV_ONLY_CSS = 'body.tv-shell ::-webkit-scrollbar{width:0;height:0}';
 
     /** Motion a Stick pays for on every frame and a remote never needs (see the performance audit). */
     var LITE_MOTION_CSS =
@@ -978,6 +984,9 @@
 
     function passThroughArrow(el, dir) {
         if (!el || el === document.body) return false;
+        // The desktop couch mode marks the picture it selected: its arrows seek and
+        // change the volume, whatever element draws it.
+        if (desktopLayout && el.closest('[data-tv-passthrough]')) return true;
         var horizontal = dir === 'left' || dir === 'right';
         var tag = el.tagName;
         // On the video: Left/Right stay with the app (seek); Up/Down navigate
@@ -1104,7 +1113,9 @@
             }
             heldArrow = event.key;
             lastArrowAt = now;
-            if ((dir === 'up' || dir === 'down') && document.fullscreenElement) {
+            // The desktop couch mode leaves Up/Down to the player's volume (see passThroughArrow):
+            // only the TV shell zaps channels with them.
+            if (!desktopLayout && (dir === 'up' || dir === 'down') && document.fullscreenElement) {
                 var full = active && (active.tagName === 'VIDEO' || active === document.body || active === document.fullscreenElement);
                 var pic = full && (active.tagName === 'VIDEO' ? active : activeVideo());
                 if (pic && zapChannel(dir)) {
@@ -2042,8 +2053,11 @@
     // ------------------------------------------------------------- init
     function init() {
         if (isAndroid) document.documentElement.classList.add('android-tv-shell');
-        installNetworkTracking();
-        installClipboardHook();
+        // Both only serve the shell's external player.
+        if (!desktopLayout) {
+            installNetworkTracking();
+            installClipboardHook();
+        }
         installHistoryTracking();
         if (!touchLayout) installRouteTracking();
         if (!touchLayout) installTvNavigation();
