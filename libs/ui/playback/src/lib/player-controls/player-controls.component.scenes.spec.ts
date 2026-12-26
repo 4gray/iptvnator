@@ -238,6 +238,14 @@ describe('PlayerControlsComponent scenes', () => {
         expect(seekTo).toHaveBeenLastCalledWith(250);
     });
 
+    it('drops the requested scene when the viewer seeks elsewhere', () => {
+        show(NAMED, { positionSeconds: 10 });
+        press('PageDown');
+        show(NAMED, { positionSeconds: 800 });
+        press('PageUp');
+        expect(seekTo).toHaveBeenLastCalledWith(750);
+    });
+
     it('leaves the keys alone without chapters or for programmes', () => {
         show(null);
         expect(press('PageDown').defaultPrevented).toBe(false);

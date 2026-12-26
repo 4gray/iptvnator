@@ -25,6 +25,8 @@ const MIN_AVERAGE_CHAPTER_WIDTH_PX = 24;
 const RESTART_SCENE_AFTER_SECONDS = 3;
 /** How long a requested scene stands in for the position while a seek runs. */
 const SEEK_SETTLE_MS = 1500;
+/** How far playback can move on within that time. */
+const SEEK_DRIFT_SECONDS = 2;
 
 /** `Chapter 12`, `Kapitel 3`, `Глава 4`: what tools write without a name. */
 const PLACEHOLDER_TITLE =
@@ -71,8 +73,12 @@ export interface ControlsScenesDeps {
  * names, because a hundred rows of "Scene 41" help nobody.
  */
 export class ControlsScenes {
-    /** The last scene asked for, so quick steps add up. */
-    private requested: { index: number; at: number } | null = null;
+    /**
+     * The last scene asked for, so quick steps add up. `from` holds the
+     * places the position may still report while those seeks are under way.
+     */
+    private requested: { index: number; at: number; from: number[] } | null =
+        null;
 
     constructor(private readonly deps: ControlsScenesDeps) {}
 
@@ -155,7 +161,14 @@ export class ControlsScenes {
     goTo(scene: PlayerScene): void {
         this.deps.reveal();
         if (this.canStep()) {
-            this.requested = { index: scene.number - 1, at: Date.now() };
+            this.requested = {
+                index: scene.number - 1,
+                at: Date.now(),
+                from: [
+                    ...(this.pending()?.from ?? [this.deps.timeline.value()]),
+                    scene.startSeconds,
+                ],
+            };
             this.deps.controller().commands.seekTo(scene.startSeconds);
         }
     }
@@ -170,10 +183,7 @@ export class ControlsScenes {
             return false;
         }
         const scenes = this.scenes();
-        const pending =
-            this.requested && Date.now() - this.requested.at < SEEK_SETTLE_MS
-                ? this.requested
-                : null;
+        const pending = this.pending();
         const index = pending?.index ?? this.currentIndex();
         const intoScene = pending
             ? 0
@@ -191,5 +201,23 @@ export class ControlsScenes {
             );
         }
         return true;
+    }
+
+    /**
+     * The remembered request, unless it has had time to land or the position
+     * shows another seek (scrub bar, arrows) has replaced it.
+     */
+    private pending(): { index: number; at: number; from: number[] } | null {
+        const requested = this.requested;
+        if (!requested || Date.now() - requested.at >= SEEK_SETTLE_MS) {
+            return null;
+        }
+        const position = this.deps.timeline.value();
+        const reachable = requested.from.some(
+            (place) =>
+                position >= Math.floor(place) &&
+                position <= place + SEEK_DRIFT_SECONDS
+        );
+        return reachable ? requested : null;
     }
 }
