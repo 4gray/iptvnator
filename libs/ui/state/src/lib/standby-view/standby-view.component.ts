@@ -55,6 +55,7 @@ const WIRE_SELECTOR = `[${STANDBY_WIRE_ATTRIBUTE}]`;
     imports: [MatButton, MatIcon],
     host: {
         '[class.app-standby-view--center]': "align() === 'center'",
+        '[class.app-standby-view--start]': "align() === 'start'",
         '[class.app-standby-view--paused]': 'paused()',
     },
 })
@@ -71,7 +72,7 @@ export class StandbyViewComponent {
     readonly headingLevel = input<1 | 2>(2);
     readonly description = input<string | null>(null);
     /** `end` sits the block on the bottom edge; `center` suits a long one. */
-    readonly align = input<'end' | 'center'>('end');
+    readonly align = input<'end' | 'center' | 'start'>('end');
     /** The accent button under the description; none without a label. */
     readonly actionLabel = input<string | null>(null);
     readonly actionIcon = input<string | null>(null);

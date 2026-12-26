@@ -161,3 +161,58 @@ test('first Back hides player controls and the next Back navigates', async (t) =
     assert.equal(controls?.visible, true);
     await act(() => render(null, root));
 });
+
+test('startup controls hide promptly only after verified motion; remote input and attention retain visibility', async () => {
+    const { dom, cleanup } = installDom();
+    const root = document.createElement('div');
+    document.body.append(root);
+    let controls: ReturnType<typeof usePlayerControls> | undefined;
+    function Player(props: {
+        ready: boolean;
+        motion: boolean;
+        attention?: boolean;
+    }) {
+        controls = usePlayerControls(
+            true,
+            !props.ready,
+            props.attention,
+            props.motion
+        );
+        return h('div', {}, String(controls.visible));
+    }
+    const wait = (ms: number) =>
+        act(async () => {
+            await new Promise((r) => setTimeout(r, ms));
+        });
+    try {
+        await act(() =>
+            render(h(Player, { ready: false, motion: false }), root)
+        );
+        await wait(1100);
+        assert.equal(controls?.visible, true);
+        await act(() => render(h(Player, { ready: true, motion: true }), root));
+        await wait(1100);
+        assert.equal(controls?.visible, false);
+        await act(() => {
+            document.dispatchEvent(
+                new dom.window.KeyboardEvent('keydown', {
+                    key: 'ArrowRight',
+                    bubbles: true,
+                })
+            );
+        });
+        await wait(1100);
+        assert.equal(controls?.visible, true);
+        await act(() =>
+            render(
+                h(Player, { ready: true, motion: true, attention: true }),
+                root
+            )
+        );
+        await wait(1100);
+        assert.equal(controls?.visible, true);
+    } finally {
+        await act(() => render(null, root));
+        cleanup();
+    }
+});

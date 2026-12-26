@@ -452,6 +452,12 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/tv/feature/favorites": [
+                "libs/tv/feature/src/favorites.tsx"
+            ],
+            "@iptvnator/tv/feature/history": [
+                "libs/tv/feature/src/history.tsx"
+            ],
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],
@@ -500,6 +506,9 @@
             ],
             "@iptvnator/shared/interfaces/activity-sync": [
                 "libs/shared/interfaces/src/activity-sync.ts"
+            ],
+            "@iptvnator/shared/interfaces/category-selection": [
+                "libs/shared/interfaces/src/category-selection.ts"
             ],
             "@iptvnator/shared/interfaces/profiles": [
                 "libs/shared/interfaces/src/profiles.ts"

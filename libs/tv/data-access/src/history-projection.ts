@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from './cloudflare-access-session';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { assertActivityToken } from '@iptvnator/shared/interfaces/activity-sync';
 import {
@@ -84,7 +85,7 @@ export function sameHistoryOwner(a: UserData, b: UserData) {
         !!a.library &&
         a.library.url === b.library?.url &&
         a.library.instanceId === b.library.instanceId &&
-        a.library.token === b.library.token &&
+        libraryCredentialKey(a.library) === libraryCredentialKey(b.library) &&
         userDataScope(a) === userDataScope(b) &&
         userDataOwner(a) === userDataOwner(b)
     );
