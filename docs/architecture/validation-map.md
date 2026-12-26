@@ -55,7 +55,8 @@ without cancellation, so during a burst of merges the run in progress finishes
 and only the newest pending commit is tested next. In `ci.yml` every master
 commit gets lint, entry-point typechecks and the byte-budget checks, while
 `Unit Tests and Typechecks` and `Performance journeys` skip to the newest
-commit: they do not start when `master` has moved on by the end of `Lint`, and
+commit: they do not start when `master` has moved on by the end of `Fast gates`
+or `Lint` (`tools/packaging/detect-newer-master.sh`), and
 a waiting job is replaced by a newer one. So a skipped or cancelled unit job on
 an older master commit is expected, and a failure on `master` may come from any
 merge since the last commit that ran it. To test one of the skipped commits,

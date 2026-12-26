@@ -46,6 +46,7 @@ jobs:
             run: ${{ steps.scope.outputs.run }}
             e2e: ${{ steps.e2e.outputs.run }}
             e2e-cross-platform: ${{ steps.e2e.outputs.cross-platform }}
+            superseded: ${{ steps.superseded.outputs.superseded }}
 
         steps:
             - name: Checkout code
@@ -127,12 +128,25 @@ jobs:
               if: github.event_name == 'pull_request'
               run: node tools/packaging/pr-e2e-scope.mjs --labels-file "${RUNNER_TEMP}/pr-labels.json"
 
+            # In a burst of merges the unit suite and the journeys (about 25
+            # runner minutes) are only worth running on the newest commit, whose
+            # tree contains the older ones. If master has already moved on, this
+            # commit keeps its lint, typecheck and byte-budget record and skips
+            # them. Lint ends with the same check: either job can finish last,
+            # and a stale commit let through then would replace the waiting jobs
+            # of the newest one. First attempts only: re-run all jobs to test a
+            # skipped commit.
+            - name: Detect a newer master commit
+              id: superseded
+              if: github.event_name == 'push' && github.run_attempt == 1
+              run: bash tools/packaging/detect-newer-master.sh
+
     lint:
         name: Lint
         runs-on: ubuntu-latest
         timeout-minutes: 30
         outputs:
-            superseded: ${{ steps.superseded.outputs.value }}
+            superseded: ${{ steps.superseded.outputs.superseded }}
 
         steps:
             - name: Checkout code
@@ -198,25 +212,11 @@ jobs:
             - name: Typecheck web and Electron entry points
               run: pnpm run typecheck:ci
 
-            # In a burst of merges the unit suite and the journeys (about 25
-            # runner minutes) are only worth running on the newest commit, whose
-            # tree contains the older ones. If master has already moved on, this
-            # commit keeps its lint, typecheck and byte-budget record and skips
-            # them. Asked here, right before those jobs start, and on the first
-            # attempt only: re-run all jobs to test a skipped commit. A failed
-            # lookup runs everything.
+            # Same check as at the end of Fast gates.
             - name: Detect a newer master commit
               id: superseded
               if: github.event_name == 'push' && github.run_attempt == 1
-              run: |
-                  set -euo pipefail
-                  head="$(git ls-remote origin refs/heads/master | cut -f1)" || head=""
-                  if [ -z "$head" ]; then
-                      echo "::warning::Could not read the master head; running every check."
-                  elif [ "$head" != "$GITHUB_SHA" ]; then
-                      echo "value=true" >> "$GITHUB_OUTPUT"
-                      echo "::notice::master moved on to $head; its run covers the unit suite and the performance journeys."
-                  fi
+              run: bash tools/packaging/detect-newer-master.sh
 
     pr-e2e:
         name: PR E2E
@@ -385,11 +385,12 @@ jobs:
             ${{ !cancelled() &&
                 needs.fast-gates.result == 'success' &&
                 needs.lint.result == 'success' &&
+                needs.fast-gates.outputs.superseded != 'true' &&
                 needs.lint.outputs.superseded != 'true' &&
                 needs.fast-gates.outputs.run == 'true' }}
         # First attempts of master pushes share a group: the running job
         # finishes and only the newest waiting one follows it (the older one
-        # shows as cancelled). The superseded check keeps a commit whose lint
+        # shows as cancelled). The superseded checks keep a commit whose gates
         # ended late from displacing a newer one. Every other run is alone in
         # its group.
         concurrency:
@@ -479,6 +480,7 @@ jobs:
             ${{ !cancelled() &&
                 needs.fast-gates.result == 'success' &&
                 needs.lint.result == 'success' &&
+                needs.fast-gates.outputs.superseded != 'true' &&
                 needs.lint.outputs.superseded != 'true' }}
         name: Unit Tests and Typechecks
         # Same rule as the performance-journeys job.
