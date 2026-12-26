@@ -67,6 +67,8 @@ interface XtreamCatalogHead {
     readonly playlistId: string;
     readonly type: Exclude<ContentType, 'live'>;
     readonly items: readonly XtreamContentItem[];
+    /** Linked policy revision captured before the provisional page read. */
+    readonly categorySelectionStamp?: string;
 }
 
 /**

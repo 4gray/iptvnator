@@ -154,7 +154,7 @@ test('the same bundle supplies only missing capabilities and keeps the legacy ra
         return cards.filter((card) => card.offsetTop === cards[0].offsetTop)
             .length;
     });
-    expect(columns).toBe(6);
+    expect(columns).toBe(7);
     await expect(
         page.locator('[data-focus="nav:movies"] .nav-label')
     ).toHaveCSS('opacity', '0');

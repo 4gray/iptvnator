@@ -6,6 +6,7 @@ import { LiveOverlay, useLiveOverlay } from './live-overlay';
 import { useLiveBrowse } from './use-live-browse';
 import { useVodSequence } from './use-vod-sequence';
 import { useHomeFeature } from './use-home-feature';
+import { useArtworkPresentation } from './use-home-artwork';
 import { PageHeader } from './page-header';
 import { Favorites } from './favorites';
 import { History } from './history';
@@ -22,7 +23,6 @@ import { Detail } from './detail';
 import { useDetailSeason } from './use-detail-season';
 import { Live } from './live';
 import { Backdrop, pointerMoved } from '@iptvnator/tv/ui';
-import { useMetadata } from './use-metadata';
 import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
 import { NativePlayerView } from './native-player-view';
@@ -40,11 +40,7 @@ export function TvApp({
     session: ProfileSession;
 }) {
     const personMemory = useRef<FilmographyMemory>(new WeakMap());
-    const settingsMemory = useRef<SettingsMemory>({
-        category: 'connection',
-        controls: {},
-        scroll: {},
-    });
+    const settingsMemory = useRef(createSettingsMemory());
     const video = useRef<HTMLVideoElement>(null);
     const tv = useTv(video, session);
     const backendUnavailable = useBackendUnavailable({
@@ -104,29 +100,19 @@ export function TvApp({
     const r = tv.route;
     const vod = useVodSequence(tv);
     const feature = useHomeFeature(tv, vod.lists, vod.revision);
-    const cinematic = r.view === 'home' || r.view === 'detail';
-    const metadata = useMetadata(
-        r.view === 'detail'
-            ? tv.selected
-            : r.view === 'home'
-              ? feature.item
-              : undefined,
-        tv.data.tmdb
-    );
-    const display = {
-        ...tv,
-        selected: r.view === 'detail' ? metadata.item : tv.selected,
-        home:
-            r.view === 'home' && metadata.item
-                ? tv.home.map((item) =>
-                      item.id === metadata.item?.id ? metadata.item : item
-                  )
-                : tv.home,
-    };
+    const {
+        artworkCache,
+        homeArtwork,
+        cinematic,
+        metadata,
+        featured,
+        display,
+    } = useArtworkPresentation(tv, feature);
     const controls = usePlayerControls(
         tv.fullscreen,
-        !!overlay.panel || (video.current?.paused ?? true),
-        playerNeedsAttention(tv, vod, homeActions, seriesDetails)
+        !!overlay.panel || !tv.player.current?.canAutoHideControls,
+        playerNeedsAttention(tv, vod, homeActions, seriesDetails),
+        !!tv.player.current?.hasVerifiedPictureMotion
     );
     const openSources = () => {
         homeActions.leave();
@@ -145,17 +131,9 @@ export function TvApp({
             />
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
-                class={
-                    cinematic
-                        ? `cinematic-page ${r.view}-page`
-                        : r.view === 'settings'
-                          ? 'settings-page'
-                          : r.view === 'live'
-                            ? 'live-page'
-                            : ''
-                }
+                class={pageClass(r.view, cinematic)}
             >
-                {cinematic ? <Backdrop item={metadata.item} /> : null}
+                {cinematic ? <Backdrop item={featured} /> : null}
                 <PageHeader tv={tv} cancelOpening={homeActions.leave} />
                 <HomeSourceStatus actions={homeActions} />
                 {metadata.failed ? (
@@ -191,7 +169,8 @@ export function TvApp({
                 {r.view === 'home' ? (
                     <Home
                         tv={display}
-                        feature={{ ...feature, item: metadata.item }}
+                        feature={{ ...feature, item: featured }}
+                        artwork={homeArtwork}
                         actions={homeActions}
                         detailsBusy={seriesDetails.busy || homeActions.pending}
                     />
@@ -214,9 +193,17 @@ export function TvApp({
                         openGrid={overlay.openGrid}
                     />
                 ) : r.view === 'favorites' ? (
-                    <Favorites tv={tv} actions={homeActions} />
+                    <Favorites
+                        tv={tv}
+                        actions={homeActions}
+                        artworkCache={artworkCache}
+                    />
                 ) : r.view === 'history' ? (
-                    <History tv={tv} actions={homeActions} />
+                    <History
+                        tv={tv}
+                        actions={homeActions}
+                        artworkCache={artworkCache}
+                    />
                 ) : r.view === 'person' ? (
                     <PersonPage
                         key={`${tv.data.activeId}:${r.person?.tmdbId}`}
@@ -259,6 +246,22 @@ export function TvApp({
             <LiveOverlay tv={tv} browse={browse} overlay={overlay} />
         </div>
     );
+}
+
+function pageClass(view: string, cinematic: boolean) {
+    if (cinematic) return `cinematic-page ${view}-page`;
+    if (view === 'settings' || view === 'live') return `${view}-page`;
+    return ['movies', 'series', 'search'].includes(view)
+        ? 'catalogue-page'
+        : '';
+}
+
+function createSettingsMemory(): SettingsMemory {
+    return {
+        category: 'connection',
+        controls: {},
+        scroll: {},
+    };
 }
 
 function profileNav(session: ProfileSession) {
