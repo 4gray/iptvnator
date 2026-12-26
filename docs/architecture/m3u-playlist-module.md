@@ -869,6 +869,11 @@ Two paths re-download an M3U playlist from its original source:
   Relying on an error created in main or preload would lose its `name` at one of
   those serialization boundaries. A cancelled refresh must not update the
   renderer store or reach SQLite.
+  The parsed playlist comes back as text (`PlaylistRefreshTextResult`,
+  `libs/shared/interfaces/src/lib/playlist-refresh-text.ts`) instead of an
+  object that is copied channel by channel from the worker to main, to the
+  preload and to the page; see
+  [Refresh result as text](#refresh-result-as-text).
 - **Startup auto-update** — after `loadPlaylistsSuccess`, `AppComponent` sends
   `AUTO_UPDATE_PLAYLISTS` for every playlist with `autoRefresh === true`. The main
   process fulfils it in `playlist-auto-update.ts` on top of `playlist-source.ts`.
@@ -894,6 +899,44 @@ and goes silent could otherwise leave the download pending forever (issue #931).
 - Playlist URLs frequently carry Xtream-style `username`/`password` query parameters,
   so refresh logging goes through `redactSensitiveData()` from
   `@iptvnator/shared/logging`.
+
+### Refresh Result As Text
+
+`PlaylistRefreshService` sets `textResult` on the refresh payload while the
+bridge has `textPlaylistRefreshEnabled`. It is the same bridge method and IPC
+channel; a worker that does not know the field answers with the object, and
+the page accepts both forms.
+
+- The worker answers `{ document }`, `JSON.stringify` of the playlist it
+  would have posted. If that throws (a string over the engine's limit), it
+  posts the object.
+- The envelope has no `type` field, which marks a cancelled refresh; a
+  cancelled result is never text. The key must stay `document`, because a
+  debug trace reports that key by its length only, and any other key would
+  log the head of the text, which can hold credentials.
+- The page parses the text in `PlaylistRefreshService`, before it adds the
+  request's `userAgent`: JSON drops a key that is `undefined`, and the merge
+  needs it to be present. Never parse in the preload, which would bring the
+  bridge copy back.
+- Text the page cannot read fails the refresh like any other error, with a
+  message that does not quote the text. It is not downloaded again.
+- Startup auto-update, URL import and file import still answer with objects.
+  Auto-update relies on an explicit `userAgent: undefined` in its result.
+
+`refreshPlaylist` called from the page on a local file, one production build
+with both forms alternating (cloud VM, median of five each). The time runs
+from the call to a usable object and includes reading and parsing the M3U
+file; the window's longest pause is the longest gap of a 4 ms timer in the
+page:
+
+| Channels | As an object | As text | Longest pause of the window |
+| --- | --- | --- | --- |
+| 10,000 | 404 ms | 226 ms | 122 -> 23 ms |
+| 100,000 | 3,700 ms | 1,135 ms | 1,822 -> 261 ms |
+
+`IPTVNATOR_DISABLE_PLAYLIST_TEXT_REFRESH=1` at Electron launch makes the
+bridge stop offering the text form, and the refresh answers with the object
+again. Remove within two releases.
 
 ### Refresh Cancellation Performance Regression
 

@@ -1,6 +1,7 @@
 import type {
     AppPlaylistSplitRead,
     AppPlaylistTextWrite,
+    PlaylistRefreshTextResult,
     XtreamContentTextRead,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -28,6 +29,7 @@ const MAX_TRACE_DEPTH = 2;
 const DOCUMENT_TEXT_KEYS: ReadonlySet<string> = new Set<
     | keyof AppPlaylistSplitRead
     | keyof AppPlaylistTextWrite
+    | keyof PlaylistRefreshTextResult
     | keyof XtreamContentTextRead
 >(['document', 'rowsText']);
 
