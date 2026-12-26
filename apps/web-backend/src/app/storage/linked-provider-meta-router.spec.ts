@@ -432,3 +432,105 @@ describe('linked provider metadata: narrow authenticated series resume route', (
             }
         }));
 });
+
+describe('linked provider metadata route boundary', () => {
+    it('allows only exact metadata args, strips embedded credentials and caps reply size', () =>
+        withTempStorage(async (storage) => {
+            storage.playlists.upsert(source, { keepPayload: false });
+            const { createLinkedProviderMetaRouter } =
+                await import('./linked-provider-meta-router');
+            const { storageErrorHandler } =
+                await import('./storage-route-errors');
+            const fetchMeta = jest.fn().mockResolvedValue({
+                count: 1,
+                raw: source.password,
+                good: 'https://art.invalid/image.png?size=small',
+                userInfo: 'https://user:secret@art.invalid/image.png',
+                query: 'https://art.invalid/image.png?token=secret',
+                queryValue: 'https://art.invalid/image.png?item=synthetic-user',
+                escapedPath: 'https://art.invalid/synthetic%2Dsecret/image.png',
+                invalidUrl: 'https://',
+                malformedEscape: 'https://art.invalid/%ZZ/image.png',
+            });
+            const app = express()
+                .use(
+                    '/v1',
+                    createLinkedProviderMetaRouter(
+                        storage,
+                        fetchMeta,
+                        async () => true
+                    )
+                )
+                .use(storageErrorHandler(jest.fn()));
+            await withServer(app, async (url) => {
+                const base = url + '/v1/playlists/synthetic/provider-meta';
+                const h = headers(
+                    storage.database.instanceId,
+                    storage.revisions.etag('synthetic')
+                );
+                const invalid = [
+                    '?action=get_live_categories&mediaId=42',
+                    '?action=get_short_epg&mediaId=0',
+                    '?action=get_series_info',
+                    '?action=get_series_info&mediaId=1234567890123456',
+                    '?action=get_series_info&action=get_vod_info&mediaId=1',
+                ];
+                for (const q of invalid) {
+                    const result = await fetch(base + q, { headers: h });
+                    expect(result.status).toBe(400);
+                    expect(await result.json()).toMatchObject({
+                        code: 'invalid_metadata_query',
+                    });
+                }
+                const missing = await fetch(
+                    base.replace('/synthetic/', '/missing/') +
+                        '?action=get_live_categories',
+                    { headers: h }
+                );
+                expect(missing.status).toBe(404);
+                expect(await missing.json()).toMatchObject({
+                    code: 'playlist_missing',
+                });
+                expect(fetchMeta).not.toHaveBeenCalled();
+                const category = await fetch(
+                    base + '?action=get_live_categories',
+                    { headers: h }
+                );
+                expect(category.status).toBe(200);
+                expect(await category.json()).toEqual({
+                    action: 'get_live_categories',
+                    payload: {
+                        count: 1,
+                        good: 'https://art.invalid/image.png?size=small',
+                    },
+                });
+                expect(fetchMeta).toHaveBeenLastCalledWith(
+                    expect.objectContaining({ username: source.username }),
+                    { action: 'get_live_categories' },
+                    expect.any(AbortSignal)
+                );
+                const epg = await fetch(
+                    base + '?action=get_short_epg&mediaId=42',
+                    { headers: h }
+                );
+                expect(epg.status).toBe(200);
+                await epg.text();
+                expect(fetchMeta).toHaveBeenLastCalledWith(
+                    expect.any(Object),
+                    { action: 'get_short_epg', stream_id: '42', limit: '12' },
+                    expect.any(AbortSignal)
+                );
+                fetchMeta.mockResolvedValueOnce({
+                    oversized: 'x'.repeat(16 * 1024 * 1024),
+                });
+                const oversized = await fetch(
+                    base + '?action=get_live_categories',
+                    { headers: h }
+                );
+                expect(oversized.status).toBe(502);
+                expect(await oversized.json()).toMatchObject({
+                    code: 'metadata_too_large',
+                });
+            });
+        }));
+});
