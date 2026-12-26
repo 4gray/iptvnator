@@ -76,6 +76,7 @@ const PRESETS: Record<
                 size="panel"
                 [variant]="activePreset.tone === 'warn' ? 'error' : 'empty'"
                 [icon]="activePreset.icon"
+                [mascot]="activePreset.tone === 'neutral' ? 'programme' : null"
                 [heading]="activePreset.titleKey | translate"
                 [description]="activePreset.subKey | translate"
                 [retryable]="reason() === 'error'"

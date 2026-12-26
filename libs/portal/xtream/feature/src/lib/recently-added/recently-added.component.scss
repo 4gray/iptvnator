@@ -20,6 +20,16 @@
     box-sizing: border-box;
 }
 
+.recently-added-page:has(> app-standby-view) {
+    height: 100%;
+    max-width: none;
+    padding: var(--app-space-6) 0 0;
+
+    .recently-added-page__header {
+        padding-inline: 28px;
+    }
+}
+
 .recently-added-page__header {
     display: flex;
     flex-direction: column;

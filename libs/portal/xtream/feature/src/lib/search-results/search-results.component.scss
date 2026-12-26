@@ -124,6 +124,6 @@
 .search-widen {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
+    margin-top: var(--app-space-4);
     gap: var(--app-space-2);
 }

@@ -253,6 +253,26 @@ describe('GlobalFavoritesListComponent', () => {
         expect(emptyTitle()).toBe('H2');
     });
 
+    it('shows the folder drawing only for a truly empty folder', () => {
+        const { view } = setupFolderList();
+        const assigned = signal(false);
+        Object.assign(view, {
+            currentFolder: signal(view.folders()[0]),
+            hasFolderAssignments: assigned,
+        });
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+
+        const image = () =>
+            fixture.nativeElement.querySelector('.app-state-view__mascot');
+        expect(image()?.getAttribute('src')).toBe(
+            'assets/images/mascot/favorite-folder.webp'
+        );
+        assigned.set(true);
+        fixture.detectChanges();
+        expect(image()).toBeNull();
+    });
+
     it('names an empty search and offers to clear it when the host owns the search', () => {
         const state = () =>
             fixture.nativeElement.querySelector(

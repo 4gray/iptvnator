@@ -101,7 +101,7 @@ function headerToggle(page: Page) {
 
 function hiddenStateRestoreButton(page: Page) {
     return page.locator(
-        'app-channel-list-hidden-state button[data-state-action="action"]'
+        'app-channel-list-hidden-state button[data-standby-action="action"]'
     );
 }
 

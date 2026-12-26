@@ -68,6 +68,10 @@ interface StateViewButton {
 export class StateViewComponent {
     readonly variant = input<StateVariant>('empty');
     readonly size = input<StateSize>('page');
+    /** Small standby illustration for a panel inside a populated page. */
+    readonly mascot = input<
+        'programme' | 'episodes' | 'favorite-folder' | 'no-results' | null
+    >(null);
     /** A Material icon name; defaults to the variant's icon. */
     readonly icon = input<string | null | undefined>(undefined);
     readonly heading = input.required<string>();

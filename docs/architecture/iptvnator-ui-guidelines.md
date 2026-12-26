@@ -2067,12 +2067,11 @@ source types, and the Dashboard rail icon is never a source-type icon.
 
 ## Empty, Error And Offline States
 
-Every page, pane, list, panel and dialog list that has nothing to show renders
+The default for pages, panes, lists, panels and dialog lists with nothing to show is
 `app-state-view` (`@iptvnator/ui/state`, UI-44), in the dialog header's
 vocabulary: a 48px (page) or 40px (panel) icon tile, a heading in the heading
 ink, one short description and at most two actions, the first an accent
-button. There is no illustration, glow or gradient, and the entrance is a
-160 ms fade that reduced motion turns off.
+button. The entrance is a 160 ms fade that reduced motion turns off.
 
 - `variant`: `empty` (nothing added or loaded yet), `no-results` (a search
   or filter matched nothing), `error` (loading failed; warning tile,
@@ -2086,7 +2085,11 @@ button. There is no illustration, glow or gradient, and the entrance is a
 - `headingLevel` is 2 by default in both sizes, which never skips a level
   under the screen's `<h1>`. Pass 3 or 4 below a section heading, and 1 only
   where the state is the whole screen and nothing else names it.
-- `appStateIcon` replaces the tile (the first-run glyph); the default slot
+- A compact `mascot` can replace the tile in an empty favorites folder,
+  season or programme timeline, or when a panel filter finds nothing. The
+  drawing is decorative, uses `--app-state-view-mascot-size` and respects
+  the same visibility setting as the tile in short panes.
+- `appStateIcon` replaces the tile and takes precedence. The default slot
   takes extra content under the actions (source-type links, the source
   error's Home and Delete). A host that must fit a short area sets
   `--app-state-view-padding`, `--app-state-view-gap` or
@@ -2097,9 +2100,8 @@ button. There is no illustration, glow or gradient, and the entrance is a
   its settings, Home and Delete) and `app-epg-timeline-empty-state` (EPG
   reasons).
 
-The first-run welcome (`app-empty-state`, `welcome-dashboard` and
-`welcome-sources`, UI-70) is the one empty state that is not this view: it
-is a Standby Screen (below).
+Full pages that have room for a signal scene can use the Standby Screen
+below. Source failures with a known signal use the Source Signal Screen.
 
 `pnpm run ui:states:validate` (CI) counts the bespoke empty blocks left in
 templates, outermost elements whose static class names an `empty` or
@@ -2110,13 +2112,10 @@ hooks and do not count.
 
 ### Standby Screen
 
-An app with no source yet is not an empty list either: nothing is on air.
-The first-run welcome renders `app-standby-view` (`@iptvnator/ui/state`),
-the second exception to the no-illustration rule: the mascot stands in the
-lower right corner, signal waves leave its antennas, and a block on the
-left carries a plate, the heading, one description and the host's content.
-It is the calm sibling of the Source Signal Screen: no static, nothing
-broken.
+The first-run welcome and selected empty pages share `app-standby-view`
+(`@iptvnator/ui/state`). The mascot stands in the lower right corner,
+signal waves leave its antennas, and a block on the left carries a plate,
+the heading, one description and the host's content.
 
 - The screen lives in the app theme. The glow, the test-card grid, the
   waves and the lamp take `--app-selection-color`; the copy takes the
@@ -2128,6 +2127,11 @@ broken.
   an empty Recently viewed page. Each is a square WebP under
   `assets/images/mascot/`, standing on its bottom edge; the points the
   waves and wires use are recorded beside it in `standby-art.ts`.
+- Search starts with `search` and switches to `no-results` after a miss.
+  Explore, Sports and Downloads also use `no-results` for a filter miss.
+  Discover and Explore share `tmdb-off`. Downloads, Sports, Recently added,
+  category selection, hidden channels and offline profiles each have
+  their own drawing. Keep the page's heading level and recovery actions.
 - Favorites and Recently viewed with nothing saved (no item, folder or
   search, and no narrower scope to widen) are one standby screen below the
   page header, with "Back to dashboard"; without any source the same
@@ -2177,10 +2181,9 @@ broken.
 
 A source whose server fails is not an empty list: the whole catalog is gone.
 `app-playlist-error-view` with a `signal` renders `app-source-signal-view`
-(`@iptvnator/portal/shared/ui`), the one exception to the no-illustration
-rule above: the content area becomes a broken TV picture, the mascot stands
-by with a spanner, and a lower-third block carries the
-copy. One look per cause, so the reason reads before the text:
+(`@iptvnator/portal/shared/ui`). The content area becomes a broken TV
+picture and a lower-third block carries the copy. Each signal selects a
+matching mascot drawing from `assets/images/mascot/<signal>.webp`.
 
 | Cause (Xtream block reason)      | `signal`       | Picture                | Plate        |
 | -------------------------------- | -------------- | ---------------------- | ------------ |

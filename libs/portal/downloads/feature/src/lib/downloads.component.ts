@@ -56,7 +56,7 @@ import { RecordingManagerActionsService } from './recording-manager-actions.serv
 import { buildRecordingManagerViewModel } from './recording-manager.viewmodel';
 import { RecordingQueueComponent } from './recording-queue.component';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent, StateViewComponent } from '@iptvnator/ui/state';
 
 const FILTER_KEYS = {
     all: 'DOWNLOADS.FILTER.ALL',
@@ -80,6 +80,7 @@ const ACTIVE_RECORDING_REFRESH_MS = 15_000;
         RecordingManagerActionsService,
     ],
     imports: [
+        StandbyViewComponent,
         StateViewComponent,
         DownloadLibraryComponent,
         DownloadQueueComponent,

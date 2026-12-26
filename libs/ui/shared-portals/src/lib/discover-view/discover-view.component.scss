@@ -20,6 +20,17 @@
     padding: var(--app-space-6) var(--app-space-8) var(--app-space-12);
     position: relative;
 
+    &:has(> app-standby-view) {
+        display: flex;
+        flex-direction: column;
+        padding: var(--app-space-6) 0 0;
+        box-sizing: border-box;
+
+        .discover-view__header {
+            padding-inline: var(--app-space-8);
+        }
+    }
+
     &__loading {
         align-items: center;
         display: flex;
