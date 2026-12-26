@@ -10,3 +10,4 @@ export type { VodSequence } from './use-vod-sequence';
 export { usePlayerControls } from './player-controls';
 export { useProfileSession } from './profile-session';
 export { useFavoritesSync } from './use-favorites-sync';
+export { createCatalogueArtworkCache, useCatalogueArtwork } from './use-catalogue-artwork';
