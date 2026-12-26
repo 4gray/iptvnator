@@ -5,7 +5,8 @@ import {
     playbackProgressPercent,
     type ExternalPlaybackButtonLabel,
 } from '@iptvnator/portal/shared/util';
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
+import { otherSourceRailItems } from '@iptvnator/ui/components';
 import {
     VideoPlayer,
     type ExternalPlayerName,
@@ -21,7 +22,6 @@ import {
     buildDirectorMembers,
     buildGenreChips,
     buildPrimaryAction,
-    buildSimilarRailItems,
     buildVodMenuSections,
     labelOf,
     vodDurationSeconds,
@@ -139,7 +139,7 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
             )
         ),
         similarRailItems: computed(() =>
-            buildSimilarRailItems(deps.similarInPortals())
+            otherSourceRailItems(deps.similarInPortals())
         ),
         externalPlayer,
         menuSections,

@@ -129,6 +129,9 @@
             "@iptvnator/ui/playback/mini-player": [
                 "libs/ui/playback/src/lib/mini-player/mini-player.service.ts"
             ],
+            "@iptvnator/ui/playback/mini-player-preview": [
+                "libs/ui/playback/src/lib/mini-player/mini-player-preview.service.ts"
+            ],
             "@iptvnator/ui/playback/mini-player-window": [
                 "libs/ui/playback/src/lib/mini-player/mini-player.component.ts"
             ],
@@ -263,6 +266,57 @@
                 "libs/shared/host-health/src/index.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
+            "@iptvnator/services/downloads": [
+                "libs/services/src/lib/downloads.service.ts"
+            ],
+            "@iptvnator/services/recordings": [
+                "libs/services/src/lib/recordings.service.ts"
+            ],
+            "@iptvnator/services/portal-status": [
+                "libs/services/src/lib/portal-status.service.ts"
+            ],
+            "@iptvnator/services/sports": [
+                "libs/services/src/lib/sports/index.ts"
+            ],
+            "@iptvnator/services/catalog-title-match": [
+                "libs/services/src/lib/catalog-title-match.service.ts"
+            ],
+            "@iptvnator/services/cross-portal-similar": [
+                "libs/services/src/lib/cross-portal-similar.service.ts"
+            ],
+            "@iptvnator/services/sort": [
+                "libs/services/src/lib/sort.service.ts"
+            ],
+            "@iptvnator/services/xtream-connection-test": [
+                "libs/services/src/lib/xtream-connection-test.service.ts"
+            ],
+            "@iptvnator/services/xtream-connection-test-state": [
+                "libs/services/src/lib/xtream-connection-test-state.ts"
+            ],
+            "@iptvnator/services/stream-probe": [
+                "libs/services/src/lib/stream-probe.service.ts"
+            ],
+            "@iptvnator/services/playlist-refresh": [
+                "libs/services/src/lib/playlist-refresh.service.ts"
+            ],
+            "@iptvnator/services/playlist-delete-action": [
+                "libs/services/src/lib/playlist-delete-action.service.ts"
+            ],
+            "@iptvnator/services/android-shell-controls": [
+                "libs/services/src/lib/android-shell-controls.ts"
+            ],
+            "@iptvnator/services/provider-catch-up": [
+                "libs/services/src/lib/provider-catch-up.service.ts"
+            ],
+            "@iptvnator/services/translation-tick": [
+                "libs/services/src/lib/translation-tick.ts"
+            ],
+            "@iptvnator/services/server-slow-start": [
+                "libs/services/src/lib/server-slow-start.ts"
+            ],
+            "@iptvnator/services/host-connectivity-reset": [
+                "libs/services/src/lib/host-connectivity-reset.ts"
+            ],
             "@iptvnator/services/player-video-fit": [
                 "libs/services/src/lib/player-video-fit.store.ts"
             ],

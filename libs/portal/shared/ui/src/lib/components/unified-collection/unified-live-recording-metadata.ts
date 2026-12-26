@@ -1,6 +1,6 @@
 import { computed, inject, Signal } from '@angular/core';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { RecordingsService } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import {
     buildStalkerEpgMappingKey,
     buildXtreamEpgMappingKey,

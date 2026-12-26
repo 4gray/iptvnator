@@ -23,13 +23,16 @@ import {
     type VodSourceDescriptor,
     type XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import {
     castMembersFromNames,
     splitPeopleNames,
     TrailerDialogService,
     type DetailActionButtonState,
+    findOtherSourceItem,
+    otherSourceRailItems,
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
@@ -243,14 +246,8 @@ export class VodDetailsHeroPresenter {
             posterUrl: item.posterUrl,
             year: item.year,
         }));
-        const crossPortal = (bindings?.similarInPortals() ?? []).map(
-            (item) => ({
-                key: `x${item.match.playlistId}-${item.match.xtreamId}`,
-                title: item.title,
-                posterUrl: item.posterUrl,
-                year: item.year,
-                tooltip: `${item.title} — ${item.match.playlistName}`,
-            })
+        const crossPortal = otherSourceRailItems(
+            bindings?.similarInPortals() ?? []
         );
         return [...local, ...crossPortal];
     });
@@ -282,13 +279,10 @@ export class VodDetailsHeroPresenter {
             bindings?.openSimilar(local);
             return;
         }
-        const crossPortal = bindings
-            ?.similarInPortals()
-            .find(
-                (candidate) =>
-                    `x${candidate.match.playlistId}-${candidate.match.xtreamId}` ===
-                    item.key
-            );
+        const crossPortal = findOtherSourceItem(
+            bindings?.similarInPortals() ?? [],
+            item.key
+        );
         if (crossPortal) {
             bindings?.openSimilarInPortals(crossPortal);
         }

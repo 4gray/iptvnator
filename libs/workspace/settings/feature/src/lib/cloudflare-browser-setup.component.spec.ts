@@ -12,7 +12,7 @@ describe('Cloudflare browser setup UI', () => {
         window.electron = original;
     });
     it('defaults to sign in, selects account and tunnel, then starts reviewed hostname without a token field', async () => {
-        const invoke = jest.fn(async (command: CloudflareSetupCommand) => {
+        const invoke = vi.fn(async (command: CloudflareSetupCommand) => {
             if (command.action === 'status') return { stage: 'idle' };
             if (command.action === 'begin')
                 return {
@@ -69,7 +69,7 @@ describe('Cloudflare browser setup UI', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         expect(root.textContent).toContain('https://library.example.test');
-        const connected = jest.fn();
+        const connected = vi.fn();
         fixture.componentInstance.connected.subscribe(connected);
         root.querySelector<HTMLButtonElement>('button')?.click();
         await fixture.whenStable();
@@ -85,7 +85,7 @@ describe('Cloudflare browser setup UI', () => {
         const origin = 'https://library.example.test';
         const routes = [{ origin, team: 'team', audience: 'a'.repeat(64) }];
         let attempts = 0;
-        const invoke = jest.fn(async (command: CloudflareSetupCommand) => {
+        const invoke = vi.fn(async (command: CloudflareSetupCommand) => {
             if (command.action === 'status') return { stage: 'idle' };
             if (command.action === 'begin')
                 return {
@@ -138,7 +138,7 @@ describe('Cloudflare browser setup UI', () => {
     it('detaches a destroyed settings view without cancelling final Start and resumes redacted failure on remount', async () => {
         let result: CloudflareSetupResult = { stage: 'idle' };
         let finish!: (r: CloudflareSetupResult) => void;
-        const invoke = jest.fn(async (command: CloudflareSetupCommand) => {
+        const invoke = vi.fn(async (command: CloudflareSetupCommand) => {
             if (command.action === 'status') return result;
             if (command.action === 'connect') {
                 result = {
