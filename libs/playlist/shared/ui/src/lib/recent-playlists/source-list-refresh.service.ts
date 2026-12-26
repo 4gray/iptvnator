@@ -9,10 +9,10 @@ import {
     DataService,
     DbOperationEvent,
     isDbAbortError,
-    PlaylistRefreshService,
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
 import {
     PLAYLIST_UPDATE,
     PlaylistMeta,

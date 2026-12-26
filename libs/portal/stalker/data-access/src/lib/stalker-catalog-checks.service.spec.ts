@@ -74,6 +74,13 @@ describe('StalkerCatalogChecksService', () => {
 
         service.markSeen('portal');
         expect(service.record('portal').last?.seen).toBe(true);
+
+        service.dismiss('portal');
+        expect(service.record('portal').last).toMatchObject({
+            added: { vod: 14, series: 2 },
+            seen: true,
+            dismissed: true,
+        });
     });
 
     it('ends a check at the first type that fails and names the schedule', () => {

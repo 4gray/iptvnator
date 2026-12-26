@@ -294,6 +294,12 @@ the diff and commit the result. Only teams with a name in a non-Latin
 app language are kept, since Latin spellings already meet through the
 rules. The app never contacts Wikidata.
 
+The snapshot is 3.7 MB of source, so it is not part of the database worker
+bundle: `build-worker.js` writes it to `workers/sports-team-dictionary.js`
+and `match.ts` requires it on the first sports guide request
+([worker bundling](sqlite-db-worker.md#worker-bundling)). A worker that
+never serves the guide never reads it.
+
 - `team-dictionary.ts` indexes every name by the engine's own folded
   spelling, with and without club affixes ("FC", founding years).
 - `detect` (`match.ts`) asks the index for both sides. When both resolve,
@@ -364,6 +370,10 @@ rules. The app never contacts Wikidata.
 - A channel is offered for watching only when it is bound exactly: by
   `tvg-id` / `epg_channel_id`, or by the user's manual EPG mapping. A name
   match is shown as a hint and never starts playback.
+- Play tries the channel out in the mini player's window while the schedule
+  stays; the route hands over ids and opens the channel's page only where
+  the window cannot play it (see
+  [mini player](mini-player.md#started-from-a-list)).
 - Channels in locked Xtream categories and locked M3U groups are left out
   while the parental lock is active; while the lock withholds everything
   no channel list is read at all.

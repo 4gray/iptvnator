@@ -41,11 +41,11 @@ import {
     SourcesViewStateService,
 } from '@iptvnator/playlist/shared/util';
 import {
-    injectTranslationTick,
     RuntimeCapabilitiesService,
-    SortService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { SortService } from '@iptvnator/services/sort';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     PlaylistUpdateState,
     sourceHealthType,

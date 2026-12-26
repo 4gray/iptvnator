@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { EpgPreferencesService, RecordingsService } from '@iptvnator/services';
+import { EpgPreferencesService } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import {
     XtreamApiService,
     XtreamFullEpgService,

@@ -89,8 +89,7 @@ for (const tmdb of [false, true]) {
             });
             await app.mainWindow
                 .getByRole('button', {
-                    name: 'Signal House (1-9 season)',
-                    exact: true,
+                    name: /^Signal House \(1-9 season\)( |$)/,
                 })
                 .click();
             const episodes = app.mainWindow.locator('.episode-item');
@@ -222,8 +221,7 @@ for (const tmdb of [false, true]) {
             await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await app.mainWindow
                 .getByRole('button', {
-                    name: 'Signal House (1-9 season)',
-                    exact: true,
+                    name: /^Signal House \(1-9 season\)( |$)/,
                 })
                 .click();
             await expect(

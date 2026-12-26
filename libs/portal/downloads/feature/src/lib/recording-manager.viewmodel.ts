@@ -1,4 +1,4 @@
-import type { RecordingItem } from '@iptvnator/services';
+import type { RecordingItem } from '@iptvnator/services/recordings';
 import { normalizeDownloadFilter } from './download-manager.viewmodel';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 

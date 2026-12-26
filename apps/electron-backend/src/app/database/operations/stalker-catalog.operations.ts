@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
     STALKER_CATALOG_TYPES,
+    stalkerCatalogNewSince,
     type StalkerCatalogPageResult,
     type StalkerCatalogPageWrite,
     type StalkerCatalogStatus,
@@ -67,6 +68,12 @@ export async function getStalkerCatalogState(
         WHERE s.playlist_id = ${playlistId}
     `)) as StateRow[];
     const counts = await categoryCounts(db, playlistId, rows);
+    const fresh = await categoryCounts(
+        db,
+        playlistId,
+        rows,
+        stalkerCatalogNewSince()
+    );
     return STALKER_CATALOG_TYPES.flatMap((type) => {
         const row = rows.find((candidate) => candidate.type === type);
         return row
@@ -84,6 +91,9 @@ export async function getStalkerCatalogState(
                       ...(counts.has(type)
                           ? { categoryCounts: counts.get(type) }
                           : {}),
+                      ...(fresh.has(type)
+                          ? { newCounts: fresh.get(type) }
+                          : {}),
                   },
               ]
             : [];
@@ -92,12 +102,14 @@ export async function getStalkerCatalogState(
 
 /**
  * Titles per category, only for a type with a finished full pass: an
- * unfinished copy would show counts that are too low.
+ * unfinished copy would show counts that are too low. With `newSince`, only
+ * the titles first met at or after that ISO time.
  */
 async function categoryCounts(
     db: AppDatabase,
     playlistId: string,
-    rows: readonly StateRow[]
+    rows: readonly StateRow[],
+    newSince?: string
 ): Promise<Map<StalkerCatalogType, Record<string, number>>> {
     const counts = new Map<StalkerCatalogType, Record<string, number>>();
     for (const row of rows) {
@@ -106,6 +118,7 @@ async function categoryCounts(
             SELECT COALESCE(category_id, '') AS category_id, COUNT(*) AS n
             FROM stalker_catalog_items
             WHERE playlist_id = ${playlistId} AND type = ${row.type}
+                ${newSince ? sql`AND first_seen >= ${newSince}` : sql``}
             GROUP BY COALESCE(category_id, '')
         `)) as { category_id: string; n: number }[];
         counts.set(
@@ -128,6 +141,9 @@ async function categoryCounts(
  *
  * `known` counts the page's titles an earlier pass had stored, which is how
  * a refresh notices that it has reached what the copy already holds.
+ *
+ * A title inserted while the type has a finished copy gets `first_seen`:
+ * the first full pass marks nothing, and an update never changes it.
  */
 export async function saveStalkerCatalogPage(
     db: AppDatabase,
@@ -159,6 +175,11 @@ export async function saveStalkerCatalogPage(
     let known = 0;
 
     db.transaction((tx) => {
+        const finished = tx.get(sql`
+            SELECT completed_at FROM stalker_catalog_state
+            WHERE playlist_id = ${playlistId} AND type = ${page.type}
+        `) as { completed_at: string | null } | undefined;
+        const firstSeen = finished?.completed_at ? now : null;
         if (items.length > 0) {
             const ids = sql.join(
                 items.map((item) => sql`${item.providerId}`),
@@ -176,11 +197,11 @@ export async function saveStalkerCatalogPage(
             // inside this synchronous better-sqlite3 transaction.
             tx.run(sql`
                 INSERT INTO stalker_catalog_items
-                    (playlist_id, type, provider_id, title, category_id, added, run, payload)
+                    (playlist_id, type, provider_id, title, category_id, added, run, payload, first_seen)
                 VALUES (${playlistId}, ${page.type}, ${item.providerId},
                     ${String(item.title ?? '')}, ${item.categoryId ?? null},
                     ${item.added ?? null}, ${run},
-                    ${JSON.stringify(item.payload ?? null)})
+                    ${JSON.stringify(item.payload ?? null)}, ${firstSeen})
                 ON CONFLICT (playlist_id, type, provider_id) DO UPDATE SET
                     title = excluded.title,
                     category_id = excluded.category_id,
