@@ -1,10 +1,11 @@
+import { TestBed } from '@angular/core/testing';
 import { SettingsLaunchValuesService } from './settings-launch-values.service';
 
 describe('SettingsLaunchValuesService', () => {
     let service: SettingsLaunchValuesService;
 
     beforeEach(() => {
-        service = new SettingsLaunchValuesService();
+        service = TestBed.inject(SettingsLaunchValuesService);
     });
 
     it('records a running value before and after the first capture', () => {
@@ -23,7 +24,9 @@ describe('SettingsLaunchValuesService', () => {
         expect('embeddedMpvNativeView' in service.get()).toBe(false);
 
         // Dropping before anything was recorded leaves an empty record.
-        const fresh = new SettingsLaunchValuesService();
+        const fresh = TestBed.runInInjectionContext(
+            () => new SettingsLaunchValuesService()
+        );
         fresh.set('embeddedMpvNativeView', undefined);
         expect(fresh.get()).toEqual({});
     });

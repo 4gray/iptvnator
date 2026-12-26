@@ -739,9 +739,22 @@ minimum dimensions and flexible columns over fixed row widths.
 
 - Title is one line, medium-bold, slightly condensed
 - Program title is a secondary line with lower emphasis
+- `sourceLabel` names the row's source at the end of that line (at most 55%
+  of it), or on its own where the row has no guide. Collections set it
+  through `createSourceLabel`, which stays empty until the collection holds
+  items of more than one source; `app-content-card` takes the same input
 - Timeline uses three columns:
   start time, progress bar, end time
-- Action buttons sit on the trailing edge and inherit row color
+- A row at rest shows no action buttons. They lie over the end of the name
+  line, inherit the row color and appear with the pointer or keyboard focus;
+  only the name gives way, so the programme and its times never move. Without
+  hover the menu button stays visible and the favorite toggle moves into the
+  menu. A filled heart beside the name marks a favorite at rest, except in
+  lists where every row is one (`showFavoriteMark`)
+- The programme on air has no button of its own: the row's menu starts with
+  "Show program details" and the favorite toggle. The row attaches both to the
+  event that asks for the menu (`offerRowMenuActions`), so hosts only pass
+  that event on to `app-channel-context-menu`
 
 ### Responsive Information Priority
 
@@ -759,7 +772,7 @@ minimum dimensions and flexible columns over fixed row widths.
   applicable, or enabled actions.
 - Radio consumers without EPG render the row as compact instead of showing a
   false no-program placeholder. Compact rows keep the logo at `270px`, then
-  hide the logo and actions at `220px`.
+  hide the logo at `220px`, and the actions too in a row without a menu.
 - `isRadio` alone must not change row height inside a fixed-size mixed virtual
   list; the consumer's `showEpg` state and virtual-scroll item size own density.
 - Loading skeletons mirror the same responsive hierarchy and row geometry.
@@ -783,6 +796,29 @@ The catalog grid skips artwork fields that contain non-string provider values.
 It tries the remaining artwork fields before showing the default poster or
 channel placeholder.
 
+### Caption
+
+Under a poster the catalog grid shows the title, left aligned and 6 px below
+the cover, and one muted line: the release year (`resolveGridYear`, only when
+the item carries one the title does not repeat), the rating with its star and
+the formats of a grouped movie ("4K · FHD"). The formats are cut first when the
+cover is narrow. The line has one colour; the accent stays with selection. The
+cover itself carries only progress, watched marks and, where the formats do not
+account for every version, the version count. Channel cards (`logo` variant)
+show no rating. A list may add one `caption` line under the title (Stalker New
+titles: category and day), left aligned like the rest.
+
+On the posters-only wall the corner badge of a grouped movie names its formats,
+or the version count when they are not all known. Rating, formats and count join
+the hover overlay, which covers that corner, so the badge fades while the
+overlay is open. A visually hidden rating stays in the card's name.
+
+On hover the picture grows to 1.05 and brightens inside its rounded frame
+(`cover-hover` in `libs/ui/styles/_content-grid.scss`, catalog grids and
+`app-content-card`). The card and its text stay still and gain no shadow, since
+a card without padding would draw that edge along the text. Reduced motion keeps
+the brightening only.
+
 ### Posters-only wall
 
 `Settings.showCoverTitles` (Settings > Appearance, default on, only an explicit
@@ -803,8 +839,8 @@ row under VOD and series covers so the grid shows more rows per screen.
   the list), and
   the dashboard rails (their meta rows do not fit an overlay).
 - **Reveal.** The title is a `.cover-title-overlay` inside the poster
-  wrapper: bottom gradient scrim, two clamped lines, 150 ms ease-out
-  opacity, shown on `:hover` and `:focus-visible` of the card, none under
+  wrapper: bottom gradient scrim, two clamped left-aligned lines, 150 ms
+  ease-out opacity, shown on `:hover` and `:focus-visible` of the card, none under
   `prefers-reduced-motion`. It is `aria-hidden`; the cover's `alt` carries
   the title instead. With titles shown the cover's `alt` is empty, and a
   catalog card never sets `aria-label`: its content names it.
@@ -1664,6 +1700,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   keys scroll the information without moving the header, as the programme
   dialog does: its channel logo is the body's first block, its archive
   tools sit in the body and its Close and watch actions in the footer.
+  The shortcuts dialog opens by key, so it focuses the dialog itself
+  (`autoFocus: 'dialog'`) and the region gets its ring only after Tab. Its
+  sections are a heading over plain rows with quiet key caps: no cards, icon
+  tiles or capitals, and "+" only between keys pressed together.
   Forms keep their first control as the initial stop.
   Account dialogs use a 960px cap, a neutral statistics band and flat detail
   sections. Phone statistics use two columns while detail rows stack; an

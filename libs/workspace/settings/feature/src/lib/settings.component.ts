@@ -28,12 +28,12 @@ import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     EpgSourceReconciliationError,
-    getAndroidSettingsControls,
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
     SETTINGS_PROFILES_STATE,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { getAndroidSettingsControls } from '@iptvnator/services/android-shell-controls';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import {

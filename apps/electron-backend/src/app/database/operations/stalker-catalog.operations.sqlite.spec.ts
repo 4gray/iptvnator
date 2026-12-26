@@ -155,6 +155,67 @@ describe('Stalker catalog copy against SQLite', () => {
         ).toEqual({ '7': 2, '9': 1, '': 1 });
     });
 
+    it('marks only the titles a refresh of a finished copy inserts as new', async () => {
+        const firstSeen = () =>
+            sqlite
+                .prepare(
+                    'SELECT provider_id AS id, first_seen FROM stalker_catalog_items ORDER BY provider_id'
+                )
+                .all() as Array<{ id: string; first_seen: string | null }>;
+        // The first full pass marks nothing, its last page included.
+        await saveStalkerCatalogPage(db, 'portal', page());
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ status: 'complete', items: [item('3')] })
+        );
+        expect(firstSeen().every((row) => row.first_seen === null)).toBe(true);
+        expect(
+            (await getStalkerCatalogState(db, 'portal'))[0].newCounts
+        ).toEqual({});
+
+        // A refresh inserts one title and updates a known one.
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({
+                run: 2,
+                status: 'complete',
+                keepUnseen: true,
+                items: [item('9', 'Fresh'), item('1', 'Renamed')],
+            })
+        );
+        const rows = firstSeen();
+        expect(rows.find((row) => row.id === '9')?.first_seen).toEqual(
+            expect.any(String)
+        );
+        expect(
+            rows.filter((row) => row.first_seen !== null).map((row) => row.id)
+        ).toEqual(['9']);
+        expect(
+            (await getStalkerCatalogState(db, 'portal'))[0].newCounts
+        ).toEqual({ '7': 1 });
+
+        // A later write of the same title keeps when it was first met.
+        const before = rows.find((row) => row.id === '9')?.first_seen;
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ run: 3, items: [item('9', 'Fresh again')] })
+        );
+        expect(firstSeen().find((row) => row.id === '9')?.first_seen).toBe(
+            before
+        );
+
+        // Titles first met more than a week ago no longer count.
+        sqlite.exec(
+            `UPDATE stalker_catalog_items SET first_seen = '2020-01-01T00:00:00.000Z'`
+        );
+        expect(
+            (await getStalkerCatalogState(db, 'portal'))[0].newCounts
+        ).toEqual({});
+    });
+
     it('tells how many titles of a page an earlier pass had stored', async () => {
         expect(await saveStalkerCatalogPage(db, 'portal', page())).toEqual({
             success: true,

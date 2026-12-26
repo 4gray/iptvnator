@@ -2,11 +2,8 @@ import type { Mocked } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import {
-    DatabaseService,
-    type DownloadItem,
-    PlaylistsService,
-} from '@iptvnator/services';
+import { DatabaseService, PlaylistsService } from '@iptvnator/services';
+import { type DownloadItem } from '@iptvnator/services/downloads';
 import type { Playlist, StalkerPortalItem } from '@iptvnator/shared/interfaces';
 import { DownloadLibraryNavigationService } from './download-library-navigation.service';
 

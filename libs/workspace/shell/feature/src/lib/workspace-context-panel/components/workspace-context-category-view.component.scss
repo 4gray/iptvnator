@@ -95,3 +95,32 @@ mat-card-content {
         margin: 4px;
     }
 }
+
+/* The source's new titles: a dot before the label, a rule below the row. */
+.category-new-row {
+    position: relative;
+    margin-bottom: var(--app-space-2);
+
+    .nav-item-label::before {
+        content: '';
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin-inline-end: var(--app-space-2);
+        border-radius: 50%;
+        background: var(--app-status-success);
+        vertical-align: middle;
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset-inline: var(--app-space-3);
+        top: 100%;
+        margin-top: var(--app-space-1);
+        height: 1px;
+        background: var(--mat-sys-outline-variant);
+        opacity: 0.6;
+        pointer-events: none;
+    }
+}
