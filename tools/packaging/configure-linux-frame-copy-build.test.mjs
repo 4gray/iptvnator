@@ -96,6 +96,7 @@ test('configures portable and flatpak passes without mixing targets', () => {
     });
     assert.deepEqual(portable.snap.plugs, [
         'default',
+        'screen-inhibit-control',
         {
             'graphics-core22': {
                 interface: 'content',
