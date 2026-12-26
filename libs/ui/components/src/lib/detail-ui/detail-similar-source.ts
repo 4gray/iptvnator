@@ -1,11 +1,15 @@
 import { InjectionToken, type Signal } from '@angular/core';
-import { normalizeTitleKeys } from '@iptvnator/shared/interfaces';
+import {
+    type CatalogTitleMatch,
+    normalizeTitleKeys,
+} from '@iptvnator/shared/interfaces';
 import type { SimilarRailItem } from './similar-rail.component';
 
 interface DetailSimilarSource {
     readonly items: Signal<readonly SimilarRailItem[]>;
     open(item: SimilarRailItem): void;
-    rememberOrigin(): void;
+    /** Opens a card found in another source, with Back leading here again. */
+    openInOtherSource(match: CatalogTitleMatch): void;
 }
 
 /** An optional catalog owned by the host of a detail view. */

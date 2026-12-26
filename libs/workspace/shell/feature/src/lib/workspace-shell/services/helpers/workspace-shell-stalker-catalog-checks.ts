@@ -138,11 +138,14 @@ export function withStalkerCatalogCheck(
         // Stopped by hand: the panel already says how to continue.
         return { ...view, schedule };
     }
-    const added = last ? sumAdded(last) : 0;
+    // A closed report leaves the panel, its "+N" on the rows included.
+    const shown = last && !last.dismissed ? last : null;
+    const added = shown ? sumAdded(shown) : 0;
+    const dismissLabel = translate('CLOSE');
     return {
         ...view,
-        state: last && !last.seen && added > 0 ? 'done' : 'idle',
-        result: !last
+        state: shown && !shown.seen && added > 0 ? 'done' : 'idle',
+        result: !shown
             ? undefined
             : added > 0
               ? {
@@ -153,13 +156,15 @@ export function withStalkerCatalogCheck(
                     actionLabel: translate(
                         'WORKSPACE.SHELL.CATALOG_SYNC_SHOW_NEW'
                     ),
+                    dismissLabel,
                 }
               : {
                     tone: 'none',
                     text: translate('WORKSPACE.SHELL.CATALOG_SYNC_NOTHING_NEW'),
+                    dismissLabel,
                 },
         rows: view.rows.map((row) => {
-            const count = last?.added[row.id as 'vod' | 'series'] ?? 0;
+            const count = shown?.added[row.id as 'vod' | 'series'] ?? 0;
             return count > 0
                 ? { ...row, delta: `+${input.formatNumber(count)}` }
                 : row;
@@ -176,4 +181,25 @@ export function newTitlesSection(
     return !record.last?.added.vod && record.last?.added.series
         ? 'series'
         : 'vod';
+}
+
+/**
+ * The section whose "New" row lists more titles (movies on a tie), or
+ * `null` when neither lists any; `withheld` gives a section's left-out
+ * category ids, as its page leaves them out.
+ */
+export function newTitlesListSection(
+    types: readonly StalkerCatalogTypeState[] | null | undefined,
+    withheld: (type: 'vod' | 'series') => ReadonlySet<string>
+): 'vod' | 'series' | null {
+    const total = (type: 'vod' | 'series') => {
+        const left = withheld(type);
+        return Object.entries(
+            types?.find((state) => state.type === type)?.newCounts ?? {}
+        ).reduce((sum, [id, count]) => (left.has(id) ? sum : sum + count), 0);
+    };
+    const movies = total('vod');
+    const series = total('series');
+    if (movies === 0 && series === 0) return null;
+    return series > movies ? 'series' : 'vod';
 }

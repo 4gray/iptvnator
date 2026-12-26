@@ -2,10 +2,8 @@ import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import type { CatalogSyncView } from '@iptvnator/ui/components';
-import {
-    RuntimeCapabilitiesService,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS,
     type XtreamImportPhaseTone,

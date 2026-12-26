@@ -82,10 +82,12 @@ describe('debug trace redaction', () => {
             playlist: { items: [{ name: 'Aurora', url: streamUrl }] },
         });
 
-        // As the answer of a call and as the single entry of its arguments.
+        // As the answer of a read, as the single entry of its arguments and
+        // as the arguments of a save as text.
         for (const traced of [
             { playlist: { _id: 'list' }, document, channels: 1 },
             [{ playlist: { _id: 'list' }, document, channels: 1 }],
+            [{ _id: 'list', document, channels: 1 }, 'operation'],
         ]) {
             const output = JSON.stringify(summarizeForTrace(traced));
 
@@ -99,6 +101,26 @@ describe('debug trace redaction', () => {
         expect(summarizeForTrace({ document: null })).toEqual({
             document: null,
         });
+    });
+
+    it('reports a list of rows handed over as text by its length only', () => {
+        const rowsText = JSON.stringify([
+            {
+                id: 1,
+                title: 'Aurora',
+                direct_source: 'https://streams.example.test/account/1.mkv',
+            },
+        ]);
+
+        const output = JSON.stringify(
+            summarizeForTrace({ rowsText, count: 1 })
+        );
+
+        expect(output).not.toContain('streams.example.test');
+        expect(output).not.toContain('Aurora');
+        expect(output).toBe(
+            `{"rowsText":{"type":"string","length":${rowsText.length}},"count":1}`
+        );
     });
 
     it('records only the statement type for expanded worker SQL', () => {
