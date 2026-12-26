@@ -30,6 +30,11 @@ import {
     forYouCardKey,
     forYouSeedKey,
 } from './for-you-preferences.service';
+import {
+    ForYouList,
+    ForYouListsService,
+    forYouPickKey,
+} from './for-you-lists.service';
 import { ForYouSeed, buildForYouView, pickForYouSeeds } from './for-you.util';
 
 const logger = createLogger('ForYou');
@@ -53,6 +58,17 @@ const EMPTY: ForYouLoaded = {
     seedKeysByCard: new Map(),
 };
 
+function listSeeds(list: ForYouList): ForYouSeed[] {
+    return list.titles.map((pick) => ({
+        key: forYouPickKey(pick),
+        title: pick.title,
+        origin: 'picked',
+        type: pick.mediaType === 'tv' ? 'series' : 'movie',
+        posterUrl: pick.posterUrl,
+        tmdbId: pick.tmdbId,
+    }));
+}
+
 type SeedSource = DashboardTmdbMatchItem &
     Pick<PortalActivityItem, 'title' | 'type'> & { poster_url?: string | null };
 
@@ -68,6 +84,9 @@ type SeedSource = DashboardTmdbMatchItem &
  * the page answers at once; a mute also changes the seed set, which the
  * next `load()` picks up.
  *
+ * With one of the viewer's own lists active (`ForYouListsService`) the
+ * seeds are that list's TMDB titles instead, asked for by id.
+ *
  * Needs the TMDB opt-in and the Electron DB worker, as the rail does.
  */
 @Injectable({ providedIn: 'root' })
@@ -76,6 +95,7 @@ export class ForYouService {
     private readonly titleMatch = inject(CatalogTitleMatchService);
     private readonly data = inject(DashboardDataService);
     private readonly preferences = inject(ForYouPreferencesService);
+    private readonly lists = inject(ForYouListsService);
 
     private readonly loaded = signal<ForYouLoaded>(EMPTY);
     readonly loading = signal(false);
@@ -98,6 +118,7 @@ export class ForYouService {
     });
 
     private loadedKey: string | null = null;
+    private shownListId: string | null = null;
     private rerunQueued = false;
     private matches: TmdbMatchService | null = null;
 
@@ -114,16 +135,25 @@ export class ForYouService {
             this.rerunQueued = true;
             return;
         }
-        const seeds = this.selectSeeds();
+        const list = this.lists.activeList();
+        const seeds = list ? listSeeds(list) : this.selectSeeds();
+        if ((list?.id ?? null) !== this.shownListId) {
+            // Another list: its cards must not sit under the old titles.
+            this.shownListId = list?.id ?? null;
+            this.loaded.set(EMPTY);
+        }
         const excluded = buildExclusionIndex([
             ...this.data.globalRecentItems(),
             ...this.data.globalFavoriteItems(),
         ]);
         const loadKey = [
             this.enrichment.language(),
+            list?.id ?? '',
             seeds.map((seed) => seed.key).join('||'),
             buildLoadKey(
-                seeds.map((seed) => seed.item),
+                seeds
+                    .map((seed) => seed.item)
+                    .filter((item) => item !== undefined),
                 excluded,
                 this.catalogKey()
             ),
@@ -150,6 +180,12 @@ export class ForYouService {
         }
     }
 
+    /** Asks again even when nothing the page reads has changed. */
+    async refresh(): Promise<void> {
+        this.loadedKey = null;
+        await this.load();
+    }
+
     /** Returns whether every seed was answered. */
     private async loadSeeds(
         seeds: readonly ForYouSeed[],
@@ -160,6 +196,7 @@ export class ForYouService {
             return true;
         }
         const pending = seeds.map((seed) => this.recommendationsFor(seed));
+        const seedKeys = new Set(seeds.map((seed) => seed.key));
         const candidates: RecommendationCandidate[] = [];
         const matches: CatalogTitleMatch[] = [];
         const seedKeysByCard = new Map<string, string[]>();
@@ -173,7 +210,11 @@ export class ForYouService {
             }
             const fresh: RecommendationCandidate[] = [];
             for (const entry of entries) {
-                if (isExcludedCandidate(entry, excluded)) {
+                // A picked title is no suggestion for its own list.
+                if (
+                    isExcludedCandidate(entry, excluded) ||
+                    seedKeys.has(forYouPickKey(entry))
+                ) {
                     continue;
                 }
                 const key = forYouCardKey(entry);
@@ -204,6 +245,9 @@ export class ForYouService {
     private async recommendationsFor(
         seed: ForYouSeed
     ): Promise<RecommendationCandidate[] | null> {
+        if (!seed.item) {
+            return this.recommendationsForPick(seed);
+        }
         const identity = this.identityOf(seed.item);
         const choice = identity && this.matches?.read(identity);
         try {
@@ -231,6 +275,25 @@ export class ForYouService {
             logger.warn('For you seed lookup failed:', error);
             return null;
         }
+    }
+
+    private async recommendationsForPick(
+        seed: ForYouSeed
+    ): Promise<RecommendationCandidate[] | null> {
+        const mediaType = seed.type === 'series' ? 'tv' : 'movie';
+        const details = await this.enrichment.getDetailsForMatch(
+            mediaType,
+            seed.tmdbId ?? 0
+        );
+        return details
+            ? toCandidates(
+                  details.recommendations?.results ?? [],
+                  mediaType,
+                  seed.title,
+                  [null],
+                  ''
+              )
+            : null;
     }
 
     private async matchCandidates(

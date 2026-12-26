@@ -1,9 +1,24 @@
 <div class="for-you" data-test-id="for-you-page">
     <header class="for-you__header">
-        <h1 class="for-you__title">
-            {{ 'SETTINGS.LABS.FOR_YOU' | translate }}
-        </h1>
-        <p class="for-you__lead">{{ 'FOR_YOU.LEAD' | translate }}</p>
+        <div>
+            <h1 class="for-you__title">
+                {{ 'SETTINGS.LABS.FOR_YOU' | translate }}
+            </h1>
+            <p class="for-you__lead">{{ 'FOR_YOU.LEAD' | translate }}</p>
+        </div>
+        @if (state() !== 'tmdb-off') {
+            <button
+                mat-icon-button
+                type="button"
+                [disabled]="loading()"
+                [attr.aria-label]="'FOR_YOU.REFRESH' | translate"
+                [title]="'FOR_YOU.REFRESH' | translate"
+                data-test-id="for-you-refresh"
+                (click)="refresh()"
+            >
+                <mat-icon>refresh</mat-icon>
+            </button>
+        }
     </header>
 
     @switch (state()) {
@@ -21,8 +36,18 @@
                 <ng-container [ngTemplateOutlet]="basis" />
                 <app-state-view
                     icon="recommend"
-                    [heading]="'FOR_YOU.NO_SEEDS' | translate"
-                    [description]="'FOR_YOU.NO_SEEDS_DESCRIPTION' | translate"
+                    [heading]="
+                        (activeList()
+                            ? 'FOR_YOU.LIST_EMPTY'
+                            : 'FOR_YOU.NO_SEEDS'
+                        ) | translate
+                    "
+                    [description]="
+                        (activeList()
+                            ? 'FOR_YOU.LIST_EMPTY_DESCRIPTION'
+                            : 'FOR_YOU.NO_SEEDS_DESCRIPTION'
+                        ) | translate
+                    "
                 />
             </div>
         }
@@ -65,9 +90,35 @@
         <h2 class="for-you__basis-title">
             {{ 'FOR_YOU.BASIS' | translate }}
         </h2>
+        <lib-for-you-lists />
         <p class="for-you__basis-hint">
-            {{ 'FOR_YOU.BASIS_HINT' | translate }}
+            {{
+                (activeList() ? 'FOR_YOU.LIST_HINT' : 'FOR_YOU.BASIS_HINT')
+                    | translate
+            }}
         </p>
+        @if (!activeList() && seedRows().length > 1) {
+            <div class="for-you__bulk">
+                <button
+                    mat-button
+                    type="button"
+                    data-test-id="for-you-all-off"
+                    [disabled]="!hasCountedSeeds()"
+                    (click)="setAllSeeds(false)"
+                >
+                    {{ 'FOR_YOU.ALL_OFF' | translate }}
+                </button>
+                <button
+                    mat-button
+                    type="button"
+                    data-test-id="for-you-all-on"
+                    [disabled]="preferences.muted().length === 0"
+                    (click)="setAllSeeds(true)"
+                >
+                    {{ 'FOR_YOU.ALL_ON' | translate }}
+                </button>
+            </div>
+        }
         <ul class="for-you__seeds">
             @for (row of seedRows(); track trackSeed(row)) {
                 <li
@@ -75,11 +126,12 @@
                     [class.for-you__seed--off]="!row.on"
                     data-test-id="for-you-seed"
                 >
-                    @if (row.posterUrl) {
+                    @if (row.posterUrl && !failedPosters()[row.posterUrl]) {
                         <img
                             class="for-you__seed-thumb"
                             [src]="row.posterUrl"
                             alt=""
+                            (error)="markPosterFailed(row.posterUrl)"
                             loading="lazy"
                         />
                     } @else {
@@ -102,14 +154,29 @@
                             }
                         </span>
                     </span>
-                    <mat-slide-toggle
-                        [checked]="row.on"
-                        [attr.aria-label]="
-                            'FOR_YOU.SEED_TOGGLE'
-                                | translate: { title: row.title }
-                        "
-                        (change)="setSeed(row, $event.checked)"
-                    />
+                    @if (row.picked) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            [attr.aria-label]="
+                                'FOR_YOU.SEED_REMOVE'
+                                    | translate: { title: row.title }
+                            "
+                            data-test-id="for-you-seed-remove"
+                            (click)="removeSeed(row)"
+                        >
+                            <mat-icon>close</mat-icon>
+                        </button>
+                    } @else {
+                        <mat-slide-toggle
+                            [checked]="row.on"
+                            [attr.aria-label]="
+                                'FOR_YOU.SEED_TOGGLE'
+                                    | translate: { title: row.title }
+                            "
+                            (change)="setSeed(row, $event.checked)"
+                        />
+                    }
                 </li>
             }
         </ul>

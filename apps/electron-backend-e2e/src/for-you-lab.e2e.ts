@@ -58,7 +58,8 @@ async function favoriteMovie(page: Page, category: string, title: string) {
 /**
  * Settings → Labs → For you: two favorited movies become the titles the
  * page starts from. What both recommend leads, the rest sits under its own
- * title, a title can be switched off and a suggestion hidden.
+ * title, a title can be switched off and a suggestion hidden. A list of
+ * the viewer's own, filled from the TMDB search, takes the history's place.
  */
 test('@for-you @electron @tmdb the For you lab groups suggestions by the title behind them', async ({
     dataDir,
@@ -95,6 +96,7 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         id: idOf(title),
         title,
         original_title: title,
+        media_type: 'movie',
     });
     // Titles 3 to 5 are recommended by both seeds, 2 and 6 by one each.
     const recommended: Record<string, string[]> = {
@@ -177,6 +179,25 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         await expect(hidden).toContainText('Hidden suggestions: 1');
         await hidden.getByRole('button', { name: 'Show again' }).click();
         await expect(page.getByTestId('for-you-page')).toContainText(titles[3]);
+
+        // A list of the viewer's own: one title found on TMDB replaces the
+        // history as what the page starts from.
+        await page.getByTestId('for-you-list-new').click();
+        await expect(page.getByTestId('for-you-page')).toContainText(
+            'Add a few titles'
+        );
+        await page.getByTestId('for-you-search').fill(first);
+        await page.getByTestId('for-you-search-result').first().click();
+        await expect(seeds).toHaveCount(1);
+        await expect(seeds.first()).toContainText('Added by you');
+        await expect(rails).toHaveCount(1, { timeout: 30_000 });
+        await expect(rails.first()).toContainText(`Similar to ${first}`);
+        for (const title of titles.slice(2, 6)) {
+            await expect(rails.first()).toContainText(title);
+        }
+        await page.getByTestId('for-you-list-mine').click();
+        await expect(rails).toHaveCount(3, { timeout: 30_000 });
+        await expect(page.getByTestId('for-you-list')).toHaveCount(1);
     } finally {
         await closeElectronApp(app);
     }

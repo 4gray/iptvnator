@@ -16,6 +16,20 @@
     min-width: 0;
 }
 
+.for-you__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--app-space-4);
+}
+
+.for-you__bulk {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1);
+    margin: calc(var(--app-space-1) * -1) calc(var(--app-space-2) * -1);
+}
+
 .for-you__title {
     margin: 0;
     font-size: var(--app-text-2xl);

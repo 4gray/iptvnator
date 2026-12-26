@@ -67,4 +67,16 @@ describe('ForYouPreferencesService', () => {
         ).not.toBe(forYouSeedKey({ type: 'movie', title: 'Glass Harbour' }));
         expect(forYouCardKey({ mediaType: 'tv', tmdbId: 7 })).toBe('tv:7');
     });
+
+    it('switches all titles off and back on at once', () => {
+        const service = TestBed.inject(ForYouPreferencesService);
+        service.setMuted({ key: 'movie:a', title: 'A' }, true);
+        service.muteAll([
+            { key: 'movie:a', title: 'A' },
+            { key: 'movie:b', title: 'B' },
+        ]);
+        expect([...service.mutedKeys()]).toEqual(['movie:a', 'movie:b']);
+        service.unmuteAll();
+        expect(service.muted()).toEqual([]);
+    });
 });

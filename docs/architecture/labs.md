@@ -405,7 +405,8 @@ never serves the guide never reads it.
 watched" rail as a page that shows what it is built on and lets the viewer
 correct it. While the lab is on, that rail's "See all" link opens the page.
 
-Code: `ForYouService`, `ForYouPreferencesService` and `for-you.util.ts` in
+Code: `ForYouService`, `ForYouPreferencesService`, `ForYouListsService` and
+`for-you.util.ts` in
 `libs/workspace/dashboard/data-access`, `ForYouComponent` in
 `libs/workspace/dashboard/feature/src/lib/for-you`. E2E:
 `apps/electron-backend-e2e/src/for-you-lab.e2e.ts`.
@@ -440,8 +441,28 @@ The card opens the catalog copy chosen by the shared title match
   detail view records its TMDB id.
 - **Not interested** on a card ("dismissed"): the card is hidden on the page
   and on the dashboard rail. "Show again" restores all hidden cards.
+- **Switch all off / Switch all on**: mutes every counted title at once, or
+  clears the whole muted list.
+- **Refresh** in the page header asks again even when no input changed.
 
-Both lists live in local storage, one document per profile
+### Lists of the viewer's own
+
+Above the titles sits a switch between "My viewing" (the history, as
+described above) and lists the viewer made (`ForYouListsService`,
+`ForYouListsComponent`). A list is a name and up to ten TMDB titles found
+through the panel's search (`/search/multi`, movies and series; TMDB matches
+a title typed in any language). While a list is active its titles are the
+seeds: TMDB is asked by id (`getDetailsForMatch`), a title of the list is
+never suggested back to it, and the rest of the pipeline (exclusion of
+watched and favorited titles, catalog match per seed, layout) is the same.
+Titles of a list are removed, not switched off.
+
+Lists are stored per profile in local storage
+(`iptvnator.for-you-lists.v1.<personal scope>`) together with which one is
+active. The dashboard rail never reads them: it always follows the history.
+
+The muted titles and the dismissed cards live in local storage, one
+document per profile
 (`iptvnator.for-you.v1.<personal scope>`), capped at 300 entries each. They
 are not synchronized between devices and are not part of a backup.
 
@@ -454,7 +475,8 @@ are not synchronized between devices and are not part of a backup.
 - The parental lock filters matches on read through
   `CatalogTitleMatchService.visibleMatches`, as on the dashboard.
 - Nothing about the viewer's taste leaves the device. The only requests are
-  the TMDB lookups the app already makes for these titles.
+  the TMDB lookups the app already makes for these titles, and the TMDB
+  search for what the viewer types into a list's search field.
 
 ### Limits
 

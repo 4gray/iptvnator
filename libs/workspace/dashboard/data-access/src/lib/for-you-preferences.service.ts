@@ -108,6 +108,23 @@ export class ForYouPreferencesService {
         });
     }
 
+    /** Switches every given title off at once. */
+    muteAll(entries: readonly ForYouEntry[]): void {
+        const keys = new Set(entries.map((entry) => entry.key));
+        this.write({
+            ...this.stored(),
+            muted: [
+                ...this.muted().filter((entry) => !keys.has(entry.key)),
+                ...entries,
+            ].slice(-MAX_ENTRIES),
+        });
+    }
+
+    /** Counts every switched-off title again. */
+    unmuteAll(): void {
+        this.write({ ...this.stored(), muted: [] });
+    }
+
     dismiss(entry: ForYouEntry): void {
         this.write({
             ...this.stored(),

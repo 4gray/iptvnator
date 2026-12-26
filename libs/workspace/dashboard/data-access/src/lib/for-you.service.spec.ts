@@ -1,8 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
+import {
+    TmdbApiService,
+    TmdbEnrichmentService,
+    TmdbRuntimeService,
+} from '@iptvnator/shared/tmdb-runtime';
 import { DashboardDataService } from './dashboard-data.service';
+import { ForYouListsService } from './for-you-lists.service';
 import { ForYouPreferencesService } from './for-you-preferences.service';
 import { ForYouService } from './for-you.service';
 
@@ -40,6 +45,7 @@ describe('ForYouService', () => {
     let recent: { title: string; type: string }[];
     let favorites: { title: string; type: string }[];
     let enrichMovie: jest.Mock;
+    let getDetailsForMatch: jest.Mock;
     let matchTitles: jest.Mock;
 
     function create(): {
@@ -54,10 +60,13 @@ describe('ForYouService', () => {
                         getMatches: async () => ({ read: () => null }),
                         isEnabled: () => true,
                         enrichMovie,
+                        getDetailsForMatch,
                         enrichTv: jest.fn().mockResolvedValue(null),
                         language: () => 'en',
                     },
                 },
+                { provide: TmdbApiService, useValue: {} },
+                { provide: TmdbRuntimeService, useValue: {} },
                 {
                     provide: CatalogTitleMatchService,
                     useValue: {
@@ -102,6 +111,14 @@ describe('ForYouService', () => {
             recommendations: {
                 results: (recommendations[title] ?? []).map((name) =>
                     rec(idOf(name), name)
+                ),
+            },
+        }));
+        getDetailsForMatch = jest.fn(async (_type: string, id: number) => ({
+            recommendations: {
+                results: (id === 501 ? ['Nine', 'Picked two'] : ['Ten']).map(
+                    (name) =>
+                        rec(name === 'Picked two' ? 502 : idOf(name), name)
                 ),
             },
         }));
@@ -197,6 +214,55 @@ describe('ForYouService', () => {
             'Alpha'
         );
         await retried.load();
+        expect(enrichMovie).toHaveBeenCalledTimes(6);
+    });
+
+    it('builds the page from the active list instead of the history', async () => {
+        const { service } = create();
+        const lists = TestBed.inject(ForYouListsService);
+        lists.create('Evening');
+        const id = lists.activeList()?.id ?? '';
+        const pick = (tmdbId: number, title: string) => ({
+            tmdbId,
+            mediaType: 'movie' as const,
+            title,
+            year: null,
+            posterUrl: null,
+        });
+        lists.addTitle(id, pick(501, 'Picked one'));
+        lists.addTitle(id, pick(502, 'Picked two'));
+        await service.load();
+
+        expect(enrichMovie).not.toHaveBeenCalled();
+        expect(getDetailsForMatch.mock.calls).toEqual([
+            ['movie', 501],
+            ['movie', 502],
+        ]);
+        expect(
+            service.seeds().map((seed) => [seed.title, seed.origin])
+        ).toEqual([
+            ['Picked one', 'picked'],
+            ['Picked two', 'picked'],
+        ]);
+        // A title of the list is not suggested back to it.
+        expect(groupsOf(service)).toEqual([
+            ['Picked one', ['Nine']],
+            ['Picked two', ['Ten']],
+        ]);
+
+        lists.select(null);
+        await service.load();
+        expect(service.seeds().map((seed) => seed.origin)).toEqual([
+            'watched',
+            'watched',
+            'favorite',
+        ]);
+    });
+
+    it('asks again on refresh', async () => {
+        const { service } = create();
+        await service.load();
+        await service.refresh();
         expect(enrichMovie).toHaveBeenCalledTimes(6);
     });
 });

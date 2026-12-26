@@ -3,8 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    TmdbApiService,
+    TmdbRuntimeService,
+} from '@iptvnator/shared/tmdb-runtime';
+import {
     DashboardDataService,
     ForYouCard,
+    ForYouListsService,
     ForYouPreferencesService,
     ForYouSeed,
     ForYouService,
@@ -49,12 +54,15 @@ describe('ForYouComponent', () => {
     const seeds = signal<ForYouSeed[]>([]);
     const loading = signal(false);
     const load = jest.fn(async () => undefined);
+    const refresh = jest.fn(async () => undefined);
 
     function render() {
         TestBed.configureTestingModule({
             imports: [ForYouComponent, TranslateModule.forRoot()],
             providers: [
                 provideRouter([]),
+                { provide: TmdbApiService, useValue: {} },
+                { provide: TmdbRuntimeService, useValue: {} },
                 {
                     provide: ForYouService,
                     useValue: {
@@ -62,6 +70,7 @@ describe('ForYouComponent', () => {
                         seeds,
                         loading,
                         load,
+                        refresh,
                         get isAvailable() {
                             return available;
                         },
@@ -163,5 +172,82 @@ describe('ForYouComponent', () => {
             false
         );
         expect([...preferences.mutedKeys()]).toEqual([seed.key]);
+    });
+
+    it('switches every title off and back on', () => {
+        seeds.set([seed]);
+        const fixture = render();
+        const preferences = TestBed.inject(ForYouPreferencesService);
+
+        fixture.componentInstance.setAllSeeds(false);
+        expect([...preferences.mutedKeys()]).toEqual([seed.key]);
+        fixture.componentInstance.setAllSeeds(true);
+        expect(preferences.muted()).toEqual([]);
+
+        fixture.componentInstance.refresh();
+        expect(refresh).toHaveBeenCalled();
+    });
+
+    it('shows a list of the viewer with titles that can be removed', () => {
+        const picked: ForYouSeed = {
+            key: 'tmdb:movie:900200',
+            title: 'Quiet Meridian',
+            origin: 'picked',
+            type: 'movie',
+            posterUrl: null,
+            tmdbId: 900200,
+        };
+        const fixture = render();
+        const lists = TestBed.inject(ForYouListsService);
+        lists.create('Evening');
+        const id = lists.activeList()?.id ?? '';
+        lists.addTitle(id, {
+            tmdbId: 900200,
+            mediaType: 'movie',
+            title: picked.title,
+            year: null,
+            posterUrl: null,
+        });
+        TestBed.inject(ForYouPreferencesService).setMuted(
+            { key: 'movie:old', title: 'Old Title' },
+            true
+        );
+        seeds.set([picked]);
+        view.set({
+            top: [],
+            groups: [{ seed: picked, cards: [card] }],
+            total: 1,
+        });
+        fixture.detectChanges();
+
+        // The switched-off history titles belong to the other view.
+        expect(
+            fixture.componentInstance
+                .seedRows()
+                .map((row) => [row.title, row.picked])
+        ).toEqual([['Quiet Meridian', true]]);
+        expect(fixture.componentInstance.rails()[0].label).toBe(
+            'FOR_YOU.BECAUSE_PICKED'
+        );
+
+        fixture.componentInstance.removeSeed(
+            fixture.componentInstance.seedRows()[0]
+        );
+        expect(lists.activeList()?.titles).toEqual([]);
+    });
+
+    it('shows the type icon in place of a poster that did not load', () => {
+        const withPoster = { ...seed, posterUrl: 'http://localhost/p.png' };
+        seeds.set([withPoster]);
+        const fixture = render();
+        const element: HTMLElement = fixture.nativeElement;
+        const image = element.querySelector('.for-you__seed-thumb');
+        expect(image?.tagName).toBe('IMG');
+
+        image?.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        const thumb = element.querySelector('.for-you__seed-thumb');
+        expect(thumb?.tagName).toBe('SPAN');
+        expect(thumb?.textContent?.trim()).toBe('movie');
     });
 });

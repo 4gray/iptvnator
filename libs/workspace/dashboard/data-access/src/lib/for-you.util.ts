@@ -7,15 +7,24 @@ import {
 import type { DashboardTmdbMatchItem } from './dashboard-tmdb-match.util';
 import { forYouCardKey } from './for-you-preferences.service';
 
-/** A watched or favorited title the recommendations start from. */
+/**
+ * A title the recommendations start from: a watched or favorited row, or
+ * a TMDB title of one of the viewer's own lists ("picked").
+ */
 export interface ForYouSeed {
-    /** `forYouSeedKey` of the row: what a mute is stored under. */
+    /**
+     * `forYouSeedKey` of the row (what a mute is stored under), or
+     * `forYouPickKey` of a picked title.
+     */
     readonly key: string;
     readonly title: string;
-    readonly origin: 'watched' | 'favorite';
+    readonly origin: 'watched' | 'favorite' | 'picked';
     readonly type: 'movie' | 'series';
     readonly posterUrl: string | null;
-    readonly item: DashboardTmdbMatchItem;
+    /** The activity row; absent on a picked title. */
+    readonly item?: DashboardTmdbMatchItem;
+    /** The TMDB id of a picked title. */
+    readonly tmdbId?: number;
 }
 
 /** One recommendation with the watched titles that point at it. */

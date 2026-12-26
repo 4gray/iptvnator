@@ -5,6 +5,7 @@ import {
     computed,
     effect,
     inject,
+    signal,
     untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -18,6 +19,7 @@ import { StateViewComponent } from '@iptvnator/ui/state';
 import {
     DashboardDataService,
     ForYouCard,
+    ForYouListsService,
     ForYouPreferencesService,
     ForYouService,
     getTitleMatchNavigation,
@@ -28,6 +30,7 @@ import {
     DashboardRailComponent,
 } from '../rails/dashboard-rail.component';
 import { DashboardRailSkeletonComponent } from '../rails/dashboard-rail-skeleton.component';
+import { ForYouListsComponent } from './for-you-lists.component';
 
 const NOT_INTERESTED = 'for-you-not-interested';
 const CARD_ID_PREFIX = 'for-you-';
@@ -48,19 +51,36 @@ interface ForYouSeedRow {
     readonly noteKey: string;
     readonly count: number;
     readonly on: boolean;
+    /** A title of the viewer's own list: removed, not switched off. */
+    readonly picked: boolean;
 }
+
+const RAIL_LABELS = {
+    watched: 'WORKSPACE.DASHBOARD.TMDB_RECOMMENDED_BECAUSE',
+    favorite: 'FOR_YOU.BECAUSE_FAVORITE',
+    picked: 'FOR_YOU.BECAUSE_PICKED',
+} as const;
+
+const SEED_NOTES = {
+    watched: 'FOR_YOU.SEED_WATCHED',
+    favorite: 'FOR_YOU.SEED_FAVORITE',
+    picked: 'FOR_YOU.SEED_PICKED',
+} as const;
 
 /**
  * `/workspace/for-you` (Settings → Labs → For you): what the viewer may
  * want to watch next, grouped by the watched title that recommends it, next
  * to the list of those titles. Switching a title off takes its cards away;
- * "Not interested" hides one card. Both are remembered per profile.
+ * "Not interested" hides one card. Both are remembered per profile. The
+ * viewer can also build the page from a list of their own instead: a few
+ * titles found on TMDB (`ForYouListsComponent`).
  */
 @Component({
     selector: 'lib-for-you',
     imports: [
         DashboardRailComponent,
         DashboardRailSkeletonComponent,
+        ForYouListsComponent,
         MatButtonModule,
         MatIcon,
         MatSlideToggleModule,
@@ -78,6 +98,9 @@ export class ForYouComponent {
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
     readonly preferences = inject(ForYouPreferencesService);
+    private readonly lists = inject(ForYouListsService);
+
+    readonly activeList = this.lists.activeList;
 
     private readonly languageTick = toSignal(
         this.translate.onLangChange.pipe(map(() => Date.now())),
@@ -105,12 +128,9 @@ export class ForYouComponent {
         const { top, groups } = this.view();
         const rails: ForYouRail[] = groups.map(({ seed, cards }) => ({
             id: `seed-${seed.key}`,
-            label: this.translate.instant(
-                seed.origin === 'favorite'
-                    ? 'FOR_YOU.BECAUSE_FAVORITE'
-                    : 'WORKSPACE.DASHBOARD.TMDB_RECOMMENDED_BECAUSE',
-                { title: seed.title }
-            ),
+            label: this.translate.instant(RAIL_LABELS[seed.origin], {
+                title: seed.title,
+            }),
             cards: cards.map((card) => this.toRailCard(card, false)),
         }));
         if (top.length > 0) {
@@ -145,13 +165,14 @@ export class ForYouComponent {
             title: seed.title,
             posterUrl: seed.posterUrl,
             icon: seed.type === 'movie' ? 'movie' : 'video_library',
-            noteKey:
-                seed.origin === 'favorite'
-                    ? 'FOR_YOU.SEED_FAVORITE'
-                    : 'FOR_YOU.SEED_WATCHED',
+            noteKey: SEED_NOTES[seed.origin],
             count: counts.get(seed.key) ?? 0,
             on: true,
+            picked: seed.origin === 'picked',
         }));
+        if (this.activeList()) {
+            return active;
+        }
         const muted = this.preferences.muted().map((entry) => ({
             key: entry.key,
             title: entry.title,
@@ -160,9 +181,15 @@ export class ForYouComponent {
             noteKey: 'FOR_YOU.SEED_MUTED',
             count: 0,
             on: false,
+            picked: false,
         }));
         return [...active, ...muted];
     });
+
+    readonly hasCountedSeeds = computed(() => this.service.seeds().length > 0);
+
+    /** Posters that did not load: their rows show the type icon instead. */
+    readonly failedPosters = signal<Readonly<Record<string, true>>>({});
 
     constructor() {
         void this.data.reloadGlobalRecentItems();
@@ -180,6 +207,7 @@ export class ForYouComponent {
             this.data.playbackPositions$();
             this.data.playlists();
             this.preferences.mutedKeys();
+            this.activeList();
             this.languageTick();
             untracked(() => void this.service.load());
         });
@@ -187,6 +215,30 @@ export class ForYouComponent {
 
     setSeed(row: ForYouSeedRow, on: boolean): void {
         this.preferences.setMuted({ key: row.key, title: row.title }, !on);
+    }
+
+    removeSeed(row: ForYouSeedRow): void {
+        const list = this.activeList();
+        if (list) {
+            this.lists.removeTitle(list.id, row.key);
+        }
+    }
+
+    /** Switches every counted title off, or all of them back on. */
+    setAllSeeds(on: boolean): void {
+        if (on) {
+            this.preferences.unmuteAll();
+            return;
+        }
+        this.preferences.muteAll(
+            this.service
+                .seeds()
+                .map((seed) => ({ key: seed.key, title: seed.title }))
+        );
+    }
+
+    refresh(): void {
+        void this.service.refresh();
     }
 
     onAction({ action, card }: DashboardRailActionSelection): void {
@@ -234,5 +286,9 @@ export class ForYouComponent {
 
     protected trackSeed(row: ForYouSeedRow): string {
         return `${row.on}:${row.key}`;
+    }
+
+    markPosterFailed(url: string): void {
+        this.failedPosters.update((failed) => ({ ...failed, [url]: true }));
     }
 }
