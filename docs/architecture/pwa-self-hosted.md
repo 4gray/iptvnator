@@ -254,7 +254,9 @@ current status and update action. Unrecoverable cache errors keep the recovery
 notice visible and request a reload without claiming a new version is ready.
 Notifications use the normal translation pipeline;
 the English fallback dictionary is prefetched with the app shell so a first
-offline reload retains readable recovery controls. Electron uses its desktop
+offline reload retains readable recovery controls. The app shell also caches
+the offline profile picker illustration so it appears even on the first
+offline visit. Other mascot images load on demand. Electron uses its desktop
 updater, and the Android TV Shell updates the web bundle with its APK. Both
 runtimes disable the browser updater. The Android shell applies this in Touch and
 TV layouts, including when it opens a hosted library. A hosted library opened
