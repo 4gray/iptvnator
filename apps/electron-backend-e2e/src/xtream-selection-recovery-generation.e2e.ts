@@ -19,7 +19,10 @@ import {
     waitForSourceRowIdle,
     type LaunchedElectronApp,
 } from './electron-test-fixtures';
-import { recordCatalogRequests } from './xtream-selection.e2e-support';
+import {
+    recordCatalogRequests,
+    waitForNativeXtreamSource,
+} from './xtream-selection.e2e-support';
 
 async function setReplayFault(
     app: LaunchedElectronApp,
@@ -124,13 +127,7 @@ test('ordinary refresh retry retains recovery ownership before later history rem
             serverUrl: recorder.url,
             contentTypes: ['movie', 'live'],
         });
-        const id = await page.evaluate(async (title) => {
-            const source = (await window.electron.dbGetAppPlaylists()).find(
-                (row) => row.title === title
-            );
-            if (!source) throw new Error('Synthetic source is missing');
-            return source._id;
-        }, title);
+        const id = await waitForNativeXtreamSource(page, title);
         await expect
             .poll(() =>
                 page.evaluate(
