@@ -84,7 +84,8 @@ const BEHIND_PLAYHEAD_SECONDS = 1;
 /**
  * Live subtitles for one playback: taps the audio a `<video>` buffers (or
  * takes it from the feed of a player that has none), sends it to the engine,
- * keeps the cues that come back and reports which one is due at the playhead. Everything ends with `stop()`.
+ * keeps the cues that come back and reports which one is due at the playhead.
+ * Everything ends with `stop()`.
  */
 export class LiveSubtitleSession {
     private readonly clock: LiveSubtitleClock;

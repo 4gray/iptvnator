@@ -438,9 +438,9 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
                     onAudioAhead: (event) => this.options.onAudioAhead?.(event),
                 });
             } catch {
-                logger.error(
-                    `[${session.id}] unparseable event: ${line.slice(0, 200)}`
-                );
+                // Sound read ahead for live subtitles never reaches a log.
+                const shown = line.replace(/"pcm":.*/, '"pcm":…');
+                logger.error(`[${session.id}] unparseable event: ${shown}`);
             }
         }
     }

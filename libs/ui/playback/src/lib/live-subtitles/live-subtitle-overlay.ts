@@ -2,7 +2,8 @@ import { readStoredSubtitleStyle } from '../player-controls/subtitle-style';
 
 /**
  * Draws live subtitles over a `<video>` (or the canvas of Embedded MPV):
- * one centred block near the bottom, sized from the height of the picture like the browser's own cues. It is a
+ * one centred block near the bottom, sized from the height of the picture
+ * like the browser's own cues. It is a
  * sibling of the video rather than a `TextTrack`, because every engine owns
  * the element's text tracks differently (hls.js switches them off, Video.js
  * draws its own). Text only ever goes in through `textContent`.
