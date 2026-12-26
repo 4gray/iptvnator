@@ -20,6 +20,44 @@ test.beforeEach(async ({ page, request }) => {
     await interceptXtreamRequests(page);
 });
 
+test('@xtream @epg PWA opens the guide before any channel plays', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route('**/live/**', (route) => route.abort());
+    await addXtreamPortal(page, EPG_PORTAL);
+    await page.getByRole('link', { name: 'Live TV', exact: true }).click();
+
+    const layout = page.locator('app-live-stream-layout');
+    const shortcut = page.locator('[data-test-id="xtream-epg-guide"]');
+    const guide = page.locator('app-epg-guide');
+    const strip = page.locator('app-epg-guide-now-playing');
+    await expect(layout.locator('app-grid-list')).toBeVisible();
+    await shortcut.click();
+    await expect(strip).toContainText('Select a channel');
+    await expect(layout.locator('app-web-player-view')).toHaveCount(0);
+    await strip.getByRole('button', { name: /^Close guide/ }).click();
+    await expect(guide).toHaveCount(0);
+    await expect(layout.locator('app-grid-list')).toBeVisible();
+
+    await page.keyboard.press('g');
+    const row = guide.getByRole('button', {
+        name: 'Timezone News',
+        exact: true,
+    });
+    await expect(
+        guide.locator('.epg-guide-row__card', { hasText: 'Global Headlines' })
+    ).toBeVisible();
+    // The strip keeps its height when the player joins it, so the second
+    // click of a double-click still lands on the same row.
+    const before = await row.boundingBox();
+    await row.click();
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await expect(strip).toContainText('Timezone News');
+    await expect(layout.locator('app-web-player-view')).toBeVisible();
+    expect((await row.boundingBox())?.y).toBe(before?.y);
+});
+
 test('@xtream @epg PWA opens the multi-channel programme guide in both themes', async ({
     page,
 }) => {

@@ -393,8 +393,7 @@ export class VideoPlayerComponent
         const channel = this.activeChannel();
         return (
             this.supportsEpg &&
-            !!channel &&
-            channel.radio !== 'true' &&
+            channel?.radio !== 'true' &&
             !this.showMovieDetail()
         );
     });
@@ -808,8 +807,8 @@ export class VideoPlayerComponent
             selectedGroup: this.selectedSidebarGroup.asReadonly(),
             activePlaybackUrl: this.activePlaybackUrl,
         });
-        // Radio, a recognised movie, or a lost channel takes the guide's host
-        // (and its player) away — close instead of leaving it stranded.
+        // Radio and a recognised movie take the guide's host (and its player)
+        // away — close instead of leaving it stranded.
         effect(() => {
             const enabled = this.supportsEpg;
             untracked(() => {
@@ -1772,7 +1771,7 @@ export class VideoPlayerComponent
         return `${session.id}:${session.status}:${lifecycle}`;
     }
 
-    private isExternalPlayer(
+    isExternalPlayer(
         player: VideoPlayer | null | undefined
     ): player is VideoPlayer.MPV | VideoPlayer.VLC {
         return player === VideoPlayer.MPV || player === VideoPlayer.VLC;
@@ -1795,7 +1794,7 @@ export class VideoPlayerComponent
             tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
             active: () => this.guideOpen(),
-            // Nothing to dock (no channel, radio, a recognised movie): the
+            // Nothing to dock (radio, a recognised movie): the
             // header button and the palette command would both open nothing.
             disabled: () => !this.canOpenGuide(),
             palette: {

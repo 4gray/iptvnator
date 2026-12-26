@@ -2418,7 +2418,9 @@ so the action survives the list-view setting) and the `G` key on the player
 page.
 The header action reports `disabled` whenever the guide cannot open, which
 greys out the header button and disables its palette command instead of
-offering a no-op. Player fullscreen, radio, recognised movies, switching to
+offering a no-op. No channel has to play: the strip then asks for one (`idle`)
+at the height the player will take, and the guide sits outside the channel
+branches of the template so the first pick does not reset the grid. Player fullscreen, radio, recognised movies, switching to
 another playlist and the PWA close or withhold it. `openGuide()` itself also
 refuses while ANY element is fullscreen or a CDK dialog is open — the guide
 mounts in the page flow, so it would be painted over and still swallow the
