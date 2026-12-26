@@ -2,10 +2,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    CategorySelectionService,
-    ParentalLockService,
-} from '@iptvnator/services';
+import { ParentalLockService } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 

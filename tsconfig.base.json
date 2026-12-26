@@ -317,6 +317,9 @@
             "@iptvnator/services/host-connectivity-reset": [
                 "libs/services/src/lib/host-connectivity-reset.ts"
             ],
+            "@iptvnator/services/category-selection": [
+                "libs/services/src/lib/category-selection/category-selection.service.ts"
+            ],
             "@iptvnator/services/player-video-fit": [
                 "libs/services/src/lib/player-video-fit.store.ts"
             ],

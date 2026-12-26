@@ -9,12 +9,12 @@ import {
 } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateService } from '@ngx-translate/core';
+import { ParentalLockService } from '@iptvnator/services';
 import {
-    ParentalLockService,
     categorySelectionChanges,
     categorySelectionUsesServer,
     categorySelectionClientFor,
-} from '@iptvnator/services';
+} from '@iptvnator/services/category-selection';
 import {
     type CategorySelectionSnapshot,
     compileCategorySelection,

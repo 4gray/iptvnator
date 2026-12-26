@@ -1,12 +1,14 @@
 import type { Injector } from '@angular/core';
 import {
-    categorySelectionClientFor,
-    categorySelectionChanges,
     editPwaXtreamVisibility,
     type DatabaseService,
     type UserDataStorage,
     type XCategoryFromDb,
 } from '@iptvnator/services';
+import {
+    categorySelectionClientFor,
+    categorySelectionChanges,
+} from '@iptvnator/services/category-selection';
 import {
     compileCategorySelection,
     type CategorySelectionSnapshot,
