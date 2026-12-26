@@ -32,7 +32,6 @@ export {
     categorySelectionInitialized,
     categorySelectionUsesServer,
     categorySelectionChanges,
-    type CategorySelectionDraftRow,
 } from './category-selection-draft';
 
 export interface CategorySelectionTarget {
