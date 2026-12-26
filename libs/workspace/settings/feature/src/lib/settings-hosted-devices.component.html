@@ -116,6 +116,22 @@
             [hidden]="!expanded()"
         >
             @if (expanded()) {
+                <div class="setting-item">
+                    <div class="setting-item__control">
+                        <button
+                            mat-button
+                            type="button"
+                            class="app-destructive-button"
+                            [disabled]="busy() || passwordBusy()"
+                            (click)="confirmRevokeAll()"
+                            data-test-id="hosted-devices-revoke-all"
+                        >
+                            {{ 'HOSTED_SERVER.REVOKE_ALL' | translate }}
+                        </button>
+                    </div>
+                </div>
+            }
+            @if (expanded()) {
                 @if (listFailed()) {
                     <div class="setting-item">
                         <div class="setting-item__meta">

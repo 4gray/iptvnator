@@ -221,7 +221,7 @@
     },
     "apps/electron-backend/src/app/services/hosted-device-control.ts": {
         "complexity": {
-            "Async arrow function": [44]
+            "Async arrow function": [28]
         }
     },
     "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
@@ -284,7 +284,7 @@
     },
     "apps/web-backend/src/app/storage/device-pairing-router.ts": {
         "max-lines-per-function": {
-            "Function 'createDevicePairingRouter'": [346]
+            "Function 'createDevicePairingRouter'": [340]
         }
     },
     "apps/web-backend/src/app/storage/profiles-router.ts": {
@@ -317,7 +317,7 @@
             "Async function 'start'": [39]
         },
         "max-lines-per-function": {
-            "Async function 'start'": [220]
+            "Async function 'start'": [212]
         }
     },
     "apps/web/src/app/services/android-playback-checkpoint.ts": {
@@ -1346,11 +1346,6 @@
     "libs/workspace/settings/feature/src/lib/settings-form.utils.ts": {
         "complexity": {
             "Function 'createSettingsFromFormValue'": [42]
-        }
-    },
-    "libs/workspace/settings/feature/src/lib/settings-hosted-server.component.ts": {
-        "complexity": {
-            "Method 'showMode'": [42]
         }
     },
     "libs/workspace/settings/feature/src/lib/settings-server-section.component.ts": {

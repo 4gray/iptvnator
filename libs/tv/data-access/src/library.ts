@@ -1,3 +1,4 @@
+import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import type {
     HistoryScope,
     HistoryOperation,
@@ -62,18 +63,17 @@ export class ServerLibrary {
         if (signal.aborted) cancel();
         const timer = setTimeout(cancel, timeout);
         try {
-            const response = await fetch(`${this.url}/v1${path}`, {
-                ...init,
-                signal: controller.signal,
-                cache: 'no-store',
-                redirect: 'error',
-                headers: {
-                    ...(!publicRequest && this.token
-                        ? { Authorization: `Bearer ${this.token}` }
-                        : {}),
-                    ...init.headers,
-                },
-            });
+            const response = await libraryFetch(
+                this.url,
+                '/v1' + path,
+                this.expectedInstance,
+                libraryRequestInit(
+                    init,
+                    controller.signal,
+                    publicRequest ? undefined : this.token
+                ),
+                timeout
+            );
             if (!response.ok) {
                 if (namedHistory) await preserveRefusal(response);
                 throw new LibraryError(
