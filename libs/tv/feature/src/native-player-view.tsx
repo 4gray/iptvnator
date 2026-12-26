@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'preact/hooks';
-import { restoreFocus } from '@iptvnator/tv/ui';
+import { asName, restoreFocus } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
 import { episodeCode, type Media, mediaTitle } from '@iptvnator/tv/util';
@@ -163,7 +163,7 @@ export function NativePlayerView({
                                         onClick={previousChannel.play}
                                     >
                                         Previous channel ·{' '}
-                                        {tv.previousChannel.title}
+                                        {asName(tv.previousChannel.title)}
                                     </button>
                                 ) : null}
                                 <button
@@ -189,10 +189,10 @@ export function NativePlayerView({
                     </div>
                     <div class="player-bottom">
                         <PlayerEyebrow item={current} />
-                        <h1>{current && mediaTitle(current)}</h1>
-                        <p class="player-source-name">{sourceName}</p>
+                        <h1>{current && asName(mediaTitle(current))}</h1>
+                        <p class="player-source-name">{asName(sourceName)}</p>
                         {current?.kind === 'episode' ? (
-                            <p>{current.title}</p>
+                            <p>{asName(current.title)}</p>
                         ) : null}
                         {element?.ended && current?.kind === 'episode' ? (
                             <p role="status">

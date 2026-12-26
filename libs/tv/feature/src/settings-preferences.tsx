@@ -1,4 +1,9 @@
-import { TvSelect } from '@iptvnator/tv/ui';
+import {
+    setTvLanguage,
+    tvLanguage,
+    tvLanguages,
+    TvSelect,
+} from '@iptvnator/tv/ui';
 import {
     applyTvTheme,
     normalizeTvTheme,
@@ -74,6 +79,7 @@ export function SettingsPreferences({
     const [values, setValues] = useState<Values>(persisted);
     const [saved, setSaved] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [language, setLanguage] = useState(tvLanguage);
     useEffect(() => {
         setValues(persisted);
     }, [persistedKey]);
@@ -114,6 +120,8 @@ export function SettingsPreferences({
                 );
                 setSaved(true);
                 tv.setError('');
+                // Restarts the app in the new language.
+                if (language !== tvLanguage()) setTvLanguage(language);
             } catch {
                 tv.setError(
                     'Settings could not be saved.',
@@ -179,6 +187,21 @@ export function SettingsPreferences({
                         onChange={(next) =>
                             change({ theme: normalizeTvTheme(next) })
                         }
+                    />
+                </label>
+            ) : null}
+            {category === 'layout' ? (
+                <label>
+                    Language
+                    <TvSelect
+                        label="Language"
+                        focusKey="settings:language:value"
+                        value={language}
+                        options={tvLanguages}
+                        onChange={(next) => {
+                            setLanguage(next);
+                            setSaved(false);
+                        }}
                     />
                 </label>
             ) : null}

@@ -1607,6 +1607,16 @@ navigates normally and the save completes with its actual result. Cancelled
 source attempts cannot publish a late ready or failed state and offer manual
 Retry connection. Periodic backend health checks are not treated as explicit setup.
 
+## Languages
+
+Components keep their English texts. `startTvLanguage` (`libs/tv/ui/src/language.ts`)
+hooks into Preact's `options.vnode` and replaces text children and labels with
+the entry from `libs/tv/ui/src/languages/<code>.json`: exact texts under `words`,
+texts with values under `patterns` (`{1}` inserts a captured group, `{t1}` its
+translation). A text without an entry stays English. The TV's language is the
+default; Settings → Appearance → Language overrides it, and Save reloads the app.
+`language.test.ts` requires every file to cover the same texts.
+
 ## Horizontal navigation
 
 Home rails, combined credits, provider-version choices and programme dates use

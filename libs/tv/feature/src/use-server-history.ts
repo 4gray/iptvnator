@@ -89,16 +89,14 @@ export function useServerHistory(
         setStatus('Reading server history');
         try {
             const result = outgoing.writer
-                ? await outgoing.writer
-                      .refresh()
-                      .then((sources) => ({
-                          sources,
-                          failed:
-                              sources.length !==
-                              started.sources.filter(
-                                  (s) => s.libraryId && s.provider === 'xtream'
-                              ).length,
-                      }))
+                ? await outgoing.writer.refresh().then((sources) => ({
+                      sources,
+                      failed:
+                          sources.length !==
+                          started.sources.filter(
+                              (s) => s.libraryId && s.provider === 'xtream'
+                          ).length,
+                  }))
                 : await receive(started, current, owns, job.signal);
             if (!result || !owns()) return;
             setSnapshot({ started, sources: result.sources });

@@ -426,10 +426,14 @@ for (const [width, height] of [
         await chooseTv(page, 'Home composition', 'shelf');
         await expect(layout).toHaveAttribute('data-value', 'shelf');
         await expect(layout).toBeFocused();
-        // Theme sits between the composition and Save.
+        // Theme and Language sit between the composition and Save.
         await page.keyboard.press('ArrowDown');
         await expect(
             page.getByRole('combobox', { name: 'Theme', exact: true })
+        ).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(
+            page.getByRole('combobox', { name: 'Language', exact: true })
         ).toBeFocused();
         await page.keyboard.press('ArrowRight');
         await expect(

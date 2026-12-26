@@ -1,6 +1,13 @@
 export * from './components';
 export { Backdrop } from './backdrop';
 export * from './focus';
+export {
+    asName,
+    setTvLanguage,
+    startTvLanguage,
+    tvLanguage,
+    tvLanguages,
+} from './language';
 export * from './ime-guard';
 export * from './platform';
 export { TvIcon } from './icon';

@@ -1,4 +1,4 @@
-import { Empty, TvSelect, TvDescription } from '@iptvnator/tv/ui';
+import { asName, Empty, TvSelect, TvDescription } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { TvMetadata } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -23,7 +23,7 @@ function DetailPoster({ item }: { item: Media }) {
             {item.poster ? (
                 <img src={item.poster} alt="" />
             ) : (
-                <span>{item.title}</span>
+                <span>{asName(item.title)}</span>
             )}
         </div>
     );
@@ -87,11 +87,11 @@ export function Detail({
                 <DetailPoster item={item} />
                 <div>
                     <span class="eyebrow">{item.kind.toUpperCase()}</span>
-                    <h1>{mediaTitle(item)}</h1>
+                    <h1>{asName(mediaTitle(item))}</h1>
                     {item.kind === 'episode' ? (
                         <div class="muted">
                             S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
-                            {item.title}
+                            {asName(item.title)}
                         </div>
                     ) : null}
                     <MetadataChips item={item} />
@@ -156,8 +156,8 @@ export function Detail({
                             <MoreActions
                                 title={
                                     options === item
-                                        ? mediaTitle(item)
-                                        : `${episodeCode(options)} · ${options.title}`
+                                        ? asName(mediaTitle(item))
+                                        : `${episodeCode(options)} · ${asName(options.title)}`
                                 }
                                 focusKey="detail-more"
                             >

@@ -1,3 +1,4 @@
+import { asName } from './language';
 import { ChannelCard } from './channel-card';
 import { Media } from '@iptvnator/tv/util';
 export * from './focus';
@@ -47,7 +48,7 @@ export function Poster({
                         }}
                     />
                 ) : null}
-                <span class="poster-fallback">{item.title}</span>
+                <span class="poster-fallback">{asName(item.title)}</span>
                 {plain ? null : (
                     <small>
                         {item.kind === 'series'
@@ -58,9 +59,9 @@ export function Poster({
                     </small>
                 )}
             </span>
-            <strong>{item.title}</strong>
+            <strong>{asName(item.title)}</strong>
             <span class="muted">
-                {sourceName ??
+                {asName(sourceName) ??
                     (saved
                         ? '♥ Saved'
                         : item.year || (plain ? '' : 'From your source'))}

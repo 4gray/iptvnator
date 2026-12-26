@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'preact/hooks';
 import { mapPersonFilmography, mapPersonProfile } from '@iptvnator/shared/tmdb';
 import { TvMetadata } from '@iptvnator/tv/data-access';
 import {
+    asName,
     Empty,
     HorizontalRail,
     Poster,
@@ -59,7 +60,7 @@ export function PersonPage({
                 />
                 <div>
                     <span class="eyebrow">FILMS & SERIES</span>
-                    <h1>{profile?.name || selected.name}</h1>
+                    <h1>{asName(profile?.name || selected.name)}</h1>
                     {profile?.biography ? (
                         <p
                             data-tv-scroll
@@ -116,7 +117,7 @@ export function PersonPage({
                             {lookup.state.busy ? (
                                 <>
                                     Searching this portal for “
-                                    {lookup.state.credit.title}”…{' '}
+                                    {asName(lookup.state.credit.title)}”…{' '}
                                     <button onClick={lookup.cancel}>
                                         Cancel search
                                     </button>
@@ -139,7 +140,7 @@ export function PersonPage({
                                 </>
                             ) : lookup.state.result?.status === 'missing' ? (
                                 <>
-                                    “{lookup.state.credit.title}” is not
+                                    “{asName(lookup.state.credit.title)}” is not
                                     available in this portal.
                                 </>
                             ) : lookup.state.result?.status === 'choices' ? (
@@ -188,7 +189,7 @@ export function PersonPage({
                                         />
                                     ) : null}
                                     <span class="poster-fallback">
-                                        {credit.title}
+                                        {asName(credit.title)}
                                     </span>
                                     <small>
                                         {credit.mediaType === 'movie'
@@ -196,7 +197,7 @@ export function PersonPage({
                                             : 'SERIES'}
                                     </small>
                                 </span>
-                                <strong>{credit.title}</strong>
+                                <strong>{asName(credit.title)}</strong>
                                 <span class="muted">
                                     {credit.year || 'Year unavailable'}
                                     {credit.crewJob

@@ -1,3 +1,4 @@
+import { asName } from './language';
 import { Media } from '@iptvnator/tv/util';
 import { TvIcon } from './icon';
 /** A local vector remains visible when a channel has no logo or its URL fails. */
@@ -41,8 +42,8 @@ export function ChannelCard({
         >
             <ChannelLogo src={item.poster} />
             <span class="channel-card-copy">
-                <strong>{item.title}</strong>
-                <small>{sourceName ?? 'Live TV'}</small>
+                <strong>{asName(item.title)}</strong>
+                <small>{asName(sourceName) ?? 'Live TV'}</small>
             </span>
         </button>
     );

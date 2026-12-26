@@ -1,4 +1,4 @@
-import { TvIcon } from '@iptvnator/tv/ui';
+import { asName, TvIcon } from '@iptvnator/tv/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { mainNavigation } from './navigation';
 import type { View } from './navigation';
@@ -58,7 +58,7 @@ export function MainRail({
                 {profile && (
                     <button
                         data-focus="nav:profile"
-                        aria-label={`Switch profile: ${profile.name}`}
+                        aria-label={`Switch profile: ${asName(profile.name)}`}
                         onClick={() => {
                             setOpened(false);
                             profile.open();
@@ -76,7 +76,7 @@ export function MainRail({
                                 <TvIcon name="profile" />
                             )}
                         </span>
-                        <span class="nav-label">{profile.name}</span>
+                        <span class="nav-label">{asName(profile.name)}</span>
                     </button>
                 )}
                 {mainNavigation.map(([view, label]) => (
