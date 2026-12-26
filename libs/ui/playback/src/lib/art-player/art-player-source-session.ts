@@ -21,6 +21,7 @@ import {
 } from '@iptvnator/playback/util/hls-diagnostics';
 import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-type-support';
 import { stopHlsLoadWhileLivePaused } from '../web-video-support/hls-paused-live-load';
+import { isFiniteWebSource } from '../web-video-support/finite-source';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import type { WebVideoControlsAdapter } from '../player-controls';
 import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
@@ -143,6 +144,14 @@ export class ArtPlayerSourceSession {
     /** See `MpegTsArchiveTimeline.resumeAt`. */
     resumeAt(seconds: number, seekElement: (seconds: number) => void): void {
         this.archive.resumeAt(seconds, seekElement);
+    }
+
+    /** Whether the active engine knows a fixed end of the stream. */
+    isFiniteSource(): boolean {
+        return (
+            !!this.player &&
+            isFiniteWebSource(this.pendingControlsSource, this.player.video)
+        );
     }
 
     resolveDuration(fallbackDuration: number): number {

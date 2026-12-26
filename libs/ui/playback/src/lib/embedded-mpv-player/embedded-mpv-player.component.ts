@@ -58,6 +58,7 @@ import {
 } from './embedded-mpv-dock-layout';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
 import { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-actions';
+import { isFiniteEmbeddedMpvSource } from './embedded-mpv-finite-source';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
@@ -679,6 +680,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                     currentTime: session.positionSeconds,
                     duration: session.durationSeconds ?? 0,
                     playing: session.status === 'playing',
+                    ...(isFiniteEmbeddedMpvSource(session)
+                        ? { finiteSource: true }
+                        : {}),
                 });
                 this.legacyInteractions.scheduleControlsHide();
             });

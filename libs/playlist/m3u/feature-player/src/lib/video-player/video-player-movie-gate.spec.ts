@@ -31,6 +31,7 @@ import {
     Settings,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
+import { FiniteStreamsService } from '@iptvnator/playback/data-access';
 import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
 import { translateServiceProvider } from './video-player.spec-harness';
@@ -307,6 +308,66 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
         fixture.detectChanges();
 
         expect(component.showMovieDetail()).toBe(true);
+    });
+
+    describe('a film whose URL looks like a channel', () => {
+        const film: Channel = {
+            ...liveChannel,
+            name: 'Dune (2021)',
+            url: 'http://localhost/dune.ism/.m3u8',
+        };
+        const found = (seconds: number, channel = film) => {
+            TestBed.inject(FiniteStreamsService).report(channel.url, seconds);
+            fixture.detectChanges();
+        };
+
+        it('starts live and becomes a movie once its length is known', () => {
+            syncStoreState(film);
+            fixture.detectChanges();
+            expect(component.showMovieDetail()).toBe(false);
+            expect(component.embeddedPlayback()).toMatchObject({
+                isLive: true,
+                isLiveAssumed: true,
+            });
+
+            found(734);
+
+            expect(component.showMovieDetail()).toBe(true);
+            expect(component.embeddedPlayback()?.isLive).toBe(false);
+        });
+
+        it('keeps the channel layout for a short clip and an episode', () => {
+            syncStoreState(film);
+            found(300);
+            expect(component.showMovieDetail()).toBe(false);
+            expect(component.embeddedPlayback()?.isLive).toBe(false);
+
+            const episode = {
+                ...film,
+                name: 'Show S01E02',
+                url: 'http://localhost/episode.ism/.m3u8',
+            };
+            syncStoreState(episode);
+            found(1500, episode);
+            expect(component.showMovieDetail()).toBe(false);
+            expect(component.embeddedPlayback()?.isLive).toBe(false);
+        });
+
+        it('does not replace the player while it is fullscreen', () => {
+            syncStoreState(film);
+            fixture.detectChanges();
+            Object.defineProperty(document, 'fullscreenElement', {
+                configurable: true,
+                value: document.body,
+            });
+            try {
+                found(734);
+                expect(component.showMovieDetail()).toBe(false);
+                expect(component.embeddedPlayback()?.isLive).toBe(false);
+            } finally {
+                Reflect.deleteProperty(document, 'fullscreenElement');
+            }
+        });
     });
 
     it('starts a movie where the mini player left it', () => {

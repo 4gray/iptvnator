@@ -24,6 +24,8 @@ export interface HtmlVideoElementSessionConfig {
         seconds: number,
         seekElement: (seconds: number) => void
     ) => void;
+    /** Whether the engine knows a fixed end; see `isFiniteWebSource`. */
+    isFiniteSource?: () => boolean;
     emitPlaybackIssue: (issue: PlaybackDiagnostic | null) => void;
     emitTimeUpdate: (value: PlayerTimeUpdate) => void;
     emitPlaybackEnded: () => void;
@@ -94,6 +96,7 @@ export class HtmlVideoElementSession {
             currentTime: archive?.position() ?? video.currentTime,
             duration: archive?.duration() ?? video.duration,
             playing: !video.paused && !video.seeking,
+            ...(this.config.isFiniteSource?.() ? { finiteSource: true } : {}),
         });
     };
 

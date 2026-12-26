@@ -2476,9 +2476,30 @@ identify VOD. Extension parsing honors the existing query-declared formats.
 Episodes receive VOD controls even when movie metadata recognition excludes
 their names. A group label or episode name alone is not playback evidence.
 Radio and DASH retain their existing paths; ordinary HLS/TS and unknown URLs
-without a VOD path retain live mode. No network probing is performed.
+without a VOD path start in live mode. No network probing is performed.
 M3U entries opened from the unified collection use the same classifier when
 setting playback mode.
+
+**Films behind a channel-like URL.** A film delivered as HLS (`….ism/.m3u8`)
+or without an extension cannot be told from a channel by its URL. Hosts mark
+such a guess with `isLiveAssumed`, and the player corrects it:
+
+- Every engine reports `finiteSource` in `PlayerTimeUpdate` when it knows a
+  fixed end. hls.js and Shaka ask the manifest (hls.js gives live playlists a
+  finite `duration`, so the number alone proves nothing); native files and
+  Video.js need a finite duration at least 30 s beyond the buffer; Embedded
+  MPV needs 60 s beyond it during the first minute, because mpv reports the end
+  of what it has read as the duration of a live stream. mpegts.js never knows,
+  so a raw `.ts` film without a VOD path stays live in the web players.
+- `WebPlayerPlaybackEvents` stores the length in `FiniteStreamsService`
+  (`@iptvnator/playback/data-access`): app session only, because URLs carry
+  credentials. Media under two minutes is ignored; panels answer an
+  unavailable channel with a short clip.
+- `WebPlayerLiveAutoFormat`, the first stage of the view's source pipeline,
+  then hands the engines the same payload with `isLive: false`. The stream
+  reopens once, so mpegts.js, ArtPlayer and MPV's reconnect rules in the main
+  process all start in the right mode. Later openings are VOD at once.
+- Xtream and Stalker never set `isLiveAssumed`; their `isLive` is final.
 
 `VideoPlayerComponent.embeddedPlayback()` is the mode owner for both the
 ordinary M3U player and the movie detail host: a catch-up URL or positive VOD
@@ -2508,6 +2529,11 @@ Settings → Metadata (TMDB) under the master toggle). The decision is
 **synchronous** — layout is chosen at activation; the async TMDB lookup only
 patches metadata into an already-mounted view, so a missed match never causes
 a layout jump.
+
+One exception: an entry whose URL looks like a channel switches to the detail
+view once the player finds a length of at least ten minutes (`canBeM3uMovie`
+still excludes radio, DASH, `/series/` and episode names). It does not switch
+while the player is fullscreen, because replacing the player would end it.
 
 **Detection** (`isLikelyM3uMovie` in
 `libs/shared/m3u-utils/src/lib/m3u-vod-detection.util.ts`): a movie-file
