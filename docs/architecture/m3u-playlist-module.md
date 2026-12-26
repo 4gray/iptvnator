@@ -2144,6 +2144,12 @@ chronological order regardless of the offset in the stored time.
   playback target (or hands the URL to the configured external player).
   Selecting another channel,
   closing the player, or "Return to live" clears the override.
+- That tab's rail loads "now playing" for all rows at once, one provider or
+  IPC request per row (`unified-live-epg-refresh.ts`). It loads when the list,
+  the display offset, a channel mapping or the guide setting changes. Selecting
+  a channel reloads only when the last load is more than a minute old, and a
+  played row that only moves to the top of Recently viewed does not reload a
+  fresh map. New signals read by a selection must stay out of the load effect.
 - Catch-up activation is never silent: if the replay URL cannot be resolved
   for a programme the user clicked, both hosts surface a
   `EPG.TIMELINE.CATCHUP_FAILED` snackbar instead of doing nothing.
