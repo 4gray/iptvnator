@@ -23,7 +23,10 @@ export const REMOTE_CONTROL_RESET_STATUS: ElectronBridgeRemoteControlStatus =
 /** The remote-control part of the Electron bridge a live surface uses. */
 export interface RemoteControlBridge {
     onChannelChange?: (
-        callback: (data: { direction: RemoteChannelDirection }) => void
+        callback: (data: {
+            direction: RemoteChannelDirection;
+            steps?: number;
+        }) => void
     ) => () => void;
     onRemoteControlCommand?: (
         callback: (data: ElectronBridgeRemoteControlCommand) => void
@@ -43,12 +46,14 @@ export interface RemoteControlBridge {
 export function connectRemoteControl(
     bridge: RemoteControlBridge | undefined,
     handlers: {
-        channelChange(direction: RemoteChannelDirection): void;
+        channelChange(direction: RemoteChannelDirection, steps?: number): void;
         command(command: ElectronBridgeRemoteControlCommand): void;
     }
 ): () => void {
-    const offChannelChange = bridge?.onChannelChange?.(({ direction }) =>
-        handlers.channelChange(direction)
+    const offChannelChange = bridge?.onChannelChange?.(({ direction, steps }) =>
+        steps === undefined
+            ? handlers.channelChange(direction)
+            : handlers.channelChange(direction, steps)
     );
     const offCommand = bridge?.onRemoteControlCommand?.((command) =>
         handlers.command(command)
@@ -62,13 +67,15 @@ export function connectRemoteControl(
 
 /**
  * Returns the adjacent item in the list for remote channel navigation.
- * Uses wraparound when reaching the start or end of the list.
+ * Uses wraparound when reaching the start or end of the list, also when
+ * several `steps` are taken at once.
  */
 export function getAdjacentChannelItem<T>(
     items: T[],
     activeId: string | number | null | undefined,
     direction: RemoteChannelDirection,
-    getId: (item: T) => string | number | null | undefined
+    getId: (item: T) => string | number | null | undefined,
+    steps = 1
 ): T | null {
     if (!Array.isArray(items) || items.length === 0 || activeId == null) {
         return null;
@@ -85,10 +92,8 @@ export function getAdjacentChannelItem<T>(
     }
 
     const length = items.length;
-    const nextIndex =
-        direction === 'up'
-            ? (currentIndex - 1 + length) % length
-            : (currentIndex + 1) % length;
+    const offset = direction === 'up' ? -steps : steps;
+    const nextIndex = (((currentIndex + offset) % length) + length) % length;
 
     return items[nextIndex] ?? null;
 }

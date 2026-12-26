@@ -215,6 +215,7 @@
         "http-proxy-agent": "^7.0.2",
         "https-proxy-agent": "^7.0.6",
         "iptv-playlist-parser": "github:4gray/iptv-playlist-parser#v0.15.2-iptvnator.2",
+        "koffi": "3.3.8",
         "marked": "18.4.1",
         "mpegts.js": "1.8.2",
         "ms": "2.1.3",

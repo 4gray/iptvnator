@@ -79,6 +79,30 @@ describe('PlaylistStorageBackend', () => {
         );
     });
 
+    it('saves playlists as text through the local store when the bridge offers it', async () => {
+        const bridge = {
+            textPlaylistWriteEnabled: true,
+            dbUpsertAppPlaylist: jest.fn().mockResolvedValue({ success: true }),
+        };
+        testWindow.electron = bridge;
+        const backend = create(true);
+        const playlist = {
+            _id: 'list',
+            playlist: { items: [{ id: 'aurora' }] },
+        };
+
+        const store = backend.localDocumentStore();
+        expect(backend.documentStore()).toBe(store);
+        await expect(
+            store?.dbUpsertAppPlaylist(playlist as never)
+        ).resolves.toEqual({ success: true });
+        expect(bridge.dbUpsertAppPlaylist).toHaveBeenCalledWith({
+            _id: 'list',
+            document: JSON.stringify(playlist),
+            channels: 1,
+        });
+    });
+
     it('exposes compact history only for the native standalone authority', () => {
         const bridge = { dbTouchM3uHistory: jest.fn() };
         testWindow.electron = bridge;

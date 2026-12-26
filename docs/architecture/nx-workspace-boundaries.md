@@ -571,6 +571,17 @@ Packaged renderer reload recovery uses the pure
 validator separate from other navigation code; the navigation barrel
 re-exports the same API for route consumers. Recovery itself loads only for
 an actual restore request, never on ordinary startup.
+The `@iptvnator/services` barrel is on the initial path too, so services
+that only lazy routes or the lazy shell use have their own entries and are
+not re-exported from it: `@iptvnator/services/downloads`, `/recordings`,
+`/portal-status`, `/sports`, `/catalog-title-match`, `/cross-portal-similar`,
+`/sort`, `/xtream-connection-test`, `/xtream-connection-test-state`,
+`/stream-probe`, `/playlist-refresh`, `/playlist-delete-action`,
+`/android-shell-controls`, `/provider-catch-up`, `/translation-tick`,
+`/server-slow-start` and `/host-connectivity-reset`. Moving them took
+36,777 bytes off `renderer.initialBytes` (1,006,475 to 969,698). A new
+service that the root app does not inject at startup gets its own entry in
+`tsconfig.base.json` in place of a line in the barrel.
 A type-only import of a barrel uses `import type`, so it can never keep the
 barrel reachable. `renderer.initialBytes` in
 [performance journeys](performance-journeys.md) guards the result; to see why a

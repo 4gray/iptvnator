@@ -24,11 +24,8 @@ import {
     type AccountInfoText,
 } from '@iptvnator/portal/shared/ui';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import {
-    DataService,
-    PlaylistsService,
-    resetHostConnectivityGuard,
-} from '@iptvnator/services';
+import { DataService, PlaylistsService } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import {
     isHostConnectivityFastFailMessage,
     PlaylistMeta,

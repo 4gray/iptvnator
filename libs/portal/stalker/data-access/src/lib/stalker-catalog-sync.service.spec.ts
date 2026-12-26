@@ -211,6 +211,12 @@ describe('StalkerCatalogSyncService', () => {
         expect(requests).toEqual([]);
     });
 
+    it('reads a resting copy again each time its source opens', async () => {
+        await service.open(PLAYLIST);
+        await service.open(PLAYLIST);
+        expect(db.get).toHaveBeenCalledTimes(2);
+    });
+
     it('copies movies, then series, one page at a time', async () => {
         await service.start(PLAYLIST);
         await settle(200);

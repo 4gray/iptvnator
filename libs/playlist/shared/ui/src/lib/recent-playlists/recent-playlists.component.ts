@@ -39,10 +39,9 @@ import {
 } from '@iptvnator/playlist/shared/util';
 import {
     RuntimeCapabilitiesService,
-    SortBy,
-    SortService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { SortBy, SortService } from '@iptvnator/services/sort';
 import {
     getXtreamContentRoute,
     PlaylistMeta,

@@ -191,10 +191,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
         mac: '00:1A:79:7C:00:01',
     });
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await expect(page.getByText(providerPlot, { exact: true })).toBeVisible();
@@ -251,10 +248,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
     // Recreating the renderer and stores must retain the user's choice.
     await page.reload();
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await expect(page.getByText(selectedPlot, { exact: true })).toBeVisible();
@@ -276,10 +270,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
     ).toHaveCount(0);
     await page.reload();
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await expect(page.getByText(providerPlot, { exact: true })).toBeVisible();
@@ -331,10 +322,7 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
     ).toBeVisible();
     await page.goto(browseUrl);
     await page
-        .getByRole('button', {
-            name: 'Синтетический сериал Альфа',
-            exact: true,
-        })
+        .getByRole('button', { name: /^Синтетический сериал Альфа( |$)/ })
         .first()
         .click();
     await page.getByTestId('series-more-menu').click();
