@@ -13,6 +13,16 @@ import { HostedCloudflareSetupBroker } from './hosted-cloudflare-setup-broker';
 import { createCloudflareSetupDiagnosticStore } from './cloudflare-setup-diagnostic';
 import { hostedDataDir } from './hosted-server-files';
 
+function boundedPath(
+    command: object,
+    field: 'certificatePath' | 'keyPath'
+): string | undefined {
+    if (!(field in command)) return undefined;
+    const value = (command as Record<string, unknown>)[field];
+    return typeof value === 'string' && value.length <= 4096
+        ? value
+        : undefined;
+}
 export function registerHostedCloudflareSetup(
     checkSender: (event: IpcMainInvokeEvent) => void,
     stopped: () => boolean,
@@ -82,18 +92,8 @@ export function registerHostedCloudflareSetup(
                 return broker.command({
                     action,
                     origin: command.origin,
-                    certificatePath:
-                        'certificatePath' in command &&
-                        typeof command.certificatePath === 'string' &&
-                        command.certificatePath.length <= 4096
-                            ? command.certificatePath
-                            : undefined,
-                    keyPath:
-                        'keyPath' in command &&
-                        typeof command.keyPath === 'string' &&
-                        command.keyPath.length <= 4096
-                            ? command.keyPath
-                            : undefined,
+                    certificatePath: boundedPath(command, 'certificatePath'),
+                    keyPath: boundedPath(command, 'keyPath'),
                 });
             throw new Error('Invalid Cloudflare setup command');
         }
