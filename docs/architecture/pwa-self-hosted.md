@@ -1238,7 +1238,9 @@ Default runtime values:
 better-sqlite3 is a native addon, so the Dockerfile builds it in a separate
 `native` stage that is not pinned to `$BUILDPLATFORM`; multi-arch builds
 produce it for each target platform. nginx raises `client_max_body_size` to
-64 MB for `/api/` and gzips JSON responses.
+64 MB for `/api/` and gzips JSON responses. Static text files (HTML, JavaScript,
+CSS, JSON, SVG) of 1 KB and more are gzipped too; the service worker hashes the
+decoded content, so its precache checks are unaffected.
 
 The bundled nginx uses a 300-second read timeout for `/api/parse` and 120
 seconds for other API routes. The playlist route sends its first response bytes

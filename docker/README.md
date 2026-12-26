@@ -141,11 +141,11 @@ services:
 
 The entrypoint renders the nginx config from `docker/nginx.conf`, starts the
 backend, waits for `/health`, and only then starts nginx. The nginx config
-serves the PWA with SPA fallback, avoids caching `assets/app-config.js`, and
-proxies `/api/*` to the internal backend. The Dockerfile and compose file both
-define a health check against `/api/health`. If nginx or the backend exits
-after startup, the entrypoint exits the container so Docker Compose can apply
-the `restart: unless-stopped` policy.
+serves the PWA gzipped with SPA fallback, avoids caching
+`assets/app-config.js`, and proxies `/api/*` to the internal backend. The
+Dockerfile and compose file both define a health check against `/api/health`.
+If nginx or the backend exits after startup, the entrypoint exits the container
+so Docker Compose can apply the `restart: unless-stopped` policy.
 
 The bundled nginx requires Alpine package `1.30.7-r0` or later for
 CVE-2026-123007 and CVE-2026-123633. The default configuration serves HTTP/1.1.
