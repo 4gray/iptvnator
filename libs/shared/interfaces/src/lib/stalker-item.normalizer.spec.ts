@@ -9,6 +9,7 @@ describe('extractStalkerItemId', () => {
     it('skips blank IDs in provider order and keeps numeric zero', () => {
         const movie = { id: '', stream_id: ' ', movie_id: ' 101 ' };
         expect(extractStalkerItemId(movie)).toBe('101');
+        expect(extractStalkerItemId({ ...movie, id: NaN })).toBe('101');
         expect(extractStalkerItemId({ ...movie, series_id: 0 })).toBe('0');
         expect(extractStalkerItemId({ ...movie, stream_id: 8 })).toBe('8');
     });

@@ -1,6 +1,7 @@
 import {
     isStalkerInlineSeriesFlag,
     isStalkerRadioItem,
+    stalkerProviderId,
 } from '../stalker-item.normalizer';
 import type { StalkerPortalItem } from '../stalker-portal-item.interface';
 import type { FavoriteReference } from './favorites-sync.contract';
@@ -24,7 +25,7 @@ function resolveStalkerSeriesShape(item: StalkerPortalItem, category: string) {
     const inlineSeries = isStalkerInlineSeriesFlag(item.series);
     const explicitSeries =
         category === 'series' ||
-        item.series_id != null ||
+        String(item.series_id ?? '').trim() !== '' ||
         positiveSeriesFlag(item.is_series);
     const unsupportedInlineSeries =
         item.series !== undefined &&
@@ -68,11 +69,8 @@ function resolveStalkerFavoriteKind(
 export function stalkerFavoriteReference(
     item: StalkerPortalItem
 ): StalkerReference | null {
-    // Match extractStalkerItemId's precedence, without its synthetic display fallback.
-    const id = [item.id, item.stream_id, item.series_id, item.movie_id].find(
-        (value) => value != null && String(value).trim()
-    );
-    if (id == null) return null;
+    const id = stalkerProviderId(item);
+    if (!id) return null;
     const category = item.favoriteContentType ?? String(item.category_id ?? '');
     const shape = resolveStalkerSeriesShape(item, category);
     if (!shape) return null;
@@ -81,7 +79,7 @@ export function stalkerFavoriteReference(
     return {
         provider: 'stalker',
         kind,
-        id: String(id).trim(),
+        id,
         ...(shape.series ? { mode: shape.mode } : {}),
     };
 }

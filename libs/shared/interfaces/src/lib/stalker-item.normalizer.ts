@@ -6,24 +6,26 @@ import {
 const SQLITE_UTC_TIMESTAMP_PATTERN =
     /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/;
 
-/**
- * Extract a stable ID from an untyped Stalker portal item.
- *
- * Stalker portals use different id fields depending on the content type
- * (`id`, `stream_id`, `series_id`, `movie_id`). This function returns
- * the first non-empty one, or a generated fallback based on the playlist
- * id and index.
- */
+/** A missing provider ID must never match a generated display key. */
+export function stalkerProviderId(
+    item: StalkerPortalItem | Record<string, unknown>
+): string {
+    for (const key of ['id', 'stream_id', 'series_id', 'movie_id'] as const) {
+        const value = item[key];
+        if (typeof value === 'number' && !Number.isFinite(value)) continue;
+        const id = String(value ?? '').trim();
+        if (id) return id;
+    }
+    return '';
+}
+
+/** Display rows still need a key when the portal has no usable ID. */
 export function extractStalkerItemId(
     item: StalkerPortalItem | Record<string, unknown>,
     fallbackPrefix = '',
     fallbackIndex = 0
 ): string {
-    for (const key of ['id', 'stream_id', 'series_id', 'movie_id'] as const) {
-        const id = String(item[key] ?? '').trim();
-        if (id) return id;
-    }
-    return `${fallbackPrefix}-${fallbackIndex}`;
+    return stalkerProviderId(item) || `${fallbackPrefix}-${fallbackIndex}`;
 }
 
 /**

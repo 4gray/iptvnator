@@ -41,16 +41,56 @@ describe('mutatePlaylistHistory touch (Stalker)', () => {
         ]);
     });
 
-    it('removes only the selected legacy movie by its full object when id is blank', async () => {
-        const first = { id: '', movie_id: '101' };
-        const second = { id: '', movie_id: '202' };
+    it('keeps a movie with a blank series ID separate from a series with the same number', async () => {
+        const movie = {
+            id: '',
+            series_id: ' ',
+            movie_id: '101',
+            favoriteContentType: 'vod',
+        } as const;
+        const series = { id: '101', favoriteContentType: 'series' } as const;
+        expect(await touch([movie], series)).toEqual([
+            expect.objectContaining(series),
+            movie,
+        ]);
+    });
+
+    it.each(['101', ' 101 '])(
+        'removes movie ID "%s" without matching a secondary ID or a different kind',
+        async (movieId) => {
+            const movie = { id: '', movie_id: movieId };
+            const other = { id: '202', stream_id: '101' };
+            const series = {
+                id: '101',
+                favoriteContentType: 'series',
+            } as const;
+            const result = await mutatePlaylistHistory(
+                {
+                    _id: 'stalker-1',
+                    recentlyViewed: [other, movie, series],
+                } as Playlist,
+                { kind: 'remove', identities: [movie] },
+                localOnly,
+                async (playlist) => playlist
+            );
+            expect(result.recentlyViewed).toEqual([other, series]);
+        }
+    );
+
+    it('does not let an untyped or missing ID remove a typed row', async () => {
+        const movie = { id: '101', favoriteContentType: 'vod' } as const;
+        const unnamed = { id: ' ', movie_id: '' };
+        const legacy = { id: '101' };
         const result = await mutatePlaylistHistory(
-            { _id: 'stalker-1', recentlyViewed: [first, second] } as Playlist,
-            { kind: 'remove', identities: [second] },
+            {
+                _id: 'stalker-1',
+                recentlyViewed: [movie, unnamed, legacy],
+            } as Playlist,
+            { kind: 'remove', identities: [legacy, unnamed] },
             localOnly,
             async (playlist) => playlist
         );
-        expect(result.recentlyViewed).toEqual([first]);
+        expect(result.recentlyViewed).toEqual([movie, unnamed]);
     });
 
     // Stalker numbers live channels and VOD separately: ids collide.
