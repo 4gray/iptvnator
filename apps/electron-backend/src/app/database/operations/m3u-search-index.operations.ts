@@ -54,7 +54,9 @@ const SAVED_HIDDEN = `CASE WHEN m.meta IS NOT NULL THEN json_object(
     json(COALESCE(json_extract(m.meta, '$.hiddenGroupTitles'), '[]')),
     'channelVisibility',
     json(json_extract(m.meta, '$.channelVisibility'))) END`;
-const indexedCondition = (exactGroup: boolean) => `pl.payload IS NULL AND EXISTS (
+const indexedCondition = (
+    exactGroup: boolean
+) => `pl.payload IS NULL AND EXISTS (
     SELECT 1 FROM m3u_search_index i
     WHERE i.playlist_id = pl.id AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready}
     ${exactGroup ? `AND ${M3U_EXACT_GROUP_IDENTITY_READY}` : ''})`;
@@ -246,6 +248,25 @@ interface CollectedMatches {
     unindexed: boolean;
 }
 
+function searchRowAllowed(
+    row: SearchRow,
+    channel: IndexedM3uChannel,
+    visibility: ReturnType<typeof m3uVisibilityTests> | undefined,
+    excludeHidden: boolean,
+    selection?: ReturnType<typeof compileSearchCategoryPolicy>
+): boolean {
+    if (excludeHidden && visibility?.channelHidden(channel)) return false;
+    return selection
+        ? selection(
+              row.id,
+              'm3u',
+              'live',
+              channel.categoryGroupId ?? undefined,
+              visibility?.groupHidden(channel) ?? false
+          )
+        : !(excludeHidden && (visibility?.groupHidden(channel) ?? false));
+}
+
 /** Groups the rows by playlist; stops at `limit` index matches read in order. */
 function collectSearchRows(
     rows: IterableIterator<SearchRow>,
@@ -298,19 +319,15 @@ function collectSearchRows(
         const visibility = hiddenTests.get(row.id);
         if (
             !channel ||
-            (excludeHidden && visibility?.channelHidden(channel)) ||
-            (selection
-                ? !selection(
-                      row.id,
-                      'm3u',
-                      'live',
-                      channel.categoryGroupId ?? undefined,
-                      (visibility?.groupHidden(channel) ?? false)
-                  )
-                : excludeHidden && (visibility?.groupHidden(channel) ?? false))
-        ) {
+            !searchRowAllowed(
+                row,
+                channel,
+                visibility,
+                excludeHidden,
+                selection
+            )
+        )
             continue;
-        }
         const score = legacyScore ?? scoreIndexedRow(row, searchTerm);
         if (score === null) {
             continue;
@@ -357,7 +374,9 @@ export function searchM3uChannels(
             Boolean(selection)
         ),
         searchTerm,
-        (excludeHidden || selection) && useIndex ? readHiddenTests(db) : new Map(),
+        (excludeHidden || selection) && useIndex
+            ? readHiddenTests(db)
+            : new Map(),
         excludeHidden,
         limit,
         selection

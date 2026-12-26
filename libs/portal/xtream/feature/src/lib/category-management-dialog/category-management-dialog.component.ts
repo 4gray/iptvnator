@@ -17,10 +17,8 @@ import { NotificationService } from '@iptvnator/services/notifications';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     categorySelectionClientFor,
-    categorySelectionChanges,
     categorySelectionUsesServer,
     DatabaseService,
-    editPwaXtreamVisibility,
     ParentalLockService,
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -40,21 +38,17 @@ import {
     type ExistingCategoryReview,
 } from './import-existing-category-defaults';
 import { createLogger } from '@iptvnator/portal/shared/util';
+import { CategoryEditorComponent } from '@iptvnator/ui/components';
 import {
-    CategoryEditorComponent,
-    CategoryEditorRow,
-} from '@iptvnator/ui/components';
+    buildCategoryDraft,
+    saveCategoryVisibility,
+    type CategoryWithSelection,
+} from './category-editor-draft';
 
 export interface CategoryManagementDialogData {
     playlistId: string;
     contentType: 'live' | 'vod' | 'series';
     itemCounts: Map<number, number>;
-}
-
-interface CategoryWithSelection extends CategoryEditorRow {
-    readonly id: number;
-    readonly providerId: number;
-    readonly rawCategoryId?: string;
 }
 
 @Component({
@@ -67,7 +61,9 @@ interface CategoryWithSelection extends CategoryEditorRow {
             [showLocks]="showLocks()"
             [isLoading]="isLoading()"
             [isSaving]="isSaving()"
-            [editChannelsOf]="data.contentType === 'live' ? data.playlistId : null"
+            [editChannelsOf]="
+                data.contentType === 'live' ? data.playlistId : null
+            "
             [importExistingDefaults]="canImportDefaults()"
             [importReview]="importReview()"
             (importRequested)="importExistingDefaults()"
@@ -195,29 +191,14 @@ export class CategoryManagementDialogComponent implements OnInit {
                 this.parentalLock.lockedXtreamIds(this.data.playlistId, type)
             );
             this.initialLocks = lockedIds;
-            this.initialSelection = new Map(
-                allCategories.map((category) => [
-                    category.xtream_id,
-                    enabled?.(
-                        category.rawCategoryId ?? String(category.xtream_id)
-                    ) ?? !category.hidden,
-                ])
+            const draft = buildCategoryDraft(
+                allCategories,
+                enabled,
+                lockedIds,
+                this.data.itemCounts
             );
-            this.categories.set(
-                allCategories.map((c) => ({
-                    id: c.id,
-                    providerId: c.xtream_id,
-                    ...(typeof c.rawCategoryId === 'string'
-                        ? { rawCategoryId: c.rawCategoryId }
-                        : {}),
-                    name: c.name,
-                    count: this.data.itemCounts.get(c.id) ?? 0,
-                    selected:
-                        enabled?.(c.rawCategoryId ?? String(c.xtream_id)) ??
-                        !c.hidden,
-                    lockedDraft: lockedIds.has(c.xtream_id),
-                }))
-            );
+            this.initialSelection = draft.initialSelection;
+            this.categories.set(draft.categories);
         } catch (error) {
             this.selectionLoadFailed = true;
             this.showLocks.set(false);
@@ -399,72 +380,17 @@ export class CategoryManagementDialogComponent implements OnInit {
         categories: CategoryWithSelection[]
     ): Promise<void> {
         this.requireEditorScope();
-        const snapshot = this.selection();
-        if (snapshot) {
-            const client = categorySelectionClientFor(this.injector);
-            if (!client)
-                throw new Error('Category selection connection unavailable');
-            const patch = categorySelectionChanges(
-                snapshot,
-                categories.map((row) => ({
-                    categoryId: row.rawCategoryId ?? String(row.providerId),
-                    enabled: row.selected,
-                }))
-            );
-            this.selection.set(await client.save(snapshot, patch));
-            return;
-        }
-        if (!this.runtime.supportsXtreamSqliteDataSource) {
-            const changes = new Map(
-                categories
-                    .filter(
-                        (row) =>
-                            row.selected !==
-                            this.initialSelection.get(row.providerId)
-                    )
-                    .map((row) => [row.providerId, row.selected])
-            );
-            editPwaXtreamVisibility(
-                this.userDataStorage,
-                this.data.playlistId,
-                this.getDbType(),
-                changes
-            );
-            for (const [id, selected] of changes)
-                this.initialSelection.set(id, selected);
-            return;
-        }
-        const changed = categories.filter(
-            (row) => row.selected !== this.initialSelection.get(row.providerId)
-        );
-        const toHide = changed.filter((c) => !c.selected);
-        const toShow = changed.filter((c) => c.selected);
-        if (toHide.length > 0) {
-            if (
-                !(await this.dbService.updateCategoryVisibility(
-                    toHide.map((c) => c.id),
-                    true,
-                    true
-                ))
-            )
-                throw new Error('Saving explicit category visibility failed.');
-            for (const row of toHide) {
-                this.initialSelection.set(row.providerId, false);
-            }
-        }
-        if (toShow.length > 0) {
-            if (
-                !(await this.dbService.updateCategoryVisibility(
-                    toShow.map((c) => c.id),
-                    false,
-                    true
-                ))
-            )
-                throw new Error('Saving explicit category visibility failed.');
-            for (const row of toShow) {
-                this.initialSelection.set(row.providerId, true);
-            }
-        }
+        await saveCategoryVisibility(categories, {
+            injector: this.injector,
+            selection: this.selection,
+            setSelection: (value) => this.selection.set(value),
+            sqlite: this.runtime.supportsXtreamSqliteDataSource,
+            initialSelection: this.initialSelection,
+            userDataStorage: this.userDataStorage,
+            playlistId: this.data.playlistId,
+            type: this.getDbType(),
+            db: this.dbService,
+        });
     }
 
     /** False only when a lock write was attempted and did not persist. */
