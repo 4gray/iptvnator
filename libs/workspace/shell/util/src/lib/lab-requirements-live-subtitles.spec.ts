@@ -88,7 +88,7 @@ describe('requirements of the Live subtitles lab', () => {
         expect(read('live-subtitles-runtime')()).toBe('unavailable');
     });
 
-    it('is ready with a web player and missing with MPV or an external player', () => {
+    it('is ready with a web player and missing where the sound cannot be read', () => {
         expect(read('live-subtitles-player')()).toBe('ok');
         for (const player of [
             VideoPlayer.VideoJs,
@@ -103,6 +103,24 @@ describe('requirements of the Live subtitles lab', () => {
             VideoPlayer.VLC,
         ]) {
             expect(read('live-subtitles-player', player)()).toBe('missing');
+        }
+    });
+
+    it('is ready with Embedded MPV once its engine reads sound ahead', async () => {
+        const before = window.electron;
+        const support = { capabilities: { audioAhead: true } };
+        window.electron = {
+            getEmbeddedMpvSupport: () => Promise.resolve(support),
+        } as unknown as typeof window.electron;
+        try {
+            const mpv = read('live-subtitles-player', VideoPlayer.EmbeddedMpv);
+            const external = read('live-subtitles-player', VideoPlayer.MPV);
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(mpv()).toBe('ok');
+            expect(external()).toBe('missing');
+        } finally {
+            window.electron = before;
         }
     });
 

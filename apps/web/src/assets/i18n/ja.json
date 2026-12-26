@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "デスクトップアプリには組み込まれています。ブラウザーでは Media Source Extensions と WebCodecs が必要です。",
                 "LIVE_SUBTITLES_ENGINE": "字幕エンジンが起動している",
                 "LIVE_SUBTITLES_ENGINE_HINT": "エンジンは自分で起動する小さなプログラムです。フォルダーと起動コマンドはプロジェクトのドキュメントにあります。アプリはオプションのアドレスでエンジンを探します。",
-                "LIVE_SUBTITLES_PLAYER": "プレーヤーが Video.js、HTML5、ArtPlayer のいずれか",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV と外部プレーヤーは音声を自分でデコードするため、アプリは音声を聞き取れません。"
+                "LIVE_SUBTITLES_PLAYER": "プレーヤーが Video.js、HTML5、ArtPlayer、Embedded MPV のいずれか",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV は macOS と Linux で、互換モードがオフのときに使えます。外部プレーヤーは音声を自分でデコードするため、アプリは音声を聞き取れません。"
             },
             "SPORTS": "スポーツ",
             "SPORTS_DESCRIPTION": "番組表から見つけた試合を、チャンネルをまたいでまとめます。生中継か再放送か、どこで見られるかが分かります。番組表だけで動作し、スポーツ情報サービスは使いません。",

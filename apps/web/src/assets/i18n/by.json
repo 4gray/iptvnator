@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "У праграме для камп'ютара яно ўбудаванае. Браўзеру патрэбныя Media Source Extensions і WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "Рухавік субцітраў запушчаны",
                 "LIVE_SUBTITLES_ENGINE_HINT": "Рухавік гэта невялікая праграма, якую вы запускаеце самі. Яе папка і каманда запуску апісаныя ў дакументацыі праекта. Праграма шукае рухавік па адрасе з параметраў.",
-                "LIVE_SUBTITLES_PLAYER": "Плэер Video.js, HTML5 або ArtPlayer",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV і знешнія плэеры дэкадуюць гук самі, таму праграма не можа яго слухаць."
+                "LIVE_SUBTITLES_PLAYER": "Плэер Video.js, HTML5, ArtPlayer або Embedded MPV",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV падыходзіць на macOS і Linux з выключаным рэжымам сумяшчальнасці. Знешнія плэеры дэкадуюць гук самі, таму праграма не можа яго слухаць."
             },
             "SPORTS": "Спорт",
             "SPORTS_DESCRIPTION": "Матчы з вашага тэлегіда, сабраныя па каналах: што ідзе ў прамым эфіры, што ў паўторы і дзе гэта можна паглядзець. Працуе толькі па тэлегідзе, без спартыўнага сэрвісу.",

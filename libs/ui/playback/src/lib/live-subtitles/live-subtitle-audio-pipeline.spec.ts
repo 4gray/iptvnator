@@ -28,7 +28,7 @@ function setup(options: { rejectConfig?: boolean } = {}) {
 describe('LiveSubtitleAudioPipeline', () => {
     it('turns appended audio into 16 kHz mono PCM on the media timeline', () => {
         const { pipeline, frames, samples, decoders } = setup();
-        expect(pipeline.audioEndTime).toBeNull();
+        expect(pipeline.endTime).toBeNull();
         pipeline.push(initChunk());
         pipeline.push(audioChunk(20, 2, -1.5));
         pipeline.flush();
@@ -36,7 +36,7 @@ describe('LiveSubtitleAudioPipeline', () => {
         expect(decoders[0].configured).toMatchObject({ codec: 'mp4a.40.2' });
         expect(frames[0].mediaTime).toBeCloseTo(18.5, 3);
         expect(Math.abs(samples() - 32000)).toBeLessThan(400);
-        expect(pipeline.audioEndTime).toBeCloseTo(20.5, 1);
+        expect(pipeline.endTime).toBeCloseTo(20.5, 1);
         // Stereo 0.25 on both channels stays 0.25 once mixed down.
         expect(frames[0].pcm[2000]).toBeCloseTo(0.25 * 32767, -2);
     });

@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "桌面应用已内置。浏览器需要 Media Source Extensions 和 WebCodecs。",
                 "LIVE_SUBTITLES_ENGINE": "字幕引擎正在运行",
                 "LIVE_SUBTITLES_ENGINE_HINT": "引擎是一个需要你自己启动的小程序。它的文件夹和启动命令见项目文档。应用会在选项中的地址查找它。",
-                "LIVE_SUBTITLES_PLAYER": "播放器为 Video.js、HTML5 或 ArtPlayer",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV 和外部播放器自行解码声音，因此应用无法监听。"
+                "LIVE_SUBTITLES_PLAYER": "播放器为 Video.js、HTML5、ArtPlayer 或 Embedded MPV",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV 可在 macOS 和 Linux 上使用，且需关闭兼容模式。外部播放器自行解码声音，因此应用无法监听。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",

@@ -1,5 +1,6 @@
 import type { WebVideoControlsOptions } from '../player-controls/web-video-controls.adapter';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
+import type { LiveSubtitleFeed } from './live-subtitle-feed';
 import type { LiveSubtitleHost } from './live-subtitle-host';
 import { LiveSubtitleOverlay } from './live-subtitle-overlay';
 import type {
@@ -18,7 +19,7 @@ export interface LiveSubtitleRun {
 
 /**
  * What the track asks of the app: whether live subtitles are offered, their
- * texts, and a session for a video. `LiveSubtitlesService` implements it.
+ * texts, and a session for a player. `LiveSubtitlesService` implements it.
  */
 export interface LiveSubtitlesPort {
     available(): boolean;
@@ -26,7 +27,7 @@ export interface LiveSubtitlesPort {
     /** The line shown instead of a cue for a status, or `null` for none. */
     describe(status: LiveSubtitleStatus): string | null;
     start(
-        video: HTMLVideoElement,
+        player: HTMLVideoElement | LiveSubtitleFeed,
         isLive: () => boolean,
         onView: (view: LiveSubtitleView) => void,
         reloadReadable?: () => boolean
@@ -50,7 +51,10 @@ export interface LiveSubtitlesPort {
 export class LiveSubtitleTrack {
     private port: LiveSubtitlesPort | null = null;
     private host: LiveSubtitleHost | null = null;
-    private video: HTMLVideoElement | null = null;
+    /** What the lines are drawn over. */
+    private element: HTMLElement | null = null;
+    private player: () => HTMLVideoElement | LiveSubtitleFeed | null = () =>
+        null;
     private run: LiveSubtitleRun | null = null;
     private overlay: LiveSubtitleOverlay | null = null;
 
@@ -69,8 +73,29 @@ export class LiveSubtitleTrack {
         video: HTMLVideoElement,
         options: WebVideoControlsOptions
     ): WebVideoControlsOptions {
+        return this.attach(video, options, () => video);
+    }
+
+    /**
+     * The same for a player that has no `<video>`: `createFeed` is asked for
+     * a new feed each time the subtitles are turned on.
+     */
+    bindFeed(
+        element: HTMLElement,
+        options: WebVideoControlsOptions,
+        createFeed: () => LiveSubtitleFeed
+    ): WebVideoControlsOptions {
+        return this.attach(element, options, createFeed);
+    }
+
+    private attach(
+        element: HTMLElement,
+        options: WebVideoControlsOptions,
+        player: () => HTMLVideoElement | LiveSubtitleFeed
+    ): WebVideoControlsOptions {
         this.release();
-        this.video = video;
+        this.element = element;
+        this.player = player;
         const port = this.port;
         if (!port) {
             return options;
@@ -103,7 +128,7 @@ export class LiveSubtitleTrack {
     /** Ends the session and forgets the video; safe to call twice. */
     release(): void {
         this.stop();
-        this.video = null;
+        this.element = null;
     }
 
     private describeTrack(port: LiveSubtitlesPort): PlayerTrack {
@@ -120,15 +145,18 @@ export class LiveSubtitleTrack {
         port: LiveSubtitlesPort,
         options: WebVideoControlsOptions
     ): void {
-        const video = this.video;
-        if (!video || this.run) {
+        const element = this.element;
+        const player = element && !this.run ? this.player() : null;
+        if (!element || !player) {
             return;
         }
-        const overlay = new LiveSubtitleOverlay(video);
+        const overlay = new LiveSubtitleOverlay(element);
         this.overlay = overlay;
         this.run = port.start(
-            video,
-            () => options.isLive?.() ?? video.duration === Infinity,
+            player,
+            () =>
+                options.isLive?.() ??
+                ('duration' in player && player.duration === Infinity),
             (view) => {
                 if (view.status.kind === 'listening') {
                     // Heard on this player: no reload is pending any more.

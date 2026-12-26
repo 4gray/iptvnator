@@ -45,12 +45,25 @@ export const LIVE_SUBTITLES_REQUIREMENT_CHECKS: Readonly<
         });
         return () => (found() ? 'ok' : 'missing');
     },
-    /** Embedded MPV and external players decode the sound themselves. */
+    /**
+     * External players decode the sound themselves. Embedded MPV hands it
+     * over with the frame-copy engine, where that can read it ahead.
+     */
     'live-subtitles-player': () => {
         const settings = inject(SettingsStore);
-        return () =>
-            TAPPED_PLAYERS.includes(settings.player?.() ?? VideoPlayer.VideoJs)
+        const mpvReadsAhead = signal(false);
+        const support = window.electron?.getEmbeddedMpvSupport?.();
+        void support?.then(
+            (answer) =>
+                mpvReadsAhead.set(answer.capabilities?.audioAhead === true),
+            () => undefined
+        );
+        return () => {
+            const player = settings.player?.() ?? VideoPlayer.VideoJs;
+            return TAPPED_PLAYERS.includes(player) ||
+                (player === VideoPlayer.EmbeddedMpv && mpvReadsAhead())
                 ? 'ok'
                 : 'missing';
+        };
     },
 };

@@ -3,6 +3,7 @@ import {
     type LiveSubtitleSessionConfig,
     type LiveSubtitleView,
 } from './live-subtitle-session';
+import type { LiveSubtitleFeed } from './live-subtitle-feed';
 import type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
 import {
     FakeEngineSocket,
@@ -50,8 +51,10 @@ function setup(config: Partial<LiveSubtitleSessionConfig> = {}) {
     const views: LiveSubtitleView[] = [];
     const start = () =>
         new LiveSubtitleSession({
-            video: video.asVideo(),
-            tap: tap as unknown as MediaSourceTap,
+            source: {
+                video: video.asVideo(),
+                tap: tap as unknown as MediaSourceTap,
+            },
             engineUrl: 'ws://127.0.0.1:8765',
             sourceLanguage: 'auto',
             targetLanguage: 'en',
@@ -371,6 +374,48 @@ describe('LiveSubtitleSession', () => {
         expect(video.paused).toBe(false);
         expect(last().status.kind).toBe('listening');
         session.stop();
+    });
+
+    it('takes the sound from a feed, and all of it again after a lost engine', () => {
+        const player = new FakeVideo();
+        let hear: ((frame: LiveSubtitleAudioFrame) => void) | null = null;
+        let refuse: (() => void) | null = null;
+        const feed = Object.assign(player, {
+            endTime: 6,
+            start: (onAudio: typeof hear, onUnavailable: typeof refuse) => {
+                hear = onAudio;
+                refuse = onUnavailable;
+            },
+            restart: vi.fn(),
+            stop: vi.fn(),
+        });
+        const { start, last } = setup({
+            source: { feed: feed as unknown as LiveSubtitleFeed },
+        });
+        const session = start();
+        FakeEngineSocket.last.open();
+        const second = new Int16Array(16000);
+        hear?.({ mediaTime: 5, pcm: second });
+        tick();
+        expect(FakeEngineSocket.last.audioTimes()).toEqual([5]);
+        expect(last().status).toEqual({ kind: 'listening' });
+
+        // A seek needs nothing: the feed follows it by itself.
+        player.dispatchEvent(new Event('seeking'));
+        expect(feed.restart).not.toHaveBeenCalled();
+        FakeEngineSocket.last.emit('close');
+        tick(2100);
+        FakeEngineSocket.last.open();
+        expect(feed.restart).toHaveBeenCalledTimes(1);
+
+        refuse?.();
+        tick();
+        expect(last().status).toEqual({
+            kind: 'problem',
+            problem: 'unsupported-source',
+        });
+        session.stop();
+        expect(feed.stop).toHaveBeenCalledTimes(1);
     });
 
     it('lets go of everything on stop', () => {

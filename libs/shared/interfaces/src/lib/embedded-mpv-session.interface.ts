@@ -32,7 +32,31 @@ export interface EmbeddedMpvCapabilities {
      * equalizer). Requires a rebuilt addon/helper; older runtimes hide it.
      */
     pictureAdjust?: boolean;
+    /**
+     * Sound ahead of the playhead for live subtitles
+     * (`setEmbeddedMpvAudioAhead`): frame-copy only, not on Windows.
+     */
+    audioAhead?: boolean;
 }
+
+/** What `setEmbeddedMpvAudioAhead` makes the main process report. */
+export type EmbeddedMpvAudioAheadEvent = { readonly sessionId: string } & (
+    | {
+          readonly type: 'clock';
+          readonly positionSeconds: number;
+          readonly speed: number;
+          readonly paused: boolean;
+      }
+    | {
+          readonly type: 'audio';
+          /** Media time of the first sample, in seconds. */
+          readonly mediaTime: number;
+          /** 16 kHz mono signed 16-bit little-endian PCM. */
+          readonly pcm: Uint8Array;
+      }
+    /** The sound of this stream cannot be read ahead. */
+    | { readonly type: 'unavailable' }
+);
 
 /**
  * Subtitle presentation preferences forwarded to mpv: `sizePercent` maps to

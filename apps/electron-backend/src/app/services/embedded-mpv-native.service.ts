@@ -32,6 +32,7 @@ import {
     EmbeddedMpvEngine,
     EmbeddedMpvFrameSource,
     EmbeddedMpvSupport,
+    EMBEDDED_MPV_AUDIO_AHEAD_EVENT,
     EMBEDDED_MPV_FRAME_SOURCE_CHANGED,
     EMBEDDED_MPV_SESSION_UPDATE,
     ResolvedPortalPlayback,
@@ -341,6 +342,11 @@ export class EmbeddedMpvNativeService {
         addon.setRenderVisible?.(sessionId, visible);
     }
 
+    /** Sound ahead of the playhead for live subtitles; frame-copy only. */
+    setAudioAhead(sessionId: string, enabled: boolean): void {
+        this.frameCopyAdapter?.setAudioAhead(sessionId, enabled);
+    }
+
     private getFrameCopyAdapter(): EmbeddedMpvFrameCopyAdapter {
         if (!this.frameCopyAdapter) {
             this.frameCopyAdapter = new EmbeddedMpvFrameCopyAdapter({
@@ -354,6 +360,15 @@ export class EmbeddedMpvNativeService {
                     App.mainWindow.webContents.send(
                         EMBEDDED_MPV_FRAME_SOURCE_CHANGED,
                         { sessionId, source }
+                    );
+                },
+                onAudioAhead: (event) => {
+                    if (!App.mainWindow || App.mainWindow.isDestroyed()) {
+                        return;
+                    }
+                    App.mainWindow.webContents.send(
+                        EMBEDDED_MPV_AUDIO_AHEAD_EVENT,
+                        event
                     );
                 },
             });
@@ -417,6 +432,7 @@ export class EmbeddedMpvNativeService {
                 subtitleStyle: true,
                 subtitlePosition: true,
                 pictureAdjust: true,
+                audioAhead: process.platform !== 'win32',
             };
         }
         const addon = this.addon;

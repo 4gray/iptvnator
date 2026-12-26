@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "مدمج في تطبيق سطح المكتب. المتصفح يحتاج إلى Media Source Extensions و WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "محرّك الترجمة يعمل",
                 "LIVE_SUBTITLES_ENGINE_HINT": "المحرّك برنامج صغير تشغّله بنفسك. مجلده وأمر تشغيله مذكوران في توثيق المشروع. يبحث عنه التطبيق في العنوان المحدد في الخيارات.",
-                "LIVE_SUBTITLES_PLAYER": "المشغّل Video.js أو HTML5 أو ArtPlayer",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV والمشغّلات الخارجية تفك ترميز الصوت بنفسها، لذلك لا يستطيع التطبيق الاستماع إليه."
+                "LIVE_SUBTITLES_PLAYER": "المشغّل Video.js أو HTML5 أو ArtPlayer أو Embedded MPV",
+                "LIVE_SUBTITLES_PLAYER_HINT": "يعمل Embedded MPV على macOS وLinux عندما يكون وضع التوافق متوقفًا. المشغّلات الخارجية تفك ترميز الصوت بنفسها، لذلك لا يستطيع التطبيق الاستماع إليه."
             },
             "SPORTS": "الرياضة",
             "SPORTS_DESCRIPTION": "مباريات من دليل البرامج لديك، مجمّعة عبر القنوات: ما هو مباشر، وما هو إعادة، وأين يمكنك مشاهدته. تعمل بالدليل وحده، دون خدمة رياضية.",

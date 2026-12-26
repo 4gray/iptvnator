@@ -3,6 +3,7 @@ import { EmbeddedMpvCommandAck } from './embedded-mpv-command-ack';
 import { randomUUID } from 'crypto';
 import path from 'path';
 import {
+    type EmbeddedMpvAudioAheadEvent,
     EmbeddedMpvBounds,
     EmbeddedMpvFrameSource,
     type EmbeddedMpvSubtitleStyle,
@@ -55,6 +56,7 @@ export interface EmbeddedMpvFrameCopyAdapterOptions {
         sessionId: string,
         source: EmbeddedMpvFrameSource
     ) => void;
+    onAudioAhead?: (event: EmbeddedMpvAudioAheadEvent) => void;
 }
 
 interface FrameCopyRuntimeSession {
@@ -228,6 +230,12 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         // A report may trail the session it describes; that is not an error.
         if (!this.sessions.has(sessionId)) return;
         this.send(sessionId, `render\tvalue=${visible ? 1 : 0}`);
+    }
+
+    setAudioAhead(sessionId: string, enabled: boolean): void {
+        // The player that asked may outlive its session.
+        if (!this.sessions.has(sessionId)) return;
+        this.send(sessionId, `audio-ahead\tvalue=${enabled ? 1 : 0}`);
     }
 
     setPaused(sessionId: string, paused: boolean): void {
@@ -427,9 +435,12 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
                     // its own receiver keeps working, as it did inline.
                     onFrameSourceChanged: (id, source) =>
                         this.options.onFrameSourceChanged(id, source),
+                    onAudioAhead: (event) => this.options.onAudioAhead?.(event),
                 });
             } catch {
-                logger.error(`[${session.id}] unparseable event: ${line}`);
+                logger.error(
+                    `[${session.id}] unparseable event: ${line.slice(0, 200)}`
+                );
             }
         }
     }

@@ -1092,8 +1092,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "Built into the desktop app. A browser needs Media Source Extensions and WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "Subtitle engine running",
                 "LIVE_SUBTITLES_ENGINE_HINT": "The engine is a small program you start yourself. Its folder and the start command are in the project documentation. The app looks for it at the address in the options.",
-                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 or ArtPlayer as the player",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV and external players decode the sound themselves, so the app cannot listen to it."
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5, ArtPlayer or Embedded MPV as the player",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV works on macOS and Linux with its compatibility mode off. External players decode the sound themselves, so the app cannot listen to it."
             },
             "SPORTS": "Sports",
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",

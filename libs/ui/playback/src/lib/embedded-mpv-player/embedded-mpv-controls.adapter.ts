@@ -40,6 +40,7 @@ import { resolveRecordingFeedback } from './embedded-mpv-controls-recording-feed
 import { EmbeddedMpvControlsRecording } from './embedded-mpv-controls-recording';
 import { mapEmbeddedMpvControlsStatus } from './embedded-mpv-controls-status';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
+import { EmbeddedMpvLiveSubtitles } from './embedded-mpv-live-subtitles';
 import { EmbeddedMpvSubtitleSettings } from './embedded-mpv-subtitle-settings';
 import { EmbeddedMpvPictureSettings } from './embedded-mpv-picture-settings';
 import { toPlayerStreamStats } from './embedded-mpv-stream-stats';
@@ -114,6 +115,18 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
     private readonly subtitleSettings = new EmbeddedMpvSubtitleSettings(
         this.controller
     );
+    private readonly liveSubtitles = new EmbeddedMpvLiveSubtitles({
+        controller: this.controller,
+        isLive: () => {
+            const playback = this.configuredContext()?.playback();
+            return playback !== undefined && this.isLivePlayback(playback);
+        },
+        selectEngineTrack: (id) =>
+            void (
+                this.configuredContext()?.selectSubtitleTrack ??
+                this.controller.setSubtitleTrack
+            )(id),
+    });
     private readonly pictureStore = inject(PlayerPictureStore);
     private readonly pictureSettings = new EmbeddedMpvPictureSettings(
         this.controller,
@@ -223,8 +236,8 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 language: track.language,
                 title: track.title,
             })),
-            subtitleTracks: (session?.subtitleTracks ?? []).map(
-                (track, index) => ({
+            subtitleTracks: [
+                ...(session?.subtitleTracks ?? []).map((track, index) => ({
                     id: track.id,
                     label: subtitleTrackLabel(track, index, {
                         fallback: this.translate.instant(
@@ -238,9 +251,12 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                     selected: track.selected,
                     language: track.language,
                     title: track.title,
-                })
-            ),
-            subtitlesEnabled: (session?.selectedSubtitleTrackId ?? -1) >= 0,
+                })),
+                ...this.liveSubtitles.tracks(),
+            ],
+            subtitlesEnabled:
+                (session?.selectedSubtitleTrackId ?? -1) >= 0 ||
+                this.liveSubtitles.tracks().some((track) => track.selected),
             subtitleDelaySeconds: this.subtitleSettings.delaySeconds(),
             subtitleStyle: this.subtitleSettings.style(),
             // MPV demuxes one program; no HLS/DASH rendition list is surfaced.
@@ -281,11 +297,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 void this.volumeController().applyVolume(value);
         },
         setAudioTrack: (id) => void this.controller.setAudioTrack(id),
-        setSubtitleTrack: (id) =>
-            void (
-                this.configuredContext()?.selectSubtitleTrack ??
-                this.controller.setSubtitleTrack
-            )(id),
+        setSubtitleTrack: (id) => this.liveSubtitles.select(id),
         addExternalSubtitleFile: () =>
             this.subtitleSettings.addExternalSubtitle(),
         setSubtitleDelay: (seconds) => this.subtitleSettings.setDelay(seconds),

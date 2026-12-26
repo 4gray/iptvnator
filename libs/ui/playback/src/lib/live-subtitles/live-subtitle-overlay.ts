@@ -1,8 +1,8 @@
 import { readStoredSubtitleStyle } from '../player-controls/subtitle-style';
 
 /**
- * Draws live subtitles over a `<video>`: one centred block near the bottom,
- * sized from the height of the picture like the browser's own cues. It is a
+ * Draws live subtitles over a `<video>` (or the canvas of Embedded MPV):
+ * one centred block near the bottom, sized from the height of the picture like the browser's own cues. It is a
  * sibling of the video rather than a `TextTrack`, because every engine owns
  * the element's text tracks differently (hls.js switches them off, Video.js
  * draws its own). Text only ever goes in through `textContent`.
@@ -14,7 +14,7 @@ export class LiveSubtitleOverlay {
     private readonly bar: HTMLElement | null;
     private readonly barWatch: MutationObserver | null = null;
 
-    constructor(video: HTMLVideoElement) {
+    constructor(video: HTMLElement) {
         const doc = video.ownerDocument;
         this.root = doc.createElement('div');
         this.root.dataset['testId'] = 'live-subtitles';
@@ -107,7 +107,7 @@ const BAR_SELECTOR = '.player-controls__bar';
 const BAR_VISIBLE_CLASS = 'player-controls__bar--visible';
 
 /** The control bar of the player that owns `video`, a few levels up. */
-function findControlBar(video: HTMLVideoElement): HTMLElement | null {
+function findControlBar(video: HTMLElement): HTMLElement | null {
     let host: HTMLElement | null = video.parentElement;
     for (let level = 0; host && level < 6; level += 1) {
         const bar = host.querySelector<HTMLElement>(BAR_SELECTOR);

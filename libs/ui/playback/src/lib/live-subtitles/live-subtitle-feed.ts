@@ -1,0 +1,24 @@
+import type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
+
+/** The part of a `<video>` live subtitles need to follow playback. */
+export interface LiveSubtitleClock {
+    readonly currentTime: number;
+    readonly paused: boolean;
+    pause(): void;
+    play(): Promise<void>;
+    addEventListener(type: 'play' | 'seeking', listener: () => void): void;
+    removeEventListener(type: 'play' | 'seeking', listener: () => void): void;
+}
+
+/** A player without a `<video>` that hands out its sound ahead of playback. */
+export interface LiveSubtitleFeed extends LiveSubtitleClock {
+    /** Media time the sound handed out so far reaches. */
+    readonly endTime: number | null;
+    start(
+        onAudio: (frame: LiveSubtitleAudioFrame) => void,
+        onUnavailable: () => void
+    ): void;
+    /** Hands out the sound from the playhead on once more. */
+    restart(): void;
+    stop(): void;
+}

@@ -1,4 +1,5 @@
 import {
+    type EmbeddedMpvAudioAheadEvent,
     EmbeddedMpvFrameSource,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
@@ -151,6 +152,35 @@ export interface HelperEventHandlers {
         sessionId: string,
         source: EmbeddedMpvFrameSource
     ) => void;
+    onAudioAhead?: (event: EmbeddedMpvAudioAheadEvent) => void;
+}
+
+function readAudioAheadEvent(
+    sessionId: string,
+    event: Record<string, unknown>
+): EmbeddedMpvAudioAheadEvent | null {
+    if (event.unavailable === true) {
+        return { sessionId, type: 'unavailable' };
+    }
+    if (typeof event.pcm === 'string' && typeof event.mediaTime === 'number') {
+        return {
+            sessionId,
+            type: 'audio',
+            mediaTime: event.mediaTime,
+            // A copy of its own: small Buffers share Node's pool.
+            pcm: Uint8Array.from(Buffer.from(event.pcm, 'base64')),
+        };
+    }
+    if (typeof event.position === 'number') {
+        return {
+            sessionId,
+            type: 'clock',
+            positionSeconds: event.position,
+            speed: typeof event.speed === 'number' ? event.speed : 1,
+            paused: event.paused === true,
+        };
+    }
+    return null;
 }
 
 /** Apply one decoded helper stdout event to the session. */
@@ -178,6 +208,13 @@ export function applyHelperEvent(
             };
             session.frameSource = source;
             handlers.onFrameSourceChanged(session.id, source);
+            break;
+        }
+        case 'audio-ahead': {
+            const audio = readAudioAheadEvent(session.id, event);
+            if (audio) {
+                handlers.onAudioAhead?.(audio);
+            }
             break;
         }
         case 'fatal':

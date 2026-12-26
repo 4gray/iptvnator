@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "Wbudowane w aplikację na komputer. Przeglądarka potrzebuje Media Source Extensions i WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "Silnik napisów uruchomiony",
                 "LIVE_SUBTITLES_ENGINE_HINT": "Silnik to mały program, który uruchamiasz samodzielnie. Jego folder i polecenie startowe opisano w dokumentacji projektu. Aplikacja szuka go pod adresem z opcji.",
-                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 lub ArtPlayer jako odtwarzacz",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV i zewnętrzne odtwarzacze dekodują dźwięk samodzielnie, więc aplikacja nie może go słuchać."
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5, ArtPlayer lub Embedded MPV jako odtwarzacz",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV działa na macOS i Linuksie przy wyłączonym trybie zgodności. Zewnętrzne odtwarzacze dekodują dźwięk samodzielnie, więc aplikacja nie może go słuchać."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",

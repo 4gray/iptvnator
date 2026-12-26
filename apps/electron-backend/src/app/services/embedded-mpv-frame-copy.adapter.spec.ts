@@ -114,25 +114,22 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         [undefined, false],
         ['1', true],
         ['0', false],
-    ] as const)(
-        'deferred publish env %s -> flag %s',
-        (value, expected) => {
-            const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
-            if (value === undefined) {
-                delete process.env[key];
-            } else {
-                process.env[key] = value;
-            }
-            try {
-                createSession();
-            } finally {
-                delete process.env[key];
-            }
-            expect(
-                spawnMock.mock.calls[0][1].includes('--deferred-publish')
-            ).toBe(expected);
+    ] as const)('deferred publish env %s -> flag %s', (value, expected) => {
+        const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
+        if (value === undefined) {
+            delete process.env[key];
+        } else {
+            process.env[key] = value;
         }
-    );
+        try {
+            createSession();
+        } finally {
+            delete process.env[key];
+        }
+        expect(spawnMock.mock.calls[0][1].includes('--deferred-publish')).toBe(
+            expected
+        );
+    });
 
     it.each([
         ['darwin', '1', ['--hwdec', 'videotoolbox-copy']],
@@ -427,6 +424,18 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(child.stdin.written.at(-1)).toBe('render\tvalue=1\n');
 
         expect(() => adapter.setFrameVisible('ended', false)).not.toThrow();
+    });
+
+    it('turns reading sound ahead on and off', () => {
+        const sessionId = createSession();
+
+        adapter.setAudioAhead(sessionId, true);
+        expect(child.stdin.written.at(-1)).toBe('audio-ahead\tvalue=1\n');
+
+        adapter.setAudioAhead(sessionId, false);
+        expect(child.stdin.written.at(-1)).toBe('audio-ahead\tvalue=0\n');
+
+        expect(() => adapter.setAudioAhead('ended', false)).not.toThrow();
     });
 
     it('sends the subtitle protocol commands over stdin', () => {

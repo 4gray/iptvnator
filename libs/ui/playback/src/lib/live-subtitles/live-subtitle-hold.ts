@@ -1,3 +1,5 @@
+import type { LiveSubtitleClock } from './live-subtitle-feed';
+
 /** A hold never lasts longer than the wanted lead plus this. */
 const HOLD_SLACK_MS = 10_000;
 /**
@@ -31,7 +33,7 @@ export class LiveSubtitleHold {
     };
 
     constructor(
-        private readonly video: HTMLVideoElement,
+        private readonly video: LiveSubtitleClock,
         private readonly leadSeconds: number,
         private readonly now: () => number = () => Date.now()
     ) {}

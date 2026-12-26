@@ -44,7 +44,7 @@ export class LiveSubtitleAudioPipeline {
     }
 
     /** Media time up to which audio has been handed on, or `null` before any. */
-    get audioEndTime(): number | null {
+    get endTime(): number | null {
         return this.stage.endTime;
     }
 

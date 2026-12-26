@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "У застосунку для комп'ютера воно вбудоване. Браузеру потрібні Media Source Extensions і WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "Рушій субтитрів запущено",
                 "LIVE_SUBTITLES_ENGINE_HINT": "Рушій це невелика програма, яку ви запускаєте самі. Її тека й команда запуску описані в документації проєкту. Застосунок шукає рушій за адресою з параметрів.",
-                "LIVE_SUBTITLES_PLAYER": "Плеєр Video.js, HTML5 або ArtPlayer",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV і зовнішні плеєри декодують звук самі, тому застосунок не може його слухати."
+                "LIVE_SUBTITLES_PLAYER": "Плеєр Video.js, HTML5, ArtPlayer або Embedded MPV",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV підходить на macOS і Linux з вимкненим режимом сумісності. Зовнішні плеєри декодують звук самі, тому застосунок не може його слухати."
             },
             "SPORTS": "Спорт",
             "SPORTS_DESCRIPTION": "Матчі з вашого телегіда, зібрані по каналах: що йде наживо, що в повторі й де це можна подивитися. Працює лише за телегідом, без спортивного сервісу.",

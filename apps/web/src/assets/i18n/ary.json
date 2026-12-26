@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "مدمج فتطبيق الحاسوب. المتصفح خاصو Media Source Extensions و WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "محرّك الترجمة خدّام",
                 "LIVE_SUBTITLES_ENGINE_HINT": "المحرّك برنامج صغير كتشغّلو نتا. المجلد ديالو وأمر التشغيل كاينين فتوثيق المشروع. التطبيق كيقلّب عليه فالعنوان اللي فالخيارات.",
-                "LIVE_SUBTITLES_PLAYER": "المشغّل Video.js ولا HTML5 ولا ArtPlayer",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV والمشغّلات الخارجية كيفكّو ترميز الصوت بوحدهم، داكشي علاش التطبيق ما كيقدرش يسمعو."
+                "LIVE_SUBTITLES_PLAYER": "المشغّل Video.js ولا HTML5 ولا ArtPlayer ولا Embedded MPV",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV كيخدم ف macOS وLinux ملي كيكون وضع التوافق مطفي. المشغّلات الخارجية كيفكّو ترميز الصوت بوحدهم، داكشي علاش التطبيق ما كيقدرش يسمعو."
             },
             "SPORTS": "الرياضة",
             "SPORTS_DESCRIPTION": "ماتشات من دليل البرامج ديالك، مجموعين على القنوات: شنو مباشر، شنو إعادة، وفين تقدر تتفرج. كتخدم غير بالدليل، بلا خدمة رياضية.",

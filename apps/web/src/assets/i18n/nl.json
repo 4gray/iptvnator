@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "Ingebouwd in de desktop-app. Een browser heeft Media Source Extensions en WebCodecs nodig.",
                 "LIVE_SUBTITLES_ENGINE": "Ondertitel-engine actief",
                 "LIVE_SUBTITLES_ENGINE_HINT": "De engine is een klein programma dat je zelf start. De map en het startcommando staan in de projectdocumentatie. De app zoekt de engine op het adres uit de opties.",
-                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 of ArtPlayer als speler",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV en externe spelers decoderen het geluid zelf, dus de app kan niet meeluisteren."
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5, ArtPlayer of Embedded MPV als speler",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV werkt op macOS en Linux met de compatibiliteitsmodus uit. Externe spelers decoderen het geluid zelf, dus de app kan niet meeluisteren."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Wedstrijden uit je tv-gids, gebundeld over zenders: wat live is, wat een herhaling is en waar je het kunt kijken. Werkt alleen met de gids, zonder sportdienst.",

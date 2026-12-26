@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "Intégré à l'application de bureau. Un navigateur a besoin de Media Source Extensions et de WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "Moteur de sous-titres lancé",
                 "LIVE_SUBTITLES_ENGINE_HINT": "Le moteur est un petit programme que vous lancez vous-même. Son dossier et la commande de démarrage sont dans la documentation du projet. L'application le cherche à l'adresse indiquée dans les options.",
-                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 ou ArtPlayer comme lecteur",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV et les lecteurs externes décodent le son eux-mêmes, l'application ne peut donc pas l'écouter."
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5, ArtPlayer ou Embedded MPV comme lecteur",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV fonctionne sous macOS et Linux avec le mode de compatibilité désactivé. Les lecteurs externes décodent le son eux-mêmes, l'application ne peut donc pas l'écouter."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Les matchs trouvés dans votre guide TV, regroupés par chaînes : ce qui est en direct, ce qui est une rediffusion et où le regarder. Fonctionne avec le guide seul, sans service sportif.",

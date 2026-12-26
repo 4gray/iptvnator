@@ -11,6 +11,7 @@ import {
     type LiveSubtitleStatus,
     type LiveSubtitleView,
 } from './live-subtitle-session';
+import type { LiveSubtitleFeed } from './live-subtitle-feed';
 import type { LiveSubtitleRun, LiveSubtitlesPort } from './live-subtitle-track';
 import { MediaSourceTap } from './media-source-tap';
 
@@ -90,7 +91,7 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
     }
 
     start(
-        video: HTMLVideoElement,
+        player: HTMLVideoElement | LiveSubtitleFeed,
         isLive: () => boolean,
         onView: (view: LiveSubtitleView) => void,
         reloadReadable?: () => boolean
@@ -99,8 +100,10 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
             this.settings.resolvedLabs().liveSubtitlesOptions ??
             DEFAULT_LIVE_SUBTITLES_LAB_OPTIONS;
         return new LiveSubtitleSession({
-            video,
-            tap: this.tap,
+            source:
+                'restart' in player
+                    ? { feed: player }
+                    : { video: player, tap: this.tap },
             engineUrl: options.engineUrl,
             sourceLanguage: options.sourceLanguage,
             targetLanguage: liveSubtitlesTargetLanguage(

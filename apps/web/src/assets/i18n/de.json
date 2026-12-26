@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "In der Desktop-App eingebaut. Ein Browser braucht Media Source Extensions und WebCodecs.",
                 "LIVE_SUBTITLES_ENGINE": "Untertitel-Engine läuft",
                 "LIVE_SUBTITLES_ENGINE_HINT": "Die Engine ist ein kleines Programm, das du selbst startest. Ordner und Startbefehl stehen in der Projektdokumentation. Die App sucht sie unter der Adresse aus den Optionen.",
-                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 oder ArtPlayer als Player",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV und externe Player dekodieren den Ton selbst, deshalb kann die App nicht mithören."
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5, ArtPlayer oder Embedded MPV als Player",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Embedded MPV funktioniert unter macOS und Linux bei ausgeschaltetem Kompatibilitätsmodus. Externe Player dekodieren den Ton selbst, deshalb kann die App nicht mithören."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",

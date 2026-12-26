@@ -49,6 +49,7 @@ import {
 } from './xtream-preload-performance-capture';
 import type {
     ContentMetadataPatch,
+    EmbeddedMpvAudioAheadEvent,
     EmbeddedMpvBounds,
     EmbeddedMpvRecordingStartOptions,
     EmbeddedMpvSubtitleStyle,
@@ -98,6 +99,7 @@ import {
 const PORTAL_DEBUG_EVENT = 'PORTAL_DEBUG_EVENT';
 const EXTERNAL_PLAYER_SESSION_UPDATE = 'EXTERNAL_PLAYER_SESSION_UPDATE';
 const EMBEDDED_MPV_SESSION_UPDATE = 'EMBEDDED_MPV_SESSION_UPDATE';
+const EMBEDDED_MPV_AUDIO_AHEAD_EVENT = 'EMBEDDED_MPV_AUDIO_AHEAD_EVENT';
 const DB_OPERATION_EVENT = 'DB_OPERATION_EVENT';
 const PLAYLIST_REFRESH_EVENT = 'PLAYLIST:REFRESH_EVENT';
 const WINDOW_STATE_CHANGED = 'WINDOW:STATE_CHANGED';
@@ -380,6 +382,21 @@ const electronApi: ElectronBridgeApi = {
         ) => callback(data);
         ipcRenderer.on(EMBEDDED_MPV_SESSION_UPDATE, handler);
         return () => ipcRenderer.off(EMBEDDED_MPV_SESSION_UPDATE, handler);
+    },
+    setEmbeddedMpvAudioAhead: (
+        sessionId: string,
+        enabled: boolean
+    ): Promise<void> =>
+        ipcRenderer.invoke('EMBEDDED_MPV_SET_AUDIO_AHEAD', sessionId, enabled),
+    onEmbeddedMpvAudioAhead: (
+        callback: (event: EmbeddedMpvAudioAheadEvent) => void
+    ) => {
+        const handler = (
+            _event: Electron.IpcRendererEvent,
+            data: EmbeddedMpvAudioAheadEvent
+        ) => callback(data);
+        ipcRenderer.on(EMBEDDED_MPV_AUDIO_AHEAD_EVENT, handler);
+        return () => ipcRenderer.off(EMBEDDED_MPV_AUDIO_AHEAD_EVENT, handler);
     },
     onDbOperationEvent: (
         callback: (data: ElectronBridgeDbOperationEvent) => void

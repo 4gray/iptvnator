@@ -1,5 +1,9 @@
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
-import { buildLoadPlaybackCommand } from './embedded-mpv-frame-copy-protocol';
+import {
+    applyHelperEvent,
+    buildLoadPlaybackCommand,
+    type HelperEventTarget,
+} from './embedded-mpv-frame-copy-protocol';
 
 describe('buildLoadPlaybackCommand', () => {
     const basePlayback: ResolvedPortalPlayback = {
@@ -89,5 +93,51 @@ describe('buildLoadPlaybackCommand', () => {
         });
 
         expect(command).not.toContain('opt.stream-lavf-o=');
+    });
+});
+
+describe('audio-ahead events', () => {
+    function forward(event: Record<string, unknown>) {
+        const events: unknown[] = [];
+        applyHelperEvent(
+            { id: 'session-1' } as HelperEventTarget,
+            { event: 'audio-ahead', ...event },
+            {
+                resolveReaderPath: () => '',
+                onFrameSourceChanged: () => undefined,
+                onAudioAhead: (value) => events.push(value),
+            }
+        );
+        return events;
+    }
+
+    it('decodes samples, the clock and the unavailable notice', () => {
+        const pcm = Buffer.from(new Int16Array([1, -1]).buffer);
+        expect(
+            forward({ mediaTime: 12.5, pcm: pcm.toString('base64') })
+        ).toEqual([
+            {
+                sessionId: 'session-1',
+                type: 'audio',
+                mediaTime: 12.5,
+                pcm: Uint8Array.from(pcm),
+            },
+        ]);
+        expect(forward({ position: 7.25, speed: 1.5, paused: true })).toEqual([
+            {
+                sessionId: 'session-1',
+                type: 'clock',
+                positionSeconds: 7.25,
+                speed: 1.5,
+                paused: true,
+            },
+        ]);
+        expect(forward({ unavailable: true })).toEqual([
+            { sessionId: 'session-1', type: 'unavailable' },
+        ]);
+    });
+
+    it('drops what it cannot read', () => {
+        expect(forward({ mediaTime: 'soon', pcm: 'AAA=' })).toEqual([]);
     });
 });

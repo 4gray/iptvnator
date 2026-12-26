@@ -1066,8 +1066,8 @@
                 "LIVE_SUBTITLES_RUNTIME_HINT": "Az asztali alkalmazásba be van építve. Böngészőben Media Source Extensions és WebCodecs kell hozzá.",
                 "LIVE_SUBTITLES_ENGINE": "A feliratmotor fut",
                 "LIVE_SUBTITLES_ENGINE_HINT": "A motor egy kis program, amelyet te indítasz el. A mappája és az indítóparancs a projekt dokumentációjában található. Az alkalmazás a beállításokban megadott címen keresi.",
-                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5 vagy ArtPlayer lejátszó",
-                "LIVE_SUBTITLES_PLAYER_HINT": "Az Embedded MPV és a külső lejátszók maguk dekódolják a hangot, ezért az alkalmazás nem tudja hallgatni."
+                "LIVE_SUBTITLES_PLAYER": "Video.js, HTML5, ArtPlayer vagy Embedded MPV lejátszó",
+                "LIVE_SUBTITLES_PLAYER_HINT": "Az Embedded MPV macOS és Linux rendszeren működik, kikapcsolt kompatibilitási móddal. A külső lejátszók maguk dekódolják a hangot, ezért az alkalmazás nem tudja hallgatni."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
