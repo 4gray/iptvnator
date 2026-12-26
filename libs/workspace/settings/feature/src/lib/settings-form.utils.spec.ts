@@ -90,11 +90,9 @@ describe('settings form utils — strip country prefix', () => {
         expect(offset?.valid).toBe(true);
     });
 
-    it('saves the mini player separately from Labs and keeps it off by default', () => {
+    it('saves the mini player separately from Labs and keeps it on by default', () => {
         const form = createSettingsForm(formBuilder, true);
         const saved = () => createSettingsFromFormValue(form, {} as Settings);
-        expect(saved().miniPlayerEnabled).toBe(false);
-        form.patchValue({ miniPlayerEnabled: true });
         expect(saved().miniPlayerEnabled).toBe(true);
         expect(saved().labs).not.toHaveProperty('miniPlayer');
         form.patchValue({ miniPlayerEnabled: false });

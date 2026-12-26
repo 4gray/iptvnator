@@ -95,8 +95,6 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         const toggle = page
             .getByTestId('mini-player-toggle')
             .getByRole('switch');
-        await expect(toggle).toHaveAttribute('aria-checked', 'false');
-        await toggle.click();
         await expect(toggle).toHaveAttribute('aria-checked', 'true');
         await saveSettings(page);
         await goToDashboard(page);

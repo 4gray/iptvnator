@@ -8,6 +8,7 @@ import {
     launchElectronApp,
     openSettings,
     openSettingsSection,
+    saveSettings,
     setSwitch,
     test,
     waitForM3uCatalog,
@@ -153,6 +154,13 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
 
         // The lab is off: its route is closed and nothing is scanned.
         await openSettings(page);
+        // Exercise list previews with continuation across pages disabled.
+        await openSettingsSection(page, 'playback');
+        await setSwitch(
+            page.getByTestId('mini-player-toggle').getByRole('switch'),
+            false
+        );
+        await saveSettings(page);
         await openSettingsSection(page, 'labs');
         const toggle = page
             .getByTestId('labs-sports-toggle')

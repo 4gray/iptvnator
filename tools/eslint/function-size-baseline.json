@@ -342,7 +342,7 @@
             "Method 'handleKeyPress'": [24]
         },
         "max-lines-per-function": {
-            "Constructor": [165]
+            "Constructor": [163]
         }
     },
     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts": {

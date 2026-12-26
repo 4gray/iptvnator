@@ -118,9 +118,9 @@ describe('SettingsPlaybackSectionComponent', () => {
         fixture.detectChanges();
         const toggle =
             queryByTestId('mini-player-toggle')?.querySelector('button');
-        expect(toggle?.getAttribute('aria-checked')).toBe('false');
+        expect(toggle?.getAttribute('aria-checked')).toBe('true');
         toggle?.click();
-        expect(form.get('miniPlayerEnabled')?.value).toBe(true);
+        expect(form.get('miniPlayerEnabled')?.value).toBe(false);
         expect(form.dirty).toBe(true);
     });
 
@@ -884,7 +884,7 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
-        miniPlayerEnabled: new FormControl(false),
+        miniPlayerEnabled: new FormControl(true),
         playerAmbientMode: new FormControl(false),
         playerSkipIntro: new FormControl(true),
         playerAutoSkipIntro: new FormControl(false),

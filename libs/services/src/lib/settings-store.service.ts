@@ -89,12 +89,14 @@ function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
         epgOffsetMinutes: normalizeEpgOffsetMinutes(
             storedSettings.epgOffsetMinutes
         ),
-        ...resolveDefaultOnSettings(storedSettings),
+        ...resolveDefaultOnSettings({
+            ...storedSettings,
+            miniPlayerEnabled:
+                storedSettings.miniPlayerEnabled ?? legacyMiniPlayer !== false,
+        }),
         dashboardRails: normalizeDashboardRailsSettings(
             storedSettings.dashboardRails
         ),
-        miniPlayerEnabled:
-            (storedSettings.miniPlayerEnabled ?? legacyMiniPlayer) === true,
         labs: normalizeLabsSettings(labsWithLegacySwitches(storedSettings)),
         parentalLockEnabled: storedSettings.parentalLockEnabled === true,
         parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(

@@ -81,9 +81,8 @@ export class MiniPlayerService {
 
     /**
      * The lookup of a next episode reads a series through the Xtream and
-     * Stalker data layers, which must not load with the shell for a feature that
-     * is off by default: it is imported on the first request. A field so
-     * specs can substitute it.
+     * Stalker data layers. Load them on the first request to avoid
+     * importing both with the shell.
      */
     loadNextEpisode: () => Promise<MiniPlayerNextEpisode> = async () =>
         this.injector.get(
@@ -92,7 +91,7 @@ export class MiniPlayerService {
         );
 
     readonly enabled = computed(
-        () => this.settings.miniPlayerEnabled?.() === true
+        () => this.settings.miniPlayerEnabled?.() !== false
     );
     private readonly current = signal<MiniPlayerSession | null>(null);
     /** The stream the shell shows in the floating window, if any. */

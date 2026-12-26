@@ -2,7 +2,7 @@
 
 Settings → Playback → Mini player controls whether a playing channel,
 movie or episode continues in a floating window when the user leaves its
-page. It defaults to off. Settings load the former `labs.miniPlayer` before
+page. It defaults to on. Settings load the former `labs.miniPlayer` before
 normalizing Labs. An explicit `miniPlayerEnabled` takes precedence, including
 `false`. The next save persists the new field.
 

@@ -8,7 +8,7 @@ import {
 } from './stalker-portal.fixture';
 import {
     selectWebPlayer,
-    setMiniPlayerEnabled,
+    expectMiniPlayerEnabled,
 } from './xtream-series-playback.fixture';
 
 const miniPlayer = '[data-test-id="mini-player"]';
@@ -42,7 +42,7 @@ test.describe('@stalker mini player', () => {
             });
         });
         await selectWebPlayer(page, 'HTML5 video player');
-        await setMiniPlayerEnabled(page, true);
+        await expectMiniPlayerEnabled(page, true);
         await page.goto('/');
         await addStalkerPortal(page, {
             name: 'Mini player portal',

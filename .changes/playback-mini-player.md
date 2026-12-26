@@ -3,4 +3,4 @@ type: feature
 area: playback
 ---
 
-Turn on Mini player in Settings → Playback to keep watching a channel, movie or episode as you browse. Click the floating window to return to the page and continue from the same second. It starts off for new users and keeps your previous Labs choice.
+The mini player is now on by default. Keep watching as you browse and click the floating window to return to the page. You can turn it off in Settings → Playback. Your previous Labs choice is preserved.

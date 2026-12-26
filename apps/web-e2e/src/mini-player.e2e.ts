@@ -17,7 +17,7 @@ import {
     routeEpisodeClip,
     routeMovieClip,
     selectWebPlayer,
-    setMiniPlayerEnabled,
+    expectMiniPlayerEnabled,
 } from './xtream-series-playback.fixture';
 
 const miniPlayer = '[data-test-id="mini-player"]';
@@ -70,7 +70,7 @@ test.describe('@xtream mini player', () => {
         await routeEpisodeClip(page);
         await rewriteSeriesEpisodesToMp4(page);
         await selectWebPlayer(page, 'HTML5 video player');
-        await setMiniPlayerEnabled(page, true);
+        await expectMiniPlayerEnabled(page, true);
     });
 
     for (const [player, engine] of [
@@ -314,7 +314,15 @@ test.describe('@xtream mini player', () => {
         await expect(mini).toHaveCount(0);
 
         // Turning the mini player off persists across page loads.
-        await setMiniPlayerEnabled(page, false);
+        await page.goto('/workspace/settings/playback');
+        await page
+            .getByRole('switch', { name: 'Mini player', exact: true })
+            .click();
+        const save = page.locator('[data-test-id="save-settings"]');
+        await save.click();
+        await expect(save).toBeHidden();
+        await page.reload();
+        await expectMiniPlayerEnabled(page, false);
         await page.goto(detailUrl);
         await page.locator('.episode-item').first().click();
         await expect
@@ -496,7 +504,7 @@ test('@m3u mini player returns to the correct row of a shared URL and yields to 
     });
     await page.goto('/');
     await selectWebPlayer(page, 'HTML5 video player');
-    await setMiniPlayerEnabled(page, true);
+    await expectMiniPlayerEnabled(page, true);
 
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();

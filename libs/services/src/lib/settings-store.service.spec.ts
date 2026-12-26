@@ -66,18 +66,18 @@ describe('SettingsStore dashboard rail settings', () => {
 
     afterEach(() => injector.destroy());
 
-    it('moves the mini player from Labs to Playback on the next save', async () => {
+    it('keeps a Labs opt-out and migrates it to Playback on the next save', async () => {
         storage.get.mockReturnValueOnce(
-            of({ labs: { miniPlayer: true, sports: true } })
+            of({ labs: { miniPlayer: false, sports: true } })
         );
         const store = injector.get(SettingsStore);
-        expect(store.miniPlayerEnabled?.()).toBe(false);
-        await store.loadSettings();
         expect(store.miniPlayerEnabled?.()).toBe(true);
+        await store.loadSettings();
+        expect(store.miniPlayerEnabled?.()).toBe(false);
 
         await store.updateSettings({ showCaptions: true });
         const saved = storage.set.mock.calls[0][1];
-        expect(saved.miniPlayerEnabled).toBe(true);
+        expect(saved.miniPlayerEnabled).toBe(false);
         expect(saved.labs.sports).toBe(true);
         expect(saved.labs).not.toHaveProperty('miniPlayer');
     });
@@ -91,8 +91,11 @@ describe('SettingsStore dashboard rail settings', () => {
             stored: { miniPlayerEnabled: true, labs: { miniPlayer: false } },
             expected: true,
         },
-        { stored: { labs: { miniPlayer: 'true' } }, expected: false },
-        { stored: {}, expected: false },
+        { stored: { labs: { miniPlayer: true } }, expected: true },
+        { stored: { labs: { miniPlayer: 'false' } }, expected: true },
+        { stored: { labs: { sports: false } }, expected: true },
+        { stored: { miniPlayerEnabled: false }, expected: false },
+        { stored: {}, expected: true },
     ])(
         'loads the mini player preference from $stored',
         async ({ stored, expected }) => {

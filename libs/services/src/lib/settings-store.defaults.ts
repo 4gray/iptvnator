@@ -28,7 +28,7 @@ import {
 export const DEFAULT_SETTINGS = {
     player: VideoPlayer.VideoJs,
     webPlayerSharedControls: true,
-    miniPlayerEnabled: false,
+    miniPlayerEnabled: true,
     playerAmbientMode: false,
     detailTrailerBackdrop: false,
     seriesAutoplay: true,
@@ -179,7 +179,6 @@ type SettingsSnapshot = {
 };
 
 const nullishDefaults = [
-    'miniPlayerEnabled',
     'playerAmbientMode',
     'detailTrailerBackdrop',
     'playerUpNextRail',
