@@ -356,6 +356,16 @@ div.channel__main .channel__icon,
     color: var(--app-muted-color);
 }
 
+// The channel in the mini player's window, whether its show is on or not.
+.channel--playing .channel__main .channel__icon {
+    background: var(--app-selection-color);
+    color: var(--app-selection-on-color, #fff);
+}
+
+.channel--playing .channel__name {
+    color: var(--app-selection-color);
+}
+
 // A showing that has not started: the clock turns into play under the
 // pointer or the keyboard focus. Touch screens keep the clock; the row
 // still opens the channel.

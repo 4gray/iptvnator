@@ -15,9 +15,16 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import {
+    asStalkerPortalError,
+    resolveStalkerWithheldCategoryIds,
+    type StalkerContentType,
+} from '@iptvnator/portal/stalker/data-access';
 import { WorkspaceShellStalkerCatalogSyncService } from '../workspace-shell/services/workspace-shell-stalker-catalog-sync.service';
-import { stalkerCategoryBadges } from './stalker-catalog-category-counts';
+import {
+    stalkerCategoryBadges,
+    withNewTitlesRow,
+} from './stalker-catalog-category-counts';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
@@ -28,8 +35,8 @@ import {
     ParentalLockService,
     RuntimeCapabilitiesService,
     SourceActivityService,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     toParentalLockStalkerCategoryType,
     toParentalLockXtreamCategoryType,
@@ -343,10 +350,28 @@ export class WorkspaceContextPanelComponent {
         section: this.section,
         categories: this.stalkerCategories,
         allCategories: this.stalkerStore.getAllCategoriesForSelectedType,
+        withheld: computed(() => {
+            this.parentalLock.version();
+            const playlist = this.stalkerStore.currentPlaylist();
+            const section = this.section() as StalkerContentType;
+            return resolveStalkerWithheldCategoryIds(
+                this.parentalLock,
+                playlist?._id,
+                section,
+                playlist?.hiddenStalkerCategories?.[section]
+            );
+        }),
     });
     readonly stalkerCategoryItemCounts = this.stalkerBadges.itemCounts;
     readonly stalkerShowCounts = this.stalkerBadges.showCounts;
     readonly stalkerCountDisplayMode = this.stalkerBadges.displayMode;
+    readonly stalkerRailCategories = computed(() =>
+        withNewTitlesRow(
+            this.filteredStalkerCategories(),
+            this.stalkerBadges.newTitles(),
+            this.categorySearchTerm()
+        )
+    );
     readonly skeletonRows = Array.from({ length: 14 }, (_, index) => index);
     readonly skeletonLabelWidths = [
         78, 66, 74, 59, 83, 69, 76, 62, 81, 64, 72, 67, 79, 61,
@@ -481,7 +506,7 @@ export class WorkspaceContextPanelComponent {
             section: this.section(),
             item: request.item,
         };
-        if (isAllCategoryRow(request.item)) {
+        if (isAllCategoryRow(request.item) || request.item.appRow) {
             return;
         }
         this.categoryLockTarget = target;

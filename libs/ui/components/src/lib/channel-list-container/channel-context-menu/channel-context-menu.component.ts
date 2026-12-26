@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
     output,
     signal,
@@ -11,6 +12,12 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TranslatePipe } from '@ngx-translate/core';
+import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
+import { favoriteIcon } from '../../app-icons/app-icons';
+import {
+    type ChannelRowMenuActions,
+    rowMenuActionsOf,
+} from './channel-row-menu-actions';
 
 /** The pointer position a context menu opens at. */
 export type ChannelContextMenuPoint = Pick<MouseEvent, 'clientX' | 'clientY'> &
@@ -59,9 +66,15 @@ export class ChannelContextMenuComponent {
     readonly unhide = output<void>();
     readonly removeFromHistory = output<void>();
 
+    private readonly programmeDialog = inject(EpgProgrammeDialogService);
+    /** What the row under the pointer adds; the host's rows follow. */
+    protected readonly rowActions = signal<ChannelRowMenuActions | null>(null);
+    protected readonly favoriteIcon = favoriteIcon;
     protected readonly position = signal({ x: '0px', y: '0px' });
     protected readonly hasLeadingRows = computed(
         () =>
+            !!this.rowActions()?.programme ||
+            !!this.rowActions()?.favorite ||
             this.showMapEpg() ||
             this.showDetails() ||
             this.showCopyStreamUrl() ||
@@ -80,6 +93,7 @@ export class ChannelContextMenuComponent {
         if (trigger.menuOpen) {
             trigger.closeMenu();
         }
+        this.rowActions.set(rowMenuActionsOf(point));
         this.focusOrigin =
             point.type === 'click' &&
             point.currentTarget instanceof HTMLButtonElement
@@ -96,6 +110,20 @@ export class ChannelContextMenuComponent {
 
     close(): void {
         this.trigger().closeMenu();
+    }
+
+    protected openProgramme(): void {
+        const programme = this.rowActions()?.programme;
+        if (programme) this.programmeDialog.open(programme);
+    }
+
+    protected toggleFavorite(
+        favorite: NonNullable<ChannelRowMenuActions['favorite']>,
+        event: MouseEvent
+    ): void {
+        // The row stops the event, which would keep the menu open.
+        this.close();
+        favorite.toggle(event);
     }
 
     protected requestFavoriteFolder(action: FavoriteFolderMenuAction): void {

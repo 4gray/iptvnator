@@ -1,4 +1,5 @@
-import type { DownloadItem, RecordingItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
+import type { RecordingItem } from '@iptvnator/services/recordings';
 import type { StoragePart, StorageUsage } from '@iptvnator/shared/interfaces';
 import {
     buildDownloadsPart,

@@ -41,7 +41,12 @@ describe('settings change tracking', () => {
         expect(sectionOfSettingsPath('dashboardRails.hero')).toBe('dashboard');
         expect(sectionOfSettingsPath('tmdb.apiKey')).toBe('tmdb');
         expect(sectionOfSettingsPath('showCaptions')).toBe('playback');
-        for (const control of ['theme', 'coverSize', 'showCoverTitles']) {
+        for (const control of [
+            'theme',
+            'coverSize',
+            'showCoverTitles',
+            'groupMovieVersions',
+        ]) {
             expect(sectionOfSettingsPath(control)).toBe('appearance');
         }
         expect(sectionOfSettingsPath('language')).toBe('general');

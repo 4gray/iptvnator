@@ -5,7 +5,10 @@ import {
     singleCategoryPolicy,
 } from './search-category-selection';
 import * as schema from '@iptvnator/shared/database/schema';
-import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
+import {
+    XTREAM_DATABASE_PERFORMANCE_PHASE,
+    type XtreamContentTextRead,
+} from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { unlockedCategoryCondition } from '../parental-lock-state';
 import { selectContentFields } from './content-fields';
@@ -204,4 +207,17 @@ export async function getContent(
               (rows) => ({ itemCount: rows.length })
           )
         : query;
+}
+
+/**
+ * The rows of a list read as one JSON array, with their count
+ * (`XtreamContentTextRead`): the form in which a full list crosses to the
+ * page without being copied row by row at every boundary. The rows hold
+ * numbers, strings and `null` only, so the page's parse gives the same
+ * objects.
+ */
+export function contentRowsAsText(
+    rows: readonly unknown[]
+): XtreamContentTextRead {
+    return { rowsText: JSON.stringify(rows), count: rows.length };
 }

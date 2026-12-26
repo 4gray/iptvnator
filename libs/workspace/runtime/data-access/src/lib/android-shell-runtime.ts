@@ -1,3 +1,5 @@
+import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
+
 /** The native bridge exists at document start, before the layout script adds CSS classes. */
 export function isAndroidShellRuntime(): boolean {
     const scope = globalThis.window as
@@ -8,6 +10,7 @@ export function isAndroidShellRuntime(): boolean {
         typeof scope.TvShell?.postMessage === 'function' ||
         'HostedAccessApi' in scope ||
         classes.contains('android-tv-shell') ||
-        classes.contains('tv-shell')
+        // The desktop couch mode loads the TV layer, and its class, too.
+        (classes.contains('tv-shell') && !classes.contains(COUCH_MODE_CLASS))
     );
 }

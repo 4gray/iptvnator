@@ -1,5 +1,5 @@
 import { computed, Signal } from '@angular/core';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { getVodNumericId, VodDetailsItem } from '@iptvnator/shared/interfaces';
 
 /**

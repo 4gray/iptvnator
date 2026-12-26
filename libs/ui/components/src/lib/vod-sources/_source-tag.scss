@@ -1,46 +1,39 @@
-// Shared look of the metadata/status tags on multi-source rows. A mixin
-// rather than a global class: the row and the copy-row are separate components
-// under emulated encapsulation, and each needs the rules inside its own scope.
-@mixin source-tag-base {
-    $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+@use '../../../../styles/app-controls' as controls;
 
+// Shared look of multi-source rows. Mixins rather than global classes: the row
+// and the copy-row are separate components under emulated encapsulation, and
+// each needs the rules inside its own scope.
+
+// Values are plain text; only a claim that needs attention takes a colour. The
+// `--app-status-*` tokens switch with the theme.
+@mixin source-tag-base {
     .source-tag {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        box-sizing: border-box;
-        font-family: $font-mono;
-        font-weight: 500;
-        font-size: var(--app-text-2xs);
-        line-height: 1.5;
-        border-radius: 4px;
-        padding: 2px 6px;
-        border: 1px solid transparent;
-        color: var(--app-eyebrow-color);
-        background: var(--app-card-hover-bg);
+        gap: var(--app-space-1);
+        color: var(--app-body-color);
+        font-size: var(--app-text-xs);
+        line-height: 1.4;
         white-space: nowrap;
 
         &--ok {
-            color: var(--vod-source-ok-fg);
-            background: var(--vod-source-ok-bg);
+            color: var(--app-status-success);
         }
 
         &--warn {
-            color: var(--vod-source-warn-fg);
-            background: var(--vod-source-warn-bg);
+            color: var(--app-status-warning);
         }
 
         &--bad {
-            color: var(--vod-source-bad-fg);
-            background: var(--vod-source-bad-bg);
+            color: var(--app-status-danger);
         }
     }
 
     .source-tag__icon {
-        font-size: 12px;
-        width: 12px;
-        height: 12px;
-        line-height: 12px;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
     }
 
     .source-tag__spinner {
@@ -65,36 +58,86 @@
     }
 }
 
-// Status colours come from the app's `--app-status-*` tokens, which already
-// switch with the theme and clear 4.5:1 on a 10% tint of themselves. Only the
-// language tag keeps a local hue; its light value is darker for the same
-// reason the status hues are.
-@mixin source-tag-theme-vars {
-    :host {
-        --vod-source-ok-fg: var(--app-status-success);
-        --vod-source-ok-bg: color-mix(
-            in srgb,
-            var(--app-status-success) 10%,
-            transparent
-        );
-        --vod-source-warn-fg: var(--app-status-warning);
-        --vod-source-warn-bg: color-mix(
-            in srgb,
-            var(--app-status-warning) 10%,
-            transparent
-        );
-        --vod-source-bad-fg: var(--app-status-danger);
-        --vod-source-bad-bg: color-mix(
-            in srgb,
-            var(--app-status-danger) 10%,
-            transparent
-        );
-        --vod-source-lang-fg: #6d4fc4;
-        --vod-source-lang-bg: rgba(109, 79, 196, 0.1);
+// The app's one selected-row look: the tint alone.
+@mixin source-line {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: var(--app-space-1) var(--app-space-2);
+    border-radius: var(--app-radius-md);
+    transition: background 0.15s ease;
+
+    &:hover {
+        background: var(--app-card-hover-bg);
     }
 
-    :host-context(.dark-theme) {
-        --vod-source-lang-fg: #b599ff;
-        --vod-source-lang-bg: rgba(181, 153, 255, 0.1);
+    &--active,
+    &--active:hover {
+        background: var(--app-list-selected-bg);
+    }
+}
+
+// One line that never wraps: the title gives way first.
+@mixin source-values {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--app-space-2);
+    min-width: 0;
+    margin-inline-start: auto;
+    overflow: hidden;
+}
+
+@mixin source-ellipsis {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// The copy Play uses, or the one on screen.
+@mixin source-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--app-space-1);
+    color: var(--app-selection-text-color);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        line-height: 14px;
+    }
+}
+
+@mixin source-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--app-space-1);
+}
+
+@mixin source-action {
+    @include controls.ghost-icon-button;
+
+    &.is-active mat-icon {
+        color: var(--app-selection-text-color);
+    }
+
+    &--play,
+    &--play:hover {
+        background: var(--app-selection-color);
+
+        mat-icon {
+            color: var(--app-selection-on-color);
+        }
     }
 }
