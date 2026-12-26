@@ -16,6 +16,7 @@ type SettingsSearchRequirement =
     | 'startup-window-mode'
     | 'custom-window-controls'
     | 'portal-connectivity-guard'
+    | 'couch-mode'
     | 'managed-external-players'
     | 'external-player-paths'
     | 'vod-multi-source'

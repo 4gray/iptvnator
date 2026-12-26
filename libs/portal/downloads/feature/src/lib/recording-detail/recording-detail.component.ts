@@ -12,7 +12,8 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { RecordingsService, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { epgDisplayTimeMs } from '@iptvnator/shared/interfaces';
 import {
     DetailActionsTemplateDirective,

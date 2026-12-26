@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { RecordingsService } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { createUnifiedLiveRecording } from './unified-live-recording-metadata';
 

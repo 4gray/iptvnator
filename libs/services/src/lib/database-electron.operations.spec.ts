@@ -326,6 +326,32 @@ describe('DatabaseService operation lifecycle', () => {
         expect(dbGetContentHead).toHaveBeenCalledWith('one', 'series', 50);
     });
 
+    it('reads a whole list as text where the bridge offers it', async () => {
+        const rows = [{ id: 7, title: 'Synthetic "Film"', rating: null }];
+        const dbGetContent = jest.fn().mockResolvedValue({
+            rowsText: JSON.stringify(rows),
+            count: rows.length,
+        });
+        Object.assign(bridge, {
+            dbGetContent,
+            xtreamContentTextReadEnabled: true,
+        });
+        await expect(service.getXtreamContent('one', 'movie')).resolves.toEqual(
+            rows
+        );
+        expect(dbGetContent.mock.calls).toEqual([
+            ['one', 'movie', { text: true }],
+        ]);
+
+        // The temporary kill switch: the rows cross as objects, as before.
+        Object.assign(bridge, { xtreamContentTextReadEnabled: false });
+        dbGetContent.mockResolvedValue(rows);
+        await expect(service.getXtreamContent('one', 'series')).resolves.toBe(
+            rows
+        );
+        expect(dbGetContent).toHaveBeenLastCalledWith('one', 'series');
+    });
+
     it('preserves the restore payload and propagates failure without leaking its subscription', async () => {
         const favorites = [{ xtreamId: 7, contentType: 'movie' as const }];
         const recentlyViewed = [

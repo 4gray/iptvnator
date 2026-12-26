@@ -31,10 +31,10 @@ import {
 import {
     DataService,
     PlaylistsService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     Channel,

@@ -1,4 +1,4 @@
-import { SortBy, SortOptions, SortOrder } from '@iptvnator/services';
+import { SortBy, SortOptions, SortOrder } from '@iptvnator/services/sort';
 
 export interface SourceSortOption {
     by: SortBy;

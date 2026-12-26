@@ -157,6 +157,23 @@ from `app.asar`. The preload is
 [DB worker](../architecture/sqlite-db-worker.md) for worker ownership and
 [Electron security](../architecture/electron-security.md) for bridge boundaries.
 
+The build hook (`apps/electron-backend/webpack.config.cjs`) compiles the
+plain-JavaScript dependencies of the main process into `main.app.js` and
+`deferred-events.js`: axios, date-fns, debug, drizzle-orm, electron-conf, the
+proxy agents, iptv-playlist-parser and proxy-from-env, each with its own
+dependencies. Left as run-time `require` calls they were resolved and read
+from `node_modules` file by file on every launch. Electron, better-sqlite3 (a
+native addon), electron-updater, shell-path and `@noble/hashes` stay run-time
+`require` calls, and so does every dependency that is not on the hook's
+`BUNDLED_PACKAGES` list, including one added later. Put a package on the list
+only when it is plain JavaScript and reads no file from its own folder at run
+time. Bundled code must not add files, because packaging lists the
+main-process files by name: the hook turns the shared vendor chunk off and
+compiles a dependency's own `import()` into the chunk that contains it.
+`src/build/main-process-bundle.spec.ts` holds these decisions. The packaged
+`node_modules` does not change: nx-electron writes the package manifest from
+the project graph, not from what the bundle still requires.
+
 `apps/electron-backend/tsconfig.app.json` sets `"target": "ES2022"` for the
 main-process bundles (`main.js`, `main.app.js`, `deferred-events.js`) and the
 preloads; `tsconfig.base.json` stays at `es2015` because other projects

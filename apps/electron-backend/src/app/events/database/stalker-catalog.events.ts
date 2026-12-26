@@ -4,6 +4,7 @@
  */
 
 import type {
+    StalkerCatalogGenreQuery,
     StalkerCatalogPageWrite,
     StalkerCatalogSearchQuery,
     StalkerCatalogType,
@@ -30,6 +31,14 @@ handleBridgeWorkerRequest('DB_CLEAR_STALKER_CATALOG', (playlistId: string) => ({
 handleBridgeWorkerRequest(
     'DB_SEARCH_STALKER_CATALOG',
     (playlistId: string, query: StalkerCatalogSearchQuery) => ({
+        playlistId,
+        query,
+    })
+);
+
+handleBridgeWorkerRequest(
+    'DB_GET_STALKER_CATALOG_GENRES',
+    (playlistId: string, query: StalkerCatalogGenreQuery) => ({
         playlistId,
         query,
     })

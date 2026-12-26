@@ -4,6 +4,17 @@ import { createStalkerCatalogPositions } from './stalker-catalog-positions';
 
 export const STALKER_HIDDEN_PAGE_BUDGET = 3;
 
+/** The list on screen; another one ends a running scan. */
+const listIdentity = (store: InstanceType<typeof StalkerStore>): string =>
+    JSON.stringify([
+        store.currentPlaylist()?._id,
+        store.selectedContentType(),
+        store.selectedCategoryId(),
+        store.searchPhrase(),
+        store.contentSortMode(),
+        store.activeGenre(),
+    ]);
+
 /** A bounded scan over raw provider pages, independent of rendered height. */
 export function createStalkerCatalogWatchFilter(
     store: InstanceType<typeof StalkerStore>,
@@ -85,14 +96,7 @@ export function createStalkerCatalogWatchFilter(
         });
     });
     effect(() => {
-        const nextIdentity = JSON.stringify([
-            store.currentPlaylist()?._id,
-            store.selectedContentType(),
-            store.selectedCategoryId(),
-            store.searchPhrase(),
-            store.contentSortMode(),
-            enabled(),
-        ]);
+        const nextIdentity = `${listIdentity(store)}|${enabled()}`;
         const busy = loading();
         const raw = store.getPaginatedContent();
         const page = store.page();

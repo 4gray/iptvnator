@@ -2,6 +2,7 @@
 
 .content-card {
     @include grid.content-card;
+    @include grid.cover-hover('.poster');
     position: relative;
 
     // Keyboard/pointer activation surface; the Remove button is a sibling

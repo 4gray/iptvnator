@@ -1,6 +1,11 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
+    STALKER_CATALOG_FIRST_SEEN_FIELD,
+    STALKER_CATALOG_NEW_CATEGORY_ID,
     STALKER_CATALOG_TYPES,
+    stalkerCatalogNewSince,
+    type StalkerCatalogGenreQuery,
+    type StalkerCatalogGenreText,
     type StalkerCatalogListing,
     type StalkerCatalogSearchPage,
     type StalkerCatalogSearchQuery,
@@ -77,6 +82,47 @@ function parsePayload(payload: string): unknown {
 
 const DEFAULT_ORDER = sql`added DESC, title, provider_id`;
 
+const isNewListing = (listing: StalkerCatalogListing | undefined) =>
+    listing?.categoryId === STALKER_CATALOG_NEW_CATEGORY_ID;
+
+/** The portal's genre text of a row; only the payload keeps it. */
+const GENRE_TEXT = sql`COALESCE(json_extract(payload, '$.genres_str'), '')`;
+
+const texts = (value: unknown): string[] =>
+    (Array.isArray(value) ? value : []).filter(
+        (entry): entry is string => typeof entry === 'string'
+    );
+
+function outsideCategories(listing: StalkerCatalogListing): SQL {
+    const excluded = texts(listing.excludeCategoryIds);
+    return excluded.length > 0
+        ? sql`COALESCE(category_id, '') NOT IN (${sql.join(
+              excluded.map((id) => sql`${id}`),
+              sql`, `
+          )})`
+        : sql`1`;
+}
+
+/** The titles of the chosen genre; one bound value however many texts. */
+function genreFilter(listing: StalkerCatalogListing): SQL {
+    return Array.isArray(listing.genreTexts)
+        ? sql`${GENRE_TEXT} IN (SELECT value FROM json_each(${JSON.stringify(
+              texts(listing.genreTexts)
+          )})) AND ${outsideCategories(listing)}`
+        : sql`1`;
+}
+
+/** The new titles outside the left-out categories, latest first met first. */
+function newTitlesScope(listing: StalkerCatalogListing): {
+    filter: SQL;
+    order: SQL;
+} {
+    return {
+        filter: sql`first_seen >= ${stalkerCatalogNewSince()} AND ${outsideCategories(listing)}`,
+        order: sql`first_seen DESC, ${DEFAULT_ORDER}`,
+    };
+}
+
 /**
  * A category page: the rows of one category (`*` is all of them), by date
  * added or by title. `undefined` for a listing this copy cannot answer.
@@ -84,6 +130,7 @@ const DEFAULT_ORDER = sql`added DESC, title, provider_id`;
 function listingScope(
     listing: StalkerCatalogListing
 ): { filter: SQL; order: SQL } | undefined {
+    if (isNewListing(listing)) return newTitlesScope(listing);
     const { categoryId, sortBy } = listing ?? {};
     if (
         typeof categoryId !== 'string' ||
@@ -124,7 +171,8 @@ async function readPage(
     db: AppDatabase,
     scope: SQL,
     order: SQL,
-    query: StalkerCatalogSearchQuery
+    query: StalkerCatalogSearchQuery,
+    withFirstSeen: boolean
 ): Promise<StalkerCatalogSearchPage> {
     const pageSize = boundedInt(
         query.pageSize,
@@ -136,14 +184,22 @@ async function readPage(
         sql`SELECT COUNT(*) AS total FROM stalker_catalog_items WHERE ${scope}`
     )) as Array<{ total: number }>;
     const rows = (await db.all(sql`
-        SELECT payload FROM stalker_catalog_items
+        SELECT payload, first_seen FROM stalker_catalog_items
         WHERE ${scope}
         ORDER BY ${order}
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
-    `)) as Array<{ payload: string }>;
+    `)) as Array<{ payload: string; first_seen: string | null }>;
     return {
         items: rows
-            .map((row) => parsePayload(row.payload))
+            .map((row) => {
+                const item = parsePayload(row.payload);
+                return withFirstSeen && item && typeof item === 'object'
+                    ? {
+                          ...item,
+                          [STALKER_CATALOG_FIRST_SEEN_FIELD]: row.first_seen,
+                      }
+                    : item;
+            })
             .filter((item) => item !== null),
         total: count?.total ?? 0,
     };
@@ -151,12 +207,61 @@ async function readPage(
 
 const isReadableRequest = (
     playlistId: string,
-    query: StalkerCatalogSearchQuery
+    query: Pick<StalkerCatalogSearchQuery, 'type' | 'term'>
 ): boolean =>
     typeof playlistId === 'string' &&
     playlistId !== '' &&
     STALKER_CATALOG_TYPES.includes(query?.type) &&
     typeof query.term === 'string';
+
+/**
+ * A portal that sends no dates lists "by date added" in an order of its
+ * own, which the copy does not keep: the portal answers that listing.
+ */
+async function lacksDates(
+    db: AppDatabase,
+    source: SQL,
+    query: Pick<StalkerCatalogSearchQuery, 'listing'>
+): Promise<boolean> {
+    return (
+        query.listing?.sortBy === 'added' &&
+        !(await hasRows(
+            db,
+            sql`${source} AND added IS NOT NULL AND added != ''`
+        ))
+    );
+}
+
+/** What a request reads, or `null` when the portal has to answer it. */
+interface AnswerableList {
+    /** The source and section, without the category. */
+    source: SQL;
+    listing: { filter: SQL; order: SQL } | null;
+    term: SQL | null;
+}
+
+async function answerableList(
+    db: AppDatabase,
+    playlistId: string,
+    query: Pick<StalkerCatalogSearchQuery, 'type' | 'term' | 'listing'>
+): Promise<AnswerableList | null> {
+    if (
+        !isReadableRequest(playlistId, query) ||
+        !(await hasFinishedCopy(db, playlistId, query.type))
+    ) {
+        return null;
+    }
+    const listing = query.listing ? listingScope(query.listing) : null;
+    if (listing === undefined) {
+        return null;
+    }
+    const source = sql`playlist_id = ${playlistId} AND type = ${query.type}`;
+    if (!isNewListing(query.listing) && (await lacksDates(db, source, query))) {
+        return null;
+    }
+    const term = titleCondition(query.term.trim().slice(0, MAX_TERM_LENGTH));
+    return { source, listing, term };
+}
 
 /** `null`: this content type has no finished copy, ask the portal. */
 export async function searchStalkerCatalog(
@@ -164,38 +269,22 @@ export async function searchStalkerCatalog(
     playlistId: string,
     query: StalkerCatalogSearchQuery
 ): Promise<StalkerCatalogSearchPage | null> {
-    if (
-        !isReadableRequest(playlistId, query) ||
-        !(await hasFinishedCopy(db, playlistId, query.type))
-    ) {
+    const list = await answerableList(db, playlistId, query);
+    if (!list) {
         return null;
     }
-    const type = query.type;
-    const listing = query.listing ? listingScope(query.listing) : null;
-    if (listing === undefined) {
-        return null;
-    }
-    const term = titleCondition(query.term.trim().slice(0, MAX_TERM_LENGTH));
+    const { source, listing, term } = list;
     if (!term && !listing) {
         return { items: [], total: 0 };
     }
-    const source = sql`playlist_id = ${playlistId} AND type = ${type}`;
-    // A portal that sends no dates lists "by date added" in an order of
-    // its own, which the copy does not keep: let the portal answer.
-    if (
-        query.listing?.sortBy === 'added' &&
-        !(await hasRows(
-            db,
-            sql`${source} AND added IS NOT NULL AND added != ''`
-        ))
-    ) {
-        return null;
-    }
+    const genre = query.listing ? genreFilter(query.listing) : sql`1`;
+    const newTitles = isNewListing(query.listing);
     const result = await readPage(
         db,
-        sql`${source} AND ${listing?.filter ?? sql`1`} AND ${term ?? sql`1`}`,
+        sql`${source} AND ${listing?.filter ?? sql`1`} AND ${term ?? sql`1`} AND ${genre}`,
         listing?.order ?? DEFAULT_ORDER,
-        query
+        query,
+        newTitles
     );
     // A category the copy knows nothing of is more likely a portal whose
     // rows carry another category id than an empty category: let the portal
@@ -203,6 +292,7 @@ export async function searchStalkerCatalog(
     // nothing matches the phrase stays a real, empty answer.
     if (
         listing &&
+        !newTitles &&
         result.total === 0 &&
         query.listing?.categoryId !== '*' &&
         !(await hasRows(db, sql`${source} AND ${listing.filter}`))
@@ -210,4 +300,34 @@ export async function searchStalkerCatalog(
         return null;
     }
     return result;
+}
+
+/**
+ * The distinct genre texts of a list with their title counts, for the genre
+ * bar. A portal repeats some hundred texts over its whole catalog, so the
+ * window gets those instead of the rows. `null` for a list the portal has to
+ * answer; titles without a genre text are left out.
+ */
+export async function getStalkerCatalogGenres(
+    db: AppDatabase,
+    playlistId: string,
+    query: StalkerCatalogGenreQuery
+): Promise<StalkerCatalogGenreText[] | null> {
+    const list = query?.listing
+        ? await answerableList(db, playlistId, query)
+        : null;
+    if (!list?.listing) {
+        return null;
+    }
+    const rows = (await db.all(sql`
+        SELECT ${GENRE_TEXT} AS text, COUNT(*) AS titles
+        FROM stalker_catalog_items
+        WHERE ${list.source} AND ${list.listing.filter}
+            AND ${list.term ?? sql`1`}
+            AND ${outsideCategories(query.listing)}
+        GROUP BY 1
+    `)) as Array<{ text: unknown; titles: number }>;
+    return rows
+        .filter((row) => typeof row.text === 'string' && row.text !== '')
+        .map((row) => [row.text as string, row.titles]);
 }
