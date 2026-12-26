@@ -92,7 +92,10 @@ describe('"On now" for M3U collection rows', () => {
         service = TestBed.inject(StreamResolverService);
     });
 
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => {
+        localStorage.removeItem('iptvnator.collectionEpgBatch');
+        jest.useRealTimers();
+    });
 
     it('reads all rows with one unscoped call and no schedule', async () => {
         const items = Array.from({ length: 50 }, (_, i) => item(`ch${i}`));
@@ -164,6 +167,15 @@ describe('"On now" for M3U collection rows', () => {
         expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
         expect(bridge.getChannelPrograms).toHaveBeenCalledTimes(2);
         expect(epgMap.get('b.id')?.start).toBe(new Date(NOW_MS).toISOString());
+    });
+
+    it('reads schedules per row with the kill switch on', async () => {
+        localStorage.setItem('iptvnator.collectionEpgBatch', 'off');
+
+        await service.loadEpgForItems([item('a'), item('b')]);
+
+        expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
+        expect(bridge.getChannelPrograms).toHaveBeenCalledTimes(2);
     });
 
     it.each([

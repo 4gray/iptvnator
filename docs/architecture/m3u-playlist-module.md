@@ -1708,7 +1708,8 @@ These URLs are playlist-scoped by default:
   The M3U rows of the Favorites and Recently viewed live lists read "on now" with one source-less
   `getCurrentProgramsBatch` call per load (`m3u-current-programs.ts` in
   `portal/shared/data-access`), never a full schedule per row; only a preload
-  without the batch endpoint reads schedules per row. Single-channel current
+  without the batch endpoint, or `localStorage['iptvnator.collectionEpgBatch'] = 'off'`
+  (remove by 0.29.0), reads schedules per row. Single-channel current
   program lookups include the source URL set in their cache and in-flight keys,
   so playlist-local and global lookups deduplicate without reusing the wrong
   source scope. Batch current-program lookups use the same source-scoped

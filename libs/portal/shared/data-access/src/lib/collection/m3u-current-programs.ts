@@ -5,6 +5,13 @@ import {
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 
+/**
+ * Temporary: `localStorage['iptvnator.collectionEpgBatch'] = 'off'` reads each
+ * row's schedule again. Remove by the release in
+ * `tools/kill-switches/kill-switches.json`.
+ */
+const EPG_BATCH_KILL_SWITCH_KEY = 'iptvnator.collectionEpgBatch';
+
 export interface M3uCurrentProgramsSource {
     readonly bridge: Pick<
         EpgRuntimeBridgeService,
@@ -12,7 +19,7 @@ export interface M3uCurrentProgramsSource {
     >;
     /** The load's clock, already in the provider's EPG clock. */
     readonly nowMs: number;
-    /** One row's schedule, for a preload without the batch endpoint. */
+    /** One row's schedule, without the batch endpoint or with it off. */
     readonly loadSchedule: (epgKey: string) => Promise<EpgProgram[]>;
     readonly pickCurrent: (programs: EpgProgram[]) => EpgProgram | null;
     /** Settles with `null` when the read rejects or takes too long. */
@@ -34,7 +41,7 @@ export async function loadM3uCurrentPrograms(
     if (keys.length === 0) return;
 
     const { bridge, nowMs, pickCurrent } = source;
-    if (!bridge.supportsCurrentProgramBatch) {
+    if (!bridge.supportsCurrentProgramBatch || isBatchDisabled()) {
         await Promise.all(
             keys.map(async (key) => {
                 epgMap.set(key, pickCurrent(await source.loadSchedule(key)));
@@ -61,4 +68,12 @@ function uniqueM3uLiveKeys(items: readonly UnifiedCollectionItem[]): string[] {
         if (key) keys.add(key);
     }
     return [...keys];
+}
+
+function isBatchDisabled(): boolean {
+    try {
+        return localStorage.getItem(EPG_BATCH_KILL_SWITCH_KEY) === 'off';
+    } catch {
+        return false;
+    }
 }
