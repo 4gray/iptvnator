@@ -50,6 +50,11 @@ export type {
     MiniPlayerNextEpisode,
 } from './mini-player-session';
 
+/** A Stalker search detail has no route or saved item to reopen. */
+export function canReturnToMiniPlayerPage(url: string): boolean {
+    return !/^\/workspace\/stalker\/[^/]+\/search(?:[/?#]|$)/.test(url);
+}
+
 /** The page being left, between NavigationStart and its outcome. */
 interface Leaving {
     readonly url: string;
@@ -158,7 +163,7 @@ export class MiniPlayerService {
                 };
                 if (!closing) {
                     this.offered = null;
-                    if (this.pages()[0]?.() === false) this.leaving = null;
+                    if (!this.canHandOverPage()) this.leaving = null;
                 }
                 // Unanswered, it is not for the next page.
                 this.reopening.set(null);
@@ -290,6 +295,13 @@ export class MiniPlayerService {
         if (this.leaving?.inPlace) void this.settle(this.router.url);
     }
 
+    private canHandOverPage(): boolean {
+        return (
+            canReturnToMiniPlayerPage(this.router.url) &&
+            this.pages()[0]?.() !== false
+        );
+    }
+
     /**
      * The page is about to close, by its own Back, the title it shows in
      * place (a Stalker detail over its list): no navigation follows, or one
@@ -298,11 +310,7 @@ export class MiniPlayerService {
      * dropped, so `offerReturnState` can still name it.
      */
     closingInPlace(): void {
-        if (
-            !this.enabled() ||
-            !this.pages().length ||
-            this.pages()[0]?.() === false
-        )
+        if (!this.enabled() || !this.pages().length || !this.canHandOverPage())
             return;
         const state = this.withPageReturnState(currentHistoryState());
         // Only a page that can open the title again hands it over: without

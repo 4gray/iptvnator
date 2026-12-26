@@ -214,9 +214,11 @@ navigate to, which the router would skip. `expand()` publishes the state as
 again, `createCollectionDetailState` pushes the detail's history entry
 again. The title then resumes exactly as after a navigation.
 
-M3U uses the active channel id so duplicate URLs return to the right row.
-If a refresh regenerated the ids, the window can match one unique address
-within the same playlist once its rows finish loading. The fallback stays out of browser history.
+M3U keeps the selected row in memory. For identical ids it matches the
+entry metadata first, then the stream URL, as in the guide. If a refresh
+regenerated the ids, the window can match one unique address within the
+same playlist once its rows finish loading. Favorites and Recent use the
+running stream for this fallback. Only the id goes into browser history.
 The page also consumes `reopenInPlace` when already on the same playlist.
 For catch-up, the window keeps the programme and stream in memory. After
 matching the playlist and channel, the page restores the archive override
@@ -261,9 +263,10 @@ stream is playing. The action rechecks freshness and eligibility on press.
 With the window open it asks the window to go back to the page
 (`requestReturn()`; the window flushes its position first). On a page whose
 player can minimize (`pagePlaying`) it runs the page's Back, which hands the
-title over, or opens the dashboard when the page has no Back. M3U always
-opens the dashboard because Back can reuse the player across tabs.
-Stalker search has no return target and cannot minimize. Buffering disables
+title over, or opens the dashboard when the page has no Back. M3U and
+Xtream Live open the dashboard because Back can reuse the player across
+tabs, categories or search queries. Stalker search has no return target
+and cannot minimize, even on navigation away. Buffering disables
 both the action and automatic handover. The shortcut does
 nothing while typing, with the setting off, or while a dialog, a menu or a
 fullscreen player is up.

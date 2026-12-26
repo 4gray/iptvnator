@@ -13,16 +13,31 @@ import {
     MiniPlayerService,
     returnStateForMiniPlayer,
 } from '@iptvnator/ui/playback/mini-player';
+import { isSameChannelEntry } from '../epg-guide/channel-entry-identity.util';
 
 /** Only held by the running window. Router history gets the channel id. */
 class ChannelReturn {
     constructor(
         readonly playlistId: string,
-        readonly channelId: string,
-        readonly channelUrl: string,
+        readonly channel: Channel,
         readonly isArchive: boolean,
         readonly program: EpgProgram | undefined
     ) {}
+}
+
+// As in the guide, two groups can share both the id and stream URL.
+function matchingRow(
+    channels: readonly Channel[],
+    isTarget: (channel: Channel) => boolean,
+    original?: Channel
+) {
+    if (!original) return channels.find(isTarget);
+    const sameId = channels.filter(isTarget);
+    return (
+        sameId.find((row) => isSameChannelEntry(row, original)) ??
+        sameId.find((row) => row.url === original.url) ??
+        sameId[0]
+    );
 }
 
 /**
@@ -46,8 +61,7 @@ export function connectM3uMiniPlayer(page: {
             [OPEN_M3U_CHANNEL_URL_STATE_KEY]: undefined,
             m3u: new ChannelReturn(
                 playlistId,
-                channel.id,
-                channel.url,
+                channel,
                 !!page.activePlaybackUrl(),
                 page.activeEpgProgram() ?? undefined
             ),
@@ -64,14 +78,32 @@ export function connectM3uMiniPlayer(page: {
             : null;
     }
 
-    // A refresh can regenerate row ids. The address stays in memory and
-    // can identify a replacement only when no other row shares it.
-    function refreshedChannel(id: string, channels: readonly Channel[]) {
-        const source = returningChannel();
-        if (!source || source.channelId !== id) return;
-        const matches = channels.filter(
-            (channel) => channel.url === source.channelUrl
-        );
+    // Favorites and recent play in a collection without a VideoPlayerComponent.
+    // Only use the running stream for the same playlist and row.
+    function collectionUrl(id: string) {
+        const session = miniPlayer.session();
+        const identity = session?.playback.catalogIdentity;
+        if (
+            session &&
+            identity &&
+            identity.playlistId === page.activePlaylistId() &&
+            String(identity.id) === id &&
+            /^\/workspace\/playlists\/[^/]+\/(?:favorites|recent)(?:[/?#]|$)/.test(
+                session.returnUrl
+            )
+        )
+            return session.playback.streamUrl;
+        return undefined;
+    }
+
+    function refreshedChannel(
+        id: string,
+        channels: readonly Channel[],
+        original?: Channel
+    ) {
+        const url = original?.url ?? collectionUrl(id);
+        if (!url) return;
+        const matches = channels.filter((channel) => channel.url === url);
         return matches.length === 1 ? matches[0] : undefined;
     }
 
@@ -81,7 +113,7 @@ export function connectM3uMiniPlayer(page: {
         if (
             session &&
             archive?.isArchive &&
-            (archive.channelId === channel.id || refreshed) &&
+            (archive.channel.id === channel.id || refreshed) &&
             miniPlayer.returnPosition(session.playback.streamUrl) !== undefined
         ) {
             // Select and apply the override in the same turn. Never launch
@@ -120,10 +152,18 @@ export function connectM3uMiniPlayer(page: {
         if (!id && !url) return false;
         const isTarget = (channel: Channel) =>
             isOpenM3uChannelTarget(state, channel, url);
-        if (activeChannel && isTarget(activeChannel)) return true;
-        const exact = channels.find(isTarget);
+        const saved = id ? returningChannel()?.channel : undefined;
+        const original = saved?.id === id ? saved : undefined;
+        if (
+            activeChannel &&
+            isTarget(activeChannel) &&
+            (!original || isSameChannelEntry(activeChannel, original))
+        )
+            return true;
+        const exact = matchingRow(channels, isTarget, original);
         const channel =
-            exact ?? (id ? refreshedChannel(id, channels) : undefined);
+            exact ??
+            (id ? refreshedChannel(id, channels, original) : undefined);
         if (!channel) return false;
         untracked(() => openChannel(channel, !exact));
         return true;

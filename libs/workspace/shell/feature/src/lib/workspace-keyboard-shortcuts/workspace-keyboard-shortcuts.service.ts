@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
+    canReturnToMiniPlayerPage,
     MiniPlayerService,
     type MiniPlayerAction,
 } from '@iptvnator/ui/playback/mini-player';
@@ -230,10 +231,7 @@ export class WorkspaceKeyboardShortcutsService implements MiniPlayerAction {
         return (
             this.miniPlayerEnabled() &&
             !this.miniPlayer.session() &&
-            // Search closes its inline detail without a return target.
-            !/^\/workspace\/stalker\/[^/]+\/search(?:[/?#]|$)/.test(
-                this.router.url
-            ) &&
+            canReturnToMiniPlayerPage(this.router.url) &&
             this.miniPlayer.pagePlaying
         );
     }
@@ -241,9 +239,14 @@ export class WorkspaceKeyboardShortcutsService implements MiniPlayerAction {
     /** Shared by the controls and the I shortcut. Recheck before leaving the page. */
     minimize(): boolean {
         if (!this.canMinimize()) return false;
-        // Moving between M3U tabs reuses the player. Leave the playlist
-        // entirely so its running stream is offered to the window.
-        if (this.router.url.startsWith('/workspace/playlists/')) {
+        // Back can change just the M3U tab or Xtream live category/query.
+        // Leave the layout so the player actually offers its stream.
+        if (
+            this.router.url.startsWith('/workspace/playlists/') ||
+            /^\/workspace\/xtreams\/[^/]+\/live(?:[/?#]|$)/.test(
+                this.router.url
+            )
+        ) {
             if (this.backGestures.peek() === 'blocked') return false;
             void this.router.navigateByUrl('/workspace/dashboard');
             return true;

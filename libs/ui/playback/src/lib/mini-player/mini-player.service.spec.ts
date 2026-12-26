@@ -41,6 +41,19 @@ const offer: MiniPlayerOffer = {
 const moviePage = '/workspace/xtreams/p1/vod/3/55';
 
 describe('MiniPlayerService', () => {
+    it('does not float a Stalker search result when leaving for the dashboard', async () => {
+        const { service, router, leave } = setup();
+        router.url = '/workspace/stalker/p1/search?q=example';
+        const ready = () => true;
+        service.pageStreamOpened(
+            offer.playback.streamUrl,
+            VideoPlayer.VideoJs,
+            ready
+        );
+        await leave('/workspace/dashboard', offer, ready);
+        expect(service.session()).toBeNull();
+    });
+
     function setup(enabled = true) {
         const events = new Subject<RouterEvent>();
         const router = {
@@ -73,9 +86,13 @@ describe('MiniPlayerService', () => {
         const service = TestBed.inject(MiniPlayerService);
         service.loadNextEpisode = async () => nextEpisode as never;
         /** Leaves `router.url` for `to`, offering `leftWith` on the way. */
-        const leave = async (to: string, leftWith: MiniPlayerOffer | null) => {
+        const leave = async (
+            to: string,
+            leftWith: MiniPlayerOffer | null,
+            ready?: () => boolean
+        ) => {
             events.next(new NavigationStart(1, to));
-            service.pageStreamClosed(leftWith);
+            service.pageStreamClosed(leftWith, ready);
             router.url = to;
             events.next(new NavigationEnd(1, to, to));
             await Promise.resolve();

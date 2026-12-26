@@ -399,17 +399,19 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
     });
 
     it.each([
-        [false, false],
-        [true, false],
-        [false, true],
-        [true, true],
+        [false, false, false],
+        [true, false, false],
+        [false, true, false],
+        [true, true, false],
+        [false, false, true],
+        [true, false, true],
     ])(
-        'reopens the right row after a mini player handover (archive: %s, refreshed: %s)',
-        async (archive, refreshed) => {
+        'reopens the right mini player row (archive: %s, refreshed: %s, same id: %s)',
+        async (archive, refreshed, sameId) => {
             const mini = TestBed.inject(MiniPlayerService);
             const selected = {
                 ...liveChannel,
-                id: 'second-row',
+                id: sameId ? liveChannel.id : 'second-row',
                 name: 'Second channel',
             };
             const program = buildAiringProgram('Replay');
@@ -468,6 +470,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     })
                 );
             }
+            if (sameId && !archive) activeChannel.set(liveChannel);
             channels.set(refreshed ? [expected] : [liveChannel, selected]);
             fixture.detectChanges();
             expect(mini.reopenInPlace()).toBeNull();
@@ -483,6 +486,47 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                 );
                 expect(mini.returnPosition(playbackUrl)).toBe(48);
             }
+        }
+    );
+
+    it.each([
+        ['favorites', 'playlist-1'],
+        ['recent', 'playlist-1'],
+        ['favorites', 'other-playlist'],
+    ])(
+        'matches a unique URL only in the same playlist (%s, %s)',
+        async (view, owner) => {
+            const mini = TestBed.inject(MiniPlayerService);
+            mini.show(mini.reserve(), {
+                returnUrl: `/workspace/playlists/playlist-1/${view}`,
+                returnState: null,
+                isLive: true,
+                position: 0,
+                playback: {
+                    title: 'Test channel',
+                    streamUrl: liveChannel.url,
+                    catalogIdentity: {
+                        playlistId: owner,
+                        type: 'live',
+                        id: 'old-row',
+                    },
+                },
+            });
+            await mini.expand();
+            channels.set([liveChannel, { ...liveChannel, id: 'other-row' }]);
+            fixture.detectChanges();
+            expect(mini.reopenInPlace()).not.toBeNull();
+            storeMock.dispatch.mockClear();
+            channels.set([liveChannel]);
+            fixture.detectChanges();
+            if (owner !== playlistId()) {
+                expect(mini.reopenInPlace()).not.toBeNull();
+                return;
+            }
+            expect(mini.reopenInPlace()).toBeNull();
+            expect(storeMock.dispatch).toHaveBeenCalledWith(
+                ChannelActions.setActiveChannel({ channel: liveChannel })
+            );
         }
     );
 
