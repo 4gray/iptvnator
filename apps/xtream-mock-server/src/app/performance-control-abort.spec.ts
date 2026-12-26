@@ -19,6 +19,25 @@ const AUTH_HEADERS = {
 };
 
 describe('Xtream performance delay cancellation', () => {
+    // Hold only the delay clock. The loopback socket must reach abort or
+    // reset before the delay expires, even when the worker is descheduled.
+    beforeEach(() => {
+        jest.useFakeTimers({
+            doNotFake: [
+                'Date',
+                'nextTick',
+                'queueMicrotask',
+                'setImmediate',
+                'clearImmediate',
+                'hrtime',
+                'performance',
+            ],
+        });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
     it('aborts an active delay without later dispatch or response lifecycle', async () => {
         resetAll();
         const running = await startLoopbackServer(
@@ -68,7 +87,7 @@ describe('Xtream performance delay cancellation', () => {
                     expect.arrayContaining(['aborted'])
                 );
             });
-            await new Promise((resolve) => setTimeout(resolve, 125));
+            await jest.advanceTimersByTimeAsync(125);
             const terminal = await state(running.origin);
             expect(
                 terminal.ledger.some((entry) => entry.status === 'responded')
@@ -126,7 +145,7 @@ describe('Xtream performance delay cancellation', () => {
             );
             expect(reset.response.status).toBe(200);
             expect((await delayedResponse).status).toBe(409);
-            await new Promise((resolve) => setTimeout(resolve, 125));
+            await jest.advanceTimersByTimeAsync(125);
             expect(await state(running.origin)).toMatchObject({
                 heldCount: 0,
                 ledger: [],
