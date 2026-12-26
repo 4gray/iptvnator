@@ -1,39 +1,23 @@
+import { NativePlayerTransport } from './native-player-transport';
 import { Media, Playback, Progress } from '@iptvnator/tv/util';
 import { tvLog } from './tv-log';
+import { NativeLiveStallWatch } from './native-live-stall';
+import { NativePositionRestore } from './native-position-restore';
+import { NativeSourceSession } from './native-source-session';
+import { NativeVodStart } from './native-player-attempt';
+import { NativeResumeAudio } from './native-media-tracks';
+import {
+    mediaType,
+    LiveFormatSwitch,
+    nativeSourcePlaying,
+} from './native-player-source';
 import {
     savePlaybackCheckpoint,
     type PlayerSaveScope,
 } from './player-save-scope';
 
-/** The stream's file type from its path, never the address itself. */
-function mediaType(url: string) {
-    try {
-        return (
-            /\.([a-z0-9]{2,5})$/i
-                .exec(new URL(url).pathname)?.[1]
-                .toLowerCase() ?? 'no file type'
-        );
-    } catch {
-        return 'unreadable address';
-    }
-}
-/** Report a known media error name, never a provider-controlled error string. */
-function nativePlayErrorName(error: unknown) {
-    const name = (error as { name?: unknown } | null)?.name;
-    switch (name) {
-        case 'AbortError':
-        case 'NotAllowedError':
-        case 'NotSupportedError':
-        case 'SecurityError':
-        case 'InvalidStateError':
-        case 'NetworkError':
-            return name;
-        default:
-            return 'MediaError';
-    }
-}
 /** Owns the only native video element. History begins at `playing`, never at intent. */
-export class NativePlayer {
+export class NativePlayer extends NativePlayerTransport {
     item?: Media;
     lastPlayback?: { sourceId: string; url: string };
     clearDiagnostic() {
@@ -42,32 +26,50 @@ export class NativePlayer {
     get hasConfirmedPlayback() {
         return this.confirmed && !this.video.paused && !this.video.ended;
     }
+    get hasVerifiedPictureMotion() {
+        return (
+            this.item?.kind === 'live' &&
+            this.hasConfirmedPlayback &&
+            this.stall.motionObserved
+        );
+    }
+    get canAutoHideControls() {
+        return (
+            this.hasConfirmedPlayback &&
+            (this.item?.kind !== 'live' ||
+                !this.stall.hasFrameEvidence ||
+                this.stall.motionObserved)
+        );
+    }
     get restoringPosition() {
-        return !!this.restore && !this.restore.failed;
+        return (
+            !!this.positionRestore.pending &&
+            !this.positionRestore.pending.failed
+        );
     }
     private saveScope?: PlayerSaveScope;
-    private confirmed = false;
+    protected confirmed = false;
     private completed = false;
     /** When the current item was opened, until it plays. */
-    private opened = 0;
+    protected opened = 0;
     private revision = 0;
     private timer?: ReturnType<typeof setInterval>;
-    private restore?: {
-        target: number;
-        deadline: number;
-        lastAttempt: number;
-        attempted: boolean;
-        failed: boolean;
-    };
-    private restoreTimer?: ReturnType<typeof setInterval>;
-    private generation = 0;
-    private playIntent = 0;
+    private readonly positionRestore: NativePositionRestore;
+    protected generation = 0;
+    protected formats = new LiveFormatSwitch();
+    protected sourceSession: NativeSourceSession;
+    protected stall = new NativeLiveStallWatch();
+    protected vodStart = new NativeVodStart();
+    private resumeAudio = new NativeResumeAudio();
+
+    protected playIntent = 0;
+    protected wantsPlayback = false;
     private handlers: Record<string, () => void>;
     constructor(
         readonly video: HTMLVideoElement,
         private save: (progress: Progress) => Promise<void>,
-        private failure: (message: string) => void,
-        private changed: () => void,
+        protected failure: (message: string) => void,
+        protected changed: () => void,
         private saveFailure: (
             message: string,
             retry: () => Promise<void>,
@@ -75,21 +77,30 @@ export class NativePlayer {
         ) => void = failure,
         private onPlaying: (item: Media) => void = () => undefined
     ) {
+        super();
+        this.positionRestore = new NativePositionRestore(
+            video,
+            () => !!this.item,
+            () => this.confirmed,
+            () => {
+                this.completed = false;
+            },
+            () => {
+                this.pause();
+                this.failure(
+                    'Could not restore the saved position. It is preserved. Retry playback or choose a position on the timeline.'
+                );
+                this.changed();
+            },
+            () => this.resumeAudio.arm(video)
+        );
         this.handlers = {
             playing: () => {
-                const source = this.video.getAttribute('src')
-                    ? this.video.src
-                    : this.video.querySelector('source')?.src;
-                if (
-                    !this.item ||
-                    !source ||
-                    this.video.currentSrc !== source ||
-                    this.video.readyState < 2 ||
-                    this.video.paused ||
-                    this.video.ended
-                )
-                    return;
+                if (!this.item || !nativeSourcePlaying(this.video)) return;
+                this.vodStart.end();
                 this.confirmed = true;
+                if (this.item.kind !== 'live')
+                    this.resumeAudio.remember(this.video);
                 if (this.opened) {
                     tvLog().info(
                         'player',
@@ -98,16 +109,18 @@ export class NativePlayer {
                     this.opened = 0;
                 }
                 this.onPlaying(this.item);
-                this.tryRestore(true);
+                this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.persist();
                 this.changed();
             },
-            loadedmetadata: () => this.tryRestore(),
-            durationchange: () => this.tryRestore(),
-            canplay: () => this.tryRestore(),
-            progress: () => this.tryRestore(),
+            loadedmetadata: () => this.positionRestore.tryRestore(),
+            durationchange: () => this.positionRestore.tryRestore(),
+            canplay: () => this.positionRestore.tryRestore(),
+            progress: () => this.positionRestore.tryRestore(),
             seeked: () => {
-                this.tryRestore(true);
+                this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.persist();
                 this.changed();
             },
@@ -118,29 +131,48 @@ export class NativePlayer {
             ended: () => {
                 if (this.confirmed && this.item?.kind !== 'live') {
                     this.completed = true;
-                    this.cancelRestore();
+                    this.positionRestore.cancel();
                 }
                 this.persist();
                 this.changed();
             },
             error: () => {
-                if (!this.item) return;
+                // Native teardown can emit a late error while local MSE attaches.
+                if (this.sourceSession.pendingMediaAttach) return;
+                if (
+                    !this.item ||
+                    (this.sourceSession.activeHls && !this.wantsPlayback)
+                )
+                    return;
                 const media = this.video.error;
+                if (this.recoverMediaError(media)) return;
+                if (this.formats.switching && !media) return;
+                this.cancelStallWatch();
+                this.resumeAudio.cancel();
                 tvLog().error(
                     'player',
-                    `Playback error${media ? ` ${media.code}` : ''}${
-                        media?.message ? `: ${media.message}` : ''
-                    }`
+                    `Playback error${media ? ` ${media.code}` : ''}`
                 );
                 this.failure(
                     'This stream could not be played. Check codec, network and provider media headers. The API backend does not relay video.'
                 );
             },
             timeupdate: () => {
-                this.tryRestore(true);
+                this.positionRestore.tryRestore(true);
+                this.recoverResumeAudio();
                 this.changed();
             },
         };
+        this.sourceSession = new NativeSourceSession(video, {
+            nativeError: this.handlers.error,
+            retryAlternative: () => this.retryLiveFormat(),
+            failure: (message) => {
+                this.cancelPendingStart();
+                this.confirmed = false;
+                this.failure(message);
+            },
+            changed: () => this.changed(),
+        });
         Object.keys(this.handlers).forEach((name) =>
             video.addEventListener(name, this.handlers[name])
         );
@@ -166,87 +198,38 @@ export class NativePlayer {
         this.completed = false;
         this.revision = revision;
         this.lastPlayback = { sourceId: item.sourceId, url: playback.url };
+        this.formats.reset(
+            item.kind === 'live' ? playback.liveVariants : undefined
+        );
         this.opened = Date.now();
         tvLog().info(
             'player',
             `Opening ${item.kind} (${mediaType(playback.url)})`
         );
         if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
-            this.startRestore(resume);
+            this.positionRestore.start(resume);
         this.confirmed = false;
-        this.setSource(playback.url);
-        this.video.load();
-        await this.requestNativePlay(generation, false);
+        const intent = this.playIntent;
+        const loaded = this.sourceSession.load(
+            playback.url,
+            item.kind === 'live'
+        );
+        if (
+            (typeof loaded === 'boolean' ? loaded : await loaded) &&
+            intent === this.playIntent
+        )
+            await this.requestNativePlay(generation, false);
         this.changed();
     }
 
-    private async requestNativePlay(generation: number, resuming: boolean) {
-        if (!this.item) return;
-        const intent = ++this.playIntent;
-        const owns = () =>
-            generation === this.generation && intent === this.playIntent;
-        const attempt = async () => {
-            try {
-                await this.video.play();
-                return undefined;
-            } catch (error) {
-                return nativePlayErrorName(error);
-            }
-        };
-        let reason = await attempt();
-        if (!reason || !owns()) return;
-        // Older webOS can interrupt the first native play while loading
-        // media that subsequently becomes playable. Retry the loaded
-        // source once without resetting the resume position or reloading.
-        if (reason === 'AbortError') {
-            const deadline = Date.now() + 6000;
-            do {
-                await new Promise<void>((resolve) => setTimeout(resolve, 250));
-                if (!owns() || (this.confirmed && !this.video.paused)) return;
-                if (this.video.error) break;
-            } while (this.video.readyState < 2 && Date.now() < deadline);
-            if (!this.video.error && this.video.readyState >= 2) {
-                tvLog().info(
-                    'player',
-                    'Retrying interrupted native playback after media becomes ready.'
-                );
-                reason = await attempt();
-            }
-        }
-        if (reason && owns() && !(this.confirmed && !this.video.paused)) {
-            tvLog().warn('player', `Playback did not start (${reason})`);
-            this.failure(
-                resuming
-                    ? 'Playback could not resume.'
-                    : `Playback did not start (${reason}). Press Play to retry. This stream may need unsupported media headers or codecs.`
-            );
-        }
-    }
-    private setSource(url: string) {
-        let hls = false;
-        try {
-            hls = /\.m3u8$/i.test(new URL(url).pathname);
-        } catch {
-            // Keep the native URL handling for sources without a known format.
-        }
-        if (!hls) {
-            this.video.src = url;
-            return;
-        }
-        // webOS 5 needs explicit HLS transport selection. Keep the standard
-        // <source> path on Tizen too; native Samsung playback needs device acceptance.
-        const source = this.video.ownerDocument.createElement('source');
-        source.src = url;
-        source.type = 'application/vnd.apple.mpegurl';
-        source.addEventListener('error', () => {
-            // A rejected <source> need not emit an error on <video>.
-            if (source.parentNode === this.video) this.handlers.error();
-        });
-        this.video.appendChild(source);
-    }
     persist() {
         const item = this.item;
-        if (!item || !this.confirmed || this.restore || this.video.seeking)
+        if (
+            !item ||
+            !this.confirmed ||
+            this.positionRestore.pending ||
+            this.video.seeking
+        )
             return;
         const seconds = Number.isFinite(this.video.currentTime)
             ? this.video.currentTime
@@ -269,29 +252,48 @@ export class NativePlayer {
             (message, retry, p) => this.saveFailure(message, retry, p)
         );
     }
+    private recoverResumeAudio() {
+        if (
+            this.confirmed &&
+            this.item?.kind !== 'live' &&
+            this.resumeAudio.settle(this.video, !!this.positionRestore.pending)
+        )
+            tvLog().info(
+                'player',
+                'Restored the previously selected native audio track after resume.'
+            );
+    }
     stop() {
         this.persist();
-        this.cancelRestore();
+        this.positionRestore.cancel();
         this.item = undefined;
+        this.formats.reset();
         this.saveScope = undefined;
         this.confirmed = false;
         this.generation++;
         this.pause();
-        this.video.removeAttribute('src');
-        this.video
-            .querySelectorAll('source')
-            .forEach((source) => source.remove());
+        this.resumeAudio.reset();
+        this.sourceSession.clear();
         this.video.load();
     }
     resume() {
-        if (this.restore?.failed) this.startRestore(this.restore.target);
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.arm(this.video);
+        if (this.positionRestore.pending?.failed)
+            this.positionRestore.start(this.positionRestore.pending.target);
         void this.requestNativePlay(this.generation, true);
     }
     /** Retire pending native play attempts without stopping the current stream. */
     cancelPendingStart() {
+        this.resumeAudio.cancel();
         this.playIntent++;
+        this.wantsPlayback = false;
+        this.sourceSession.cancelPendingAttach();
+        this.cancelStallWatch();
     }
     pause() {
+        if (this.item && this.item.kind !== 'live')
+            this.resumeAudio.remember(this.video);
         this.cancelPendingStart();
         this.video.pause();
     }
@@ -316,13 +318,13 @@ export class NativePlayer {
                 : seconds
         );
         if (target > 0) {
-            this.startRestore(target);
-            this.tryRestore();
+            this.positionRestore.start(target);
+            this.positionRestore.tryRestore();
         } else {
             try {
                 this.video.currentTime = 0;
                 this.completed = false;
-                this.cancelRestore();
+                this.positionRestore.cancel();
             } catch {
                 this.failure(
                     'This stream is not ready to seek. Try again after playback starts.'
@@ -330,81 +332,6 @@ export class NativePlayer {
             }
         }
         this.changed();
-    }
-    private cancelRestore() {
-        clearInterval(this.restoreTimer);
-        this.restoreTimer = undefined;
-        this.restore = undefined;
-    }
-    private startRestore(target: number) {
-        this.cancelRestore();
-        this.restore = {
-            target,
-            deadline: Date.now() + 30000,
-            lastAttempt: -Infinity,
-            attempted: false,
-            failed: false,
-        };
-        this.restoreTimer = setInterval(() => this.tryRestore(), 250);
-    }
-    private tryRestore(confirm = false) {
-        const pending = this.restore;
-        const v = this.video;
-        if (!pending || pending.failed || !this.item) return;
-        // A setter may be accepted before the native pipeline actually seeks.
-        // Keep the old saved progress until a media event confirms the result.
-        const target =
-            Number.isFinite(v.duration) && v.duration > 0
-                ? Math.min(pending.target, Math.max(0, v.duration - 1))
-                : pending.target;
-        if (
-            confirm &&
-            pending.attempted &&
-            !v.seeking &&
-            v.readyState >= 2 &&
-            Math.abs(v.currentTime - target) <= Math.min(2, target / 4)
-        ) {
-            this.completed = false;
-            this.cancelRestore();
-            return;
-        }
-        if (Date.now() >= pending.deadline) {
-            pending.failed = true;
-            clearInterval(this.restoreTimer);
-            this.pause();
-            this.failure(
-                'Could not restore the saved position. It is preserved. Retry playback or choose a position on the timeline.'
-            );
-            this.changed();
-            return;
-        }
-        // webOS may report metadata long before it accepts a VOD seek.
-        if (
-            !this.confirmed ||
-            v.readyState < 2 ||
-            v.seeking ||
-            Date.now() - pending.lastAttempt < 750
-        )
-            return;
-        let seekable = false;
-        for (let i = 0; i < v.seekable.length; i++)
-            if (v.seekable.start(i) <= target && v.seekable.end(i) >= target)
-                seekable = true;
-        if (
-            !seekable &&
-            (v.seekable.length ||
-                v.readyState < 3 ||
-                !Number.isFinite(v.duration) ||
-                v.duration <= 0)
-        )
-            return;
-        pending.lastAttempt = Date.now();
-        try {
-            v.currentTime = target;
-            pending.attempted = true;
-        } catch {
-            // Readiness events and the bounded timer retry rejected early seeks.
-        }
     }
     dispose() {
         this.stop();

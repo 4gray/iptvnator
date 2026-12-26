@@ -5,21 +5,24 @@ import { ProfileCheckpointError } from '@iptvnator/tv/data-access';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
 import type { ProfileSession } from './profile-session';
 
-export function ProfilePicker({ session }: { session: ProfileSession }) {
+type ProfilePickerProps = { session: ProfileSession; recover?: () => void };
+
+export function ProfilePicker({ session, recover }: ProfilePickerProps) {
     const [choice, setChoice] = useState<ServerProfile>();
     const [pin, setPin] = useState('');
     const [busy, setBusy] = useState(false);
+    const [opening, setOpening] = useState<ServerProfile>();
     const [error, setError] = useState('');
     const controller = useRef<AbortController>();
     const field = useRef<HTMLInputElement>(null);
     useEffect(() => () => controller.current?.abort(), []);
     useLayoutEffect(() => {
-        if (choice) field.current?.focus();
-    }, [choice]);
+        if (choice && !busy) field.current?.focus();
+    }, [choice, busy]);
     useLayoutEffect(() => {
-        if (!choice && session.profiles && !session.listing)
+        if (!choice && !busy && session.profiles && !session.listing)
             restoreFocus(`profile:${session.profiles.profiles[0]?.id}`);
-    }, [session.profiles, session.listing, choice]);
+    }, [session.profiles, session.listing, choice, busy]);
     function close() {
         controller.current?.abort();
         setPin('');
@@ -49,6 +52,8 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
             )
             ?.focus();
         setBusy(true);
+        setOpening(profile);
+        setPin('');
         setError('');
         try {
             await session.select(profile.id, value, abort.signal);
@@ -57,12 +62,13 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                 setError(
                     failure instanceof ProfileCheckpointError
                         ? failure.message
-                        : 'Could not open this profile. Check the PIN or server, then try again.'
+                        : 'Could not open profile. Check the PIN or try again.'
                 );
         } finally {
             if (!abort.signal.aborted) {
                 setPin('');
                 setBusy(false);
+                setOpening(undefined);
             }
         }
     }
@@ -77,17 +83,18 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
         <TvDialog
             title="Who's watching?"
             close={close}
-            className="profile-picker"
+            className={`profile-picker${busy ? ' profile-picker-busy' : ''}`}
         >
-            {session.listing && <p role="status">Checking server profiles.</p>}
+            {session.listing && <ProfileLoading />}
             {choice ? (
                 <form
+                    class="profile-pin-form"
                     onSubmit={(event) => {
                         event.preventDefault();
                         void confirm(choice, pin);
                     }}
                 >
-                    <p>Unlock {choice.name}.</p>
+                    <h3 class="profile-pin-name">{choice.name}</h3>
                     <label>
                         Profile PIN
                         <input
@@ -106,12 +113,14 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                     <div class="filters">
                         <button
                             disabled={busy || !/^[0-9]{4,8}$/.test(pin)}
+                            aria-label="Unlock profile"
                             type="submit"
                         >
-                            Unlock profile
+                            Unlock
                         </button>
                         <button
                             disabled={busy}
+                            aria-label="Choose another profile"
                             type="button"
                             onClick={() => {
                                 setChoice(undefined);
@@ -119,7 +128,7 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                                 setError('');
                             }}
                         >
-                            Choose another profile
+                            Back
                         </button>
                     </div>
                 </form>
@@ -132,27 +141,28 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                             choose={choose}
                         />
                     ) : !session.listing ? (
-                        <p role="status">Server profiles are unavailable.</p>
+                        <p class="profile-status" role="status">
+                            Server profiles are unavailable.
+                        </p>
                     ) : null}
-                    <p class="muted">
-                        Viewing history and favorites stay separate on this TV.
-                        Each profile can choose whether to share favorites with
-                        the server.
-                    </p>
                 </>
             )}
-            {busy && <p role="status">Opening profile.</p>}
-            {(error || session.listError) && (
-                <p role="alert">{error || session.listError}</p>
-            )}
-            <div class="filters">
-                {session.listFailed && (
-                    <button disabled={busy} onClick={session.refreshProfiles}>
-                        Retry server profiles
-                    </button>
-                )}
-            </div>
+            <ProfileFeedback
+                busy={busy}
+                opening={opening}
+                error={error}
+                session={session}
+                recover={recover}
+            />
         </TvDialog>
+    );
+}
+
+function ProfileLoading() {
+    return (
+        <p class="profile-status" role="status">
+            Loading profiles…
+        </p>
     );
 }
 
@@ -171,6 +181,14 @@ function ProfileCards({
                 <button
                     key={profile.id}
                     class="profile-card"
+                    aria-label={
+                        profile.name +
+                        (profile.kids
+                            ? ', not available on this TV'
+                            : profile.hasPin
+                              ? ', PIN required'
+                              : '')
+                    }
                     data-focus={`profile:${profile.id}`}
                     data-dialog-initial={index === 0 ? '' : undefined}
                     disabled={busy || profile.kids}
@@ -185,14 +203,69 @@ function ProfileCards({
                     >
                         {profile.emoji || profile.name.slice(0, 1)}
                     </span>
-                    <span>{profile.name}</span>
-                    {profile.kids ? (
-                        <small>Not available on this TV</small>
-                    ) : profile.hasPin ? (
-                        <small>PIN required</small>
-                    ) : null}
+                    <span class="profile-name">{profile.name}</span>
                 </button>
             ))}
         </div>
+    );
+}
+
+function ProfileFeedback({
+    busy,
+    opening,
+    error,
+    session,
+    recover,
+}: {
+    busy: boolean;
+    opening?: ServerProfile;
+    error: string;
+    session: ProfileSession;
+    recover?: () => void;
+}) {
+    return (
+        <>
+            {busy && opening && (
+                <div class="profile-opening" role="status" aria-live="polite">
+                    <span
+                        class="profile-opening-avatar"
+                        aria-hidden="true"
+                        style={{ backgroundColor: opening.colour }}
+                    >
+                        {opening.emoji || opening.name.slice(0, 1)}
+                    </span>
+                    <strong>{opening.name}</strong>
+                    <span class="profile-opening-spinner" aria-hidden="true" />
+                    <span>Opening profile…</span>
+                </div>
+            )}
+            {(error || session.listError) && (
+                <p class="profile-status" role="alert">
+                    {error || session.listError}
+                </p>
+            )}
+            {session.reauthorizationRequired && recover && (
+                <div class="filters profile-retry">
+                    <button
+                        data-focus="profile:reauthorize"
+                        disabled={busy}
+                        onClick={recover}
+                    >
+                        Sign in again
+                    </button>
+                </div>
+            )}
+            {session.listFailed && (
+                <div class="filters profile-retry">
+                    <button
+                        aria-label="Retry server profiles"
+                        disabled={busy}
+                        onClick={session.refreshProfiles}
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
+        </>
     );
 }

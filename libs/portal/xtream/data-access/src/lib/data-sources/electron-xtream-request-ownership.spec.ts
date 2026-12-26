@@ -1,4 +1,8 @@
 import {
+    activePersonalScope,
+    setActivePersonalScope,
+} from '@iptvnator/services/profiles/active-scope';
+import {
     credentials,
     setupElectronXtreamDataSource,
 } from './electron-xtream-data-source.test-helpers';
@@ -13,6 +17,46 @@ function deferred<T>() {
 }
 
 describe('Electron Xtream request ownership', () => {
+    it.each(['categories', 'content'] as const)(
+        'rejects a profile switch before the lazy %s runtime starts',
+        async (kind) => {
+            const { dataSource, dbService, apiService } =
+                setupElectronXtreamDataSource();
+            const original = activePersonalScope();
+            const options = {
+                onPhaseChange: () =>
+                    setActivePersonalScope('profile:synthetic-other'),
+            };
+            try {
+                const request =
+                    kind === 'categories'
+                        ? dataSource.getCategories(
+                              'p',
+                              credentials,
+                              'vod',
+                              options
+                          )
+                        : dataSource.getContent(
+                              'p',
+                              credentials,
+                              'movie',
+                              undefined,
+                              undefined,
+                              options
+                          );
+                await expect(request).rejects.toThrow(
+                    'The profile has changed'
+                );
+                expect(dbService.getXtreamImportStatus).not.toHaveBeenCalled();
+                expect(dbService.clearXtreamImportCache).not.toHaveBeenCalled();
+                expect(apiService.getCategories).not.toHaveBeenCalled();
+                expect(apiService.getStreams).not.toHaveBeenCalled();
+            } finally {
+                setActivePersonalScope(original);
+            }
+        }
+    );
+
     it('does not cancel an independent category reader when its concurrent import is cancelled', async () => {
         const { dataSource, dbService } = setupElectronXtreamDataSource();
         dbService.getXtreamImportStatus.mockResolvedValue('completed');

@@ -23,6 +23,9 @@ function fixture(t) {
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const build = join(root, 'dist/apps/tv');
     mkdirSync(join(build, 'assets'), { recursive: true });
+    mkdirSync(join(build, 'engines'), { recursive: true });
+    writeFileSync(join(build, 'engines/mpegts.js'), 'void 0;');
+    writeFileSync(join(build, 'engines/hls.js'), 'void 0;');
     mkdirSync(join(root, 'apps/tv/tizen'), { recursive: true });
     cpSync(
         new URL('./tizen/config.xml', import.meta.url),
@@ -42,7 +45,7 @@ function fixture(t) {
     );
     writeFileSync(
         join(build, 'assets/tv.js'),
-        '(function () { const compatible = 1; })();'
+        '(function () { const compatible = "./engines/mpegts.js"; const hls = "./engines/hls.js"; })();'
     );
     writeFileSync(join(build, 'icon.png'), 'synthetic icon');
     writeFileSync(join(build, 'large-icon.png'), 'synthetic LG icon');
@@ -52,7 +55,7 @@ function fixture(t) {
 test('Tizen staging reuses the verified bundle/version/icon and leaves LG files byte-identical', (t) => {
     const { root, build } = fixture(t);
     const before = readdirSync(build)
-        .filter((name) => name !== 'assets')
+        .filter((name) => !['assets', 'engines'].includes(name))
         .map((name) => [name, readFileSync(join(build, name))]);
     const input = stageTizenPackage(root);
     assert.equal(
@@ -62,6 +65,14 @@ test('Tizen staging reuses the verified bundle/version/icon and leaves LG files 
     assert.deepEqual(
         readFileSync(join(input, 'assets/tv.js')),
         readFileSync(join(build, 'assets/tv.js'))
+    );
+    assert.deepEqual(
+        readFileSync(join(input, 'engines/mpegts.js')),
+        readFileSync(join(build, 'engines/mpegts.js'))
+    );
+    assert.deepEqual(
+        readFileSync(join(input, 'engines/hls.js')),
+        readFileSync(join(build, 'engines/hls.js'))
     );
     assert.deepEqual(
         readFileSync(join(input, 'icon.png')),
@@ -136,6 +147,18 @@ for (const [name, change] of [
             ),
     ],
     [
+        'optional engine using unsupported builtin',
+        (input) =>
+            writeFileSync(
+                join(input, 'engines/mpegts.js'),
+                'Object.fromEntries([]);'
+            ),
+    ],
+    [
+        'missing optional engine',
+        (input) => rmSync(join(input, 'engines/mpegts.js')),
+    ],
+    [
         'multiple bundles',
         (input) => writeFileSync(join(input, 'assets/extra.js'), 'void 0;'),
     ],
@@ -178,3 +201,11 @@ for (const [name, change] of [
         assert.throws(() => verifyTizenPackage(input));
     });
 }
+
+test('separate webOS native state package cannot replace the ordinary Tizen input', (t) => {
+    const { root, build } = fixture(t);
+    const app = JSON.parse(readFileSync(join(build, 'appinfo.json'), 'utf8'));
+    app.id = 'com.iptvnator.tv.serverclient';
+    writeFileSync(join(build, 'appinfo.json'), JSON.stringify(app));
+    assert.throws(() => stageTizenPackage(root), /requires webOS/);
+});

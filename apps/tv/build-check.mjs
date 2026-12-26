@@ -34,5 +34,23 @@ export function verifyTvBundle(base) {
         /(?<!["'`])#(?:[\da-f]{8}|[\da-f]{4})(?=[\s,;)}])/i,
         'TV styles contain #rrggbbaa colours, which Chromium 53 cannot parse'
     );
+    // The optional TS decoder stays out of the initial deferred script.
+    // Verify separately rather than exempting it from the compatibility gate.
+    const engine = readFileSync(base + '/engines/mpegts.js', 'utf8');
+    parser.parse(engine, { ecmaVersion: 2016 });
+    assert.doesNotMatch(engine, /\\p\{[A-Za-z]+\}/);
+    assert.doesNotMatch(
+        engine,
+        /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
+    );
+    assert.match(code, /\.\/engines\/mpegts\.js/);
+    const hls = readFileSync(base + '/engines/hls.js', 'utf8');
+    parser.parse(hls, { ecmaVersion: 2016 });
+    assert.doesNotMatch(hls, /\\p\{[A-Za-z]+\}/);
+    assert.doesNotMatch(
+        hls,
+        /\bglobalThis\b|Object\.fromEntries|\.flatMap\(|\.replaceAll\(|Promise\.allSettled/
+    );
+    assert.match(code, /\.\/engines\/hls\.js/);
     return Buffer.byteLength(code);
 }

@@ -1,31 +1,24 @@
 import type { useUserData } from './user-data';
+import { useFavoriteToggle } from './use-favorite-toggle';
 import { useFavoriteProjection } from './use-favorite-projection';
 import { sharedFavoriteSetting } from './shared-favorite-setting';
 import {
     importLocalFavorites,
+    libraryCredentialKey,
     resolveFavoriteConflict,
     FavoritesError,
     ServerFavorites,
     commitFavoriteResult,
     favoriteContextKey,
     favoritePersonalScope,
-    isFavoriteItem,
-    isSharedFavorite,
     loggedProviderGateway,
-    mediaFavoriteReference,
     mergeFavoriteSource,
     pendingFavorites,
-    queueFavorite,
     resolveFavoriteEntries,
     sameFavoriteScope,
     sharedFavoriteCounts,
 } from '@iptvnator/tv/data-access';
-import {
-    LatestRequest,
-    type Media,
-    type Source,
-    type UserData,
-} from '@iptvnator/tv/util';
+import { LatestRequest, type Source, type UserData } from '@iptvnator/tv/util';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 function client(start: UserData) {
@@ -33,7 +26,8 @@ function client(start: UserData) {
         start.library!.url,
         start.library!.token,
         start.library!.instanceId,
-        favoritePersonalScope(start)
+        favoritePersonalScope(start),
+        start.library!.access
     );
 }
 
@@ -209,56 +203,17 @@ export function useFavoritesSync(
         }
     }
 
-    /** False delegates episodes/unlinked items and TV-only removals to local storage. */
-    async function toggle(item: Media): Promise<boolean> {
-        if (!user.ownsView()) return true;
-        const start = current();
-        const source = start.sources.find((s) => s.id === item.sourceId);
-        if (
-            start.favoritesMode !== 'shared' ||
-            !start.library ||
-            !source?.libraryId ||
-            item.kind === 'episode'
-        )
-            return false;
-        if (
-            !isSharedFavorite(start, item) &&
-            start.favorites.some((m) => m.id === item.id) &&
-            isFavoriteItem(start, item)
-        )
-            return false;
-        const abort = { signal: user.viewSignal };
-        try {
-            const content = await mediaFavoriteReference(item, source);
-            if (!content) return false;
-            if (!owns(start, abort.signal, source)) return true;
-            const context = await contextFor(
-                client(start),
-                start,
-                source,
-                abort.signal
-            );
-            await latest.current.update((d) =>
-                owns(start, abort.signal, source)
-                    ? queueFavorite(
-                          d,
-                          source,
-                          item,
-                          !isFavoriteItem(d, item),
-                          context,
-                          content,
-                          start.favoritesConsent,
-                          d.favoritesDeviceId
-                      ).data
-                    : d
-            );
-            if (!latest.current.playing) void sync();
-        } catch {
-            if (owns(start, abort.signal, source))
-                setError('The shared favorite could not be changed.');
-        }
-        return true;
-    }
+    const optimistic = useFavoriteToggle({
+        user,
+        latest,
+        current,
+        owns,
+        setError,
+        sync,
+        contextFor: (start, source, signal) =>
+            contextFor(client(start), start, source, signal),
+    });
+    const { toggle } = optimistic;
 
     async function uploadLocal(): Promise<number> {
         if (!user.ownsView()) return 0;
@@ -363,20 +318,14 @@ export function useFavoritesSync(
         data.favoritesConsent,
         data.library?.instanceId,
         data.library?.url,
-        data.library?.token,
+        libraryCredentialKey(data.library),
         links,
         playing,
     ]);
 
     const projection = useFavoriteProjection(data, user.viewSignal);
     return {
-        bindings: {
-            favorite: async (item: Media) => {
-                if (!(await toggle(item))) await user.favorite(item);
-            },
-            isFavorite: (item: Media) => isFavoriteItem(data, item),
-            favoriteItems: projection.items,
-        },
+        bindings: optimistic.bindings(projection.items),
         conflicts: projection.conflicts,
         resolve,
         busy,

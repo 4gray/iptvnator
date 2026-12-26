@@ -1,6 +1,7 @@
+import { TvSearchField } from './tv-search-field';
+import { CategoryPicker } from './category-picker';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
-import { storedMediaPoster } from '@iptvnator/tv/data-access';
 import { CatalogOrder, CatalogSortNotice } from './catalog-order';
 import {
     Empty,
@@ -12,10 +13,13 @@ import {
 } from '@iptvnator/tv/ui';
 import { mediaTitle, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
-import { ViewingCard } from './viewing-card';
+import { ViewingCard, type ViewingCardActions } from './viewing-card';
 import { useHomeFocus } from './use-home-focus';
 /** Home rails after Continue watching and Recent channels, in order. */
-function homeRails(tv: TvModel): [string, string, Media[]][] {
+export function homeRails(
+    tv: TvModel,
+    favorites = tv.favoriteItems()
+): [string, string, Media[]][] {
     const catalogSource =
         tv.data.sources.find((s) => s.id === tv.data.activeId)?.name ??
         'Selected source';
@@ -23,16 +27,12 @@ function homeRails(tv: TvModel): [string, string, Media[]][] {
         [
             'favorite-channels',
             'Favorite channels',
-            tv
-                .favoriteItems()
-                .filter((m) => m.kind === 'live')
-                .slice(0, 8),
+            favorites.filter((m) => m.kind === 'live').slice(0, 8),
         ],
         [
             'saved-movies',
             'Saved films',
-            tv
-                .favoriteItems()
+            favorites
                 .filter((m) => m.kind === 'movie')
                 .slice(-12)
                 .reverse(),
@@ -40,8 +40,7 @@ function homeRails(tv: TvModel): [string, string, Media[]][] {
         [
             'saved-series',
             'Saved series',
-            tv
-                .favoriteItems()
+            favorites
                 .filter((m) => m.kind === 'series' || m.kind === 'episode')
                 .slice(-12)
                 .reverse(),
@@ -68,15 +67,15 @@ export function Home({
     feature,
     actions,
     detailsBusy,
+    artwork,
 }: {
     tv: TvModel;
     feature: HomeFeature;
-    actions: {
-        open: (item: Media) => void;
-        play: (item: Media) => void;
-        leave: () => void;
-    };
+    actions: ViewingCardActions;
     detailsBusy: boolean;
+    artwork: ((item: Media) => string | undefined) & {
+        failed: (item: Media, url: string) => void;
+    };
 }) {
     const sourceName = (item: Media) =>
         tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
@@ -87,7 +86,8 @@ export function Home({
         select: feature.select,
         leave: actions.leave,
     });
-    const rails = homeRails(tv);
+    const favorites = tv.favoriteItems();
+    const rails = homeRails(tv, favorites);
     return (
         <>
             <Hero
@@ -110,6 +110,10 @@ export function Home({
                                         key={p.item.id}
                                         tv={tv}
                                         progress={p}
+                                        poster={artwork(p.item)}
+                                        onArtworkFailure={(url) =>
+                                            artwork.failed(p.item, url)
+                                        }
                                         actions={actions}
                                     />
                                 ))}
@@ -117,7 +121,11 @@ export function Home({
                         </HorizontalRail>
                     </section>
                 ) : null}
-                <RecentChannels data={tv.data} play={actions.play} />
+                <RecentChannels
+                    data={tv.data}
+                    play={actions.play}
+                    artwork={artwork}
+                />
                 {rails
                     .filter(([, , list]) => list.length)
                     .map(([railId, title, list]) => (
@@ -136,19 +144,11 @@ export function Home({
                                             item={{
                                                 ...item,
                                                 title: mediaTitle(item),
-                                                poster: storedMediaPoster(
-                                                    item,
-                                                    tv.data.sources.find(
-                                                        (s) =>
-                                                            s.id ===
-                                                            item.sourceId
-                                                    ),
-                                                    [
-                                                        ...tv.home,
-                                                        ...tv.favoriteItems(),
-                                                    ]
-                                                ),
+                                                poster: artwork(item),
                                             }}
+                                            onArtworkFailure={(url) =>
+                                                artwork.failed(item, url)
+                                            }
                                             open={() => actions.open(item)}
                                             sourceName={sourceName(item)}
                                         />
@@ -158,7 +158,7 @@ export function Home({
                         </section>
                     ))}
                 {!history.length &&
-                !tv.favoriteItems().length &&
+                !favorites.length &&
                 !tv.home.length &&
                 !tv.busy ? (
                     <Empty>
@@ -198,22 +198,19 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
     return (
         <>
             <div class="catalog-filters">
-                <label class="catalog-search">
-                    <span class="filter-label">Search this source</span>
-                    <input
-                        type="search"
-                        aria-label="Search this source"
-                        placeholder="Search this source"
-                        value={r.query}
-                        onInput={(e) =>
-                            tv.setRoute({
-                                ...r,
-                                query: e.currentTarget.value,
-                                page: 0,
-                            })
-                        }
-                    />
-                </label>
+                <TvSearchField
+                    tv={tv}
+                    label="Search this source"
+                    placeholder={
+                        r.view === 'movies'
+                            ? 'Search movies'
+                            : r.view === 'series'
+                              ? 'Search series'
+                              : 'Search this source'
+                    }
+                    focusKey="catalog-search"
+                    className="catalog-search"
+                />
                 {r.view === 'search' ? (
                     <label>
                         <span class="filter-label">Content</span>
@@ -236,23 +233,26 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                         />
                     </label>
                 ) : null}
-                <label>
-                    <span class="filter-label">Category</span>
-                    <TvSelect
-                        label="Category"
-                        value={r.category}
-                        options={[
-                            { value: '', label: 'All categories' },
-                            ...tv.catalog.categories.map((c) => ({
-                                value: c.id,
-                                label: c.name,
-                            })),
-                        ]}
-                        onChange={(value) =>
-                            tv.setRoute({ ...r, category: value, page: 0 })
-                        }
-                    />
-                </label>
+                <CategoryPicker
+                    key={JSON.stringify([
+                        tv.data.activeId,
+                        tv.categorySelection.scope,
+                        r.kind,
+                    ])}
+                    selection={tv.categorySelection}
+                    client={tv.guideClient}
+                    m3u={
+                        tv.data.sources.find((s) => s.id === tv.data.activeId)
+                            ?.provider === 'm3u'
+                    }
+                    kind={r.kind}
+                    browse={{
+                        current: r.category,
+                        categories: tv.catalog.categories,
+                        choose: (value) =>
+                            tv.setRoute({ ...r, category: value, page: 0 }),
+                    }}
+                />
                 {r.kind === 'movie' || r.kind === 'series' ? (
                     <CatalogOrder tv={tv} kind={r.kind} />
                 ) : null}
@@ -261,6 +261,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             <VirtualCollection
                 key={tv.catalogKey}
                 layout={r.kind === 'live' ? 'stations' : 'posters'}
+                widePosterColumns={7}
                 items={list}
                 more={tv.hasMore}
                 busy={tv.catalogBusy}
@@ -279,7 +280,9 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             />
             {!tv.busy && !list.length ? (
                 <Empty>
-                    No titles in this category. Try another category or search.
+                    {r.view === 'search' && !r.query.trim()
+                        ? 'Enter a title to search.'
+                        : 'No titles in this category. Try another category or search.'}
                 </Empty>
             ) : null}
         </>

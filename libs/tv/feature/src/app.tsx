@@ -6,6 +6,7 @@ import { LiveOverlay, useLiveOverlay } from './live-overlay';
 import { useLiveBrowse } from './use-live-browse';
 import { useVodSequence } from './use-vod-sequence';
 import { useHomeFeature } from './use-home-feature';
+import { useArtworkPresentation } from './use-home-artwork';
 import { PageHeader } from './page-header';
 import { Favorites } from './favorites';
 import { History } from './history';
@@ -22,7 +23,6 @@ import { Detail } from './detail';
 import { useDetailSeason } from './use-detail-season';
 import { Live } from './live';
 import { Backdrop, pointerMoved } from '@iptvnator/tv/ui';
-import { useMetadata } from './use-metadata';
 import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
 import { NativePlayerView } from './native-player-view';
@@ -40,11 +40,7 @@ export function TvApp({
     session: ProfileSession;
 }) {
     const personMemory = useRef<FilmographyMemory>(new WeakMap());
-    const settingsMemory = useRef<SettingsMemory>({
-        category: 'connection',
-        controls: {},
-        scroll: {},
-    });
+    const settingsMemory = useRef(createSettingsMemory());
     const video = useRef<HTMLVideoElement>(null);
     const tv = useTv(video, session);
     const backendUnavailable = useBackendUnavailable({
@@ -104,29 +100,19 @@ export function TvApp({
     const r = tv.route;
     const vod = useVodSequence(tv);
     const feature = useHomeFeature(tv, vod.lists, vod.revision);
-    const cinematic = r.view === 'home' || r.view === 'detail';
-    const metadata = useMetadata(
-        r.view === 'detail'
-            ? tv.selected
-            : r.view === 'home'
-              ? feature.item
-              : undefined,
-        tv.data.tmdb
-    );
-    const display = {
-        ...tv,
-        selected: r.view === 'detail' ? metadata.item : tv.selected,
-        home:
-            r.view === 'home' && metadata.item
-                ? tv.home.map((item) =>
-                      item.id === metadata.item?.id ? metadata.item : item
-                  )
-                : tv.home,
-    };
+    const {
+        artworkCache,
+        homeArtwork,
+        cinematic,
+        metadata,
+        featured,
+        display,
+    } = useArtworkPresentation(tv, feature);
     const controls = usePlayerControls(
         tv.fullscreen,
-        !!overlay.panel || (video.current?.paused ?? true),
-        playerNeedsAttention(tv, vod, homeActions, seriesDetails)
+        !!overlay.panel || !tv.player.current?.canAutoHideControls,
+        playerNeedsAttention(tv, vod, homeActions, seriesDetails),
+        !!tv.player.current?.hasVerifiedPictureMotion
     );
     const openSources = () => {
         homeActions.leave();
@@ -145,25 +131,14 @@ export function TvApp({
             />
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
-                class={
-                    cinematic
-                        ? `cinematic-page ${r.view}-page`
-                        : r.view === 'settings'
-                          ? 'settings-page'
-                          : r.view === 'live'
-                            ? 'live-page'
-                            : ''
-                }
+                {...sourcePageProps(r.view, cinematic, tv)}
             >
-                {cinematic ? <Backdrop item={metadata.item} /> : null}
+                {cinematic ? <Backdrop item={featured} /> : null}
                 <PageHeader tv={tv} cancelOpening={homeActions.leave} />
                 <HomeSourceStatus actions={homeActions} />
-                {metadata.failed ? (
-                    <div class="metadata-notice" role="status">
-                        TMDB is unavailable. Showing provider information.
-                        <button onClick={metadata.retry}>Retry metadata</button>
-                    </div>
-                ) : null}
+                {r.view !== 'detail' && (
+                    <TitleMetadataNotice metadata={metadata} />
+                )}
                 <ConnectionAlerts
                     backendError={backendUnavailable.error}
                     retryBackend={backendUnavailable.tryAgain}
@@ -183,15 +158,11 @@ export function TvApp({
                 {tv.reconnectStatus ? (
                     <p role="status">{tv.reconnectStatus}</p>
                 ) : null}
-                {tv.busy ? (
-                    <div class="loading" role="status">
-                        Connecting to your source…
-                    </div>
-                ) : null}
                 {r.view === 'home' ? (
                     <Home
                         tv={display}
-                        feature={{ ...feature, item: metadata.item }}
+                        feature={{ ...feature, item: featured }}
+                        artwork={homeArtwork}
                         actions={homeActions}
                         detailsBusy={seriesDetails.busy || homeActions.pending}
                     />
@@ -214,9 +185,17 @@ export function TvApp({
                         openGrid={overlay.openGrid}
                     />
                 ) : r.view === 'favorites' ? (
-                    <Favorites tv={tv} actions={homeActions} />
+                    <Favorites
+                        tv={tv}
+                        actions={homeActions}
+                        artworkCache={artworkCache}
+                    />
                 ) : r.view === 'history' ? (
-                    <History tv={tv} actions={homeActions} />
+                    <History
+                        tv={tv}
+                        actions={homeActions}
+                        artworkCache={artworkCache}
+                    />
                 ) : r.view === 'person' ? (
                     <PersonPage
                         key={`${tv.data.activeId}:${r.person?.tmdbId}`}
@@ -225,14 +204,18 @@ export function TvApp({
                         memory={personMemory.current}
                     />
                 ) : r.view === 'detail' ? (
-                    <Detail
-                        key={r.item?.id}
-                        tv={display}
-                        metadataClient={metadata.client}
-                        metadataLoading={metadata.loading}
-                        season={detailSeason.season}
-                        selectSeason={detailSeason.select}
-                    />
+                    <>
+                        <Detail
+                            key={r.item?.id}
+                            tv={display}
+                            metadataClient={metadata.client}
+                            metadataLoading={metadata.loading}
+                            season={detailSeason.season}
+                            selectSeason={detailSeason.select}
+                        />
+                        <TitleMetadataNotice metadata={metadata} />
+                        <TitleLoading busy={tv.busy} />
+                    </>
                 ) : (
                     <CatalogScreen tv={tv} />
                 )}
@@ -261,6 +244,32 @@ export function TvApp({
     );
 }
 
+function sourcePageProps(
+    view: string,
+    cinematic: boolean,
+    tv: { busy: boolean; catalogRetaining: boolean }
+) {
+    const loading = view !== 'detail' && tv.busy && !tv.catalogRetaining;
+    return { class: pageClass(view, cinematic, loading), 'aria-busy': loading };
+}
+
+function pageClass(view: string, cinematic: boolean, loading: boolean) {
+    const suffix = loading ? ' loading' : '';
+    if (cinematic) return `cinematic-page ${view}-page${suffix}`;
+    if (view === 'settings' || view === 'live') return `${view}-page${suffix}`;
+    return ['movies', 'series', 'search'].includes(view)
+        ? 'catalogue-page' + suffix
+        : suffix;
+}
+
+function createSettingsMemory(): SettingsMemory {
+    return {
+        category: 'connection',
+        controls: {},
+        scroll: {},
+    };
+}
+
 function profileNav(session: ProfileSession) {
     const profile =
         session.repo.current?.activeProfile ??
@@ -273,4 +282,24 @@ function profileNav(session: ProfileSession) {
               open: session.openPicker,
           }
         : undefined;
+}
+
+function TitleMetadataNotice({
+    metadata,
+}: {
+    metadata: { failed: boolean; retry: () => void };
+}) {
+    return metadata.failed ? (
+        <div class="metadata-notice" role="status">
+            TMDB is unavailable. Showing provider information.{' '}
+            <button onClick={metadata.retry}>Retry metadata</button>
+        </div>
+    ) : null;
+}
+function TitleLoading({ busy }: { busy: boolean }) {
+    return busy ? (
+        <div class="loading" role="status">
+            Loading title information.
+        </div>
+    ) : null;
 }

@@ -108,7 +108,10 @@ test('latest search wins, missing artwork and empty catalogs remain usable', asy
     await expect(page.locator('.poster-card')).toHaveCount(0);
     await expect(page.locator('.empty')).toBeVisible();
     await fillTvField(search, '');
-    await expect(page.locator('.poster-card')).toHaveCount(40);
+    await expect(page.locator('.poster-card')).toHaveCount(0);
+    await expect(page.getByText('Enter a title to search.')).toBeVisible();
+    await fillTvField(search, 'star');
+    await expect(page.locator('.poster-card').first()).toBeVisible();
     await expect(page.locator('.poster-fallback').first()).toBeVisible();
 });
 test('confirmed VOD position survives reload and resumes on the same title', async ({
@@ -279,8 +282,12 @@ test('Back on Home cancels a pending source connection and offers a retry', asyn
         await page.getByRole('button', { name: 'Edit', exact: true }).click();
         await page.getByRole('button', { name: 'Save and connect' }).click();
         await expect.poll(connection.requested).toBe(true);
-        await expect(page.locator('.loading')).toContainText(
-            'Connecting to your source'
+        await expect(page.locator('main.loading')).toHaveAttribute(
+            'aria-busy',
+            'true'
+        );
+        await expect(page.getByText(/Connecting to your source/i)).toHaveCount(
+            0
         );
         await page.keyboard.press('Escape');
         await expect(page.getByRole('alert')).toContainText(
@@ -324,9 +331,13 @@ for (const screen of ['Movies', 'Settings']) {
             await expect(
                 page.locator('[data-focus="nav:home"]')
             ).toHaveAttribute('aria-current', 'page');
-            await expect(page.locator('.loading')).toContainText(
-                'Connecting to your source'
+            await expect(page.locator('main.loading')).toHaveAttribute(
+                'aria-busy',
+                'true'
             );
+            await expect(
+                page.getByText(/Connecting to your source/i)
+            ).toHaveCount(0);
             connection.release();
             await expect(page.locator('.loading')).toBeHidden();
             await expect(page.getByRole('alert')).toHaveCount(0);

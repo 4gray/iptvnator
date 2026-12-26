@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from './cloudflare-access-session';
 import type { SharedFavoriteEntry, Source, UserData } from '@iptvnator/tv/util';
 import { userDataOwner, userDataScope } from './profile-runtime-owner';
 import {
@@ -98,7 +99,8 @@ export function sameFavoriteScope(
         !!start.library &&
         current.library.instanceId === start.library.instanceId &&
         current.library.url === start.library.url &&
-        current.library.token === start.library.token &&
+        libraryCredentialKey(current.library) ===
+            libraryCredentialKey(start.library) &&
         (!source ||
             current.sources.some(
                 (candidate) =>
@@ -107,6 +109,10 @@ export function sameFavoriteScope(
                     candidate.provider === source.provider &&
                     candidate.url === source.url &&
                     candidate.username === source.username &&
+                    candidate.password === source.password &&
+                    candidate.userAgent === source.userAgent &&
+                    candidate.referrer === source.referrer &&
+                    candidate.origin === source.origin &&
                     candidate.macAddress === source.macAddress
             ))
     );
