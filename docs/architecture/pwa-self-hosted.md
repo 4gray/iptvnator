@@ -1248,6 +1248,13 @@ after the provider download and parsing finish. The backend allows up to 120
 seconds of provider inactivity per HTTP hop, so the proxy needs room for the
 rest of the transfer and parsing.
 
+The bundled nginx (also `docker/tv/nginx.conf`) writes no access log and sends
+only `crit` and worse errors to `/dev/stderr`: `/api/xtream` carries the provider
+login in its query string, nginx prints the request line with every
+request-bound error, and nothing rotates files in the container. Configuration
+and bind errors still reach the container log. A `crit` error bound to a request,
+such as a full disk while buffering, still includes its URL.
+
 When hosting behind another domain, set `CLIENT_URL` to the browser origin and
 keep `BACKEND_URL=/api` unless the reverse proxy exposes the backend elsewhere.
 Only set `IPTVNATOR_PROXY_ALLOW_PRIVATE_NETWORKS=1` when the self-hosted
