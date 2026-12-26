@@ -1,0 +1,227 @@
+import { __databaseConnectionTestHooks as hooks } from '@iptvnator/shared/database';
+import * as schema from '@iptvnator/shared/database/schema';
+import {
+    rowsOfXtreamContentTextRead,
+    XTREAM_DATABASE_PERFORMANCE_PHASE,
+    type XtreamContentTextRead,
+} from '@iptvnator/shared/interfaces';
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import type { AppDatabase } from '../database/database.types';
+import { CATALOG_OPERATIONS } from './database-worker-catalog-operations';
+import type { WorkerOperationContext } from './database-worker-operation-context';
+import {
+    startWorkerPerformanceCapture,
+    type WorkerPerformanceCapture,
+} from './worker-performance-capture';
+
+jest.mock('./database.worker-connection', () => ({
+    getWorkerSqlite: jest.fn(),
+    optimizeWorkerDatabase: jest.fn(),
+}));
+
+describe('full Xtream list read as text', () => {
+    let sqlite: Database.Database;
+    let db: AppDatabase;
+
+    beforeEach(() => {
+        jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        sqlite = new Database(':memory:');
+        sqlite.pragma('foreign_keys = ON');
+        hooks.createTables(sqlite);
+        db = drizzle(sqlite, { schema });
+        db.insert(schema.playlists)
+            .values([
+                { id: 'synthetic', name: 'Synthetic Source', type: 'xtream' },
+                { id: 'empty', name: 'Empty Source', type: 'xtream' },
+            ])
+            .run();
+        db.insert(schema.categories)
+            .values([
+                {
+                    id: 1,
+                    playlistId: 'synthetic',
+                    xtreamId: 101,
+                    name: 'Synthetic Live',
+                    type: 'live',
+                },
+                {
+                    id: 2,
+                    playlistId: 'synthetic',
+                    xtreamId: 201,
+                    name: 'Synthetic Films',
+                    type: 'movies',
+                },
+                {
+                    id: 3,
+                    playlistId: 'synthetic',
+                    xtreamId: 301,
+                    name: 'Synthetic Shows',
+                    type: 'series',
+                },
+            ])
+            .run();
+        // Titles a hand-written serializer would trip over, and every
+        // nullable column both filled and empty.
+        db.insert(schema.content)
+            .values([
+                {
+                    id: 10,
+                    categoryId: 2,
+                    xtreamId: 1,
+                    title: 'Film "One" \\ caf\u00e9 \u5317\u6975\u5149 \u{1F3AC}',
+                    type: 'movie',
+                    rating: '7.5',
+                    added: '1700000300',
+                    catalogAdded: 1_700_000_900_000,
+                    posterUrl: 'https://images.example.test/one.png',
+                    directSource: 'https://streams.example.test/one.mkv',
+                    providerOrder: 2048,
+                },
+                {
+                    id: 11,
+                    categoryId: 2,
+                    xtreamId: 2,
+                    title: 'Film\nTwo\u2028</script>\u0000',
+                    type: 'movie',
+                    rating: null,
+                    added: null,
+                },
+                {
+                    id: 12,
+                    categoryId: 2,
+                    xtreamId: 9_007_199_254_740_991,
+                    title: '',
+                    type: 'movie',
+                    rating: '10',
+                    added: 'soon',
+                },
+                {
+                    id: 20,
+                    categoryId: 3,
+                    xtreamId: 3,
+                    title: 'Show One',
+                    type: 'series',
+                    added: '1700000100',
+                },
+                {
+                    id: 30,
+                    categoryId: 1,
+                    xtreamId: 4,
+                    title: 'Channel One',
+                    type: 'live',
+                    epgChannelId: 'channel.one.example',
+                    tvArchive: 1,
+                    tvArchiveDuration: 7,
+                },
+                {
+                    id: 31,
+                    categoryId: 1,
+                    xtreamId: 5,
+                    title: 'Channel Two',
+                    type: 'live',
+                    tvArchive: 0,
+                },
+            ])
+            .run();
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        sqlite.close();
+    });
+
+    function read(
+        payload: Record<string, unknown>,
+        performanceCapture: WorkerPerformanceCapture | null = null
+    ): Promise<unknown> {
+        return CATALOG_OPERATIONS['DB_GET_CONTENT']({
+            db,
+            message: { payload },
+            performanceCapture,
+        } as unknown as WorkerOperationContext) as Promise<unknown>;
+    }
+
+    it.each([
+        ['movie', 3],
+        ['series', 1],
+        ['live', 2],
+    ])('hands over the same %s rows', async (type, count) => {
+        const rows = (await read({ playlistId: 'synthetic', type })) as Array<
+            Record<string, unknown>
+        >;
+        const answer = (await read({
+            playlistId: 'synthetic',
+            type,
+            text: true,
+        })) as XtreamContentTextRead;
+
+        expect(rows).toHaveLength(count);
+        expect(Object.keys(answer).sort()).toEqual(['count', 'rowsText']);
+        expect(answer.count).toBe(count);
+        const parsed = rowsOfXtreamContentTextRead(answer);
+        expect(parsed).toEqual(rows);
+        // Same fields in the same order, `null` where a column is empty.
+        expect(parsed?.map((row) => Object.entries(row as object))).toEqual(
+            rows.map((row) => Object.entries(row))
+        );
+    });
+
+    it('hands over a list without rows as an empty list', async () => {
+        await expect(
+            read({ playlistId: 'empty', type: 'movie', text: true })
+        ).resolves.toEqual({ rowsText: '[]', count: 0 });
+    });
+
+    it.each([undefined, false, 'true', 1])(
+        'answers with the rows unless text is asked for (%s)',
+        async (text) => {
+            const rows = await read({
+                playlistId: 'synthetic',
+                type: 'movie',
+                text,
+            });
+
+            expect(Array.isArray(rows)).toBe(true);
+            expect(rows).toHaveLength(3);
+        }
+    );
+
+    it('reports the same read phase for both forms', async () => {
+        const phasesOf = async (payload: Record<string, unknown>) => {
+            const capture = startWorkerPerformanceCapture({
+                enabled: true,
+                requestId: 'request-1',
+            });
+            await read(payload, capture);
+            return capture?.phaseEvents.map(
+                ({ boundary, phase, metadata }) => ({
+                    boundary,
+                    phase,
+                    metadata,
+                })
+            );
+        };
+
+        const asRows = await phasesOf({
+            playlistId: 'synthetic',
+            type: 'movie',
+        });
+        const asText = await phasesOf({
+            playlistId: 'synthetic',
+            type: 'movie',
+            text: true,
+        });
+
+        expect(asRows).toEqual([
+            expect.objectContaining({
+                phase: XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CONTENT_READ,
+            }),
+            expect.objectContaining({
+                phase: XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_CONTENT_READ,
+                metadata: expect.objectContaining({ itemCount: 3 }),
+            }),
+        ]);
+        expect(asText).toEqual(asRows);
+    });
+});

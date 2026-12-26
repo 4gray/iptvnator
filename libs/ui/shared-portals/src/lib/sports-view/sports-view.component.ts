@@ -25,14 +25,12 @@ import {
     type SportsAir,
     type SportsAirCounts,
     type SportsViewFilters,
+    type SportsGuideChannelOption,
+    type SportsGuideMatch,
+    type SportsGuideResponse,
+    type SportsGuideShow,
+    type SportsSelection,
     type SportsViewMemory,
-} from '@iptvnator/shared/interfaces';
-import type {
-    SportsGuideChannelOption,
-    SportsGuideMatch,
-    SportsGuideResponse,
-    SportsGuideShow,
-    SportsSelection,
 } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { SportsMatchDetailComponent } from './sports-match-detail.component';
@@ -51,6 +49,7 @@ import {
     sportsDayKey,
     sportsKey,
     sportsLeagues,
+    sportsPlaying,
     sportsReasonKey,
     sportsSections,
     sportsSentence,
@@ -166,6 +165,9 @@ export class SportsViewComponent implements OnInit {
      */
     readonly memory = input<SportsViewMemory | null>(null);
 
+    /** The channel in the mini player's window; see `sportsChannelKey`. */
+    readonly playing = input<string | null>(null);
+
     readonly followsChanged = output<SportsFollows>();
     /** "Reset filters" also empties the search box, which the owner holds. */
     readonly queryCleared = output<void>();
@@ -184,6 +186,7 @@ export class SportsViewComponent implements OnInit {
     readonly sportKey = sportsSportKey;
     readonly key = sportsKey;
     readonly dayKey = sportsDayKey;
+    readonly onAir = sportsPlaying;
 
     readonly sport = signal('');
     /** All, live or replays; empty means all. */
@@ -464,7 +467,8 @@ export class SportsViewComponent implements OnInit {
     play(row: SportsMatchRow): void {
         if (row.playable)
             this.watch.emit({
-                option: row.playable.option,
+                // Pressing the playing row again is about what it plays.
+                option: this.onAir(row, this.playing()) ?? row.playable.option,
                 title: row.match.title,
             });
     }

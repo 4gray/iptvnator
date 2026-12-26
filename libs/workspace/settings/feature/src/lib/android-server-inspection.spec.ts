@@ -1,4 +1,4 @@
-import type { AndroidLibraryControls } from '@iptvnator/services';
+import type { AndroidLibraryControls } from '@iptvnator/services/android-shell-controls';
 import {
     inspectAndroidServer,
     selectAndroidServer,

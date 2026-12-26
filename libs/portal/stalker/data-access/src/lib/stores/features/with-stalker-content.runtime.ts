@@ -6,6 +6,7 @@ import { StalkerContentItem } from '../../models';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
 import { StalkerPortalRepairService } from '../../stalker-portal-repair.service';
 import { StalkerSessionService } from '../../stalker-session.service';
+import { activeStalkerGenre } from './with-stalker-content.genres';
 import { stalkerCatalogSortBy } from './with-stalker-selection.feature';
 import {
     CatalogReturn,
@@ -108,6 +109,7 @@ function currentCatalogKey(runtime: StalkerContentRuntime): string {
         category: store.selectedCategoryId(),
         search: store.searchPhrase(),
         sortBy: catalogSortBy(runtime),
+        genre: activeStalkerGenre(store),
         visibilityKey: runtime.visibilityKey(),
     });
 }

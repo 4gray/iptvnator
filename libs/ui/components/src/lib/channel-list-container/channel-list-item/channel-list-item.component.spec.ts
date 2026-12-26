@@ -1,4 +1,3 @@
-import type { Mock } from 'vitest';
 import { DatePipe } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -6,29 +5,18 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
+import { rowMenuActionsOf } from '../channel-context-menu/channel-row-menu-actions';
 import { ChannelListItemComponent } from './channel-list-item.component';
 
 describe('ChannelListItemComponent', () => {
     let fixture: ComponentFixture<ChannelListItemComponent>;
-    let programmeDialog: { open: Mock };
 
     beforeEach(async () => {
-        programmeDialog = {
-            open: vi.fn(),
-        };
-
         await TestBed.configureTestingModule({
             imports: [
                 ChannelListItemComponent,
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
-            ],
-            providers: [
-                {
-                    provide: EpgProgrammeDialogService,
-                    useValue: programmeDialog,
-                },
             ],
         }).compileComponents();
 
@@ -55,6 +43,30 @@ describe('ChannelListItemComponent', () => {
         fixture.detectChanges();
         button.click();
         expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the source beside the programme, or alone without a guide', () => {
+        const source = () =>
+            fixture.nativeElement.querySelector('.source-label');
+        fixture.detectChanges();
+        expect(source()).toBeNull();
+
+        fixture.componentRef.setInput('sourceLabel', 'Harbor Xtream');
+        fixture.detectChanges();
+        expect(source().textContent.trim()).toBe('Harbor Xtream');
+        expect(source().closest('.epg-placeholder')).not.toBeNull();
+
+        fixture.componentRef.setInput('showEpg', false);
+        fixture.detectChanges();
+        expect(source().textContent.trim()).toBe('Harbor Xtream');
+        expect(source().closest('.epg-placeholder')).toBeNull();
+
+        fixture.componentRef.setInput('statusLabel', 'Not in the catalog');
+        fixture.detectChanges();
+        expect(source().textContent.trim()).toBe('Harbor Xtream');
+        expect(source().parentElement.textContent).toContain(
+            'Not in the catalog'
+        );
     });
 
     it('shows the next logo again after a failed one, as a recycled row', () => {
@@ -136,7 +148,7 @@ describe('ChannelListItemComponent', () => {
 
         fixture.componentRef.setInput('name', 'Cartoon Network');
         fixture.componentRef.setInput('epgProgram', program);
-        fixture.componentRef.setInput('showProgramInfoButton', false);
+        fixture.componentRef.setInput('showProgramDetails', false);
         fixture.detectChanges();
 
         const times = Array.from(
@@ -180,7 +192,7 @@ describe('ChannelListItemComponent', () => {
         ).toBe(true);
     });
 
-    it('stacks the favorite button above the reserved programme-info slot', () => {
+    it('offers the programme and the favorite toggle in the menu, not as a row button', () => {
         const program: EpgProgram = {
             start: '2026-04-05 05:30:00',
             stop: '2026-04-05 06:00:00',
@@ -189,58 +201,53 @@ describe('ChannelListItemComponent', () => {
             desc: 'Current description',
             category: null,
         };
-        fixture.componentRef.setInput('name', 'Ordered Channel');
+        const requested: MouseEvent[] = [];
+        const toggled = vi.fn();
+        fixture.componentInstance.contextMenuRequested.subscribe((event) =>
+            requested.push(event)
+        );
+        fixture.componentInstance.favoriteToggled.subscribe(toggled);
         fixture.componentRef.setInput('showFavoriteButton', true);
+        fixture.componentRef.setInput('showDetailsContextMenu', true);
         fixture.componentRef.setInput('epgProgram', program);
         fixture.detectChanges();
 
-        const buttons = Array.from(
-            fixture.nativeElement.querySelectorAll('.action-buttons button'),
-            (element: Element) => element.className
+        const buttons: HTMLButtonElement[] = Array.from(
+            fixture.nativeElement.querySelectorAll('.action-buttons button')
         );
         expect(buttons).toHaveLength(2);
-        expect(buttons[0]).toContain('favorite-button');
-        expect(buttons[1]).toContain('program-info-button');
-        expect(buttons[1]).not.toContain('slot-empty');
-    });
+        buttons[1].click();
+        const actions = rowMenuActionsOf(requested[0]);
+        expect(actions?.programme).toBe(program);
+        expect(actions?.favorite?.active).toBe(false);
+        const click = new MouseEvent('click');
+        actions?.favorite?.toggle(click);
+        expect(toggled).toHaveBeenCalledWith(click);
 
-    it('opens the programme through the shared dialog service', () => {
-        const program: EpgProgram = {
-            start: '2026-04-05 05:30:00',
-            stop: '2026-04-05 06:00:00',
-            channel: 'channel-1',
-            title: 'Current Show',
-            desc: 'Current description',
-            category: null,
-        };
-        fixture.componentRef.setInput('name', 'Info Channel');
-        fixture.componentRef.setInput('epgProgram', program);
+        fixture.componentRef.setInput('showEpg', false);
+        fixture.componentRef.setInput('canFavorite', false);
         fixture.detectChanges();
-
-        // The service owns the open config, so the row opens the dialog at
-        // the same width as the timeline, list and guide.
-        fixture.nativeElement.querySelector('.program-info-button').click();
-
-        expect(programmeDialog.open).toHaveBeenCalledTimes(1);
-        expect(programmeDialog.open).toHaveBeenCalledWith(program);
+        fixture.nativeElement
+            .querySelector('.channel-list-item')
+            .dispatchEvent(new MouseEvent('contextmenu'));
+        expect(rowMenuActionsOf(requested[1])).toEqual({
+            programme: null,
+            favorite: null,
+        });
     });
 
-    it('keeps an inert info slot while the row has no programme', () => {
-        fixture.componentRef.setInput('name', 'No EPG Yet');
+    it('marks a favorite beside the name, except where every row is one', () => {
+        const mark = () =>
+            fixture.nativeElement.querySelector('.favorite-mark');
         fixture.componentRef.setInput('showFavoriteButton', true);
         fixture.detectChanges();
-
-        // The slot must exist (reserving the geometry) but be inert, so the
-        // star above it never shifts when EPG data arrives later.
-        const slot = fixture.nativeElement.querySelector(
-            '.program-info-button'
-        );
-        expect(slot).not.toBeNull();
-        expect(slot.classList.contains('slot-empty')).toBe(true);
-        expect(slot.disabled).toBe(true);
-
-        slot.click();
-        expect(programmeDialog.open).not.toHaveBeenCalled();
+        expect(mark()).toBeNull();
+        fixture.componentRef.setInput('isFavorite', true);
+        fixture.detectChanges();
+        expect(mark()).not.toBeNull();
+        fixture.componentRef.setInput('showFavoriteMark', false);
+        fixture.detectChanges();
+        expect(mark()).toBeNull();
     });
 
     it('keeps one name on the favorite toggle and reports its state', () => {
@@ -273,10 +280,7 @@ describe('ChannelListItemComponent', () => {
         );
         expect(
             buttons.map((button) => button.getAttribute('aria-label'))
-        ).toEqual([
-            'Remove from history',
-            'EPG.PROGRAM_DIALOG.SHOW_PROGRAM_DETAILS',
-        ]);
+        ).toEqual(['Remove from history']);
     });
 
     it('marks a channel its source hides, also as text', () => {
@@ -413,10 +417,6 @@ describe('ChannelListItemComponent', () => {
                 ],
                 providers: [
                     {
-                        provide: EpgProgrammeDialogService,
-                        useValue: programmeDialog,
-                    },
-                    {
                         provide: SettingsStore,
                         useValue: {
                             stripCountryPrefix: signal(true),
@@ -495,10 +495,6 @@ describe('ChannelListItemComponent with an EPG display offset', () => {
             ],
             providers: [
                 {
-                    provide: EpgProgrammeDialogService,
-                    useValue: { open: vi.fn() },
-                },
-                {
                     provide: SettingsStore,
                     useValue: {
                         stripCountryPrefix: signal(false),
@@ -527,7 +523,7 @@ describe('ChannelListItemComponent with an EPG display offset', () => {
 
         fixture.componentRef.setInput('name', 'Cartoon Network');
         fixture.componentRef.setInput('epgProgram', program);
-        fixture.componentRef.setInput('showProgramInfoButton', false);
+        fixture.componentRef.setInput('showProgramDetails', false);
         fixture.detectChanges();
 
         const times = Array.from(

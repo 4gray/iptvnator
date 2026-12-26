@@ -83,7 +83,7 @@
         } @else {
             <app-workspace-context-category-view
                 [columnHandoff]="presentation() === 'sidebar'"
-                [items]="filteredStalkerCategories()"
+                [items]="stalkerRailCategories()"
                 [selectedCategoryId]="$any(stalkerSelectedCategoryId())"
                 [itemCounts]="stalkerCategoryItemCounts()"
                 [showCounts]="stalkerShowCounts()"
