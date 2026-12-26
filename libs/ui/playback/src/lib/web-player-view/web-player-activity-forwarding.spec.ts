@@ -59,6 +59,7 @@ function harness(enabled = true, startTime = 60) {
             started: vi.fn(),
             ended: vi.fn(),
         },
+        finiteStreams: { report: vi.fn() },
     });
     const ownership: PlaybackApplicationOwnership = {
         binding: null,

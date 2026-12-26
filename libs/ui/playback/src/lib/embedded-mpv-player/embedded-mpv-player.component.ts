@@ -58,6 +58,7 @@ import {
 } from './embedded-mpv-dock-layout';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
 import { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-actions';
+import { embeddedMpvTimeUpdate } from './embedded-mpv-finite-source';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
@@ -675,11 +676,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             // could feed back into playback inputs and restart the stream).
             untracked(() => {
                 this.volume.set(session.volume);
-                this.timeUpdate.emit({
-                    currentTime: session.positionSeconds,
-                    duration: session.durationSeconds ?? 0,
-                    playing: session.status === 'playing',
-                });
+                this.timeUpdate.emit(embeddedMpvTimeUpdate(session));
                 this.legacyInteractions.scheduleControlsHide();
             });
         });

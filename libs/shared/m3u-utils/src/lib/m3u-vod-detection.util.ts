@@ -144,14 +144,25 @@ export function isLikelyM3uVod(
     );
 }
 
+/**
+ * Whether an entry may be presented as a movie once it is known to be VOD:
+ * not radio, DASH, a `/series/` path or a name with an episode marker.
+ */
+export function canBeM3uMovie(
+    channel: Pick<Channel, 'url' | 'name' | 'radio'> | null | undefined
+): boolean {
+    return (
+        !!channel?.url &&
+        channel.radio !== 'true' &&
+        !isDashStreamUrl(channel.url) &&
+        !hasEpisodeMarker(channel.name) &&
+        !pathSegmentsOf(channel.url).includes(SERIES_PATH_SEGMENT)
+    );
+}
+
 /** Movie-only metadata gate; episodes still receive VOD playback controls. */
 export function isLikelyM3uMovie(
     channel: Pick<Channel, 'url' | 'name' | 'radio'> | null | undefined
 ): boolean {
-    return (
-        !!channel &&
-        isLikelyM3uVod(channel) &&
-        !hasEpisodeMarker(channel.name) &&
-        !pathSegmentsOf(channel.url).includes(SERIES_PATH_SEGMENT)
-    );
+    return isLikelyM3uVod(channel) && canBeM3uMovie(channel);
 }

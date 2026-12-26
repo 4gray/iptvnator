@@ -28,6 +28,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import {
     applyChannelNameStrip,
+    canBeM3uMovie,
     getM3uArchiveDays,
     getM3uCatchupWindowEndSeconds,
     extractDrmFromRaw,
@@ -129,7 +130,10 @@ import {
 } from '@iptvnator/services';
 import { RecordingsService } from '@iptvnator/services/recordings';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
-import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
+import {
+    FiniteStreamsService,
+    PlaybackHistoryGate,
+} from '@iptvnator/playback/data-access';
 import {
     Channel,
     channelHiddenTest,
@@ -163,6 +167,8 @@ import { createLogger } from '@iptvnator/shared/logging';
 const logger = createLogger('Player');
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
+/** Shorter found VOD (a clip, a music video) keeps the channel layout. */
+const FOUND_MOVIE_MIN_SECONDS = 600;
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
 const M3U_GROUPS_SIDEBAR_STORAGE_KEY = 'm3u-groups-sidebar-width';
 const M3U_SIDEBAR_MIN_WIDTH = 200;
@@ -241,6 +247,7 @@ export class VideoPlayerComponent
     private readonly dataService = inject(DataService);
     private readonly playlistsService = inject(PlaylistsService);
     private readonly historyGate = inject(PlaybackHistoryGate);
+    private readonly finiteStreams = inject(FiniteStreamsService);
     private readonly playlistContext = inject(PlaylistContextFacade);
     private readonly router = inject(Router);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -440,15 +447,41 @@ export class VideoPlayerComponent
             : VideoPlayer.Html5Player
     );
     /**
-     * The active channel is a movie FILE (URL-shape heuristic) and the user
-     * has TMDB enrichment plus the recognition toggle on — the content area
-     * shows the VOD detail experience instead of the player + EPG zone.
-     * Synchronous on purpose: the layout is chosen at activation, and the
-     * TMDB lookup inside the detail host only patches metadata afterwards.
+     * The active channel is a movie and the user has TMDB enrichment plus the
+     * recognition toggle on — the content area shows the VOD detail
+     * experience instead of the player + EPG zone. The URL shape decides at
+     * activation; a film whose URL looks like a channel switches once, when
+     * the player finds its length. The TMDB lookup never decides the layout.
      */
-    readonly showMovieDetail = computed(() => {
-        const channel = this.activeChannel();
-        return !!channel && this.opensMovieDetail(channel);
+    readonly showMovieDetail = computed(
+        () => this.contentLayout() === 'movie-detail'
+    );
+
+    /**
+     * Opening the movie page replaces the player, which would end fullscreen,
+     * and doing it afterwards would restart the film from the beginning. So a
+     * film found in fullscreen keeps the player until another channel opens.
+     */
+    private readonly contentLayout = linkedSignal<
+        { url: string | undefined; opens: boolean },
+        'player' | 'kept-player' | 'movie-detail'
+    >({
+        source: () => {
+            const channel = this.activeChannel();
+            return {
+                url: channel?.url,
+                opens: !!channel && this.opensMovieDetail(channel),
+            };
+        },
+        computation: ({ url, opens }, previous) => {
+            const before =
+                previous?.source.url === url ? previous?.value : undefined;
+            if (before === 'kept-player') return before;
+            if (!opens) return 'player';
+            return before === 'player' && document.fullscreenElement
+                ? 'kept-player'
+                : 'movie-detail';
+        },
     });
 
     /**
@@ -460,7 +493,10 @@ export class VideoPlayerComponent
         return (
             this.settingsStore.m3uVodDetails?.() !== false &&
             this.tmdbEnrichment.isEnabled() &&
-            isLikelyM3uMovie(channel)
+            (isLikelyM3uMovie(channel) ||
+                (canBeM3uMovie(channel) &&
+                    (this.finiteStreams.durationOf(channel.url) ?? 0) >=
+                        FOUND_MOVIE_MIN_SECONDS))
         );
     }
     /** Full multi-day programme window for the active channel (timeline). */
@@ -589,6 +625,8 @@ export class VideoPlayerComponent
         }
 
         const streamUrl = `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`;
+        const looksLive =
+            !this.activePlaybackUrl() && !isLikelyM3uVod(activeChannel);
         return {
             streamUrl,
             // Back from the mini player: an M3U movie has no saved position.
@@ -598,7 +636,9 @@ export class VideoPlayerComponent
                 activeChannel.tvg?.name ||
                 playbackTarget.url,
             thumbnail: activeChannel.tvg?.logo ?? null,
-            isLive: !this.activePlaybackUrl() && !isLikelyM3uVod(activeChannel),
+            isLive:
+                looksLive && this.finiteStreams.durationOf(streamUrl) === null,
+            isLiveAssumed: looksLive,
             catalogIdentity:
                 playlist && !this.activePlaybackUrl()
                     ? {

@@ -21,6 +21,11 @@ export interface ResolvedPortalPlayback {
     title: string;
     thumbnail?: string | null;
     isLive?: boolean;
+    /**
+     * `isLive` is a guess from the URL (M3U). The players may find a fixed
+     * length and then treat the stream as VOD; see `FiniteStreamsService`.
+     */
+    isLiveAssumed?: boolean;
     /** Playlist entry identity, independent of expiring stream URLs. */
     catalogIdentity?: {
         playlistId: string;
