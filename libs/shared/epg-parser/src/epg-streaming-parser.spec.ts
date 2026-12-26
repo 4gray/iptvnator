@@ -424,10 +424,13 @@ describe('streamed XMLTV programme batches', () => {
         const mixed = programme(
             '<title>Text</title><desc><![CDATA[<br>]]></desc>'
         );
-        const xml = header + plain + listing + mixed + detailed + '</tv>';
+        // Start in the ordinary text matcher, switch on the first section,
+        // then accept both forms until the end of the run.
+        const prefix = header + plain + detailed;
+        const xml = prefix + listing + mixed + detailed + '</tv>';
         const reference = expectSaxInput(xml, header + plain + '</tv>');
         for (let i = 1; i < listing.length; i++) {
-            const cut = header.length + plain.length + i;
+            const cut = prefix.length + i;
             expect(
                 parse([xml.slice(0, cut), xml.slice(cut)], true)
             ).toStrictEqual(reference);
