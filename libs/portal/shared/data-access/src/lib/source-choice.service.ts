@@ -97,6 +97,17 @@ export class SourceChoiceService {
         );
     }
 
+    /**
+     * The source's status for a list that shows it. A failure that may be the
+     * connection's counts as unknown. Reactive.
+     */
+    knownStatus(playlistId: string): SourceStatus | undefined {
+        const status = this.sources().get(playlistId)?.status;
+        return status?.reachability === 'bad' && !this.isConfirmed(status)
+            ? { reachability: 'unknown' }
+            : status;
+    }
+
     private rank(
         status: SourceStatus | undefined,
         current: boolean,

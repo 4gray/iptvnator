@@ -21,6 +21,14 @@ concurrency:
 permissions:
     contents: read
 
+# A stalled git fetch fails after 60 s below 1000 B/s instead of hanging for
+# 10+ minutes; actions/checkout then retries it (3 attempts). Healthy checkouts
+# took at most 41 s, full history included. e2e-tests.yaml repeats these values:
+# a caller's env does not reach a reusable workflow.
+env:
+    GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+    GIT_HTTP_LOW_SPEED_TIME: '60'
+
 jobs:
     # Combines the dependency-free PR/workflow gates and merge-diff scope
     # checks into one fast runner so they do not each queue for a runner slot

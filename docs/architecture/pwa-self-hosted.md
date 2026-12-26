@@ -1238,13 +1238,22 @@ Default runtime values:
 better-sqlite3 is a native addon, so the Dockerfile builds it in a separate
 `native` stage that is not pinned to `$BUILDPLATFORM`; multi-arch builds
 produce it for each target platform. nginx raises `client_max_body_size` to
-64 MB for `/api/` and gzips JSON responses.
+64 MB for `/api/` and gzips JSON responses. Static text files (HTML, JavaScript,
+CSS, JSON, SVG) of 1 KB and more are gzipped too; the service worker hashes the
+decoded content, so its precache checks are unaffected.
 
 The bundled nginx uses a 300-second read timeout for `/api/parse` and 120
 seconds for other API routes. The playlist route sends its first response bytes
 after the provider download and parsing finish. The backend allows up to 120
 seconds of provider inactivity per HTTP hop, so the proxy needs room for the
 rest of the transfer and parsing.
+
+The bundled nginx (also `docker/tv/nginx.conf`) writes no access log and sends
+only `crit` and worse errors to `/dev/stderr`: `/api/xtream` carries the provider
+login in its query string, nginx prints the request line with every
+request-bound error, and nothing rotates files in the container. Configuration
+and bind errors still reach the container log. A `crit` error bound to a request,
+such as a full disk while buffering, still includes its URL.
 
 When hosting behind another domain, set `CLIENT_URL` to the browser origin and
 keep `BACKEND_URL=/api` unless the reverse proxy exposes the backend elsewhere.
@@ -1472,6 +1481,14 @@ once per poll. Because a window no longer re-announces on every poll, the
 local invalidation is also posted on a same-origin `BroadcastChannel`, so
 sibling tabs sharing the store reload their views; a receiving tab dispatches
 it locally and never re-posts it.
+The favorites refresh follows the same contract with its own skip rule: it reads
+the source's local rows once, on the first listed entry, and calls `mutate` only
+when mirroring the server entry would change the record. It compares whole
+records, not revisions: an edit made while opted out keeps the server revision
+and must still be replaced once favorites sync is on again. Consent and source
+incarnation are rechecked after that read and for every entry, including the
+skipped ones, and a write recomputes the record inside `mutate`, so a stale
+snapshot never decides what is stored.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 

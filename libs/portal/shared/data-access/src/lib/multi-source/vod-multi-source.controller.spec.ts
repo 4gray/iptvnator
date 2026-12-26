@@ -19,7 +19,10 @@ function source(
 
 function controllerWith(...ids: string[]) {
     const controller = new VodMultiSourceController();
-    controller.setSources(ids.map((id) => source(id)), 'title-year');
+    controller.setSources(
+        ids.map((id) => source(id)),
+        'title-year'
+    );
     return controller;
 }
 
@@ -89,30 +92,30 @@ describe('VodMultiSourceController', () => {
             expect(controller.pickFailoverTarget()).toBeNull();
         });
 
-    describe('selection is not an attempt', () => {
-        it('keeps the route source available after discovery selects it', () => {
-            // Discovery marks the route's row active the moment the page
-            // opens. Spending its turn there means a failure on some other
-            // source skips a healthy fallback.
-            const controller = controllerWith('a', 'b');
-            controller.setActiveSource('a');
+        describe('selection is not an attempt', () => {
+            it('keeps the route source available after discovery selects it', () => {
+                // Discovery marks the route's row active the moment the page
+                // opens. Spending its turn there means a failure on some other
+                // source skips a healthy fallback.
+                const controller = controllerWith('a', 'b');
+                controller.setActiveSource('a');
 
-            controller.markPlaying('b');
+                controller.markPlaying('b');
 
-            expect(controller.pickFailoverTarget()?.id).toBe('a');
-            expect(controller.isExhausted()).toBe(false);
+                expect(controller.pickFailoverTarget()?.id).toBe('a');
+                expect(controller.isExhausted()).toBe(false);
+            });
+
+            it('still exhausts once every source has actually played', () => {
+                const controller = controllerWith('a', 'b');
+                controller.setActiveSource('a');
+
+                controller.markPlaying('b');
+                controller.markPlaying('a');
+
+                expect(controller.isExhausted()).toBe(true);
+            });
         });
-
-        it('still exhausts once every source has actually played', () => {
-            const controller = controllerWith('a', 'b');
-            controller.setActiveSource('a');
-
-            controller.markPlaying('b');
-            controller.markPlaying('a');
-
-            expect(controller.isExhausted()).toBe(true);
-        });
-    });
     });
 
     describe('failover ranking', () => {
@@ -291,5 +294,40 @@ describe('VodMultiSourceController', () => {
             const controller = controllerWith('a');
             expect(controller.sources()[0].probe).toEqual({ status: 'idle' });
         });
+    });
+
+    it('fails over to a playlist that does not answer only when none is left', () => {
+        const controller = new VodMultiSourceController((playlistId) => ({
+            reachability: playlistId === 'dead-list' ? 'bad' : 'unknown',
+        }));
+        controller.setSources(
+            [
+                source('playing'),
+                source('dead', {
+                    playlistId: 'dead-list',
+                    container: { value: 'mkv', provenance: 'api' },
+                }),
+                source('refused'),
+            ],
+            'title-year'
+        );
+        controller.setProbe('refused', { status: 'fail' });
+        controller.markPlaying('playing');
+
+        expect(controller.pickFailoverTarget()?.id).toBe('refused');
+        controller.markPlaying('refused');
+        expect(controller.pickFailoverTarget()?.id).toBe('dead');
+    });
+
+    it('trusts a copy that was reached over the state of its playlist', () => {
+        const controller = new VodMultiSourceController((playlistId) => ({
+            reachability: playlistId === 'dead-list' ? 'bad' : 'unknown',
+        }));
+        controller.setSources(
+            [source('reached', { playlistId: 'dead-list' }), source('idle')],
+            'title-year'
+        );
+        controller.setProbe('reached', { status: 'ok' });
+        expect(controller.pickFailoverTarget()?.id).toBe('reached');
     });
 });

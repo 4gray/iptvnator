@@ -2004,6 +2004,7 @@
         "LOADING_EPISODES": "Epizódok betöltése…",
         "EPISODES_LOAD_FAILED": "Az epizódokat nem sikerült betölteni.",
         "DETAILS_LOAD_FAILED": "A részleteket nem sikerült betölteni.",
+        "ALSO_IN_OTHER_SOURCES": "{{title}} a többi forrásodban is megtalálható",
         "LOADING_ALL_CHANNELS": "A teljes csatornalista betöltése…",
         "REFRESH_CHANNEL_LIST": "Csatornalista frissítése",
         "NO_CHANNELS_IN_CATEGORY": "Ebben a kategóriában nincs csatorna",

@@ -1704,7 +1704,12 @@ These URLs are playlist-scoped by default:
   strict scope (their own programmes come from the portal), and the
   any-source flag is part of the scope identity so the two never share an
   answer. Wiring: `DashboardLiveEpgPresenter` in
-  `libs/workspace/dashboard/feature/src/lib/rails/`. The channel list keeps the strict scope. Single-channel current
+  `libs/workspace/dashboard/feature/src/lib/rails/`. The channel list keeps the strict scope.
+  The M3U rows of the Favorites and Recently viewed live lists read "on now" with one source-less
+  `getCurrentProgramsBatch` call per load (`m3u-current-programs.ts` in
+  `portal/shared/data-access`), never a full schedule per row; only a preload
+  without the batch endpoint, or `localStorage['iptvnator.collectionEpgBatch'] = 'off'`
+  (remove by 0.29.0), reads schedules per row. Single-channel current
   program lookups include the source URL set in their cache and in-flight keys,
   so playlist-local and global lookups deduplicate without reusing the wrong
   source scope. Batch current-program lookups use the same source-scoped
@@ -2144,6 +2149,14 @@ chronological order regardless of the offset in the stored time.
   playback target (or hands the URL to the configured external player).
   Selecting another channel,
   closing the player, or "Return to live" clears the override.
+- That tab's rail loads "now playing" for all rows at once, one provider or
+  IPC request per row (`unified-live-epg-refresh.ts`). It loads when the list,
+  the display offset, a channel mapping or the guide setting changes. Selecting
+  a channel reloads only when the last load is more than a minute old, and a
+  played row that only moves to the top of Recently viewed does not reload a
+  fresh map. New signals read by a selection must stay out of the load effect.
+  `localStorage['iptvnator.collectionEpgFreshness'] = 'off'` reloads on every
+  selection again (remove by 0.29.0).
 - Catch-up activation is never silent: if the replay URL cannot be resolved
   for a programme the user clicked, both hosts surface a
   `EPG.TIMELINE.CATCHUP_FAILED` snackbar instead of doing nothing.

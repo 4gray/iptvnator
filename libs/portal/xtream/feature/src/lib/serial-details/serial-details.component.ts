@@ -68,6 +68,7 @@ import { createSerialPlaybackSessionKey } from './serial-playback-session-key';
 import { SerialDetailsHeroPresenter } from './serial-details-hero.presenter';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsDownloadAdapterService } from './serial-details-download-adapter.service';
+import { XtreamDetailLoadErrorComponent } from '../xtream-detail-load-error/xtream-detail-load-error.component';
 
 @Component({
     selector: 'app-serial-details',
@@ -114,6 +115,7 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
         SimilarRailComponent,
         TranslatePipe,
         VodMoreMenuComponent,
+        XtreamDetailLoadErrorComponent,
     ],
 })
 export class SerialDetailsComponent implements OnDestroy {
@@ -166,6 +168,9 @@ export class SerialDetailsComponent implements OnDestroy {
     private readonly routeParams = this.routeState.params;
     readonly providerOnly = this.routeState.providerOnly;
     readonly detailsStalled = this.routeState.detailsStalled;
+    readonly addressedSeriesId = computed(() =>
+        Number(this.routeParams()['serialId'])
+    );
 
     // Episode playback state, re-exposed for the template.
     readonly inlinePlayback = this.playback.inlinePlayback;

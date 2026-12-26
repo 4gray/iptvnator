@@ -24,6 +24,7 @@ import {
     CURRENT_A_ID,
     MOVIE_A,
     MOVIE_B,
+    NO_PLAYLIST_STATUS,
     PARSED_DUB,
     PROBE_OK,
     alternative,
@@ -111,6 +112,7 @@ describe('VodMultiSourceHostService', () => {
                 { provide: VodSourceDiscoveryService, useValue: discovery },
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
+                ...NO_PLAYLIST_STATUS,
                 { provide: StreamProbeService, useValue: probes },
                 { provide: SettingsStore, useValue: { vodAutoFailover } },
                 {

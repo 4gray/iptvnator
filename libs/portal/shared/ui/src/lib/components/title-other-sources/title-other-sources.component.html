@@ -1,0 +1,33 @@
+@if (rows().length > 0) {
+    <section class="other-sources" data-test-id="title-other-sources">
+        <h2 class="other-sources__heading">
+            {{
+                'PORTALS.ALSO_IN_OTHER_SOURCES' | translate: { title: title() }
+            }}
+        </h2>
+        <ul class="other-sources__list">
+            @for (row of rows(); track row.match.playlistId) {
+                <li>
+                    <button
+                        type="button"
+                        class="other-sources__row"
+                        [attr.data-reachability]="row.reachability"
+                        (click)="selected.emit(row.match)"
+                    >
+                        <span class="other-sources__copy">
+                            <span class="other-sources__name">{{
+                                row.match.playlistName
+                            }}</span>
+                            <span class="other-sources__status">{{
+                                row.statusKey | translate
+                            }}</span>
+                        </span>
+                        <span class="other-sources__open">{{
+                            'WORKSPACE.SOURCES.ROW.OPEN' | translate
+                        }}</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </section>
+}

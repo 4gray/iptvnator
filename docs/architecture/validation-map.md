@@ -56,6 +56,8 @@ and only the newest pending commit is tested next; CI (lint, unit) still runs
 for every master commit.
 Caller/callee concurrency groups differ so the reusable workflow cannot cancel
 its caller.
+Both workflows set `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, so a
+`git fetch` that stalls for 60 seconds fails and `actions/checkout` retries it.
 
 For PR E2E and Electron packaging, `tools/packaging/local-tooling-scope.mjs`
 recognizes only the local preflight and resource-wrapper scripts and their tests.
@@ -494,12 +496,11 @@ checks for `xvfb-run` and missing shared libraries before starting Playwright.
 
 CI runs the Electron suite as Playwright shards (`--shard=<n>/<total>`, split
 by spec file because the suite is sequential). Ubuntu always runs the whole
-suite in four shards. The Linux step sets Playwright's `PWTEST_SHARD_WEIGHTS`
-to give fewer cases to the slower final group of specs. When changing the
-split or updating Playwright, compare the durations in the four Linux JSON
-reports and check that the union of weighted `--list --reporter=json` test IDs
-matches the unsharded listing exactly once. Other platforms keep their own
-default split.
+suite in four shards. Playwright splits them by test count, not by time, so the
+Linux step sets `PWTEST_SHARD_WEIGHTS` to give the shard with the slowest specs
+fewer tests. The variable is undocumented: without it the shards return to equal
+shares and still run every test. The comment on the step in `e2e-tests.yaml`
+explains how to refit the weights; their number must equal the shard count.
 On pull requests that do not carry the `cross-platform-e2e` label, CI runs only
 the four Ubuntu shards
 and summarizes Ubuntu; labeled PRs, `master` pushes, and default manual

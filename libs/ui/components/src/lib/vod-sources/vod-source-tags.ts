@@ -1,4 +1,5 @@
 import {
+    isVodSourceUnreachable,
     VodSourceDescriptor,
     VodSourceField,
     VodSourcePortalType,
@@ -124,7 +125,8 @@ function metadataTags(
 
 /**
  * `idle` and `unknown` both mean "not checked". Neither may ever be shown as
- * offline, so both produce no probe tag and let the check chip take the slot.
+ * offline, so both produce no probe tag and let the check chip take the slot,
+ * unless the whole playlist is known not to answer.
  */
 function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
     const { status, latencyMs } = source.probe;
@@ -155,6 +157,18 @@ function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
             tone: 'bad',
             icon: 'close',
             labelKey: VOD_SOURCE_TAG_KEYS.probeFail,
+        };
+    }
+
+    // Not the copy's verdict but its playlist's, in the Sources page's words.
+    if (isVodSourceUnreachable(source)) {
+        const { reachability, reason } = source.playlistStatus ?? {};
+        return {
+            id: 'playlist',
+            tone: 'bad',
+            labelKey: `SOURCE_HEALTH.REASON.${
+                reachability === 'expired' ? 'expired' : (reason ?? 'network')
+            }`,
         };
     }
 
