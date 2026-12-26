@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect } from 'preact/hooks';
 import {
     ProfileCheckpointError,
@@ -20,7 +21,8 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
         const client = new ServerLibrary(
             library.url,
             library.token,
-            library.instanceId
+            library.instanceId,
+            library.access
         );
         return await Promise.race([
             client.listProfiles(abort.signal),
@@ -40,7 +42,11 @@ async function discoverProfiles(library: LibrarySettings, signal: AbortSignal) {
 export function bindingOf(library?: LibrarySettings) {
     return (
         library &&
-        JSON.stringify([library.url, library.instanceId, library.token])
+        JSON.stringify([
+            library.url,
+            library.instanceId,
+            libraryCredentialKey(library),
+        ])
     );
 }
 
@@ -144,7 +150,7 @@ export function useProfileDiscovery(options: ProfileDiscoveryOptions) {
     }, [
         storageReady,
         library?.url,
-        library?.token,
+        libraryCredentialKey(library),
         library?.instanceId,
         refresh,
     ]);
