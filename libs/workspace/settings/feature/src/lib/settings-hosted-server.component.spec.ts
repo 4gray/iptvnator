@@ -415,7 +415,7 @@ describe('hosted server settings', () => {
         fixture.detectChanges();
         expect(start.disabled).toBe(false);
         start.click();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(control).toHaveBeenCalledWith({
             start: true,
             configuration: { ...tunnel, certificatePath: '', keyPath: '' },

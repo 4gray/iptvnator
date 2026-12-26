@@ -28,7 +28,7 @@ import type {
     HostedDeviceResults,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
-import { getAndroidLibraryControls } from '@iptvnator/services';
+import { getAndroidLibraryControls } from '@iptvnator/services/android-shell-controls';
 import {
     FieldComponent,
     FieldControlDirective,
