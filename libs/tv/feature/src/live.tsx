@@ -1,4 +1,5 @@
 import { isBackKey } from '@iptvnator/tv/util';
+import { backspaceEdits, imeOwnsKey } from '@iptvnator/tv/ui';
 import { LiveChannels } from './live-channels';
 import { useLiveBrowse } from './use-live-browse';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -61,6 +62,8 @@ export function Live({
                 if (
                     !tv.fullscreen &&
                     isBackKey(event) &&
+                    !backspaceEdits(event) &&
+                    !imeOwnsKey(event) &&
                     !(event.target as HTMLElement).closest('.category-pane')
                 ) {
                     event.preventDefault();
@@ -146,9 +149,13 @@ export function Live({
                                 <Programme program={p} />
                             ))}
                             {!tv.epg.length ? (
-                                <p class="muted">
-                                    {tv.epgError ||
-                                        'No programme information supplied.'}
+                                <p class="muted" role="status">
+                                    {!selected
+                                        ? 'Select a channel to view its programme.'
+                                        : tv.epgLoading
+                                          ? 'Loading programme information...'
+                                          : tv.epgError ||
+                                            'No programme information supplied.'}
                                 </p>
                             ) : null}
                         </>

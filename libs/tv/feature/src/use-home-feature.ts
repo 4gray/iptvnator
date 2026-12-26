@@ -19,15 +19,14 @@ export function useHomeFeature(
     lists = new Map<string, Media[]>(),
     revision = 0
 ) {
+    const favorites = tv.favoriteItems();
+    const parents = [...tv.home, ...favorites];
     const history = useMemo(
         () =>
             continueWatching(tv.data, 8, lists).map((progress) => {
                 const item = withSeriesContext(
                     progress.item,
-                    seriesForEpisode(progress.item, [
-                        ...tv.home,
-                        ...tv.favoriteItems(),
-                    ])
+                    seriesForEpisode(progress.item, parents)
                 );
                 return item === progress.item
                     ? progress
@@ -48,25 +47,19 @@ export function useHomeFeature(
     const chosen = history.find((p) => p.item.id === selection);
     const other =
         selection && !chosen
-            ? [
-                  ...tv.favoriteItems(),
-                  ...tv.home,
-                  ...recentChannels(tv.data),
-              ].find((m) => m.id === selection)
+            ? [...favorites, ...tv.home, ...recentChannels(tv.data)].find(
+                  (m) => m.id === selection
+              )
             : undefined;
     const progress = other ? undefined : (chosen ?? history[0]);
     const original =
         other ??
         progress?.item ??
-        tv
-            .favoriteItems()
-            .find((m) => m.kind === 'movie' || m.kind === 'series') ??
-        tv.favoriteItems()[0] ??
+        favorites.find((m) => m.kind === 'movie' || m.kind === 'series') ??
+        favorites[0] ??
         tv.home.find((m) => m.kind === 'movie') ??
         tv.home[0];
-    const parent =
-        original &&
-        seriesForEpisode(original, [...tv.home, ...tv.favoriteItems()]);
+    const parent = original && seriesForEpisode(original, parents);
     const source = tv.data.sources.find((s) => s.id === original?.sourceId);
     const item = useMemo<Media | undefined>(() => {
         if (!original) return undefined;
@@ -74,10 +67,7 @@ export function useHomeFeature(
         const featured = parent ?? original;
         return {
             ...featured,
-            poster: storedMediaPoster(original, source, [
-                ...tv.home,
-                ...tv.favoriteItems(),
-            ]),
+            poster: storedMediaPoster(original, source, parents),
             backdrop: featured.backdrop || saved?.backdrop,
             year: featured.year || saved?.year,
             description: featured.description || saved?.description,

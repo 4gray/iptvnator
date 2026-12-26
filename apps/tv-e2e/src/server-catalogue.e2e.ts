@@ -124,6 +124,47 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     expect(localLists).toEqual([]);
     await page.unroute(homeRoute);
 
+    // Live search stays within the selected category and uses server-filtered
+    // pages, never downloads the provider's whole channel list.
+    await nav(page, 'TV');
+    const search = page.getByRole('searchbox', { name: 'Search channels' });
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    const channelTitle = await page
+        .locator('.channel strong')
+        .first()
+        .innerText();
+    const searched = page.waitForResponse((r) => {
+        const q = new URL(r.url()).searchParams;
+        return (
+            r.url().includes('/catalog?') &&
+            q.get('kind') === 'live' &&
+            q.get('q') === channelTitle &&
+            r.ok()
+        );
+    });
+    await fillTvField(search, channelTitle);
+    const liveResult = await (await searched).json();
+    expect(liveResult.items.length).toBeGreaterThan(0);
+    await expect(page.locator('.channel strong').first()).toHaveText(
+        channelTitle
+    );
+    await expect(search).toBeFocused();
+    const noMatch = page.waitForResponse((r) => {
+        const q = new URL(r.url()).searchParams;
+        return (
+            r.url().includes('/catalog?') &&
+            q.get('kind') === 'live' &&
+            q.get('q') === 'synthetic-no-match-xyz' &&
+            r.ok()
+        );
+    });
+    await search.fill('synthetic-no-match-xyz');
+    expect((await (await noMatch).json()).items).toHaveLength(0);
+    await expect(page.getByText('No matching channels.')).toBeVisible();
+    await search.fill('');
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    expect(localLists).toEqual([]);
+
     const response = page.waitForResponse(
         (r) =>
             r.url().includes('/catalog?') &&

@@ -132,13 +132,13 @@
     },
     "apps/electron-backend/src/app/events/source-sync-profile-route.ts": {
         "complexity": {
-            "Function 'validateProfileRequest'": [42]
+            "Function 'validateProfileRequest'": [35]
         }
     },
     "apps/electron-backend/src/app/events/source-sync.events.ts": {
         "complexity": {
             "Async arrow function": [61],
-            "Async function 'sourceServerRequest'": [32]
+            "Async function 'sourceServerRequest'": [27]
         },
         "max-lines-per-function": {
             "Function 'registerSourceSyncEvents'": [188]
@@ -221,7 +221,7 @@
     },
     "apps/electron-backend/src/app/services/hosted-device-control.ts": {
         "complexity": {
-            "Async arrow function": [44]
+            "Async arrow function": [28]
         }
     },
     "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
@@ -284,7 +284,7 @@
     },
     "apps/web-backend/src/app/storage/device-pairing-router.ts": {
         "max-lines-per-function": {
-            "Function 'createDevicePairingRouter'": [346]
+            "Function 'createDevicePairingRouter'": [340]
         }
     },
     "apps/web-backend/src/app/storage/profiles-router.ts": {
@@ -309,7 +309,7 @@
     },
     "apps/web-backend/src/app/web-backend-app.ts": {
         "max-lines-per-function": {
-            "Function 'createWebBackendApp'": [301]
+            "Function 'createWebBackendApp'": [294]
         }
     },
     "apps/web-backend/src/main.ts": {
@@ -317,7 +317,7 @@
             "Async function 'start'": [39]
         },
         "max-lines-per-function": {
-            "Async function 'start'": [220]
+            "Async function 'start'": [212]
         }
     },
     "apps/web/src/app/services/android-playback-checkpoint.ts": {
@@ -601,7 +601,6 @@
     },
     "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts": {
         "complexity": {
-            "Async method 'loadCategories'": [22],
             "Async method 'loadContent'": [31]
         }
     },
@@ -795,10 +794,10 @@
     },
     "libs/services/src/lib/source-sync/source-api.ts": {
         "complexity": {
-            "Async function 'requestSourceServer'": [76]
+            "Async function 'requestSourceServer'": [66]
         },
         "max-lines-per-function": {
-            "Async function 'requestSourceServer'": [189]
+            "Async function 'requestSourceServer'": [175]
         }
     },
     "libs/services/src/lib/source-sync/source-browser-settings.ts": {
@@ -981,11 +980,6 @@
             "Async function 'findParentSeries'": [26]
         }
     },
-    "libs/tv/data-access/src/player.ts": {
-        "complexity": {
-            "Method 'tryRestore'": [26]
-        }
-    },
     "libs/tv/data-access/src/tmdb.ts": {
         "complexity": {
             "Async arrow function": [33]
@@ -998,18 +992,15 @@
     },
     "libs/tv/feature/src/app.tsx": {
         "complexity": {
-            "Function 'TvApp'": [31]
+            "Function 'TvApp'": [22]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [228]
+            "Function 'TvApp'": [212]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
         "complexity": {
-            "Function 'Detail'": [34]
-        },
-        "max-lines-per-function": {
-            "Function 'Detail'": [197]
+            "Function 'Detail'": [24]
         }
     },
     "libs/tv/feature/src/episode-rail.tsx": {
@@ -1040,7 +1031,7 @@
             "Function 'NativePlayerView'": [56]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [263]
+            "Function 'NativePlayerView'": [245]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {
@@ -1063,7 +1054,7 @@
     },
     "libs/tv/feature/src/settings-navigation.ts": {
         "complexity": {
-            "Arrow function": [41]
+            "Arrow function": [39]
         }
     },
     "libs/tv/feature/src/up-next-card.tsx": {
@@ -1081,17 +1072,17 @@
     },
     "libs/tv/feature/src/use-catalog.ts": {
         "max-lines-per-function": {
-            "Function 'useCatalog'": [186]
+            "Function 'useCatalog'": [181]
         }
     },
     "libs/tv/feature/src/use-content.ts": {
         "max-lines-per-function": {
-            "Function 'useContent'": [177]
+            "Function 'useContent'": [161]
         }
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
         "max-lines-per-function": {
-            "Function 'useFavoritesSync'": [345]
+            "Function 'useFavoritesSync'": [301]
         }
     },
     "libs/tv/feature/src/use-grid-navigation.ts": {
@@ -1121,16 +1112,13 @@
         }
     },
     "libs/tv/feature/src/use-tv.ts": {
-        "complexity": {
-            "Async function 'play'": [25]
-        },
         "max-lines-per-function": {
-            "Function 'useTv'": [361]
+            "Function 'useTv'": [360]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
         "max-lines-per-function": {
-            "Function 'useVodSequence'": [219]
+            "Function 'useVodSequence'": [195]
         }
     },
     "libs/tv/ui/src/focus.ts": {
@@ -1145,7 +1133,7 @@
     },
     "libs/tv/ui/src/select.tsx": {
         "max-lines-per-function": {
-            "Function 'TvSelect'": [187]
+            "Function 'TvSelect'": [153]
         }
     },
     "libs/tv/ui/src/virtual-collection.tsx": {
@@ -1153,7 +1141,7 @@
             "Arrow function": [24, 21]
         },
         "max-lines-per-function": {
-            "Function 'VirtualCollection'": [291]
+            "Function 'VirtualCollection'": [272]
         }
     },
     "libs/tv/util/src/detail-metadata.ts": {
@@ -1346,11 +1334,6 @@
     "libs/workspace/settings/feature/src/lib/settings-form.utils.ts": {
         "complexity": {
             "Function 'createSettingsFromFormValue'": [42]
-        }
-    },
-    "libs/workspace/settings/feature/src/lib/settings-hosted-server.component.ts": {
-        "complexity": {
-            "Method 'showMode'": [42]
         }
     },
     "libs/workspace/settings/feature/src/lib/settings-server-section.component.ts": {

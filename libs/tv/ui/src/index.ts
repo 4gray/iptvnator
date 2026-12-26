@@ -12,3 +12,5 @@ export { TvSelect } from './select';
 export { TvDescription } from './description';
 export { HorizontalRail } from './horizontal-rail';
 export { TvDialog } from './dialog';
+
+export { ArtworkImage } from './artwork-image';

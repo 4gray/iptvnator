@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { withCatalogHead } from './with-catalog-head.feature';
@@ -6,6 +8,10 @@ import {
     initialSelectionState,
     type SelectionState,
 } from './with-selection.models';
+
+jest.mock('@iptvnator/services/category-selection', () => ({
+    categorySelectionClientFor: jest.fn(),
+}));
 
 const FIRST_PAGE = [
     { id: 2, xtream_id: 20, title: 'Synthetic Film 2', category_id: 5 },
@@ -42,6 +48,7 @@ describe('withCatalogHead', () => {
     let store: InstanceType<typeof TestStore>;
 
     beforeEach(() => {
+        jest.mocked(categorySelectionClientFor).mockReturnValue(undefined);
         TestBed.configureTestingModule({ providers: [TestStore] });
         store = TestBed.inject(TestStore);
     });
@@ -87,6 +94,37 @@ describe('withCatalogHead', () => {
     ])('steps aside when %s', (_case, state) => {
         store.set(state);
 
+        expect(store.catalogHeadItems()).toBeNull();
+    });
+
+    it('retires a standalone or linked head when the selected category revision changes', () => {
+        const linked = signal(false);
+        const stamp = signal<string | null>('revision-a');
+        jest.mocked(categorySelectionClientFor).mockReturnValue({
+            observe: () => {
+                linked();
+                stamp();
+            },
+            supports: () => linked(),
+            catalogHeadStamp: () => stamp(),
+        } as unknown as NonNullable<
+            ReturnType<typeof categorySelectionClientFor>
+        >);
+        expect(store.catalogHeadItems()).toEqual(FIRST_PAGE);
+        linked.set(true);
+        expect(store.catalogHeadItems()).toBeNull();
+        store.set({
+            catalogHead: {
+                ...store.catalogHead()!,
+                categorySelectionStamp: 'revision-a',
+            },
+        });
+        expect(store.catalogHeadItems()).toEqual(FIRST_PAGE);
+        stamp.set('revision-b');
+        expect(store.catalogHeadItems()).toBeNull();
+        stamp.set(null);
+        expect(store.catalogHeadItems()).toBeNull();
+        linked.set(false);
         expect(store.catalogHeadItems()).toBeNull();
     });
 
