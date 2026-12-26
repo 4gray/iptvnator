@@ -149,10 +149,40 @@ Running it is described in the
 listens on `127.0.0.1` unless told otherwise and has no authentication, so
 `--host 0.0.0.0` is for a trusted home network only.
 
+## Embedded MPV
+
+mpv plays through its own process, so nothing goes through Media Source. The
+frame-copy helper reads the sound ahead instead
+(`native/helper/frame_helper_audio_ahead.h`):
+
+1. `dump-cache` copies the next seconds that mpv has already cached into a
+   FIFO, as NUT. The provider sees no second connection and no media is
+   written to disk; the FIFOs live in a private temporary folder that is
+   removed with the session.
+2. A second libmpv handle without a picture decodes those bytes to 16 kHz mono
+   PCM. Only the end of a dumped range is known exactly, so the samples are
+   placed on the media timeline from the end backwards.
+3. The samples and the playback clock (five times a second) go to the renderer
+   as `EMBEDDED_MPV_AUDIO_AHEAD_EVENT`.
+
+`EmbeddedMpvLiveSubtitleFeed` turns those events into a `LiveSubtitleFeed`,
+which `LiveSubtitleSession` takes in place of a `<video>` and the tap; cues,
+the live hold and late lines are the same code. `EmbeddedMpvLiveSubtitles`
+adds the entry to the subtitle list and draws over the frame canvas. The sound
+starts over when the audio track changes and when the engine comes back.
+
+Live MPEG-TS plays with half a second of cache. While the subtitles are on the
+helper raises `cache-secs` and `demuxer-max-back-bytes`, and puts both back
+afterwards.
+
+The capability `audioAhead` says whether the running engine can do this.
+
 ## Limits
 
-- Web players only (Video.js, HTML5, ArtPlayer). Embedded MPV and external
-  players decode on their own, the app cannot hear them.
+- External players decode on their own, the app cannot hear them. Embedded
+  MPV has the entry only with the frame-copy engine on macOS and Linux: the
+  native view cannot have lines drawn over it, and Windows has no FIFO that
+  the helper could read through.
 - A film that plays as a plain file gets its lines a few seconds after the
   speech (see above). In the PWA such a file is heard only when it comes
   from the app's own origin; otherwise the track shows that the sound cannot

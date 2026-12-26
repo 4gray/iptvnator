@@ -292,7 +292,9 @@ module's `isFrameCopyRuntimeUsable()` / `getFrameCopyRuntimeAvailability()`):
   the native sides derive the mapping name), and plays audio directly.
   Control protocol: tab-separated commands on stdin, JSON events on stdout;
   the `snapshot` event mirrors `NativeEmbeddedMpvSessionSnapshot`. Status
-  semantics are ported from `embedded_mpv.mm`.
+  semantics are ported from `embedded_mpv.mm`. `audio-ahead\tvalue=1` makes
+  the helper read the sound ahead of playback for live subtitles (see
+  [live subtitles](live-subtitles.md#embedded-mpv)).
 - `apps/electron-backend/src/app/services/embedded-mpv-frame-copy.adapter.ts` —
   implements the same `NativeEmbeddedMpvAddon` surface over the helper
   process, so `EmbeddedMpvNativeService` (polling, diffing, power blocker,

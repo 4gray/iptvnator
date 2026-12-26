@@ -8,6 +8,7 @@ import {
     launchElectronApp,
     openSettings,
     openSettingsSection,
+    saveSettings,
     setSwitch,
     test,
 } from './electron-test-fixtures';
@@ -69,6 +70,24 @@ async function routeStandInEngine(page: Page): Promise<StandInEngine> {
     return engine;
 }
 
+/** One file on every path, with byte ranges. */
+function serveFile(file: Buffer, contentType: string) {
+    return createServer((req, res) => {
+        const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
+        const start = range ? Number(range[1]) : 0;
+        const end = range?.[2] ? Number(range[2]) : file.length - 1;
+        res.writeHead(range ? 206 : 200, {
+            'Accept-Ranges': 'bytes',
+            'Content-Length': end - start + 1,
+            'Content-Type': contentType,
+            ...(range
+                ? { 'Content-Range': `bytes ${start}-${end}/${file.length}` }
+                : {}),
+        });
+        res.end(file.subarray(start, end + 1));
+    });
+}
+
 async function enableLab(page: Page): Promise<void> {
     await openSettings(page);
     await openSettingsSection(page, 'labs');
@@ -95,8 +114,12 @@ async function playFromRawPlaylist(
     await page.locator('[data-test-id="channel-item"]').first().click();
 }
 
-async function pickSubtitles(page: Page, name: string): Promise<void> {
-    await page.locator('app-vjs-player').hover();
+async function pickSubtitles(
+    page: Page,
+    name: string,
+    player = 'app-vjs-player'
+): Promise<void> {
+    await page.locator(player).hover();
     await page.getByTestId('player-controls-settings-button').click();
     await page
         .getByTestId('player-settings-subtitles')
@@ -212,20 +235,7 @@ test('Live subtitles lab hears a film that plays as a plain file', async ({
 }) => {
     test.setTimeout(90000);
     const film = readFileSync(join(FIXTURES, 'live.mp4'));
-    const server = createServer((req, res) => {
-        const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
-        const start = range ? Number(range[1]) : 0;
-        const end = range?.[2] ? Number(range[2]) : film.length - 1;
-        res.writeHead(range ? 206 : 200, {
-            'Accept-Ranges': 'bytes',
-            'Content-Length': end - start + 1,
-            'Content-Type': 'video/mp4',
-            ...(range
-                ? { 'Content-Range': `bytes ${start}-${end}/${film.length}` }
-                : {}),
-        });
-        res.end(film.subarray(start, end + 1));
-    });
+    const server = serveFile(film, 'video/mp4');
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
     );
@@ -254,6 +264,84 @@ test('Live subtitles lab hears a film that plays as a plain file', async ({
         const overlay = page.getByTestId('live-subtitles');
         await expect(overlay).toHaveText(LINE, { timeout: 30000 });
         await expect.poll(() => engine.samples).toBeGreaterThan(16000);
+    } finally {
+        await closeElectronApp(launched);
+        server.closeAllConnections();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+});
+
+/**
+ * Embedded MPV with the frame-copy engine: the helper reads the sound ahead
+ * from mpv's own cache, and the line is drawn over the canvas. Needs a built
+ * native helper; skipped where the runtime has none.
+ */
+test('@playback @embedded-mpv Live subtitles lab hears Embedded MPV ahead of the picture', async ({
+    dataDir,
+}, testInfo) => {
+    test.setTimeout(90000);
+    // 28 s of synthetic picture with two sound tracks.
+    const film = readFileSync(
+        join(
+            __dirname,
+            '../../web-e2e/src/fixtures/playback/episode-languages.webm'
+        )
+    );
+    const server = serveFile(film, 'video/webm');
+    await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+
+    const launched = await launchElectronApp(dataDir, {
+        env: {
+            IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT: '1',
+            IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY: '1',
+            IPTVNATOR_EMBEDDED_MPV_ALLOW_HOMEBREW: '1',
+        },
+    });
+    const page = launched.mainWindow;
+    const player = 'app-embedded-mpv-player';
+    try {
+        const support = await page.evaluate(() =>
+            window.electron.getEmbeddedMpvSupport()
+        );
+        test.skip(
+            !support.capabilities?.audioAhead,
+            'This runtime cannot read the sound of Embedded MPV ahead'
+        );
+        const engine = await routeStandInEngine(page);
+        await enableLab(page);
+        await openSettingsSection(page, 'playback');
+        await page.getByTestId('select-video-player').click();
+        await page.getByTestId('embedded-mpv').click();
+        await saveSettings(page);
+        await playFromRawPlaylist(
+            page,
+            FILM,
+            `http://127.0.0.1:${port}/film.webm`
+        );
+        await expect(page.locator(`${player} canvas`)).toBeVisible();
+        await expect(page.locator('.embedded-mpv-player__loader')).toHaveCount(
+            0,
+            { timeout: 20000 }
+        );
+
+        await pickSubtitles(page, 'Live translation', player);
+        await page.getByTestId('player-settings-close').click();
+        const overlay = page.getByTestId('live-subtitles');
+        await expect(overlay).toHaveText(LINE, { timeout: 20000 });
+        // Far more than was played: it came from the cache.
+        await expect
+            .poll(() => engine.samples, { timeout: 5000 })
+            .toBeGreaterThan(16000 * 12);
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('live-subtitles-embedded-mpv.png'),
+        });
+
+        await pickSubtitles(page, 'Off', player);
+        await expect(overlay).toHaveCount(0);
     } finally {
         await closeElectronApp(launched);
         server.closeAllConnections();
