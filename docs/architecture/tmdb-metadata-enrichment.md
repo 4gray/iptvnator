@@ -455,7 +455,7 @@ library holds.
   source that fails hands its titles to the next copy, which is then
   checked. The checks are desktop only and start with the first match.
 - Consumers: the four "Similar" rails, the dashboard's recommendation and
-  trending rails, the Actor and Discover pages. A new consumer of the title
+  trending rails, the Actor and Discover pages, the Explore lab. A new consumer of the title
   match should pass a `rankOf` too.
 - A page can still open in a source that has just died, or from Favorites,
   history and search, which name one source. When its details fail,
@@ -465,7 +465,15 @@ library holds.
   `app-title-other-sources`). The title comes from the saved catalog row, not
   from the store: a page opened from Favorites has no catalog in memory. The
   list sits below the error's hero, so its late arrival does not move Retry.
-  A source that answers keeps the request's own error text.
+  When the source answers, the page says that the details could not be
+  loaded; the request's own error is for developers and stays in the log.
+- A source with a saved catalog is not blocked as a whole when it is down or
+  expired, so its title pages always reach that screen. The Source
+  Signal Screen replaces a source only when nothing of it is saved, and then
+  there is no title to look for elsewhere.
+- Opening an Xtream source checks its account. When the answer and the status
+  disagree, `keepSourceStatusInStep` asks the source once, so that it moves in
+  the ranking at that moment.
 
 The Stalker catalog is paginated by the portal. With a finished local copy
 (background sync) `StalkerSimilarService` looks every recommendation up in
@@ -474,8 +482,8 @@ in the portal: Stalker details search the first page for up to four recommended 
 through the existing portal request flow. Film recommendations search
 VOD films. Series recommendations search the regular series catalog and
 VOD series, keeping the destination's catalog type for episode loading.
-Only unambiguous matches by normalized title, media type and compatible
-year appear. Without an explicit release year, a conflicting release tag
+Only matches by normalized title, media type and compatible year appear;
+of several copies of a title the first one opens, as with the local copy. Without an explicit release year, a conflicting release tag
 in a title alias can disqualify the row. The search works in Electron and
 the PWA, runs independently of details and playback, and stops starting
 new requests when the selection changes. Category locks are checked when

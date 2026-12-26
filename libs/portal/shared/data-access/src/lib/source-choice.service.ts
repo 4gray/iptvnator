@@ -1,10 +1,7 @@
 import { Injectable, Injector, computed, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import type {
-    SourceRank,
-    SourceRankOf,
-} from '@iptvnator/services/catalog-title-match';
+import type { SourceRank } from '@iptvnator/services/catalog-title-match';
 import type { PlaylistMeta, SourceStatus } from '@iptvnator/shared/interfaces';
 import { SourceStatusService } from './source-status.service';
 
@@ -77,7 +74,9 @@ export class SourceChoiceService {
     );
 
     /** Reactive: call the returned function inside a `computed`. */
-    rankOf(options: SourceChoiceOptions = {}): SourceRankOf {
+    rankOf(
+        options: SourceChoiceOptions = {}
+    ): (copy: { readonly playlistId: string }) => SourceRank | null {
         return ({ playlistId }) =>
             this.rank(
                 this.sources().get(playlistId)?.status,
