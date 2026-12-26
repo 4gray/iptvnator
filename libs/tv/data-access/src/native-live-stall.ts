@@ -72,3 +72,50 @@ function videoFrames(video: HTMLVideoElement): number | undefined {
         ? frames
         : undefined;
 }
+
+/** The timer is scoped to one native play intent and never survives cancellation. */
+export class NativeLiveStallWatch extends NativeLiveStall {
+    private timer?: ReturnType<typeof setInterval>;
+    cancel() {
+        clearInterval(this.timer);
+        this.timer = undefined;
+    }
+    watch(
+        video: HTMLVideoElement,
+        enabled: boolean,
+        callbacks: {
+            owns: () => boolean;
+            confirmed: () => boolean;
+            changed: () => void;
+            stalled: (
+                reason: NonNullable<ReturnType<NativeLiveStall['sample']>>
+            ) => void;
+        }
+    ) {
+        this.cancel();
+        if (!enabled) return;
+        this.reset(Date.now(), video);
+        this.timer = setInterval(() => {
+            if (!callbacks.owns()) return;
+            if (document.hidden) {
+                this.reset(Date.now(), video);
+                return;
+            }
+            const observed = this.motionObserved;
+            const evidence = this.hasFrameEvidence;
+            const stalled = this.sample(
+                Date.now(),
+                video,
+                callbacks.confirmed()
+            );
+            if (
+                observed !== this.motionObserved ||
+                evidence !== this.hasFrameEvidence
+            )
+                callbacks.changed();
+            if (!stalled) return;
+            this.cancel();
+            callbacks.stalled(stalled);
+        }, 1000);
+    }
+}
