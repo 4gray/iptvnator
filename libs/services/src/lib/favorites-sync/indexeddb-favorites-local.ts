@@ -64,7 +64,8 @@ export class IndexedDbFavoriteLocalStore
                     if (localStorage.getItem(contextsKey) !== before) {
                         const next = Math.max(locked, seen) + 1;
                         localStorage.setItem(revisionKey, String(next));
-                        store.put({ record: next }, key);
+                        // Every row in this store has a pending count.
+                        store.put({ record: next, pendingCount: 0 }, key);
                     }
                     return changed;
                 }
