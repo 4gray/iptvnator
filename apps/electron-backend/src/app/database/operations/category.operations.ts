@@ -1,3 +1,8 @@
+import {
+    selectedXtreamCategoryCondition,
+    singleCategoryPolicy,
+} from './search-category-selection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import { XTREAM_DATABASE_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
@@ -30,6 +35,7 @@ const categoryWireShape = {
     name: schema.categories.name,
     type: schema.categories.type,
     xtream_id: schema.categories.xtreamId,
+    rawCategoryId: schema.categories.rawCategoryId,
     hidden: schema.categories.hidden,
     locked: schema.categories.locked,
 };
@@ -42,6 +48,76 @@ function normalizeXtreamCategoryId(
     return Number.isNaN(xtreamId) ? null : xtreamId;
 }
 
+/** Only an exact provider ID which maps uniquely to the local numeric category
+ * row is recoverable. Distinct IDs collapsed by the old parser stay unknown. */
+function exactRawCategoryIds(categories: XtreamCategoryInput[]) {
+    const ids = new Map<number, { raw: string; name: string } | null>();
+    for (const category of categories) {
+        const numeric = normalizeXtreamCategoryId(category.category_id);
+        const raw = String(category.category_id);
+        if (numeric === null) continue;
+        if (
+            !/^\d{1,128}$/.test(raw) ||
+            !Number.isSafeInteger(numeric) ||
+            typeof category.category_name !== 'string'
+        ) {
+            ids.set(numeric, null);
+            continue;
+        }
+        const next = { raw, name: category.category_name };
+        const previous = ids.get(numeric);
+        if (!ids.has(numeric)) ids.set(numeric, next);
+        else if (
+            !previous ||
+            previous.raw !== raw ||
+            previous.name !== next.name
+        )
+            ids.set(numeric, null);
+    }
+    return ids;
+}
+
+function recoverRawCategoryIds(
+    db: AppDatabase,
+    playlistId: string,
+    type: 'live' | 'movies' | 'series',
+    categories: XtreamCategoryInput[]
+) {
+    const ids = exactRawCategoryIds(categories);
+    db.transaction((tx) => {
+        const rows = tx
+            .select({
+                id: schema.categories.id,
+                name: schema.categories.name,
+                xtreamId: schema.categories.xtreamId,
+                rawCategoryId: schema.categories.rawCategoryId,
+            })
+            .from(schema.categories)
+            .where(
+                and(
+                    eq(schema.categories.playlistId, playlistId),
+                    eq(schema.categories.type, type)
+                )
+            )
+            .all();
+        for (const row of rows) {
+            if (row.rawCategoryId === '') continue; // Ambiguous evidence needs a complete reimport.
+            if (!ids.has(row.xtreamId)) continue; // An incomplete inventory proves nothing about absent rows.
+            const witness = ids.get(row.xtreamId);
+            const raw =
+                witness &&
+                witness.name === row.name &&
+                (!row.rawCategoryId || row.rawCategoryId === witness.raw)
+                    ? witness.raw
+                    : '';
+            if (raw !== row.rawCategoryId)
+                tx.update(schema.categories)
+                    .set({ rawCategoryId: raw })
+                    .where(eq(schema.categories.id, row.id))
+                    .run();
+        }
+    });
+}
 function normalizeXtreamCategories(
     playlistId: string,
     categories: XtreamCategoryInput[],
@@ -50,6 +126,7 @@ function normalizeXtreamCategories(
     lockedCategoryXtreamIds?: number[],
     retainedCategoryIds?: [number, number][]
 ): XtreamCategoryValue[] {
+    const rawIds = exactRawCategoryIds(categories);
     const hiddenSet = new Set(hiddenCategoryXtreamIds || []);
     const lockedSet = new Set(lockedCategoryXtreamIds || []);
     const retained = retainedCategoryIds && new Map(retainedCategoryIds);
@@ -72,6 +149,7 @@ function normalizeXtreamCategories(
                 name: category.category_name,
                 type,
                 xtreamId,
+                rawCategoryId: rawIds.get(xtreamId)?.raw ?? '',
                 hidden: hiddenSet.has(xtreamId),
                 locked: lockedSet.has(xtreamId),
             },
@@ -127,10 +205,20 @@ export async function getCategories(
     db: AppDatabase,
     playlistId: string,
     type: 'live' | 'movies' | 'series',
-    capturePhase?: DatabaseOperationPerformancePhaseCapture
+    capturePhase?: DatabaseOperationPerformancePhaseCapture,
+    snapshot?: CategorySelectionSnapshot
 ) {
     // Startup refresh retains category IDs and stores the new provider order.
     // Older rows and first imports are already numbered in provider order.
+    const selected =
+        snapshot === undefined
+            ? undefined
+            : (
+                  await selectedXtreamCategoryCondition(
+                      db,
+                      singleCategoryPolicy(snapshot)
+                  )
+              )?.(false, false);
     const query = db
         .select(categoryWireShape)
         .from(schema.categories)
@@ -138,7 +226,7 @@ export async function getCategories(
             and(
                 eq(schema.categories.playlistId, playlistId),
                 eq(schema.categories.type, type),
-                eq(schema.categories.hidden, false),
+                selected ?? eq(schema.categories.hidden, false),
                 unlockedCategoryCondition()
             )
         )
@@ -191,6 +279,7 @@ export async function saveCategories(
             type === 'movies' ? 'movie' : type
         );
     if (saved && !merging) {
+        recoverRawCategoryIds(db, playlistId, type, categories);
         return { success: true };
     }
     // An empty list records the provider's order without naming row IDs:

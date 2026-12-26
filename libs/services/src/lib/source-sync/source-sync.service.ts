@@ -64,6 +64,7 @@ export class SourceSyncService {
     readonly lastSync = signal<number | null>(null);
     readonly errorKey = signal<string | null>(null);
     readonly sourceIds = signal<ReadonlySet<string>>(new Set());
+    readonly capabilities = signal<ReadonlySet<string>>(new Set());
     readonly changes = new Subject<void>();
     private store?: SyncedPlaylistStore;
     private refreshing?: Promise<void>;
@@ -200,6 +201,7 @@ export class SourceSyncService {
                         }
                     }
                     verifySourceInstance(probe.body, this.connection, epoch);
+                    this.capabilities.set(new Set(probe.body.capabilities));
                     this.offersBrowserPairing =
                         this.browserProfile &&
                         !!pairedBrowserTokenKey(this.connection!) &&

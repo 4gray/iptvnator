@@ -8,6 +8,28 @@ type WorkerIpcContractCase = {
 };
 
 export const playlistId = 'playlist-1';
+const categorySelection = {
+    version: 1,
+    address: {
+        instanceId: 'instance',
+        sourceId: playlistId,
+        sourceIncarnation: 'incarnation',
+        provider: 'xtream',
+        section: 'live',
+        scope: 'shared',
+    },
+    baseline: {
+        revision: 1,
+        defaultEnabled: false,
+        choices: [{ categoryId: '123', enabled: true }],
+    },
+    overrides: null,
+    etag: '"revision1"',
+};
+const categoryPolicy = {
+    categorySelections: [categorySelection],
+    categorySelectionLegacySources: [],
+};
 const m3uHistoryItem = {
     source: 'm3u',
     id: 'https://streams.example.test/a',
@@ -379,6 +401,20 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId, type: 'movie' },
     },
     {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', categorySelection],
+        payload: { playlistId, type: 'live', categorySelection },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', { ...categorySelection, text: true }],
+        payload: {
+            playlistId,
+            type: 'live',
+            categorySelection: { ...categorySelection, text: true },
+        },
+    },
+    {
         operation: 'DB_GET_CONTENT_HEAD',
         args: [playlistId, 'movie', 50],
         payload: { playlistId, type: 'movie', limit: 50 },
@@ -456,6 +492,44 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_SEARCH_EPG_PROGRAMS',
         args: ['  news  ', 25],
         payload: { term: 'news', limit: 25 },
+    },
+    {
+        operation: 'DB_GET_CATEGORIES',
+        args: [playlistId, 'live', categorySelection],
+        payload: { playlistId, type: 'live', categorySelection },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', categorySelection],
+        payload: { playlistId, type: 'live', categorySelection },
+    },
+    {
+        operation: 'DB_SEARCH_CONTENT',
+        args: [playlistId, 'news', ['live'], true, categoryPolicy],
+        payload: {
+            playlistId,
+            searchTerm: 'news',
+            types: ['live'],
+            excludeHidden: true,
+            categoryPolicy,
+        },
+    },
+    {
+        operation: 'DB_GLOBAL_SEARCH',
+        args: [
+            'news',
+            ['live'],
+            true,
+            ['xtream'],
+            { limit: 40, ...categoryPolicy },
+        ],
+        payload: {
+            searchTerm: 'news',
+            types: ['live'],
+            excludeHidden: true,
+            sources: ['xtream'],
+            options: { limit: 40, ...categoryPolicy },
+        },
     },
     {
         operation: 'DB_SEARCH_CONTENT',
