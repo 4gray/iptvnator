@@ -57,7 +57,8 @@ async function favoriteMovie(page: Page, category: string, title: string) {
 
 /**
  * Settings → Labs → For you: two favorited movies become the titles the
- * page starts from. What both recommend leads, the rest sits under its own
+ * page starts from. The mix ranks all suggestions together and narrows to a
+ * genre; by title, what both recommend leads, the rest sits under its own
  * title, a title can be switched off and a suggestion hidden. A list of
  * the viewer's own, filled from the TMDB search, takes the history's place.
  */
@@ -97,6 +98,8 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         title,
         original_title: title,
         media_type: 'movie',
+        // Drama and comedy by turns, for the genre chips.
+        genre_ids: [titles.indexOf(title) % 2 === 0 ? 18 : 35],
     });
     // Titles 3 to 5 are recommended by both seeds, 2 and 6 by one each.
     const recommended: Record<string, string[]> = {
@@ -145,6 +148,25 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         await page.waitForURL(/\/workspace\/for-you$/);
 
         const rails = page.getByTestId('for-you-rail');
+        // The page opens on the mix: one ranked rail of everything.
+        await expect(rails.first()).toContainText('Best matches', {
+            timeout: 30_000,
+        });
+        for (const title of titles.slice(2, 7)) {
+            await expect(rails.first()).toContainText(title);
+        }
+        await page
+            .getByTestId('for-you-genre')
+            .filter({ hasText: 'Comedy' })
+            .click();
+        await expect(rails.first()).toContainText(titles[3]);
+        await expect(page.getByTestId('for-you-page')).not.toContainText(
+            titles[2]
+        );
+        await page.getByRole('button', { name: 'All', exact: true }).click();
+        await expect(rails.first()).toContainText(titles[2]);
+
+        await page.getByTestId('for-you-layout-titles').click();
         await expect(rails).toHaveCount(3, { timeout: 30_000 });
         await expect(rails.nth(0)).toContainText(
             'Suggested by several of your titles'

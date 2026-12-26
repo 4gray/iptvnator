@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/breakpoints' as bp;
+@use '../../../../../../ui/styles/focus-ring' as focus-ring;
 
 :host {
     display: block;
@@ -57,6 +58,52 @@
     flex-direction: column;
     gap: var(--app-space-8);
     min-width: 0;
+}
+
+.for-you__toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--app-space-4);
+    margin-bottom: calc(var(--app-space-4) * -1);
+}
+
+.for-you__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1-5);
+    min-width: 0;
+}
+
+.for-you__chips--end {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+}
+
+.for-you__chip {
+    border: 0;
+    border-radius: var(--app-radius-full);
+    padding: 6px 12px;
+    font: inherit;
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    color: var(--app-body-color);
+    background: var(--app-widget-bg);
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+        background: var(--app-card-hover-bg);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &.is-active {
+        background: var(--app-selection-surface);
+        color: var(--app-selection-text-color);
+    }
 }
 
 .for-you__basis {

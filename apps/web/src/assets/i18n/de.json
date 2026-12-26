@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "Ähnlich wie {{title}}",
         "ALL_OFF": "Alle ausschalten",
         "ALL_ON": "Alle einschalten",
-        "REFRESH": "Vorschläge aktualisieren"
+        "REFRESH": "Vorschläge aktualisieren",
+        "LAYOUT": "Ansicht",
+        "MIX": "Mischung",
+        "BY_TITLE": "Nach Titel",
+        "BEST": "Beste Treffer",
+        "MORE": "Weitere Vorschläge"
     },
     "SPORTS": {
         "TITLE": "Sport",

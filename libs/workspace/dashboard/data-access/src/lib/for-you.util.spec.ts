@@ -1,6 +1,11 @@
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import type { RecommendationCandidate } from './dashboard-recommendations.util';
-import { ForYouSeed, buildForYouView, pickForYouSeeds } from './for-you.util';
+import {
+    ForYouSeed,
+    buildForYouView,
+    forYouGenreKeys,
+    pickForYouSeeds,
+} from './for-you.util';
 
 const seed = (
     title: string,
@@ -140,5 +145,63 @@ describe('buildForYouView', () => {
     it('leaves out a recommendation with no catalog match', () => {
         const view = buildForYouView({ ...input, matches: matches.slice(1) });
         expect(view.groups.map((group) => group.seed.title)).toEqual(['B']);
+    });
+});
+
+describe('the mix', () => {
+    const seeds = [seed('A'), seed('B'), seed('C')];
+    const titles = ['One', 'Two', 'Three'];
+    const input = {
+        seeds,
+        candidates: titles.map((title, index) => candidate(index + 1, title)),
+        matches: titles.map((title, index) => match(title, index + 1)),
+        // One: first in A's list. Two: low in A's, B's and C's. Three: B's.
+        seedKeysByCard: new Map<string, readonly string[]>([
+            ['movie:1', [seeds[0].key]],
+            ['movie:2', seeds.map((entry) => entry.key)],
+            ['movie:3', [seeds[1].key]],
+        ]),
+        ranksByCard: new Map<string, readonly number[]>([
+            ['movie:1', [0]],
+            ['movie:2', [15, 18, 19]],
+            ['movie:3', [5]],
+        ]),
+        genresByCard: new Map<string, readonly string[]>([
+            ['movie:1', ['DRAMA']],
+            ['movie:2', ['DRAMA', 'CRIME']],
+            ['movie:3', ['COMEDY']],
+        ]),
+        dismissed: new Set<string>(),
+    };
+
+    it('puts what several titles agree on above a single first place', () => {
+        const view = buildForYouView(input);
+        expect(view.mix.map((card) => card.title)).toEqual([
+            'Two',
+            'One',
+            'Three',
+        ]);
+        expect(view.genres).toEqual(['DRAMA', 'CRIME', 'COMEDY']);
+    });
+
+    it('counts only the titles that are switched on', () => {
+        const view = buildForYouView({ ...input, seeds: [seeds[0]] });
+        expect(view.mix.map((card) => card.title)).toEqual(['One', 'Two']);
+    });
+
+    it('narrows the cards to a genre and keeps every genre on offer', () => {
+        const view = buildForYouView({ ...input, genre: 'COMEDY' });
+        expect(view.mix.map((card) => card.title)).toEqual(['Three']);
+        expect(view.total).toBe(1);
+        expect(view.genres).toContain('DRAMA');
+    });
+
+    it('maps TMDB genre ids of movies and series to the app genres', () => {
+        expect(forYouGenreKeys([18, 10759, 28, 99999])).toEqual([
+            'DRAMA',
+            'ACTION',
+            'ADVENTURE',
+        ]);
+        expect(forYouGenreKeys(undefined)).toEqual([]);
     });
 });

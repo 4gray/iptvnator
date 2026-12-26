@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "Hasonló ehhez: {{title}}",
         "ALL_OFF": "Összes kikapcsolása",
         "ALL_ON": "Összes bekapcsolása",
-        "REFRESH": "Javaslatok frissítése"
+        "REFRESH": "Javaslatok frissítése",
+        "LAYOUT": "Nézet",
+        "MIX": "Vegyes",
+        "BY_TITLE": "Cím szerint",
+        "BEST": "Legjobb találatok",
+        "MORE": "További javaslatok"
     },
     "SPORTS": {
         "TITLE": "Sport",

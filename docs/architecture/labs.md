@@ -430,6 +430,21 @@ Code: `ForYouService`, `ForYouPreferencesService`, `ForYouListsService` and
    card sits under the first seed that recommends it. Each card keeps the
    list of seeds behind it, which is the reason shown to the viewer.
 
+The page has two views of the same cards (`ForYouView`), chosen by the
+"Mix / By title" switch and remembered on the device:
+
+- **Mix** (default). TMDB answers per title only, so the blend is ours:
+  `buildForYouView` scores every card by how many counted seeds recommend it
+  and how high it stands in each seed's list, with the TMDB rating as a
+  tie-breaker. The page shows the 18 strongest as "Best matches", then rails
+  by genre for the rest, then what no genre rail took. The seeds behind a
+  card stay as its subtitle.
+- **By title.** The layout of step 4.
+
+The genre chips above the rails narrow both views. Genres come from the
+`genre_ids` of the TMDB recommendation rows, mapped to the app's
+`PORTALS.GENRES` keys (`forYouGenreKeys`), so the filter costs no request.
+
 The card opens the catalog copy chosen by the shared title match
 (`getTitleMatchNavigation`), like the dashboard rails.
 

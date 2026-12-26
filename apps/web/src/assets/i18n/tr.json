@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "{{title}} benzeri",
         "ALL_OFF": "Tümünü kapat",
         "ALL_ON": "Tümünü aç",
-        "REFRESH": "Önerileri yenile"
+        "REFRESH": "Önerileri yenile",
+        "LAYOUT": "Görünüm",
+        "MIX": "Karışık",
+        "BY_TITLE": "Yapıma göre",
+        "BEST": "En iyi eşleşmeler",
+        "MORE": "Diğer öneriler"
     },
     "SPORTS": {
         "TITLE": "Spor",

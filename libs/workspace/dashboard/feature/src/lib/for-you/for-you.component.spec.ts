@@ -37,6 +37,7 @@ describe('ForYouComponent', () => {
         rating: null,
         seedTitle: seed.title,
         seedTitles: [seed.title],
+        genres: ['DRAMA'],
         match: {
             queryTitle: 'Paper Lanterns',
             playlistId: 'pl-1',
@@ -47,7 +48,14 @@ describe('ForYouComponent', () => {
             trailingYear: null,
         },
     };
-    const empty: ForYouView = { top: [], groups: [], total: 0 };
+    const empty: ForYouView = {
+        top: [],
+        groups: [],
+        mix: [],
+        genres: [],
+        total: 0,
+    };
+    const genre = signal<string | null>(null);
 
     let available: boolean;
     const view = signal<ForYouView>(empty);
@@ -69,6 +77,7 @@ describe('ForYouComponent', () => {
                         view,
                         seeds,
                         loading,
+                        genre,
                         load,
                         refresh,
                         get isAvailable() {
@@ -111,6 +120,7 @@ describe('ForYouComponent', () => {
         view.set(empty);
         seeds.set([]);
         loading.set(false);
+        genre.set(null);
         load.mockClear();
     });
 
@@ -133,7 +143,13 @@ describe('ForYouComponent', () => {
 
     it('lists the titles it starts from, and the switched-off ones after them', () => {
         seeds.set([seed]);
-        view.set({ top: [], groups: [{ seed, cards: [card] }], total: 1 });
+        view.set({
+            ...empty,
+            groups: [{ seed, cards: [card] }],
+            mix: [card],
+            genres: ['DRAMA'],
+            total: 1,
+        });
         const fixture = render();
         TestBed.inject(ForYouPreferencesService).setMuted(
             { key: 'movie:old', title: 'Old Title' },
@@ -154,7 +170,13 @@ describe('ForYouComponent', () => {
 
     it('hides a card on "Not interested" and mutes a title from its switch', () => {
         seeds.set([seed]);
-        view.set({ top: [], groups: [{ seed, cards: [card] }], total: 1 });
+        view.set({
+            ...empty,
+            groups: [{ seed, cards: [card] }],
+            mix: [card],
+            genres: ['DRAMA'],
+            total: 1,
+        });
         const fixture = render();
         const preferences = TestBed.inject(ForYouPreferencesService);
         const [rail] = fixture.componentInstance.rails();
@@ -214,8 +236,10 @@ describe('ForYouComponent', () => {
         );
         seeds.set([picked]);
         view.set({
-            top: [],
+            ...empty,
             groups: [{ seed: picked, cards: [card] }],
+            mix: [card],
+            genres: ['DRAMA'],
             total: 1,
         });
         fixture.detectChanges();
@@ -226,6 +250,8 @@ describe('ForYouComponent', () => {
                 .seedRows()
                 .map((row) => [row.title, row.picked])
         ).toEqual([['Quiet Meridian', true]]);
+        expect(fixture.componentInstance.rails()[0].label).toBe('FOR_YOU.BEST');
+        fixture.componentInstance.setLayout('titles');
         expect(fixture.componentInstance.rails()[0].label).toBe(
             'FOR_YOU.BECAUSE_PICKED'
         );
@@ -249,5 +275,55 @@ describe('ForYouComponent', () => {
         const thumb = element.querySelector('.for-you__seed-thumb');
         expect(thumb?.tagName).toBe('SPAN');
         expect(thumb?.textContent?.trim()).toBe('movie');
+    });
+
+    it('mixes all cards into one ranked rail, then rails by genre', () => {
+        const numbered = (index: number, genres: string[]): ForYouCard => ({
+            ...card,
+            key: `movie:${index}`,
+            tmdbId: index,
+            title: `Title ${index}`,
+            genres,
+        });
+        const mix = [
+            ...Array.from({ length: 18 }, (_, index) =>
+                numbered(index + 1, ['DRAMA'])
+            ),
+            ...Array.from({ length: 4 }, (_, index) =>
+                numbered(index + 30, ['COMEDY'])
+            ),
+            numbered(40, ['WAR']),
+        ];
+        seeds.set([seed]);
+        view.set({
+            ...empty,
+            mix,
+            genres: ['DRAMA', 'COMEDY', 'WAR'],
+            total: mix.length,
+        });
+        const fixture = render();
+
+        expect(
+            fixture.componentInstance
+                .rails()
+                .map((rail) => [rail.label, rail.cards.length])
+        ).toEqual([
+            ['FOR_YOU.BEST', 18],
+            ['PORTALS.GENRES.COMEDY', 4],
+            ['FOR_YOU.MORE', 1],
+        ]);
+        // The reason stays under each card of the mix.
+        expect(fixture.componentInstance.rails()[0].cards[0].subtitle).toBe(
+            'Glass Harbour'
+        );
+    });
+
+    it('drops a genre filter no card has any more', () => {
+        seeds.set([seed]);
+        genre.set('WAR');
+        view.set({ ...empty, mix: [card], genres: ['DRAMA'], total: 1 });
+        render();
+        TestBed.tick();
+        expect(genre()).toBeNull();
     });
 });

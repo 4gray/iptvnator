@@ -33,6 +33,23 @@ import { DashboardRailSkeletonComponent } from '../rails/dashboard-rail-skeleton
 import { ForYouListsComponent } from './for-you-lists.component';
 
 const NOT_INTERESTED = 'for-you-not-interested';
+const LAYOUT_KEY = 'iptvnator.for-you-layout';
+/** Cards of the leading "Best matches" rail of the mix. */
+const BEST_CARDS = 18;
+const MAX_GENRE_RAILS = 6;
+const MIN_GENRE_CARDS = 4;
+const MAX_GENRE_CHIPS = 10;
+
+/** One ranked list, or the cards under the title that recommends them. */
+type ForYouLayout = 'mix' | 'titles';
+
+function storedLayout(): ForYouLayout {
+    try {
+        return localStorage.getItem(LAYOUT_KEY) === 'titles' ? 'titles' : 'mix';
+    } catch {
+        return 'mix';
+    }
+}
 const CARD_ID_PREFIX = 'for-you-';
 
 type ForYouState = 'tmdb-off' | 'loading' | 'no-seeds' | 'no-cards' | 'ready';
@@ -114,7 +131,7 @@ export class ForYouComponent {
         if (!this.service.isAvailable) {
             return 'tmdb-off';
         }
-        if (this.view().total > 0) {
+        if (this.view().total > 0 || this.genre()) {
             return 'ready';
         }
         if (this.loading() || !this.data.globalFavoritesLoaded()) {
@@ -123,7 +140,60 @@ export class ForYouComponent {
         return this.service.seeds().length === 0 ? 'no-seeds' : 'no-cards';
     });
 
-    readonly rails = computed<ForYouRail[]>(() => {
+    readonly layout = signal<ForYouLayout>(storedLayout());
+    readonly genre = this.service.genre;
+    readonly genres = computed(() =>
+        this.view().genres.slice(0, MAX_GENRE_CHIPS)
+    );
+
+    readonly rails = computed<ForYouRail[]>(() =>
+        this.layout() === 'mix' ? this.mixRails() : this.titleRails()
+    );
+
+    /**
+     * The mix: the strongest suggestions of all titles together, then the
+     * rest by genre, then what no genre rail took.
+     */
+    private readonly mixRails = computed<ForYouRail[]>(() => {
+        this.languageTick();
+        const { mix, genres } = this.view();
+        const rails: ForYouRail[] = [];
+        const shown = new Set<string>();
+        const add = (id: string, label: string, cards: ForYouCard[]) => {
+            cards.forEach((card) => shown.add(card.key));
+            rails.push({
+                id,
+                label,
+                cards: cards.map((card) => this.toRailCard(card, true)),
+            });
+        };
+        add('best', this.translate.instant('FOR_YOU.BEST'), [
+            ...mix.slice(0, BEST_CARDS),
+        ]);
+        const best = new Set(shown);
+        for (const genre of genres) {
+            if (rails.length > MAX_GENRE_RAILS || genre === this.genre()) {
+                continue;
+            }
+            const cards = mix.filter(
+                (card) => !best.has(card.key) && card.genres.includes(genre)
+            );
+            if (cards.length >= MIN_GENRE_CARDS) {
+                add(
+                    `genre-${genre}`,
+                    this.translate.instant(`PORTALS.GENRES.${genre}`),
+                    cards
+                );
+            }
+        }
+        const rest = mix.filter((card) => !shown.has(card.key));
+        if (rest.length > 0) {
+            add('more', this.translate.instant('FOR_YOU.MORE'), rest);
+        }
+        return rails.filter((rail) => rail.cards.length > 0);
+    });
+
+    private readonly titleRails = computed<ForYouRail[]>(() => {
         this.languageTick();
         const { top, groups } = this.view();
         const rails: ForYouRail[] = groups.map(({ seed, cards }) => ({
@@ -192,6 +262,13 @@ export class ForYouComponent {
     readonly failedPosters = signal<Readonly<Record<string, true>>>({});
 
     constructor() {
+        // A genre none of the cards has any more would hide all of them.
+        effect(() => {
+            const genre = this.genre();
+            if (genre && !this.view().genres.includes(genre)) {
+                untracked(() => this.genre.set(null));
+            }
+        });
         void this.data.reloadGlobalRecentItems();
         void this.data.reloadGlobalFavorites();
         void this.data.reloadPlaybackPositions().catch(() => undefined);
@@ -235,6 +312,15 @@ export class ForYouComponent {
                 .seeds()
                 .map((seed) => ({ key: seed.key, title: seed.title }))
         );
+    }
+
+    setLayout(layout: ForYouLayout): void {
+        this.layout.set(layout);
+        try {
+            localStorage.setItem(LAYOUT_KEY, layout);
+        } catch {
+            // The choice then lasts until the page is left.
+        }
     }
 
     refresh(): void {

@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "{{title}}와 비슷한 작품",
         "ALL_OFF": "모두 끄기",
         "ALL_ON": "모두 켜기",
-        "REFRESH": "추천 새로 고침"
+        "REFRESH": "추천 새로 고침",
+        "LAYOUT": "보기",
+        "MIX": "믹스",
+        "BY_TITLE": "작품별",
+        "BEST": "가장 잘 맞는 작품",
+        "MORE": "추천 더 보기"
     },
     "SPORTS": {
         "TITLE": "스포츠",

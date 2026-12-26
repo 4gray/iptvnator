@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "Lijkt op {{title}}",
         "ALL_OFF": "Alles uitschakelen",
         "ALL_ON": "Alles inschakelen",
-        "REFRESH": "Suggesties vernieuwen"
+        "REFRESH": "Suggesties vernieuwen",
+        "LAYOUT": "Weergave",
+        "MIX": "Gemengd",
+        "BY_TITLE": "Per titel",
+        "BEST": "Beste overeenkomsten",
+        "MORE": "Meer suggesties"
     },
     "SPORTS": {
         "TITLE": "Sport",

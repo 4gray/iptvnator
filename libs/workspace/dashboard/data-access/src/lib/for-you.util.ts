@@ -32,6 +32,60 @@ export interface ForYouCard extends DashboardRecommendationItem {
     readonly key: string;
     /** Titles of the seeds that recommend it, in seed order; never empty. */
     readonly seedTitles: readonly string[];
+    /** `PORTALS.GENRES` keys of the title, e.g. `DRAMA`. */
+    readonly genres: readonly string[];
+}
+
+/** TMDB genre ids (movie and TV) → the app's `PORTALS.GENRES` keys. */
+const GENRE_KEYS: Readonly<Record<number, readonly string[]>> = {
+    28: ['ACTION'],
+    12: ['ADVENTURE'],
+    16: ['ANIMATION'],
+    35: ['COMEDY'],
+    80: ['CRIME'],
+    99: ['DOCUMENTARY'],
+    18: ['DRAMA'],
+    10751: ['FAMILY'],
+    14: ['FANTASY'],
+    36: ['HISTORY'],
+    27: ['HORROR'],
+    10402: ['MUSIC'],
+    9648: ['MYSTERY'],
+    10749: ['ROMANCE'],
+    878: ['SCIENCE_FICTION'],
+    53: ['THRILLER'],
+    10752: ['WAR'],
+    37: ['WESTERN'],
+    10759: ['ACTION', 'ADVENTURE'],
+    10765: ['SCIENCE_FICTION', 'FANTASY'],
+    10768: ['WAR'],
+};
+
+export function forYouGenreKeys(ids: readonly number[] | undefined): string[] {
+    const keys = new Set<string>();
+    for (const id of ids ?? []) {
+        for (const key of GENRE_KEYS[id] ?? []) {
+            keys.add(key);
+        }
+    }
+    return [...keys];
+}
+
+/** How a card stands in the list of one seed that recommends it. */
+const RANK_DEPTH = 20;
+
+/**
+ * The weight of a card in the mix: every seed that recommends it counts
+ * once, a little more the higher the card stands in that seed's list, and
+ * the TMDB rating breaks ties. A title three seeds agree on therefore
+ * always leads one that a single seed puts first.
+ */
+function mixScore(ranks: readonly number[], rating: string | null): number {
+    let score = rating ? Number(rating) / 40 : 0;
+    for (const rank of ranks) {
+        score += 1 + 0.5 * (1 - Math.min(rank, RANK_DEPTH) / RANK_DEPTH);
+    }
+    return score;
 }
 
 interface ForYouGroup {
@@ -44,6 +98,10 @@ export interface ForYouView {
     readonly top: readonly ForYouCard[];
     /** The rest, under the first seed that recommends each. */
     readonly groups: readonly ForYouGroup[];
+    /** Every card as one list, the strongest suggestion first. */
+    readonly mix: readonly ForYouCard[];
+    /** Genres of the cards before the genre filter, most frequent first. */
+    readonly genres: readonly string[];
     readonly total: number;
 }
 
@@ -56,6 +114,11 @@ export interface ForYouGroupingInput {
     /** `forYouCardKey` → keys of the seeds that recommend the card. */
     readonly seedKeysByCard: ReadonlyMap<string, readonly string[]>;
     readonly dismissed: ReadonlySet<string>;
+    /** `forYouCardKey` → place in each recommending seed's list, same order. */
+    readonly ranksByCard?: ReadonlyMap<string, readonly number[]>;
+    readonly genresByCard?: ReadonlyMap<string, readonly string[]>;
+    /** Only cards of this genre; `null` or absent: all. */
+    readonly genre?: string | null;
 }
 
 /** Fewer shared recommendations than this stay in their seeds' groups. */
@@ -71,7 +134,7 @@ const MAX_TOP_CARDS = 18;
  */
 export function buildForYouView(input: ForYouGroupingInput): ForYouView {
     const seedsByKey = new Map(input.seeds.map((seed) => [seed.key, seed]));
-    const cards: (ForYouCard & { seedKeys: string[] })[] = [];
+    let cards: (ForYouCard & { seedKeys: string[]; score: number })[] = [];
     const items = buildRecommendationItems(
         input.candidates.filter(
             (candidate) => !input.dismissed.has(forYouCardKey(candidate))
@@ -81,9 +144,16 @@ export function buildForYouView(input: ForYouGroupingInput): ForYouView {
     );
     for (const item of items) {
         const key = forYouCardKey(item);
-        const seedKeys = (input.seedKeysByCard.get(key) ?? []).filter(
-            (seedKey) => seedsByKey.has(seedKey)
-        );
+        const allSeedKeys = input.seedKeysByCard.get(key) ?? [];
+        const allRanks = input.ranksByCard?.get(key) ?? [];
+        const seedKeys: string[] = [];
+        const ranks: number[] = [];
+        for (const [index, seedKey] of allSeedKeys.entries()) {
+            if (seedsByKey.has(seedKey)) {
+                seedKeys.push(seedKey);
+                ranks.push(allRanks[index] ?? RANK_DEPTH);
+            }
+        }
         if (seedKeys.length === 0) {
             continue;
         }
@@ -96,7 +166,23 @@ export function buildForYouView(input: ForYouGroupingInput): ForYouView {
             seedKeys,
             seedTitles,
             seedTitle: seedTitles[0],
+            genres: input.genresByCard?.get(key) ?? [],
+            score: mixScore(ranks, item.rating),
         });
+    }
+
+    const genreCounts = new Map<string, number>();
+    for (const card of cards) {
+        for (const genre of card.genres) {
+            genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1);
+        }
+    }
+    const genres = [...genreCounts]
+        .sort((a, b) => b[1] - a[1])
+        .map(([genre]) => genre);
+    const { genre } = input;
+    if (genre) {
+        cards = cards.filter((card) => card.genres.includes(genre));
     }
 
     const shared = cards.filter((card) => card.seedKeys.length > 1);
@@ -117,7 +203,8 @@ export function buildForYouView(input: ForYouGroupingInput): ForYouView {
         }))
         .filter((group) => group.cards.length > 0);
 
-    return { top, groups, total: cards.length };
+    const mix = [...cards].sort((a, b) => b.score - a.score);
+    return { top, groups, mix, genres, total: cards.length };
 }
 
 /**

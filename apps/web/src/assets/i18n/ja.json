@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "{{title}} に似た作品",
         "ALL_OFF": "すべてオフ",
         "ALL_ON": "すべてオン",
-        "REFRESH": "おすすめを更新"
+        "REFRESH": "おすすめを更新",
+        "LAYOUT": "表示",
+        "MIX": "ミックス",
+        "BY_TITLE": "作品別",
+        "BEST": "最も近い作品",
+        "MORE": "その他のおすすめ"
     },
     "SPORTS": {
         "TITLE": "スポーツ",

@@ -30,11 +30,8 @@ import {
     forYouCardKey,
     forYouSeedKey,
 } from './for-you-preferences.service';
-import {
-    ForYouList,
-    ForYouListsService,
-    forYouPickKey,
-} from './for-you-lists.service';
+import { ForYouListsService, forYouPickKey } from './for-you-lists.service';
+import { SeedAnswer, listSeeds, toAnswer } from './for-you-seeds';
 import { ForYouSeed, buildForYouView, pickForYouSeeds } from './for-you.util';
 
 const logger = createLogger('ForYou');
@@ -49,6 +46,8 @@ interface ForYouLoaded {
     readonly candidates: readonly RecommendationCandidate[];
     readonly matches: readonly CatalogTitleMatch[];
     readonly seedKeysByCard: ReadonlyMap<string, readonly string[]>;
+    readonly ranksByCard: ReadonlyMap<string, readonly number[]>;
+    readonly genresByCard: ReadonlyMap<string, readonly string[]>;
 }
 
 const EMPTY: ForYouLoaded = {
@@ -56,18 +55,9 @@ const EMPTY: ForYouLoaded = {
     candidates: [],
     matches: [],
     seedKeysByCard: new Map(),
+    ranksByCard: new Map(),
+    genresByCard: new Map(),
 };
-
-function listSeeds(list: ForYouList): ForYouSeed[] {
-    return list.titles.map((pick) => ({
-        key: forYouPickKey(pick),
-        title: pick.title,
-        origin: 'picked',
-        type: pick.mediaType === 'tv' ? 'series' : 'movie',
-        posterUrl: pick.posterUrl,
-        tmdbId: pick.tmdbId,
-    }));
-}
 
 type SeedSource = DashboardTmdbMatchItem &
     Pick<PortalActivityItem, 'title' | 'type'> & { poster_url?: string | null };
@@ -99,6 +89,8 @@ export class ForYouService {
 
     private readonly loaded = signal<ForYouLoaded>(EMPTY);
     readonly loading = signal(false);
+    /** The genre the page is narrowed to; `null`: every genre. */
+    readonly genre = signal<string | null>(null);
 
     /** Seeds that count now: the loaded ones the viewer has not muted since. */
     readonly seeds = computed(() => {
@@ -107,13 +99,13 @@ export class ForYouService {
     });
 
     readonly view = computed(() => {
-        const { candidates, matches, seedKeysByCard } = this.loaded();
+        const { matches, ...loaded } = this.loaded();
         return buildForYouView({
+            ...loaded,
             seeds: this.seeds(),
-            candidates,
             matches: this.titleMatch.visibleMatches(matches),
-            seedKeysByCard,
             dismissed: this.preferences.dismissedKeys(),
+            genre: this.genre(),
         });
     });
 
@@ -200,16 +192,18 @@ export class ForYouService {
         const candidates: RecommendationCandidate[] = [];
         const matches: CatalogTitleMatch[] = [];
         const seedKeysByCard = new Map<string, string[]>();
+        const ranksByCard = new Map<string, number[]>();
+        const genresByCard = new Map<string, readonly string[]>();
         let complete = true;
 
         for (const [index, seed] of seeds.entries()) {
-            const entries = await pending[index];
-            if (!entries) {
+            const answer = await pending[index];
+            if (!answer) {
                 complete = false;
                 continue;
             }
             const fresh: RecommendationCandidate[] = [];
-            for (const entry of entries) {
+            for (const [rank, entry] of answer.candidates.entries()) {
                 // A picked title is no suggestion for its own list.
                 if (
                     isExcludedCandidate(entry, excluded) ||
@@ -221,8 +215,14 @@ export class ForYouService {
                 const known = seedKeysByCard.get(key);
                 if (known) {
                     known.push(seed.key);
+                    ranksByCard.get(key)?.push(rank);
                 } else {
                     seedKeysByCard.set(key, [seed.key]);
+                    ranksByCard.set(key, [rank]);
+                    genresByCard.set(
+                        key,
+                        answer.genres.get(entry.tmdbId) ?? []
+                    );
                     fresh.push(entry);
                 }
             }
@@ -233,6 +233,8 @@ export class ForYouService {
                 candidates: [...candidates],
                 matches: [...matches],
                 seedKeysByCard: new Map(seedKeysByCard),
+                ranksByCard: new Map(ranksByCard),
+                genresByCard: new Map(genresByCard),
             });
         }
         if (candidates.length === 0) {
@@ -244,7 +246,7 @@ export class ForYouService {
     /** `null`: TMDB did not answer for this seed. */
     private async recommendationsFor(
         seed: ForYouSeed
-    ): Promise<RecommendationCandidate[] | null> {
+    ): Promise<SeedAnswer | null> {
         if (!seed.item) {
             return this.recommendationsForPick(seed);
         }
@@ -262,14 +264,18 @@ export class ForYouService {
                 return null;
             }
             const { attempt, details } = resolved;
-            return toCandidates(
-                details?.recommendations?.results ?? [],
-                attempt.mediaType,
-                seed.title,
-                [identity],
-                identity
-                    ? dashboardTmdbChoiceToken(choice, identity.mediaType)
-                    : ''
+            const results = details?.recommendations?.results ?? [];
+            return toAnswer(
+                results,
+                toCandidates(
+                    results,
+                    attempt.mediaType,
+                    seed.title,
+                    [identity],
+                    identity
+                        ? dashboardTmdbChoiceToken(choice, identity.mediaType)
+                        : ''
+                )
             );
         } catch (error) {
             logger.warn('For you seed lookup failed:', error);
@@ -279,21 +285,20 @@ export class ForYouService {
 
     private async recommendationsForPick(
         seed: ForYouSeed
-    ): Promise<RecommendationCandidate[] | null> {
+    ): Promise<SeedAnswer | null> {
         const mediaType = seed.type === 'series' ? 'tv' : 'movie';
         const details = await this.enrichment.getDetailsForMatch(
             mediaType,
             seed.tmdbId ?? 0
         );
-        return details
-            ? toCandidates(
-                  details.recommendations?.results ?? [],
-                  mediaType,
-                  seed.title,
-                  [null],
-                  ''
-              )
-            : null;
+        if (!details) {
+            return null;
+        }
+        const results = details.recommendations?.results ?? [];
+        return toAnswer(
+            results,
+            toCandidates(results, mediaType, seed.title, [null], '')
+        );
     }
 
     private async matchCandidates(

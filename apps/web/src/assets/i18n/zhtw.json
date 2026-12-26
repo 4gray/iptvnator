@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "與 {{title}} 相似",
         "ALL_OFF": "全部關閉",
         "ALL_ON": "全部開啟",
-        "REFRESH": "重新整理推薦"
+        "REFRESH": "重新整理推薦",
+        "LAYOUT": "檢視",
+        "MIX": "混合",
+        "BY_TITLE": "依作品",
+        "BEST": "最佳相符",
+        "MORE": "更多推薦"
     },
     "SPORTS": {
         "TITLE": "體育",

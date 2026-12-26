@@ -19,6 +19,7 @@ describe('ForYouService', () => {
         vote_average: 7.5,
         vote_count: 100,
         poster_path: null,
+        genre_ids: [18],
     });
     /** A stable number per name: catalog rows and TMDB ids. */
     const numbered = () => {
@@ -243,6 +244,11 @@ describe('ForYouService', () => {
         ).toEqual([
             ['Picked one', 'picked'],
             ['Picked two', 'picked'],
+        ]);
+        expect(service.view().genres).toEqual(['DRAMA']);
+        expect(service.view().mix.map((card) => card.title)).toEqual([
+            'Nine',
+            'Ten',
         ]);
         // A title of the list is not suggested back to it.
         expect(groupsOf(service)).toEqual([

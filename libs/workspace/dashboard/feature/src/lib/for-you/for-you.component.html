@@ -55,6 +55,72 @@
             <div class="for-you__body">
                 <ng-container [ngTemplateOutlet]="basis" />
                 <div class="for-you__rails">
+                    @if (state() === 'ready') {
+                        <div class="for-you__toolbar">
+                            <div
+                                class="for-you__chips"
+                                role="group"
+                                [attr.aria-label]="
+                                    'PORTALS.GENRES.LABEL' | translate
+                                "
+                            >
+                                @if (genres().length > 1) {
+                                    <button
+                                        type="button"
+                                        class="for-you__chip"
+                                        [class.is-active]="!genre()"
+                                        [attr.aria-pressed]="!genre()"
+                                        (click)="genre.set(null)"
+                                    >
+                                        {{ 'PORTALS.GENRES.ALL' | translate }}
+                                    </button>
+                                    @for (key of genres(); track key) {
+                                        <button
+                                            type="button"
+                                            class="for-you__chip"
+                                            [class.is-active]="genre() === key"
+                                            [attr.aria-pressed]="
+                                                genre() === key
+                                            "
+                                            data-test-id="for-you-genre"
+                                            (click)="genre.set(key)"
+                                        >
+                                            {{
+                                                'PORTALS.GENRES.' + key
+                                                    | translate
+                                            }}
+                                        </button>
+                                    }
+                                }
+                            </div>
+                            <div
+                                class="for-you__chips for-you__chips--end"
+                                role="group"
+                                [attr.aria-label]="'FOR_YOU.LAYOUT' | translate"
+                            >
+                                <button
+                                    type="button"
+                                    class="for-you__chip"
+                                    [class.is-active]="layout() === 'mix'"
+                                    [attr.aria-pressed]="layout() === 'mix'"
+                                    data-test-id="for-you-layout-mix"
+                                    (click)="setLayout('mix')"
+                                >
+                                    {{ 'FOR_YOU.MIX' | translate }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="for-you__chip"
+                                    [class.is-active]="layout() === 'titles'"
+                                    [attr.aria-pressed]="layout() === 'titles'"
+                                    data-test-id="for-you-layout-titles"
+                                    (click)="setLayout('titles')"
+                                >
+                                    {{ 'FOR_YOU.BY_TITLE' | translate }}
+                                </button>
+                            </div>
+                        </div>
+                    }
                     @if (state() === 'no-cards') {
                         <app-state-view
                             variant="no-results"

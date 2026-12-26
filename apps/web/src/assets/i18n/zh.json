@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "与 {{title}} 相似",
         "ALL_OFF": "全部关闭",
         "ALL_ON": "全部开启",
-        "REFRESH": "刷新推荐"
+        "REFRESH": "刷新推荐",
+        "LAYOUT": "视图",
+        "MIX": "混合",
+        "BY_TITLE": "按作品",
+        "BEST": "最佳匹配",
+        "MORE": "更多推荐"
     },
     "SPORTS": {
         "TITLE": "体育",

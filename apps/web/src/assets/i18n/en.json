@@ -3446,7 +3446,12 @@
         "BECAUSE_PICKED": "Similar to {{title}}",
         "ALL_OFF": "Switch all off",
         "ALL_ON": "Switch all on",
-        "REFRESH": "Refresh suggestions"
+        "REFRESH": "Refresh suggestions",
+        "LAYOUT": "View",
+        "MIX": "Mix",
+        "BY_TITLE": "By title",
+        "BEST": "Best matches",
+        "MORE": "More suggestions"
     },
     "SPORTS": {
         "TITLE": "Sports",
