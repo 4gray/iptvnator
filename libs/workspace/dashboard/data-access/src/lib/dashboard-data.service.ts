@@ -31,8 +31,8 @@ import {
     GlobalRecentlyAddedKind,
     PlaylistsService,
     RuntimeCapabilitiesService,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     XTREAM_DATA_SOURCE,
     XtreamRecentItem,

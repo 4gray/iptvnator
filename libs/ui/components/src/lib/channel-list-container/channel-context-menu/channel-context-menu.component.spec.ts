@@ -1,6 +1,10 @@
+import { EMPTY } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
+import type { EpgProgram } from '@iptvnator/shared/interfaces';
+import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import { ChannelContextMenuComponent } from './channel-context-menu.component';
+import { offerRowMenuActions } from './channel-row-menu-actions';
 
 describe('ChannelContextMenuComponent', () => {
     let fixture: ComponentFixture<ChannelContextMenuComponent>;
@@ -71,7 +75,7 @@ describe('ChannelContextMenuComponent', () => {
         expect(panel()).not.toBeNull();
         expect(rowTexts()).toEqual([
             'settings_remote CHANNELS.MAP_EPG',
-            'info CHANNELS.SHOW_DETAILS',
+            'live_tv CHANNELS.SHOW_DETAILS',
             'open_in_new PORTALS.VIEW_IN_PORTAL_TOOLTIP',
             'delete WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
         ]);
@@ -79,6 +83,43 @@ describe('ChannelContextMenuComponent', () => {
         expect(rows()[3].classList).toContain('app-menu-item--danger');
         const divider = panel()?.querySelector('mat-divider');
         expect(divider?.nextElementSibling).toBe(rows()[3]);
+    });
+
+    it('starts with the programme and the favorite toggle of the row', async () => {
+        const menu = render({ showDetails: true });
+        const open = vi
+            .spyOn(TestBed.inject(EpgProgrammeDialogService), 'open')
+            .mockReturnValue(EMPTY);
+        const programme = { title: 'Current Show' } as EpgProgram;
+        const toggle = vi.fn((event: MouseEvent) => event.stopPropagation());
+        const event = new MouseEvent('contextmenu');
+        offerRowMenuActions(event, {
+            programme,
+            favorite: { active: true, toggle },
+        });
+        const show = async () => {
+            menu.open(event);
+            fixture.detectChanges();
+            await Promise.resolve();
+            fixture.detectChanges();
+        };
+
+        await show();
+        expect(rowTexts()).toEqual([
+            'info CHANNELS.SHOW_PROGRAM_DETAILS',
+            'favorite CHANNELS.REMOVE_FAVORITE',
+            'live_tv CHANNELS.SHOW_DETAILS',
+        ]);
+        rows()[0].click();
+        expect(open).toHaveBeenCalledWith(programme);
+
+        await show();
+        rows()[1].click();
+        expect(toggle).toHaveBeenCalledTimes(1);
+
+        // A menu opened without a row's offer has only the host's rows.
+        await openAt(10, 20);
+        expect(rowTexts()).toEqual(['live_tv CHANNELS.SHOW_DETAILS']);
     });
 
     it('renders only the rows the host asks for, without a divider before a lone Remove', async () => {

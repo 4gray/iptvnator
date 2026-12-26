@@ -13,6 +13,7 @@ import type {
     ContentMetadataPatch,
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
+    XtreamContentTextReadOptions,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/shared/logging';
 import { handleBridgeInvoke } from '../bridge-invoke-handler';
@@ -29,10 +30,14 @@ handleBridgeWorkerRequest(
 
 handleBridgeWorkerRequest(
     'DB_GET_CONTENT',
-    (playlistId: string, type: 'live' | 'movie' | 'series') => ({
-        playlistId,
-        type,
-    })
+    (
+        playlistId: string,
+        type: 'live' | 'movie' | 'series',
+        options?: Partial<XtreamContentTextReadOptions>
+    ) =>
+        options?.text === true
+            ? { playlistId, type, text: true }
+            : { playlistId, type }
 );
 
 handleBridgeWorkerRequest(
