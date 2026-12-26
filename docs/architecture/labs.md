@@ -73,8 +73,9 @@ The section reads the statuses through the `LAB_REQUIREMENT_READER` token
 never disagree. Specs provide a fake reader.
 
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
-(Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports) and
-`stalker-catalog-runtime`, `stalker-source` (local copy of Stalker catalogs).
+(Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports),
+`for-you-runtime` (For you) and `stalker-catalog-runtime`, `stalker-source`
+(local copy of Stalker catalogs).
 
 ### A setting that becomes a lab
 
@@ -121,7 +122,7 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 
 ## Labs that exist
 
-- Explore and Sports: described below.
+- Explore, Sports and For you: described below.
 - Mini player: [mini-player.md](mini-player.md).
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
@@ -397,3 +398,106 @@ never serves the guide never reads it.
   league is named only when both sides share one in the snapshot; cups
   have none.
 - No scores, line-ups or past results: the guide does not carry them.
+
+## The For you lab
+
+`/workspace/for-you` (`forYou`, desktop only): the dashboard's "Because you
+watched" rail as a page that shows what it is built on and lets the viewer
+correct it. While the lab is on, that rail's "See all" link opens the page.
+
+Code: `ForYouService`, `ForYouPreferencesService`, `ForYouListsService` and
+`for-you.util.ts` in
+`libs/workspace/dashboard/data-access`, `ForYouComponent` in
+`libs/workspace/dashboard/feature/src/lib/for-you`. E2E:
+`apps/electron-backend-e2e/src/for-you-lab.e2e.ts`.
+
+### How the page is built
+
+1. **Seeds.** Up to eight distinct movies and series: the most recently
+   watched ones, with two places kept for favorites that are not among them
+   (`pickForYouSeeds`). A row the viewer took off TMDB in its detail view is
+   never a seed.
+2. **Candidates.** TMDB `recommendations` of every seed, through the same
+   lookup the dashboard rail uses (`resolveDashboardTmdbDetails`), so a seed
+   whose detail view was opened is answered from the SQLite cache. Watched
+   and favorited titles are dropped (`buildExclusionIndex`).
+3. **Catalog match.** `DB_MATCH_TITLES` runs once per seed, only for titles
+   no earlier seed asked about, and the page shows a seed's cards as soon as
+   its match lands. The match is the expensive part on a large catalog; it
+   must stay per seed and must not be issued for the whole page at once.
+4. **Layout** (`buildForYouView`). Cards that two or more seeds recommend
+   lead as their own rail when there are at least three of them; every other
+   card sits under the first seed that recommends it. Each card keeps the
+   list of seeds behind it, which is the reason shown to the viewer.
+
+The page has two views of the same cards (`ForYouView`), chosen by the
+"Mix / By title" switch and remembered on the device:
+
+- **Mix** (default). TMDB answers per title only, so the blend is ours:
+  `buildForYouView` scores every card by how many counted seeds recommend it
+  and how high it stands in each seed's list, with the TMDB rating as a
+  tie-breaker. The page shows the 18 strongest as "Best matches", then rails
+  by genre for the rest, then what no genre rail took. The seeds behind a
+  card stay as its subtitle.
+- **By title.** The layout of step 4.
+
+The genre chips above the rails narrow both views. Genres come from the
+`genre_ids` of the TMDB recommendation rows, mapped to the app's
+`PORTALS.GENRES` keys (`forYouGenreKeys`), so the filter costs no request.
+
+The card opens the catalog copy chosen by the shared title match
+(`getTitleMatchNavigation`), like the dashboard rails.
+
+### What the viewer can change
+
+- **Switch a title off** ("muted"): its cards go away on the page and it
+  stops seeding the dashboard rail. Stored under `forYouSeedKey` (type plus
+  normalized title), because the TMDB lookup key of a row changes once a
+  detail view records its TMDB id.
+- **Not interested** on a card ("dismissed"): the card is hidden on the page
+  and on the dashboard rail. "Show again" restores all hidden cards.
+- **Switch all off / Switch all on**: mutes every counted title at once, or
+  clears the whole muted list.
+- **Refresh** in the page header asks again even when no input changed.
+
+### Lists of the viewer's own
+
+Above the titles sits a switch between "My viewing" (the history, as
+described above) and lists the viewer made (`ForYouListsService`,
+`ForYouListsComponent`). A list is a name (asked for once when the list is made, changed through
+"Rename") and up to ten TMDB titles found
+through the panel's search (`/search/multi`, movies and series; TMDB matches
+a title typed in any language). While a list is active its titles are the
+seeds: TMDB is asked by id (`getDetailsForMatch`), a title of the list is
+never suggested back to it, and the rest of the pipeline (exclusion of
+watched and favorited titles, catalog match per seed, layout) is the same.
+A title of a list can be switched off like a watched one (it stays in the
+list, stops counting and is still never suggested) or removed.
+
+Lists are stored per profile in local storage
+(`iptvnator.for-you-lists.v1.<personal scope>`) together with which one is
+active. The dashboard rail never reads them: it always follows the history.
+
+The muted titles and the dismissed cards live in local storage, one
+document per profile
+(`iptvnator.for-you.v1.<personal scope>`), capped at 300 entries each. They
+are not synchronized between devices and are not part of a backup.
+
+### Rules that must hold
+
+- Mutes and dismissals apply on read (`ForYouService.view`,
+  `DashboardRecommendationsService.items`), so the screen answers without a
+  reload; the load keys of both services include them, so the next load
+  refills the freed places.
+- The parental lock filters matches on read through
+  `CatalogTitleMatchService.visibleMatches`, as on the dashboard.
+- Nothing about the viewer's taste leaves the device. The only requests are
+  the TMDB lookups the app already makes for these titles, and the TMDB
+  search for what the viewer types into a list's search field.
+
+### Limits
+
+- Desktop only: the browser has no catalog matcher.
+- No genre or people controls yet, and no weighting by how much of a title
+  was watched.
+- A seed that TMDB does not know contributes nothing and is still listed.

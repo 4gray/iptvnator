@@ -518,11 +518,14 @@ all, and none inside the hero.
        recently watched movies/series and only shows titles present in an
        imported library, hiding itself below five matched cards; its rail
        label names the seed ("Because you watched X") when exactly one
-       seed contributed. `trendingCards` shows TMDB's weekly trending and
-       falls back to a prefilled global search for unmatched titles. Both
-       open the copy whose source responds; a title held only by a source
-       that does not is dropped from the recommendations and searched for
-       from the trending rail.
+       seed contributed. A watched title the viewer switched off and a
+       card they dismissed on the For you page (`ForYouPreferencesService`,
+       [labs.md](labs.md), "The For you lab") are left out, and while that
+       lab is on the rail's "See all" link opens the page. `trendingCards`
+       shows TMDB's weekly trending and falls back to a prefilled global
+       search for unmatched titles. Both open the copy whose source
+       responds; a title held only by a source that does not is dropped
+       from the recommendations and searched for from the trending rail.
        Contracts: `docs/architecture/tmdb-metadata-enrichment.md`
        ("Dashboard Integration").
     6. `sourceCards` — maps `recentPlaylists()` to rail cards. `recentPlaylists()`
@@ -532,7 +535,8 @@ all, and none inside the hero.
 3. `DashboardDataService` is passive on construction. The dashboard feature
    owns the initial reloads for recent items, favorites, and Xtream recently
    added rows on page entry.
-4. No dashboard-local `Layout` state, no localStorage keys, no migrations.
+4. No dashboard-local `Layout` state, no migrations. The one localStorage
+   document is the For you lab's list of muted titles and dismissed cards.
    Per-rail visibility is the one persisted preference, and it lives in the
    global settings store (`Settings.dashboardRails`), not in a
    dashboard-owned layout blob.
