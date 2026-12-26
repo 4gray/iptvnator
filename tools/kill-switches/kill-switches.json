@@ -219,6 +219,12 @@
             "removeIn": "0.29.0"
         },
         {
+            "name": "dashboard:recommendation-match-cache",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
+        },
+        {
             "name": "settings:hosted-hidden-poll-pause",
             "kind": "localStorage",
             "added": "0.27.0",
