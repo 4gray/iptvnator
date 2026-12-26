@@ -95,6 +95,11 @@ const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
 };
+const stalkerCatalogGenreQuery = {
+    type: 'vod',
+    term: '',
+    listing: { categoryId: '7', sortBy: 'added' },
+};
 const stalkerCatalogPage = {
     type: 'vod',
     status: 'running',
@@ -383,6 +388,31 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_GET_CONTENT',
         args: [playlistId, 'movie'],
         payload: { playlistId, type: 'movie' },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: true }],
+        payload: { playlistId, type: 'movie', text: true },
+    },
+    {
+        // Only the exact request asks the worker for text.
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'movie', { text: 'yes' }],
+        payload: { playlistId, type: 'movie' },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', categorySelection],
+        payload: { playlistId, type: 'live', categorySelection },
+    },
+    {
+        operation: 'DB_GET_CONTENT',
+        args: [playlistId, 'live', { ...categorySelection, text: true }],
+        payload: {
+            playlistId,
+            type: 'live',
+            categorySelection: { ...categorySelection, text: true },
+        },
     },
     {
         operation: 'DB_GET_CONTENT_HEAD',
@@ -822,6 +852,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
             playlistId: 'playlist-1',
             query: { type: 'vod', term: 'matrix', page: 1 },
         },
+    },
+    {
+        operation: 'DB_GET_STALKER_CATALOG_GENRES',
+        args: ['playlist-1', stalkerCatalogGenreQuery],
+        payload: { playlistId: 'playlist-1', query: stalkerCatalogGenreQuery },
     },
     {
         operation: 'DB_GET_STALKER_CATALOG_ITEM',

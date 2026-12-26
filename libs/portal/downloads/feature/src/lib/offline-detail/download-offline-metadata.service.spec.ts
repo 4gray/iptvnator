@@ -3,11 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import {
     DatabaseService,
-    DownloadsService,
     PlaylistsService,
     SettingsStore,
     type XtreamContent,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import {
     TMDB_DETAILS_CACHE_TTL_MS,
     TmdbEnrichmentService,
@@ -19,7 +19,7 @@ import type {
     Playlist,
     StalkerPortalItem,
 } from '@iptvnator/shared/interfaces';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
 import { DownloadOfflineMetadataService } from './download-offline-metadata.service';
 

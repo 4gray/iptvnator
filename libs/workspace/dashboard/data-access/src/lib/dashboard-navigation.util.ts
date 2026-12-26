@@ -16,6 +16,7 @@ import {
     getGlobalFavoriteNavigation,
     getRecentItemNavigation,
     isPortalPlaybackWatched,
+    titleMatchNavigation,
     WorkspaceNavigationTarget,
     type SeriesResumeTarget,
 } from '@iptvnator/portal/shared/util';
@@ -251,22 +252,5 @@ export function getRecentlyAddedNavigationState(
 export function getTitleMatchNavigation(
     match: CatalogTitleMatch
 ): WorkspaceNavigationTarget {
-    if (match.stalker) {
-        return buildStalkerDetailNavigationTarget({
-            playlistId: match.playlistId,
-            type: match.stalker.section === 'vod' ? 'movie' : 'series',
-            categoryId: match.stalker.categoryId,
-            item: match.stalker.item,
-            returnTo: '/workspace/dashboard',
-        });
-    }
-    return {
-        link: [
-            '/workspace/xtreams',
-            match.playlistId,
-            match.type === 'movie' ? 'vod' : 'series',
-            String(match.categoryId),
-            String(match.xtreamId),
-        ],
-    };
+    return titleMatchNavigation(match, '/workspace/dashboard');
 }

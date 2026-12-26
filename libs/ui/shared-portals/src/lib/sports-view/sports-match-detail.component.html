@@ -185,22 +185,28 @@
                     data-test-id="sports-show"
                     [class.channel--best]="$first && line.playable"
                     [class.channel--quiet]="line.kind !== 'own'"
+                    [class.channel--playing]="isPlaying(line)"
                 >
                     @if (line.openable) {
                         <button
                             type="button"
                             class="channel__main"
-                            [class.channel__main--early]="!line.playable"
+                            [class.channel__main--early]="
+                                !line.playable && !isPlaying(line)
+                            "
+                            [attr.aria-pressed]="isPlaying(line)"
                             [attr.data-test-id]="
                                 line.playable
                                     ? 'sports-watch-show'
                                     : 'sports-open-channel'
                             "
                             [matTooltip]="
-                                line.playable
-                                    ? ''
-                                    : ('SPORTS.WATCH_CHANNEL'
-                                      | translate: { channel: line.name })
+                                isPlaying(line)
+                                    ? ('MINI_PLAYER.CLOSE' | translate)
+                                    : line.playable
+                                      ? ''
+                                      : ('SPORTS.WATCH_CHANNEL'
+                                        | translate: { channel: line.name })
                             "
                             [attr.aria-label]="
                                 'SPORTS.WATCH_CHANNEL'
@@ -314,7 +320,7 @@
 <ng-template #body let-line>
     <span class="channel__icon" aria-hidden="true">
         <mat-icon class="channel__glyph">{{ icon(line) }}</mat-icon>
-        @if (line.openable && !line.playable) {
+        @if (line.openable && !line.playable && !isPlaying(line)) {
             <!-- Not on yet: pointing at the row offers the channel as it
                  is right now. -->
             <mat-icon class="channel__go">play_arrow</mat-icon>
