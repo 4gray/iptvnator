@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
     historyWriteEnabled,
@@ -65,7 +66,7 @@ export function useHistoryWriter(user: ReturnType<typeof useUserData>) {
         consent?.generation,
         started.library?.url,
         started.library?.instanceId,
-        started.library?.token,
+        libraryCredentialKey(started.library),
         started.historyDeviceId,
         user.viewSignal,
     ]);

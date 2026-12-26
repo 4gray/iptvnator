@@ -102,6 +102,10 @@ describe('hosted Cloudflare connector', () => {
             '--config',
             join(dir, 'hosted-server', 'cloudflare-config.yml'),
             '--no-autoupdate',
+            '--metrics',
+            '127.0.0.1:0',
+            '--loglevel',
+            'info',
             'run',
         ]);
         expect(
@@ -115,7 +119,7 @@ describe('hosted Cloudflare connector', () => {
         expect(options?.env).not.toHaveProperty('TUNNEL_TOKEN_FILE');
         expect(options).toMatchObject({
             env: { TUNNEL_TOKEN: token },
-            stdio: 'ignore',
+            stdio: ['ignore', 'ignore', 'pipe'],
             windowsHide: true,
         });
         expect(
@@ -129,6 +133,79 @@ describe('hosted Cloudflare connector', () => {
         expect(await invoke('status')).toMatchObject({ state: 'stopped' });
         expect(await invoke('forget')).toMatchObject({ savedToken: false });
     });
+    it('only reports edge readiness after a live child announces its loopback metrics port and /ready returns 200', async () => {
+        const stderr = new EventEmitter();
+        const processChild = Object.assign(new EventEmitter(), {
+            kill: jest.fn(),
+            stderr,
+        });
+        jest.mocked(spawn).mockImplementationOnce(() => {
+            queueMicrotask(() => processChild.emit('spawn'));
+            return processChild as never;
+        });
+        const probe = jest.spyOn(globalThis, 'fetch');
+        try {
+            expect(await invoke({ start: true, token })).toMatchObject({
+                state: 'running',
+                ready: false,
+            });
+            stderr.emit(
+                'data',
+                'Starting metrics server on 0.0.0.0:1234/metrics\n'
+            );
+            expect(await invoke('status')).toMatchObject({ ready: false });
+            expect(probe).not.toHaveBeenCalled();
+            stderr.emit('data', 'Starting metrics server on 127.0.0.');
+            stderr.emit('data', '1:20242/metrics\n');
+            probe.mockResolvedValueOnce(new Response(null, { status: 503 }));
+            expect(await invoke('status')).toMatchObject({ ready: false });
+            probe.mockResolvedValueOnce(new Response(null, { status: 200 }));
+            expect(await invoke('status')).toMatchObject({ ready: true });
+            expect(probe).toHaveBeenLastCalledWith(
+                'http://127.0.0.1:20242/ready',
+                expect.objectContaining({ redirect: 'error' })
+            );
+            probe.mockResolvedValueOnce(new Response(null, { status: 503 }));
+            expect(await invoke('status')).toMatchObject({ ready: false });
+            processChild.emit('exit', 1);
+            expect(await invoke('status')).toMatchObject({
+                state: 'error',
+                ready: false,
+            });
+        } finally {
+            probe.mockRestore();
+            processChild.emit('exit', 0);
+        }
+    });
+
+    it('retries an exited connector with the saved token without stopping the server', async () => {
+        const first = Object.assign(new EventEmitter(), { kill: jest.fn() });
+        const second = Object.assign(new EventEmitter(), { kill: jest.fn() });
+        for (const proc of [first, second]) {
+            jest.mocked(spawn).mockImplementationOnce(() => {
+                queueMicrotask(() => proc.emit('spawn'));
+                return proc as never;
+            });
+        }
+        await invoke({ start: true, token });
+        first.emit('exit', 1);
+        expect(await invoke('status')).toMatchObject({
+            state: 'error',
+            savedToken: true,
+        });
+        expect(await invoke({ start: true })).toMatchObject({
+            state: 'running',
+            savedToken: true,
+            ready: false,
+        });
+        expect(jest.mocked(spawn).mock.calls[1][2]?.env).toMatchObject({
+            TUNNEL_TOKEN: token,
+        });
+        expect(first.kill).not.toHaveBeenCalled();
+        expect(second.kill).not.toHaveBeenCalled();
+        second.emit('exit', 0);
+    });
+
     it('reads the status without touching the keychain off Linux', async () => {
         const platform = process.platform;
         try {

@@ -153,7 +153,7 @@ export function mergeLibrary(
             searchBrowsing:
                 existing.libraryId && sameAccount
                     ? existing.searchBrowsing
-                    : undefined,
+                    : remote.searchBrowsing,
         };
         // Preserve this TV's negotiated session only while connection inputs match.
         const config = (s: Source) =>

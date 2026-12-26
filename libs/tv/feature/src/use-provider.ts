@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -70,7 +71,7 @@ const sourceFingerprint = (source: Source, library: UserData['library']) =>
             ? [
                   source.libraryId,
                   library?.url,
-                  library?.token,
+                  libraryCredentialKey(library),
                   library?.instanceId,
               ]
             : []),
