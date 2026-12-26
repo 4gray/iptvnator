@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { tvLog } from '@iptvnator/tv/data-access';
 import type { Progress } from '@iptvnator/tv/util';
 
@@ -54,19 +54,40 @@ export function connectionNotice(
 }
 
 /** Keep the failed write available when playback has its own recovery action. */
-export function useProgressSaveNotice() {
+export function useProgressSaveNotice(activeTitle?: string) {
     const [notice, setNotice] = useState<{
         message: string;
         save: () => Promise<void>;
         progress: Progress;
     }>();
+    const quietTitle = useRef<string>();
+    const title = notice?.progress.item.id;
+    const playing = activeTitle !== undefined;
+    useLayoutEffect(() => {
+        quietTitle.current = undefined;
+    }, [activeTitle]);
+    function dismiss() {
+        quietTitle.current = title;
+        setNotice(undefined);
+    }
+    // Further failures update Retry without extending the warning's lifetime.
+    // After stop, a failed final checkpoint can block a profile switch. Keep
+    // its retry available until the viewer acts.
+    useLayoutEffect(() => {
+        if (!playing || title === undefined) return;
+        const timer = setTimeout(dismiss, 8000);
+        return () => clearTimeout(timer);
+    }, [playing, title]);
     return {
         message: notice?.message,
         report: (
             message: string,
             save: () => Promise<void>,
             progress: Progress
-        ) => setNotice({ message, save, progress }),
+        ) => {
+            if (!playing || quietTitle.current !== progress.item.id)
+                setNotice({ message, save, progress });
+        },
         saved: (progress: Progress | undefined) => {
             if (!progress) return;
             setNotice((current) => {
@@ -82,7 +103,7 @@ export function useProgressSaveNotice() {
                     : current;
             });
         },
-        dismiss: () => setNotice(undefined),
+        dismiss,
         retry: () => {
             if (!notice) return;
             void notice.save().then(

@@ -206,6 +206,61 @@ for (const focusWarning of [true, false]) {
     });
 }
 
+for (const close of ['dismiss', 'timeout']) {
+    test(`TV progress warning stays quiet for the same channel after ${close}`, async ({
+        page,
+    }) => {
+        await page.clock.install();
+        await start(page);
+        await addSource(page, 'm3u', { name: 'Demo North' });
+        const video = await playLive(page);
+        await switchInDrawer(page, 0);
+        const warning = page.locator('[data-progress-save-notice]');
+        const failNextSave = async () => {
+            await video.evaluate((element) => {
+                const put = IDBObjectStore.prototype.put;
+                IDBObjectStore.prototype.put = function () {
+                    IDBObjectStore.prototype.put = put;
+                    element.setAttribute('data-save-failed', '');
+                    throw new DOMException(
+                        'Synthetic quota',
+                        'QuotaExceededError'
+                    );
+                };
+                element.removeAttribute('data-save-failed');
+            });
+        };
+        await failNextSave();
+        await page.clock.fastForward(10_000);
+        await expect(warning).toBeVisible();
+        if (close === 'dismiss') {
+            await warning.getByRole('button', { name: 'Dismiss' }).focus();
+            await page.keyboard.press('Enter');
+            await page.clock.runFor(50);
+            await expect(
+                page.locator('[data-focus="player-toggle"]')
+            ).toBeFocused();
+        } else {
+            await page.clock.fastForward(7_000);
+            await expect(warning).toBeVisible();
+            await page.clock.fastForward(1_100);
+        }
+        await expect(warning).toHaveCount(0);
+        await failNextSave();
+        // Let focus restoration and the controls' idle timer run in order.
+        await page.clock.runFor(10_000);
+        await expect(video).toHaveAttribute('data-save-failed', '');
+        await expect(warning).toHaveCount(0);
+        await expect(page.locator('.player-controls')).toHaveClass(/dormant/);
+
+        await page.keyboard.press('Enter');
+        await switchInDrawer(page, 1);
+        await failNextSave();
+        await page.clock.fastForward(10_000);
+        await expect(warning).toBeVisible();
+    });
+}
+
 test('TV Left still opens the channel drawer with an older progress warning', async ({
     page,
 }) => {

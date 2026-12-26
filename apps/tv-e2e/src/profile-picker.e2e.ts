@@ -743,6 +743,7 @@ test('previously verified protected Default stays hidden during offline restart'
 test('failed final checkpoint keeps the named owner and retry controls before a successful profile switch', async ({
     page,
 }, testInfo) => {
+    await page.clock.install();
     await seed(page);
     let dialog = await picker(page);
     await dialog.getByRole('button', { name: /Robin/ }).click();
@@ -800,6 +801,8 @@ test('failed final checkpoint keeps the named owner and retry controls before a 
     await page.screenshot({
         path: testInfo.outputPath('profile-checkpoint-refused.png'),
     });
+    // The automatic warning timeout must not remove a stopped player's retry.
+    await page.clock.fastForward(10_000);
     // A second selection still cannot change the owner when the player is stopped.
     await dialog.getByRole('button', { name: /Taylor/ }).click();
     await expect(dialog.getByRole('alert')).toContainText(

@@ -1066,7 +1066,10 @@ or chooses another action. The source activation uses the result of the current
 connection attempt even when a progress-save error is already visible. A failed
 progress write retains its own retry when the source switch fails as well. A
 later checkpoint or manual watch-state save for the same title clears the
-warning once it supersedes the failure.
+warning once it supersedes the failure. During playback, dismissing the warning
+or waiting eight seconds silences it for the current title. Automatic saves
+continue and playback errors stay independent. After playback stops, a failed
+final checkpoint keeps its retry action available for profile switching.
 If the warning had focus when it closed, fullscreen returns focus to Play/Pause.
 The Up Next card waits while the progress warning is visible. If a warning hides
 the focused card, focus moves to Retry saving progress. Recovering a save leaves
