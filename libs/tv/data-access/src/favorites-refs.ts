@@ -1,6 +1,5 @@
 import { isLikelyM3uVod } from '@iptvnator/shared/m3u-utils';
 import {
-    favoriteReferenceKey,
     m3uFavoriteReference,
     parseFavoriteReference,
     parseFavoriteSnapshot,
@@ -152,11 +151,9 @@ function stalkerRaw(
  * episode hydration happen through the normal open/play paths; an M3U item
  * additionally needs its playlist URL matched by hash.
  */
-export function resolveFavoriteMedia(
-    source: Source,
-    address: FavoriteAddress,
-    snapshot?: FavoriteSnapshot
-): Media | null {
+export function resolveFavoriteMedia<
+    T extends Pick<FavoriteAddress, 'content'>,
+>(source: Source, address: T, snapshot?: FavoriteSnapshot): Media | null {
     const reference = address.content;
     const title = snapshot?.title ?? '';
     if (reference.provider === 'xtream')
@@ -230,5 +227,3 @@ export function resolveM3uFavoriteMedia(
         raw,
     };
 }
-
-export { favoriteReferenceKey };

@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import {
+    StalkerCatalogSyncService,
     StalkerPortalDiscoveryService,
     StalkerPortalError,
     StalkerPortalRepairService,
     StalkerSessionService,
-    StalkerStore,
     stalkerSessionFingerprint,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { STALKER_PLAYLIST_CONNECTION_EDITOR_STATUS } from '@iptvnator/playlist/shared/ui';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { AppStalkerPlaylistConnectionEditorService } from './stalker-playlist-connection-editor.service';
@@ -38,6 +39,9 @@ describe('AppStalkerPlaylistConnectionEditorService', () => {
         setCurrentPlaylist: jest.fn((playlist: PlaylistMeta) => {
             activePlaylist = playlist;
         }),
+    };
+    const catalogSync = {
+        remove: jest.fn(() => Promise.resolve()),
     };
     const translate = {
         instant: jest.fn((key: string) => key),
@@ -81,6 +85,7 @@ describe('AppStalkerPlaylistConnectionEditorService', () => {
                     useValue: stalkerSession,
                 },
                 { provide: StalkerStore, useValue: stalkerStore },
+                { provide: StalkerCatalogSyncService, useValue: catalogSync },
                 { provide: TranslateService, useValue: translate },
             ],
         });
@@ -569,4 +574,33 @@ describe('AppStalkerPlaylistConnectionEditorService', () => {
             }
         }
     );
+
+    describe('local catalog copy', () => {
+        const edited = { ...draft, macAddress: '00:1A:79:AA:BB:DD' };
+
+        it('drops the copy read through the previous connection', async () => {
+            await service.applyResolvedConnection(edited);
+
+            expect(catalogSync.remove).toHaveBeenCalledWith(draft._id);
+        });
+
+        it('keeps the saved edit when the copy cannot be removed', async () => {
+            catalogSync.remove.mockRejectedValueOnce(new Error('locked'));
+
+            await expect(
+                service.applyResolvedConnection(edited)
+            ).resolves.toMatchObject({ macAddress: edited.macAddress });
+        });
+
+        it('keeps the copy when the edit is not saved', async () => {
+            stalkerSession.replaceSessionAfterEdit.mockRejectedValueOnce(
+                new Error('rejected')
+            );
+
+            await expect(
+                service.applyResolvedConnection(edited)
+            ).rejects.toThrow('rejected');
+            expect(catalogSync.remove).not.toHaveBeenCalled();
+        });
+    });
 });

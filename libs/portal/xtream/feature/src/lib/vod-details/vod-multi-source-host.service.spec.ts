@@ -7,9 +7,9 @@ import {
 import {
     ParentalLockService,
     SettingsStore,
-    StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import type { VodMultiSourceMovie } from './vod-multi-source-identity';
@@ -24,6 +24,7 @@ import {
     CURRENT_A_ID,
     MOVIE_A,
     MOVIE_B,
+    NO_PLAYLIST_STATUS,
     PARSED_DUB,
     PROBE_OK,
     alternative,
@@ -111,6 +112,7 @@ describe('VodMultiSourceHostService', () => {
                 { provide: VodSourceDiscoveryService, useValue: discovery },
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
+                ...NO_PLAYLIST_STATUS,
                 { provide: StreamProbeService, useValue: probes },
                 { provide: SettingsStore, useValue: { vodAutoFailover } },
                 {
@@ -245,6 +247,21 @@ describe('VodMultiSourceHostService', () => {
         expect(notice?.playlistName).not.toContain('hunter2');
         expect(notice?.playlistName).not.toContain('alice');
         expect(notice?.playlistName).toBe('portal.example.com:8080');
+    });
+
+    it('names the version when a switch stays inside one playlist', async () => {
+        const version = {
+            ...ALT_TWO,
+            id: 'playlist-1:xtream:4040',
+            playlistId: 'playlist-1',
+            contentId: 4040,
+            rawTitle: 'The Matrix 4K',
+        };
+        await loadMovie([version]);
+
+        await service.play(version.id);
+
+        expect(service.lastSwitch()?.playlistName).toBe('The Matrix 4K');
     });
 
     it('announces every switch with the target playlist', async () => {

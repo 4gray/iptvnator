@@ -27,6 +27,7 @@ import {
     SimilarRailComponent,
     type SimilarRailItem,
     VodMoreMenuComponent,
+    VodSourcesChipComponent,
     favoriteIcon,
     scrollToCastCrewRow,
 } from '@iptvnator/ui/components';
@@ -34,17 +35,15 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
 } from '@iptvnator/ui/playback';
-import {
-    DownloadsService,
-    SettingsStore,
-    type TmdbMatchContext,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
+import { type TmdbMatchContext } from '@iptvnator/shared/tmdb-runtime';
 import {
     getXtreamVodInfo,
     normalizeXtreamVod,
@@ -63,6 +62,11 @@ import { VodDetailsMenuService } from './vod-details-menu.service';
 import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
+import { XtreamDetailLoadErrorComponent } from '../xtream-detail-load-error/xtream-detail-load-error.component';
+import {
+    createXtreamDetailsInitGate,
+    isXtreamDetailsIdle,
+} from '../xtream-details-init-gate';
 
 @Component({
     templateUrl: './vod-details-route.component.html',
@@ -100,6 +104,8 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
         MetaChipComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
+        VodSourcesChipComponent,
+        XtreamDetailLoadErrorComponent,
     ],
 })
 export class VodDetailsRouteComponent implements OnInit, OnDestroy {
@@ -123,8 +129,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     /** The movie the route addresses, see {@link VodDetailsSelectionService}. */
     private readonly selection = inject(VodDetailsSelectionService);
     private readonly logger = createLogger('VodDetailsRoute');
-    /** `playlistId:vodId` of the last initialized detail view */
-    private readonly lastInitKey = signal<string | null>(null);
+    /** Gates (re)init on `playlistId:vodId`, see {@link createXtreamDetailsInitGate}. */
+    private readonly shouldInit = createXtreamDetailsInitGate();
+    /** The retry also ended without details: show an error, not the skeleton. */
+    readonly detailsStalled = signal(false);
     readonly inlinePlayback = this.playback.inlinePlayback;
     readonly vodPlaybackPosition = this.playback.vodPlaybackPosition;
     /** The route copy's own row — what Resume acts on. */
@@ -231,6 +239,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             supersedePendingSwitch: () =>
                 this.multiSource.supersedePendingSwitch(),
             resetTarget: this.msUi.primaryTarget,
+            resumeFromMiniPlayer: () =>
+                void this.onPrimaryAction(this.playableVodItem()),
             reportExternalLaunchFailure: (error) => {
                 this.logger.error('External launch failed', error);
                 this.notifications.error('PORTALS.PLAYBACK_ERROR');
@@ -239,9 +249,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
         effect(() => {
             const position = this.playback.vodPlaybackPosition();
-            if (!position) {
-                return;
-            }
+            if (!position) return;
 
             if (this.inlinePlayback()) {
                 // Seeding only: the inline player reports the live timecode
@@ -287,8 +295,12 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
 
             const initKey = `${playlistId}:${vodId}`;
-            if (this.lastInitKey() === initKey) return;
-            this.lastInitKey.set(initKey);
+            const decision = this.shouldInit(
+                initKey,
+                isXtreamDetailsIdle(this.xtreamStore)
+            );
+            this.detailsStalled.set(decision === 'stalled');
+            if (decision !== 'init') return;
 
             // Closing persists the previous movie's held position first.
             this.playback.closeInlinePlayer();
@@ -309,6 +321,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             // remaining time describe that copy, not the route's row.
             position: this.msUi.primaryPosition,
             hasPlaybackPosition: this.hasPlaybackPosition,
+            pinnedCopy: this.msUi.pinnedCopy,
             isOfflinePrimary: this.isOfflinePrimary,
             externalLabel: this.externalPrimaryLabel,
             externalIcon: this.externalPrimaryIcon,
@@ -563,7 +576,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     goBack(): void {
-        this.playback.closeInlinePlayer();
+        this.playback.closeBeforeLeaving();
         this.navigation.back();
     }
 
@@ -572,6 +585,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     readonly multiSourceTitle = this.msUi.multiSourceTitle;
+    readonly versions = this.msUi.versions;
     readonly activeSourceCaption = this.msUi.activeSourceCaption;
 
     playFromSource(sourceId: string): void {
@@ -631,6 +645,14 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     playFromLocal(): Promise<void> {
         return this.downloads.playLocal();
+    }
+
+    retryDetails(): void {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const vodId = this.selectedVodId();
+        if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
+        this.detailsStalled.set(false);
+        this.initializeVodDetails(playlistId, vodId);
     }
 
     private initializeVodDetails(playlistId: string, vodId: number): void {

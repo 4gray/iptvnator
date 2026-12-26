@@ -47,6 +47,7 @@ function supported(
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
         },
         ...overrides,
     };
@@ -92,32 +93,37 @@ function createController() {
         support: signal<EmbeddedMpvSupport | null>(supported()),
         session: signal<EmbeddedMpvSession | null>(session()),
         stalled: signal(false),
-        togglePaused: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
-        seekTo: jest.fn<Promise<void>, [number]>().mockResolvedValue(undefined),
-        seekBy: jest.fn<Promise<boolean>, [number]>().mockResolvedValue(true),
-        applyVolume: jest
-            .fn<Promise<void>, [number]>()
+        togglePaused: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        seekTo: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAudioTrack: jest
-            .fn<Promise<void>, [number]>()
+        seekBy: vi
+            .fn<(...args: [number]) => Promise<boolean>>()
+            .mockResolvedValue(true),
+        applyVolume: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSubtitleTrack: jest
-            .fn<Promise<void>, [number]>()
+        setAudioTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSpeed: jest
-            .fn<Promise<void>, [number]>()
+        setSubtitleTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAspect: jest
-            .fn<Promise<void>, [string]>()
+        setSpeed: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        startRecording: jest
+        setAspect: vi
+            .fn<(...args: [string]) => Promise<void>>()
+            .mockResolvedValue(undefined),
+        startRecording: vi
             .fn<
-                Promise<EmbeddedMpvSession['recording'] | null>,
-                [string | undefined, string]
+                (
+                    ...args: [string | undefined, string]
+                ) => Promise<EmbeddedMpvSession['recording'] | null>
             >()
             .mockResolvedValue(null),
-        stopRecording: jest
-            .fn<Promise<EmbeddedMpvSession['recording'] | null>, []>()
+        stopRecording: vi
+            .fn<() => Promise<EmbeddedMpvSession['recording'] | null>>()
             .mockResolvedValue(null),
     };
 }
@@ -190,7 +196,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
     it('projects fit capability and forwards choices to the active player owner', () => {
         const mode = signal<'original' | 'crop' | 'stretch'>('original');
         const available = signal(true);
-        const select = jest.fn();
+        const select = vi.fn();
         adapter.configure({
             playback,
             seriesNavigation,
@@ -247,6 +253,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: true,
             subtitleDelay: true,
             subtitleStyle: true,
+            subtitlePosition: true,
             qualityLevels: false,
             playbackSpeed: true,
             aspectRatio: true,
@@ -257,6 +264,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             seriesNavigation: true,
             streamStats: false,
             liveEdge: false,
+            pictureAdjust: false,
         });
 
         controller.support.set(
@@ -279,6 +287,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             externalSubtitles: false,
             subtitleDelay: false,
             subtitleStyle: false,
+            subtitlePosition: false,
             qualityLevels: false,
             playbackSpeed: false,
             aspectRatio: false,
@@ -289,6 +298,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             seriesNavigation: true,
             streamStats: false,
             liveEdge: false,
+            pictureAdjust: false,
         });
     });
 
@@ -444,11 +454,12 @@ describe('EmbeddedMpvControlsAdapter', () => {
                 id: 1,
                 label: 'English · Default',
                 selected: true,
+                title: 'English',
             },
             { id: 2, label: 'Audio 2', selected: false },
         ]);
         expect(adapter.state().subtitleTracks).toEqual([
-            { id: 3, label: 'de', selected: true },
+            { id: 3, label: 'de', selected: true, language: 'de' },
             { id: 4, label: 'Subtitle 2', selected: false },
         ]);
     });

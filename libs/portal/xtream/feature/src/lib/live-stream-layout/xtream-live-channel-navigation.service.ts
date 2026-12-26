@@ -12,12 +12,14 @@ import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
 import { LiveChannelPlaybackQueue } from '@iptvnator/portal/shared/data-access';
 import {
     LiveLayoutSidebarStateService,
-    PortalChannelSortMode,
     queryParamSignal,
-    sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { foldSearchText } from '@iptvnator/shared/interfaces';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    foldSearchText,
+    NameSortMode,
+    sortByName,
+} from '@iptvnator/shared/interfaces';
 
 export interface XtreamLiveChannelItem {
     readonly id?: string | number;
@@ -110,7 +112,7 @@ export class XtreamLiveChannelNavigationService {
         owner: string;
         item: XtreamLiveChannelItem;
     } | null>(null);
-    readonly sortMode = signal<PortalChannelSortMode>('server');
+    readonly sortMode = signal<NameSortMode>('server');
     private readonly query = queryParamSignal(this.route, 'q', (q) => q ?? '');
     private readonly owner = computed(() =>
         this.store.selectedContentType() === 'live'
@@ -123,7 +125,7 @@ export class XtreamLiveChannelNavigationService {
     });
     readonly displayedChannels = computed(() => {
         const term = foldSearchText(this.query().trim());
-        const channels = sortPortalChannelItems(
+        const channels = sortByName(
             this.store.selectItemsFromSelectedCategory() as XtreamLiveChannelItem[],
             this.sortMode(),
             (item) => item.title ?? item.name
@@ -145,8 +147,10 @@ export class XtreamLiveChannelNavigationService {
                 )
                 .map((category) => Number(category.category_id ?? category.id))
         );
-        return (this.store.liveStreams() as XtreamLiveChannelItem[]).filter(
-            (item) => categories.has(Number(item.category_id))
+        const streams =
+            this.store.visibleLiveStreams?.() ?? this.store.liveStreams();
+        return (streams as XtreamLiveChannelItem[]).filter((item) =>
+            categories.has(Number(item.category_id))
         );
     });
     readonly remoteChannels = computed(() => {
@@ -220,7 +224,7 @@ export class XtreamLiveChannelNavigationService {
     channelsForAutoOpen(
         item: XtreamLiveChannelItem
     ): readonly XtreamLiveChannelItem[] {
-        return sortPortalChannelItems(
+        return sortByName(
             this.accessibleChannels().filter(
                 (channel) =>
                     Number(channel.category_id) === Number(item.category_id)

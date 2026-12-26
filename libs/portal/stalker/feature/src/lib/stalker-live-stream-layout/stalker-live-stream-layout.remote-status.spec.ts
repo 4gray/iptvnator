@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { EventEmitter, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -5,12 +6,13 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { ElectronBridgeApi, EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -31,6 +33,7 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
     let fixture: ComponentFixture<StalkerLiveStreamLayoutComponent>;
     const originalElectron = window.electron;
 
+    const channelVisibility = { hideChannel: jest.fn() };
     const itvChannels = signal([
         {
             id: '10001',
@@ -79,6 +82,7 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
     const stalkerStore = {
         getSelectedCategoryLabel: signal({ name: 'News', labelKey: null }),
         itvChannels,
+        visibleItvChannels: itvChannels,
         radioChannels,
         searchPhrase: signal(''),
         hasMoreChannels: signal(false),
@@ -168,6 +172,10 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
         await TestBed.configureTestingModule({
             imports: [StalkerLiveStreamLayoutComponent, NoopAnimationsModule],
             providers: [
+                {
+                    provide: ChannelVisibilityService,
+                    useValue: channelVisibility,
+                },
                 { provide: StalkerStore, useValue: stalkerStore },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -256,6 +264,57 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
         window.electron = originalElectron;
     });
 
+    function pressKey(key: string, target: Element = document.body) {
+        const event = new KeyboardEvent('keydown', {
+            key,
+            bubbles: true,
+            cancelable: true,
+        });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    // Two channels: both directions wrap around to the other one.
+    it.each(['PageDown', 'PageUp'])(
+        'switches channels with %s',
+        async (key) => {
+            const play = jest.spyOn(fixture.componentInstance, 'playChannel');
+            fixture.detectChanges();
+
+            const event = pressKey(key);
+            await fixture.whenStable();
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(play).toHaveBeenCalledTimes(1);
+            expect(play.mock.calls[0][0].id).toBe('10002');
+        }
+    );
+
+    it('leaves PageDown to the browser while no channel is selected', () => {
+        selectedItem.set(null);
+        selectedItvId.set(undefined);
+        const play = jest.spyOn(fixture.componentInstance, 'playChannel');
+        fixture.detectChanges();
+
+        const event = pressKey('PageDown');
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('does not switch channels from a text field', () => {
+        const play = jest.spyOn(fixture.componentInstance, 'playChannel');
+        fixture.detectChanges();
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+
+        const event = pressKey('PageDown', input);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(play).not.toHaveBeenCalled();
+        input.remove();
+    });
+
     it('publishes live status with EPG for the selected ITV channel', () => {
         stalkerStore.selectedItvEpgPrograms.set([nowProgram('Evening News')]);
 
@@ -308,6 +367,82 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
             isLiveView: false,
             supportsVolume: false,
         });
+    });
+
+    it('routes remote channel and number commands to navigation', () => {
+        fixture.detectChanges();
+        const bridge = window.electron as unknown as {
+            onChannelChange: jest.Mock;
+            onRemoteControlCommand: jest.Mock;
+        };
+        const host = fixture.componentInstance as unknown as {
+            handleRemoteChannelChange: (direction: string) => void;
+            navigation: { selectNumber: (value?: number) => void };
+        };
+        const channelChange = jest
+            .spyOn(host, 'handleRemoteChannelChange')
+            .mockImplementation(() => undefined);
+        const selectNumber = jest
+            .spyOn(host.navigation, 'selectNumber')
+            .mockImplementation(() => undefined);
+
+        bridge.onChannelChange.mock.calls[0][0]({ direction: 'up' });
+        bridge.onRemoteControlCommand.mock.calls[0][0]({
+            type: 'channel-select-number',
+            number: 2,
+        });
+
+        expect(channelChange).toHaveBeenCalledWith('up');
+        expect(selectNumber).toHaveBeenCalledWith(2);
+    });
+
+    it('toggles the sidebar on Ctrl+B and ignores other keys', () => {
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+        const toggle = jest.spyOn(component.livePanels, 'toggleSidebar');
+        const shortcut = new KeyboardEvent('keydown', {
+            key: 'b',
+            ctrlKey: true,
+            cancelable: true,
+        });
+
+        component.handleSidebarShortcut(
+            new KeyboardEvent('keydown', { key: 'b' })
+        );
+        component.handleSidebarShortcut(shortcut);
+
+        expect(toggle).toHaveBeenCalledTimes(1);
+        expect(shortcut.defaultPrevented).toBe(true);
+    });
+
+    it('enriches a stopped ITV recording with overlapping programs only', () => {
+        const program = nowProgram('Evening News');
+        stalkerStore.selectedItvEpgPrograms.set([program]);
+        fixture.detectChanges();
+        const updatePrograms = jest
+            .spyOn(TestBed.inject(RecordingsService), 'updatePrograms')
+            .mockResolvedValue(undefined as never);
+        const component = fixture.componentInstance;
+        const epgChannelId = component.recordingMetadata()?.epgChannelId;
+        const event = {
+            targetPath: '/rec/alpha.ts',
+            startedAt: program.start,
+            endedAt: program.stop,
+            epgChannelId,
+        };
+
+        component.onRecordingStopped({ ...event, epgChannelId: 'other' });
+        expect(updatePrograms).not.toHaveBeenCalled();
+
+        component.onRecordingStopped(event);
+        expect(updatePrograms).toHaveBeenCalledWith('/rec/alpha.ts', [
+            expect.objectContaining({ title: 'Evening News' }),
+        ]);
+
+        updatePrograms.mockClear();
+        selectedContentType.set('radio');
+        component.onRecordingStopped(event);
+        expect(updatePrograms).not.toHaveBeenCalled();
     });
 
     it('publishes a remote status reset when the live view is destroyed', () => {

@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     VideoPlayer,
@@ -23,6 +23,7 @@ import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 describe('VodDetailsMenuService', () => {
     const playbackStartPending = signal(false);
     const isExternalLaunchPending = signal(false);
+    const externalPrimaryButtonState = signal('idle');
     const hasPlaybackPosition = signal(true);
     const primaryPosition = signal<PlaybackPositionData | null>(null);
     const primaryTarget = signal<{
@@ -46,6 +47,7 @@ describe('VodDetailsMenuService', () => {
     beforeEach(() => {
         playbackStartPending.set(false);
         isExternalLaunchPending.set(false);
+        externalPrimaryButtonState.set('idle');
         primaryPosition.set(null);
         primaryTarget.set({ playlistId: 'playlist-1', contentId: 7 });
         primaryIsPinnedCopy.set(false);
@@ -76,6 +78,7 @@ describe('VodDetailsMenuService', () => {
                             () => isExternalLaunchPending() || resetPending()
                         ),
                         isExternalStopAction: signal(false),
+                        externalPrimaryButtonState,
                         inlinePlayback: signal(null),
                         discardPendingPositionLoads,
                     },
@@ -137,6 +140,10 @@ describe('VodDetailsMenuService', () => {
     it('offers the external player and Start over rows while nothing starts', () => {
         expect(row(VOD_MENU_ACTION.ExternalPlayer)?.disabled).toBeFalsy();
         expect(row(VOD_MENU_ACTION.StartOver)?.disabled).toBeFalsy();
+        expect(service.startOver()).toEqual(row(VOD_MENU_ACTION.StartOver));
+
+        externalPrimaryButtonState.set('launching');
+        expect(service.startOver()).toBeNull();
     });
 
     it('hands the external launch to the host with the configured player', async () => {

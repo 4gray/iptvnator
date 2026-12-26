@@ -25,6 +25,9 @@ import type {
     XtreamCategory,
     XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Database');
 
 export interface XCategoryFromDb {
     id: number;
@@ -80,6 +83,7 @@ type XtreamDatabasePlaylistUpdate = {
     userAgent?: string;
     serverUrl?: string;
     lastUpdated?: string;
+    updateDate?: number;
     autoRefresh?: boolean;
     xtreamContentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
 };
@@ -212,7 +216,7 @@ export class DatabaseService {
             const result = await window.electron.dbCancelOperation(operationId);
             return result.success;
         } catch (error) {
-            console.error('Error cancelling DB operation:', error);
+            logger.error('Error cancelling DB operation:', error);
             return false;
         }
     }
@@ -299,7 +303,7 @@ export class DatabaseService {
             return true;
         } catch (error) {
             if (!isDbAbortError(error)) {
-                console.error('Error deleting playlist:', error);
+                logger.error('Error deleting playlist:', error);
             }
             return false;
         }
@@ -314,6 +318,11 @@ export class DatabaseService {
         options?: DbOperationOptions & {
             contentTypes?: import('@iptvnator/shared/interfaces').XtreamContentType[];
             startupCondition?: XtreamStartupRefreshCondition;
+            /**
+             * Invalidate the catalog but keep its rows, so that the saves
+             * that follow write only what the provider changed.
+             */
+            retainRows?: boolean;
         }
     ): Promise<{
         success: boolean;
@@ -326,14 +335,22 @@ export class DatabaseService {
             'db-delete-xtream-content',
             'delete-xtream-content',
             (operationId) =>
-                window.electron.dbDeleteXtreamContent(
-                    playlistId,
-                    operationId,
-                    options?.contentTypes,
-                    ...(options?.startupCondition === undefined
-                        ? []
-                        : ([options.startupCondition] as const))
-                ),
+                options?.retainRows
+                    ? window.electron.dbDeleteXtreamContent(
+                          playlistId,
+                          operationId,
+                          options.contentTypes,
+                          options.startupCondition,
+                          true
+                      )
+                    : window.electron.dbDeleteXtreamContent(
+                          playlistId,
+                          operationId,
+                          options?.contentTypes,
+                          ...(options?.startupCondition === undefined
+                              ? []
+                              : ([options.startupCondition] as const))
+                      ),
             options
         );
     }
@@ -400,7 +417,7 @@ export class DatabaseService {
             return true;
         } catch (error) {
             if (!isDbAbortError(error)) {
-                console.error('Error deleting all playlists:', error);
+                logger.error('Error deleting all playlists:', error);
             }
             return false;
         }
@@ -421,7 +438,7 @@ export class DatabaseService {
             });
             return true;
         } catch (error) {
-            console.error('Error updating playlist:', error);
+            logger.error('Error updating playlist:', error);
             return false;
         }
     }
@@ -460,15 +477,17 @@ export class DatabaseService {
                 updates.autoRefresh = playlist.autoRefresh;
             if (playlist.xtreamContentTypes !== undefined)
                 updates.xtreamContentTypes = playlist.xtreamContentTypes;
-            if (playlist.updateDate !== undefined)
+            if (playlist.updateDate !== undefined) {
+                updates.updateDate = playlist.updateDate;
                 updates.lastUpdated = new Date(
                     playlist.updateDate
                 ).toISOString();
+            }
 
             await window.electron.dbUpdatePlaylist(playlist.id, updates);
             return true;
         } catch (error) {
-            console.error('Error updating playlist details:', error);
+            logger.error('Error updating playlist details:', error);
             return false;
         }
     }
@@ -496,7 +515,7 @@ export class DatabaseService {
             );
             return true;
         } catch (error) {
-            console.error('Error persisting the portal timezone:', error);
+            logger.error('Error persisting the portal timezone:', error);
             return false;
         }
     }
@@ -563,7 +582,7 @@ export class DatabaseService {
             );
             return true;
         } catch (error) {
-            console.error('Error updating category locks:', error);
+            logger.error('Error updating category locks:', error);
             return false;
         }
     }
@@ -597,7 +616,7 @@ export class DatabaseService {
                 (!explicit || result.explicitRecorded === true)
             );
         } catch (error) {
-            console.error('Error updating category visibility:', error);
+            logger.error('Error updating category visibility:', error);
             return false;
         }
     }
@@ -619,7 +638,25 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        return await window.electron.dbGetContent(playlistId, type);
+        // Loaded with the first list read: startup does not need it.
+        const { readXtreamContent } = await import('./xtream-content-read-join');
+        return await readXtreamContent(window.electron, playlistId, type);
+    }
+
+    /**
+     * The first rows of a saved movie or series list, in the order the
+     * catalog view shows when nothing else is chosen. Empty while the type's
+     * import has not completed, and on a bridge without the read.
+     */
+    async getXtreamContentHead(
+        playlistId: string,
+        type: 'movie' | 'series',
+        limit: number
+    ): Promise<XtreamContent[]> {
+        if (typeof window.electron?.dbGetContentHead !== 'function') {
+            return [];
+        }
+        return await window.electron.dbGetContentHead(playlistId, type, limit);
     }
 
     /**
@@ -649,7 +686,7 @@ export class DatabaseService {
             return (result as { count: number }).count;
         } catch (error) {
             if (!isDbAbortError(error)) {
-                console.error('Error saving Xtream content:', error);
+                logger.error('Error saving Xtream content:', error);
             }
             throw error;
         }
@@ -667,7 +704,7 @@ export class DatabaseService {
             await window.electron.dbClearXtreamImportCache(playlistId, type);
             return true;
         } catch (error) {
-            console.error('Error clearing Xtream import cache:', error);
+            logger.error('Error clearing Xtream import cache:', error);
             return false;
         }
     }
@@ -688,7 +725,7 @@ export class DatabaseService {
         try {
             return { value: await window.electron.dbGetAppState(key) };
         } catch (error) {
-            console.error('Error getting app state:', error);
+            logger.error('Error getting app state:', error);
             return null;
         }
     }
@@ -702,7 +739,7 @@ export class DatabaseService {
             await window.electron.dbSetAppState(key, value);
             return true;
         } catch (error) {
-            console.error('Error setting app state:', error);
+            logger.error('Error setting app state:', error);
             return false;
         }
     }
@@ -793,7 +830,7 @@ export class DatabaseService {
             );
             return items || [];
         } catch (error) {
-            console.error('Error getting global recently added items:', error);
+            logger.error('Error getting global recently added items:', error);
             return [];
         }
     }
@@ -810,7 +847,7 @@ export class DatabaseService {
             const items = await window.electron.dbGetRecentlyViewed();
             return items || [];
         } catch (error) {
-            console.error('Error getting recently viewed:', error);
+            logger.error('Error getting recently viewed:', error);
             return [];
         }
     }
@@ -832,7 +869,7 @@ export class DatabaseService {
             const items = await window.electron.dbGetGlobalFavorites();
             return items || [];
         } catch (error) {
-            console.error('Error getting global favorites:', error);
+            logger.error('Error getting global favorites:', error);
             return [];
         }
     }
@@ -854,7 +891,7 @@ export class DatabaseService {
             const items = await window.electron.dbGetAllGlobalFavorites();
             return items || [];
         } catch (error) {
-            console.error('Error getting all global favorites:', error);
+            logger.error('Error getting all global favorites:', error);
             return [];
         }
     }
@@ -871,7 +908,7 @@ export class DatabaseService {
             await this.updateDeferredHistory();
             await window.electron.dbClearRecentlyViewed();
         } catch (error) {
-            console.error('Error clearing recently viewed:', error);
+            logger.error('Error clearing recently viewed:', error);
             throw error;
         }
     }
@@ -924,7 +961,7 @@ export class DatabaseService {
             );
             return true;
         } catch (error) {
-            console.error('Error adding to favorites:', error);
+            logger.error('Error adding to favorites:', error);
             return false;
         }
     }
@@ -966,7 +1003,7 @@ export class DatabaseService {
             );
             return result.success;
         } catch (error) {
-            console.error('Error removing from favorites:', error);
+            logger.error('Error removing from favorites:', error);
             return false;
         }
     }
@@ -982,7 +1019,7 @@ export class DatabaseService {
         try {
             return await window.electron.dbIsFavorite(contentId, playlistId);
         } catch (error) {
-            console.error('Error checking favorite:', error);
+            logger.error('Error checking favorite:', error);
             return false;
         }
     }
@@ -1006,7 +1043,7 @@ export class DatabaseService {
             );
             return await window.electron.dbGetFavorites(playlistId);
         } catch (error) {
-            console.error('Error getting favorites:', error);
+            logger.error('Error getting favorites:', error);
             return [];
         }
     }
@@ -1031,7 +1068,7 @@ export class DatabaseService {
         try {
             return await window.electron.dbGetRecentItems(playlistId);
         } catch (error) {
-            console.error('Error getting recent items:', error);
+            logger.error('Error getting recent items:', error);
             return [];
         }
     }
@@ -1058,7 +1095,7 @@ export class DatabaseService {
             );
             return true;
         } catch (error) {
-            console.error('Error adding recent item:', error);
+            logger.error('Error adding recent item:', error);
             return false;
         }
     }
@@ -1074,7 +1111,7 @@ export class DatabaseService {
             );
             return result?.success === true;
         } catch {
-            console.error('Could not retain the confirmed live playback.');
+            logger.error('Could not retain the confirmed live playback.');
             return false;
         }
     }
@@ -1104,7 +1141,7 @@ export class DatabaseService {
             );
             return true;
         } catch (error) {
-            console.error('Error backfilling content metadata:', error);
+            logger.error('Error backfilling content metadata:', error);
             return false;
         }
     }
@@ -1122,7 +1159,7 @@ export class DatabaseService {
             await window.electron.dbClearPlaylistRecentItems(playlistId);
             return true;
         } catch (error) {
-            console.error('Error clearing playlist recent items:', error);
+            logger.error('Error clearing playlist recent items:', error);
             return false;
         }
     }
@@ -1142,7 +1179,7 @@ export class DatabaseService {
             await window.electron.dbRemoveRecentItem(contentId, playlistId);
             return true;
         } catch (error) {
-            console.error('Error removing recent item:', error);
+            logger.error('Error removing recent item:', error);
             return false;
         }
     }
@@ -1164,7 +1201,7 @@ export class DatabaseService {
                 await window.electron.dbRemoveRecentItemsBatch(items);
             return result?.success !== false;
         } catch (error) {
-            console.error('Error removing recent items batch:', error);
+            logger.error('Error removing recent items batch:', error);
             return false;
         }
     }
@@ -1208,7 +1245,7 @@ export class DatabaseService {
             if (fallbackToUniqueCategory) args[6] = true;
             return await window.electron.dbGetContentByXtreamId(...args);
         } catch (error) {
-            console.error('Error getting content by xtream ID:', error);
+            logger.error('Error getting content by xtream ID:', error);
             return null;
         }
     }

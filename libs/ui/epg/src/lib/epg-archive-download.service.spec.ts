@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { TranslateService } from '@ngx-translate/core';
 import { EpgArchiveDownloadService } from './epg-archive-download.service';
 
@@ -18,9 +18,9 @@ const SUCCESS_TOAST = expect.objectContaining({
 });
 
 describe('archive download feedback', () => {
-    const startDownload = jest.fn();
-    const isAvailable = jest.fn();
-    const open = jest.fn().mockResolvedValue(null);
+    const startDownload = vi.fn();
+    const isAvailable = vi.fn();
+    const open = vi.fn().mockResolvedValue(null);
     const input = {
         playlistId: 'p',
         xtreamId: 1,
@@ -73,7 +73,7 @@ describe('archive download feedback', () => {
             INFO_TOAST
         );
         isAvailable.mockReturnValue(false);
-        const resolve = jest.fn();
+        const resolve = vi.fn();
         await service.start(input, resolve);
         expect(resolve).not.toHaveBeenCalled();
     });
@@ -105,7 +105,7 @@ describe('archive download feedback', () => {
                     reject = fail;
                 })
         );
-        const second = jest.fn();
+        const second = vi.fn();
         await service.start(input, second);
         expect(second).not.toHaveBeenCalled();
         reject(new Error('https://secret@host'));

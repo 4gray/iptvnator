@@ -17,43 +17,33 @@
                 {{ matchKindLabelKey() | translate }}
             }
         </span>
+        @if (uncheckedCount() > 0) {
+            <button
+                mat-button
+                type="button"
+                class="sources-menu__check-all"
+                (click)="checkAllVisible()"
+            >
+                {{ 'PORTALS.MULTI_SOURCE.CHECK_ALL' | translate }}
+            </button>
+        }
     </div>
 
-    @if (showFilter() || uncheckedCount() > 0) {
-        <div class="sources-menu__toolbar">
-            @if (showFilter()) {
-                <div class="sources-menu__filter">
-                    <mat-icon class="sources-menu__filter-icon"
-                        >search</mat-icon
-                    >
-                    <input
-                        type="text"
-                        class="sources-menu__filter-input"
-                        [ngModel]="filter()"
-                        (ngModelChange)="filter.set($event)"
-                        [attr.aria-label]="
-                            'PORTALS.MULTI_SOURCE.FILTER_PLACEHOLDER'
-                                | translate
-                        "
-                        [placeholder]="
-                            'PORTALS.MULTI_SOURCE.FILTER_PLACEHOLDER'
-                                | translate
-                        "
-                    />
-                </div>
-            }
-            @if (uncheckedCount() > 0) {
-                <button
-                    type="button"
-                    class="sources-menu__check-all"
-                    (click)="checkAllVisible()"
-                >
-                    <mat-icon>refresh</mat-icon>
-                    <span>{{
-                        'PORTALS.MULTI_SOURCE.CHECK_ALL' | translate
-                    }}</span>
-                </button>
-            }
+    @if (showFilter()) {
+        <div class="sources-menu__filter">
+            <mat-icon class="sources-menu__filter-icon">search</mat-icon>
+            <input
+                type="text"
+                class="sources-menu__filter-input"
+                [ngModel]="filter()"
+                (ngModelChange)="filter.set($event)"
+                [attr.aria-label]="
+                    'PORTALS.MULTI_SOURCE.FILTER_PLACEHOLDER' | translate
+                "
+                [placeholder]="
+                    'PORTALS.MULTI_SOURCE.FILTER_PLACEHOLDER' | translate
+                "
+            />
         </div>
     }
 
@@ -65,7 +55,7 @@
             (click)="clearFilters()"
         >
             <span>{{ 'PORTALS.MULTI_SOURCE.FILTER_ALL' | translate }}</span>
-            <b class="filter-chip__count">{{ totalCount() }}</b>
+            <span class="filter-chip__count">{{ totalCount() }}</span>
         </button>
         <button
             type="button"
@@ -74,7 +64,6 @@
             [attr.aria-pressed]="filters().availableOnly"
             (click)="toggleAvailableFilter()"
         >
-            <mat-icon class="filter-chip__icon">check</mat-icon>
             <span>{{
                 'PORTALS.MULTI_SOURCE.FILTER_AVAILABLE' | translate
             }}</span>
@@ -155,9 +144,18 @@
 
     <div class="sources-menu__list">
         @for (group of groups(); track group.key) {
+            @if (group.key === firstUnreachableKey()) {
+                <h4
+                    class="sources-menu__section"
+                    data-test-id="sources-unreachable"
+                >
+                    {{ 'WORKSPACE.SOURCES.STATUS_BAD' | translate }}
+                </h4>
+            }
             <div class="sources-menu__group">
                 <app-vod-source-row
                     [source]="group.primary"
+                    [versionsShown]="group.count > 1 && isExpanded(group)"
                     [showPin]="showPin()"
                     [playbackLive]="playbackLive()"
                     (playRequested)="playRequested.emit($event)"
@@ -169,29 +167,29 @@
                     <button
                         type="button"
                         class="sources-menu__variants-toggle"
-                        [class.is-open]="isExpanded(group.key)"
-                        [attr.aria-expanded]="isExpanded(group.key)"
+                        [class.is-open]="isExpanded(group)"
+                        [attr.aria-expanded]="isExpanded(group)"
                         (click)="toggleGroup(group.key)"
                     >
                         <mat-icon>{{
-                            isExpanded(group.key)
-                                ? 'expand_less'
-                                : 'expand_more'
+                            isExpanded(group) ? 'expand_less' : 'expand_more'
                         }}</mat-icon>
                         <span>{{
-                            'PORTALS.MULTI_SOURCE.COPIES'
+                            'PORTALS.MULTI_SOURCE.VERSIONS'
                                 | translate: { count: group.count }
                         }}</span>
                     </button>
 
-                    @if (isExpanded(group.key)) {
+                    @if (isExpanded(group)) {
                         <div class="sources-menu__copies">
                             @for (copy of group.sources; track copy.id) {
                                 <app-vod-source-copy-row
                                     [source]="copy"
                                     [primary]="group.primary"
+                                    [showPin]="showPin()"
                                     [playbackLive]="playbackLive()"
                                     (playRequested)="playRequested.emit($event)"
+                                    (pinRequested)="pinRequested.emit($event)"
                                     (checkRequested)="
                                         checkRequested.emit($event)
                                     "

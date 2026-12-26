@@ -4,10 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    XtreamApiService,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { DataService } from '@iptvnator/services';
 import { CONNECTIVITY_GUARD_RESET } from '@iptvnator/shared/interfaces';
 import { AccountInfoComponent } from './account-info.component';
@@ -171,6 +169,72 @@ describe('AccountInfoComponent', () => {
 
         expect(component.isActive()).toBe(true);
         expect(component.userDetails()[0]?.tone).toBe('positive');
+    });
+
+    it('maps a trial account to the dialog view model', () => {
+        component.accountInfo.set({
+            user_info: {
+                active_cons: '1',
+                allowed_output_formats: ['m3u8', 'ts'],
+                auth: 1,
+                created_at: '1700000000',
+                exp_date: '1800000000',
+                is_trial: '1',
+                max_connections: '2',
+                message: 'Synthetic provider notice',
+                password: 'dialog-pass',
+                status: 'Active',
+                username: 'dialog-user',
+            },
+            server_info: {
+                https_port: '443',
+                port: '80',
+                rtmp_port: '1935',
+                server_protocol: 'https',
+                time_now: '2024-01-01 00:00:00',
+                timestamp_now: 1704067200,
+                timezone: 'Europe/Berlin',
+                url: 'dialog.example.test',
+            },
+        });
+
+        expect(component.pills()).toEqual([
+            { text: 'Active', modifier: 'active' },
+            {
+                text: 'XTREAM.ACCOUNT_INFO.TRIAL_ACCOUNT',
+                translate: true,
+                modifier: 'trial',
+            },
+        ]);
+        expect(component.eyebrow()).toEqual([
+            { text: 'https' },
+            { text: 'Europe/Berlin' },
+        ]);
+        expect(component.message()).toEqual({
+            text: 'Synthetic provider notice',
+        });
+        expect(component.heroStats()[0]).toMatchObject({
+            value: '1/2',
+            meter: 50,
+        });
+        const [userPanel, serverPanel] = component.panels();
+        expect(userPanel.chips?.items).toEqual([
+            { value: 'm3u8' },
+            { value: 'ts' },
+        ]);
+        expect(serverPanel.chips?.items.map((port) => port.value)).toEqual([
+            '80',
+            '443',
+            '1935',
+        ]);
+    });
+
+    it('falls back to the Xtream eyebrow and no pills without account data', () => {
+        component.accountInfo.set(null);
+
+        expect(component.pills()).toEqual([]);
+        expect(component.eyebrow()).toEqual([{ text: 'Xtream' }]);
+        expect(component.message()).toBeNull();
     });
 
     it('clears the connectivity guard before the Retry button re-reads the account', async () => {

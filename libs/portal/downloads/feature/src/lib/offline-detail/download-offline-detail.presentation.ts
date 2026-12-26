@@ -1,4 +1,4 @@
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type {
     DownloadMetadataPerson,
     DownloadMetadataSnapshot,
@@ -17,11 +17,6 @@ import {
 
 export type OfflineDetailItem = DeepReadonly<DownloadItem>;
 
-export interface OfflineSelectedSeason {
-    readonly identity: string;
-    readonly key: string;
-}
-
 export function parseOfflineDownloadId(
     value: string | null
 ): number | undefined {
@@ -36,17 +31,6 @@ export function offlineDetailRepresentative(
 ): OfflineDetailItem | undefined {
     if (!detail) return undefined;
     return detail.kind === 'movie' ? detail.item : detail.representative;
-}
-
-export function offlineDetailIdentity(
-    detail: DownloadOfflineDetail | undefined
-): string | undefined {
-    if (!detail) return undefined;
-    const item = offlineDetailRepresentative(detail);
-    if (!item) return undefined;
-    return detail.kind === 'series'
-        ? `series:${item.playlistId}:${item.seriesXtreamId ?? item.id}`
-        : `movie:${item.playlistId}:${item.id}`;
 }
 
 export function offlineMetadataResolutionKey(
@@ -174,16 +158,6 @@ function offlinePersonNameKey(person: DownloadMetadataPerson): string {
         person.name.trim().toLowerCase(),
         person.role?.trim().toLowerCase() ?? '',
     ].join(':');
-}
-
-export function offlineHasLocalFile(
-    item: OfflineDetailItem | undefined
-): boolean {
-    return (
-        item?.status === 'completed' &&
-        !!item.filePath?.trim() &&
-        item.fileAvailability !== 'missing'
-    );
 }
 
 export function safeOfflineManagerReturnUrl(

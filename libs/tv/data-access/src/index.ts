@@ -1,4 +1,6 @@
-import { Source, ProviderClient } from '@iptvnator/tv/util';
+import { ServerCatalogueLibrary } from './server-catalogue-library';
+import { ServerCatalogProvider } from './server-catalog-provider';
+import { Source, ProviderClient, UserData } from '@iptvnator/tv/util';
 import { ProviderTransport } from './transport';
 import type { ProviderGateway } from './gateway';
 import { catalogFingerprint } from './catalog-cache';
@@ -15,31 +17,25 @@ export {
     ResidentLists,
     catalogFingerprint,
     pruneCatalogs,
-    type CatalogCache,
     type CatalogEntry,
     type CatalogStore,
 } from './catalog-cache';
-export { CatalogLists } from './catalog-lists';
 export { IndexedDbCatalogStore, pruneStoredCatalogs } from './catalog-store';
 export { describeError, exceedsSizeLimit, failureOf } from './failure-reason';
 export {
-    isTvLogEntry,
     startTvLog,
     TV_LOG_LIMIT,
     TvLog,
     tvLog,
     type TvLogEntry,
-    type TvLogLevel,
 } from './tv-log';
 export { LoggedGateway } from './logged-gateway';
 export { readDeviceServiceLog } from './device-log';
 export { XtreamAccountError } from '@iptvnator/portal/xtream/client';
 export {
-    PROVIDER_CLIENT_TIMEOUT_MS,
     ProviderRequestError,
     ProviderUnavailableError,
     type ProviderGateway,
-    type ProviderRoute,
 } from './gateway';
 export {
     DirectProviderTransport,
@@ -50,15 +46,12 @@ export {
     DeviceServiceTransport,
     webOsDeviceServiceUri,
     WebOsDeviceService,
-    type DeviceService,
-    type DeviceServiceLocator,
 } from './device-service';
 export {
     createProviderGateway,
     deviceServiceLocator,
     loggedProviderGateway,
     providerGatewayMode,
-    type ProviderGatewayMode,
 } from './provider-gateway';
 export function createProvider(
     source: Source,
@@ -76,6 +69,33 @@ export function createProvider(
     return new M3uProvider(source, transport, cache);
 }
 
+export function createBrowsingProvider(
+    source: Source,
+    transport: ProviderGateway,
+    data: Pick<UserData, 'library'>,
+    save: (s: Source) => Promise<void>
+): ProviderClient {
+    if (
+        source.searchBrowsing !== 'server' ||
+        source.provider !== 'xtream' ||
+        !source.libraryId
+    )
+        return createProvider(source, transport, save);
+    const cache = defaultCatalogCache();
+    cache?.resident.retain(new Map());
+    const settings = data.library;
+    return new ServerCatalogProvider(
+        source,
+        new XtreamProvider(source, transport, cache),
+        settings &&
+            new ServerCatalogueLibrary(
+                settings.url,
+                settings.token,
+                settings.instanceId
+            )
+    );
+}
+export { verifyCatalogueSource } from './server-catalog-provider';
 export { StalkerSession } from './stalker-session';
 export { stalkerEpisodes } from './stalker-series';
 export { probeDirect } from './direct-probe';
@@ -89,6 +109,7 @@ export * from './pairing';
 export { storedMediaPoster } from './stored-artwork';
 export { findParentSeries } from './parent-series';
 
+export * from './device-pairing';
 export * from './library';
 export * from './library-sources';
 export * from './favorites-projection';
@@ -99,3 +120,23 @@ export * from './favorites-server';
 export * from './favorites-import';
 
 export { hydrateStalkerFavorite } from './favorites-stalker';
+export { ProfileRuntime, ProfileCheckpointError } from './profile-runtime';
+export type { PlayerSaveScope } from './player-save-scope';
+
+export * from './server-activity';
+export * from './activity-projection';
+
+export * from './tv-activity-writer';
+export * from './tv-activity-position';
+export * from './tv-activity-store';
+export * from './activity-episode-identity';
+
+export * from './server-history';
+export * from './history-projection';
+
+export * from './tv-history-store';
+export * from './tv-history-writer';
+
+export { ServerCatalogueLibrary } from './server-catalogue-library';
+export { catalogueArtwork } from './catalogue-artwork';
+export { checkpointFingerprint } from './playback-journal';

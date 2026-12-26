@@ -32,6 +32,7 @@ import {
     extractStalkerItemTitle,
     extractStalkerItemType,
     isStalkerRadioItem,
+    isStalkerSeriesItem,
     normalizeStalkerDate,
     Playlist,
     PlaylistMeta,
@@ -50,10 +51,12 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamFavoriteItem,
 } from '@iptvnator/portal/xtream/data-access';
+import { readM3uFavoritesDocument } from './m3u-favorites-read';
 import {
     matchStalkerFavoriteRows,
     stalkerFavoriteRowIdentity,
 } from './stalker-favorite-identity';
+import { m3uRowUpdateDate } from './m3u-row-source.service';
 
 function favoritesOrderKey(): string {
     const key = 'global-favorites-channel-order-v1';
@@ -303,13 +306,14 @@ export class UnifiedFavoritesDataService {
     ): Promise<void> {
         const stalkerItem: StalkerPortalItem =
             (item.stalkerItem as StalkerPortalItem | undefined) ?? {};
+        const vodSeries = isStalkerSeriesItem(stalkerItem);
         const favorite: StalkerPortalFavoriteItem = {
             ...stalkerItem,
             favoriteContentType:
-                item.contentType === 'series' &&
-                !stalkerItem.is_series &&
-                !stalkerItem.series?.length
-                    ? 'series'
+                item.contentType === 'series'
+                    ? vodSeries
+                        ? 'vod'
+                        : 'series'
                     : item.contentType === 'movie'
                       ? 'vod'
                       : item.radio === 'true'
@@ -587,27 +591,42 @@ export class UnifiedFavoritesDataService {
         return meta ? this.extractM3uFavorites(meta, strict) : [];
     }
 
+    private async readM3uPlaylist(
+        playlistId: string,
+        strict: boolean
+    ): Promise<PlaylistWithChannels | undefined> {
+        let playlist: PlaylistWithChannels | undefined;
+        try {
+            playlist = (await firstValueFrom(
+                this.playlistsService.getPlaylistById(playlistId)
+            )) as PlaylistWithChannels | undefined;
+        } catch (error) {
+            if (strict) throw error;
+            return undefined;
+        }
+        if (strict && !playlist)
+            throw new Error('Favorite source is unavailable');
+        return playlist && this.favoriteSync.project(playlist);
+    }
+
     private async extractM3uFavorites(
         meta: PlaylistMeta,
         strict = false
     ): Promise<UnifiedCollectionItem[]> {
         if (!strict && !meta.favorites?.length) return [];
 
-        let playlist: PlaylistWithChannels | undefined;
-        try {
-            playlist = (await firstValueFrom(
-                this.playlistsService.getPlaylistById(meta._id)
-            )) as PlaylistWithChannels | undefined;
-        } catch (error) {
-            if (strict) throw error;
-            return [];
-        }
-        if (strict && !playlist)
-            throw new Error('Favorite source is unavailable');
-        if (playlist) playlist = await this.favoriteSync.project(playlist);
+        const playlist =
+            (strict
+                ? null
+                : await readM3uFavoritesDocument(
+                      this.playlistsService,
+                      this.favoriteSync,
+                      meta._id
+                  )) ?? (await this.readM3uPlaylist(meta._id, strict));
         const favoriteIds = ((playlist?.favorites ?? []) as string[]).map(
             String
         );
+        const m3uUpdateDate = m3uRowUpdateDate(playlist);
         const channels = playlist?.playlist?.items ?? [];
         const channelsByFavoriteId = new Map<string, Channel>();
         channels.forEach((channel) => {
@@ -644,6 +663,7 @@ export class UnifiedFavoritesDataService {
                     channelId: channel.id,
                     radio: channel.radio,
                     m3uChannel: channel,
+                    m3uUpdateDate,
                     tvgId: channel.tvg?.id || channel.tvg?.name || channel.name,
                     addedAt: new Date(0).toISOString(),
                     position: index,

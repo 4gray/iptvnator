@@ -86,6 +86,8 @@ export const EMBEDDED_MPV_SELECT_SUBTITLE_FILE =
 export const EMBEDDED_MPV_SET_SPEED = 'EMBEDDED_MPV_SET_SPEED';
 export const EMBEDDED_MPV_SET_ASPECT = 'EMBEDDED_MPV_SET_ASPECT';
 export const EMBEDDED_MPV_SET_VIDEO_FIT = 'EMBEDDED_MPV_SET_VIDEO_FIT';
+export const EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS =
+    'EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS';
 export const EMBEDDED_MPV_START_RECORDING = 'EMBEDDED_MPV_START_RECORDING';
 export const EMBEDDED_MPV_STOP_RECORDING = 'EMBEDDED_MPV_STOP_RECORDING';
 export const EMBEDDED_MPV_GET_DEFAULT_RECORDING_FOLDER =
@@ -122,6 +124,12 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 export const SETTINGS_UPDATE = 'SETTINGS_UPDATE';
 export const DELETE_ALL_PLAYLISTS = 'DELETE_ALL_PLAYLISTS';
 
+// Proxy (issue #153): device-local proxy configuration read/write and a
+// reachability test, all handled in the main process.
+export const PROXY_GET = 'PROXY_GET';
+export const PROXY_SET = 'PROXY_SET';
+export const PROXY_TEST = 'PROXY_TEST';
+
 // Remote Control
 export const REMOTE_CONTROL_CHANGE_CHANNEL = 'REMOTE_CONTROL_CHANGE_CHANNEL';
 
@@ -150,6 +158,17 @@ export const WINDOW_STATE_CHANGED = 'WINDOW:STATE_CHANGED';
 // carrying an `ElectronBridgeBackGestureSource`. The renderer decides
 // whether Back runs; nothing flows the other way.
 export const WINDOW_BACK_REQUESTED = 'WINDOW:BACK_REQUESTED';
+// Renderer to main: the couch mode's channel keys and numbers, answered with
+// the remote control's channel events to the same window.
+export const COUCH_TUNE = 'COUCH:TUNE';
+// Renderer to main: whether the couch mode runs. Main to renderer: the remote's
+// Home key, which the main process reserves on Windows.
+export const COUCH_SET_ACTIVE = 'COUCH:SET_ACTIVE';
+export const COUCH_HOME_PRESSED = 'COUCH:HOME_PRESSED';
+// Main to renderer: the remote's voice button. Renderer to main: start the
+// system's voice typing.
+export const COUCH_VOICE_PRESSED = 'COUCH:VOICE_PRESSED';
+export const COUCH_START_DICTATION = 'COUCH:START_DICTATION';
 // Synchronous preload request for the persisted app zoom level (answered
 // with `event.returnValue`), and the preload's acknowledgement once it has
 // applied that level with webFrame.setZoomLevel at DOMContentLoaded
@@ -165,6 +184,8 @@ export const WINDOW_CLOSE_REQUESTED = 'WINDOW:CLOSE_REQUESTED';
 
 export const SOURCE_SYNC_CONNECTION = 'SOURCE_SYNC:CONNECTION';
 export const SOURCE_SYNC_SAVED_CONNECTION = 'SOURCE_SYNC:SAVED_CONNECTION';
+export const SOURCE_SYNC_LIBRARIES = 'SOURCE_SYNC:LIBRARIES';
+export const SOURCE_SYNC_LIBRARY = 'SOURCE_SYNC:LIBRARY';
 export const SOURCE_SYNC_CONFIGURE = 'SOURCE_SYNC:CONFIGURE';
 export const SOURCE_SYNC_DISCONNECT = 'SOURCE_SYNC:DISCONNECT';
 export const SOURCE_SYNC_FORGET = 'SOURCE_SYNC:FORGET';

@@ -71,6 +71,34 @@ describe('database worker cancel capture', () => {
         );
     });
 
+    it('normalizes sub-millisecond dispatch skew and rejects larger reversals', () => {
+        const skewed = createDatabaseWorkerCancelCapture();
+        skewed.start(3);
+        assert.equal(
+            skewed.acceptDispatch(
+                dispatch({ postedEpochMs: 99.979, sourceEpochMs: 100 })
+            ),
+            true
+        );
+        assert.equal(skewed.stop().timeline[0]?.epochMs, 100);
+
+        for (const postedEpochMs of [99, 98.5]) {
+            const reversed = createDatabaseWorkerCancelCapture();
+            reversed.start(3);
+            assert.equal(
+                reversed.acceptDispatch(
+                    dispatch({ postedEpochMs, sourceEpochMs: 100 })
+                ),
+                false
+            );
+            assert.ok(
+                reversed
+                    .stop()
+                    .invalidReasons.includes('cancel-dispatch-invalid')
+            );
+        }
+    });
+
     it('rejects extra fields, non-monotonic epochs, and cross-generation receipts', () => {
         for (const testCase of [
             {

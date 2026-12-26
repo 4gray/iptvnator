@@ -26,7 +26,7 @@ pnpm run i18n:check
 
 ## Generate
 
-1. Set `package.json.version`; sync TV: `node tools/release/tv-version.mjs --apply`.
+1. Set `package.json.version`.
 2. Run `pnpm run release:notes:changelog`; review the updated changelog and
    `tools/release/release-index.json`. Check it with `pnpm run release:index:check`.
 3. Minor release: run `pnpm run release:notes:blog` and finish every editorial
@@ -47,7 +47,7 @@ pnpm run i18n:check
 Steps 5 and 6 read note files: run before `--consume`. The index retains metadata;
 consumption requires matching notes. Publish announcements manually after release.
 
-`--consume` deletes note files. Stage only release-owned files: `package.json`, `apps/tv/public/appinfo.json`, `CHANGELOG.md`, the index,
+`--consume` deletes note files. Stage only release-owned files: `package.json`, `CHANGELOG.md`, the index,
 release JSONs and website post/assets. Stage consumed notes with
 `git add -A -- .changes`, then commit and create the exact tag.
 
@@ -70,7 +70,7 @@ git push upstream v0.25.1
 Master and `v*` pushes can publish Docker images. The tag build creates a draft
 GitHub release. Run `pnpm run release:verify:draft` — it waits for the tag
 build, then checks draft status, warns on an empty authored body, and verifies
-the complete 27-asset set documented in `docs/architecture/release-pipeline.md`.
+the complete 28-asset set documented in `docs/architecture/release-pipeline.md`.
 It is read-only, and fails on an already-published release. Still review the
 authored text and generated commits by eye.
 
@@ -86,5 +86,3 @@ never use the development/nightly version for this pin.
 Missing CHANGELOG section: verify the exact failed tag and target, remove that
 unpublished tag locally and remotely, regenerate, commit, then retag. Never publish a
 draft until the source archive and Snap contract pass.
-
-Canonical source: `.agents/skills/`; Claude Code follows a symlink.

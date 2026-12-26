@@ -75,7 +75,7 @@ describe('guideBlockRevealScrollLeft', () => {
 
 describe('scrollElementTo', () => {
     it('uses scrollTo when the element implements it', () => {
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         const element = { scrollTo, scrollLeft: 0 } as unknown as HTMLElement;
         scrollElementTo(element, { left: 120 }, true);
         expect(scrollTo).toHaveBeenCalledWith({
@@ -90,7 +90,7 @@ describe('scrollElementTo', () => {
     });
 
     it('scrolls both axes in a single call so neither animation cancels the other', () => {
-        const scrollTo = jest.fn();
+        const scrollTo = vi.fn();
         const element = { scrollTo } as unknown as HTMLElement;
         scrollElementTo(element, { left: 640, top: 180 }, true);
         expect(scrollTo).toHaveBeenCalledTimes(1);

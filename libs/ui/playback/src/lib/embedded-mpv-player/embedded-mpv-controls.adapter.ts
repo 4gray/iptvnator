@@ -10,11 +10,13 @@ import {
     untracked,
 } from '@angular/core';
 import {
+    EmbeddedMpvSupport,
     RecordingStartMetadata,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
     DEFAULT_ASPECT_PRESETS,
     DEFAULT_PLAYER_CAPABILITIES,
@@ -39,6 +41,7 @@ import { EmbeddedMpvControlsRecording } from './embedded-mpv-controls-recording'
 import { mapEmbeddedMpvControlsStatus } from './embedded-mpv-controls-status';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
 import { EmbeddedMpvSubtitleSettings } from './embedded-mpv-subtitle-settings';
+import { EmbeddedMpvPictureSettings } from './embedded-mpv-picture-settings';
 import { toPlayerStreamStats } from './embedded-mpv-stream-stats';
 import { EmbeddedMpvLiveEdge } from './embedded-mpv-live-edge';
 
@@ -46,6 +49,18 @@ type VolumeController = Pick<
     EmbeddedMpvSessionController,
     'session' | 'applyVolume'
 >;
+
+function subtitleCapabilities(
+    capabilities: EmbeddedMpvSupport['capabilities']
+): Partial<PlayerControlsCapabilities> {
+    return {
+        subtitles: capabilities?.subtitles ?? false,
+        externalSubtitles: capabilities?.externalSubtitles ?? false,
+        subtitleDelay: capabilities?.subtitleDelay ?? false,
+        subtitleStyle: capabilities?.subtitleStyle ?? false,
+        subtitlePosition: capabilities?.subtitlePosition ?? false,
+    };
+}
 
 export interface EmbeddedMpvControlsContext {
     readonly videoFit?: {
@@ -99,6 +114,14 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
     private readonly subtitleSettings = new EmbeddedMpvSubtitleSettings(
         this.controller
     );
+    private readonly pictureStore = inject(PlayerPictureStore);
+    private readonly pictureSettings = new EmbeddedMpvPictureSettings(
+        this.controller,
+        this.pictureStore
+    );
+    private readonly pictureSupported = computed(
+        () => this.controller.support()?.capabilities?.pictureAdjust === true
+    );
     private readonly recordingTransitionKey = computed(() => {
         const playbackIdentity = this.recordingPlaybackIdentity();
         const sessionId = this.activeSessionId();
@@ -138,10 +161,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             seek: !isLive,
             volume: true,
             audioTracks: true,
-            subtitles: optionalCapabilities?.subtitles ?? false,
-            externalSubtitles: optionalCapabilities?.externalSubtitles ?? false,
-            subtitleDelay: optionalCapabilities?.subtitleDelay ?? false,
-            subtitleStyle: optionalCapabilities?.subtitleStyle ?? false,
+            ...subtitleCapabilities(optionalCapabilities),
             playbackSpeed: optionalCapabilities?.playbackSpeed ?? false,
             aspectRatio: optionalCapabilities?.aspectOverride ?? false,
             videoFit: context.videoFit?.available() ?? false,
@@ -151,6 +171,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
             seriesNavigation: !isLive && context.seriesNavigation() !== null,
             streamStats: this.hasStreamStats(),
             liveEdge: isLive && this.liveEdge.supported(),
+            pictureAdjust: this.pictureSupported(),
         };
     });
 
@@ -199,6 +220,8 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                     ),
                 }),
                 selected: track.selected,
+                language: track.language,
+                title: track.title,
             })),
             subtitleTracks: (session?.subtitleTracks ?? []).map(
                 (track, index) => ({
@@ -213,6 +236,8 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                         ),
                     }),
                     selected: track.selected,
+                    language: track.language,
+                    title: track.title,
                 })
             ),
             subtitlesEnabled: (session?.selectedSubtitleTrackId ?? -1) >= 0,
@@ -243,6 +268,7 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 hasSeriesNavigation && seriesNavigation?.canPrevious === true,
             canNextEpisode:
                 hasSeriesNavigation && seriesNavigation?.canNext === true,
+            picture: this.pictureStore.values(),
         };
     });
 
@@ -271,6 +297,10 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
         toggleRecording: () => void this.toggleRecording(),
         togglePictureInPicture: () => undefined,
         jumpToLiveEdge: () => void this.jumpToLiveEdge(),
+        setPictureAdjustments: (values, commit) =>
+            commit
+                ? this.pictureStore.commit(values)
+                : this.pictureStore.set(values),
     };
 
     constructor() {
@@ -299,6 +329,17 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
         effect(() => {
             const sessionId = this.activeSessionId();
             untracked(() => this.subtitleSettings.syncSession(sessionId));
+        });
+
+        // One app-wide picture: follow live store changes and new sessions,
+        // for both the shared controls and the native-view dock.
+        effect(() => {
+            const sessionId = this.activeSessionId();
+            const values = this.pictureStore.values();
+            const supported = this.pictureSupported();
+            untracked(() =>
+                this.pictureSettings.sync(sessionId, values, supported)
+            );
         });
 
         effect(() => {

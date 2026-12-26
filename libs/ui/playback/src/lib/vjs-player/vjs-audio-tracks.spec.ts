@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
     VjsAudioTracks,
     logVjsAudioTracks,
@@ -26,14 +27,14 @@ function createTrackList(tracks: VideoJsAudioTrack[]): TestAudioTrackList {
     >();
     const list = {
         length: tracks.length,
-        addEventListener: jest.fn(
+        addEventListener: vi.fn(
             (type: string, listener: EventListenerOrEventListenerObject) => {
                 const eventListeners = listeners.get(type) ?? new Set();
                 eventListeners.add(listener);
                 listeners.set(type, eventListeners);
             }
         ),
-        removeEventListener: jest.fn(
+        removeEventListener: vi.fn(
             (type: string, listener: EventListenerOrEventListenerObject) => {
                 listeners.get(type)?.delete(listener);
             }
@@ -61,15 +62,15 @@ function createPlayer(
 ): AudioTrackPlayer {
     return {
         audioTracks,
-        getChild: jest.fn(() => null),
-        tech: jest.fn(() => null),
+        getChild: vi.fn(() => null),
+        tech: vi.fn(() => null),
         ...overrides,
     };
 }
 
 function createAudioTracks(
     player: AudioTrackPlayer,
-    refresh = jest.fn()
+    refresh = vi.fn()
 ): VjsAudioTracks {
     const config: VjsAudioTracksConfig = { player, refresh };
     return new VjsAudioTracks(config);
@@ -92,8 +93,8 @@ describe('VjsAudioTracks', () => {
         audioTracks.bind();
 
         expect(audioTracks.getAudioTracks()).toEqual([
-            { id: 0, label: 'English', selected: true },
-            { id: 1, label: 'de', selected: false },
+            { id: 0, label: 'English', selected: true, title: 'English' },
+            { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Audio 3', selected: false },
         ]);
 
@@ -101,8 +102,8 @@ describe('VjsAudioTracks', () => {
         list[1] = english;
 
         expect(audioTracks.getAudioTracks()).toEqual([
-            { id: 1, label: 'de', selected: false },
-            { id: 0, label: 'English', selected: true },
+            { id: 1, label: 'de', selected: false, language: 'de' },
+            { id: 0, label: 'English', selected: true, title: 'English' },
             { id: 2, label: 'Audio 3', selected: false },
         ]);
     });
@@ -148,7 +149,7 @@ describe('VjsAudioTracks', () => {
             { label: 'English', enabled: true },
             { label: 'German', enabled: false },
         ]);
-        const refresh = jest.fn();
+        const refresh = vi.fn();
         const audioTracks = createAudioTracks(
             createPlayer(() => list),
             refresh
@@ -159,9 +160,7 @@ describe('VjsAudioTracks', () => {
 
         expect(list.addEventListener).toHaveBeenCalledTimes(4);
         expect(
-            (list.addEventListener as jest.Mock).mock.calls.map(
-                ([type]) => type
-            )
+            (list.addEventListener as Mock).mock.calls.map(([type]) => type)
         ).toEqual(['addtrack', 'removetrack', 'change', 'labelchange']);
 
         list.emit('addtrack');
@@ -180,7 +179,7 @@ describe('VjsAudioTracks', () => {
 
         audioTracks.bind();
         const firstListeners = new Map(
-            (firstList.addEventListener as jest.Mock).mock.calls.map(
+            (firstList.addEventListener as Mock).mock.calls.map(
                 ([type, listener]) => [type, listener]
             )
         );
@@ -198,7 +197,7 @@ describe('VjsAudioTracks', () => {
         expect(secondList.addEventListener).toHaveBeenCalledTimes(4);
 
         const secondListeners = new Map(
-            (secondList.addEventListener as jest.Mock).mock.calls.map(
+            (secondList.addEventListener as Mock).mock.calls.map(
                 ([type, listener]) => [type, listener]
             )
         );
@@ -227,8 +226,8 @@ describe('VjsAudioTracks', () => {
         audioTracks.resetSource();
 
         expect(audioTracks.getAudioTracks()).toEqual([
-            { id: 0, label: 'New A', selected: false },
-            { id: 1, label: 'New B', selected: false },
+            { id: 0, label: 'New A', selected: false, title: 'New A' },
+            { id: 1, label: 'New B', selected: false, title: 'New B' },
         ]);
     });
 
@@ -237,13 +236,13 @@ describe('VjsAudioTracks', () => {
             { label: 'English', enabled: true },
             { label: 'German', enabled: false },
         ]);
-        const audioButton = { show: jest.fn(), update: jest.fn() };
+        const audioButton = { show: vi.fn(), update: vi.fn() };
         const controlBar = {
-            getChild: jest.fn(() => audioButton),
-            addChild: jest.fn(),
+            getChild: vi.fn(() => audioButton),
+            addChild: vi.fn(),
         };
         const player = createPlayer(() => list, {
-            getChild: jest.fn(() => controlBar),
+            getChild: vi.fn(() => controlBar),
         });
         const audioTracks = createAudioTracks(player);
         audioTracks.bind();
@@ -258,7 +257,7 @@ describe('VjsAudioTracks', () => {
 
 describe('legacy Video.js audio-track helpers', () => {
     it('skips the menu when fewer than two tracks are available', () => {
-        const getChild = jest.fn();
+        const getChild = vi.fn();
 
         setupVjsAudioTrackMenu(
             createPlayer(() => createTrackList([{ enabled: true }]), {
@@ -275,31 +274,31 @@ describe('legacy Video.js audio-track helpers', () => {
     });
 
     it('reuses either supported audio button name', () => {
-        const lowerButton = { show: jest.fn(), update: jest.fn() };
+        const lowerButton = { show: vi.fn(), update: vi.fn() };
         const lowerControlBar = {
-            getChild: jest.fn((name: string) =>
+            getChild: vi.fn((name: string) =>
                 name === 'audioTrackButton' ? lowerButton : null
             ),
-            addChild: jest.fn(),
+            addChild: vi.fn(),
         };
         setupVjsAudioTrackMenu(
             createPlayer(
                 () => createTrackList([{ enabled: true }, { enabled: false }]),
-                { getChild: jest.fn(() => lowerControlBar) }
+                { getChild: vi.fn(() => lowerControlBar) }
             )
         );
 
-        const capitalButton = { show: jest.fn(), update: jest.fn() };
+        const capitalButton = { show: vi.fn(), update: vi.fn() };
         const capitalControlBar = {
-            getChild: jest.fn((name: string) =>
+            getChild: vi.fn((name: string) =>
                 name === 'AudioTrackButton' ? capitalButton : null
             ),
-            addChild: jest.fn(),
+            addChild: vi.fn(),
         };
         setupVjsAudioTrackMenu(
             createPlayer(
                 () => createTrackList([{ enabled: true }, { enabled: false }]),
-                { getChild: jest.fn(() => capitalControlBar) }
+                { getChild: vi.fn(() => capitalControlBar) }
             )
         );
 
@@ -312,15 +311,15 @@ describe('legacy Video.js audio-track helpers', () => {
     });
 
     it('adds the legacy audio button when the control bar lacks one', () => {
-        const audioButton = { show: jest.fn(), update: jest.fn() };
+        const audioButton = { show: vi.fn(), update: vi.fn() };
         const controlBar = {
-            getChild: jest.fn(() => null),
-            addChild: jest.fn(() => audioButton),
+            getChild: vi.fn(() => null),
+            addChild: vi.fn(() => audioButton),
         };
         setupVjsAudioTrackMenu(
             createPlayer(
                 () => createTrackList([{ enabled: true }, { enabled: false }]),
-                { getChild: jest.fn(() => controlBar) }
+                { getChild: vi.fn(() => controlBar) }
             )
         );
 
@@ -341,14 +340,14 @@ describe('legacy Video.js audio-track helpers', () => {
                 kind: 'main',
             },
         ]);
-        const mainTech = jest.fn(() => ({
+        const mainTech = vi.fn(() => ({
             vhs: {
                 playlists: {
                     main: { mediaGroups: { AUDIO: { english: {} } } },
                 },
             },
         }));
-        const masterTech = jest.fn(() => ({
+        const masterTech = vi.fn(() => ({
             vhs: {
                 playlists: {
                     master: { mediaGroups: { AUDIO: { german: {} } } },

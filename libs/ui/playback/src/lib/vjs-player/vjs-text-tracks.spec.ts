@@ -33,24 +33,24 @@ describe('VjsTextTracks', () => {
         ]);
 
         expect(helper.getSubtitleTracks()).toEqual([
-            { id: 0, label: 'English CC', selected: true },
-            { id: 1, label: 'de', selected: false },
+            { id: 0, label: 'English CC', selected: true, title: 'English CC' },
+            { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Subtitle 3', selected: false },
         ]);
 
         tracks.remove(english);
 
         expect(helper.getSubtitleTracks()).toEqual([
-            { id: 1, label: 'de', selected: false },
+            { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Subtitle 3', selected: false },
         ]);
 
         tracks.add(english);
 
         expect(helper.getSubtitleTracks()).toEqual([
-            { id: 1, label: 'de', selected: false },
+            { id: 1, label: 'de', selected: false, language: 'de' },
             { id: 2, label: 'Subtitle 3', selected: false },
-            { id: 0, label: 'English CC', selected: true },
+            { id: 0, label: 'English CC', selected: true, title: 'English CC' },
         ]);
     });
 
@@ -267,12 +267,12 @@ describe('VjsTextTracks', () => {
         const secondList = new FakeTextTrackList([]);
         let currentList: VideoJsTextTrackList | null = firstList;
         const player = {
-            textTracks: jest.fn(() => currentList),
+            textTracks: vi.fn(() => currentList),
         } as Pick<VideoJsPlayer, 'textTracks'>;
         const helper = new VjsTextTracks({
             player,
             showCaptions: () => true,
-            refresh: jest.fn(),
+            refresh: vi.fn(),
         });
 
         helper.bind();
@@ -318,10 +318,10 @@ function createBoundHelper(
 ) {
     const tracks = new FakeTextTrackList(initialTracks);
     const player = {
-        textTracks: jest.fn(() => tracks),
+        textTracks: vi.fn(() => tracks),
     } as Pick<VideoJsPlayer, 'textTracks'>;
     const captionPreference = { value: showCaptions };
-    const refresh = jest.fn();
+    const refresh = vi.fn();
     const helper = new VjsTextTracks({
         player,
         showCaptions: () => captionPreference.value,
@@ -348,7 +348,7 @@ class FakeTextTrackList implements VideoJsTextTrackList {
         Set<EventListenerOrEventListenerObject>
     >();
 
-    readonly addEventListener = jest.fn(
+    readonly addEventListener = vi.fn(
         (type: string, listener: EventListenerOrEventListenerObject) => {
             const eventListeners = this.listeners.get(type) ?? new Set();
             eventListeners.add(listener);
@@ -356,7 +356,7 @@ class FakeTextTrackList implements VideoJsTextTrackList {
         }
     );
 
-    readonly removeEventListener = jest.fn(
+    readonly removeEventListener = vi.fn(
         (type: string, listener: EventListenerOrEventListenerObject) => {
             this.listeners.get(type)?.delete(listener);
         }

@@ -16,6 +16,7 @@ import {
 import { PortalStatusType } from '../../xtream-state';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
+    resolveXtreamPortalExpiration,
     resolveXtreamPortalStatus,
     resolveXtreamServerTimezone,
 } from '@iptvnator/shared/interfaces';
@@ -27,6 +28,17 @@ export interface PortalState {
     playlistId: string | null;
     currentPlaylist: XtreamPlaylistData | null;
     portalStatus: PortalStatusType;
+    /**
+     * Whether `portalStatus` is an answer about the current playlist. Until
+     * then it is only the initial value: the saved catalog can be on screen
+     * before the account check returns.
+     */
+    isPortalStatusKnown: boolean;
+    /**
+     * The account's expiration (Unix seconds) from the last status answer
+     * about the current playlist; null when the panel reports none.
+     */
+    portalExpiresAtSeconds: number | null;
 }
 
 /**
@@ -36,7 +48,37 @@ const initialPortalState: PortalState = {
     playlistId: null,
     currentPlaylist: null,
     portalStatus: 'unavailable',
+    isPortalStatusKnown: false,
+    portalExpiresAtSeconds: null,
 };
+
+/**
+ * Account info without an error toast: a failed status check is shown by the
+ * source's own screen (No signal), not by a toast on top of it.
+ */
+function quiet(apiService: XtreamApiService, credentials: XtreamCredentials) {
+    return apiService.getAccountInfo(credentials, { suppressErrorLog: true });
+}
+
+type AccountInfoResponse = Awaited<
+    ReturnType<XtreamApiService['getAccountInfo']>
+>;
+
+/** The panel's allowed stream formats, trimmed; undefined when it names none. */
+function readAllowedOutputFormats(
+    response: AccountInfoResponse
+): string[] | undefined {
+    const formats = response?.user_info?.allowed_output_formats;
+    return formats?.length
+        ? formats.map((format) => format.trim()).filter(Boolean)
+        : undefined;
+}
+
+/** A status the portal, or its silence, has answered with. */
+const answered = (portalStatus: PortalStatusType) => ({
+    portalStatus,
+    isPortalStatusKnown: true,
+});
 
 /**
  * Portal feature store for managing the current Xtream playlist and status.
@@ -171,7 +213,7 @@ export function withPortal() {
                 async checkPortalStatus(): Promise<PortalStatusType> {
                     const playlist = store.currentPlaylist();
                     if (!playlist) {
-                        patchState(store, { portalStatus: 'unavailable' });
+                        patchState(store, answered('unavailable'));
                         return 'unavailable';
                     }
 
@@ -183,8 +225,7 @@ export function withPortal() {
                     };
 
                     try {
-                        const response =
-                            await apiService.getAccountInfo(credentials);
+                        const response = await quiet(apiService, credentials);
                         const portalStatus =
                             resolveXtreamPortalStatus(response);
                         // A response without a usable clock keeps whatever
@@ -193,12 +234,8 @@ export function withPortal() {
                         const serverTimezone = resolveXtreamServerTimezone(
                             response?.server_info
                         );
-                        const allowedOutputFormats = response?.user_info
-                            ?.allowed_output_formats?.length
-                            ? response.user_info.allowed_output_formats
-                                  .map((format) => format.trim())
-                                  .filter(Boolean)
-                            : undefined;
+                        const allowedOutputFormats =
+                            readAllowedOutputFormats(response);
                         // The answer belongs to the panel whose credentials
                         // were sent: its timezone is offered to THAT row
                         // regardless, while the store is patched only if the
@@ -212,7 +249,9 @@ export function withPortal() {
                             answersFor(current, credentials);
                         if (describesCurrent) {
                             patchState(store, {
-                                portalStatus,
+                                ...answered(portalStatus),
+                                portalExpiresAtSeconds:
+                                    resolveXtreamPortalExpiration(response),
                                 currentPlaylist: {
                                     ...current,
                                     allowedOutputFormats,
@@ -247,7 +286,7 @@ export function withPortal() {
                             current?.id === playlist.id &&
                             answersFor(current, credentials)
                         ) {
-                            patchState(store, { portalStatus: 'unavailable' });
+                            patchState(store, answered('unavailable'));
                         }
                         // The old panel's failure says nothing about a
                         // playlist selected or edited meanwhile.

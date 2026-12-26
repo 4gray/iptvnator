@@ -1,11 +1,12 @@
 import { InjectionToken, Signal } from '@angular/core';
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import type { CatalogGenreFacet, CatalogGenreKey } from './catalog-genres';
 import type {
     PortalWatchState,
     PortalWatchStateFilter,
 } from './portal-watch-state';
 
-export type PortalCatalogProvider = 'xtream' | 'stalker';
+type PortalCatalogProvider = 'xtream' | 'stalker';
 
 export type PortalCatalogSortMode =
     | 'date-desc'
@@ -13,7 +14,8 @@ export type PortalCatalogSortMode =
     | 'name-asc'
     | 'name-desc'
     | 'rating-desc'
-    | 'rating-asc';
+    | 'rating-asc'
+    | 'provider';
 
 export interface PortalCatalogPlaylistMeta {
     id: string;
@@ -33,6 +35,12 @@ export interface PortalCatalogPlaylistMeta {
 export interface PortalCatalogItemProgress {
     progress?: number;
     watchState?: PortalWatchState;
+    /** Set on a card that stands for several versions of one film. */
+    versionCount?: number;
+    /** Formats those versions state (4K, FHD, HD), best first. */
+    versionFormats?: readonly string[];
+    /** The film's name when the row's own title names one format only. */
+    title?: string;
 }
 
 /** Optional exclusion filter for server-paged catalogs; source totals stay raw. */
@@ -50,6 +58,19 @@ export interface PortalCatalogHideWatched {
     continueLoading(): void;
 }
 
+/**
+ * A catalog that can read one title back by its id, which lets the open
+ * detail be named in the address and reopened from it.
+ */
+export interface PortalCatalogItemAddress<TItem, TSelectedItem> {
+    /** False while titles cannot be read back (no local copy to ask). */
+    readonly enabled: Signal<boolean>;
+    /** The id the address carries for this detail; empty when it has none. */
+    idOf(item: TSelectedItem | null | undefined): string;
+    /** The list row behind the id, or `null` when it is not known. */
+    resolve(id: string): Promise<TItem | null>;
+}
+
 export interface PortalCatalogFacade<
     TCategory = unknown,
     TItem = unknown,
@@ -65,10 +86,15 @@ export interface PortalCatalogFacade<
     readonly isPaginatedContentLoading: Signal<boolean>;
     /**
      * Null while no provider category is selected and the catalog lists every
-     * item; the view shows its own translated "All items" title then.
+     * item; the view shows its own translated "All categories" title then.
      */
     readonly selectedCategoryTitle: Signal<string | null>;
     readonly categoryItemCount: Signal<number>;
+    /**
+     * True while items of a saved list are shown whose total is not known
+     * yet; the view says the saved catalog is loading in place of a count.
+     */
+    readonly isItemCountPending?: Signal<boolean>;
     readonly contentSortMode: Signal<PortalCatalogSortMode | null>;
     readonly playlist: Signal<PortalCatalogPlaylistMeta | null>;
     /**
@@ -101,7 +127,22 @@ export interface PortalCatalogFacade<
      * sort options + minimum-rating filter hide themselves in the UI.
      */
     readonly supportsRatingSort?: boolean;
+    readonly supportsProviderOrder?: boolean;
+    /**
+     * Optional: the only sort modes this provider can apply, e.g. a
+     * server-sorted catalog. Unset offers every client-side mode, with
+     * provider order only where `supportsProviderOrder` is set.
+     */
+    readonly sortModes?: readonly PortalCatalogSortMode[];
     readonly minRating?: Signal<number | null>;
+    /**
+     * Optional genre bar (Xtream movies/series): the genres of the current
+     * list before the genre filter, with item counts, and the selected one.
+     * Empty facets hide the bar.
+     */
+    readonly genreFacets?: Signal<readonly CatalogGenreFacet[]>;
+    readonly genreFilter?: Signal<CatalogGenreKey | null>;
+    setGenreFilter?(genre: CatalogGenreKey | null): void;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;
     readonly watchStateFilter?: Signal<PortalWatchStateFilter>;
@@ -125,6 +166,8 @@ export interface PortalCatalogFacade<
      * background. No-op for providers whose selections are always fresh.
      */
     refreshSnapshotSelection?(): void;
+    /** Absent where an inline detail has no address of its own. */
+    readonly itemAddress?: PortalCatalogItemAddress<TItem, TSelectedItem>;
     getItemProgress(item: TItem): PortalCatalogItemProgress;
 }
 
@@ -174,9 +217,3 @@ export interface StalkerPortalCatalogFacade<
 export const PORTAL_CATALOG_FACADE = new InjectionToken<PortalCatalogFacade>(
     'PORTAL_CATALOG_FACADE'
 );
-
-export function isStalkerPortalCatalogFacade(
-    facade: PortalCatalogFacade
-): facade is StalkerPortalCatalogFacade {
-    return facade.provider === 'stalker';
-}

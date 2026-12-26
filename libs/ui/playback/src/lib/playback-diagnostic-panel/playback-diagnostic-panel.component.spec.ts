@@ -122,6 +122,15 @@ describe('PlaybackDiagnosticPanelComponent', () => {
     let fixture: ComponentFixture<PlaybackDiagnosticPanelComponent>;
     let component: PlaybackDiagnosticPanelComponent;
 
+    const headline = (): string =>
+        (
+            fixture.nativeElement.querySelector(
+                '.web-player-diagnostic__headline span'
+            ) as HTMLElement
+        ).textContent?.trim() ?? '';
+    const retryButton = (): HTMLButtonElement | null =>
+        fixture.nativeElement.querySelector('[data-test-id="playback-retry"]');
+
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [
@@ -356,15 +365,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             '--playback-diagnostic-source-hover': '#252d3b',
             '--playback-diagnostic-source-selected': '#243b5c',
             '--playback-diagnostic-source-border': '#657086',
-            '--playback-diagnostic-source-ok-foreground':
-                'var(--app-status-success)',
-            '--playback-diagnostic-source-ok-surface': '#173928',
-            '--playback-diagnostic-source-warn-foreground':
-                'var(--app-status-warning)',
-            '--playback-diagnostic-source-warn-surface': '#422e1d',
-            '--playback-diagnostic-source-bad-foreground':
-                'var(--app-status-danger)',
-            '--playback-diagnostic-source-bad-surface': '#451f27',
             // The always-dark overlay declares the dark status hues itself,
             // so a light app theme cannot leak its darker hues in.
             '--app-status-success': '#4ade80',
@@ -372,21 +372,27 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             '--app-status-danger': '#ff8d9b',
         };
 
+        // jsdom 31 substitutes var() in computed custom properties (as
+        // browsers do); older jsdom kept the reference. Compare resolved
+        // values and pin the references in the stylesheet below.
+        const resolved = (value: string): string =>
+            value.startsWith('var(') ? token(value.slice(4, -1)) : value;
+
         expect(alternatives.classList).toContain('dark-theme');
         for (const [name, value] of Object.entries(expectedTokens)) {
-            expect(token(name)).toBe(value);
+            expect(resolved(token(name))).toBe(resolved(value));
         }
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-on-surface:\s*var\(--playback-diagnostic-source-foreground\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
-            /--app-eyebrow-color:\s*var\(--playback-diagnostic-source-muted\)/
+            /--app-body-color:\s*var\(--playback-diagnostic-source-muted\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-card-hover-bg:\s*var\(--playback-diagnostic-source-hover\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
-            /--app-selection-surface:\s*var\(--playback-diagnostic-source-selected\)/
+            /--app-list-selected-bg:\s*var\(--playback-diagnostic-source-selected\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-selection-color:\s*var\(--playback-diagnostic-source-accent\)/
@@ -398,13 +404,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             /--app-widget-bg:\s*var\(--playback-diagnostic-source-surface\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
-            /--mat-sys-on-primary:\s*var\(--playback-diagnostic-source-on-accent\)/
-        );
-        expect(PANEL_STYLE_SOURCE).toContain('--vod-source-ok-fg:');
-        expect(PANEL_STYLE_SOURCE).toContain('--vod-source-warn-fg:');
-        expect(PANEL_STYLE_SOURCE).toContain('--vod-source-bad-fg:');
-        expect(PANEL_STYLE_SOURCE).toMatch(
-            /web-player-diagnostic__alternatives app-vod-source-row[\s\S]*--vod-source-ok-fg:/
+            /--app-selection-on-color:\s*var\(--playback-diagnostic-source-on-accent\)/
         );
 
         const color = (name: string): string => expectedTokens[name];
@@ -421,16 +421,9 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(
             contrastRatio(color('--playback-diagnostic-source-border'), surface)
         ).toBeGreaterThanOrEqual(3);
-        for (const [tone, status] of [
-            ['ok', 'success'],
-            ['warn', 'warning'],
-            ['bad', 'danger'],
-        ]) {
+        for (const status of ['success', 'warning', 'danger']) {
             expect(
-                contrastRatio(
-                    color(`--app-status-${status}`),
-                    color(`--playback-diagnostic-source-${tone}-surface`)
-                )
+                contrastRatio(color(`--app-status-${status}`), surface)
             ).toBeGreaterThanOrEqual(4.5);
         }
         expect(
@@ -600,9 +593,10 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('recommendations', []);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+        expect(headline()).toBe(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.TITLE'
         );
+        expect(retryButton()).not.toBeNull();
         expect(fixture.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
         );
@@ -622,15 +616,31 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('recommendations', []);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
+        expect(headline()).toBe(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.TITLE'
         );
+        expect(retryButton()).not.toBeNull();
         expect(fixture.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.PWA_DESCRIPTION'
         );
     });
 
-    it('uses a native headline only when an external player is ranked', () => {
+    it('shows a ranked retry without a reason caption', () => {
+        fixture.componentRef.setInput('recommendations', [
+            recommendation('retry', { priority: 'primary' }),
+        ]);
+        fixture.detectChanges();
+
+        const retries = fixture.nativeElement.querySelectorAll(
+            '[data-test-id="playback-retry"]'
+        );
+        expect(retries).toHaveLength(1);
+        expect(
+            retries[0].querySelector('.web-player-diagnostic__player-hint')
+        ).toBeNull();
+    });
+
+    it('names the problem in the heading and adds no retry beside a ranked player', () => {
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.BrowserAccessError,
@@ -645,15 +655,16 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         ]);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
+        expect(headline()).toBe(
+            'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.TITLE'
         );
+        expect(retryButton()).toBeNull();
         expect(fixture.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.BROWSER_ACCESS_ERROR.DESCRIPTION'
         );
     });
 
-    it('uses a neutral headline for untransferable DRM without a ranked external target', () => {
+    it('offers a secondary retry when only another source is ranked', () => {
         fixture.componentRef.setInput('diagnostic', {
             ...DIAGNOSTIC,
             code: PlaybackDiagnosticCode.DrmOrEncryption,
@@ -666,12 +677,18 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         fixture.componentRef.setInput('alternativeSources', [source(1)]);
         fixture.detectChanges();
 
-        expect(fixture.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_FAILURE_TITLE'
-        );
-        expect(fixture.nativeElement.textContent).not.toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
+        expect(headline()).toBe('PLAYBACK_DIAGNOSTICS.DRM_OR_ENCRYPTION.TITLE');
+        const retry = retryButton();
+        expect(retry).not.toBeNull();
+        expect(
+            retry?.classList.contains(
+                'web-player-diagnostic__player-card--primary'
+            )
+        ).toBe(false);
+        let retried = 0;
+        component.retryRequested.subscribe(() => retried++);
+        retry?.click();
+        expect(retried).toBe(1);
     });
 
     it('shows the temporary hint only for built-in player targets', () => {

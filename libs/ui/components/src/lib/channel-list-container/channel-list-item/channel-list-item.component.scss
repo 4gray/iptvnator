@@ -8,6 +8,7 @@
 }
 
 .channel-list-item {
+    position: relative;
     width: 100%;
     min-height: 68px;
     display: flex;
@@ -25,26 +26,17 @@
     transition:
         background 0.15s ease,
         border-color 0.15s ease,
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
         color 0.15s ease;
 
     &:hover {
         background: color-mix(in srgb, currentColor 8%, transparent);
     }
 
+    // The app's one selected-row look; see `_nav-list.scss`.
     &.active {
-        background: linear-gradient(
-            135deg,
-            var(--app-selection-surface-strong),
-            var(--app-selection-surface)
-        );
-        border-color: var(--app-selection-border);
+        background: var(--app-list-selected-bg);
+        border-color: var(--app-list-selected-outline);
         color: var(--app-selection-text-color);
-        box-shadow:
-            inset 0 0 0 1px var(--app-selection-border),
-            0 12px 20px -18px var(--app-selection-glow);
-        transform: translateY(-1px);
     }
 
     &.compact {
@@ -191,6 +183,41 @@
     opacity: 0.84;
 }
 
+// Programme and source share the second line: the name keeps its full width,
+// and a long source name never takes more than its part.
+.with-source {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--app-space-2-5);
+
+    // The parts mute themselves; fading the line would fade the source twice.
+    opacity: 1;
+}
+
+.with-source__text,
+.source-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.epg-title .with-source__text {
+    opacity: 0.84;
+}
+
+.source-label {
+    font-size: var(--app-text-xs);
+    line-height: 1.2;
+    color: var(--app-muted-color);
+
+    .with-source & {
+        flex: 0 0 auto;
+        max-width: 55%;
+    }
+}
+
 .channel-status {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -279,27 +306,18 @@
     color: var(--app-muted-color);
 }
 
+// A row at rest shows what it is read for. Its actions lie over the end of
+// the name line and appear with the pointer or keyboard focus; only the lines
+// beside them give way, so the programme and its times never move.
 .action-buttons {
-    flex-shrink: 0;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--app-space-2);
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 0;
-    margin-inline-start: auto;
 
-    .channel-list-item.compact & {
-        flex-direction: row;
-        gap: var(--app-space-0-5);
-    }
-
-    .channel-list-item:not(.compact) &.action-buttons--with-menu {
-        display: grid;
-        grid-template-columns: repeat(2, auto);
-
-        .context-menu-button {
-            grid-area: 1 / 2;
-        }
+    .with-timeline & {
+        inset-block: 3px auto;
     }
 
     // The kit's 28px square ghost icon buttons, in the row's own colour so
@@ -329,6 +347,7 @@
     // The tint already supplies hierarchy. Fading the selected foreground
     // again makes programme text and times fail contrast in both themes.
     .epg-title,
+    .epg-title .with-source__text,
     .epg-time,
     .epg-placeholder {
         opacity: 1;
@@ -337,6 +356,7 @@
     .epg-title,
     .epg-time,
     .epg-placeholder,
+    .source-label,
     .drag-icon,
     .action-buttons button,
     .action-buttons mat-icon {
@@ -344,33 +364,50 @@
     }
 }
 
-:host(.stack-actions) .channel-list-item {
-    padding-block: var(--app-space-1);
+// Favorites keeps one row height, with and without a guide.
+:host(.even-rows) .channel-list-item.compact {
+    height: 66px;
+}
 
-    &.compact {
-        height: 66px;
+@mixin beside-actions($count) {
+    .channel-name-row,
+    &:not(.with-timeline) .channel-name-row ~ * {
+        padding-inline-end: calc(28px * #{$count});
+    }
+}
+
+@media (hover: hover) {
+    .action-buttons {
+        opacity: 0;
     }
 
-    .action-buttons--with-menu {
-        display: grid;
-        grid-template-columns: auto auto;
-        gap: 0;
+    .channel-list-item:hover,
+    .channel-list-item:has(:focus-visible) {
+        @include beside-actions(var(--row-actions));
 
-        .favorite-button {
-            grid-area: 1 / 2;
+        .action-buttons {
+            opacity: 1;
         }
 
-        .context-menu-button {
-            grid-area: 2 / 2;
+        .favorite-mark {
+            display: none;
         }
+    }
+}
 
-        .program-info-button {
-            grid-area: 1 / 1 / span 2;
+// Nothing to hover with: the menu button stays, and its menu starts with the
+// programme and the favorite toggle.
+@media not (hover: hover) {
+    .channel-list-item {
+        @include beside-actions(var(--row-touch-actions));
+    }
 
-            &.slot-empty {
-                display: none;
-            }
-        }
+    .action-buttons--with-menu .favorite-button {
+        display: none;
+    }
+
+    .channel-list-item:not(:has(.action-buttons--with-menu)) .favorite-mark {
+        display: none;
     }
 }
 
@@ -387,10 +424,6 @@
 
     .epg-timeline {
         gap: var(--app-space-2);
-    }
-
-    .action-buttons {
-        gap: 0;
     }
 }
 
@@ -446,11 +479,4 @@
     .channel-list-item.compact .channel-content {
         gap: 0;
     }
-}
-
-/* Reserved slot: keeps the column geometry stable while the row has no
-   programme yet (or none at all), so the favourite heart never jumps. */
-.program-info-button.slot-empty {
-    visibility: hidden;
-    pointer-events: none;
 }

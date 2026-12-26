@@ -1,8 +1,10 @@
 import {
+    isVodSourceUnreachable,
     VodSourceDescriptor,
     VodSourceField,
     VodSourcePortalType,
 } from '@iptvnator/shared/interfaces';
+import { formatStreamQuality } from '@iptvnator/portal/shared/util';
 
 /**
  * Presentation helpers for the VOD multi-source row.
@@ -13,7 +15,7 @@ import {
  * (details popover, in-player popover, playback error screen).
  */
 
-export type VodSourceTagTone = 'neutral' | 'ok' | 'warn' | 'bad';
+type VodSourceTagTone = 'neutral' | 'ok' | 'warn' | 'bad';
 
 export interface VodSourceRowTag {
     /** Stable identity for `@for` tracking; also the tag's semantic slot. */
@@ -23,8 +25,8 @@ export interface VodSourceRowTag {
     text?: string;
     /** Translation key, used for app copy such as probe outcomes. */
     labelKey?: string;
-    /** `~` marks a value that was guessed from the title rather than stated. */
-    prefix?: string;
+    /** Values for the translated label. */
+    labelParams?: Record<string, string>;
     /** Trailing detail such as `· 0.4s`. */
     suffix?: string;
     /** Material Symbol rendered before the label. */
@@ -39,18 +41,19 @@ const PORTAL_TYPE_LABELS: Record<VodSourcePortalType, string> = {
     m3u: 'M3U',
 };
 
-export const VOD_SOURCE_TAG_KEYS = {
+const VOD_SOURCE_TAG_KEYS = {
     probeOk: 'PORTALS.MULTI_SOURCE.PROBE_OK',
     probeFail: 'PORTALS.MULTI_SOURCE.PROBE_FAIL',
     probeChecking: 'PORTALS.MULTI_SOURCE.PROBE_CHECKING',
     matchByTitle: 'PORTALS.MULTI_SOURCE.MATCH_BY_TITLE',
+    fromTitle: 'PORTALS.MULTI_SOURCE.FROM_TITLE',
 } as const;
 
 /**
  * `400` becomes `0.4s`. Returns `undefined` for anything that is not a usable
  * measurement, so the caller renders no latency rather than `NaNs`.
  */
-export function formatProbeLatency(latencyMs?: number): string | undefined {
+function formatProbeLatency(latencyMs?: number): string | undefined {
     if (
         typeof latencyMs !== 'number' ||
         !Number.isFinite(latencyMs) ||
@@ -62,32 +65,68 @@ export function formatProbeLatency(latencyMs?: number): string | undefined {
     return `${(latencyMs / 1000).toFixed(1)}s`;
 }
 
-/**
- * `api` and `probe` values are facts and render as plain tags. A `parsed` value
- * is a regex guess, so it is prefixed with `~` and carries the warn colour. An
- * absent field renders nothing at all — the row offers the check chip instead.
- */
-function fieldTag(
-    id: string,
-    field: VodSourceField | undefined
-): VodSourceRowTag | null {
-    if (!field) {
-        return null;
+type MetadataSlot = 'quality' | 'codec' | 'container' | 'audio';
+const METADATA_SLOTS: readonly MetadataSlot[] = [
+    'quality',
+    'codec',
+    'container',
+    'audio',
+];
+
+/** "4K" and "MKV" on screen; the stored value itself stays comparable. */
+function fieldText(slot: MetadataSlot, field: VodSourceField): string {
+    if (slot === 'quality') {
+        return formatStreamQuality(field.value, null) ?? field.value;
     }
 
-    const isGuess = field.provenance === 'parsed';
+    return slot === 'container' ? field.value.toUpperCase() : field.value;
+}
 
-    return {
-        id,
-        tone: isGuess ? 'warn' : 'neutral',
-        text: field.value,
-        prefix: isGuess ? '~' : undefined,
-    };
+/**
+ * `api` and `probe` values are facts and render as plain values. `parsed`
+ * values are regex guesses, so they share one tag in the warn colour that says
+ * where they come from. An absent field renders nothing at all: the row offers
+ * the check instead.
+ */
+function metadataTags(
+    source: VodSourceDescriptor,
+    slots: readonly MetadataSlot[]
+): VodSourceRowTag[] {
+    const tags: VodSourceRowTag[] = [];
+    const guesses: string[] = [];
+
+    for (const slot of slots) {
+        const field = source[slot];
+        if (!field) {
+            continue;
+        }
+        if (field.provenance === 'parsed') {
+            guesses.push(fieldText(slot, field));
+        } else {
+            tags.push({
+                id: slot,
+                tone: 'neutral',
+                text: fieldText(slot, field),
+            });
+        }
+    }
+
+    if (guesses.length > 0) {
+        tags.push({
+            id: 'guess',
+            tone: 'warn',
+            labelKey: VOD_SOURCE_TAG_KEYS.fromTitle,
+            labelParams: { value: guesses.join(' ') },
+        });
+    }
+
+    return tags;
 }
 
 /**
  * `idle` and `unknown` both mean "not checked". Neither may ever be shown as
- * offline, so both produce no probe tag and let the check chip take the slot.
+ * offline, so both produce no probe tag and let the check chip take the slot,
+ * unless the whole playlist is known not to answer.
  */
 function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
     const { status, latencyMs } = source.probe;
@@ -121,12 +160,24 @@ function probeTag(source: VodSourceDescriptor): VodSourceRowTag | null {
         };
     }
 
+    // Not the copy's verdict but its playlist's, in the Sources page's words.
+    if (isVodSourceUnreachable(source)) {
+        const { reachability, reason } = source.playlistStatus ?? {};
+        return {
+            id: 'playlist',
+            tone: 'bad',
+            labelKey: `SOURCE_HEALTH.REASON.${
+                reachability === 'expired' ? 'expired' : (reason ?? 'network')
+            }`,
+        };
+    }
+
     return null;
 }
 
 /**
- * A fuzzy match is a guess about *which movie this is*, so it is flagged with
- * the same `~` language as guessed metadata, and shows the year when known
+ * A fuzzy match is a guess about *which movie this is*, so it is flagged in
+ * the same warn colour as guessed metadata, and shows the year when known
  * because that is what lets the user disambiguate.
  */
 function matchTag(source: VodSourceDescriptor): VodSourceRowTag | null {
@@ -137,69 +188,55 @@ function matchTag(source: VodSourceDescriptor): VodSourceRowTag | null {
     return {
         id: 'match',
         tone: 'warn',
-        prefix: '~',
         labelKey: VOD_SOURCE_TAG_KEYS.matchByTitle,
         suffix: source.year ? `· ${source.year}` : undefined,
     };
 }
 
+/** The provider family shown after a playlist's name. */
+export function vodSourcePortalLabel(source: VodSourceDescriptor): string {
+    return PORTAL_TYPE_LABELS[source.portalType] ?? source.portalType;
+}
+
+function claimTags(source: VodSourceDescriptor): VodSourceRowTag[] {
+    return [matchTag(source), probeTag(source)].filter(
+        (tag): tag is VodSourceRowTag => tag !== null
+    );
+}
+
 /**
- * Fixed order: portal type → quality → codec → container → audio → probe.
+ * Fixed order: quality → codec → container → audio → guesses → probe.
  * The fuzzy-match flag sits just before the probe status so the trailing slot
  * stays the availability one across every row.
  */
 export function buildVodSourceTags(
     source: VodSourceDescriptor
 ): VodSourceRowTag[] {
-    const tags: (VodSourceRowTag | null)[] = [
-        {
-            id: 'portal',
-            tone: 'neutral',
-            text: PORTAL_TYPE_LABELS[source.portalType] ?? source.portalType,
-        },
-        fieldTag('quality', source.quality),
-        fieldTag('codec', source.codec),
-        fieldTag('container', source.container),
-        fieldTag('audio', source.audio),
-        matchTag(source),
-        probeTag(source),
-    ];
-
-    return tags.filter((tag): tag is VodSourceRowTag => tag !== null);
+    return [...metadataTags(source, METADATA_SLOTS), ...claimTags(source)];
 }
 
 /**
- * Tags for one copy inside an expanded "N copies" group.
+ * Tags for one copy inside an expanded "N versions" group.
  *
  * The parent row already states the primary copy's metadata, so a child row
  * repeating it would bury the one thing the user opened the group to learn:
  * what makes this copy different. Only fields that DIFFER from the primary
- * are kept — plus the fuzzy-match warning and the probe verdict, which are
- * per-copy claims and never redundant.
+ * are kept, plus the fuzzy-match warning and the probe verdict, which are
+ * per-copy claims and never redundant. The primary copy itself keeps its
+ * quality, so the versions can be compared down one column.
  */
 export function buildVodSourceCopyTags(
     source: VodSourceDescriptor,
     primary: VodSourceDescriptor
 ): VodSourceRowTag[] {
-    const differing = (
-        id: string,
-        field: VodSourceField | undefined,
-        primaryField: VodSourceField | undefined
-    ): VodSourceRowTag | null =>
-        field && field.value !== primaryField?.value
-            ? fieldTag(id, field)
-            : null;
+    const slots =
+        source.id === primary.id
+            ? METADATA_SLOTS.filter((slot) => slot === 'quality')
+            : METADATA_SLOTS.filter(
+                  (slot) => source[slot]?.value !== primary[slot]?.value
+              );
 
-    const tags: (VodSourceRowTag | null)[] = [
-        differing('quality', source.quality, primary.quality),
-        differing('codec', source.codec, primary.codec),
-        differing('container', source.container, primary.container),
-        differing('audio', source.audio, primary.audio),
-        matchTag(source),
-        probeTag(source),
-    ];
-
-    return tags.filter((tag): tag is VodSourceRowTag => tag !== null);
+    return [...metadataTags(source, slots), ...claimTags(source)];
 }
 
 /**
@@ -220,15 +257,4 @@ export function sourceNeedsCheck(source: VodSourceDescriptor): boolean {
         !source.quality || !source.codec || !source.container || !source.audio;
 
     return isUnchecked || hasMissingMetadata;
-}
-
-/** Portals have no logos, so the row falls back to a two-letter monogram. */
-export function sourceMonogram(playlistName: string): string {
-    const trimmed = (playlistName ?? '').trim();
-
-    if (!trimmed) {
-        return '?';
-    }
-
-    return [...trimmed].slice(0, 2).join('').toUpperCase();
 }

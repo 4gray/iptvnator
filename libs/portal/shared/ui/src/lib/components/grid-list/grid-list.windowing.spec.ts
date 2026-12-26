@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { GridListComponent } from './grid-list.component';
-import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
 /**
  * A tiny layout engine for jsdom: 4 columns, rows 300px apart, the grid 16px
@@ -67,13 +66,17 @@ const movies = (count: number) =>
         name: `Movie ${index}`,
     }));
 
+/** The visible title: cards carry no aria-label, their content names them. */
+const cardName = (card: Element): string | undefined =>
+    card.querySelector('.title')?.textContent?.trim();
+
 describe('GridListComponent row windowing', () => {
     let fixture: ComponentFixture<GridListComponent>;
     let host: HTMLElement;
 
     const cards = () =>
         Array.from(host.querySelectorAll<HTMLElement>('mat-card'));
-    const labels = () => cards().map((card) => card.getAttribute('aria-label'));
+    const labels = () => cards().map(cardName);
     const grid = () =>
         host.querySelector<HTMLElement>('.grid-list__grid') as HTMLElement;
     const render = async () => {
@@ -114,7 +117,6 @@ describe('GridListComponent row windowing', () => {
 
     afterEach(() => {
         document.documentElement.classList.remove('tv-shell');
-        localStorage.removeItem(GRID_WINDOW_KILL_SWITCH_KEY);
         jest.restoreAllMocks();
     });
 
@@ -193,7 +195,7 @@ describe('GridListComponent row windowing', () => {
         await create(movies(200));
         await scrollTo(GRID_OFFSET + 20 * PITCH);
         const focused = cards().find(
-            (card) => card.getAttribute('aria-label') === 'Movie 84'
+            (card) => cardName(card) === 'Movie 84'
         ) as HTMLElement;
         focused.focus();
 
@@ -201,7 +203,7 @@ describe('GridListComponent row windowing', () => {
 
         expect(labels()[0]).toBe(`Movie ${18 * COLUMNS}`);
         expect(cards()).toContain(focused);
-        expect(focused.getAttribute('aria-label')).toBe('Movie 84');
+        expect(cardName(focused)).toBe('Movie 84');
         expect(document.activeElement).toBe(focused);
     });
 
@@ -209,7 +211,7 @@ describe('GridListComponent row windowing', () => {
         await create(movies(200));
         await scrollTo(GRID_OFFSET + 20 * PITCH);
         const focused = cards().find(
-            (card) => card.getAttribute('aria-label') === 'Movie 92'
+            (card) => cardName(card) === 'Movie 92'
         ) as HTMLElement;
 
         // A held key scrolled 4 rows; the scroll event waits for a frame.
@@ -247,20 +249,10 @@ describe('GridListComponent row windowing', () => {
             GRID_OFFSET + 40 * PITCH
         );
 
-        const card = cards().find(
-            (item) => item.getAttribute('aria-label') === 'Movie 160'
-        );
+        const card = cards().find((item) => cardName(item) === 'Movie 160');
         expect(card).toBeDefined();
         card?.focus({ preventScroll: true });
         expect(document.activeElement).toBe(card);
-    });
-
-    it('honours the kill switch', async () => {
-        localStorage.setItem(GRID_WINDOW_KILL_SWITCH_KEY, 'off');
-        await create(movies(200));
-
-        expect(cards()).toHaveLength(200);
-        expect(grid().getAttribute('style')).toBeNull();
     });
 
     it('ignores a restoration callback after the grid is destroyed', async () => {

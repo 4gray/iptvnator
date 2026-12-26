@@ -5,8 +5,8 @@ import {
     PortalStatusType,
     XtreamContentInitBlockReason,
     XtreamPlaylistData,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { DataService } from '@iptvnator/services';
 import { CONNECTIVITY_GUARD_RESET } from '@iptvnator/shared/interfaces';
 import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-notice.component';
@@ -14,6 +14,7 @@ import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-noti
 describe('Xtream cached catalog status strip', () => {
     let fixture: ComponentFixture<XtreamCachedOfflineNoticeComponent>;
     const portalStatus = signal<PortalStatusType>('unavailable');
+    const statusKnown = signal(true);
     const initialized = signal(true);
     const blocked = signal<XtreamContentInitBlockReason | null>(null);
     const playlist = signal<XtreamPlaylistData | null>(null);
@@ -22,6 +23,7 @@ describe('Xtream cached catalog status strip', () => {
 
     beforeEach(async () => {
         portalStatus.set('unavailable');
+        statusKnown.set(true);
         initialized.set(true);
         blocked.set(null);
         playlist.set({
@@ -43,6 +45,7 @@ describe('Xtream cached catalog status strip', () => {
                     provide: XtreamStore,
                     useValue: {
                         portalStatus,
+                        isPortalStatusKnown: statusKnown,
                         isContentInitialized: initialized,
                         contentInitBlockReason: blocked,
                         currentPlaylist: playlist,
@@ -99,6 +102,15 @@ describe('Xtream cached catalog status strip', () => {
         blocked.set('expired');
         fixture.detectChanges();
         expect(strip()).toBeNull();
+    });
+
+    it('stays hidden over the saved catalog until the account check answers', () => {
+        statusKnown.set(false);
+        fixture.detectChanges();
+        expect(strip()).toBeNull();
+        statusKnown.set(true);
+        fixture.detectChanges();
+        expect(strip()?.dataset['status']).toBe('unavailable');
     });
 
     it('resets the host guard before checking without importing or clearing the catalog', async () => {

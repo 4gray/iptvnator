@@ -1,8 +1,8 @@
 import { computed, linkedSignal, type Signal } from '@angular/core';
-import type {
+import {
     InlinePlaybackPlayer,
-    PlaybackDiagnostic,
-    PlaybackRecommendationTarget,
+    type PlaybackDiagnostic,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import type {
     ResolvedPortalPlayback,
@@ -14,19 +14,19 @@ import type {
     PlaybackRecoverySession,
 } from './playback-recovery-session';
 import type { WebPlayerRecoveryController } from './web-player-recovery-controller';
-import type { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
+import type { WebPlayerSourceSniff } from './web-player-source-sniff';
 import { prepareWebPlaybackEngine } from './web-player-engine-preparation';
 import { toVideoPlayer } from './web-player-recovery-policy';
 
 export class WebPlayerRecoveryActions {
     private readonly renewedPlayback =
         linkedSignal<ResolvedPortalPlayback | null>(() => {
-            this.options.liveAutoFormat.playback();
+            this.options.formats.playback();
             this.options.sessionKey();
             return null;
         });
     readonly webPlayback = computed(
-        () => this.renewedPlayback() ?? this.options.liveAutoFormat.playback()
+        () => this.renewedPlayback() ?? this.options.formats.playback()
     );
     readonly androidLinkStatus = computed(() => {
         const android = this.options.android();
@@ -39,7 +39,11 @@ export class WebPlayerRecoveryActions {
 
     constructor(
         private readonly options: {
-            liveAutoFormat: WebPlayerLiveAutoFormat;
+            /** Live Auto and engine sniffing, as one pipeline. */
+            formats: Pick<
+                WebPlayerSourceSniff,
+                'playback' | 'busy' | 'started'
+            >;
             currentPlayback: () => ResolvedPortalPlayback;
             sessionKey: Signal<string>;
             surface: HTMLElement;
@@ -62,11 +66,10 @@ export class WebPlayerRecoveryActions {
     };
 
     readonly handlePlaybackStarted = (binding: PlaybackBinding): void => {
-        const { android, recovery, ownsBinding, liveAutoFormat } = this.options;
+        const { android, recovery, ownsBinding, formats } = this.options;
         if (android().suspended()) return;
         recovery().syncSession();
-        if (ownsBinding(binding) && !liveAutoFormat.pending())
-            liveAutoFormat.started();
+        if (ownsBinding(binding) && !formats.busy()) formats.started();
     };
 
     readonly requestRecommendedPlayer = (
@@ -80,6 +83,16 @@ export class WebPlayerRecoveryActions {
             target === 'vlc' ||
             !this.refreshWebLink(switchPlayer, target)
         )
+            switchPlayer();
+    };
+
+    /** Continues this video in the HTML5 player; the saved player stays. */
+    readonly switchToHlsJs = (binding: PlaybackBinding): void => {
+        const { android, ownsBinding, recovery } = this.options;
+        if (android().suspended() || !ownsBinding(binding)) return;
+        if (!recovery().canSwitchToHlsJs()) return;
+        const switchPlayer = () => recovery().switchToHlsJs(binding);
+        if (!this.refreshWebLink(switchPlayer, InlinePlaybackPlayer.Html5))
             switchPlayer();
     };
 
@@ -100,6 +113,17 @@ export class WebPlayerRecoveryActions {
         // Its wait notice is a fresh user action, not a duplicate old callback.
         if (binding) this.options.session.settle(binding);
         recovery.retryPlayback();
+    };
+
+    readonly startOver = (): void => {
+        if (this.options.android().suspended()) return;
+        this.options
+            .recovery()
+            .startOver(() =>
+                this.retryPlayback(
+                    this.options.session.activeBinding() ?? undefined
+                )
+            );
     };
 
     refreshWebLink(

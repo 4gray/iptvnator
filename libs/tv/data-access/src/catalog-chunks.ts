@@ -56,7 +56,7 @@ interface Columns {
 }
 
 /** Field names stored once per record instead of once per row: about a third less to store. */
-export function toColumns(rows: Row[]): Columns {
+function toColumns(rows: Row[]): Columns {
     const keys: string[] = [];
     const seen = new Set<string>();
     for (const row of rows)

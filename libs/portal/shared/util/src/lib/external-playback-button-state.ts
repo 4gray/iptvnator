@@ -13,7 +13,7 @@ import type {
  * per portal is a bug waiting to happen, so both now read from here.
  */
 
-export type ExternalPlaybackButtonState = 'idle' | 'launching' | 'stop';
+type ExternalPlaybackButtonState = 'idle' | 'launching' | 'stop';
 
 /** Translation key and params for the primary button's label. */
 export interface ExternalPlaybackButtonLabel {

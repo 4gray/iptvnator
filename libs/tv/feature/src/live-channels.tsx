@@ -1,6 +1,132 @@
 import { ChannelLogo, Empty, VirtualCollection } from '@iptvnator/tv/ui';
+import type { Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { categoryKey, useLiveBrowse } from './use-live-browse';
+type Browse = ReturnType<typeof useLiveBrowse>;
+function Categories({
+    tv,
+    browse,
+    error = true,
+}: {
+    tv: TvModel;
+    browse: Browse;
+    error?: boolean;
+}) {
+    return (
+        <>
+            <VirtualCollection
+                layout="channels"
+                items={browse.categories}
+                restoreKey={categoryKey(tv.route.category)}
+                restoreScroll={browse.categoryScroll}
+                render={(category) => (
+                    <button
+                        class="live-category"
+                        data-focus={category.id}
+                        aria-pressed={category.categoryId === tv.route.category}
+                        onClick={() => browse.choose(category.categoryId)}
+                    >
+                        <strong>{category.name}</strong>
+                        <span aria-hidden="true">→</span>
+                    </button>
+                )}
+            />
+            {error && tv.catalogError ? (
+                <div role="alert" class="load-more-status">
+                    {tv.catalogError}{' '}
+                    <button onClick={tv.loadMore}>Retry loading</button>
+                </div>
+            ) : null}
+        </>
+    );
+}
+/** One source fills the page, so only the drawer repeats its name on rows. */
+function ChannelStatus({
+    tv,
+    item,
+    source,
+}: {
+    tv: TvModel;
+    item: Media;
+    source: boolean;
+}) {
+    if (tv.playing?.id === item.id)
+        return (
+            <small>
+                {tv.player.current?.hasConfirmedPlayback
+                    ? '● Playing'
+                    : 'Starting / paused'}
+            </small>
+        );
+    if (!source) return null;
+    return (
+        <small>
+            {tv.data.sources.find((entry) => entry.id === item.sourceId)
+                ?.name ?? 'Source unavailable'}
+        </small>
+    );
+}
+function Channels({
+    tv,
+    browse,
+    items,
+    pinned,
+    source = false,
+}: {
+    tv: TvModel;
+    browse: Browse;
+    items: Media[];
+    pinned?: Media;
+    source?: boolean;
+}) {
+    return (
+        <>
+            <VirtualCollection
+                layout="channels"
+                items={items}
+                more={tv.hasMore}
+                busy={tv.catalogBusy}
+                error={tv.catalogError}
+                loadMore={tv.loadMore}
+                restoreKey={browse.channelKey}
+                restoreScroll={browse.channelScroll}
+                render={(item, n) => (
+                    <button
+                        class={`channel ${tv.playing?.id === item.id && tv.player.current?.hasConfirmedPlayback ? 'is-playing' : ''}`}
+                        data-focus={item.id}
+                        aria-pressed={tv.selected?.id === item.id}
+                        onFocus={() => tv.setSelected(item)}
+                        onClick={() => {
+                            tv.setSelected(item);
+                            void tv.play(item);
+                        }}
+                    >
+                        <span class="channel-number">
+                            {item === pinned
+                                ? '●'
+                                : String(n + 1 - (pinned ? 1 : 0)).padStart(
+                                      2,
+                                      '0'
+                                  )}
+                        </span>
+                        <ChannelLogo src={item.poster} />
+                        <span>
+                            <strong>{item.title}</strong>
+                            <ChannelStatus
+                                tv={tv}
+                                item={item}
+                                source={source}
+                            />
+                        </span>
+                    </button>
+                )}
+            />
+            {!tv.busy && !tv.catalogError && !items.length ? (
+                <Empty>No channels in this category.</Empty>
+            ) : null}
+        </>
+    );
+}
 export function LiveChannels({
     tv,
     browse,
@@ -8,7 +134,7 @@ export function LiveChannels({
 }: {
     tv: TvModel;
     overlay?: boolean;
-    browse: ReturnType<typeof useLiveBrowse>;
+    browse: Browse;
 }) {
     const pinned =
         tv.playing &&
@@ -17,6 +143,43 @@ export function LiveChannels({
             ? tv.playing
             : undefined;
     const items = pinned ? [pinned, ...tv.catalog.items] : tv.catalog.items;
+    if (!overlay)
+        return (
+            <div class="live-browse">
+                <section class="category-pane" aria-label="Channel categories">
+                    <div class="channel-pane-header">
+                        <h2>Categories</h2>
+                    </div>
+                    <div class="category-list">
+                        <Categories tv={tv} browse={browse} error={false} />
+                    </div>
+                </section>
+                <section
+                    class="channel-pane"
+                    aria-label="Channels"
+                    onKeyDown={(event) => {
+                        // Left returns to the open category, not the nearest row.
+                        if (event.key !== 'ArrowLeft' && event.keyCode !== 37)
+                            return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        browse.back();
+                    }}
+                >
+                    <div class="channel-pane-header">
+                        <h2>{browse.categoryName}</h2>
+                    </div>
+                    <div class="channels" key={tv.catalogKey}>
+                        <Channels
+                            tv={tv}
+                            browse={browse}
+                            items={items}
+                            pinned={pinned}
+                        />
+                    </div>
+                </section>
+            </div>
+        );
     return (
         <section
             class="channel-pane"
@@ -40,9 +203,7 @@ export function LiveChannels({
                 <span class="muted">
                     {browse.categoriesOpen
                         ? 'Choose a category'
-                        : overlay
-                          ? 'OK: switch channel · Back: close'
-                          : 'OK: preview · OK again: fullscreen'}
+                        : 'OK: switch channel · Back: close'}
                 </span>
             </div>
             <div
@@ -50,87 +211,16 @@ export function LiveChannels({
                 key={browse.categoriesOpen ? 'categories' : tv.catalogKey}
             >
                 {browse.categoriesOpen ? (
-                    <VirtualCollection
-                        layout="channels"
-                        items={browse.categories}
-                        restoreKey={categoryKey(tv.route.category)}
-                        restoreScroll={browse.categoryScroll}
-                        render={(category) => (
-                            <button
-                                class="live-category"
-                                data-focus={category.id}
-                                aria-pressed={
-                                    category.categoryId === tv.route.category
-                                }
-                                onClick={() =>
-                                    browse.choose(category.categoryId)
-                                }
-                            >
-                                <strong>{category.name}</strong>
-                                <span aria-hidden="true">→</span>
-                            </button>
-                        )}
-                    />
+                    <Categories tv={tv} browse={browse} />
                 ) : (
-                    <VirtualCollection
-                        layout="channels"
+                    <Channels
+                        tv={tv}
+                        browse={browse}
                         items={items}
-                        more={tv.hasMore}
-                        busy={tv.catalogBusy}
-                        error={tv.catalogError}
-                        loadMore={tv.loadMore}
-                        restoreKey={browse.channelKey}
-                        restoreScroll={browse.channelScroll}
-                        render={(item, n) => (
-                            <button
-                                class={`channel ${tv.playing?.id === item.id && tv.player.current?.hasConfirmedPlayback ? 'is-playing' : ''}`}
-                                data-focus={item.id}
-                                aria-pressed={tv.selected?.id === item.id}
-                                onFocus={() => tv.setSelected(item)}
-                                onClick={() => {
-                                    tv.setSelected(item);
-                                    void tv.play(item);
-                                }}
-                            >
-                                <span class="channel-number">
-                                    {item === pinned
-                                        ? '●'
-                                        : String(
-                                              n + 1 - (pinned ? 1 : 0)
-                                          ).padStart(2, '0')}
-                                </span>
-                                <ChannelLogo src={item.poster} />
-                                <span>
-                                    <strong>{item.title}</strong>
-                                    <small>
-                                        {tv.playing?.id === item.id
-                                            ? tv.player.current
-                                                  ?.hasConfirmedPlayback
-                                                ? '● Playing'
-                                                : 'Starting / paused'
-                                            : (tv.data.sources.find(
-                                                  (source) =>
-                                                      source.id ===
-                                                      item.sourceId
-                                              )?.name ?? 'Source unavailable')}
-                                    </small>
-                                </span>
-                            </button>
-                        )}
+                        pinned={pinned}
+                        source
                     />
                 )}
-                {!browse.categoriesOpen &&
-                !tv.busy &&
-                !tv.catalogError &&
-                !items.length ? (
-                    <Empty>No channels in this category.</Empty>
-                ) : null}
-                {browse.categoriesOpen && tv.catalogError ? (
-                    <div role="alert" class="load-more-status">
-                        {tv.catalogError}{' '}
-                        <button onClick={tv.loadMore}>Retry loading</button>
-                    </div>
-                ) : null}
             </div>
         </section>
     );

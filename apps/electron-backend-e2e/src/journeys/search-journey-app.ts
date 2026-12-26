@@ -346,10 +346,10 @@ async function openGlobalSearch(page: Page, timeoutMs: number): Promise<void> {
 
 export async function measureSearchJourney(
     session: LaunchJourneySession,
-    timeoutMs: number
+    timeoutMs: number,
+    query: string = SEARCH_JOURNEY_QUERY
 ): Promise<SearchJourneyMeasurement> {
     const { electronApp, mainWindow } = session;
-    const query = SEARCH_JOURNEY_QUERY;
     const probeOptions = createSearchJourneyProbeOptions(query);
     // Kept for the message of a failed settle.
     const consoleErrors: string[] = [];

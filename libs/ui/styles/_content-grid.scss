@@ -22,13 +22,32 @@
     cursor: pointer;
     border-radius: var(--app-radius-lg);
     overflow: hidden;
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
+}
 
-    &:hover {
-        transform: translateY(-3px);
-        box-shadow: var(--app-elev-2);
+// Pointer feedback of a poster card. The picture answers inside its own
+// rounded frame; the card and the text under it stay put, so no edge or shadow
+// runs along the text and the card never slides out from under the pointer.
+// Include it on the card and name the image; the image's wrapper clips.
+@mixin cover-hover($image) {
+    #{$image} {
+        transition:
+            transform 180ms ease-out,
+            filter 180ms ease-out;
+    }
+
+    &:hover #{$image} {
+        filter: brightness(1.12);
+        transform: scale(1.05);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        #{$image} {
+            transition: none;
+        }
+
+        &:hover #{$image} {
+            transform: none;
+        }
     }
 }
 
@@ -166,7 +185,7 @@
     font-size: var(--app-text-xs);
     font-weight: 500;
     line-height: 1.3;
-    text-align: center;
+    text-align: start;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
     background: linear-gradient(
         180deg,
@@ -189,6 +208,15 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
         word-break: break-word;
+    }
+
+    .cover-title-overlay__meta {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--app-text-2xs);
+        font-weight: 400;
     }
 
     &.cover-title-overlay--pinned {
@@ -216,7 +244,7 @@
 @mixin card-info {
     padding: var(--app-space-2) var(--app-space-2-5);
 
-    h3 {
+    .card-title {
         margin: 0;
         font-size: var(--app-text-sm);
         font-weight: 500;
@@ -231,5 +259,14 @@
         margin: var(--app-space-1) 0 0;
         font-size: var(--app-text-2xs);
         opacity: 0.6;
+    }
+
+    // A source name and a date rarely fit one poster width, and cutting the
+    // name would hide what tells two equal posters apart.
+    .source-label {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }

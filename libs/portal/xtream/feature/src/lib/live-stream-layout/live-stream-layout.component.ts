@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { createXtreamPanelTimeline, lazyInject } from './xtream-panel-timeline';
 import {
     activateXtreamArchiveAction,
@@ -27,11 +28,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+    ChannelListItemComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
     ResizableDirective,
@@ -40,43 +43,35 @@ import {
     GridListComponent,
     InfiniteScrollDirective,
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     createLivePanelsController,
     PORTAL_PLAYER,
-    PortalChannelSortMode,
-    getPortalChannelSortModeLabelKey,
     getAdjacentChannelItem,
+    getChannelZapDirection,
     getChannelItemByNumber,
-    isTypingInInput,
-    LiveEpgPanelState,
-    persistLiveEpgPanelState,
-    persistPortalChannelSortMode,
     queryParamSignal,
-    REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
-    restorePortalChannelSortMode,
+    isLiveSidebarShortcut,
+    connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
-    findCurrentEpgItem,
     XTREAM_DATA_SOURCE,
     XtreamUrlService,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    findCurrentEpgItem,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access/store';
 import {
     EPG_GUIDE_SOURCE,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
     EpgArchiveCopyService,
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
     EpgPanelTimelineComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
-    getTodayEpgDateKey,
-    shiftEpgDateKey,
+    LiveEpgPanelComponent,
 } from '@iptvnator/ui/epg';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
@@ -93,13 +88,17 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
     playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
     ResolvedPortalPlayback,
     toRecordingProgramSnapshot,
     VideoPlayer,
+    recordingStopPrograms,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
 } from '@iptvnator/shared/interfaces';
 import {
     PortalChannelsListComponent,
@@ -110,11 +109,12 @@ import {
     EpgPreferencesService,
     DatabaseService,
     ParentalLockService,
-    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
+import { ProviderCatchUpService } from '@iptvnator/services/provider-catch-up';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { injectXtreamRecentHistory } from '../xtream-recent-history';
@@ -125,6 +125,9 @@ import {
     XtreamLiveChannelNavigationService,
     type XtreamLiveChannelItem,
 } from './xtream-live-channel-navigation.service';
+import { RecentlyAddedLiveEpg } from '../recently-added/recently-added-live-epg';
+import { VisibleCardsDirective } from './visible-cards.directive';
+import { XtreamLiveRootOverview } from './xtream-live-root-overview.service';
 
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 import { XtreamLiveGuideService } from './xtream-live-guide.service';
@@ -162,6 +165,8 @@ interface LiveTune {
         { provide: EPG_GUIDE_SOURCE, useExisting: XtreamEpgGuideSourceService },
         LiveStreamAutoOpenStateService,
         XtreamLiveChannelNavigationService,
+        RecentlyAddedLiveEpg,
+        XtreamLiveRootOverview,
         // The fullscreen channel panel inside the player renders this
         // category's channel list (see the `fullscreenChannelPanel` template).
         {
@@ -172,9 +177,8 @@ interface LiveTune {
     imports: [
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
-        EpgListViewComponent,
         EpgPanelTimelineComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         MatButtonModule,
         MatIcon,
         MatMenuModule,
@@ -185,9 +189,12 @@ interface LiveTune {
         NgTemplateOutlet,
         GridListComponent,
         InfiniteScrollDirective,
+        ChannelListItemComponent,
+        MatButtonToggleModule,
+        VisibleCardsDirective,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         TranslatePipe,
         WebPlayerViewComponent,
@@ -219,6 +226,7 @@ export class LiveStreamLayoutComponent
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly xtreamUrlService = inject(XtreamUrlService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly providerCatchUp = inject(ProviderCatchUpService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly portalPlayer = inject(PORTAL_PLAYER);
@@ -315,7 +323,7 @@ export class LiveStreamLayoutComponent
         ),
         playlist: this.xtreamStore.currentPlaylist,
         offsetMinutes: () => this.epgOffsetMinutes(),
-        supportsCatchUp: this.runtime.supportsProviderCatchUp,
+        supportsCatchUp: this.providerCatchUp.enabled(),
         queue: lazyInject(EpgQueueService),
         joinRefresh: (participant) =>
             this.epgRefreshCoordinator().register(participant),
@@ -370,20 +378,10 @@ export class LiveStreamLayoutComponent
 
     /** Stop enrichment: programs overlapping the recorded window. */
     onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.controlledEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.controlledEpgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -408,8 +406,13 @@ export class LiveStreamLayoutComponent
     );
     readonly archivePlaybackAvailable = computed(
         () =>
-            this.runtime.supportsProviderCatchUp &&
+            this.providerCatchUp.enabled() &&
             supportsXtreamArchive(this.selectedLiveItem())
+    );
+    readonly archiveNoticeKey = computed(() =>
+        this.providerCatchUp.archiveNoticeKey(
+            supportsXtreamArchive(this.selectedLiveItem())
+        )
     );
     readonly hasPastPrograms = computed(() => {
         const now = this.currentTimeMs();
@@ -427,15 +430,7 @@ export class LiveStreamLayoutComponent
             this.hasPastPrograms() &&
             !this.archivePlaybackAvailable()
     );
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     // `viewChild()` must be a direct field initializer for the compiler to
     // register the query, so the refs live here and feed the controller.
@@ -478,7 +473,7 @@ export class LiveStreamLayoutComponent
             this.activeCatchupProgram() !== null || !!this.archiveReturnSource()
     );
     readonly liveChannelSortLabelKey = computed(() =>
-        getPortalChannelSortModeLabelKey(this.liveChannelSortMode())
+        getNameSortModeLabelKey(this.liveChannelSortMode())
     );
     readonly liveRootItems = computed(
         () =>
@@ -486,6 +481,10 @@ export class LiveStreamLayoutComponent
                 string,
                 unknown
             >[]
+    );
+    readonly rootOverview = inject(XtreamLiveRootOverview);
+    readonly liveRootChannels = computed(() =>
+        this.rootOverview.withPrograms(this.liveRootItems())
     );
     readonly liveRootItemCount = computed(
         () => this.xtreamStore.selectItemsFromSelectedCategory().length
@@ -516,9 +515,35 @@ export class LiveStreamLayoutComponent
     readonly sidebarItemCount = computed(
         () => this.selectedCategoryInfo()?.count ?? this.liveRootItemCount()
     );
+    /** Rows the sidebar list shows now; null until it has reported. */
+    readonly listedChannelCount = signal<number | null>(null);
+    /** A search narrows the list: the header says "3 of 40". */
+    readonly listedCountDiffers = computed(() => {
+        const listed = this.listedChannelCount();
+        return (
+            !!this.workspaceSearchTerm() &&
+            listed !== null &&
+            listed !== this.sidebarItemCount()
+        );
+    });
+    /** The search matched nothing here, so there is no channel to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.workspaceSearchTerm() &&
+            this.listedChannelCount() === 0 &&
+            !this.isSelectedTypeContentLoading()
+    );
 
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
+
+    private disconnectRemoteControl?: () => void;
     private readonly tuneRequests = inject(XtreamTuneRequests);
     private readonly inlinePlayer =
         viewChild<WebPlayerViewComponent>('inlinePlayer');
@@ -949,30 +974,17 @@ export class LiveStreamLayoutComponent
     }
 
     ngOnInit() {
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (...args) =>
+                    this.handleRemoteChannelChange(...args),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
 
         this.liveChannelSortMode.set(
-            restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
+            restoreNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
         );
     }
 
@@ -1236,27 +1248,32 @@ export class LiveStreamLayoutComponent
         await this.playCatchup(event.program, selectedItem);
     }
 
-    setLiveChannelSortMode(mode: PortalChannelSortMode): void {
+    setLiveChannelSortMode(mode: NameSortMode): void {
         this.liveChannelSortMode.set(mode);
-        persistPortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
     }
 
     onLiveRootLoadMore(): void {
         this.xtreamStore.loadMoreContent();
     }
 
-    onLiveRootItemClick(item: unknown): void {
+    /**
+     * A click follows the double-click setting; a double click or Enter on a
+     * row always starts playback, as in the channel list.
+     */
+    onLiveRootItemClick(item: unknown, explicit = false): void {
         this.playLive(
             item as XtreamLiveChannelItem,
-            undefined,
+            explicit ? true : undefined,
             this.liveRootItems() as unknown as XtreamLiveChannelItem[]
         );
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
+    /** A single click on a row waits for the second one when the setting asks. */
+    onLiveRootRowClick(item: unknown): void {
+        if (!this.settingsStore.openStreamOnDoubleClick()) {
+            this.onLiveRootItemClick(item);
+        }
     }
 
     @HostListener('document:keydown', ['$event'])
@@ -1264,28 +1281,19 @@ export class LiveStreamLayoutComponent
         this.guide.handleKey(event);
         if (event.defaultPrevented || this.guide.isOpen()) return;
 
-        if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured sidebar.
-            !this.hostElement.nativeElement.closest('[inert]')
-        ) {
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
+            if (this.handleRemoteChannelChange(zap)) event.preventDefault();
+            return;
+        }
+
+        if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     returnToLivePlayback(): void {
@@ -1299,16 +1307,14 @@ export class LiveStreamLayoutComponent
 
     ngOnDestroy(): void {
         this.tuneRequests.invalidate();
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        // Leaving the live view would otherwise keep the last channel
-        // advertised as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
     }
 
-    private handleRemoteChannelChange(direction: 'up' | 'down'): void {
+    /** False when no channel is playing or tuning, so there is nothing to step from. */
+    private handleRemoteChannelChange(
+        direction: 'up' | 'down',
+        steps?: number
+    ): boolean {
         const selectionBased = this.usesSelectionForRemote();
         const tuning = selectionBased
             ? undefined
@@ -1316,7 +1322,7 @@ export class LiveStreamLayoutComponent
         const anchor = this.remoteAnchor();
         const activeItem = tuning ?? this.remoteLiveItem() ?? anchor;
         if (!activeItem?.xtream_id) {
-            return;
+            return false;
         }
 
         const channels = this.getVisibleChannels();
@@ -1324,7 +1330,8 @@ export class LiveStreamLayoutComponent
             channels,
             activeItem.xtream_id,
             direction,
-            (item) => item.xtream_id
+            (item) => item.xtream_id,
+            steps
         );
 
         const socketless = this.usesEmbeddedPlayer()
@@ -1335,11 +1342,11 @@ export class LiveStreamLayoutComponent
             : selectionBased
               ? this.activeCatchupProgram()
               : this.guideArchiveProgram();
-        if (!nextItem) return;
+        if (!nextItem) return true;
         if (nextItem.xtream_id === activeItem.xtream_id) {
-            if (tuning) return;
+            if (tuning) return true;
             if (!archive && !anchor) {
-                if (!this.usesEmbeddedPlayer()) return;
+                if (!this.usesEmbeddedPlayer()) return true;
                 const playback = this.activePlayback();
                 if (
                     playback?.isLive &&
@@ -1347,12 +1354,13 @@ export class LiveStreamLayoutComponent
                 ) {
                     if (this.retryInlinePlayback())
                         this.tuneRequests.invalidate();
-                    return;
+                    return true;
                 }
             }
         }
 
         this.playLive(nextItem, true, undefined, true);
+        return true;
     }
 
     private handleRemoteControlCommand(command: {
@@ -1678,17 +1686,18 @@ export class LiveStreamLayoutComponent
                 this.sourceActivity.liveCatalogRevision(playlist.id) &&
             !this.isLiveCategoryWithheld(playlist.id, resolved);
         if (!playbackAllowed()) return;
+        const credentials = {
+            allowedOutputFormats: playlist.allowedOutputFormats,
+            serverUrl: playlist.serverUrl,
+            username: playlist.username,
+            password: playlist.password,
+            userAgent: playlist.userAgent?.trim() || undefined,
+            referrer: playlist.referrer,
+            origin: playlist.origin,
+        };
         const catchupUrl = await this.xtreamUrlService.resolveCatchupUrl(
             playlist.id,
-            {
-                allowedOutputFormats: playlist.allowedOutputFormats,
-                serverUrl: playlist.serverUrl,
-                username: playlist.username,
-                password: playlist.password,
-                userAgent: playlist.userAgent?.trim() || undefined,
-                referrer: playlist.referrer,
-                origin: playlist.origin,
-            },
+            credentials,
             channel.xtream_id,
             startTimestamp,
             stopTimestamp,
@@ -1702,6 +1711,14 @@ export class LiveStreamLayoutComponent
         // the same header requirements.
         const playback: ResolvedPortalPlayback = {
             streamUrl: catchupUrl,
+            ...this.xtreamUrlService.getCatchupPlaybackExtras(
+                catchupUrl,
+                credentials,
+                channel.xtream_id,
+                startTimestamp,
+                stopTimestamp,
+                playlist.serverTimezone
+            ),
             title: this.getCatchupPlaybackTitle(channel, program),
             thumbnail: channel.poster_url ?? channel.stream_icon ?? null,
             isLive: false,

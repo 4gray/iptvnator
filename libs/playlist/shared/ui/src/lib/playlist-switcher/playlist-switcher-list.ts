@@ -12,7 +12,7 @@ const LEGACY_TYPE_STORAGE_KEY = 'playlist-switcher:type-filters';
 const LEGACY_QUERY_STORAGE_KEY = 'playlist-switcher:search-query';
 const TYPES: readonly SourcesTypeFilter[] = ['all', 'm3u', 'xtream', 'stalker'];
 /** Below this many sources the "Recent" group would repeat the whole list. */
-export const SWITCHER_RECENT_MIN_SOURCES = 6;
+const SWITCHER_RECENT_MIN_SOURCES = 6;
 
 /**
  * The remembered type. The old checkbox set maps to the one type it left

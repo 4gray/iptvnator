@@ -6,7 +6,10 @@ import {
     expect,
     launchElectronApp,
     LaunchedElectronApp,
+    openSettings,
     resetMockServers,
+    restartElectronApp,
+    saveSettings,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
@@ -98,6 +101,50 @@ function coveredChromeButtons(page: Page): Promise<string[]> {
         return problems;
     });
 }
+
+test('@settings @electron window buttons can be hidden and restored only on custom title bars', async ({
+    dataDir,
+}) => {
+    let app = await launchElectronApp(dataDir);
+    try {
+        const toggle = () =>
+            app.mainWindow.getByRole('switch', {
+                name: 'Hide window controls',
+            });
+        const controls = () => app.mainWindow.locator('app-window-controls');
+        const header = () => app.mainWindow.locator('.workspace-header');
+
+        await openSettings(app.mainWindow);
+        await expect(
+            app.mainWindow.getByTestId('select-language')
+        ).toBeVisible();
+        if (process.platform === 'darwin') {
+            await expect(toggle()).toHaveCount(0);
+            await expect(controls()).toHaveCount(0);
+            return;
+        }
+
+        await expect(toggle()).not.toBeChecked();
+        await expect(controls()).toBeVisible();
+        await expect(header()).toHaveCSS('padding-right', '196px');
+        await toggle().click();
+        await expect(controls()).toBeVisible();
+        await saveSettings(app.mainWindow);
+        await expect(controls()).toHaveCount(0);
+        await expect(header()).not.toHaveCSS('padding-right', '196px');
+
+        app = await restartElectronApp(app, dataDir);
+        await openSettings(app.mainWindow);
+        await expect(toggle()).toBeChecked();
+        await expect(controls()).toHaveCount(0);
+        await toggle().click();
+        await saveSettings(app.mainWindow);
+        await expect(app.mainWindow.getByTestId('window-menu')).toBeVisible();
+        await expect(header()).toHaveCSS('padding-right', '196px');
+    } finally {
+        await closeElectronApp(app);
+    }
+});
 
 test.describe('Custom window controls', { tag: '@window' }, () => {
     test.skip(

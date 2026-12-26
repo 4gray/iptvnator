@@ -6,15 +6,16 @@ import {
     signal,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { sortPortalChannelItems } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { sortByName } from '@iptvnator/shared/interfaces';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgSourceSettingsService,
-    injectTranslationTick,
     ParentalLockService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { ProviderCatchUpService } from '@iptvnator/services/provider-catch-up';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type {
@@ -28,6 +29,8 @@ import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
 import {
+    channelEpgKey,
+    channelName,
     injectXtreamGuideSchedules,
     scheduleKey,
     isNewGuideSearchMatch,
@@ -43,14 +46,6 @@ import {
 const ALL = 'all';
 const FAVORITES = 'favorites';
 const SEARCH_LIMIT = 20;
-
-function channelName(item: XtreamLiveChannelItem): string {
-    return item.title || item.name || '';
-}
-
-function channelEpgKey(item: XtreamLiveChannelItem): string {
-    return `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
-}
 
 @Injectable()
 export class XtreamEpgGuideSourceService implements EpgGuideSource {
@@ -94,8 +89,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     private readonly availableItems = computed(() => {
         const playlist = this.playlist();
         if (!playlist || this.store.selectedContentType() !== 'live') return [];
-        const streams =
-            this.store.liveStreams() as unknown as XtreamLiveChannelItem[];
+        const streams = (this.store.visibleLiveStreams?.() ??
+            this.store.liveStreams()) as unknown as XtreamLiveChannelItem[];
         const categories = new Set(
             this.categories().map((category) =>
                 categoryKey(category.category_id ?? category.id)
@@ -115,7 +110,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         });
     });
     private readonly items = computed(() =>
-        sortPortalChannelItems(
+        sortByName(
             this.availableItems(),
             this.navigation.sortMode(),
             channelName
@@ -247,6 +242,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     readonly activePlayingScheduleItems = this.dock.activeItems;
     readonly recoveredPrograms = this.dock.recoveredPrograms;
     readonly playbackSchedule = this.schedules.forPlayback;
+    readonly channelLogo = this.schedules.channelLogo;
     readonly loadPrograms = this.schedules.loadWindow;
     readonly loadCoverage = this.schedules.loadCoverage;
     readonly programsExpireAt = this.schedules.rowExpiresAt;
@@ -264,7 +260,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         scope: readonly XtreamLiveChannelItem[]
     ) => void;
 
-    readonly catchUp = this.runtime.supportsProviderCatchUp
+    readonly catchUp = inject(ProviderCatchUpService).enabled()
         ? createXtreamGuideCatchUp(
               this.settings.resolvedEpgOffsetMinutes,
               (channel) => this.scopedItem(channel),

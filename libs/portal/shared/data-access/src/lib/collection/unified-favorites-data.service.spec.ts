@@ -23,6 +23,7 @@ import {
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
+import { stalkerSeriesFavoriteCatalogCases } from './unified-favorites-stalker-series.spec-data';
 import { UnifiedCollectionDataService } from './unified-collection-data.service';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
 
@@ -508,6 +509,7 @@ describe('UnifiedFavoritesDataService', () => {
         playlistsService.getPlaylistById.mockReturnValue(
             of({
                 _id: 'm3u-1',
+                updateDate: 100,
                 favorites: ['https://example.com/2.m3u8', 'channel-1'],
                 playlist: {
                     items: m3uChannels,
@@ -529,6 +531,7 @@ describe('UnifiedFavoritesDataService', () => {
         expect(items[0].radio).toBe('true');
         expect(items[0].m3uChannel).toBe(m3uChannels[1]);
         expect(items[1].m3uChannel).toBe(m3uChannels[0]);
+        expect(items[0].m3uUpdateDate).toBe(100);
         store.select.mockReturnValue(
             of([{ _id: 'm3u-1', title: 'M3U List', favorites: [] }])
         );
@@ -1080,6 +1083,8 @@ describe('UnifiedFavoritesDataService', () => {
             })
         );
     });
+
+    stalkerSeriesFavoriteCatalogCases(() => ({ service, playlistsService }));
 
     it('persists Stalker playlist reorders through an atomic favorites transform', async () => {
         playlistsService.getPlaylistById.mockReturnValue(

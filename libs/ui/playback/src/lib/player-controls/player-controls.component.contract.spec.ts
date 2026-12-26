@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { WritableSignal, signal } from '@angular/core';
@@ -19,7 +20,7 @@ interface FakeController {
     controller: PlayerController;
     capabilities: WritableSignal<PlayerControlsCapabilities>;
     state: WritableSignal<PlayerControlsState>;
-    commands: jest.Mocked<PlayerControlsCommands>;
+    commands: Mocked<PlayerControlsCommands>;
 }
 
 const PLAYER_CONTROLS_STYLE_SOURCE = readFileSync(
@@ -40,23 +41,24 @@ const PLAYER_TIMELINE_STYLE_SOURCE = readFileSync(
 function createFakeController(): FakeController {
     const capabilities = signal({ ...DEFAULT_PLAYER_CAPABILITIES });
     const state = signal(createEmptyControlsState());
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
-        jumpToLiveEdge: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     return {
         controller: { capabilities, state, commands },

@@ -12,9 +12,9 @@ scope below; it is not the source-sync wire format. See
 
 ## Entry Points
 
-- UI: `apps/web/src/app/settings/settings-backup-section.component.ts`
+- UI: `libs/workspace/settings/feature/src/lib/settings-backup-section.component.ts`
   (embedded in `settings.component.html`), with the file read/handoff in
-  `apps/web/src/app/settings/settings-backup.facade.ts`
+  `libs/workspace/settings/feature/src/lib/settings-backup.facade.ts`
 - Backup service: `libs/services/src/lib/playlist-backup.service.ts`
 - Manifest types: `libs/shared/interfaces/src/lib/playlist-backup.interface.ts`
 - Xtream pending restore storage:
@@ -210,6 +210,7 @@ state, category visibility, and playback positions.
     - favorites snapshots
     - recently viewed snapshots
     - `hiddenCategories`, an object of hidden provider IDs grouped by `itv`, `radio`, `vod`, or `series`. A present object replaces the destination’s visibility, including an empty object to show every category. Older archives omit the field and retain the destination’s preferences.
+- `channelVisibility`, on the entry itself: which single live channels the source hides ([contract](channel-visibility.md)). It replaces the destination’s state; older archives omit it and retain that state. An invalid value rejects the archive before the first write.
     - optional `playbackPositions`, including shared activity and exact episode reset barriers
 
 The settings projector overlays shared activity on strictly read local positions.
@@ -295,8 +296,12 @@ The service:
 
 Fingerprint rules:
 
-- M3U URL playlists: normalized URL
-- M3U without URL: hash of canonical `rawM3u`
+- M3U URL playlists use the serialized URL, including user information,
+  trailing path slashes, query and fragment. Legacy addresses that cannot be
+  parsed compare as trimmed, case-sensitive text.
+- M3U without a URL uses the full `rawM3u` text after normalizing line endings
+  to LF and trimming outer whitespace. Both matching existing playlists and
+  skipping duplicates within the archive require equal canonical text.
 - Xtream: normalized `serverUrl + username`
 - Stalker: normalized `portalUrl + macAddress`
 

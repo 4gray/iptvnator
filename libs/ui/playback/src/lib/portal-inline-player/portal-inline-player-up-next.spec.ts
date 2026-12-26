@@ -4,12 +4,12 @@ import { TranslateModule } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
 
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 @Component({
     selector: 'app-web-player-view',
@@ -172,8 +172,8 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         await setup(true);
         fixture.componentRef.setInput('playback', seriesPlayback);
         fixture.componentRef.setInput('upNextEpisodes', upNextItems);
-        const selected = jest.fn();
-        const next = jest.fn();
+        const selected = vi.fn();
+        const next = vi.fn();
         component.upNextEpisodeSelected.subscribe(selected);
         component.nextEpisodeRequested.subscribe(next);
 
@@ -203,8 +203,8 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         await setup(true);
         fixture.componentRef.setInput('playback', seriesPlayback);
         fixture.componentRef.setInput('upNextEpisodes', upNextItems);
-        const selected = jest.fn();
-        const ended = jest.fn();
+        const selected = vi.fn();
+        const ended = vi.fn();
         component.upNextEpisodeSelected.subscribe(selected);
         component.playbackEnded.subscribe(ended);
 
@@ -292,7 +292,7 @@ describe('PortalInlinePlayerComponent up next rail', () => {
             autoplayEnabled: true,
         });
         fixture.componentRef.setInput('playbackPending', true);
-        const selected = jest.fn();
+        const selected = vi.fn();
         component.upNextEpisodeSelected.subscribe(selected);
         fixture.detectChanges();
         component.onPlaybackEnded();
@@ -319,7 +319,7 @@ describe('PortalInlinePlayerComponent up next rail', () => {
                 canNext: false,
                 autoplayEnabled: true,
             });
-            const selected = jest.fn();
+            const selected = vi.fn();
             component.upNextEpisodeSelected.subscribe(selected);
             fixture.detectChanges();
             component.onTimeUpdate({
@@ -384,9 +384,9 @@ describe('PortalInlinePlayerComponent up next rail', () => {
         const { AutoplayStreakService } =
             await import('./autoplay-streak.service');
         const streak = TestBed.inject(AutoplayStreakService);
-        jest.spyOn(streak, 'canContinue').mockReturnValue(false);
-        const selected = jest.fn();
-        const ended = jest.fn();
+        vi.spyOn(streak, 'canContinue').mockReturnValue(false);
+        const selected = vi.fn();
+        const ended = vi.fn();
         component.upNextEpisodeSelected.subscribe(selected);
         component.playbackEnded.subscribe(ended);
 

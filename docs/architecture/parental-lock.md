@@ -683,7 +683,7 @@ predicate is `ParentalLockService.is*Locked`.
   `parental-lock-enforcement.service.ts`,
   `parental-lock-external-sessions.ts` (MPV/VLC and Embedded MPV) with its
   eager half `parental-lock-external-sessions.deferred.ts`,
-  `apps/web/src/app/settings/settings-parental-section.component.*` and `settings-parental-lock.facade.ts` (rows anchored and indexed for settings search),
+  `libs/workspace/settings/feature/src/lib/settings-parental-section.component.*` and `settings-parental-lock.facade.ts` (rows anchored and indexed for settings search),
   `libs/ui/components/src/lib/parental-lock-pin-dialog/`,
   `libs/portal/stalker/feature/src/lib/stalker-category-lock-dialog/`.
 - Electron: `apps/electron-backend/src/app/database/parental-lock-state.ts`,

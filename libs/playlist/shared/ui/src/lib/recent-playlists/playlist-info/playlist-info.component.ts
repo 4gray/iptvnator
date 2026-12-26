@@ -24,18 +24,17 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom, Subscription } from 'rxjs';
 import {
-    createXtreamConnectionTestState,
-    injectTranslationTick,
     PlaylistsService,
     PlaylistStorageBackend,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
+import { createXtreamConnectionTestState } from '@iptvnator/services/xtream-connection-test-state';
 import {
     normalizeStalkerIdentityValue,
     normalizeStalkerMacAddress,
@@ -46,7 +45,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/password-visibility-toggle';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import {
     DialogFooterDirective,
     DialogFooterStartDirective,
@@ -59,12 +61,15 @@ import { PlaylistEpgSourceEditor } from './playlist-epg-source-editor';
 import { PlaylistInfoFileActions } from './playlist-info-file-actions';
 import { PlaylistInfoSaver } from './playlist-info-saver';
 import { XtreamSelectionProgressComponent } from '../../xtream-selection-progress.component';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist info');
 
 @Component({
     selector: 'app-playlist-info',
     templateUrl: './playlist-info.component.html',
     styleUrl: './playlist-info.component.scss',
-    providers: [provideFormFieldDefaults(), DatePipe],
+    providers: [DatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         RevealDetailsDirective,
@@ -72,6 +77,8 @@ import { XtreamSelectionProgressComponent } from '../../xtream-selection-progres
         DialogFooterDirective,
         DialogFooterStartDirective,
         DialogShellComponent,
+        FieldComponent,
+        FieldControlDirective,
         XtreamContentSelectionComponent,
         XtreamSelectionProgressComponent,
         MatButton,
@@ -79,7 +86,6 @@ import { XtreamSelectionProgressComponent } from '../../xtream-selection-progres
         MatDialogModule,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         MatTooltip,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,
@@ -316,7 +322,7 @@ export class PlaylistInfoComponent {
                 createXtreamConnectionTestState(this.playlistDetails)
             );
         } catch (error) {
-            console.error('Failed to load complete Stalker playlist:', error);
+            logger.error('Failed to load complete Stalker playlist:', error);
             this.stalkerPlaylistHydrationFailed.set(true);
             this.notifications.error('HOME.PLAYLISTS.PLAYLIST_UPDATE_FAILED');
         } finally {

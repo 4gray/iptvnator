@@ -10,6 +10,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     ChannelDetailsDialogComponent,
     ChannelListItemComponent,
+    ChannelStreamUrlCopier,
 } from '@iptvnator/ui/components';
 import { UnifiedFavoriteChannel } from '@iptvnator/portal/shared/util';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
@@ -147,7 +148,7 @@ describe('GlobalFavoritesListComponent', () => {
         }
     );
 
-    it('keeps only history removal in the context menu of an unavailable live Recent row', async () => {
+    it('keeps only the favorite toggle and history removal in the context menu of an unavailable live Recent row', async () => {
         const item = buildChannel('gone', 'Gone channel', {
             sourceType: 'xtream',
             xtreamId: 42,
@@ -175,11 +176,12 @@ describe('GlobalFavoritesListComponent', () => {
         fixture.detectChanges();
         const actions =
             document.querySelectorAll<HTMLElement>('[role="menuitem"]');
-        expect(actions).toHaveLength(1);
-        expect(actions[0].textContent).toContain(
+        expect(actions).toHaveLength(2);
+        expect(actions[0].textContent).toContain('CHANNELS.ADD_FAVORITE');
+        expect(actions[1].textContent).toContain(
             'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY'
         );
-        actions[0].click();
+        actions[1].click();
         expect(remove).toHaveBeenCalledWith(
             expect.objectContaining({ uid: item.uid })
         );
@@ -228,6 +230,64 @@ describe('GlobalFavoritesListComponent', () => {
         fixture.detectChanges();
         return { alpha, beta, view };
     }
+
+    it('nests the empty state under the folder heading only when folders exist', () => {
+        const emptyTitle = () =>
+            (
+                fixture.nativeElement.querySelector(
+                    '.app-state-view__title'
+                ) as HTMLElement
+            ).tagName;
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H2');
+
+        const { view } = setupFolderList();
+        Object.assign(view, { hasFolderAssignments: () => false });
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H3');
+
+        view.folders.set([]);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H2');
+    });
+
+    it('names an empty search and offers to clear it when the host owns the search', () => {
+        const state = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="live-search-no-matches"]'
+            ) as HTMLElement | null;
+        fixture.componentRef.setInput('channels', [buildChannel('a', 'Alpha')]);
+        fixture.componentRef.setInput('searchTermInput', 'xyzzy');
+        fixture.detectChanges();
+        // A list with a search of its own keeps the generic wording.
+        expect(state()).toBeNull();
+
+        let cleared = 0;
+        fixture.componentInstance.clearSearchRequested.subscribe(
+            () => cleared++
+        );
+        fixture.componentRef.setInput('searchClearable', true);
+        fixture.detectChanges();
+        expect(state()?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
+
+        // A folder with rows of its own that the search hid: same way out.
+        fixture.componentRef.setInput('searchTermInput', '');
+        const { view } = setupFolderList();
+        Object.assign(view, { hasFolderAssignments: () => true });
+        fixture.componentRef.setInput('searchTermInput', 'xyzzy');
+        fixture.detectChanges();
+        expect(state()).not.toBeNull();
+        // Emptied by the playlist scope, not the search: the folder hint.
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+        fixture.componentRef.setInput('channels', [buildChannel('a', 'Alpha')]);
+        fixture.detectChanges();
+        state()?.querySelector('button')?.click();
+        expect(cleared).toBe(1);
+    });
 
     it('selects only fileable rows without changing playback, then returns to normal activation', () => {
         const { alpha, beta, view } = setupFolderList();
@@ -543,6 +603,13 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({ clientX: 24, clientY: 32 })
         );
 
+        const copyStreamUrl = jest
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        fixture.componentInstance.copyStreamUrl();
+        expect(channel.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(channel.url);
+
         fixture.componentInstance.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -550,9 +617,31 @@ describe('GlobalFavoritesListComponent', () => {
             expect.objectContaining({
                 data: channel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
+    });
+
+    it('marks an M3U row its source hides and flips that from the menu', () => {
+        const channel = buildM3uChannel('m3u-hidden', 'Hidden One');
+        const row = buildChannel('m3u-hidden', 'Hidden One', {
+            m3uChannel: channel,
+        });
+        fixture.componentRef.setInput('channels', [row]);
+        const component = fixture.componentInstance;
+        const toggle = jest.fn();
+        Object.assign(component.hiding, { isHidden: () => true, toggle });
+        component.contextMenuChannel.set(component.enrichedChannels()[0]);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-test-id="hidden-badge"]')
+        ).not.toBeNull();
+        const menu = component.channelContextMenu();
+        expect([menu.showHide(), menu.showUnhide()]).toEqual([false, true]);
+
+        menu.unhide.emit();
+        expect(toggle).toHaveBeenCalledWith(row.playlistId, channel);
     });
 
     it('emits recent row removal from the context menu', async () => {

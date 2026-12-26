@@ -14,6 +14,7 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
+    withPlaylistTextTransfer,
 } from '@iptvnator/services';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
@@ -33,6 +34,7 @@ import {
     StalkerPortalActions,
     windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
+import { epgBoundaryMs, StalkerRowEpgCache } from './stalker-row-epg-cache';
 import {
     XtreamApiService,
     XtreamUrlService,
@@ -52,10 +54,15 @@ import {
     type StalkerLinkFlagSource,
 } from '@iptvnator/portal/stalker/data-access';
 import {
+    type M3uRowSource,
+    M3uRowSourceService,
+} from './m3u-row-source.service';
+import {
     UnifiedCollectionItem,
     collectionEpgKey,
     createLogger,
 } from '@iptvnator/portal/shared/util';
+import { loadM3uCurrentPrograms } from './m3u-current-programs';
 
 type PlaylistWithChannels = Playlist & {
     readonly playlist?: { readonly items?: Channel[] };
@@ -115,6 +122,11 @@ export class StreamResolverService {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly epgSources = inject(EpgSourceSettingsService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly m3uRows = inject(M3uRowSourceService);
+    private readonly advertisedOutputFormats = new Map<
+        string,
+        Promise<string[] | undefined>
+    >();
 
     /**
      * One clock snapshot per EPG load: the wall instant, the display offset
@@ -140,6 +152,7 @@ export class StreamResolverService {
     private readonly portalEpgTimeoutMs = 10000;
     private readonly xtreamEpgCache = new Map<string, XtreamEpgCacheEntry>();
     private readonly xtreamEpgFailureTimestamps = new Map<string, number>();
+    private readonly stalkerRowEpg = new StalkerRowEpgCache();
     private readonly xtreamEpgCacheTtlMs = 60 * 1000;
     private readonly xtreamEpgFailureCooldownMs = 30 * 1000;
 
@@ -147,6 +160,7 @@ export class StreamResolverService {
         this.epgSources.changed$.pipe(takeUntilDestroyed()).subscribe(() => {
             this.xtreamEpgCache.clear();
             this.xtreamEpgFailureTimestamps.clear();
+            this.stalkerRowEpg.clear();
         });
     }
 
@@ -172,10 +186,16 @@ export class StreamResolverService {
             return undefined;
         }
 
+        const bridge = window.electron;
+        if (!bridge?.dbGetAppPlaylist) {
+            return undefined;
+        }
+
         try {
             return (
-                (await window.electron?.dbGetAppPlaylist?.(playlistId)) ??
-                undefined
+                (await withPlaylistTextTransfer(bridge).dbGetAppPlaylist(
+                    playlistId
+                )) ?? undefined
             );
         } catch {
             return undefined;
@@ -219,7 +239,7 @@ export class StreamResolverService {
         item: UnifiedCollectionItem,
         channel?: Channel
     ): Promise<EpgProgram[]> {
-        const source = channel ?? (await this.getM3uChannelForItem(item));
+        const source = channel ?? (await this.readM3uSource(item)).channel;
         return this.fetchM3uPrograms(
             this.getM3uEpgLookupKey(source, item),
             this.epgLoadClock().nowMs,
@@ -300,14 +320,22 @@ export class StreamResolverService {
 
         const tasks: Promise<void>[] = [];
 
-        for (const item of items) {
-            if (
-                loadsM3u &&
-                item.sourceType === 'm3u' &&
-                item.contentType === 'live'
-            ) {
-                tasks.push(this.loadM3uEpg(item, epgMap, now));
-            }
+        if (loadsM3u) {
+            tasks.push(
+                loadM3uCurrentPrograms(items, epgMap, {
+                    bridge: this.epgBridge,
+                    nowMs: now,
+                    loadSchedule: (key) => this.fetchM3uPrograms(key, now),
+                    pickCurrent: (programs) =>
+                        this.findCurrentProgram(programs, now),
+                    orNull: (read) =>
+                        this.withFallbackTimeout(
+                            read,
+                            this.m3uEpgTimeoutMs,
+                            null
+                        ),
+                })
+            );
         }
 
         for (const [playlistId, playlistItems] of xtreamByPlaylist.entries()) {
@@ -399,7 +427,7 @@ export class StreamResolverService {
 
     private buildM3uPlayback(
         channel: Channel,
-        playlist?: Playlist
+        playlist: M3uRowSource['playlist']
     ): ResolvedPortalPlayback {
         const userAgent =
             channel.http?.['user-agent']?.trim() || playlist?.userAgent;
@@ -437,12 +465,31 @@ export class StreamResolverService {
             throw new Error('Missing Xtream credentials');
         }
 
-        const streamUrl = this.xtreamUrl.constructLiveUrl(creds, item.xtreamId);
+        // The stored row never carries the account's advertised output
+        // formats; the Live page builds from them, and a panel that serves
+        // only TS answers an m3u8 request with an error.
+        const allowedOutputFormats = await this.advertisedOutputFormatsFor(
+            item.playlistId,
+            creds
+        );
+        const liveCreds = allowedOutputFormats
+            ? { ...creds, allowedOutputFormats }
+            : creds;
+        const streamUrl = this.xtreamUrl.constructLiveUrl(
+            liveCreds,
+            item.xtreamId
+        );
 
         // Catch-up from Favorites/Recent copies this descriptor, headers
         // included, and swaps in the archive URL.
         return {
             streamUrl,
+            // Same advertised TS alternative the Live page passes, so an
+            // m3u8 that fails to load from Favorites/Recent can retry as TS.
+            liveAutoTsUrl: this.xtreamUrl.constructAutoLiveTsUrl(
+                liveCreds,
+                item.xtreamId
+            ),
             title: item.name,
             thumbnail: item.logo ?? null,
             isLive: true,
@@ -921,6 +968,50 @@ export class StreamResolverService {
         );
     }
 
+    /**
+     * The account's advertised output formats, which only the portal's
+     * account info carries. Asked once per panel identity and bounded so
+     * playback never waits long on it; a failed lookup is retried later.
+     */
+    private advertisedOutputFormatsFor(
+        playlistId: string,
+        creds: { serverUrl: string; username: string; password: string }
+    ): Promise<string[] | undefined> {
+        const key = `${playlistId}|${creds.serverUrl}|${creds.username}`;
+        let formats = this.advertisedOutputFormats.get(key);
+        if (!formats) {
+            formats = this.fetchAdvertisedOutputFormats(creds);
+            this.advertisedOutputFormats.set(key, formats);
+            void formats.then((value) => {
+                if (!value) this.advertisedOutputFormats.delete(key);
+            });
+        }
+        return formats;
+    }
+
+    private async fetchAdvertisedOutputFormats(creds: {
+        serverUrl: string;
+        username: string;
+        password: string;
+    }): Promise<string[] | undefined> {
+        try {
+            const info = await Promise.race([
+                this.xtreamApi.getAccountInfo(creds, {
+                    suppressErrorLog: true,
+                }),
+                new Promise<null>((resolve) =>
+                    setTimeout(() => resolve(null), 2500)
+                ),
+            ]);
+            const formats = info?.user_info?.allowed_output_formats
+                ?.map((format) => format.trim())
+                .filter(Boolean);
+            return formats?.length ? formats : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
     private async getXtreamCredentials(playlistId: string): Promise<{
         userAgent?: string;
         referrer?: string;
@@ -978,30 +1069,11 @@ export class StreamResolverService {
         }
     }
 
-    private async loadM3uEpg(
-        item: UnifiedCollectionItem,
-        epgMap: Map<string, EpgProgram | null>,
-        now: number
-    ): Promise<void> {
-        const epgLookupKey = collectionEpgKey(item);
-        if (!epgLookupKey) {
-            return;
-        }
-
-        const programs = await this.fetchM3uPrograms(epgLookupKey, now);
-        epgMap.set(epgLookupKey, this.findCurrentProgram(programs, now));
-    }
-
     private async buildM3uDetail(
         item: UnifiedCollectionItem,
         includePrograms: boolean
     ): Promise<ResolvedLiveCollectionDetail> {
-        const playlist = (await firstValueFrom(
-            this.playlistsService.getPlaylistById(item.playlistId)
-        )) as PlaylistWithChannels | undefined;
-        const channel =
-            this.findM3uChannel(playlist?.playlist?.items ?? [], item) ??
-            this.buildFallbackM3uChannel(item);
+        const { channel, playlist } = await this.readM3uSource(item);
         const epgPrograms =
             includePrograms && this.supportsProgramLookup
                 ? await this.loadM3uProgramsForItem(item, channel)
@@ -1022,16 +1094,20 @@ export class StreamResolverService {
         };
     }
 
-    private async getM3uChannelForItem(
+    private async readM3uSource(
         item: UnifiedCollectionItem
-    ): Promise<Channel> {
+    ): Promise<M3uRowSource> {
+        const current = await this.m3uRows.current(item);
+        if (current) return current;
         const playlist = (await firstValueFrom(
             this.playlistsService.getPlaylistById(item.playlistId)
         )) as PlaylistWithChannels | undefined;
-        return (
-            this.findM3uChannel(playlist?.playlist?.items ?? [], item) ??
-            this.buildFallbackM3uChannel(item)
-        );
+        return {
+            playlist,
+            channel:
+                this.findM3uChannel(playlist?.playlist?.items ?? [], item) ??
+                this.buildFallbackM3uChannel(item),
+        };
     }
 
     private async fetchM3uPrograms(
@@ -1362,11 +1438,20 @@ export class StreamResolverService {
                     // negative display offset the programme on air lies
                     // further ahead, so the window is widened and the entry
                     // covering the provider clock is picked, not the first.
-                    const items = await this.fetchStalkerShortEpg(
+                    const size = shortEpgWindowSize(clock.offsetMinutes, 1);
+                    const items = await this.stalkerRowEpg.load({
                         playlist,
                         channelId,
-                        shortEpgWindowSize(clock.offsetMinutes, 1)
-                    );
+                        size,
+                        offsetMinutes: clock.offsetMinutes,
+                        revision: this.epgSources.revision(),
+                        fetch: () =>
+                            this.fetchStalkerShortEpg(
+                                playlist,
+                                channelId,
+                                size
+                            ),
+                    });
                     let preview: EpgProgram | null = null;
                     for (const item of items) {
                         preview = this.toPreviewProgram(item, channelId, now);
@@ -1636,17 +1721,4 @@ export class StreamResolverService {
             ) ?? null
         );
     }
-}
-
-/** Epoch ms of a portal EPG boundary: unix seconds when present, else the ISO text. */
-function epgBoundaryMs(
-    timestamp: string | number | null | undefined,
-    iso: string | null | undefined
-): number | null {
-    const seconds = Number(timestamp);
-    if (Number.isFinite(seconds) && seconds > 0) {
-        return seconds * 1000;
-    }
-    const parsed = Date.parse(iso ?? '');
-    return Number.isFinite(parsed) ? parsed : null;
 }

@@ -57,6 +57,14 @@ concurrency:
 permissions:
     contents: read
 
+# A stalled git fetch fails after 60 s below 1000 B/s instead of hanging for
+# 10+ minutes; actions/checkout then retries it (3 attempts). Healthy checkouts
+# took at most 41 s, full history included. Keep in sync with ci.yml:
+# a caller's env does not reach a reusable workflow.
+env:
+    GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+    GIT_HTTP_LOW_SPEED_TIME: '60'
+
 # Bound final test failures per Playwright invocation on PRs. Successful retries
 # do not count; master/manual runs use 0 (unlimited) for complete diagnostics.
 # Keep matrix fail-fast disabled so independent OS/shard failures remain visible.
@@ -79,7 +87,7 @@ jobs:
             NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
 
         steps:
-            # Ubuntu always runs the whole suite in three shards. macOS and
+            # Ubuntu always runs the whole suite in four shards. macOS and
             # Windows run apps/electron-backend-e2e/platform-specs.json in one
             # shard each (about nine minutes of tests on Ubuntu) on master
             # pushes and labeled PRs, and the whole suite (three and four
@@ -92,7 +100,7 @@ jobs:
                   INPUT_FULL_MATRIX: ${{ inputs.full_matrix }}
               run: |
                   set -euo pipefail
-                  ubuntu='{"os":"ubuntu-latest","suite":"full","shard":1,"shard-total":3},{"os":"ubuntu-latest","suite":"full","shard":2,"shard-total":3},{"os":"ubuntu-latest","suite":"full","shard":3,"shard-total":3}'
+                  ubuntu='{"os":"ubuntu-latest","suite":"full","shard":1,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":2,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":3,"shard-total":4},{"os":"ubuntu-latest","suite":"full","shard":4,"shard-total":4}'
                   if [ "${EVENT_NAME}" = "schedule" ] || [ "${INPUT_FULL_MATRIX}" = "true" ]; then
                       cross_platform="true"
                       others=',{"os":"macos-latest","suite":"full","shard":1,"shard-total":3},{"os":"macos-latest","suite":"full","shard":2,"shard-total":3},{"os":"macos-latest","suite":"full","shard":3,"shard-total":3},{"os":"windows-latest","suite":"full","shard":1,"shard-total":4},{"os":"windows-latest","suite":"full","shard":2,"shard-total":4},{"os":"windows-latest","suite":"full","shard":3,"shard-total":4},{"os":"windows-latest","suite":"full","shard":4,"shard-total":4}'
@@ -109,10 +117,10 @@ jobs:
             - uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -148,7 +156,11 @@ jobs:
         # The sequential Electron suite is split into Playwright shards (one
         # runner each, split by spec file). Windows uses four shards: with
         # three, different shards reached the 30-minute job limit on slower
-        # runners, including setup, without test failures. Linux uses three.
+        # runners, including setup, without test failures. Linux uses four:
+        # Playwright splits by test count, not by time, so with three the
+        # slowest ran 22-24 minutes of tests against 16 for the fastest and
+        # set the wall time of every pull request. The Linux step below also
+        # weights its shards (PWTEST_SHARD_WEIGHTS) to even out their time.
         # macOS uses three shards now that PR E2E scoping keeps macOS runner
         # queues short: two shards ran 50-54 minutes against the 60-minute
         # timeout. Reserve 60 minutes on macOS as headroom for slower runners.
@@ -166,10 +178,10 @@ jobs:
             - uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -227,6 +239,17 @@ jobs:
               run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
+                  # Share of tests per shard. With equal shares the 4th shard
+                  # was the slowest in 76 of 80 runs, because its specs take
+                  # longer (measured 2026-12-24 to 2026-12-26).
+                  # Refit: sum the spec durations per file from the shards'
+                  # results.json over recent runs, keep the file order, and
+                  # pick the weights with the lowest slowest-shard time.
+                  # Undocumented Playwright variable: if a release drops it,
+                  # shards return to equal shares and every test still runs.
+                  # The number of weights must equal shard-total, otherwise
+                  # Playwright fails the run. An empty value is ignored.
+                  PWTEST_SHARD_WEIGHTS: ${{ matrix.suite == 'full' && '29:25:30:16' || '' }}
 
             - name: Run Electron E2E Tests (Windows/Mac)
               if: runner.os != 'Linux'
@@ -262,10 +285,10 @@ jobs:
             - uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -311,10 +334,10 @@ jobs:
             - uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -364,7 +387,7 @@ jobs:
             - uses: actions/checkout@v7
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
 
@@ -432,10 +455,10 @@ jobs:
             - uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -524,7 +547,7 @@ jobs:
             - uses: actions/checkout@v7
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
 

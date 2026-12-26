@@ -6,7 +6,12 @@ export function createAppMenuListener(ipc: Pick<Electron.IpcRenderer, 'on'>) {
     let pending: ElectronBridgeAppMenuAction | null = null;
     let listener: ((action: ElectronBridgeAppMenuAction) => void) | null = null;
     ipc.on(APP_MENU_ACTION, (_event, action: unknown) => {
-        if (action !== 'settings' && action !== 'check-for-updates') return;
+        if (
+            action !== 'settings' &&
+            action !== 'check-for-updates' &&
+            action !== 'proxy-unreadable'
+        )
+            return;
         if (listener) listener(action);
         else pending = action;
     });

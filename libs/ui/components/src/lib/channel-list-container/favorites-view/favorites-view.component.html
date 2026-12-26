@@ -49,6 +49,7 @@
                     epgMetadataMap().get(getChannelEpgKey(channel))
                         ?.progressPercentage ?? 0
                 "
+                [hidden]="hiding.isHidden(playlistId(), channel)"
                 [showDetailsContextMenu]="true"
                 [showContextMenuButton]="folderMenu?.available() ?? false"
                 (clicked)="onChannelClick(channel)"
@@ -59,6 +60,7 @@
                 [showFavoriteButton]="true"
                 [canFavorite]="canFavorite()"
                 [isFavorite]="true"
+                [showFavoriteMark]="false"
                 (favoriteToggled)="onFavoriteToggle(channel, $event)"
             />
         </cdk-virtual-scroll-viewport>
@@ -102,6 +104,7 @@
                         epgMetadataMap().get(getChannelEpgKey(channel))
                             ?.progressPercentage ?? 0
                     "
+                    [hidden]="hiding.isHidden(playlistId(), channel)"
                     [showDetailsContextMenu]="true"
                     [showContextMenuButton]="folderMenu?.available() ?? false"
                     (clicked)="onChannelClick(channel)"
@@ -114,6 +117,7 @@
                     [showFavoriteButton]="true"
                     [canFavorite]="canFavorite()"
                     [isFavorite]="true"
+                    [showFavoriteMark]="false"
                     (favoriteToggled)="onFavoriteToggle(channel, $event)"
                 />
             }
@@ -146,6 +150,14 @@
     (favoriteFolderRequested)="folderMenu?.open(contextMenuChannel(), $event)"
     [showMapEpg]="supportsEpgMapping"
     [showDetails]="true"
+    [showCopyStreamUrl]="true"
+    [showHide]="
+        !!playlistId() && !hiding.isHidden(playlistId(), contextMenuChannel())
+    "
+    [showUnhide]="hiding.isHidden(playlistId(), contextMenuChannel())"
+    (hide)="hiding.toggle(playlistId(), contextMenuChannel())"
+    (unhide)="hiding.toggle(playlistId(), contextMenuChannel())"
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
+    (copyStreamUrl)="copyStreamUrl()"
 />

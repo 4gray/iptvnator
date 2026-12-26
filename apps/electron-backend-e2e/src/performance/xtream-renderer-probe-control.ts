@@ -7,9 +7,7 @@ import {
     XTREAM_RENDERER_STOPPED_KEY,
     type XtreamRendererProbeMetrics,
 } from './xtream-renderer-probe-contract';
-import {
-    recordFixedGridRendererHeartbeats,
-} from './renderer-heartbeat-fixed-grid';
+import { recordFixedGridRendererHeartbeats } from './renderer-heartbeat-fixed-grid';
 
 export async function beginXtreamRendererOperation(
     page: Page
@@ -45,7 +43,8 @@ export async function recordXtreamRendererHeartbeat(
     );
 }
 
-export async function assertXtreamBackgroundDeleteActive(
+/** The refresh runs until its third section is saved. */
+export async function assertXtreamBackgroundRefreshActive(
     page: Page
 ): Promise<void> {
     await page.evaluate((stateKey) => {
@@ -53,78 +52,50 @@ export async function assertXtreamBackgroundDeleteActive(
             stateKey
         ] as
             | {
-                  activeDeleteOperationId: string | null;
+                  dbOperationEvents: { operation: string; status: string }[];
                   invalidReason: string | null;
+                  operationStartEpochMs: number;
+                  scenarioId: string;
+                  terminalEpochMs: number | null;
               }
             | undefined;
+        const ended = (operation: string): string[] =>
+            (state?.dbOperationEvents ?? [])
+                .filter(
+                    (event) =>
+                        event.operation === operation &&
+                        ['cancelled', 'completed', 'error'].includes(
+                            event.status
+                        )
+                )
+                .map(({ status }) => status);
+        const deletes = ended('delete-xtream-content');
+        const saves = ended('save-content');
         if (
             !state ||
+            state.scenarioId !== 'xtream-background-ui' ||
             state.invalidReason !== null ||
-            typeof state.activeDeleteOperationId !== 'string' ||
-            state.activeDeleteOperationId.length === 0
+            state.operationStartEpochMs <= 0 ||
+            state.terminalEpochMs !== null ||
+            deletes.length > 1 ||
+            saves.length > 2 ||
+            [...deletes, ...saves].some((status) => status !== 'completed')
         ) {
-            throw new Error('xtream-background-delete-not-active');
+            throw new Error('xtream-background-refresh-not-active');
         }
     }, XTREAM_RENDERER_STATE_KEY);
 }
 
-export async function assertXtreamBackgroundRefreshActive(
-    page: Page,
-    identity: {
-        readonly operationId: string;
-        readonly playlistId: string;
-    }
-): Promise<void> {
-    await page.evaluate(
-        ({ identity, stateKey }) => {
-            const state = (globalThis as unknown as Record<string, unknown>)[
-                stateKey
-            ] as
-                | {
-                      dbOperationEvents: {
-                          operation: string;
-                          operationId: string | null;
-                          playlistId: string | null;
-                          status: string;
-                      }[];
-                      invalidReason: string | null;
-                      operationStartEpochMs: number;
-                      scenarioId: string;
-                      storeTerminalEpochMs: number | null;
-                      terminalEpochMs: number | null;
-                  }
-                | undefined;
-            const deleteEvents =
-                state?.dbOperationEvents.filter(
-                    ({ operation }) => operation === 'delete-xtream-content'
-                ) ?? [];
-            const started = deleteEvents.filter(
-                ({ status }) => status === 'started'
-            );
-            const terminal = deleteEvents.filter(({ status }) =>
-                ['cancelled', 'completed', 'error'].includes(status)
-            );
-            if (
-                !state ||
-                state.scenarioId !== 'xtream-background-ui' ||
-                state.invalidReason !== null ||
-                state.operationStartEpochMs <= 0 ||
-                state.storeTerminalEpochMs !== null ||
-                state.terminalEpochMs !== null ||
-                started.length !== 1 ||
-                terminal.length > 1 ||
-                terminal.some(({ status }) => status !== 'completed') ||
-                deleteEvents.some(
-                    ({ operationId, playlistId }) =>
-                        operationId !== identity.operationId ||
-                        playlistId !== identity.playlistId
-                )
-            ) {
-                throw new Error('xtream-background-refresh-not-active');
-            }
-        },
-        { identity, stateKey: XTREAM_RENDERER_STATE_KEY }
-    );
+/** Every section is downloaded, the old catalog gone, the first save on. */
+export async function waitForXtreamRefreshSaving(page: Page): Promise<void> {
+    await page.waitForFunction((stateKey) => {
+        const state = (globalThis as unknown as Record<string, unknown>)[
+            stateKey
+        ] as { dbOperationEvents: { operation: string }[] } | undefined;
+        return state?.dbOperationEvents.some(
+            ({ operation }) => operation === 'save-content'
+        );
+    }, XTREAM_RENDERER_STATE_KEY);
 }
 
 export async function waitForXtreamRendererTerminal(page: Page): Promise<void> {

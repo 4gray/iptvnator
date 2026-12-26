@@ -6,3 +6,10 @@ release
 .angular
 
 .nx/self-healing
+
+# Whole-file formatting corrupts nested lists in this Markdown
+/AGENTS.md
+/docs
+
+# Generated team dictionary snapshot (tools/sports/build-team-dictionary.mjs)
+apps/electron-backend/src/app/database/operations/sports/team-dictionary.data.ts

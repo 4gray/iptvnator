@@ -1,6 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/app-controls' as controls;
-@use '../second-stream/floating-surface';
+@use '../floating-window/floating-window';
 
 .web-player-view {
     container-type: inline-size;
@@ -139,8 +139,8 @@ app-html-video-player {
 }
 
 .embedded-mpv-pair > app-embedded-mpv-player[popover] {
-    @include floating-surface.surface;
-    @include floating-surface.frame;
+    @include floating-window.surface;
+    @include floating-window.frame;
 }
 
 // The diagnostic panel replaces Video.js's own error dialog for the same

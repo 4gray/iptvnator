@@ -20,13 +20,16 @@ import {
 } from '@angular/router';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PortalRailSection } from '@iptvnator/portal/shared/util';
-import {
-    XtreamCachedContentScope,
-    PortalStatusType,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamCachedContentScope } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SourceActivityService } from '@iptvnator/services';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
+import { checkXtreamAccount } from './xtream-route-account-check';
+import {
+    isImportDrivenSection,
+    toCachedContentScope,
+    toSectionType,
+} from './xtream-route-sections';
 import {
     getRoutePath,
     getXtreamRouteCategoryId,
@@ -39,63 +42,6 @@ import {
     reloadStartupLiveSelection,
     replaceStartupLiveCategoryUrl,
 } from './xtream-startup-live-category';
-
-/**
- * Sections whose content comes from the imported catalog, so a cold load
- * of one has to initialize it first.
- *
- * The parameter is a raw URL segment, not a rail section: `actor` and
- * `discover` have no rail entry, yet both read the catalog to decide
- * whether a TMDB title is "In your library". Without initialization a
- * direct load of either answers "no" for everything the user owns —
- * a wrong claim rather than a missing one.
- */
-function isImportDrivenSection(section: string | null): boolean {
-    return (
-        section === 'vod' ||
-        section === 'live' ||
-        section === 'series' ||
-        section === 'search' ||
-        section === 'recently-added' ||
-        section === 'actor' ||
-        section === 'discover'
-    );
-}
-
-function toContentInitBlockReason(
-    portalStatus: PortalStatusType
-): 'expired' | 'inactive' | 'unavailable' | null {
-    switch (portalStatus) {
-        case 'expired':
-        case 'inactive':
-        case 'unavailable':
-            return portalStatus;
-        default:
-            return null;
-    }
-}
-
-function toCachedContentScope(
-    section: string | null
-): XtreamCachedContentScope | null {
-    switch (section) {
-        case 'live':
-        case 'vod':
-        case 'series':
-        case 'search':
-        case 'recently-added':
-            return section;
-        // Neither reads one content type: both match TMDB titles against
-        // the whole catalog, so they take the aggregate scope search uses.
-        // Without it an expired or offline portal skips hydration and the
-        // page answers "not in your library" from an empty catalog.
-        case 'actor':
-        case 'discover':
-            return 'search';
-        default:
-            return null;
-    }
-}
 
 @Injectable()
 export class XtreamWorkspaceRouteSession {
@@ -111,6 +57,8 @@ export class XtreamWorkspaceRouteSession {
 
     private syncInFlight = false;
     private syncPending = false;
+    /** True while a pass only waits for the catalog import to finish. */
+    private awaitingContentInit = false;
     private waitingToReplaceLiveUrl = false;
     private lastSyncedRoutePath: string | null = null;
 
@@ -180,6 +128,7 @@ export class XtreamWorkspaceRouteSession {
         this.holdRoutedSource();
         if (this.syncInFlight) {
             this.syncPending = true;
+            this.syncSelectionDuringImport();
             return;
         }
 
@@ -197,6 +146,23 @@ export class XtreamWorkspaceRouteSession {
                 this.heldSources.clear();
             }
         })();
+    }
+
+    /**
+     * A pass awaits the whole import, so the pass a navigation queues would
+     * reach the store only after the last type is saved. The shell shows a
+     * section as soon as its own type is ready, so the routed type and
+     * category are applied here; otherwise the opened section would render
+     * the previous section's rows until the import ends.
+     */
+    private syncSelectionDuringImport(): void {
+        const target = getXtreamRouteTarget(this.router.url);
+        if (
+            this.awaitingContentInit &&
+            target.playlistId === this.xtreamStore.playlistId()
+        ) {
+            this.syncRouteState(target.section);
+        }
     }
 
     /**
@@ -318,6 +284,7 @@ export class XtreamWorkspaceRouteSession {
         let didBootstrapPlaylist = false;
         let canUseCachedContent = false;
         let section = routeSection;
+        let earlyInit: Promise<void> | null = null;
 
         if (playlistId && shouldBootstrapPlaylist) {
             this.xtreamStore.resetStore(playlistId);
@@ -330,25 +297,14 @@ export class XtreamWorkspaceRouteSession {
                 this.xtreamStore.prepareContentLoading(cacheScope);
             }
 
-            await this.xtreamStore.fetchXtreamPlaylist();
-            portalStatus = await this.xtreamStore.checkPortalStatus();
-            canUseCachedContent =
-                portalStatus !== 'active' && cacheScope
-                    ? this.xtreamStore.isCachedContentScopeReady(cacheScope) ||
-                      (await this.xtreamStore.hasUsableOfflineCache(cacheScope))
-                    : false;
-            const nextBlockReason = canUseCachedContent
-                ? null
-                : toContentInitBlockReason(portalStatus);
-            const currentBlockReason =
-                this.xtreamStore.contentInitBlockReason();
-
-            if (
-                nextBlockReason !== null ||
-                currentBlockReason !== 'cancelled'
-            ) {
-                this.xtreamStore.setContentInitBlockReason(nextBlockReason);
-            }
+            ({ portalStatus, canUseCachedContent, earlyInit } =
+                await checkXtreamAccount(
+                    this.xtreamStore,
+                    cacheScope,
+                    isImportDrivenSection(section)
+                        ? (active) => this.initializeContent(section, active)
+                        : null
+                ));
         }
 
         if (!didBootstrapPlaylist) {
@@ -369,9 +325,11 @@ export class XtreamWorkspaceRouteSession {
             return;
         }
 
+        await earlyInit;
         await this.initializeCurrentSectionContent(
             section,
-            didBootstrapPlaylist,
+            // An early start already was this bootstrap's initialization.
+            didBootstrapPlaylist && !earlyInit,
             canUseCachedContent,
             cacheScope
         );
@@ -423,19 +381,23 @@ export class XtreamWorkspaceRouteSession {
         }
 
         if (isImportDrivenSection(section) && canUseCachedContent) {
+            // A start ahead of the account check can publish this scope and
+            // then be refused at a later type; hydrating a ready scope only
+            // settles that unfinished initialization.
             if (
                 cacheScope &&
-                !this.xtreamStore.isCachedContentScopeReady(cacheScope)
+                (!this.xtreamStore.isCachedContentScopeReady(cacheScope) ||
+                    !this.xtreamStore.isContentInitialized())
             ) {
                 await this.xtreamStore.hydrateCachedContent(cacheScope);
             }
             return;
         }
 
-        const sectionLoadState =
-            section === 'live' || section === 'vod' || section === 'series'
-                ? this.xtreamStore.contentLoadStateByType()[section]
-                : null;
+        const sectionType = toSectionType(section);
+        const sectionLoadState = sectionType
+            ? this.xtreamStore.contentLoadStateByType()[sectionType]
+            : null;
 
         if (
             isImportDrivenSection(section) &&
@@ -443,7 +405,22 @@ export class XtreamWorkspaceRouteSession {
                 !this.xtreamStore.isContentInitialized() ||
                 sectionLoadState !== 'ready')
         ) {
-            await this.xtreamStore.initializeContent();
+            await this.initializeContent(section);
+        }
+    }
+
+    private async initializeContent(
+        section: PortalRailSection | null,
+        accountActive?: Promise<boolean>
+    ): Promise<void> {
+        this.awaitingContentInit = true;
+        try {
+            await this.xtreamStore.initializeContent(
+                toSectionType(section),
+                accountActive
+            );
+        } finally {
+            this.awaitingContentInit = false;
         }
     }
 }

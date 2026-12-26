@@ -3,6 +3,9 @@ import {
     buildContentTitleFtsBatch,
     type ContentTitleFtsBatch,
 } from '@iptvnator/shared/database/content-title-fts';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DB Worker');
 
 /**
  * Fills the title index that `initDatabase()` left for the database worker,
@@ -15,11 +18,11 @@ import {
  */
 
 /** About 20-60 ms of indexing per batch. */
-export const CONTENT_TITLE_FTS_BUILD_BATCH_SIZE = 5_000;
+const CONTENT_TITLE_FTS_BUILD_BATCH_SIZE = 5_000;
 /** Leaves the first launch reads to the worker before the build starts. */
-export const CONTENT_TITLE_FTS_BUILD_START_DELAY_MS = 3_000;
+const CONTENT_TITLE_FTS_BUILD_START_DELAY_MS = 3_000;
 /** A busy database (an EPG import's write) is retried, then left to the next launch. */
-export const CONTENT_TITLE_FTS_BUILD_RETRY_DELAY_MS = 5_000;
+const CONTENT_TITLE_FTS_BUILD_RETRY_DELAY_MS = 5_000;
 export const CONTENT_TITLE_FTS_BUILD_MAX_FAILURES = 3;
 
 export type ContentTitleFtsBuildOutcome = 'done' | 'idle' | 'failed';
@@ -49,7 +52,7 @@ export async function runContentTitleFtsBuild(
     const wait = deps.wait ?? defaultWait;
     const yieldToRequests = deps.yieldToRequests ?? defaultYield;
     const batchSize = deps.batchSize ?? CONTENT_TITLE_FTS_BUILD_BATCH_SIZE;
-    const log = deps.log ?? ((message) => console.warn(message));
+    const log = deps.log ?? ((message) => logger.warn(message));
 
     await wait(deps.startDelayMs ?? CONTENT_TITLE_FTS_BUILD_START_DELAY_MS);
     let failures = 0;

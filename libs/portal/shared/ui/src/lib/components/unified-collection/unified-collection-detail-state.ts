@@ -9,7 +9,12 @@ import {
     untracked,
     WritableSignal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+    NavigationSkipped,
+    NavigationSkippedCode,
+    Router,
+} from '@angular/router';
 import {
     clearNavigationStateKeys,
     CollectionContentType,
@@ -24,6 +29,7 @@ import {
     canRenderCollectionDetailOnRoute,
 } from './unified-collection-detail-navigation';
 import { UnifiedCollectionDetailContext } from './unified-collection-detail.directive';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 
 export interface CollectionDetailState {
     readonly item: WritableSignal<UnifiedCollectionItem | null>;
@@ -41,6 +47,29 @@ export interface CollectionDetailState {
     clear(): void;
     /** Open, keep, or close the inline detail per the history entry. */
     syncFromHistory(): void;
+}
+
+/**
+ * The inline detail shares the list's URL, so the router ignores a click on
+ * the section's own rail link. Callers clear in place: `history.back()` could
+ * leave the section when the detail was opened from the dashboard. A popstate
+ * is skipped the same way, but belongs to `syncFromHistory`.
+ *
+ * Must run in an injection context.
+ */
+function onSectionLinkReselected(router: Router, handler: () => void): void {
+    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+        if (
+            !(event instanceof NavigationSkipped) ||
+            event.code !== NavigationSkippedCode.IgnoredSameUrlNavigation
+        ) {
+            return;
+        }
+        const navigation = router.currentNavigation();
+        if (navigation?.trigger === 'imperative' && !navigation.extras.state) {
+            handler();
+        }
+    });
 }
 
 /**
@@ -108,7 +137,11 @@ export function createCollectionDetailState(options: {
         clearNavigationStateKeys([OPEN_COLLECTION_DETAIL_STATE_KEY]);
     };
 
+    const miniPlayer = inject(MiniPlayerService);
     const requestClose = (): void => {
+        // The detail closes in place: a playing title moves to the mini
+        // player, which returns with the history state of this entry.
+        miniPlayer.closingInPlace();
         if (
             getOpenCollectionDetailItemState(
                 currentPersonalNavigationState(window.history.state)
@@ -146,6 +179,13 @@ export function createCollectionDetailState(options: {
         });
     });
 
+    onSectionLinkReselected(router, () => {
+        if (item()) {
+            miniPlayer.closingInPlace();
+            clear();
+        }
+    });
+
     const syncFromHistory = (): void => {
         const detailState = getOpenCollectionDetailItemState(
             currentPersonalNavigationState(window.history.state)
@@ -178,6 +218,18 @@ export function createCollectionDetailState(options: {
     effect(() => {
         options.items();
         if (!options.isLoading()) untracked(syncFromHistory);
+    });
+
+    // "Back to the player" while the user is still on this list: the detail
+    // gets its history entry back and opens from it.
+    effect(() => {
+        if (!miniPlayer.reopenInPlace()) return;
+        untracked(() => {
+            const state = miniPlayer.takeReopenInPlace();
+            if (!getOpenCollectionDetailItemState(state)) return;
+            window.history.pushState(state, document.title);
+            syncFromHistory();
+        });
     });
 
     return {

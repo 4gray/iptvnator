@@ -1,8 +1,10 @@
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Channel } from '@iptvnator/shared/interfaces';
+import { ChannelStreamUrlCopier } from '../channel-stream-url-copier';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
 import {
     FAVORITES_VIRTUAL_SCROLL_THRESHOLD,
@@ -38,7 +40,7 @@ function createChannel(id: string, name: string, url: string): Channel {
 describe('FavoritesViewComponent', () => {
     let fixture: ComponentFixture<FavoritesViewComponent>;
     let component: FavoritesViewComponent;
-    let dialog: { open: jest.Mock };
+    let dialog: { open: Mock };
 
     const primaryChannel = createChannel(
         'channel-1',
@@ -48,7 +50,7 @@ describe('FavoritesViewComponent', () => {
 
     beforeEach(async () => {
         dialog = {
-            open: jest.fn(),
+            open: vi.fn(),
         };
 
         await TestBed.configureTestingModule({
@@ -80,9 +82,9 @@ describe('FavoritesViewComponent', () => {
     });
 
     it('stores context-menu coordinates and opens channel details for the selected favorite', async () => {
-        const openMenuSpy = jest
+        const openMenuSpy = vi
             .spyOn(component.channelContextMenu(), 'open')
-            .mockImplementation();
+            .mockImplementation(() => undefined);
 
         component.onChannelContextMenu(primaryChannel, {
             clientX: 88,
@@ -95,6 +97,15 @@ describe('FavoritesViewComponent', () => {
             expect.objectContaining({ clientX: 88, clientY: 132 })
         );
 
+        const copyStreamUrl = vi
+            .spyOn(TestBed.inject(ChannelStreamUrlCopier), 'copy')
+            .mockResolvedValue(undefined);
+        component.copyStreamUrl();
+        expect(component.contextMenuChannel()?.url).toBeTruthy();
+        expect(copyStreamUrl).toHaveBeenCalledWith(
+            component.contextMenuChannel()?.url
+        );
+
         component.openChannelDetails();
 
         expect(dialog.open).toHaveBeenCalledWith(
@@ -102,7 +113,7 @@ describe('FavoritesViewComponent', () => {
             expect.objectContaining({
                 data: primaryChannel,
                 maxWidth: 'calc(100vw - 32px)',
-                width: '760px',
+                width: '560px',
             })
         );
     });
@@ -151,10 +162,10 @@ describe('FavoritesViewComponent', () => {
             const favorites = many(500);
             fixture.componentRef.setInput('favorites', favorites);
             fixture.detectChanges();
-            const range = jest
+            const range = vi
                 .spyOn(CdkVirtualScrollViewportRef(), 'getRenderedRange')
                 .mockReturnValue({ start: 120, end: 140 });
-            const reordered = jest.fn();
+            const reordered = vi.fn();
             component.favoritesReordered.subscribe(reordered);
 
             component.onDragStarted();
@@ -184,11 +195,11 @@ describe('FavoritesViewComponent', () => {
         it('ignores a drop when the rendered window moved during the drag', () => {
             fixture.componentRef.setInput('favorites', many(500));
             fixture.detectChanges();
-            const range = jest
+            const range = vi
                 .spyOn(CdkVirtualScrollViewportRef(), 'getRenderedRange')
                 .mockReturnValueOnce({ start: 120, end: 140 })
                 .mockReturnValueOnce({ start: 118, end: 138 });
-            const reordered = jest.fn();
+            const reordered = vi.fn();
             component.favoritesReordered.subscribe(reordered);
 
             component.onDragStarted();
@@ -217,5 +228,22 @@ describe('FavoritesViewComponent', () => {
                 .query(By.directive(CdkVirtualScrollViewport))
                 .injector.get(CdkVirtualScrollViewport);
         }
+    });
+
+    it('marks hidden channels and offers to show them again', () => {
+        const toggle = vi.fn();
+        Object.assign(component.hiding, { isHidden: () => true, toggle });
+        fixture.componentRef.setInput('playlistId', 'source-1');
+        component.contextMenuChannel.set(primaryChannel);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('[data-test-id="hidden-badge"]')
+        ).not.toBeNull();
+        const menu = component.channelContextMenu();
+        expect([menu.showHide(), menu.showUnhide()]).toEqual([false, true]);
+
+        menu.unhide.emit();
+        expect(toggle).toHaveBeenCalledWith('source-1', primaryChannel);
     });
 });

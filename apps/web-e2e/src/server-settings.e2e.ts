@@ -55,7 +55,7 @@ test('@settings @pwa validates the address inline without losing the token', asy
     await address.fill('nas');
     await page.getByTestId('source-server-connect').click();
     await expect(address).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('#server mat-error')).toContainText('http://');
+    await expect(page.locator('#server .app-field__error')).toContainText('http://');
     await expect(page.getByTestId('source-server-token')).toHaveValue(token);
     await expect(page.getByTestId('source-server-message')).toBeEmpty();
     await expect(page.getByTestId('source-server-help')).toHaveAttribute(
@@ -151,50 +151,46 @@ test('@settings @pwa reconnects after reload and can forget the server', async (
     await expect(page.getByTestId('source-server-state')).toHaveText(
         'Connected'
     );
+    const row = page.getByTestId('library-server');
+    await expect(row).toContainText('Sources · 0');
+    await row.getByTestId('library-edit').click();
     await expect(secret).toHaveValue('');
     await expect(page.getByTestId('source-server-url')).toHaveValue(
-        `${server}/api`
+        server + '/api'
     );
-    await expect(page.getByTestId('source-server-connect')).toBeDisabled();
+    await expect(
+        page.getByText('Saved access token', { exact: false })
+    ).toBeVisible();
     await page.evaluate(() =>
         Reflect.set(window, '__connectionSession', 'kept')
     );
+    await page.getByTestId('library-name').fill('Study');
     await secret.fill(token);
     await page.getByTestId('source-server-connect').click();
-    await expect(secret).toHaveValue('');
-    await expect(page.getByTestId('source-server-connect')).toBeDisabled();
-    expect(
-        await page.evaluate(() => Reflect.get(window, '__connectionSession'))
-    ).toBe('kept');
+    await expect(row).toContainText('Study');
     await page.getByTestId('source-server-refresh').click();
     expect(
         await page.evaluate(() => Reflect.get(window, '__connectionSession'))
     ).toBe('kept');
 
-    const disconnect = page.getByRole('button', {
-        name: 'Disconnect',
-        exact: true,
-    });
-    const reconnect = page.getByRole('button', {
-        name: 'Reconnect',
-        exact: true,
-    });
+    const disconnect = page.getByTestId('source-server-disconnect');
+    const reconnect = row.getByTestId('library-select');
     await disconnect.click();
     await expect(reconnect).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId('source-server-state')).toHaveCount(0);
-    await expect(
-        page.getByText('Local library', { exact: true })
-    ).toBeVisible();
-    await expect(page.getByTestId('source-server-url')).toHaveValue(
-        `${server}/api`
+    await expect(page.getByTestId('library-local')).toHaveAttribute(
+        'aria-current',
+        'true'
     );
-    await expect(secret).toHaveValue('');
-    await expect(page.getByText('Saved access token')).toBeVisible();
+    await expect(row).toContainText('Study');
+    await expect(row).toContainText('Sources · 0');
     instanceId = 'replacement-fixture';
     await reconnect.click();
-    await expect(page.getByTestId('source-server-message')).toContainText(
-        'The server has changed.'
+    await expect(row).toContainText('The server has changed.');
+    await expect(row).toContainText('Sources · —');
+    await expect(page.getByTestId('library-local')).toHaveAttribute(
+        'aria-current',
+        'true'
     );
     expect(authorizedRequests).not.toContain(instanceId);
     instanceId = 'setup-fixture';
@@ -203,14 +199,33 @@ test('@settings @pwa reconnects after reload and can forget the server', async (
         'Connected'
     );
 
+    // A fresh credential can repair an active URL after the host is replaced.
+    instanceId = 'replacement-fixture';
+    await row.getByTestId('library-edit').click();
+    await secret.fill(token);
+    await Promise.all([
+        page.waitForEvent('load'),
+        page.getByTestId('source-server-connect').click(),
+    ]);
+    await expect(page.getByTestId('source-server-state')).toHaveText(
+        'Connected'
+    );
+    expect(
+        await page.evaluate(
+            () =>
+                JSON.parse(localStorage.getItem('iptvnator:source-server')!)
+                    .instanceId
+        )
+    ).toBe(instanceId);
+
     await disconnect.click();
-    await expect(reconnect).toBeVisible();
-    await page
-        .getByRole('button', { name: 'Forget server', exact: true })
-        .click();
+    await row.getByTestId('library-remove').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Data on the server will stay intact');
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(page.getByTestId('source-server-url')).toBeFocused();
     await page.reload();
-    await expect(reconnect).toHaveCount(0);
+    await expect(row).toHaveCount(0);
     await expect(page.getByTestId('source-server-url')).toHaveValue('');
     await page.getByTestId('source-server-url').fill(server);
     await page.getByTestId('source-server-connect').click();
@@ -237,9 +252,7 @@ test('@settings @ui server help fits both themes and a narrow translated view', 
         { apiUrl: `${server}/api`, token }
     );
     await page.reload();
-    await expect(
-        page.getByRole('button', { name: 'Reconnect', exact: true })
-    ).toBeVisible();
+    await expect(page.getByTestId('library-select')).toBeVisible();
     for (const dark of [true, false]) {
         await applyUiTheme(page, dark);
         await page.screenshot({
@@ -250,8 +263,9 @@ test('@settings @ui server help fits both themes and a narrow translated view', 
     await page.goto('/workspace/settings/server');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId('source-server-help')).toBeVisible();
+    await expect(page.getByTestId('library-select')).toBeInViewport();
+    await page.getByTestId('library-edit').click();
     await expect(page.getByTestId('source-server-url')).toBeVisible();
-    await expect(page.getByTestId('source-server-connect')).toBeInViewport();
     expect(
         await page.evaluate(() => document.documentElement.scrollWidth)
     ).toBeLessThanOrEqual(390);
@@ -266,7 +280,8 @@ test('@settings @ui connected activity controls keep clear status, spacing and r
     await page.route(`${server}/api/v1/**`, async (route) => {
         const headers = {
             'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Headers': 'Authorization',
+            'Access-Control-Allow-Headers':
+                'Authorization, X-IPTVnator-Instance-Id',
             ETag: '"polish"',
         };
         await route.fulfill({
@@ -362,7 +377,8 @@ test('@settings @ui keeps an interrupted disable understandable and retryable', 
     await page.route(`${server}/api/v1/**`, async (route) => {
         const headers = {
             'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Headers': 'Authorization',
+            'Access-Control-Allow-Headers':
+                'Authorization, X-IPTVnator-Instance-Id',
             ETag: '"disable-fixture"',
         };
         await route.fulfill({
@@ -446,4 +462,117 @@ test('@settings @ui keeps an interrupted disable understandable and retryable', 
     );
     await page.getByTestId('activity-sync-refresh').click();
     await expect(checkbox).not.toBeChecked();
+});
+
+test('@settings @pwa switches two libraries only after a successful check and never imports on selection', async ({
+    page,
+}, testInfo) => {
+    const other = 'http://127.0.0.1:49991';
+    const sources = [
+        {
+            id: 'list',
+            title: 'Sample M3U',
+            kind: 'm3u-text',
+            rawM3u: '#EXTM3U\n#EXTINF:-1,Sample\nhttps://media.test/live',
+        },
+        {
+            id: 'portal',
+            title: 'Sample Stalker',
+            kind: 'stalker',
+            isFullStalkerPortal: false,
+            portalUrl: 'https://portal.test',
+            macAddress: '00:00:00:00:00:01',
+        },
+        {
+            id: 'panel',
+            title: 'Sample Xtream',
+            kind: 'xtream',
+            serverUrl: 'https://panel.test',
+            username: 'sample',
+            password: 'synthetic',
+        },
+    ];
+    const writes: string[] = [];
+    let offline = false;
+    for (const origin of [server, other]) {
+        await page.route(origin + '/api/v1/**', async (route) => {
+            const request = route.request();
+            const headers = {
+                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Headers':
+                    'Authorization, X-IPTVnator-Instance-Id, If-None-Match, Content-Type',
+                'Access-Control-Expose-Headers': 'ETag',
+                ETag: '"fixture"',
+            };
+            if (request.method() === 'OPTIONS')
+                return route.fulfill({ status: 204, headers });
+            if (request.method() !== 'GET') writes.push(request.method());
+            if (origin === other && offline)
+                return route.abort('connectionrefused');
+            const json = request.url().endsWith('/instance')
+                ? {
+                      service: 'iptvnator',
+                      apiVersion: 1,
+                      storage: 'server',
+                      capabilities: ['sources-v1'],
+                      instanceId: origin === server ? 'primary' : 'secondary',
+                      auth: 'none',
+                  }
+                : request.url().endsWith('/sources/list')
+                  ? sources[0]
+                  : {
+                        entries:
+                            origin === server
+                                ? []
+                                : sources.map((source) => ({
+                                      source,
+                                      revision: '"1"',
+                                  })),
+                    };
+            return route.fulfill({ json, headers });
+        });
+    }
+    await page.getByTestId('source-server-url').fill(server);
+    await page.getByTestId('library-name').fill('Study');
+    await page.getByTestId('source-server-connect').click();
+    const rows = page.getByTestId('library-server');
+    const first = rows.filter({ hasText: 'Study' });
+    const second = rows.filter({ hasText: other });
+    await expect(first).toHaveAttribute('aria-current', 'true');
+    await page.getByTestId('library-add').click();
+    await page.getByTestId('source-server-url').fill(other);
+    await page.getByTestId('library-name').fill('  ');
+    await page.getByTestId('library-save').click();
+    await expect(second).toContainText('Sources · 3');
+    await expect(first).toHaveAttribute('aria-current', 'true');
+    await expect(second.locator('.library-name')).toHaveText(other + '/api');
+    offline = true;
+    await second.getByTestId('library-select').click();
+    await expect(second).toContainText('Retry connection');
+    await expect(second).toContainText('Sources · —');
+    await expect(first).toHaveAttribute('aria-current', 'true');
+    offline = false;
+    await second.getByTestId('library-select').click();
+    await expect(second).toHaveAttribute('aria-current', 'true');
+    await expect(second).toContainText('Sources · 3');
+    await expect(first).toContainText('Sources · 0');
+    for (const dark of [true, false]) {
+        await applyUiTheme(page, dark);
+        await page.locator('[data-setting-id="source-server"]').screenshot({
+            path: testInfo.outputPath(
+                dark ? 'libraries-dark.png' : 'libraries-light.png'
+            ),
+        });
+    }
+    await second.getByTestId('library-remove').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('local library will become active');
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(page.getByTestId('library-local')).toHaveAttribute(
+        'aria-current',
+        'true'
+    );
+    await expect(rows).toHaveCount(1);
+    await expect(first).toBeVisible();
+    expect(writes).toEqual([]);
 });

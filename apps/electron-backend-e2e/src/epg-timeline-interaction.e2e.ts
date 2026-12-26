@@ -254,8 +254,11 @@ test('@epg @xtream @electron opens the programme dialog from a timeline block an
         });
         await closeProgrammeDialog(app.mainWindow, dialog);
 
-        // The channel row's info button opens the same dialog.
-        await channelRow.locator('.program-info-button').click();
+        // The channel row's menu opens the same dialog.
+        await channelRow.click({ button: 'right' });
+        await app.mainWindow
+            .locator('[data-testid="channel-program-details"]')
+            .click();
         await closeProgrammeDialog(
             app.mainWindow,
             await expectProgrammeDialog(app.mainWindow)
@@ -578,7 +581,7 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
                     )
                 )
                 .toBe(true);
-            await nowBlock.focus();
+            await nowBlock.locator('.epg-timeline__block-main').focus();
             const reached = new Set<string>();
             for (let press = 0; press < 400 && reached.size < 10; press++) {
                 await app.mainWindow.keyboard.press(key);

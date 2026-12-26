@@ -110,7 +110,7 @@ test.describe('Electron Sources View', () => {
             await expect(
                 dialog.getByRole('button', { name: 'Save', exact: true })
             ).toBeDisabled();
-            await expect(dialog.locator('mat-error')).toHaveText(
+            await expect(dialog.locator('.app-field__error')).toHaveText(
                 'Enter a password.'
             );
             await dialog
@@ -179,7 +179,7 @@ test.describe('Electron Sources View', () => {
             );
             expect(saved?.serverUrl).toBe(liveFormatMock);
             await refreshSource(page, title, { confirm: true });
-            // Xtream refresh leaves Sources to re-import the catalog.
+            // Xtream refresh opens the source once its catalog is replaced.
             await waitForXtreamCatalog(page);
             const refreshed = await waitForPortalDebugEvent(page, {
                 provider: 'xtream',

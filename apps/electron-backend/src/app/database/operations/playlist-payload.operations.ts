@@ -1,12 +1,14 @@
-import { eq, getTableColumns, sql } from 'drizzle-orm';
+import { eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
 import {
     playlistConflictUpdate,
+    playlistDocumentMeta,
     playlistPayloads,
     storesPayloadExternally,
     type PlaylistConflictUpdate,
 } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
+import { signalM3uSearchIndexWork } from './m3u-search-index-signal';
 
 const { playlists } = schema;
 
@@ -27,17 +29,33 @@ export const storedPlaylistPayload = sql<
     string | null
 >`COALESCE(${playlists.payload}, ${playlistPayloads.payload})`;
 
-/** Whole playlist rows with `payload` resolved from either store. */
-export function selectPlaylistRows(db: AppDatabase | PlaylistTransaction) {
+/**
+ * Whole playlist rows with `payload` resolved from either store and the
+ * row's `playlist_document_meta`, which `parseAppPlaylist` takes as its
+ * second argument. Those fields describe the document in
+ * `playlist_payloads`: a document in the column is newer and stands alone.
+ * `extra` adds expressions over the same joins to every row.
+ */
+export function selectPlaylistRows<
+    TExtra extends Record<string, SQL<unknown>> = Record<never, never>,
+>(db: AppDatabase | PlaylistTransaction, extra: TExtra = {} as TExtra) {
     return db
         .select({
             ...getTableColumns(playlists),
             payload: storedPlaylistPayload,
+            documentMeta: sql<
+                string | null
+            >`CASE WHEN ${playlists.payload} IS NULL THEN ${playlistDocumentMeta.meta} END`,
+            ...extra,
         })
         .from(playlists)
         .leftJoin(
             playlistPayloads,
             eq(playlistPayloads.playlistId, playlists.id)
+        )
+        .leftJoin(
+            playlistDocumentMeta,
+            eq(playlistDocumentMeta.playlistId, playlists.id)
         );
 }
 
@@ -60,7 +78,14 @@ export function writePlaylistRow(
             set: external ? { ...set, payload: null } : set,
         })
         .run();
+    if (document !== null) {
+        // The document written here is whole and current again.
+        tx.delete(playlistDocumentMeta)
+            .where(eq(playlistDocumentMeta.playlistId, row.id))
+            .run();
+    }
     if (external) {
+        signalM3uSearchIndexWork();
         tx.insert(playlistPayloads)
             .values({ playlistId: row.id, payload: document })
             .onConflictDoUpdate({

@@ -30,7 +30,7 @@ export const channels = signal<Channel[]>([]);
 export const channelsLoading = signal(false);
 export const currentEpgProgram = signal<EpgProgram | null>(null);
 export const activeEpgProgram = signal<EpgProgram | null>(null);
-export const favoriteIds = signal<string[]>([]);
+const favoriteIds = signal<string[]>([]);
 
 export const channels$ = new BehaviorSubject<Channel[]>([]);
 export const activeChannel$ = new BehaviorSubject<Channel | null>(null);

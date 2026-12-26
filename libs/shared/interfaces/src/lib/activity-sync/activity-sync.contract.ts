@@ -33,7 +33,7 @@ export interface ActivityResume {
     durationSeconds?: number;
 }
 
-export interface ActivitySession {
+interface ActivitySession {
     deviceId: string;
     sessionId: string;
     sequence: number;

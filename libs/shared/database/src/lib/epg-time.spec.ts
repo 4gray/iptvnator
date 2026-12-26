@@ -9,9 +9,31 @@ import {
 } from './epg-start-index';
 import {
     epgSqlTimestamp,
+    parseXmltvDate,
     registerEpgChannelKeyFoldFunction,
     registerEpgTimestampFunction,
 } from './epg-time';
+
+describe('compact XMLTV import timestamps', () => {
+    it.each([
+        '20260101001000 +0530',
+        '20260228235500 -0030',
+        '20260229010000 +0000',
+        '20280229010000 +0000',
+        '20261231240000 +0000',
+        '20260101240001 +0000',
+        '20260100101010 +0000',
+        '20261301101010 +0000',
+        '20260101101060 +0000',
+        '20260101101010 +2400',
+        '20260101101010 +0000 (invalid',
+        '202601011010 +0100',
+        '20260101101010 UTC',
+        '2026-01-01T10:10:10.123Z',
+    ])('matches strict parsing for %s', (value) => {
+        expect(parseXmltvDate(value, true)).toBe(parseXmltvDate(value));
+    });
+});
 
 describe('EPG SQLite timestamps', () => {
     let db: Database.Database;

@@ -18,7 +18,7 @@ describe('theme accents', () => {
     });
 
     it.each([undefined, null, '', 'chartreuse', 3])(
-        'treats %p as the theme colour',
+        'treats %o as the theme colour',
         (value) => {
             expect(normalizeThemeAccent(value)).toBeNull();
             expect(resolveThemeAccentHex(value)).toBeNull();

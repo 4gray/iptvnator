@@ -16,7 +16,7 @@
  * Usage:
  *   iptvnator_mpv_helper --shm-base /impv-<id> --width 1280 --height 720
  *                        [--volume 0..1] [--hwdec auto]
- *                        [--mpv-options-stdin]
+ *                        [--mpv-options-stdin] [--render-at-video-size]
  */
 #include <mpv/client.h>
 
@@ -78,6 +78,7 @@ struct SnapshotState {
     std::string audioChannels;      /* audio-params/channels, e.g. "5.1" */
     int64_t audioSampleRate = 0;    /* audio-params/samplerate; 0 unknown */
     std::string container;          /* file-format, e.g. "mpegts" */
+    std::string hardwareDecoder;    /* hwdec-current; "no" = software */
     double cacheDuration = -1;      /* demuxer-cache-duration; <0 = unknown */
     int64_t droppedFrames = -1;     /* frame-drop-count; <0 = unknown */
     int64_t decoderDroppedFrames = -1;
@@ -92,6 +93,7 @@ struct SnapshotState {
         else if (name == "audio-params/channels") { audioChannels.clear(); }
         else if (name == "audio-params/samplerate") { audioSampleRate = 0; }
         else if (name == "file-format") { container.clear(); }
+        else if (name == "hwdec-current") { hardwareDecoder.clear(); }
         else if (name == "demuxer-cache-duration") { cacheDuration = -1; }
         else if (name == "frame-drop-count") { droppedFrames = -1; }
         else if (name == "decoder-frame-drop-count") { decoderDroppedFrames = -1; }
@@ -115,6 +117,7 @@ struct SnapshotState {
         audioChannels.clear();
         audioSampleRate = 0;
         container.clear();
+        hardwareDecoder.clear();
         cacheDuration = -1;
         droppedFrames = -1;
         decoderDroppedFrames = -1;
@@ -157,6 +160,11 @@ struct HelperState {
      * rendered (and frames stay as small as possible). */
     int viewportWidth = 0;
     int viewportHeight = 0;
+    /* `--render-at-video-size`: while no subtitle track is selected, never
+     * render more pixels than the video carries; the renderer canvas
+     * scales the frame up. Subtitles are rasterised into the frame, so a
+     * selected track renders at viewport size to keep them sharp. */
+    bool renderAtVideoSize = false;
 
     std::atomic<bool> running{true};
 };
@@ -243,6 +251,9 @@ std::string composeStatsJsonLocked() {
     }
     if (!s.container.empty()) {
         stats.str("container", s.container);
+    }
+    if (!s.hardwareDecoder.empty()) {
+        stats.str("hardwareDecoder", s.hardwareDecoder);
     }
     if (s.cacheDuration >= 0) {
         stats.num("bufferedAheadSeconds", s.cacheDuration);
@@ -335,18 +346,28 @@ void markDirtyLocked() { g_state.dirty = true; }
 
 /* Aspect-fit of the current video inside the requested viewport. Caller
  * holds g_state.mutex. Letterbox bars are handled by the renderer layout,
- * not baked into frames. */
+ * not baked into frames. With renderAtVideoSize and no subtitle track
+ * selected, the fit is capped at the video's own size (never upscaled by
+ * mpv); Crop/Stretch keep the viewport shape, shrunk until the more
+ * demanding axis matches the video. */
 std::pair<int, int> computeRenderSizeLocked() {
     const int vpW = g_state.viewportWidth;
     const int vpH = g_state.viewportHeight;
-    if (g_state.viewportVideoFit) return {vpW, vpH};
     const int64_t vw = g_state.snapshot.videoWidth;
     const int64_t vh = g_state.snapshot.videoHeight;
-    if (vw < 16 || vh < 16 || vpW < 16 || vpH < 16) {
-        return {vpW, vpH};
+    const bool known = vw >= 16 && vh >= 16 && vpW >= 16 && vpH >= 16;
+    const bool capAtVideo = g_state.renderAtVideoSize &&
+                            g_state.snapshot.selectedSubtitleTrackId < 0;
+    if (g_state.viewportVideoFit) {
+        if (!capAtVideo || !known) return {vpW, vpH};
+        const double shrink = std::min(
+            1.0, std::max(vw / (double)vpW, vh / (double)vpH));
+        return {std::max(16, (int)llround(vpW * shrink)) & ~1,
+                std::max(16, (int)llround(vpH * shrink)) & ~1};
     }
-    const double scale =
-        std::min(vpW / (double)vw, vpH / (double)vh);
+    if (!known) return {vpW, vpH};
+    double scale = std::min(vpW / (double)vw, vpH / (double)vh);
+    if (capAtVideo) scale = std::min(scale, 1.0);
     const int width =
         std::max(16, (int)llround((double)vw * scale)) & ~1;
     const int height =
@@ -544,6 +565,7 @@ void handlePropertyChange(const mpv_event_property& property) {
         } else {
             s.selectedSubtitleTrackId = -1;
         }
+        applyRenderSizeLocked();
     } else if (name == "speed" && property.format == MPV_FORMAT_DOUBLE &&
                property.data) {
         s.playbackSpeed = *static_cast<double*>(property.data);
@@ -577,6 +599,13 @@ void handlePropertyChange(const mpv_event_property& property) {
     } else if (name == "decoder-frame-drop-count" &&
                property.format == MPV_FORMAT_INT64 && property.data) {
         s.decoderDroppedFrames = *static_cast<int64_t*>(property.data);
+    } else if (name == "hwdec-current" &&
+               property.format == MPV_FORMAT_STRING && property.data) {
+        const char* value = *static_cast<char**>(property.data);
+        const std::string decoder = value ? value : "";
+        if (decoder == s.hardwareDecoder) return;
+        s.hardwareDecoder = decoder;
+        std::fprintf(stderr, "hwdec-current: %s\n", decoder.c_str());
     } else if ((name == "video-format" || name == "audio-codec-name" ||
                 name == "audio-params/channels" || name == "file-format") &&
                property.format == MPV_FORMAT_STRING && property.data) {
@@ -747,22 +776,23 @@ void handleLoadCommand(const Command& command) {
                         std::to_string(escaped.size()) + "%" + escaped;
     }
 
-    const char* args[] = {"loadfile", url.c_str(), "replace",
-                          optionString.empty() ? nullptr : optionString.c_str(),
-                          nullptr};
-    /* mpv >= 0.38 expects an index argument before options; use the
-     * options-map-free form: loadfile <url> replace [options] */
     int result;
     if (optionString.empty()) {
         const char* plain[] = {"loadfile", url.c_str(), "replace", nullptr};
         result = mpv_command(g_state.mpv, plain);
     } else {
-        const char* withOpts[] = {"loadfile", url.c_str(), "replace", "-1",
-                                  optionString.c_str(), nullptr};
-        result = mpv_command(g_state.mpv, withOpts);
-        if (result == MPV_ERROR_INVALID_PARAMETER) {
-            /* Older mpv without the index argument. */
-            result = mpv_command(g_state.mpv, args);
+        /* mpv >= 0.38 takes an index argument before the options:
+         * loadfile <url> <flags> <index> <options>; older mpv takes the
+         * options directly as the third argument. There is no command
+         * signature query, so retry the other layout when the first is
+         * rejected. */
+        const char* withIndex[] = {"loadfile", url.c_str(), "replace", "-1",
+                                   optionString.c_str(), nullptr};
+        result = mpv_command(g_state.mpv, withIndex);
+        if (result < 0) {
+            const char* legacy[] = {"loadfile", url.c_str(), "replace",
+                                    optionString.c_str(), nullptr};
+            result = mpv_command(g_state.mpv, legacy);
         }
     }
     if (result < 0) {
@@ -845,6 +875,9 @@ void handleCommand(const Command& command) {
     } else if (command.name == "sub-scale") {
         double scale = std::clamp(command.getDouble("value", 1), 0.25, 4.0);
         mpv_set_property(g_state.mpv, "sub-scale", MPV_FORMAT_DOUBLE, &scale);
+    } else if (command.name == "sub-pos") {
+        double position = std::clamp(command.getDouble("value", 100), 10.0, 100.0);
+        mpv_set_property(g_state.mpv, "sub-pos", MPV_FORMAT_DOUBLE, &position);
     } else if (command.name == "sub-color") {
         /* Affects text subtitles rendered by mpv's OSD path; ASS files keep
          * their own embedded styling. */
@@ -869,6 +902,17 @@ void handleCommand(const Command& command) {
             std::lock_guard<std::mutex> lock(g_state.mutex);
             g_state.viewportVideoFit = mode != "original";
             applyRenderSizeLocked();
+        }
+    } else if (command.name == "video-eq") {
+        /* Picture adjustments (video equalizer). Each value is an integer in
+         * mpv's -100..100 range; a missing key is left unchanged. Strings go
+         * through mpv's option parser, which accepts the value whether the
+         * linked mpv declares the property as int or float. */
+        for (const char* key : {"brightness", "contrast", "saturation", "gamma", "hue"}) {
+            const std::string raw = command.get(key);
+            if (raw.empty()) continue;
+            const int value = (int)std::clamp(command.getDouble(key, 0), -100.0, 100.0);
+            setPropertyString(key, std::to_string(value));
         }
     } else if (command.name == "aspect") {
         setPropertyString("video-aspect-override", command.get("value", "no"));
@@ -949,6 +993,8 @@ struct HelperArgs {
     int height = 720;
     double volume = 1;
     bool runtimeProbe = false;
+    bool renderAtVideoSize = false;
+    bool deferredPublish = false;
 };
 
 HelperArgs parseArgs(int argc, char** argv) {
@@ -966,6 +1012,8 @@ HelperArgs parseArgs(int argc, char** argv) {
         else if (arg == "--audio-delay") args.audioDelay = next();
         else if (arg == "--mpv-options-stdin") args.mpvOptionsOnStdin = true;
         else if (arg == "--runtime-probe") args.runtimeProbe = true;
+        else if (arg == "--render-at-video-size") args.renderAtVideoSize = true;
+        else if (arg == "--deferred-publish") args.deferredPublish = true;
     }
     args.width = std::max(16, args.width);
     args.height = std::max(16, args.height);
@@ -1234,6 +1282,8 @@ int main(int argc, char** argv) {
                          MPV_FORMAT_INT64);
     /* File chapters draw the timeline segments and mark closing credits. */
     mpv_observe_property(g_state.mpv, 25, "chapter-list", MPV_FORMAT_NODE);
+    /* "no" means software decoding, the costliest way to play a stream. */
+    mpv_observe_property(g_state.mpv, 26, "hwdec-current", MPV_FORMAT_STRING);
 
     g_state.pipeline.onGenerationChanged = [](const std::string& name,
                                               int width, int height,
@@ -1253,6 +1303,8 @@ int main(int argc, char** argv) {
 
     g_state.viewportWidth = args.width;
     g_state.viewportHeight = args.height;
+    g_state.renderAtVideoSize = args.renderAtVideoSize;
+    g_state.pipeline.setDeferredPublish(args.deferredPublish);
 
     std::string startError;
     if (!g_state.pipeline.start(g_state.mpv, args.shmBase, args.width,

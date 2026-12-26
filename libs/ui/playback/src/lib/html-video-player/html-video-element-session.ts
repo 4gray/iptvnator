@@ -6,13 +6,24 @@ import {
     createPlaybackSourceMetadata,
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
+
+/** `MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED`; the video itself has no error. */
+const SOURCE_NOT_SUPPORTED = { code: 4 };
 
 export interface HtmlVideoElementSessionConfig {
     video: HTMLVideoElement;
     getChannelUrl: () => string | undefined;
     getStartTime: () => number;
+    /** A catch-up archive's timeline: positions and resume on its clock. */
+    timeline?: () => WebVideoTimeline | null;
+    /** Applies the resume point; defaults to seeking the element. */
+    resumeAt?: (
+        seconds: number,
+        seekElement: (seconds: number) => void
+    ) => void;
     emitPlaybackIssue: (issue: PlaybackDiagnostic | null) => void;
     emitTimeUpdate: (value: PlayerTimeUpdate) => void;
     emitPlaybackEnded: () => void;
@@ -23,18 +34,31 @@ export class HtmlVideoElementSession {
     private attached = false;
 
     private readonly handleNativePlaybackError = (): void => {
+        this.reportPlaybackError(this.config.video.error);
+    };
+
+    /** A `<source>` that cannot load reports only on itself, not the video. */
+    private readonly handleSourceError = (event: Event): void => {
+        if (event.target instanceof HTMLSourceElement) {
+            this.reportPlaybackError(SOURCE_NOT_SUPPORTED);
+        }
+    };
+
+    private reportPlaybackError(error: Pick<MediaError, 'code'> | null): void {
         const video = this.config.video;
+        // A failed seek never ticks; recovery resumes from its target.
+        if (video.seeking) this.handleTimeUpdate();
         const url = this.config.getChannelUrl() ?? video.currentSrc;
         this.config.emitPlaybackIssue(
             classifyNativePlaybackIssue(
-                video.error,
+                error,
                 createPlaybackSourceMetadata({
                     url,
                     player: InlinePlaybackPlayer.Html5,
                 })
             )
         );
-    };
+    }
 
     private readonly handlePlaying = (): void => {
         this.clearPlaybackIssue();
@@ -52,17 +76,23 @@ export class HtmlVideoElementSession {
     };
 
     private readonly handleLoadedMetadata = (): void => {
+        const seekElement = (seconds: number) => {
+            this.config.video.currentTime = seconds;
+        };
         const startTime = this.config.getStartTime();
-        if (startTime > 0) {
-            this.config.video.currentTime = startTime;
+        if (this.config.resumeAt) {
+            this.config.resumeAt(startTime, seekElement);
+        } else if (startTime > 0) {
+            seekElement(startTime);
         }
     };
 
     private readonly handleTimeUpdate = (): void => {
         const video = this.config.video;
+        const archive = this.config.timeline?.();
         this.config.emitTimeUpdate({
-            currentTime: video.currentTime,
-            duration: video.duration,
+            currentTime: archive?.position() ?? video.currentTime,
+            duration: archive?.duration() ?? video.duration,
             playing: !video.paused && !video.seeking,
         });
     };
@@ -93,6 +123,12 @@ export class HtmlVideoElementSession {
         for (const [event, listener] of this.listeners) {
             this.config.video.addEventListener(event, listener);
         }
+        // Error events do not bubble, but the video sees them on the way down.
+        this.config.video.addEventListener(
+            'error',
+            this.handleSourceError,
+            true
+        );
     }
 
     play(): void {
@@ -115,5 +151,10 @@ export class HtmlVideoElementSession {
         for (const [event, listener] of this.listeners) {
             this.config.video.removeEventListener(event, listener);
         }
+        this.config.video.removeEventListener(
+            'error',
+            this.handleSourceError,
+            true
+        );
     }
 }

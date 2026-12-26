@@ -2,13 +2,13 @@ import { Injectable, inject, linkedSignal, signal } from '@angular/core';
 import {
     TmdbEnrichmentService,
     TmdbRuntimeService,
-    extractYear,
     tmdbBackdropUrl,
     tmdbPosterUrl,
     type TmdbMatchChoice,
     type TmdbMatchIdentity,
     type TmdbMatchService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     DashboardTmdbMatchItem,
@@ -19,6 +19,9 @@ import {
     resolveDashboardTmdbDetails,
     type DashboardTmdbPosterOptions,
 } from '@iptvnator/workspace/dashboard/data-access';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 /** TMDB metadata for featured titles and Continue Watching posters. */
 export interface DashboardHeroTmdbExtras {
@@ -193,8 +196,9 @@ export class DashboardHeroTmdbService {
         const matches = this.matches();
         if (identity && !matches) {
             const loading = this.loadMatches();
-            // Signal consumers re-evaluate when the match store arrives.
-            if (expectedKey !== undefined) return Promise.resolve(null);
+            // Signal consumers re-evaluate under the resolved key. Until
+            // then a pending match must not look like a completed miss.
+            if (expectedKey !== undefined) return loading.then(() => null);
             return loading.then((matches) =>
                 matches
                     ? this.getExtras(item, position, undefined, poster)
@@ -290,7 +294,7 @@ export class DashboardHeroTmdbService {
             );
             return resolved?.details ? toHeroExtras(resolved.details) : null;
         } catch (error) {
-            console.warn('Dashboard hero TMDB extras failed:', error);
+            logger.warn('Dashboard hero TMDB extras failed:', error);
             return null;
         }
     }

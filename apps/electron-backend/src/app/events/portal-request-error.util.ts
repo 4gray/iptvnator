@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { loadAxios } from '../util/lazy-axios';
 
 /**
  * Stand-in for a request URL that could not be parsed. The raw string must
@@ -36,7 +36,7 @@ export function formatPortalRequestError(
     requestUrl: string,
     action?: string
 ): PortalRequestErrorLog {
-    let parsedUrl: URL | null = null;
+    let parsedUrl: URL | null;
     try {
         parsedUrl = new URL(requestUrl);
     } catch {
@@ -48,7 +48,7 @@ export function formatPortalRequestError(
         pathname: parsedUrl?.pathname ?? UNPARSEABLE_URL_VALUE,
     };
 
-    if (axios.isAxiosError(error)) {
+    if (loadAxios().isAxiosError(error)) {
         return {
             ...base,
             type: 'AxiosError',

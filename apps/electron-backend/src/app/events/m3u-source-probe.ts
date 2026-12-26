@@ -1,7 +1,6 @@
 import { ipcMain } from 'electron';
 import type { Readable } from 'node:stream';
 import {
-    M3U_SOURCE_PROBE,
     SourceProbeContext,
     SourceHealthResult,
     sourceHealthUnknown,
@@ -9,9 +8,10 @@ import {
 import { createPlaylistAgentFactory } from '../util/secure-https';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 import { sourceProbeControl } from './source-probe-control';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 const LIMIT = 65536;
-export function looksLikeM3u(text: string): boolean {
+function looksLikeM3u(text: string): boolean {
     const value = text.replace(/^\uFEFF/, '').trimStart();
     return (
         /^#EXTM3U(?:\s|$)/.test(value) ||
@@ -101,7 +101,7 @@ export async function probeM3uSource(
     }
 }
 export function registerM3uSourceProbe() {
-    ipcMain.handle(M3U_SOURCE_PROBE, (event, payload) =>
+    handleBridgeInvoke(ipcMain, 'probeM3uSource', (event, payload) =>
         probeM3uSource(payload, event.sender.id)
     );
 }

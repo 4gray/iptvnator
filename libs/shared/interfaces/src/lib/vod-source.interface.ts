@@ -5,6 +5,7 @@
  * as a fact. Every metadata field therefore carries WHERE its value came from,
  * and consumers branch on that provenance instead of on the value alone.
  */
+import type { SourceStatus } from './source-reachability';
 
 /**
  * Where a metadata value came from, in descending order of trust.
@@ -16,7 +17,7 @@
  * v1 only ever produces `probe` for reachability and latency: reading real
  * codecs would need ffprobe, which this app does not ship.
  */
-export type VodSourceProvenance = 'api' | 'parsed' | 'probe';
+type VodSourceProvenance = 'api' | 'parsed' | 'probe';
 
 /**
  * A metadata value tagged with its origin. Absent (`undefined`) means "we do
@@ -29,7 +30,7 @@ export interface VodSourceField<T = string> {
 }
 
 /** How confidently this source was matched to the movie being viewed. */
-export type VodSourceMatchConfidence = 'exact' | 'fuzzy';
+type VodSourceMatchConfidence = 'exact' | 'fuzzy';
 
 /** How the whole source list was matched — drives the popover header text. */
 export type VodSourceMatchKind = 'tmdb' | 'title-year';
@@ -37,7 +38,7 @@ export type VodSourceMatchKind = 'tmdb' | 'title-year';
 export type VodSourcePortalType = 'xtream' | 'stalker' | 'm3u';
 
 /** Outcome of an on-demand availability probe. */
-export type VodSourceProbeStatus =
+type VodSourceProbeStatus =
     | 'idle'
     | 'probing'
     /** Reachable: HEAD (or the Range-GET fallback) returned a success status */
@@ -161,6 +162,21 @@ export interface VodSourceDescriptor extends VodSourceCandidate {
     /** Already attempted this session — failover must not retry it. */
     isTried: boolean;
     probe: VodSourceProbeResult;
+    /** What the Sources page knows about the playlist; absent when nothing. */
+    playlistStatus?: SourceStatus;
+}
+
+/**
+ * Whether the playlist behind a copy is known not to answer. A copy that was
+ * itself reached, or the one in use, is the better evidence.
+ */
+export function isVodSourceUnreachable(source: VodSourceDescriptor): boolean {
+    const state = source.playlistStatus?.reachability;
+    return (
+        (state === 'bad' || state === 'expired') &&
+        source.probe.status !== 'ok' &&
+        !source.isActive
+    );
 }
 
 /**

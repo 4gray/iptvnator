@@ -110,6 +110,15 @@
             testId="vod-primary-action"
             (pressed)="onPrimaryAction()"
         />
+        @if (hero.startOver(); as startOver) {
+            <app-detail-icon-button
+                [label]="'XTREAM.RESTART' | translate"
+                icon="replay"
+                [disabled]="startOver.disabled ?? false"
+                testId="vod-start-over"
+                (pressed)="runMenuAction(startOver.id)"
+            />
+        }
         @if (trailerEmbedUrl()) {
             <app-detail-action-button
                 variant="secondary"
@@ -191,7 +200,7 @@
 
         <app-vod-more-menu
             [tmdbMatch]="tmdbMatch()"
-            [sections]="hero.menuSections()"
+            [sections]="explore.withMenu(hero.menuSections())"
             [label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
             testId="vod-more-menu"
             (selected)="runMenuAction($event)"

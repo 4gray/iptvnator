@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import {
+    EpgChannelLogoService,
+    EpgRuntimeBridgeService,
+} from '@iptvnator/epg/data-access';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
@@ -83,6 +87,17 @@ describe('M3uEpgGuideSourceService', () => {
         TestBed.configureTestingModule({
             providers: [
                 M3uEpgGuideSourceService,
+                {
+                    provide: PlaylistContextFacade,
+                    useValue: { activePlaylist: signal(null) },
+                },
+                {
+                    provide: EpgChannelLogoService,
+                    useValue: {
+                        logoFor: (own: string | null) => own ?? '',
+                        requestFor: jest.fn(),
+                    },
+                },
                 { provide: Store, useValue: { dispatch } },
                 {
                     provide: NotificationService,
@@ -260,8 +275,7 @@ describe('M3uEpgGuideSourceService', () => {
     });
 
     it('keeps duplicate channel ids apart and activates the row that was clicked', () => {
-        // `createChannel` falls back to the URL as the id, so one stream
-        // listed twice yields two channels sharing an id. A real id can also
+        // Two entries for one stream can share an id. A real id can also
         // look like a generated suffix (`x#1`), so suffixing the repeats made
         // the third row collide with the second; the position prefix cannot.
         const duplicated = signal<Channel[]>([

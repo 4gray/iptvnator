@@ -36,6 +36,7 @@ import {
     xtreamCollectionId,
     mapCategoryTypeToDbType,
     XtreamOperationOptions,
+    awaitRemoteGate,
     XtreamCategoryFromDb,
     XtreamContentItem,
     XtreamPlaylistData,
@@ -242,6 +243,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 this.pendingRestoreService.get(playlistId)
                     ?.preservePlaybackPositions)
         ) {
+            await awaitRemoteGate(options);
             const { clearIncompleteCatalog } =
                 await import('./xtream-category-import');
             options?.signal?.throwIfAborted();
@@ -270,6 +272,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             return cached;
         }
 
+        await awaitRemoteGate(options);
         const { loadRemoteCategories } =
             await import('./xtream-category-import');
         options?.signal?.throwIfAborted();
@@ -396,6 +399,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         }
 
         // Fetch from API
+        await awaitRemoteGate(options);
         options?.onPhaseChange?.(
             type === 'live'
                 ? 'loading-live'
@@ -442,6 +446,19 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
 
         // Return from cache (now populated)
         return this.dbService.getXtreamContent(playlistId, type);
+    }
+
+    async getContentHead(
+        playlistId: string,
+        type: Exclude<StreamType, 'live'>,
+        limit: number
+    ): Promise<XtreamContentItem[]> {
+        // The same fail-closed gates as the list it is the first page of.
+        if (this.parentalLock.withholdsEverything?.()) {
+            return [];
+        }
+        if (!(await this.isEnabled(playlistId, type))) return [];
+        return this.dbService.getXtreamContentHead(playlistId, type, limit);
     }
 
     async getCachedContent(

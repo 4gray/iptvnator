@@ -249,7 +249,7 @@ export function escapeMarketingSvg(value: string): string {
 }
 
 /** `WIDTHxHEIGHT` query value; falls back to a square 256 px logo. */
-export function parseMarketingLogoSize(size: string | undefined): {
+function parseMarketingLogoSize(size: string | undefined): {
     width: number;
     height: number;
 } {

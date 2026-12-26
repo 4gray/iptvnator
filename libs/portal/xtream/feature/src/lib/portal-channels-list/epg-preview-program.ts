@@ -20,7 +20,7 @@ import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
  * when it is present; the ISO string is the fallback. `NaN` when neither
  * form parses, so callers must check before comparing.
  */
-export function epgBoundaryMs(
+function epgBoundaryMs(
     dateValue: string | undefined,
     unixTimestampValue: string | undefined
 ): number {
@@ -33,7 +33,7 @@ export function epgBoundaryMs(
 }
 
 /** Same boundary in whole seconds, or `null` when neither form parses. */
-export function epgBoundarySeconds(
+function epgBoundarySeconds(
     dateValue: string | undefined,
     unixTimestampValue: string | undefined
 ): number | null {

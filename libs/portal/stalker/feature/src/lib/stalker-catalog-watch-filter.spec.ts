@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    StalkerStore,
-    StalkerVodSource,
-} from '@iptvnator/portal/stalker/data-access';
+import { StalkerVodSource } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
@@ -64,6 +62,8 @@ describe('Stalker catalog hide watched', () => {
             selectedContentType: signal('vod'),
             selectedCategoryId: signal('*'),
             searchPhrase: signal(''),
+            activeGenre: signal<string | null>(null),
+            contentSortMode: signal('date-desc'),
             selectedItem: signal<StalkerVodSource | null>(null),
             page: signal(0),
             getPaginatedContent: signal<StalkerVodSource[]>([{ id: 1 }]),
@@ -326,7 +326,7 @@ describe('Stalker catalog hide watched', () => {
         expect(store.page()).toBe(1);
     });
 
-    it.each(['category', 'search', 'filter', 'portal'])(
+    it.each(['category', 'search', 'sort', 'filter', 'portal'])(
         'cancels continuation when %s changes',
         async (change) => {
             filter.setEnabled(true);
@@ -335,6 +335,7 @@ describe('Stalker catalog hide watched', () => {
             await flush();
             if (change === 'category') store.selectedCategoryId.set('2');
             if (change === 'search') store.searchPhrase.set('new');
+            if (change === 'sort') store.contentSortMode.set('name-asc');
             if (change === 'filter') filter.setEnabled(false);
             if (change === 'portal') store.currentPlaylist.set({ _id: 'b' });
             await flush();

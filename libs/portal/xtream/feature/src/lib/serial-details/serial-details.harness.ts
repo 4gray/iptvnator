@@ -1,3 +1,4 @@
+import { Store } from '@ngrx/store';
 import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -12,12 +13,13 @@ import {
     PORTAL_PLAYER,
     SeriesResumeTarget,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
-    DownloadsService,
+    DataService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import {
     PlaybackPositionData,
     VideoPlayer,
@@ -168,6 +170,12 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.routeParams.next({ categoryId: '3', serialId: '103' });
 }
 
+/** What the error page asks about the failed source. */
+const SOURCE_STATUS_STUBS = [
+    { provide: DataService, useValue: {} },
+    { provide: Store, useValue: { selectSignal: () => signal([]) } },
+];
+
 export async function configureSerialDetailsTestBed(
     stubs: SerialDetailsStubs
 ): Promise<void> {
@@ -213,6 +221,7 @@ export async function configureSerialDetailsTestBed(
                     isTmdbEpisodeMetadataPending: jest.fn(() => false),
                 },
             },
+            ...SOURCE_STATUS_STUBS,
             {
                 provide: SettingsStore,
                 useValue: {

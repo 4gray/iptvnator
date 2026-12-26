@@ -1,17 +1,23 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+import {
+    EpgRuntimeBridgeService,
+    injectGuideChannelLogos,
+} from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
     resolveChannelEpgLookupKey,
 } from '@iptvnator/m3u-state';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     applyChannelNameStrip,
     getM3uArchiveDays,
+    normalizeEpgUrls,
     isM3uCatchupPlaybackSupported,
     resolveM3uCatchupUrl,
 } from '@iptvnator/shared/m3u-utils';
@@ -67,6 +73,12 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly notifications = inject(NotificationService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly playlist = inject(PlaylistContextFacade).activePlaylist;
+    /** Same source scope as the channel list's icon lookup. */
+    private readonly logos = injectGuideChannelLogos<EpgGuideChannel>(
+        (row) => row.epgKey,
+        () => normalizeEpgUrls(this.playlist()?.epgUrls ?? [])
+    );
     private readonly translate = inject(TranslateService);
 
     private readonly inputs = signal<M3uEpgGuideInputs | null>(null);
@@ -135,9 +147,8 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
 
     /**
      * Rows the guide renders, each with an id that is unique within the scope.
-     * `createChannel` falls back to the stream URL for an M3U entry without an
-     * explicit id, so one stream listed in two groups — or simply repeated —
-     * yields two channels sharing an id. The guide keys its programme, status
+     * A stream listed twice can have the same id in both groups, for
+     * example when its URL is the id. The guide keys its programme, status
      * and selection maps by row id, so duplicates used to collide: both rows
      * lit up as playing and activating either one played the first.
      * Every row is therefore prefixed with its position in the scope: two rows
@@ -293,9 +304,13 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         }
     }
 
+    /** `logoUrl` is the playlist's tvg-logo; guide icons arrive per window. */
+    readonly channelLogo = this.logos.logo;
+
     async loadPrograms(
         window: EpgGuideWindow
     ): Promise<Map<string, EpgProgram[]>> {
+        this.logos.request(window.channels);
         const keyed = this.keyedChannels(window.channels);
         const result = new Map<string, EpgProgram[]>();
         if (keyed.length === 0) {

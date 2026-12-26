@@ -2,12 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { TranslateModule } from '@ngx-translate/core';
-import { type RecordingItem, RecordingsService } from '@iptvnator/services';
+import {
+    type RecordingItem,
+    RecordingsService,
+} from '@iptvnator/services/recordings';
 import { DialogService } from '@iptvnator/ui/components';
 import { RecordingManagerActionsService } from './recording-manager-actions.service';
 
 describe('RecordingManagerActionsService remove confirmation', () => {
-    const openConfirmDialog = jest.fn();
+    const openConfirmDialog = vi.fn();
 
     function setup(): RecordingManagerActionsService {
         TestBed.configureTestingModule({
@@ -16,7 +19,7 @@ describe('RecordingManagerActionsService remove confirmation', () => {
                 RecordingManagerActionsService,
                 { provide: RecordingsService, useValue: {} },
                 { provide: DialogService, useValue: { openConfirmDialog } },
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
             ],
         });
         return TestBed.inject(RecordingManagerActionsService);
@@ -55,12 +58,12 @@ describe('RecordingManagerActionsService remove confirmation', () => {
 
 describe('RecordingManagerActionsService failure messages', () => {
     const recordings = {
-        stopRecording: jest.fn(),
-        playFile: jest.fn(),
-        revealFile: jest.fn(),
-        loadRecordings: jest.fn().mockResolvedValue(undefined),
+        stopRecording: vi.fn(),
+        playFile: vi.fn(),
+        revealFile: vi.fn(),
+        loadRecordings: vi.fn().mockResolvedValue(undefined),
     };
-    const error = jest.fn();
+    const error = vi.fn();
     const item = {
         id: 3,
         status: 'completed',

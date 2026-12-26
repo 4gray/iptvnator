@@ -1,4 +1,4 @@
-import type { TmdbMatchContext } from '@iptvnator/services';
+import type { TmdbMatchContext } from '@iptvnator/shared/tmdb-runtime';
 import {
     Component,
     computed,
@@ -13,7 +13,9 @@ import { NotificationService } from '@iptvnator/services/notifications';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    AgeRatingChipComponent,
+    exploreTargetFromMatch,
+    injectExploreMenuEntry,
+    SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
     DetailActionsTemplateDirective,
@@ -23,7 +25,6 @@ import {
     DetailSectionHeaderComponent,
     DetailTagsTemplateDirective,
     EpisodeSkeletonComponent,
-    MetaChipComponent,
     PortalDetailShellComponent,
     SeasonContainerComponent,
     SeasonContainerPlaybackToggleRequest,
@@ -38,14 +39,16 @@ import {
 import {
     registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     buildUpNextRailItems,
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
+    PortalInlineSkipEpisodeDirective,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import {
     TmdbEnrichedCastMember,
     XtreamSerieDetails,
@@ -65,6 +68,7 @@ import { createSerialPlaybackSessionKey } from './serial-playback-session-key';
 import { SerialDetailsHeroPresenter } from './serial-details-hero.presenter';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import { SerialDetailsDownloadAdapterService } from './serial-details-download-adapter.service';
+import { XtreamDetailLoadErrorComponent } from '../xtream-detail-load-error/xtream-detail-load-error.component';
 
 @Component({
     selector: 'app-serial-details',
@@ -94,7 +98,7 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        AgeRatingChipComponent,
+        SeriesDetailTagsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionsTemplateDirective,
@@ -104,13 +108,14 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
         DetailSectionHeaderComponent,
         DetailTagsTemplateDirective,
         EpisodeSkeletonComponent,
-        MetaChipComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
+        PortalInlineSkipEpisodeDirective,
         SeasonContainerComponent,
         SimilarRailComponent,
         TranslatePipe,
         VodMoreMenuComponent,
+        XtreamDetailLoadErrorComponent,
     ],
 })
 export class SerialDetailsComponent implements OnDestroy {
@@ -121,6 +126,7 @@ export class SerialDetailsComponent implements OnDestroy {
 
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(SerialDetailsPlaybackService);
+    private readonly miniPlayer = inject(MiniPlayerService);
     private readonly notifications = inject(NotificationService);
 
     readonly heroPresenter = inject(SerialDetailsHeroPresenter);
@@ -144,6 +150,10 @@ export class SerialDetailsComponent implements OnDestroy {
             tmdbId: item.info.tmdb_id,
         };
     });
+    /** Settings → Labs → Explore: "Explore connections" in the menu. */
+    readonly explore = injectExploreMenuEntry(() =>
+        exploreTargetFromMatch(this.tmdbMatch())
+    );
     readonly selectedContentType = this.xtreamStore.selectedContentType;
     readonly scrollToCast = scrollToCastCrewRow;
     readonly isFavorite = this.xtreamStore.isFavorite;
@@ -157,6 +167,10 @@ export class SerialDetailsComponent implements OnDestroy {
     private readonly routeState = inject(SerialDetailsRouteService);
     private readonly routeParams = this.routeState.params;
     readonly providerOnly = this.routeState.providerOnly;
+    readonly detailsStalled = this.routeState.detailsStalled;
+    readonly addressedSeriesId = computed(() =>
+        Number(this.routeParams()['serialId'])
+    );
 
     // Episode playback state, re-exposed for the template.
     readonly inlinePlayback = this.playback.inlinePlayback;
@@ -382,8 +396,13 @@ export class SerialDetailsComponent implements OnDestroy {
         return info.backdrop_path?.[0];
     }
 
+    retryDetails(): void {
+        this.routeState.retry();
+    }
+
     goBack(): void {
-        this.playback.closeInlinePlayer();
+        // With the mini player on, a playing episode moves into the window.
+        if (!this.miniPlayer.enabled()) this.playback.closeInlinePlayer();
         this.navigation.back();
     }
 

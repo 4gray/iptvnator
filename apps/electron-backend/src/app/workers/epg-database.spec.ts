@@ -8,14 +8,16 @@ import {
     EpgDatabaseClearOperation,
     EpgDatabaseSourceClearOperation,
 } from './epg-database';
-import { retainedProgrammeStart } from './epg-import-coverage';
-import type { ParsedChannel } from './epg-streaming-parser';
+import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
+import type { ParsedChannel } from '@iptvnator/shared/epg-parser';
+import type { EpgArchiveRetentionResult } from './test-stubs/epg-archive-retention-scenario';
 import type { EpgCoverageReplacementResult } from './test-stubs/epg-coverage-replacement-scenario';
 import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-scenario';
 
 function createDatabaseMock(exec: jest.Mock) {
     const database = {
         close: jest.fn(),
+        inTransaction: true,
         exec,
         pragma: jest.fn(),
     };
@@ -41,13 +43,19 @@ function createEpgDatabaseMock(
         const normalized = normalizeSql(statement);
         const run = jest.fn();
         const get = jest.fn(() =>
-            options.dedupIndexExists ? { 1: 1 } : undefined
+            statement.includes("type = 'index'") && options.dedupIndexExists
+                ? { 1: 1 }
+                : undefined
         );
+        const all = jest.fn(() => []);
+        const iterate = jest.fn(function* () {
+            yield* [];
+        });
         statements.set(normalized, run);
-        return { run, get };
+        return { run, get, all, iterate };
     });
     const transaction = jest.fn((callback: (rows: unknown[]) => void) => {
-        return (rows: unknown[]) => callback(rows);
+        return Object.assign(callback, { immediate: callback });
     });
     const database = {
         close: jest.fn(),
@@ -68,17 +76,19 @@ describe('EpgDatabase', () => {
         const { Database, database, statements } = createEpgDatabaseMock();
         const epgDb = new EpgDatabase(Database);
         epgDb.insertChannels(
-            [{
-                id: 'aliases.channel',
-                displayName: [
-                    { lang: '', value: 'Primary Name' },
-                    { lang: 'es', value: 'Alias Name' },
-                    { lang: 'en', value: 'Alias Name' },
-                    { lang: '', value: '   ' },
-                ],
-                icon: [],
-                url: [],
-            }],
+            [
+                {
+                    id: 'aliases.channel',
+                    displayName: [
+                        { lang: '', value: 'Primary Name' },
+                        { lang: 'es', value: 'Alias Name' },
+                        { lang: 'en', value: 'Alias Name' },
+                        { lang: '', value: '   ' },
+                    ],
+                    icon: [],
+                    url: [],
+                },
+            ],
             sourceUrl
         );
 
@@ -88,7 +98,8 @@ describe('EpgDatabase', () => {
         const aliasSql =
             'INSERT OR IGNORE INTO epg_channel_names (channel_id, source_url, display_name) VALUES (?, ?, ?)';
 
-        if (!primarySql) throw new Error('Primary channel insert was not prepared');
+        if (!primarySql)
+            throw new Error('Primary channel insert was not prepared');
         expect(statements.get(primarySql)).toHaveBeenCalledWith(
             'aliases.channel',
             'Primary Name',
@@ -130,9 +141,15 @@ describe('EpgDatabase', () => {
         const preparedSql = database.prepare.mock.calls.map(([sql]) =>
             normalizeSql(sql)
         );
+        const startEpoch = epgSqlTimestamp(
+            String.raw,
+            'start',
+            (timestamp) => `unixepoch(${timestamp}, 'subsec')`,
+            'xmltv_legacy_epoch(start)'
+        );
         const deleteExpiredProgrammesSql = normalizeSql(`
             DELETE FROM epg_programs
-            WHERE source_url = @sourceUrl AND NOT ${retainedProgrammeStart('start')}
+            WHERE source_url = @sourceUrl AND NOT COALESCE(${startEpoch} >= @archiveCutoff, 0)
         `);
         const deleteOrphanChannelsSql = normalizeSql(`
             DELETE FROM epg_channels
@@ -150,9 +167,9 @@ describe('EpgDatabase', () => {
 
         expect(preparedSql).toContain(deleteExpiredProgrammesSql);
         expect(preparedSql).toContain(deleteOrphanChannelsSql);
-        // A refresh must not wipe the whole source: the last 7 days of
-        // programmes stay behind so catch-up remains browsable (#1138),
-        // and other sources' shared channels must not cascade away.
+        // A refresh must not wipe the whole source: the fallback archive
+        // window keeps recent programmes browsable (#1138), and other
+        // sources' shared channels must not cascade away.
         expect(preparedSql).not.toContain(
             'DELETE FROM epg_programs WHERE source_url = ?'
         );
@@ -280,6 +297,28 @@ describe('EpgDatabase', () => {
         }
     });
 
+    it.each([
+        ['0', 'cache_size = -8192', 'mmap_size = 0'],
+        ['1', 'cache_size = -64000', 'mmap_size = 268435456'],
+    ])(
+        'sets the EPG writer memory budget with fast import disabled=%s',
+        (disabled, cache, mapping) => {
+            const env = jest.replaceProperty(process, 'env', {
+                ...process.env,
+                IPTVNATOR_DISABLE_EPG_FAST_IMPORT: disabled,
+                IPTVNATOR_DISABLE_EPG_WAL_TUNING: '0',
+            });
+            try {
+                const { Database, database } = createEpgDatabaseMock();
+                new EpgDatabase(Database);
+                expect(database.pragma).toHaveBeenCalledWith(cache);
+                expect(database.pragma).toHaveBeenCalledWith(mapping);
+            } finally {
+                env.restore();
+            }
+        }
+    );
+
     it('skips WAL cache tuning pragmas when IPTVNATOR_DISABLE_EPG_WAL_TUNING=1', () => {
         const previous = process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'];
         process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] = '1';
@@ -292,8 +331,9 @@ describe('EpgDatabase', () => {
                 String(sql)
             );
             expect(pragmas).not.toContain('synchronous = NORMAL');
-            expect(pragmas).not.toContain('cache_size = -64000');
-            expect(pragmas).not.toContain('mmap_size = 268435456');
+            expect(
+                pragmas.some((sql) => /^(cache|mmap)_size/.test(sql))
+            ).toBe(false);
         } finally {
             if (previous === undefined) {
                 delete process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'];
@@ -441,6 +481,50 @@ describe('EpgDatabase', () => {
         }
     });
 
+    it('keeps past programmes for each source archive window through a synthetic XMLTV refresh', () => {
+        const moduleUrl = pathToFileURL(
+            resolve(__dirname, 'test-stubs/epg-archive-retention-scenario.ts')
+        ).href;
+        const script = `import { mock } from 'node:test';
+            mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-03T12:00:00Z') });
+            const { runEpgArchiveRetentionScenario } = await import(${JSON.stringify(moduleUrl)});
+            const result = runEpgArchiveRetentionScenario();
+            process.stdout.write('RESULT:' + JSON.stringify(result));`;
+        const output = execFileSync(
+            createRequire(__filename)('electron'),
+            ['--input-type=module', '--import', 'tsx', '--eval', script],
+            {
+                cwd: process.cwd(),
+                encoding: 'utf8',
+                timeout: 30000,
+                env: {
+                    ...process.env,
+                    ELECTRON_RUN_AS_NODE: '1',
+                    TZ: 'Europe/Madrid',
+                    TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
+                },
+            }
+        );
+        const resultLine = output
+            .split('\n')
+            .find((line) => line.startsWith('RESULT:'));
+        expect(resultLine).toBeDefined();
+        const result = JSON.parse(
+            resultLine ? resultLine.slice('RESULT:'.length) : '{}'
+        ) as EpgArchiveRetentionResult;
+
+        expect(result.xtreamTitles).toEqual(['archive:xtream:inside']);
+        expect(result.m3uTitles).toEqual(['archive:m3u:inside']);
+        expect(result.cappedTitles).toEqual(['archive:capped:inside']);
+        expect(result.manualTitles).toEqual(['archive:manual:inside']);
+        expect(result.defaultTitles).toEqual(['archive:fallback:inside']);
+        expect(result.shortTitles).toEqual(['archive:short:inside']);
+        expect(result.nameTitles).toEqual(['archive:name:inside']);
+        expect(result.providerFallbackTitles).toEqual([
+            'archive:providerFallback:inside',
+        ]);
+    }, 30000);
+
     it('replaces covered historical windows cleanly across real SQLite imports without breaking archives, gaps, or other sources', () => {
         const moduleUrl = pathToFileURL(
             resolve(
@@ -547,6 +631,20 @@ describe('EpgDatabaseClearOperation', () => {
             'DELETE FROM epg_channels',
             'COMMIT',
         ]);
+    });
+
+    it('preserves the original disk error after automatic rollback', () => {
+        const failure = new Error('database or disk is full');
+        const exec = jest.fn((statement: string) => {
+            if (statement === 'DELETE FROM epg_programs') throw failure;
+            if (statement === 'ROLLBACK') throw new Error('no transaction');
+        });
+        const { Database, database } = createDatabaseMock(exec);
+        database.inTransaction = false;
+        expect(() => new EpgDatabaseClearOperation(Database).run()).toThrow(
+            failure
+        );
+        expect(exec).not.toHaveBeenCalledWith('ROLLBACK');
     });
 
     it('rolls back when either delete fails', () => {

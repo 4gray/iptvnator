@@ -1,0 +1,145 @@
+/* Chrome engines without CSS Grid retain the current layout in Flexbox.
+ * Modern engines keep all their existing Grid styles. */
+@supports not (display: grid) {
+    .poster-grid,
+    .station-grid,
+    .diagnostics-facts {
+        display: flex;
+        flex-wrap: wrap;
+        grid-gap: 0;
+    }
+    .poster-grid > * {
+        flex: 0 0 auto;
+        width: calc((100% - 5 * var(--tv-card-gap)) / 6 - 1px);
+        min-width: 0;
+        margin-right: var(--tv-card-gap);
+        margin-bottom: 40px;
+    }
+    .poster-grid > :nth-child(6n) {
+        margin-right: 0;
+    }
+    .station-grid > * {
+        flex: 0 0 auto;
+        width: calc((100% - 2 * var(--tv-space-3)) / 3 - 1px);
+        min-width: 0;
+        margin-right: var(--tv-space-3);
+        margin-bottom: var(--tv-space-3);
+    }
+    .station-grid > :nth-child(3n) {
+        margin-right: 0;
+    }
+    .live-layout,
+    .programme-guide-body,
+    .about-columns {
+        display: flex;
+        grid-gap: 0;
+    }
+    .live-layout > :first-child {
+        flex: 0 0 57%;
+        margin-right: 36px;
+    }
+    .live-layout > :last-child,
+    .programme-guide-body > :last-child,
+    .about-columns > :last-child {
+        flex: 1;
+        min-width: 0;
+    }
+    .programme-guide-body > :first-child {
+        flex: 0 0 52%;
+        min-width: 0;
+        margin-right: 44px;
+    }
+    .about-columns > :first-child {
+        flex: 0 0 55%;
+        min-width: 0;
+        margin-right: 36px;
+    }
+    .diagnostics-facts > * {
+        flex: 1 0 220px;
+        margin-right: var(--tv-space-4);
+    }
+    .tv-up-next__placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    @media (max-width: 1400px) {
+        .poster-grid > * {
+            width: calc((100% - 4 * var(--tv-card-gap)) / 5 - 1px);
+        }
+        .poster-grid > :nth-child(6n) {
+            margin-right: var(--tv-card-gap);
+        }
+        .poster-grid > :nth-child(5n) {
+            margin-right: 0;
+        }
+        .live-layout > :first-child {
+            margin-right: 24px;
+        }
+        .about-columns {
+            flex-direction: column;
+        }
+        .about-columns > :first-child {
+            flex: auto;
+            margin: 0 0 16px;
+        }
+    }
+    @media (max-width: 900px) {
+        .poster-grid > * {
+            width: calc((100% - 2 * var(--tv-card-gap)) / 3 - 1px);
+        }
+        .poster-grid > :nth-child(5n) {
+            margin-right: var(--tv-card-gap);
+        }
+        .poster-grid > :nth-child(3n) {
+            margin-right: 0;
+        }
+        .station-grid > * {
+            width: calc((100% - var(--tv-space-3)) / 2 - 1px);
+        }
+        .station-grid > :nth-child(3n) {
+            margin-right: var(--tv-space-3);
+        }
+        .station-grid > :nth-child(2n) {
+            margin-right: 0;
+        }
+        .live-layout > :first-child {
+            flex-basis: 60%;
+            margin-right: 18px;
+        }
+    }
+}
+
+/* Unsupported selectors invalidate their entire comma-separated rule on
+ * Chrome 53. Expand from focus only in remote mode; pointer mode opens
+ * solely from MainRail's explicit rail-open state. */
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within::before,
+.tv-legacy-focus.tv-pointer aside.rail-open::before {
+    opacity: 1;
+}
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within .wordmark::after,
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within .nav-label,
+.tv-legacy-focus.tv-pointer aside.rail-open .wordmark::after,
+.tv-legacy-focus.tv-pointer aside.rail-open .nav-label {
+    opacity: 1;
+}
+.tv-legacy-focus:not(.tv-pointer) aside.tv-focus-within nav button::before,
+.tv-legacy-focus.tv-pointer aside.rail-open nav button::before {
+    width: calc(var(--tv-rail-open) - 2 * var(--tv-rail-inset));
+}
+.tv-legacy-focus .check.tv-focus-within {
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
+    border-radius: var(--tv-control-radius);
+    box-shadow: 0 0 0 12px var(--tv-focus-bg);
+}
+.tv-legacy-focus .rail.tv-focus-within > .poster-card:not(:focus),
+.tv-legacy-focus .rail.tv-focus-within > .channel-card:not(:focus),
+.tv-legacy-focus .rail.tv-focus-within > .person-chip:not(:focus),
+.tv-legacy-focus .people-list.tv-focus-within .person-chip:not(:focus),
+.tv-legacy-focus .station-grid.tv-focus-within .channel-card:not(:focus),
+.tv-legacy-focus .rail.tv-focus-within > .resume-entry:not(.tv-focus-within),
+.tv-legacy-focus .episode-rail.tv-focus-within > .episode:not(:focus),
+.tv-legacy-focus .poster-grid.tv-focus-within .poster-card:not(:focus) {
+    opacity: var(--tv-unfocused-opacity);
+}

@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     Catalog,
+    tvCatalogPageSize,
     CatalogSort,
     Kind,
     Media,
@@ -47,8 +48,9 @@ export class StalkerProvider implements ProviderClient {
     ) {
         this.session = new StalkerSession(source, transport, save);
         this.bulk = new StalkerEpgBulk(this.session);
-        this.pages = new StalkerPagedCatalog((params, signal) =>
-            this.session.request(params, signal)
+        this.pages = new StalkerPagedCatalog(
+            (params, signal) => this.session.request(params, signal),
+            tvCatalogPageSize()
         );
     }
     connect(signal: AbortSignal) {
@@ -116,12 +118,15 @@ export class StalkerProvider implements ProviderClient {
                     signal
                 )
             )
-        ).map((c) => ({ id: text(c.id), name: text(c.title ?? c.name) }));
+        ).map((c) => ({
+            id: text(c.category_id ?? c.id),
+            name: text(c.category_name ?? c.title ?? c.name),
+        }));
         const response = await this.pages.load(
             {
                 type,
                 category: category || '*',
-                genre: category || '*',
+                genre: kind === 'movie' ? '0' : category || '*',
                 search: query,
                 ...(kind !== 'live' && sort !== 'provider'
                     ? { sortby: sort === 'recent' ? 'added' : 'name' }

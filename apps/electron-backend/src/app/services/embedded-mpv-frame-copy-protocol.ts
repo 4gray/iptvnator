@@ -4,6 +4,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { joinMpvHeaderFields } from '../util/mpv-string-list.util';
 import type { NativeEmbeddedMpvSessionSnapshot } from './embedded-mpv-native.service';
+import { createLogger } from '@iptvnator/shared/logging';
+import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/shared/m3u-utils';
+
+const logger = createLogger('embedded-mpv-fc');
 
 /**
  * Wire protocol for the `iptvnator_mpv_helper` frame-copy process:
@@ -60,6 +64,34 @@ export function createInitialSnapshot(): NativeEmbeddedMpvSessionSnapshot {
     };
 }
 
+/**
+ * FFmpeg treats a live MPEG-TS response without Content-Length as a streamed
+ * resource, and IPTV providers routinely close such responses early. Without
+ * `reconnect_streamed` the HTTP layer gives up at that point and MPV reports
+ * the stream as ended, forcing the app to reload the whole channel. The same
+ * options must never reach HLS: there a playlist/segment boundary is a normal
+ * end of response and reconnecting replays stale data (#1682).
+ */
+const LIVE_MPEG_TS_LOAD_OPTIONS = [
+    'stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_delay_max=1',
+    // A reconnect restarts the provider's live buffer from its beginning.
+    // Keeping the live cache short stops MPV replaying the last seconds and
+    // bounds the post-reconnect position rewind to the cache window (the
+    // observed 1 s rewind is shortened to <= 0.5 s).
+    'cache-secs=0.5',
+    'demuxer-max-back-bytes=0',
+];
+
+function isLiveMpegTsPlayback(playback: ResolvedPortalPlayback): boolean {
+    // The shared helper reads the path and the query the way the players do:
+    // an explicit `extension=m3u8` wins over a `.ts` path, and a Stalker
+    // `/play/live.php?...&extension=ts` link counts as MPEG-TS.
+    return (
+        playback.isLive === true &&
+        getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'ts'
+    );
+}
+
 /** Build the `load` command line for a resolved playback target. */
 export function buildLoadPlaybackCommand(
     playback: ResolvedPortalPlayback
@@ -96,6 +128,11 @@ export function buildLoadPlaybackCommand(
         );
         fields.push(
             `opt.http-header-fields=${encodeProtocolValue(headerFields)}`
+        );
+    }
+    if (isLiveMpegTsPlayback(playback)) {
+        fields.push(
+            ...LIVE_MPEG_TS_LOAD_OPTIONS.map((option) => `opt.${option}`)
         );
     }
     return `load\t${fields.join('\t')}`;
@@ -152,8 +189,8 @@ export function applyHelperEvent(
             break;
         case 'log':
             if (event.level === 'error' || event.level === 'fatal') {
-                console.error(
-                    `[embedded-mpv-fc][${session.id}][mpv/${String(
+                logger.error(
+                    `[${session.id}][mpv/${String(
                         event.prefix ?? ''
                     )}] ${String(event.text ?? '').trim()}`
                 );
@@ -162,10 +199,8 @@ export function applyHelperEvent(
                 // rejected) must reach the main-process log like the
                 // native-view trace does; mpv's warn-level chatter stays
                 // filtered.
-                console.warn(
-                    `[embedded-mpv-fc][${session.id}] ${String(
-                        event.text ?? ''
-                    ).trim()}`
+                logger.warn(
+                    `[${session.id}] ${String(event.text ?? '').trim()}`
                 );
             }
             break;

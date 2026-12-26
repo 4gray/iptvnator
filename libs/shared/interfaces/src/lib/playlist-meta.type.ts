@@ -27,6 +27,7 @@ export type PlaylistMeta = Pick<
     | 'password'
     | 'macAddress'
     | 'hiddenGroupTitles'
+    | 'channelVisibility'
     | 'hiddenStalkerCategories'
     | 'portalUrl'
     | 'recentlyViewed'
@@ -42,7 +43,7 @@ export type PlaylistMeta = Pick<
     | 'sourceSyncRevision'
 >;
 
-export interface StalkerPlaylistSessionMetadata {
+interface StalkerPlaylistSessionMetadata {
     stalkerToken: string;
     stalkerSessionIdentity?: string;
     stalkerWatchdogTimeout?: number;

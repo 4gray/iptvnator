@@ -1,0 +1,239 @@
+<form (ngSubmit)="save()" novalidate>
+    <app-dialog-shell
+        icon="person"
+        [heading]="
+            (existing
+                ? 'SETTINGS.PROFILES.EDIT_TITLE'
+                : 'SETTINGS.PROFILES.ADD_TITLE'
+            ) | translate
+        "
+        [subtitle]="'SETTINGS.PROFILES.DIALOG_SUBTITLE' | translate"
+        [showClose]="!busy()"
+    >
+        <div class="profile-dialog">
+            <div class="profile-dialog__preview">
+                <app-profile-avatar
+                    [name]="trimmedName() || '?'"
+                    [colour]="colour()"
+                    [emoji]="previewEmoji()"
+                    style="--profile-avatar-size: 56px"
+                />
+            </div>
+
+            <app-field
+                [label]="'SETTINGS.PROFILES.NAME' | translate"
+                [error]="
+                    refused() === 'name'
+                        ? ('SETTINGS.PROFILES.NAME_REQUIRED'
+                          | translate: { max: nameMax })
+                        : null
+                "
+            >
+                <input
+                    appFieldControl
+                    appImeInput
+                    name="name"
+                    [errorStateMatcher]="matcher.name"
+                    autocomplete="off"
+                    data-test-id="profile-name"
+                    [placeholder]="
+                        'SETTINGS.PROFILES.NAME_PLACEHOLDER' | translate
+                    "
+                    [attr.maxlength]="nameMax"
+                    [ngModel]="name()"
+                    (ngModelChange)="name.set($event); clearRefusal('name')"
+                    (keydown.enter)="onNameEnter($event)"
+                />
+            </app-field>
+
+            <fieldset class="profile-dialog__group">
+                <legend>{{ 'SETTINGS.PROFILES.COLOUR' | translate }}</legend>
+                <div class="profile-dialog__swatch-row">
+                    @for (swatch of swatches; track swatch.id) {
+                        <button
+                            type="button"
+                            class="profile-dialog__swatch"
+                            [style.background-color]="swatch.hex"
+                            [attr.aria-pressed]="colour() === swatch.hex"
+                            [attr.aria-label]="swatch.labelKey | translate"
+                            [attr.data-test-id]="'profile-colour-' + swatch.id"
+                            (click)="colour.set(swatch.hex)"
+                        ></button>
+                    }
+                </div>
+            </fieldset>
+
+            <fieldset class="profile-dialog__group">
+                <legend id="profile-emoji-legend">
+                    {{ 'SETTINGS.PROFILES.EMOJI' | translate }}
+                </legend>
+                <div
+                    class="profile-dialog__emoji-grid"
+                    appRadioGroup
+                    aria-labelledby="profile-emoji-legend"
+                    data-test-id="profile-emoji-grid"
+                >
+                    <button
+                        type="button"
+                        class="profile-dialog__emoji profile-dialog__emoji--letter"
+                        [appRadioOption]="!emoji().trim()"
+                        [attr.aria-label]="
+                            'SETTINGS.PROFILES.EMOJI_LETTER' | translate
+                        "
+                        data-test-id="profile-emoji-letter"
+                        (click)="pickEmoji('')"
+                    >
+                        {{ initial() }}
+                    </button>
+                    @for (choice of shownEmoji(); track choice) {
+                        <button
+                            type="button"
+                            class="profile-dialog__emoji"
+                            [appRadioOption]="emoji().trim() === choice"
+                            [attr.data-test-id]="'profile-emoji-' + choice"
+                            (click)="pickEmoji(choice)"
+                        >
+                            {{ choice }}
+                        </button>
+                    }
+                </div>
+                <button
+                    mat-button
+                    type="button"
+                    class="profile-dialog__more"
+                    data-test-id="profile-emoji-more"
+                    aria-controls="profile-emoji-custom"
+                    [attr.aria-expanded]="emojiExpanded()"
+                    (click)="emojiExpanded.set(!emojiExpanded())"
+                >
+                    <mat-icon aria-hidden="true">{{
+                        emojiExpanded() ? 'expand_less' : 'expand_more'
+                    }}</mat-icon>
+                    {{ (emojiExpanded() ? 'SHOW_LESS' : 'SHOW_MORE') | translate }}
+                </button>
+                <app-field
+                    id="profile-emoji-custom"
+                    [hidden]="!emojiExpanded() && !emojiRefused()"
+                    [label]="'SETTINGS.PROFILES.EMOJI_CUSTOM' | translate"
+                    [hint]="'SETTINGS.PROFILES.EMOJI_HINT' | translate"
+                    [error]="
+                        emojiRefused()
+                            ? ('PROFILES.ERRORS.INVALID_EMOJI' | translate)
+                            : null
+                    "
+                >
+                    <input
+                        appFieldControl
+                        name="emoji"
+                        [errorStateMatcher]="matcher.emoji"
+                        autocomplete="off"
+                        data-test-id="profile-emoji"
+                        maxlength="32"
+                        [ngModel]="emoji()"
+                        (ngModelChange)="
+                            emoji.set($event); clearRefusal('emoji')
+                        "
+                    />
+                </app-field>
+            </fieldset>
+
+            <div class="profile-dialog__kids">
+                <mat-checkbox
+                    [checked]="kids()"
+                    [disabled]="isDefault"
+                    (change)="setKids($event.checked)"
+                    data-test-id="profile-kids"
+                    >{{ 'SETTINGS.PROFILES.KIDS' | translate }}</mat-checkbox
+                >
+                <p>
+                    {{
+                        (isDefault
+                            ? 'SETTINGS.PROFILES.KIDS_DEFAULT_HINT'
+                            : 'SETTINGS.PROFILES.KIDS_HINT'
+                        ) | translate
+                    }}
+                </p>
+                @if (kids() && !isDefault) {
+                    <p data-test-id="profile-kids-parental-note">
+                        {{ 'SETTINGS.PROFILES.KIDS_PARENTAL_NOTE' | translate }}
+                    </p>
+                }
+            </div>
+
+            <app-field
+                class="app-field--pin"
+                [label]="
+                    (hasPin
+                        ? 'SETTINGS.PROFILES.PIN_NEW'
+                        : 'SETTINGS.PROFILES.PIN'
+                    ) | translate
+                "
+                [hint]="
+                    (pinDisabled()
+                        ? 'SETTINGS.PROFILES.PIN_KIDS_HINT'
+                        : 'SETTINGS.PROFILES.PIN_HINT'
+                    ) | translate: { min: pinMin, max: pinMax }
+                "
+                [error]="
+                    refused() === 'pin'
+                        ? ('PROFILES.ERRORS.INVALID_PIN' | translate)
+                        : null
+                "
+            >
+                <input
+                    appFieldControl
+                    name="pin"
+                    [errorStateMatcher]="matcher.pin"
+                    type="password"
+                    inputmode="numeric"
+                    autocomplete="new-password"
+                    data-test-id="profile-pin"
+                    [attr.maxlength]="pinMax"
+                    [disabled]="pinDisabled()"
+                    [ngModel]="pin()"
+                    (ngModelChange)="onPinInput($event)"
+                />
+            </app-field>
+            @if (showRemovePin && !kids()) {
+                <mat-checkbox
+                    [checked]="removePin()"
+                    (change)="setRemovePin($event.checked)"
+                    data-test-id="profile-remove-pin"
+                    >{{
+                        'SETTINGS.PROFILES.PIN_REMOVE' | translate
+                    }}</mat-checkbox
+                >
+            }
+            <p class="profile-dialog__note">
+                {{ 'SETTINGS.PROFILES.PIN_NOTE' | translate }}
+            </p>
+        </div>
+        @if (failure(); as text) {
+            <p
+                class="profile-dialog__failure"
+                role="alert"
+                data-test-id="profile-form-error"
+            >
+                {{ text.key | translate: text.params }}
+            </p>
+        }
+        <div appDialogFooter>
+            <button
+                mat-button
+                type="button"
+                [disabled]="busy()"
+                (click)="cancel()"
+            >
+                {{ 'CANCEL' | translate }}
+            </button>
+            <button
+                mat-flat-button
+                type="submit"
+                data-test-id="profile-save"
+                [disabled]="busy()"
+            >
+                {{ 'SETTINGS.PROFILES.SAVE' | translate }}
+            </button>
+        </div>
+    </app-dialog-shell>
+</form>

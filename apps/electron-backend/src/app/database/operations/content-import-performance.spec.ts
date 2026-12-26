@@ -10,6 +10,11 @@ import { createRecordingOperationPhaseCapture } from './performance-phase-captur
 jest.mock('./playlist.operations', () => ({
     setAppState: jest.fn().mockResolvedValue({ success: true }),
 }));
+jest.mock('./xtream-catalog-merge-state', () => ({
+    armXtreamCatalogMerge: jest.fn(),
+    disarmXtreamCatalogMerge: jest.fn(),
+    isXtreamCatalogMergeArmed: jest.fn(() => false),
+}));
 
 function createContentDb(streamCount: number, timeline: string[]) {
     const existingWhere = jest.fn().mockResolvedValue([{ count: 0 }]);
@@ -62,8 +67,8 @@ describe('content import performance phases', () => {
         });
         const orderBy = jest.fn(() => pending);
         const where = jest.fn(() => ({ orderBy }));
-        const innerJoin = jest.fn(() => ({ where }));
-        const from = jest.fn(() => ({ innerJoin }));
+        const crossJoin = jest.fn(() => ({ where }));
+        const from = jest.fn(() => ({ crossJoin }));
         const db = {
             select: jest.fn(() => ({ from })),
         } as unknown as AppDatabase;
@@ -86,6 +91,29 @@ describe('content import performance phases', () => {
             },
         ]);
     });
+
+    it.each([
+        ['live', false],
+        ['movie', true],
+        ['series', true],
+    ] as const)(
+        'selects the catalog date for %s rows only where it is sorted on',
+        async (type, withCatalogDate) => {
+            const orderBy = jest.fn(async () => []);
+            const where = jest.fn(() => ({ orderBy }));
+            const crossJoin = jest.fn(() => ({ where }));
+            const from = jest.fn(() => ({ crossJoin }));
+            const select = jest.fn((_fields: object) => ({ from }));
+            const db = { select } as unknown as AppDatabase;
+
+            await expect(getContent(db, 'playlist-1', type)).resolves.toEqual(
+                []
+            );
+            expect('catalog_added' in select.mock.calls[0][0]).toBe(
+                withCatalogDate
+            );
+        }
+    );
 
     it('uses one aggregate write pair around every existing batch commit and progress callback', async () => {
         const timeline: string[] = [];

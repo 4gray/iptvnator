@@ -8,6 +8,9 @@ import {
     writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /**
  * App-owned offline artwork for completed downloads. Files live in one flat
@@ -23,16 +26,13 @@ export const DOWNLOAD_ARTWORK_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** Whole-cache ceiling; new artwork is skipped (not evicted for) above it. */
 export const DOWNLOAD_ARTWORK_MAX_CACHE_BYTES = 512 * 1024 * 1024;
 
-export const DOWNLOAD_ARTWORK_EXTENSIONS = [
-    'avif',
-    'bmp',
-    'gif',
-    'jpg',
-    'png',
-    'webp',
-] as const;
 export type DownloadArtworkExtension =
-    (typeof DOWNLOAD_ARTWORK_EXTENSIONS)[number];
+    | 'avif'
+    | 'bmp'
+    | 'gif'
+    | 'jpg'
+    | 'png'
+    | 'webp';
 
 export const DOWNLOAD_ARTWORK_CONTENT_TYPES: Record<
     DownloadArtworkExtension,
@@ -199,7 +199,7 @@ export class DownloadArtworkStore {
             return true;
         } catch (error) {
             if (isMissing(error)) return true;
-            console.warn('[Downloads] Could not remove cached artwork');
+            logger.warn('Could not remove cached artwork');
             return false;
         }
     }

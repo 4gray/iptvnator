@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EpgPreferencesService } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import {
     XtreamApiService,
     XtreamFullEpgService,
@@ -90,6 +91,33 @@ describe('Xtream remote playback metadata', () => {
             expect(component.guide.isOpen()).toBe(false);
         }
     );
+
+    it('enriches a stopped recording only for the recorded channel', () => {
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        const component = fixture.componentInstance;
+        const airing = epgItem('Synthetic Recorded Show', 0, 1);
+        emptyList.set([sampleChannel]);
+        xtreamStore.selectedItem.set(sampleChannel);
+        epgItems.set([airing]);
+        fixture.detectChanges();
+        const updatePrograms = jest
+            .spyOn(TestBed.inject(RecordingsService), 'updatePrograms')
+            .mockResolvedValue(undefined as never);
+        const event = {
+            targetPath: '/rec/synthetic.ts',
+            startedAt: airing.start,
+            endedAt: airing.stop,
+            epgChannelId: component.recordingMetadata()?.epgChannelId,
+        };
+
+        component.onRecordingStopped({ ...event, epgChannelId: 'other' });
+        expect(updatePrograms).not.toHaveBeenCalled();
+
+        component.onRecordingStopped(event);
+        expect(updatePrograms).toHaveBeenCalledWith('/rec/synthetic.ts', [
+            expect.objectContaining({ title: 'Synthetic Recorded Show' }),
+        ]);
+    });
 
     it('retries the only inline channel on a remote step after playback fails', () => {
         const fixture = TestBed.createComponent(LiveStreamLayoutComponent);

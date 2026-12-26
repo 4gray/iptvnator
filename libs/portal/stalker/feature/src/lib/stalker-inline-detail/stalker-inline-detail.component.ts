@@ -6,10 +6,8 @@ import {
     input,
     output,
 } from '@angular/core';
-import {
-    StalkerSelectedVodItem,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { StalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { StalkerSimilarOrigin } from '@iptvnator/portal/shared/util';
 import {
     type PlaybackFallbackRequest,

@@ -33,6 +33,8 @@ export interface ScenarioConfig {
     vodDetailsFixture?: 'empty-metadata';
     /** Optional fictional release-marketing dataset with local demo artwork. */
     marketingFixture?: true;
+    /** The first movie is listed as separate 4K, FHD and HD streams. */
+    vodVersionsFixture?: true;
     /** Optional deterministic catalog profile reserved for performance tests. */
     performanceFixture?: 'catalog-100k';
     /** Build series details on demand instead of during portal initialization. */
@@ -67,7 +69,7 @@ export const LONG_PROGRAMME_TITLE =
  * Auth is username+password for Xtream (not MAC address like Stalker).
  * Unknown credential pairs use a hash of "username:password" as seed.
  */
-export const SCENARIOS: Record<string, ScenarioConfig> = {
+const SCENARIOS: Record<string, ScenarioConfig> = {
     'category-scroll:category-scroll': {
         name: 'category-scroll',
         description: '800 live categories, including 200 marked Visible',
@@ -280,6 +282,21 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         marketingFixture: true,
         downloadStreamFixture: 'local-media',
     },
+    'versions:versions': {
+        name: 'vod-versions',
+        description:
+            'The marketing catalog with its first movie listed as 4K, FHD and HD streams',
+        seed: 8020,
+        categoryCount: { live: 4, vod: 4, series: 4 },
+        itemsPerCategory: 6,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 6,
+        accountStatus: 'Active',
+        expiryDate: '2099-12-31',
+        marketingFixture: true,
+        vodVersionsFixture: true,
+        downloadStreamFixture: 'local-media',
+    },
     'marketing2:marketing2': {
         name: 'marketing-demo-b',
         description:
@@ -332,7 +349,7 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
 };
 
 /** Convert credential pair to a numeric seed for unknown credentials. */
-export function credentialsToSeed(username: string, password: string): number {
+function credentialsToSeed(username: string, password: string): number {
     const str = `${username}:${password}`;
     return (
         str

@@ -9,18 +9,24 @@ import {
 } from '@iptvnator/services';
 import {
     Channel,
+    channelHiddenTest,
     isCatalogUnavailable,
+    m3uChannelIdentity,
     Playlist,
     PlaylistMeta,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { sourceSortName } from '@iptvnator/playlist/shared/util';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import {
+    createXtreamChannelIdentifier,
+    XTREAM_DATA_SOURCE,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     executeStalkerRequest,
     loadStalkerItvGenre,
     StalkerItvChannel,
+    stalkerChannelIdentity,
     stalkerSecondStreamType,
     StalkerItvCacheService,
     StalkerPortalRepairService,
@@ -111,10 +117,12 @@ export class SecondStreamCatalogService {
         const rows =
             (playlist as unknown as { playlist?: { items?: Channel[] } })
                 .playlist?.items ?? [];
+        const isHidden = channelHiddenTest(playlist.channelVisibility);
         const channels = rows
             .filter(
                 (c) =>
                     c.radio !== 'true' &&
+                    !isHidden?.(m3uChannelIdentity(c)) &&
                     !playlist.hiddenGroupTitles?.includes(
                         c.group?.title ?? ''
                     ) &&
@@ -283,8 +291,20 @@ export class SecondStreamCatalogService {
                 )
                 .map((c) => [c.id, c])
         );
+        const isHidden = channelHiddenTest(playlist.channelVisibility);
+        const identify = createXtreamChannelIdentifier(
+            categories as unknown as Parameters<
+                typeof createXtreamChannelIdentifier
+            >[0]
+        );
         const channels = rows
-            .filter((c) => allowed.has(String(c.category_id)))
+            .filter(
+                (c) =>
+                    allowed.has(String(c.category_id)) &&
+                    !isHidden?.(
+                        identify(c as unknown as Parameters<typeof identify>[0])
+                    )
+            )
             .map((c) => ({
                 group: String(c.category_id),
                 catalogRevision,
@@ -355,9 +375,11 @@ export class SecondStreamCatalogService {
         playlist: PlaylistMeta,
         rows: StalkerItvChannel[]
     ): SecondStreamChannel[] {
+        const isHidden = channelHiddenTest(playlist.channelVisibility);
         return rows
             .filter(
                 (c) =>
+                    !isHidden?.(stalkerChannelIdentity(c)) &&
                     !this.locks.isStalkerCategoryLocked(
                         playlist._id,
                         'itv',

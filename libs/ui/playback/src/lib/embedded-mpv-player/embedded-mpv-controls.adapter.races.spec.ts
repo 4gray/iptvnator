@@ -78,32 +78,37 @@ function createController() {
         support: signal<EmbeddedMpvSupport | null>(support()),
         session: signal<EmbeddedMpvSession | null>(session()),
         stalled: signal(false),
-        togglePaused: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
-        seekTo: jest.fn<Promise<void>, [number]>().mockResolvedValue(undefined),
-        seekBy: jest.fn<Promise<boolean>, [number]>().mockResolvedValue(true),
-        applyVolume: jest
-            .fn<Promise<void>, [number]>()
+        togglePaused: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        seekTo: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAudioTrack: jest
-            .fn<Promise<void>, [number]>()
+        seekBy: vi
+            .fn<(...args: [number]) => Promise<boolean>>()
+            .mockResolvedValue(true),
+        applyVolume: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSubtitleTrack: jest
-            .fn<Promise<void>, [number]>()
+        setAudioTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSpeed: jest
-            .fn<Promise<void>, [number]>()
+        setSubtitleTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAspect: jest
-            .fn<Promise<void>, [string]>()
+        setSpeed: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        startRecording: jest
+        setAspect: vi
+            .fn<(...args: [string]) => Promise<void>>()
+            .mockResolvedValue(undefined),
+        startRecording: vi
             .fn<
-                Promise<EmbeddedMpvSession['recording'] | null>,
-                [string | undefined, string]
+                (
+                    ...args: [string | undefined, string]
+                ) => Promise<EmbeddedMpvSession['recording'] | null>
             >()
             .mockResolvedValue({ active: false }),
-        stopRecording: jest
-            .fn<Promise<EmbeddedMpvSession['recording'] | null>, []>()
+        stopRecording: vi
+            .fn<() => Promise<EmbeddedMpvSession['recording'] | null>>()
             .mockResolvedValue({ active: true }),
     };
 }
@@ -139,7 +144,7 @@ describe('EmbeddedMpvControlsAdapter recording acknowledgement races', () => {
     let playback: WritableSignal<ResolvedPortalPlayback>;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         controller = createController();
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -167,7 +172,7 @@ describe('EmbeddedMpvControlsAdapter recording acknowledgement races', () => {
 
     afterEach(() => {
         TestBed.resetTestingModule();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('waits for a same-session active transition instead of trusting a stale start result', async () => {
@@ -206,7 +211,7 @@ describe('EmbeddedMpvControlsAdapter recording acknowledgement races', () => {
             })
         );
         TestBed.tick();
-        jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+        vi.advanceTimersByTime(ACK_TIMEOUT_MS);
 
         expect(adapter.state().recording.active).toBe(true);
         expect(adapter.state().recording.message).toBeNull();
@@ -240,11 +245,11 @@ describe('EmbeddedMpvControlsAdapter recording acknowledgement races', () => {
         expect(adapter.state().recording.message).toBe(
             `Saved to ${targetPath}`
         );
-        jest.advanceTimersByTime(ACK_TIMEOUT_MS - 1);
+        vi.advanceTimersByTime(ACK_TIMEOUT_MS - 1);
         expect(adapter.state().recording.message).toBe(
             `Saved to ${targetPath}`
         );
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(adapter.state().recording.message).toBeNull();
     });
 
@@ -277,7 +282,7 @@ describe('EmbeddedMpvControlsAdapter recording acknowledgement races', () => {
             })
         );
         TestBed.tick();
-        jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+        vi.advanceTimersByTime(ACK_TIMEOUT_MS);
 
         expect(adapter.state().recording.message).toBe(addonError);
     });
@@ -332,7 +337,7 @@ describe('EmbeddedMpvControlsAdapter recording acknowledgement races', () => {
             TestBed.tick();
             command.resolve(null);
             await flushPromises();
-            jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+            vi.advanceTimersByTime(ACK_TIMEOUT_MS);
             expect(adapter.state().recording.message).toBeNull();
         }
     );
@@ -390,7 +395,7 @@ describe('EmbeddedMpvControlsAdapter recording acknowledgement races', () => {
             TestBed.resetTestingModule();
             command.resolve(null);
             await flushPromises();
-            jest.advanceTimersByTime(ACK_TIMEOUT_MS);
+            vi.advanceTimersByTime(ACK_TIMEOUT_MS);
             expect(state().recording.message).toBeNull();
         }
     );

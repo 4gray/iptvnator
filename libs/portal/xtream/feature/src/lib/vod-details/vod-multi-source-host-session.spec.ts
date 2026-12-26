@@ -7,9 +7,9 @@ import {
 import {
     ParentalLockService,
     SettingsStore,
-    StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import type { VodMultiSourceMovie } from './vod-multi-source-identity';
@@ -20,6 +20,7 @@ import {
     CURRENT_A_ID,
     MOVIE_A,
     MOVIE_B,
+    NO_PLAYLIST_STATUS,
     PROBE_OK,
     createDeferred,
     resolveWith,
@@ -97,6 +98,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
                 { provide: VodSourceDiscoveryService, useValue: discovery },
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
+                ...NO_PLAYLIST_STATUS,
                 { provide: StreamProbeService, useValue: probes },
                 { provide: SettingsStore, useValue: { vodAutoFailover } },
                 {
@@ -125,8 +127,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         expect(discovery.discover).toHaveBeenCalledWith({
             title: 'The Matrix',
             year: 1999,
-            currentPlaylistId: 'playlist-1',
-            keepContentId: null,
         });
 
         movie.set({ ...MOVIE_A });

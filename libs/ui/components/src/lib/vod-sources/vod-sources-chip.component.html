@@ -2,18 +2,35 @@
     type="button"
     class="sources-chip"
     [class.sources-chip--secondary]="variant() === 'secondary'"
+    [class.sources-chip--versions]="variant() === 'versions'"
     [class.sources-chip--open]="isOpen()"
     cdkOverlayOrigin
     #trigger="cdkOverlayOrigin"
     (click)="toggle()"
     [attr.aria-expanded]="isOpen()"
-    [attr.aria-label]="'PORTALS.MULTI_SOURCE.OPEN_SOURCES' | translate"
+    [attr.aria-label]="
+        variant() === 'versions'
+            ? null
+            : ('PORTALS.MULTI_SOURCE.OPEN_SOURCES' | translate)
+    "
 >
-    <mat-icon class="sources-chip__icon">video_library</mat-icon>
-    <span class="sources-chip__label">{{
-        'PORTALS.MULTI_SOURCE.SOURCES' | translate
-    }}</span>
-    <span class="sources-chip__count">{{ displayCount() }}</span>
+    @if (variant() === 'versions') {
+        <span class="sources-chip__copy">
+            @if (versionLabel(); as quality) {
+                <span class="sources-chip__quality">{{ quality }}</span>
+            }
+            <span class="sources-chip__versions">{{
+                'PORTALS.MULTI_SOURCE.VERSIONS'
+                    | translate: { count: displayCount() }
+            }}</span>
+        </span>
+    } @else {
+        <mat-icon class="sources-chip__icon">video_library</mat-icon>
+        <span class="sources-chip__label">{{
+            'PORTALS.MULTI_SOURCE.SOURCES' | translate
+        }}</span>
+        <span class="sources-chip__count">{{ displayCount() }}</span>
+    }
     <mat-icon class="sources-chip__caret" [class.is-open]="isOpen()"
         >expand_more</mat-icon
     >

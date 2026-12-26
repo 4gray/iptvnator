@@ -12,7 +12,7 @@
         class="collection-header"
         [class.collection-header--favorites]="enableFavoriteFolders()"
     >
-        <span class="collection-title">{{ title() | translate }}</span>
+        <h1 class="collection-title">{{ title() | translate }}</h1>
         <div class="collection-header-actions" aria-hidden="true">
             <span class="header-action-placeholder"></span>
         </div>
@@ -60,7 +60,7 @@
             <app-channel-list-skeleton
                 [count]="12"
                 [showEpg]="skeletonShowsEpg()"
-                [actionCount]="1"
+                [actionCount]="0"
             />
         </div>
     } @else {
@@ -106,9 +106,21 @@
             [actionLabel]="'PORTALS.ALL_PLAYLISTS' | translate"
             actionIcon="public"
             (action)="onScopeChange('all')"
-            [secondaryLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
-            secondaryIcon="space_dashboard"
-            (secondaryAction)="goToDashboard()"
+        />
+    </ng-template>
+    <!-- Nothing saved yet: the mode's mascot (hugging a heart, reading the
+         history) on the standby screen. -->
+    <ng-template #nothingSavedState>
+        <app-standby-view
+            class="collection-standby"
+            data-test-id="collection-nothing-saved"
+            [mascot]="labels.emptyStateMascot()"
+            [plate]="labels.emptyStatePlateKey() | translate"
+            [heading]="emptyStateTitleKey() | translate"
+            [description]="emptyStateBodyKey() | translate"
+            [actionLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
+            actionIcon="space_dashboard"
+            (action)="goToDashboard()"
         />
     </ng-template>
     <div
@@ -134,7 +146,7 @@
                     <mat-icon>chevron_right</mat-icon>
                 </button>
             }
-            <h2 class="collection-title">
+            <h1 class="collection-title">
                 <span>{{ title() | translate }}</span>
                 @if (header.currentListLabel(); as listLabel) {
                     <mat-icon
@@ -153,10 +165,27 @@
                         listLabel.count
                     }}</span>
                 }
-            </h2>
+            </h1>
         </div>
 
         <div class="collection-header-actions">
+            @if (header.firstFolder(); as folders) {
+                <button
+                    type="button"
+                    mat-icon-button
+                    data-test-id="favorite-first-folder"
+                    [disabled]="folders.selectionMode()"
+                    [matTooltip]="
+                        'WORKSPACE.FAVORITE_FOLDERS.NEW_FOLDER' | translate
+                    "
+                    [attr.aria-label]="
+                        'WORKSPACE.FAVORITE_FOLDERS.NEW_FOLDER' | translate
+                    "
+                    (click)="folders.create()"
+                >
+                    <mat-icon>create_new_folder</mat-icon>
+                </button>
+            }
             @if (header.showFavSortButton()) {
                 <button
                     type="button"
@@ -317,8 +346,35 @@
                         }}</span>
                     </button>
                 }
+                @if (header.channelSelection(); as folders) {
+                    <button
+                        mat-menu-item
+                        type="button"
+                        data-test-id="favorite-select-channels"
+                        (click)="folders.beginSelection()"
+                    >
+                        <mat-icon>check_box</mat-icon>
+                        <span>{{
+                            'WORKSPACE.FAVORITE_FOLDERS.SELECT' | translate
+                        }}</span>
+                    </button>
+                }
+                @if (header.canExportFavorites()) {
+                    <button
+                        mat-menu-item
+                        type="button"
+                        data-test-id="favorites-export-m3u"
+                        [disabled]="header.exportFavorites.busy()"
+                        (click)="header.exportFavorites.run()"
+                    >
+                        <mat-icon>download</mat-icon>
+                        <span>{{
+                            'WORKSPACE.GLOBAL_FAVORITES.EXPORT_M3U' | translate
+                        }}</span>
+                    </button>
+                }
                 @if (currentTypeItems().length > 0) {
-                    @if (header.vodLists()) {
+                    @if (header.vodLists() || header.canExportFavorites()) {
                         <mat-divider />
                     }
                     <button
@@ -358,6 +414,8 @@
     >
         @if (alternateContent(); as alternate) {
             <ng-container [ngTemplateOutlet]="alternate" />
+        } @else if (nothingSaved()) {
+            <ng-container [ngTemplateOutlet]="nothingSavedState" />
         } @else {
             @switch (selectedContentType()) {
                 @case ('live') {
@@ -446,16 +504,7 @@
                 } @else if (playlistScopeEmpty) {
                     <ng-container [ngTemplateOutlet]="scopeEmptyState" />
                 } @else {
-                    <app-state-view
-                        [icon]="emptyStateIcon()"
-                        [heading]="emptyStateTitleKey() | translate"
-                        [description]="emptyStateBodyKey() | translate"
-                        [actionLabel]="
-                            'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
-                        "
-                        actionIcon="space_dashboard"
-                        (action)="goToDashboard()"
-                    />
+                    <ng-container [ngTemplateOutlet]="nothingSavedState" />
                 }
             }
         }

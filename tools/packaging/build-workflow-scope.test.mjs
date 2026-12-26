@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -405,6 +406,20 @@ test(
     }
 );
 
+test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () => {
+    // A caller's env does not reach a reusable workflow, so both files set it.
+    for (const name of ['ci.yml', 'e2e-tests.yaml']) {
+        const { env } = parse(
+            fs.readFileSync(
+                new URL(`../../.github/workflows/${name}`, import.meta.url),
+                'utf8'
+            )
+        );
+        assert.equal(env?.GIT_HTTP_LOW_SPEED_LIMIT, '1000', name);
+        assert.equal(env?.GIT_HTTP_LOW_SPEED_TIME, '60', name);
+    }
+});
+
 test(
     'fast CI checks gate expensive PR jobs without cancelling draft publication',
     posixOnly,
@@ -651,13 +666,13 @@ test(
                 expectedCount,
                 otherSuite,
             ] of [
-                ['push', '', '', 'true', 5, 'platform'],
-                ['pull_request', 'true', 'false', 'true', 5, 'platform'],
-                ['pull_request', 'false', 'false', 'false', 3, null],
-                ['workflow_dispatch', 'true', 'false', 'true', 5, 'platform'],
-                ['workflow_dispatch', 'false', 'false', 'false', 3, null],
-                ['workflow_dispatch', 'false', 'true', 'true', 10, 'full'],
-                ['schedule', '', '', 'true', 10, 'full'],
+                ['push', '', '', 'true', 6, 'platform'],
+                ['pull_request', 'true', 'false', 'true', 6, 'platform'],
+                ['pull_request', 'false', 'false', 'false', 4, null],
+                ['workflow_dispatch', 'true', 'false', 'true', 6, 'platform'],
+                ['workflow_dispatch', 'false', 'false', 'false', 4, null],
+                ['workflow_dispatch', 'false', 'true', 'true', 11, 'full'],
+                ['schedule', '', '', 'true', 11, 'full'],
             ]) {
                 fs.writeFileSync(planOut, '');
                 const res = spawnSync('bash', ['-c', planStep.run], {
@@ -688,11 +703,11 @@ test(
                 const ubuntu = include.filter(
                     ({ os }) => os === 'ubuntu-latest'
                 );
-                assert.equal(ubuntu.length, 3, label);
+                assert.equal(ubuntu.length, 4, label);
                 assert.ok(
                     ubuntu.every(
                         (entry) =>
-                            entry.suite === 'full' && entry['shard-total'] === 3
+                            entry.suite === 'full' && entry['shard-total'] === 4
                     ),
                     'Ubuntu always runs the whole suite'
                 );
@@ -837,6 +852,66 @@ test(
         }
     }
 );
+
+test('Ubuntu Electron E2E shards are weighted, one weight per shard', () => {
+    const { jobs } = parse(
+        fs.readFileSync(
+            new URL('../../.github/workflows/e2e-tests.yaml', import.meta.url),
+            'utf8'
+        )
+    );
+    const plan = jobs['build-electron-e2e'].steps.find(
+        ({ id }) => id === 'plan'
+    );
+    const [, ubuntuJson] = /ubuntu='([^']+)'/.exec(plan.run);
+    const ubuntu = JSON.parse(`[${ubuntuJson}]`);
+
+    const job = jobs['electron-e2e-tests'];
+    const linux = job.steps.find(
+        ({ name }) => name === 'Run Electron E2E Tests (Linux)'
+    );
+    assert.equal(linux.if, "runner.os == 'Linux'");
+    const [, weights] =
+        /^\$\{\{ matrix\.suite == 'full' && '([\d:]+)' \|\| '' \}\}$/.exec(
+            linux.env.PWTEST_SHARD_WEIGHTS
+        );
+    const parts = weights.split(':');
+    assert.ok(parts.every((weight) => Number(weight) > 0));
+    for (const entry of ubuntu) {
+        assert.equal(entry['shard-total'], parts.length);
+    }
+
+    // macOS runs three shards: weights set for every OS would fail its run.
+    assert.equal(job.env.PWTEST_SHARD_WEIGHTS, undefined);
+    for (const step of job.steps.filter((step) => step !== linux)) {
+        assert.equal(step.env?.PWTEST_SHARD_WEIGHTS, undefined, step.name);
+    }
+});
+
+test('the installed Playwright still reads PWTEST_SHARD_WEIGHTS', () => {
+    // Undocumented variable: without it the shards silently become uneven.
+    const testPackage = createRequire(import.meta.url).resolve(
+        '@playwright/test/package.json'
+    );
+    const lib = path.join(
+        path.dirname(
+            createRequire(testPackage).resolve('playwright/package.json')
+        ),
+        'lib'
+    );
+    assert.ok(
+        fs
+            .readdirSync(lib, { recursive: true })
+            .some(
+                (file) =>
+                    file.endsWith('.js') &&
+                    fs
+                        .readFileSync(path.join(lib, file), 'utf8')
+                        .includes('process.env.PWTEST_SHARD_WEIGHTS')
+            ),
+        'Playwright dropped PWTEST_SHARD_WEIGHTS: rebalance the Ubuntu shards another way'
+    );
+});
 
 test('PR E2E scope stays on Ubuntu, recommends the label for desktop/backend changes and runs cross-platform only with it', () => {
     assert.deepEqual(

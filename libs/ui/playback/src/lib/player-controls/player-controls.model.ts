@@ -1,6 +1,10 @@
 import type { VideoFitMode } from './video-fit';
 import type { Signal } from '@angular/core';
-import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+import type {
+    PlayerPictureAdjustments,
+    PlayerSubtitleStyle,
+    SkipSegmentKind,
+} from '@iptvnator/shared/interfaces';
 import type { PlayerStreamStatsSource } from './player-stream-stats.model';
 
 export type PlayerStatus =
@@ -18,6 +22,8 @@ export interface PlayerControlsCapabilities {
     subtitleDelay: boolean;
     /** Adjusting subtitle text size and color. */
     subtitleStyle: boolean;
+    /** Raising subtitles above their default position (`raisePercent`). */
+    subtitlePosition: boolean;
     /** Manifest-driven: true only when the source exposes >1 video rendition. */
     qualityLevels: boolean;
     playbackSpeed: boolean;
@@ -35,6 +41,11 @@ export interface PlayerControlsCapabilities {
      * enables it for live MPEG-TS only.
      */
     liveEdge: boolean;
+    /**
+     * Brightness/contrast/saturation/gamma/hue adjustment of the rendered
+     * picture. The values are one app-wide preference; see `picture`.
+     */
+    pictureAdjust: boolean;
 }
 
 // Canonical shape lives in @iptvnator/shared/interfaces so the Electron main
@@ -45,6 +56,10 @@ export interface PlayerTrack {
     id: number;
     label: string; // adapter pre-computes the display label
     selected: boolean;
+    /** The language the stream reports for an audio or subtitle track. */
+    language?: string;
+    /** The title the stream itself gives the track, untranslated. */
+    title?: string;
 }
 
 /**
@@ -63,6 +78,11 @@ export interface PlayerMediaTitle {
     primary: string;
     /** Optional second line, e.g. the "S01E03" label for series episodes. */
     secondary?: string | null;
+    /**
+     * Poster or channel logo address for the system's "now playing" card.
+     * Never drawn by the controls themselves.
+     */
+    artworkUrl?: string | null;
 }
 
 /**
@@ -90,6 +110,24 @@ export interface PlayerUpNextItem {
     showCountdown?: boolean;
     /** Watch progress in percent (0–100); null when never started. */
     progressPercent: number | null;
+}
+
+/**
+ * A stretch of an episode the viewer can jump past, for the "Skip intro"
+ * button. The player host supplies it (today from the file's chapters);
+ * the controls decide when the button shows and seek to `endSeconds` when it is pressed.
+ */
+export interface PlayerSkipSegment {
+    /** The opening titles or a "previously on". */
+    kind: SkipSegmentKind;
+    startSeconds: number;
+    endSeconds: number;
+    /**
+     * Seek past it on its own the first time playback enters it, offering
+     * "Undo" instead of the button (the viewer's auto-skip preference,
+     * resolved by the host).
+     */
+    autoSkip?: boolean;
 }
 
 export interface PlayerPreset<T> {
@@ -142,6 +180,8 @@ export interface PlayerControlsState {
     canPictureInPicture: boolean;
     canPreviousEpisode: boolean;
     canNextEpisode: boolean;
+    /** The app-wide picture adjustments the engine currently applies. */
+    picture: PlayerPictureAdjustments;
 }
 
 /** Imperative command surface. All fire-and-forget (void). */
@@ -164,6 +204,14 @@ export interface PlayerControlsCommands {
     togglePictureInPicture(): void;
     /** Skips buffered live data so playback runs close to the broadcast. */
     jumpToLiveEdge(): void;
+    /**
+     * Changes picture adjustments live. `commit` persists the result: the
+     * controls send `false` while a slider moves and `true` on release.
+     */
+    setPictureAdjustments(
+        values: Partial<PlayerPictureAdjustments>,
+        commit: boolean
+    ): void;
 }
 
 /**

@@ -213,7 +213,7 @@ function isBaseVersionReleased(baseVersion) {
         }
 
         throw new Error(
-            `Cannot probe origin for tag v${baseVersion}: ${error?.message ?? error}`
+            `Cannot probe origin for tag v${baseVersion}: ${error?.message ?? error}`, { cause: error }
         );
     }
 }

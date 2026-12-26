@@ -5,8 +5,21 @@ import {
     tvLog,
     type TvLogEntry,
 } from '@iptvnator/tv/data-access';
-import type { UserData } from '@iptvnator/tv/util';
+import {
+    createDiagnosticsTimeFormatter,
+    type UserData,
+} from '@iptvnator/tv/util';
 
+const DIAGNOSTICS_FORMATTER_KILL_SWITCH =
+    'iptvnator.tv.disableDiagnosticsFormatterCache';
+
+function cacheLogFormatters() {
+    try {
+        return localStorage.getItem(DIAGNOSTICS_FORMATTER_KILL_SWITCH) !== '1';
+    } catch {
+        return true;
+    }
+}
 const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 
 async function storageUse() {
@@ -33,7 +46,7 @@ function memoryUse() {
 }
 
 /** Both logs are oldest first; merging keeps equal times in their order. */
-export function newestFirst(a: TvLogEntry[], b: TvLogEntry[]) {
+function newestFirst(a: TvLogEntry[], b: TvLogEntry[]) {
     const merged: TvLogEntry[] = [];
     let i = 0;
     let j = 0;
@@ -44,18 +57,6 @@ export function newestFirst(a: TvLogEntry[], b: TvLogEntry[]) {
                 : b[j++]
         );
     return merged.reverse();
-}
-
-export function logTime(at: number, now = Date.now()) {
-    const date = new Date(at);
-    const time = date.toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-    });
-    return date.toDateString() === new Date(now).toDateString()
-        ? time
-        : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
 }
 
 /** The TV log, with the TV service's own log when that service carries requests. */
@@ -104,6 +105,10 @@ export function useDiagnostics(
         storage,
         memory: memoryUse(),
         serviceNote: service.note,
+        logTime: createDiagnosticsTimeFormatter(
+            Date.now(),
+            cacheLogFormatters()
+        ),
         entries: newestFirst(
             log.list(),
             service.entries.filter((entry) => entry.at > log.cleared)

@@ -16,11 +16,12 @@ import {
     ReactiveFormsModule,
     Validators,
 } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
 import {
     suggestXtreamFromUrl,
@@ -29,13 +30,12 @@ import {
 
 @Component({
     selector: 'app-url-upload',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './url-upload.component.html',
     styleUrl: './url-upload.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        MatFormFieldModule,
-        MatInputModule,
+        FieldComponent,
+        FieldControlDirective,
         MatButtonModule,
         ReactiveFormsModule,
         TranslatePipe,

@@ -1,5 +1,5 @@
 import { personalScopeGeneration } from '@iptvnator/services/profiles/active-scope';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import {
     stampPlaybackPositionNow,
     type SeriesResumeTarget,
@@ -11,6 +11,9 @@ import type {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('SerialDetailsPlayback');
 
 interface ResumeEpisodeRequest {
     playlistId: string;
@@ -24,6 +27,8 @@ export class SerialDetailsPlaybackPositionState {
     private loadRequestId = 0;
     private readonly loadedKey = signal<string | null>(null);
     private readonly consumedResumeKey = signal<string | null>(null);
+    /** The stored positions of the current series are in hand. */
+    readonly loaded = computed(() => this.loadedKey() !== null);
 
     reset(): void {
         this.loadRequestId++;
@@ -45,10 +50,7 @@ export class SerialDetailsPlaybackPositionState {
             positions = await loader();
         } catch (error) {
             loadSucceeded = false;
-            console.warn(
-                '[SerialDetailsPlayback] Failed to load series playback positions',
-                error
-            );
+            logger.warn('Failed to load series playback positions', error);
         }
 
         if (requestId !== this.loadRequestId) {

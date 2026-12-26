@@ -9,8 +9,8 @@ describe('HtmlVideoElementSession', () => {
             duration: number;
             playing?: boolean;
         }> = [];
-        const playbackEnded = jest.fn();
-        const removeEventListener = jest.spyOn(video, 'removeEventListener');
+        const playbackEnded = vi.fn();
+        const removeEventListener = vi.spyOn(video, 'removeEventListener');
         const session = new HtmlVideoElementSession({
             video,
             getChannelUrl: () => 'https://example.test/video.ts',
@@ -72,7 +72,39 @@ describe('HtmlVideoElementSession', () => {
         video.dispatchEvent(new Event('ended'));
 
         expect(playbackEnded).toHaveBeenCalledTimes(1);
-        expect(removeEventListener).toHaveBeenCalledTimes(7);
+        expect(removeEventListener).toHaveBeenCalledTimes(8);
+    });
+
+    it('reports a source that cannot load, but not a failed caption track', () => {
+        const video = document.createElement('video');
+        const source = document.createElement('source');
+        const track = document.createElement('track');
+        video.append(source, track);
+        const emitPlaybackIssue = vi.fn();
+        const session = new HtmlVideoElementSession({
+            video,
+            getChannelUrl: () => 'https://example.test/video.mkv',
+            getStartTime: () => 0,
+            emitPlaybackIssue,
+            emitTimeUpdate: vi.fn(),
+            emitPlaybackEnded: vi.fn(),
+        });
+        session.attach();
+
+        track.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).not.toHaveBeenCalled();
+
+        source.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                code: 'unsupported-container',
+                source: 'native',
+            })
+        );
+
+        session.destroy();
+        source.dispatchEvent(new Event('error'));
+        expect(emitPlaybackIssue).toHaveBeenCalledTimes(1);
     });
 
     it('persists volume changes from the native video element', () => {
@@ -101,7 +133,7 @@ describe('HtmlVideoElementSession', () => {
             configurable: true,
             value: tracks,
         });
-        jest.spyOn(video, 'play').mockResolvedValue(undefined);
+        vi.spyOn(video, 'play').mockResolvedValue(undefined);
         const session = createSession(video);
 
         session.play();
@@ -115,13 +147,42 @@ describe('HtmlVideoElementSession', () => {
 
     it('swallows autoplay rejections', async () => {
         const video = document.createElement('video');
-        jest.spyOn(video, 'play').mockRejectedValue(
+        vi.spyOn(video, 'play').mockRejectedValue(
             new Error('autoplay blocked')
         );
         const session = createSession(video);
 
         expect(() => session.play()).not.toThrow();
         await Promise.resolve();
+    });
+
+    it('reports and resumes on a catch-up archive clock when one is given', () => {
+        const video = document.createElement('video');
+        const timeUpdates: Array<{ currentTime: number; duration: number }> =
+            [];
+        const resumeAt = vi.fn();
+        const session = createSession(video, {
+            getStartTime: () => 120,
+            timeline: () => ({
+                position: () => 300,
+                duration: () => 600,
+                seekTo: () => undefined,
+            }),
+            resumeAt,
+            emitTimeUpdate: (value) => timeUpdates.push(value),
+        });
+
+        session.attach();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        const [seconds, seekElement] = resumeAt.mock.calls[0];
+        expect(seconds).toBe(120);
+        seekElement(7);
+        expect(video.currentTime).toBe(7);
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(timeUpdates.at(-1)).toEqual(
+            expect.objectContaining({ currentTime: 300, duration: 600 })
+        );
+        session.destroy();
     });
 });
 
@@ -135,9 +196,9 @@ function createSession(
         video,
         getChannelUrl: () => undefined,
         getStartTime: () => 0,
-        emitPlaybackIssue: jest.fn(),
-        emitTimeUpdate: jest.fn(),
-        emitPlaybackEnded: jest.fn(),
+        emitPlaybackIssue: vi.fn(),
+        emitTimeUpdate: vi.fn(),
+        emitPlaybackEnded: vi.fn(),
         ...overrides,
     });
 }

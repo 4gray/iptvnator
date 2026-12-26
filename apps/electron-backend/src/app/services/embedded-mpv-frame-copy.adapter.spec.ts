@@ -17,6 +17,7 @@ jest.mock('child_process', () => ({
 }));
 
 import type { EmbeddedMpvFrameCopyAdapter } from './embedded-mpv-frame-copy.adapter';
+import { frameCopyHwdecArgs } from './embedded-mpv-frame-copy-spawn';
 import { EmbeddedMpvSessionGoneError } from './embedded-mpv-session-errors';
 import {
     createFrameCopyAdapter,
@@ -75,6 +76,80 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         ]);
         expect(child.stdin.written[0]).toBe('mpv-options\n');
     });
+
+    it.each([
+        [true, undefined, true],
+        [false, undefined, false],
+        [undefined, undefined, false],
+        [false, '1', true],
+        [true, '0', false],
+    ] as const)(
+        'video-size rendering: setting %s with env override %s -> flag %s',
+        (setting, override, expected) => {
+            if (override === undefined) {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            } else {
+                process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE =
+                    override;
+            }
+            try {
+                adapter.createSession(
+                    Buffer.alloc(0),
+                    { x: 0, y: 0, width: 640, height: 360 },
+                    'Title',
+                    0.8,
+                    [],
+                    setting
+                );
+            } finally {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--render-at-video-size')
+            ).toBe(expected);
+        }
+    );
+
+    it.each([
+        [undefined, false],
+        ['1', true],
+        ['0', false],
+    ] as const)(
+        'deferred publish env %s -> flag %s',
+        (value, expected) => {
+            const key = 'IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH';
+            if (value === undefined) {
+                delete process.env[key];
+            } else {
+                process.env[key] = value;
+            }
+            try {
+                createSession();
+            } finally {
+                delete process.env[key];
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--deferred-publish')
+            ).toBe(expected);
+        }
+    );
+
+    it.each([
+        ['darwin', '1', ['--hwdec', 'videotoolbox-copy']],
+        ['darwin', undefined, []],
+        ['darwin', '0', []],
+        ['linux', '1', []],
+        ['win32', '1', []],
+    ] as const)(
+        'zero-copy kill switch on %s with env %s -> %j',
+        (platform, value, expected) => {
+            expect(
+                frameCopyHwdecArgs(platform, {
+                    IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING: value,
+                })
+            ).toEqual(expected);
+        }
+    );
 
     it('waits for native completion before confirming a volume change', async () => {
         const id = createSession();
@@ -303,8 +378,8 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             });
 
             expect(warn).toHaveBeenCalledTimes(1);
-            expect(warn.mock.calls[0][0]).toContain(sessionId);
-            expect(warn.mock.calls[0][0]).toContain(
+            expect(warn.mock.calls[0][1]).toContain(sessionId);
+            expect(warn.mock.calls[0][1]).toContain(
                 'rejected session option nonexistent-option'
             );
         } finally {
@@ -368,18 +443,36 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         adapter.setSubtitleStyle(sessionId, {
             sizePercent: 150,
             color: '#ffe94f',
+            raisePercent: 20,
         });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1.5\n',
+            'sub-pos\tvalue=80\n',
             'sub-color\tvalue=#ffe94f\n',
         ]);
 
-        // A null color resets mpv's default so a previous pick cannot linger.
+        // Defaults are sent too, so a previous pick cannot linger.
         adapter.setSubtitleStyle(sessionId, { sizePercent: 100, color: null });
-        expect(child.stdin.written.slice(-2)).toEqual([
+        expect(child.stdin.written.slice(-3)).toEqual([
             'sub-scale\tvalue=1\n',
+            'sub-pos\tvalue=100\n',
             'sub-color\tvalue=#FFFFFF\n',
         ]);
+    });
+
+    it('sends all picture values in one video-eq command', () => {
+        const sessionId = createSession();
+
+        adapter.setPictureAdjustments(sessionId, {
+            brightness: 12,
+            contrast: -8,
+            saturation: 0,
+            gamma: 4,
+            hue: 0,
+        });
+        expect(child.stdin.written.at(-1)).toBe(
+            'video-eq\tbrightness=12\tcontrast=-8\tsaturation=0\tgamma=4\thue=0\n'
+        );
     });
 
     it('percent-escapes protocol-reserved characters in subtitle paths', () => {

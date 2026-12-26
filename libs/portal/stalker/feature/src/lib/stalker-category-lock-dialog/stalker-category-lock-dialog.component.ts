@@ -13,7 +13,7 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     CategoryEditorComponent,
     CategoryEditorRow,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/ui/components';
 import { StalkerCategoryItem } from '@iptvnator/portal/stalker/data-access';
 import { ParentalLockService, PlaylistsService } from '@iptvnator/services';
 import { ParentalLockStalkerCategoryType } from '@iptvnator/shared/interfaces';
@@ -40,6 +40,9 @@ interface StalkerEditorRow extends CategoryEditorRow {
             subtitle="WORKSPACE.SHELL.STALKER_PORTAL"
             [showLocks]="parentalLock.enabled()"
             [showBulkLocks]="true"
+            [editChannelsOf]="
+                data.contentType === 'itv' ? data.playlistId : null
+            "
             [isSaving]="isSaving()"
             (saveRequested)="save()"
             (cancelled)="dialogRef.close(false)"

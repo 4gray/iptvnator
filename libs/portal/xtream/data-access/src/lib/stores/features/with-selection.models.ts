@@ -1,3 +1,4 @@
+import type { CatalogGenreKey } from '@iptvnator/portal/shared/util';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import { ContentType, XtreamContentLoadState } from '../../xtream-state';
 
@@ -7,7 +8,8 @@ export type XtreamCategorySortMode =
     | 'name-asc'
     | 'name-desc'
     | 'rating-desc'
-    | 'rating-asc';
+    | 'rating-asc'
+    | 'provider';
 
 /**
  * First render window of the infinite-scroll catalog grid. Growing the window
@@ -32,6 +34,7 @@ export interface CatalogScrollState {
     searchTerm: string;
     sortMode: XtreamCategorySortMode;
     minRating: number | null;
+    genre: CatalogGenreKey | null;
     watchStateFilter: PortalWatchStateFilter;
     visibleCount: number;
     scrollTop: number;
@@ -57,7 +60,11 @@ export interface SelectionState {
     contentSortMode: XtreamCategorySortMode;
     categorySearchTerm: string;
     minRating: number | null;
+    /** Catalog genre bar selection (movies and series); null shows all */
+    genreFilter: CatalogGenreKey | null;
     watchStateFilter: PortalWatchStateFilter;
+    /** Movies: one card for the HD, 4K and other versions of a film */
+    groupVersions: boolean;
     isLoadingDetails: boolean;
     detailsError: string | null;
 }
@@ -74,7 +81,9 @@ export const initialSelectionState: SelectionState = {
     contentSortMode: 'date-desc',
     categorySearchTerm: '',
     minRating: null,
+    genreFilter: null,
     watchStateFilter: null,
+    groupVersions: false,
     isLoadingDetails: false,
     detailsError: null,
 };
@@ -88,6 +97,7 @@ export const matchesCurrentSelection = (
     snapshot.searchTerm === current.searchTerm &&
     snapshot.sortMode === current.sortMode &&
     snapshot.minRating === current.minRating &&
+    snapshot.genre === current.genre &&
     snapshot.watchStateFilter === current.watchStateFilter;
 
 export interface XtreamSelectionCategory {
@@ -103,9 +113,11 @@ export interface XtreamSelectionCategory {
 export interface XtreamSelectionItem {
     readonly [key: string]: unknown;
     readonly added?: string;
+    readonly catalog_added?: number | null;
     readonly category_id?: string | number;
     readonly episodes?: unknown;
     readonly id?: string | number;
+    readonly provider_order?: number | null;
     readonly info?:
         | {
               readonly actors?: string;

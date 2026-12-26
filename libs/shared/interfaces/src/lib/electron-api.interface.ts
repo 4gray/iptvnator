@@ -1,4 +1,7 @@
-import type { M3uFavoriteMutation, M3uFavoriteState } from './m3u-favorite-mutation';
+import type {
+    M3uFavoriteMutation,
+    M3uFavoriteState,
+} from './m3u-favorite-mutation';
 import type { M3uHistoryState } from './m3u-history-mutation';
 import type { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
 import type {
@@ -9,17 +12,27 @@ import type {
     HostedDeviceCommand,
     HostedDeviceResults,
 } from './hosted-server.interface';
-export type ElectronBridgeAppMenuAction = 'settings' | 'check-for-updates';
+export type ElectronBridgeAppMenuAction =
+    | 'settings'
+    | 'check-for-updates'
+    // Not a menu item: sent after a load while `proxy.json` cannot be read.
+    | 'proxy-unreadable';
 import type { AppUpdateChannel } from './app-update-channel.util';
 import type { SourceProbeContext, SourceHealthResult } from './source-health';
 import type { PortalRequestFailureEnvelope } from './portal-request-failure.util';
 import type { XtreamConnectionFailure } from './xtream-connection-test';
+import type { XtreamContentRead } from './xtream-content-text-read';
 import type {
     XtreamCatalogStateCondition,
     XtreamCatalogStateResult,
     XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
+import type {
+    ElectronBridgeSportsGuideRequest,
+    SportsGuideResponse,
+} from './sports-guide.interface';
 import type { ZoomLevelAction } from './zoom-level.util';
+import type { CouchChannelRequest } from './couch-channel';
 import type {
     CatchupDownloadMetadata,
     DownloadRecoveryResult,
@@ -32,6 +45,7 @@ import {
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
 } from './embedded-mpv-session.interface';
+import type { PlayerPictureAdjustments } from './picture-adjustments.util';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
@@ -45,7 +59,10 @@ import {
     GlobalSearchResult,
     GlobalSearchResultSource,
 } from './global-search-result.interface';
-import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import {
+    M3uFavoriteChannel,
+    M3uFavoritesDocument,
+} from './m3u-favorite-channel.interface';
 import {
     RecordingProgramSnapshot,
     RecordingSourceType,
@@ -63,75 +80,68 @@ import {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
 } from './playlist-refresh.interface';
+import type { PlaylistRefreshTextResult } from './playlist-refresh-text';
 import { Playlist } from './playlist.interface';
 import {
     PlayerContentInfo,
     ResolvedPortalPlayback,
 } from './portal-playback.interface';
 import { PortalDebugEvent } from './portal-debug.interface';
-import { CatalogTitleMatch } from './catalog-title-match.interface';
+import {
+    CatalogTitleMatch,
+    CatalogTitleMatchOptions,
+} from './catalog-title-match.interface';
 import {
     StreamProbeHeaders,
     VodSourceCandidateRow,
     VodSourcePin,
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
+import type {
+    StalkerCatalogGenreQuery,
+    StalkerCatalogGenreText,
+    StalkerCatalogPageResult,
+    StalkerCatalogPageWrite,
+    StalkerCatalogSearchPage,
+    StalkerCatalogSearchQuery,
+    StalkerCatalogType,
+    StalkerCatalogTypeState,
+} from './stalker-catalog.interface';
+import {
+    ProxyConfig,
+    ProxyConfigState,
+    ProxyTestResult,
+} from './proxy-config.interface';
 import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    CompactDatabaseResult,
+    StorageUsage,
+} from './storage-usage.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
-export const ELECTRON_BRIDGE_CONTENT_TYPES = {
-    Episode: 'episode',
-    Live: 'live',
-    Movie: 'movie',
-    Series: 'series',
-    Vod: 'vod',
-} as const;
+type ElectronBridgePortalContentType = 'live' | 'movie' | 'series';
 
-export type ElectronBridgeContentType =
-    (typeof ELECTRON_BRIDGE_CONTENT_TYPES)[keyof typeof ELECTRON_BRIDGE_CONTENT_TYPES];
+type ElectronBridgePlaybackContentType = 'vod' | 'episode';
 
-export type ElectronBridgePortalContentType =
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Live
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Movie
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Series;
+type ElectronBridgePlaylistType =
+    | 'm3u-file'
+    | 'm3u-text'
+    | 'm3u-url'
+    | 'stalker'
+    | 'xtream';
 
-export type ElectronBridgePlaybackContentType =
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Vod
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Episode;
+type ElectronBridgeEpgProgressStatus =
+    | 'cancelled'
+    | 'complete'
+    | 'error'
+    | 'loading'
+    | 'queued';
 
-export const ELECTRON_BRIDGE_PLAYLIST_TYPES = {
-    M3uFile: 'm3u-file',
-    M3uText: 'm3u-text',
-    M3uUrl: 'm3u-url',
-    Stalker: 'stalker',
-    Xtream: 'xtream',
-} as const;
-
-export type ElectronBridgePlaylistType =
-    (typeof ELECTRON_BRIDGE_PLAYLIST_TYPES)[keyof typeof ELECTRON_BRIDGE_PLAYLIST_TYPES];
-
-export const ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES = {
-    Cancelled: 'cancelled',
-    Complete: 'complete',
-    Error: 'error',
-    Loading: 'loading',
-    Queued: 'queued',
-} as const;
-
-export type ElectronBridgeEpgProgressStatus =
-    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES];
-
-export const ELECTRON_BRIDGE_EPG_PROGRESS_PHASES = {
-    Parsing: 'parsing',
-    Saving: 'saving',
-} as const;
-
-export type ElectronBridgeEpgProgressPhase =
-    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES];
+export type ElectronBridgeEpgProgressPhase = 'parsing' | 'saving';
 
 export const ELECTRON_BRIDGE_SECURITY_ERROR_CODES = {
     EpgPrivateNetworkBlocked: 'epg-private-network-blocked',
@@ -141,55 +151,35 @@ export const ELECTRON_BRIDGE_SECURITY_ERROR_CODES = {
 export type ElectronBridgeSecurityErrorCode =
     (typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES)[keyof typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES];
 
-export const ELECTRON_BRIDGE_DB_OPERATION_STATUSES = {
-    Cancelled: 'cancelled',
-    Completed: 'completed',
-    Error: 'error',
-    Progress: 'progress',
-    Started: 'started',
-} as const;
+type ElectronBridgeDbOperationStatus =
+    | 'cancelled'
+    | 'completed'
+    | 'error'
+    | 'progress'
+    | 'started';
 
-export type ElectronBridgeDbOperationStatus =
-    (typeof ELECTRON_BRIDGE_DB_OPERATION_STATUSES)[keyof typeof ELECTRON_BRIDGE_DB_OPERATION_STATUSES];
+type ElectronBridgeRemoteControlCommandType =
+    | 'channel-select-number'
+    | 'volume-down'
+    | 'volume-toggle-mute'
+    | 'volume-up';
 
-export const ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES = {
-    ChannelSelectNumber: 'channel-select-number',
-    VolumeDown: 'volume-down',
-    VolumeToggleMute: 'volume-toggle-mute',
-    VolumeUp: 'volume-up',
-} as const;
-
-export type ElectronBridgeRemoteControlCommandType =
-    (typeof ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES)[keyof typeof ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES];
-
-export const ELECTRON_BRIDGE_REMOTE_PORTALS = {
-    M3u: 'm3u',
-    Stalker: 'stalker',
-    Unknown: 'unknown',
-    Xtream: 'xtream',
-} as const;
-
-export type ElectronBridgeRemotePortal =
-    (typeof ELECTRON_BRIDGE_REMOTE_PORTALS)[keyof typeof ELECTRON_BRIDGE_REMOTE_PORTALS];
-
-export const ELECTRON_BRIDGE_DOWNLOAD_STATUSES = {
-    Canceled: 'canceled',
-    Completed: 'completed',
-    Downloading: 'downloading',
-    Failed: 'failed',
-    Paused: 'paused',
-    Queued: 'queued',
-} as const;
+type ElectronBridgeRemotePortal = 'm3u' | 'stalker' | 'unknown' | 'xtream';
 
 export type ElectronBridgeDownloadStatus =
-    (typeof ELECTRON_BRIDGE_DOWNLOAD_STATUSES)[keyof typeof ELECTRON_BRIDGE_DOWNLOAD_STATUSES];
+    | 'canceled'
+    | 'completed'
+    | 'downloading'
+    | 'failed'
+    | 'paused'
+    | 'queued';
 
 export const ELECTRON_BRIDGE_DOWNLOAD_START_REASONS = {
     AlreadyDownloaded: 'already-downloaded',
     AlreadyInProgress: 'already-in-progress',
 } as const;
 
-export type ElectronBridgeDownloadStartReason =
+type ElectronBridgeDownloadStartReason =
     (typeof ELECTRON_BRIDGE_DOWNLOAD_START_REASONS)[keyof typeof ELECTRON_BRIDGE_DOWNLOAD_START_REASONS];
 
 export const ELECTRON_BRIDGE_EPISODE_IDENTITY_SCOPES = {
@@ -215,17 +205,10 @@ export const ELECTRON_BRIDGE_APP_UPDATE_STATUSES = {
     Error: 'error',
 } as const;
 
-export type ElectronBridgeAppUpdateStatusValue =
+type ElectronBridgeAppUpdateStatusValue =
     (typeof ELECTRON_BRIDGE_APP_UPDATE_STATUSES)[keyof typeof ELECTRON_BRIDGE_APP_UPDATE_STATUSES];
 
-export const ELECTRON_BRIDGE_GLOBAL_RECENTLY_ADDED_KINDS = {
-    All: 'all',
-    Series: 'series',
-    Vod: 'vod',
-} as const;
-
-export type ElectronBridgeGlobalRecentlyAddedKind =
-    (typeof ELECTRON_BRIDGE_GLOBAL_RECENTLY_ADDED_KINDS)[keyof typeof ELECTRON_BRIDGE_GLOBAL_RECENTLY_ADDED_KINDS];
+type ElectronBridgeGlobalRecentlyAddedKind = 'all' | 'series' | 'vod';
 
 export interface ElectronBridgeResult {
     success: boolean;
@@ -239,7 +222,7 @@ export interface ElectronBridgeCountResult extends ElectronBridgeResult {
     count: number;
 }
 
-export interface ElectronBridgeDialogFilter {
+interface ElectronBridgeDialogFilter {
     name: string;
     extensions: string[];
 }
@@ -262,7 +245,7 @@ export type ElectronBridgeBackGestureSource = 'app-command' | 'swipe';
  * the exact origin of the override's `scopeUrl`, keeps them in memory only,
  * and drops them when the scoped override is cleared or replaced.
  */
-export interface ElectronBridgeStreamCredentials {
+interface ElectronBridgeStreamCredentials {
     authorization?: string | null;
     cookie?: string | null;
 }
@@ -286,7 +269,7 @@ export interface ElectronBridgeAppUpdateRelease {
     releaseNotes?: string | null;
 }
 
-export interface ElectronBridgeAppUpdateProgress {
+interface ElectronBridgeAppUpdateProgress {
     bytesPerSecond?: number;
     percent: number;
     total?: number;
@@ -336,13 +319,13 @@ export interface ElectronBridgeAppUpdateReleaseNotes {
     hasNext: boolean;
 }
 
-export interface ElectronBridgeAiSettings {
+interface ElectronBridgeAiSettings {
     aiProvider: string;
     aiModelName: string;
     aiApiKey: string;
 }
 
-export interface ElectronBridgeStalkerRequestPayload {
+interface ElectronBridgeStalkerRequestPayload {
     probe?: SourceProbeContext;
     url: string;
     macAddress: string;
@@ -359,7 +342,7 @@ export interface ElectronBridgeStalkerRequestPayload {
     skipConnectionGuard?: boolean;
 }
 
-export interface ElectronBridgeXtreamRequestPayload {
+interface ElectronBridgeXtreamRequestPayload {
     userAgent?: string;
     probe?: SourceProbeContext;
     connectionTest?: boolean;
@@ -370,7 +353,7 @@ export interface ElectronBridgeXtreamRequestPayload {
     suppressErrorLog?: boolean;
 }
 
-export interface ElectronBridgeXtreamResponse {
+interface ElectronBridgeXtreamResponse {
     connectionFailure?: XtreamConnectionFailure;
     payload: unknown;
     action: string;
@@ -384,14 +367,21 @@ export interface ElectronBridgeXtreamResponse {
  * with `isPortalRequestFailureEnvelope` and rethrows
  * (`portal-request-failure.util.ts`).
  */
-export type ElectronBridgeXtreamResult =
+type ElectronBridgeXtreamResult =
     ElectronBridgeXtreamResponse | PortalRequestFailureEnvelope;
 
-export interface ElectronBridgeXtreamCancelResult extends ElectronBridgeResult {
+interface ElectronBridgeXtreamCancelResult extends ElectronBridgeResult {
     cancelled: number;
 }
 
-export interface ElectronBridgeXtreamProbeResult {
+interface ElectronBridgeStreamSniffResult {
+    /** HTTP status of the final hop, or 0 when none was obtained. */
+    status: number;
+    contentType?: string;
+    head?: Uint8Array;
+}
+
+interface ElectronBridgeXtreamProbeResult {
     /**
      * HTTP status, or 0 when no response was obtained.
      *
@@ -424,6 +414,8 @@ export interface ElectronBridgePlaylistFetchOptions extends ElectronBridgeTrustO
 export interface ElectronBridgeEpgFreshnessResult {
     staleUrls: string[];
     freshUrls: string[];
+    /** UTC instant of each source's oldest retained programme, when one exists. */
+    oldestProgrammeStartByUrl?: Record<string, string | null>;
 }
 
 export interface ElectronBridgeEpgMapping {
@@ -436,6 +428,42 @@ export interface ElectronBridgeEpgMapping {
 /** A programme-search hit: the programme plus the XMLTV channel's display name. */
 export interface ElectronBridgeEpgSearchProgram extends EpgProgram {
     channelName: string | null;
+}
+
+/** One graph node's title aliases for `findEpgAirings`. */
+export interface ElectronBridgeEpgAiringQuery {
+    /** Caller's id for the node; answers come back under it. */
+    key: string;
+    /** Title aliases, most trusted first (localized, then original). */
+    titles: string[];
+    /** Release year; a one-word title matches only listings that name it. */
+    year?: number;
+}
+
+export interface ElectronBridgeEpgAiringsRequest {
+    queries: ElectronBridgeEpgAiringQuery[];
+    /** Window in epoch ms: programmes overlapping it count. */
+    fromMs: number;
+    toMs: number;
+}
+
+/** An Xtream live stream that carries the airing's XMLTV channel. */
+export interface ElectronBridgeEpgAiringStream {
+    playlistId: string;
+    xtreamId: number;
+    title: string;
+    logo: string | null;
+}
+
+/** One scheduled programme that matches a graph node's title. */
+export interface ElectronBridgeEpgAiring {
+    title: string;
+    start: string;
+    stop: string;
+    channelId: string;
+    channelName: string | null;
+    channelIcon: string | null;
+    stream: ElectronBridgeEpgAiringStream | null;
 }
 
 export interface ElectronBridgeEpgSearchResult {
@@ -472,7 +500,7 @@ export interface ElectronBridgeEpgGuideWindow extends ElectronBridgeEpgLookupOpt
     toMs: number;
 }
 
-export interface ElectronBridgeEpgProgressStats {
+interface ElectronBridgeEpgProgressStats {
     totalChannels: number;
     totalPrograms: number;
 }
@@ -491,7 +519,7 @@ export interface ElectronBridgeEpgProgress {
     queuePosition?: number;
 }
 
-export interface ElectronBridgeEpgChannelSummary {
+interface ElectronBridgeEpgChannelSummary {
     id: string;
     displayName: string;
 }
@@ -528,7 +556,7 @@ export interface ElectronBridgePlaylistInput {
     lastUpdated?: string;
 }
 
-export interface ElectronBridgePlaylistRow {
+interface ElectronBridgePlaylistRow {
     id: string;
     name: string;
     serverUrl: string;
@@ -540,10 +568,9 @@ export interface ElectronBridgePlaylistRow {
     lastUpdated?: string;
 }
 
-export type ElectronBridgePlaylistUpsertInput =
-    Playlist | ElectronBridgePlaylistInput;
+type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
-export interface ElectronBridgeCategoryRow {
+interface ElectronBridgeCategoryRow {
     id: number;
     name: string;
     playlist_id: string;
@@ -554,7 +581,7 @@ export interface ElectronBridgeCategoryRow {
     locked: boolean;
 }
 
-export interface ElectronBridgeXtreamContent {
+interface ElectronBridgeXtreamContent {
     id: number;
     category_id: number;
     title: string;
@@ -575,7 +602,7 @@ export interface ElectronBridgeXtreamContent {
     position?: number | null;
 }
 
-export type ElectronBridgeXtreamContentStream =
+type ElectronBridgeXtreamContentStream =
     | {
           category_id: string | number;
           rating?: string | number;
@@ -596,9 +623,9 @@ export type ElectronBridgeXtreamContentStream =
       }
     | Record<string, unknown>;
 
-export type ElectronBridgeGlobalSearchResult = GlobalSearchResult;
+type ElectronBridgeGlobalSearchResult = GlobalSearchResult;
 
-export interface ElectronBridgeGlobalRecentItem extends ElectronBridgeXtreamContent {
+interface ElectronBridgeGlobalRecentItem extends ElectronBridgeXtreamContent {
     playlist_id: string;
     playlist_name: string;
     viewed_at: string;
@@ -618,13 +645,13 @@ export interface ElectronBridgeXtreamFavorite extends Omit<
     original_title?: string | null;
 }
 
-export interface ElectronBridgeGlobalFavoriteItem extends ElectronBridgeXtreamFavorite {
+interface ElectronBridgeGlobalFavoriteItem extends ElectronBridgeXtreamFavorite {
     playlist_id: string;
     playlist_name: string;
     added_at: string;
 }
 
-export interface ElectronBridgeGlobalRecentlyAddedItem extends ElectronBridgeXtreamContent {
+interface ElectronBridgeGlobalRecentlyAddedItem extends ElectronBridgeXtreamContent {
     playlist_id: string;
     playlist_name: string;
     added_at: string;
@@ -676,14 +703,14 @@ export interface ElectronBridgePlayerError {
     error: string;
 }
 
-export interface ElectronBridgePlaybackPositionInput extends Omit<
+interface ElectronBridgePlaybackPositionInput extends Omit<
     PlaybackPositionData,
     'playlistId' | 'updatedAt'
 > {
     playlistType?: ElectronBridgePlaylistType;
 }
 
-export interface ElectronBridgeDownloadHeaders {
+interface ElectronBridgeDownloadHeaders {
     userAgent?: string;
     referer?: string;
     origin?: string;
@@ -716,7 +743,7 @@ export interface ElectronBridgeDownloadStartResult extends ElectronBridgeErrorRe
     reason?: ElectronBridgeDownloadStartReason;
 }
 
-export interface ElectronBridgeDownloadRedownloadResult extends ElectronBridgeErrorResult {
+interface ElectronBridgeDownloadRedownloadResult extends ElectronBridgeErrorResult {
     recovered?: boolean;
 }
 
@@ -806,6 +833,12 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
+    sourceSyncLibraries?: () =>
+        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibrary?: (
+        change: import('./source-sync.interface').SourceLibraryChange
+    ) => Promise<number | null>;
+    sourceSyncLocalCount?: () => Promise<number>;
     sourceSyncConfigure?: (
         url: string,
         token: string,
@@ -838,6 +871,11 @@ export interface ElectronBridgeApi {
     ) => () => void;
     getAppVersion: () => Promise<string>;
     platform: string;
+    /**
+     * Whether the main process had Embedded MPV recorded as the saved player
+     * when this window was created.
+     */
+    embeddedMpvSelectedAtLaunch?: boolean;
     /** Version of the guarded Xtream Live TV startup replacement protocol. */
     xtreamStartupRefreshVersion?: number;
     getAppUpdateStatus: () => Promise<ElectronBridgeAppUpdateStatus>;
@@ -886,6 +924,19 @@ export interface ElectronBridgeApi {
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => () => void;
+    /** Tunes the live view for the couch mode's channel keys and numbers. */
+    tuneCouchChannel?: (request: CouchChannelRequest) => Promise<void>;
+    /**
+     * Tells the main process whether the couch mode runs, so it can keep the
+     * remote's Home key from Windows while the window has the focus.
+     */
+    setCouchModeActive?: (active: boolean) => Promise<void>;
+    /** The Home key the main process reserved. Returns the unsubscribe. */
+    onCouchHomePressed?: (callback: () => void) => () => void;
+    /** The remote's voice button, read by the main process on Windows. */
+    onCouchVoicePressed?: (callback: () => void) => () => void;
+    /** Starts or stops the system's voice typing. */
+    startCouchDictation?: () => Promise<void>;
     /**
      * While active, the main process intercepts window close / app quit and
      * pushes a close request to the renderer instead of closing. Used by the
@@ -962,7 +1013,9 @@ export interface ElectronBridgeApi {
         referer?: string | null,
         scopeUrl?: string | null,
         credentials?: ElectronBridgeStreamCredentials | null,
-        origin?: string | null
+        origin?: string | null,
+        /** The playback that owned `scopeUrl` ended; drop its grants. */
+        release?: boolean
     ) => Promise<boolean>;
     openInMpv: (
         url: string,
@@ -1037,12 +1090,21 @@ export interface ElectronBridgeApi {
     clearEpgDataForSource: (sourceUrl: string) => Promise<ElectronBridgeResult>;
     checkEpgFreshness: (
         urls: string[],
-        maxAgeHours?: number
+        maxAgeHours?: number,
+        includeOldestProgrammeStart?: boolean
     ) => Promise<ElectronBridgeEpgFreshnessResult>;
     searchEpgPrograms: (
         searchTerm: string,
         limit?: number
     ) => Promise<ElectronBridgeEpgSearchProgram[]>;
+    /** Explore "On air": programmes matching graph titles, by query key. */
+    findEpgAirings?: (
+        request: ElectronBridgeEpgAiringsRequest
+    ) => Promise<Record<string, ElectronBridgeEpgAiring[]>>;
+    /** Sports lab: matches in the imported XMLTV guide; null if unusable. */
+    findSportsGuide?: (
+        request: ElectronBridgeSportsGuideRequest
+    ) => Promise<SportsGuideResponse | null>;
 
     // EPG channel mapping (manual user overrides)
     getEpgMapping: (
@@ -1063,6 +1125,12 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeEpgSearchResult[]>;
 
     updateSettings: (settings: Partial<Settings>) => Promise<void>;
+    /** Read the device-local proxy configuration for the settings form (#153). */
+    getProxyConfig: () => Promise<ProxyConfigState>;
+    /** Persist the proxy configuration and apply it to the renderer session. */
+    setProxyConfig: (config: ProxyConfig) => Promise<ProxyConfigState>;
+    /** Probe reachability through a proxy configuration without saving it. */
+    testProxyConfig: (config: ProxyConfig) => Promise<ProxyTestResult>;
     getAiSettings: () => Promise<ElectronBridgeAiSettings>;
     setMpvPlayerPath: (mpvPlayerPath: string) => Promise<void>;
     getExternalPlayerAvailability?: (paths?: {
@@ -1106,9 +1174,26 @@ export interface ElectronBridgeApi {
         /** Playback headers the owning playlist requires, when it has any. */
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeXtreamProbeResult>;
+    /**
+     * First bytes and Content-Type a stream serves, read in the main process
+     * (no CORS) after redirects. Used once, after the URL-chosen web engine
+     * failed to start, to pick the engine that matches the response.
+     */
+    sniffStreamUrl?: (
+        url: string,
+        headers?: StreamProbeHeaders
+    ) => Promise<ElectronBridgeStreamSniffResult>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `refreshPlaylist` answers with text when the
+     * payload has `textResult`; callers use `PlaylistRefreshService`.
+     */
+    textPlaylistRefreshEnabled?: boolean;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
-    ) => Promise<Playlist | PlaylistRefreshCancelledResult>;
+    ) => Promise<
+        Playlist | PlaylistRefreshTextResult | PlaylistRefreshCancelledResult
+    >;
     cancelPlaylistRefresh: (
         operationId: string
     ) => Promise<ElectronBridgeResult>;
@@ -1140,6 +1225,21 @@ export interface ElectronBridgeApi {
         playlistId: string,
         item: M3uRecentlyViewedItem
     ) => Promise<M3uHistoryState>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uMetadataEnabled?: boolean;
+    /** An M3U playlist's document without its channels; null when not covered. */
+    dbGetM3uDocumentMeta?: (playlistId: string) => Promise<Playlist | null>;
+    /** Saves a document read with `dbGetM3uDocumentMeta`; null when not covered. */
+    dbSaveM3uDocumentMeta?: (
+        playlist: Playlist
+    ) => Promise<{ success: true } | null>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbUpsertAppPlaylist` also takes the
+     * playlist as text (`AppPlaylistTextWrite`) in place of the object;
+     * callers use `writeAppPlaylist` instead of building it themselves.
+     */
+    textPlaylistWriteEnabled?: boolean;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**
@@ -1157,6 +1257,13 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeCountResult>;
     dbGetAppPlaylists: () => Promise<Playlist[]>;
     dbGetAppPlaylistMetas: () => Promise<Playlist[]>;
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbGetAppPlaylist` also answers in two parts
+     * when given `APP_PLAYLIST_SPLIT_READ` as its third argument; callers
+     * use `readAppPlaylist` instead of passing it themselves.
+     */
+    splitPlaylistReadEnabled?: boolean;
     dbGetAppPlaylist: (
         playlistId: string,
         /**
@@ -1168,6 +1275,9 @@ export interface ElectronBridgeApi {
     dbGetAppPlaylistFavoriteChannels: (
         playlistId: string
     ) => Promise<M3uFavoriteChannel[]>;
+    dbGetM3uFavoritesDocument: (
+        playlistId: string
+    ) => Promise<M3uFavoritesDocument | null>;
     dbUpdatePlaylist: (
         playlistId: string,
         updates: Partial<Playlist> | ElectronBridgePlaylistInput,
@@ -1181,7 +1291,9 @@ export interface ElectronBridgeApi {
         playlistId: string,
         operationId?: string,
         contentTypes?: import('./xtream-content-selection').XtreamContentType[],
-        startupCondition?: XtreamStartupRefreshCondition
+        startupCondition?: XtreamStartupRefreshCondition,
+        /** Keep the rows: the saves that follow merge into them. */
+        retainRows?: boolean
     ) => Promise<{
         success: boolean;
         skipped?: true;
@@ -1241,9 +1353,23 @@ export interface ElectronBridgeApi {
         lockedXtreamIds: number[]
     ) => Promise<ElectronBridgeResult>;
     dbHasContent: (playlistId: string, type: string) => Promise<boolean>;
-    dbGetContent: (
+    /**
+     * Temporary performance switch; remove within two releases of
+     * introduction. While set, `dbGetContent` answers with the rows as text
+     * (`XtreamContentTextRead`) when given `XTREAM_CONTENT_TEXT_READ` as its
+     * third argument; callers use `readXtreamContent` instead of passing it
+     * themselves.
+     */
+    xtreamContentTextReadEnabled?: boolean;
+    dbGetContent: XtreamContentRead<ElectronBridgeXtreamContent>;
+    /**
+     * The first rows of a saved movie or series list in the catalog view's
+     * default order; empty while the type's import has not completed.
+     */
+    dbGetContentHead: (
         playlistId: string,
-        type: string
+        type: 'movie' | 'series',
+        limit: number
     ) => Promise<ElectronBridgeXtreamContent[]>;
     dbSaveContent: (
         playlistId: string,
@@ -1355,15 +1481,21 @@ export interface ElectronBridgeApi {
     dbClearTmdbMetadata: () => Promise<
         ElectronBridgeResult & { deleted: number }
     >;
+    /** Settings → Storage: disk space by part, measured on demand. */
+    storageGetUsage: () => Promise<StorageUsage>;
+    /** Returns free database pages to the file system (`VACUUM`). */
+    storageCompactDatabase: () => Promise<CompactDatabaseResult>;
+    storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
+    storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
-    dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
-    /** VOD multi-source: the same movie in the user's other Xtream playlists */
+    dbMatchTitles: (
+        titles: string[],
+        options?: CatalogTitleMatchOptions
+    ) => Promise<CatalogTitleMatch[]>;
+    /** VOD multi-source: every copy of a movie in the user's Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
         year?: number | null;
-        excludePlaylistId?: string | null;
-        /** A stream id inside the excluded playlist to keep anyway (a pin). */
-        keepContentId?: number | null;
     }) => Promise<VodSourceCandidateRow[]>;
     /** Per-movie pinned source; keys are passed most-trusted first */
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
@@ -1389,8 +1521,45 @@ export interface ElectronBridgeApi {
         pins: VodSourcePin[]
     ) => Promise<ElectronBridgeResult>;
     dbClearVodSourcePin: (matchKeys: string[]) => Promise<ElectronBridgeResult>;
+    /** Crawl position of a Stalker source's local copy; empty when it has none. */
+    dbGetStalkerCatalogState: (
+        playlistId: string
+    ) => Promise<StalkerCatalogTypeState[]>;
+    /** Stores one catalog page and the position reached after it. */
+    dbSaveStalkerCatalogPage: (
+        playlistId: string,
+        page: StalkerCatalogPageWrite
+    ) => Promise<StalkerCatalogPageResult>;
+    dbClearStalkerCatalog: (
+        playlistId: string
+    ) => Promise<ElectronBridgeResult>;
+    /**
+     * Searches a finished local copy; `null` when this content type has none
+     * and the portal has to be asked instead.
+     */
+    dbSearchStalkerCatalog: (
+        playlistId: string,
+        query: StalkerCatalogSearchQuery
+    ) => Promise<StalkerCatalogSearchPage | null>;
+    /**
+     * The genre texts of a list the local copy can answer, with their title
+     * counts; `null` when the portal has to answer that list.
+     */
+    dbGetStalkerCatalogGenres: (
+        playlistId: string,
+        query: StalkerCatalogGenreQuery
+    ) => Promise<StalkerCatalogGenreText[] | null>;
+    /**
+     * One title of the local copy by its portal id, as the portal listed it;
+     * `null` when the copy does not hold it.
+     */
+    dbGetStalkerCatalogItem: (
+        playlistId: string,
+        type: StalkerCatalogType,
+        providerId: string
+    ) => Promise<unknown>;
     onChannelChange?: (
-        callback: (data: { direction: 'up' | 'down' }) => void
+        callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => () => void;
     onRemoteControlCommand?: (
         callback: (data: ElectronBridgeRemoteControlCommand) => void
@@ -1478,7 +1647,9 @@ export interface ElectronBridgeApi {
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        /** Applied before the first frame, after the user's extra options. */
+        picture?: PlayerPictureAdjustments
     ) => Promise<EmbeddedMpvSession>;
     loadEmbeddedMpvPlayback: (
         sessionId: string,
@@ -1540,6 +1711,11 @@ export interface ElectronBridgeApi {
         sessionId: string,
         speed: number
     ) => Promise<EmbeddedMpvSession | null>;
+    /** Live video equalizer values; see `PlayerPictureAdjustments`. */
+    setEmbeddedMpvPictureAdjustments?: (
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvVideoFit?: (
         sessionId: string,
         mode: 'original' | 'crop' | 'stretch'
@@ -1585,6 +1761,10 @@ export interface ElectronBridgeApi {
         downloadId: number
     ) => Promise<ElectronBridgeDownloadRedownloadResult>;
     downloadsRemove: (downloadId: number) => Promise<DownloadRecoveryResult>;
+    /** Settings → Storage: a finished movie or episode and its file. */
+    downloadsDeleteWithFile: (
+        downloadId: number
+    ) => Promise<ElectronBridgeErrorResult>;
     downloadsGetList: (playlistId?: string) => Promise<ElectronDownloadItem[]>;
     downloadsGet: (downloadId: number) => Promise<ElectronDownloadItem | null>;
     downloadsUpdateMetadata: (

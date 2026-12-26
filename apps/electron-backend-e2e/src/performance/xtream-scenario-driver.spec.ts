@@ -28,11 +28,11 @@ describe('Xtream Playwright scenario driver', () => {
             username: 'performance',
         });
         assert.deepEqual(XTREAM_SCENARIO_DATABASE_REQUEST_COUNT, {
-            'xtream-background-ui': 54,
-            'xtream-cancel-import': 24,
-            'xtream-delete-large': 2,
-            'xtream-initial-import-large': 30,
-            'xtream-refresh-large': 51,
+            'xtream-background-ui': 67,
+            'xtream-cancel-import': 26,
+            'xtream-delete-large': 1,
+            'xtream-initial-import-large': 33,
+            'xtream-refresh-large': 64,
         });
 
         for (const scenarioId of Object.values(XTREAM_SCENARIO_ID)) {
@@ -123,7 +123,7 @@ describe('Xtream Playwright scenario driver', () => {
             scenarioOptions(XTREAM_SCENARIO_ID.INITIAL_IMPORT_LARGE)
         );
 
-        assert.equal(prepared.expectedDatabaseRequestCount, 30);
+        assert.equal(prepared.expectedDatabaseRequestCount, 33);
         assert.equal(prepared.backgroundOperation, null);
         assert.equal(fake.clicksMatching('name=Add;exact=true'), 0);
         assert.ok(
@@ -265,54 +265,38 @@ describe('Xtream Playwright scenario driver', () => {
         );
         assert.ok(installIndex > openIndex);
         assert.ok(triggerIndex > installIndex);
-        assert.equal(prepared.expectedDatabaseRequestCount, 24);
+        assert.equal(prepared.expectedDatabaseRequestCount, 26);
     });
 
-    it('uses the exact delete request as the causal start of the full refresh probe', async () => {
+    it('starts the probe with the refresh and binds it to the delete that follows', async () => {
         const fake = new FakePage();
         fake.operationSnapshot = {
-            active: true,
+            active: false,
             operation: 'delete-xtream-content',
             operationId: 'xtream-refresh-1',
             playlistId: 'playlist-1',
             startedEpochMs: 100,
-            terminalEpochMs: null,
-            terminalStatus: null,
+            terminalEpochMs: 150,
+            terminalStatus: 'completed',
         };
         const prepared = await prepareXtreamScenario(
             fake.asPage(),
             scenarioOptions(XTREAM_SCENARIO_ID.BACKGROUND_UI)
         );
         await prepared.trigger();
-        const calls: string[] = [];
-        const evidence = await prepared.runBackgroundProbe(
-            async ({ operation, page, sourceTitle }) => {
-                calls.push('type-filter');
-                calls.push('dashboard');
-                calls.push('sources');
-                calls.push('name-a-z');
-                calls.push('global-search');
-                assert.equal(operation, 'delete-xtream-content');
-                assert.equal(page, fake.asPageReference);
-                assert.equal(sourceTitle, SOURCE_TITLE);
-                return { samples: 5 };
-            }
-        );
+        let waitedForDelete = true;
+        const started = 'waitForFunction:operation-started';
+        const evidence = await prepared.runBackgroundProbe(async (page) => {
+            waitedForDelete = fake.log.includes(started);
+            assert.equal(page, fake.asPageReference);
+            return { samples: 5 };
+        });
 
-        assert.deepEqual(calls, [
-            'type-filter',
-            'dashboard',
-            'sources',
-            'name-a-z',
-            'global-search',
-        ]);
+        assert.equal(waitedForDelete, false);
+        assert.ok(fake.log.includes(started));
         assert.equal(evidence.operation, 'delete-xtream-content');
+        assert.equal(evidence.operationId, 'xtream-refresh-1');
         assert.deepEqual(evidence.result, { samples: 5 });
-        assert.ok(
-            fake.log.some(
-                (entry) => entry === 'waitForFunction:operation-active'
-            )
-        );
     });
 
     it('rejects non-loopback origins before touching the page', async () => {
@@ -329,38 +313,7 @@ describe('Xtream Playwright scenario driver', () => {
         assert.deepEqual(fake.log, []);
     });
 
-    it('allows the refresh probe to continue after the delete prelude closes', async () => {
-        const fake = new FakePage();
-        const active = {
-            active: true,
-            operation: 'delete-xtream-content',
-            operationId: 'xtream-refresh-1',
-            playlistId: 'playlist-1',
-            startedEpochMs: 100,
-            terminalEpochMs: null,
-            terminalStatus: null,
-        } as const;
-        fake.operationSnapshots.push(active, active, {
-            ...active,
-            active: false,
-            terminalEpochMs: 150,
-            terminalStatus: 'completed',
-        });
-        const prepared = await prepareXtreamScenario(
-            fake.asPage(),
-            scenarioOptions(XTREAM_SCENARIO_ID.BACKGROUND_UI)
-        );
-        await prepared.trigger();
-        let probeCalls = 0;
-
-        await prepared.runBackgroundProbe(async () => {
-            probeCalls += 1;
-            return null;
-        });
-        assert.equal(probeCalls, 1);
-    });
-
-    it('fails closed before the probe when delete request identity is missing', async () => {
+    it('fails closed when the delete request has no identity', async () => {
         const fake = new FakePage();
         fake.operationSnapshot = {
             active: true,
@@ -376,16 +329,11 @@ describe('Xtream Playwright scenario driver', () => {
             scenarioOptions(XTREAM_SCENARIO_ID.BACKGROUND_UI)
         );
         await prepared.trigger();
-        let probeCalls = 0;
 
         await assert.rejects(
-            () =>
-                prepared.runBackgroundProbe(async () => {
-                    probeCalls += 1;
-                }),
+            () => prepared.runBackgroundProbe(async () => null),
             /operation-window-invalid/
         );
-        assert.equal(probeCalls, 0);
     });
 });
 

@@ -115,6 +115,7 @@ Current contract:
 - Linux controls that out-of-process MPV instance through a private JSON IPC socket so duration, position, pause, volume, and seek state come from MPV instead of renderer guesses
 - Linux starts that MPV process with `WAYLAND_DISPLAY` removed, `XDG_SESSION_TYPE=x11`, and X11 video output options; otherwise MPV can pick Wayland inside a Wayland desktop session, ignore `--wid`, and open a separate window instead of embedding
 - macOS/Windows default to libmpv's OpenGL render backend with `hwdec=auto-safe`
+- Linux passes `--hwdec=auto-safe` to its out-of-process MPV (it runs with `--no-config`, so `mpv.conf` is not read); a `hwdec` line in "Extra embedded MPV options" overrides it
 - keeps the previous software renderer as a debug fallback via `IPTVNATOR_EMBEDDED_MPV_RENDERER=sw`
 - emits lightweight native diagnostics when `IPTVNATOR_TRACE_EMBEDDED_MPV=1` is set; Linux also writes MPV's own trace log to `/tmp/iptvnator-embedded-mpv.log`
 - exposes an IPTVnator-owned fullscreen button that uses the renderer fullscreen API and resyncs the native MPV view bounds after fullscreen transitions
@@ -276,19 +277,34 @@ Contracts:
 `PortalInlinePlayerComponent`
 (`libs/ui/playback/src/lib/portal-inline-player/`) wraps the projected
 `WebPlayerViewComponent` in a `.player-shell__viewport` "theater stage".
-The stage spans the full content width and is capped at
-`min(70vh, 720px)`; on wide-short windows it becomes wider than 16:9. The
+The stage spans the full width of the detail pane, starts at its top edge
+(no card, padding or radius around it) and is capped at
+`min(76vh, 960px)`; on wide-short windows it becomes wider than 16:9. The
 player is sized as the largest 16:9 box that fits the stage height and is
 centered, so the leftover is always the stage's own black background — never
 a stray strip of app surface. This is the YouTube-style letterbox and is the
 default behavior for every inline engine.
 
-The surrounding panel uses the app's widget surface and text tokens in both
-themes. Its header keeps a single-line, ellipsized title and a labelled copy
-icon beside the secondary Close player action. The header stays visible while
-the inline player is open. Below 600 px of panel width, actions move below the
-title. The detail shell aligns the player with the
-episode section and separates them by 24 px (16 px below 800 px of pane width).
+The title and the actions (sources, start over, copy stream URL, close) are one
+`.player-shell__header` with two placements, chosen by `overlayChrome()`:
+
+- Web players with shared controls (HTML5, Video.js, ArtPlayer): the header
+  lies on the picture's top edge inside `.player-shell__screen`, the 16:9 box
+  that wraps `WebPlayerViewComponent`. It has no wiring to the controls: CSS
+  shows it while `.player-controls__bottom-scrim--visible` is present, while
+  one of its buttons is hovered or keyboard-focused, and whenever the player
+  has no controls mounted (loading, playback error), so closing is always
+  reachable. Close sits in the corner; the controls' Stream info button is
+  moved one slot left inline (not in fullscreen, where the header is not
+  shown and the controls render their own title).
+- Embedded MPV and the native web controls: a single 48 px bar above the
+  stage on the widget surface, always visible, with a labelled Close player
+  button. Below 600 px of panel width its actions move below the title.
+
+The title is a single ellipsized line and stays the page's `h1` in both
+placements. The detail shell separates the stage from the episode section by
+24 px (16 px below 800 px of pane width); the sections below keep the page's
+side padding.
 
 The optional `playerAmbientMode` setting (Settings → Playback, default off,
 shown only for the built-in web players) renders a blurred, dimmed copy of the
@@ -808,7 +824,7 @@ external-player workflows; it is not copied from the HLS error payload into
 the evidence or technical details. HLS startup development logs are event-only:
 they do not include provider-supplied channel names or source URLs.
 
-Shaka Player `5.2.19` errors cross a separate structured boundary before the
+Shaka Player `5.3.8` errors cross a separate structured boundary before the
 HTML5 or ArtPlayer DASH session emits a diagnostic. Version-locked tests assert
 the installed Shaka version plus the public `Severity`, `Category`, and selected
 online-playback `Code` values used by the boundary. Evidence retains only
@@ -1043,6 +1059,25 @@ a notice aborted during that load never opens.
 `apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
 E-AC-3 and with Opus audio and checks that only the first raises the notice.
 
+## HEVC In HLS Segments
+
+VHS repackages MPEG-TS segments with mux.js, which knows only H.264 video. It
+drops an HEVC track without an error, so Video.js would play the sound under a
+black picture (#2601). hls.js and mpegts.js repackage HEVC, and VHS plays it
+from fMP4 segments, so only HLS with MPEG-TS segments in Video.js is affected.
+
+`watchVjsHevcSegments` reads the program map of the segments VHS downloads
+(`readMpegTsVideoCodec`, no extra request) and stops at the first one that
+names a video codec. For HEVC without H.264, `WebPlayerRecoveryActions.switchToHlsJs`
+continues the playback in the HTML5 player as a recovery switch does: the
+saved player stays, the switch ends with the playback session key, and a
+single-use link is renewed first. Video.js counts as attempted, so a later
+hls.js failure does not offer it back, and once HTML5 has been attempted there
+is no further automatic switch. On a machine without an HEVC decoder hls.js
+fails and the diagnostic panel replaces the black picture. Segments encrypted
+as a whole (AES-128) cannot be read this way and keep the old behavior.
+`apps/web-e2e/src/videojs-hevc-hls.e2e.ts` covers the switch.
+
 ## Recovery Recommendation Policy
 
 Recommendations change playback paths only when structured evidence supports
@@ -1093,6 +1128,34 @@ payload is non-transferable and suppresses both external targets; the policy
 does not infer transferability from a message or URL. Eligible Electron portal
 fallback requests keep using the original `ResolvedPortalPlayback`, so the
 existing host path can forward its required headers and playback metadata.
+
+## Cross-Origin Retry For Redirected Movies
+
+Some providers answer every request for a movie with a redirect to a different
+delivery host. A renderer loaded from `file://` sends each new byte range to
+the provider again, and Chromium does not join ranges from two origins in a
+media element without CORS: a seek, a resume or the next range ends in
+`MediaError` code 2, or code 4 before the first frame. With
+`crossorigin="anonymous"` Chromium stays on the first delivery host.
+
+`WebPlayerCrossOriginRetry` therefore restarts a failed movie or episode once
+with that attribute, in the same engine and from the failed position, before
+any diagnostic is shown. The first attempt never uses it, because a host
+without CORS headers would stop playing. The retry runs after engine sniffing
+and applies per playback session, stream URL and engine. It covers native
+containers only and skips live streams, DRM, single-use links, decode errors
+and HTTP errors. It needs the Electron request scope, which adds a missing CORS
+header to the selected URL and its redirects (see
+[Electron security](electron-security.md#playback-cors-compatibility)); the PWA
+keeps its previous behavior. A delivery host that sends no CORS header of its
+own can still fail on later ranges, and then the diagnostic appears.
+
+**Start over** in the player header restarts a movie or episode from zero, also
+from the error screen. Web engines are remounted with a zero resume point.
+Embedded MPV seeks while it plays or is paused and reloads the file from zero
+otherwise, because a failed session cannot seek. The first played position
+after a restart is sent as a `checkpoint`, so progress writers still waiting for
+the old resume point save it.
 
 ## Recovery Session Lifecycle And Privacy
 
@@ -1378,6 +1441,26 @@ The arguments apply only when IPTVnator spawns a new external player process. If
 MPV or VLC instance reuse is active and an existing process is reused, subsequent
 streams are loaded through MPV IPC or VLC RC commands and new process arguments
 are not re-applied until a fresh process starts.
+
+A fresh MPV process also gets `--hwdec=auto-safe` (`external-mpv-hwdec.ts`),
+because mpv's own default `hwdec=no` decodes in software: 100–330 mW more CPU
+per HD stream on Apple Silicon. The user's choice wins, since the command line
+would override the config file. IPTVnator adds nothing when:
+
+- the custom arguments carry `--hwdec`, `--hwdec=…` or `--no-hwdec`;
+- the `mpv.conf` mpv will read has a `hwdec`, `hwdec=…` or `no-hwdec` line.
+  That is the one in the `--config-dir=…` directory when the arguments give
+  one. Otherwise it is any of mpv's config locations: `MPV_HOME`,
+  `XDG_CONFIG_HOME/mpv` or `~/.config/mpv`, `~/.mpv`, `/etc/mpv`; on Windows,
+  `portable_config` beside `mpv.exe` and `%APPDATA%\mpv`;
+- the config cannot be read: under Flatpak, where mpv runs with the host's
+  config, or on Windows when a bare `mpv` is not found on `PATH`.
+
+`--no-config` reads no `mpv.conf`, so the default applies. Any `hwdec` line
+counts, a profile's included; `include`d files and configs under mpv's install
+prefix are not read. Kill switch: `IPTVNATOR_DISABLE_EXTERNAL_MPV_HWDEC=1` keeps
+mpv's default; remove it by 2027-03.
+
 If a private VLC RC command would exceed the `oldrc` input buffer, IPTVnator
 skips the queue commands and waits for the old process to exit before launching
 the full input in a new process.

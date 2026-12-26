@@ -13,8 +13,9 @@
             "inputs": [
                 "production",
                 "^production",
-                { "runtime": "node apps/tv/build-info.ts --cache-key" },
-                { "env": "TV_BUILD_NUMBER" }
+                { "env": "TV_NIGHTLY_VERSION" },
+                "{workspaceRoot}/package.json",
+                { "runtime": "node apps/tv/build-info.ts --cache-key" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/tv"],
             "command": "vite build --config apps/tv/vite.config.ts"

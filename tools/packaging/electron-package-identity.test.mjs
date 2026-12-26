@@ -150,6 +150,118 @@ function writeWindowsHelperFixture(helperPath, importedDllName) {
     fs.writeFileSync(helperPath, image);
 }
 
+function macLauncher(cpu, seed) {
+    // A thin 64-bit Mach-O with LC_BUILD_VERSION before LC_UUID.
+    const image = Buffer.alloc(96);
+    image.writeUInt32LE(0xfeedfacf);
+    image.writeUInt32LE(cpu, 4);
+    image.writeUInt32LE(2, 12);
+    image.writeUInt32LE(2, 16);
+    image.writeUInt32LE(48, 20);
+    image.writeUInt32LE(0x32, 32);
+    image.writeUInt32LE(24, 36);
+    image.writeUInt32LE(0x1b, 56);
+    image.writeUInt32LE(24, 60);
+    image.fill(seed, 64, 80);
+    return image;
+}
+
+test('macOS packaging separates the launcher UUID from Electron before signing', async (t) => {
+    t.mock.property(process, 'env', {
+        ...process.env,
+        IPTVNATOR_REQUIRE_EMBEDDED_MPV: '0',
+        IPTVNATOR_BUNDLE_CLOUDFLARED: '0',
+    });
+    const root = fs.mkdtempSync(join(os.tmpdir(), 'mac-identity-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const { appId, productName, mac } = electronBuilderConfig;
+    const contents = join(root, productName + '.app', 'Contents');
+    const executable = join(contents, 'MacOS', productName);
+    fs.mkdirSync(dirname(executable), { recursive: true });
+    const helpers = ['', ' (GPU)', ' (Renderer)'].map((kind) => {
+        const name = `${productName} Helper${kind}`;
+        return join(
+            contents,
+            'Frameworks',
+            name + '.app',
+            'Contents/MacOS',
+            name
+        );
+    });
+    helpers.forEach((helper) =>
+        fs.mkdirSync(dirname(helper), { recursive: true })
+    );
+    fs.mkdirSync(join(contents, 'Frameworks', 'Electron Framework.framework'));
+    const afterPack = require(
+        join(currentDir, '../..', electronBuilderConfig.afterPack)
+    );
+
+    async function pack(cpu, id = appId, seed = 1) {
+        const image = macLauncher(cpu, seed);
+        fs.writeFileSync(executable, image);
+        const helperImage = macLauncher(cpu, seed + 10);
+        helpers.forEach((helper) => fs.writeFileSync(helper, helperImage));
+        await afterPack({
+            appOutDir: root,
+            electronPlatformName: 'darwin',
+            packager: {
+                projectDir: root,
+                appInfo: {
+                    productFilename: productName,
+                    macBundleIdentifier: id,
+                },
+            },
+        });
+        const result = fs.readFileSync(executable);
+        assert.deepEqual(result.subarray(0, 64), image.subarray(0, 64));
+        assert.deepEqual(result.subarray(80), image.subarray(80));
+        const uuid = result.subarray(64, 80);
+        assert.notDeepEqual(uuid, image.subarray(64, 80));
+        for (const helper of helpers) {
+            const helperUuid = fs.readFileSync(helper).subarray(64, 80);
+            assert.notDeepEqual(helperUuid, helperImage.subarray(64, 80));
+            assert.notDeepEqual(helperUuid, uuid);
+        }
+        return uuid;
+    }
+
+    const arm64 = 0x0100000c;
+    const x64 = 0x01000007;
+    const uuid = await pack(arm64);
+    // UUIDv5 reference value for this fixture's namespace, bundle ID and CPU.
+    assert.equal(uuid.toString('hex'), '9db58be7ca745eeba8d356acae771a63');
+    assert.deepEqual(await pack(arm64), uuid);
+    assert.notDeepEqual(await pack(x64), uuid);
+    assert.notDeepEqual(await pack(arm64, 'test.example.other'), uuid);
+    assert.notDeepEqual(await pack(arm64, appId, 2), uuid);
+    assert.ok(mac.extendInfo.NSLocalNetworkUsageDescription.trim());
+});
+
+test('macOS packaging rejects malformed launchers without editing them', (t) => {
+    const { setMacExecutableUuid } = require('./macos-executable-uuid.cjs');
+    const root = fs.mkdtempSync(join(os.tmpdir(), 'mac-invalid-'));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const executable = join(root, 'launcher');
+    const image = macLauncher(0x01000007, 1);
+    function reject(input, error) {
+        fs.writeFileSync(executable, input);
+        assert.throws(
+            () => setMacExecutableUuid(executable, 'test.example.app'),
+            error
+        );
+        assert.deepEqual(fs.readFileSync(executable), input);
+    }
+    reject(image.subarray(0, 20), /thin 64-bit/);
+    reject(image.subarray(0, 78), /Truncated/);
+    image.writeUInt32LE(0x1b, 32);
+    reject(image, /duplicate/);
+    image.writeUInt32LE(0x32, 32);
+    image.writeUInt32LE(0x32, 56);
+    reject(image, /exactly one LC_UUID/);
+    image.writeUInt32LE(0, 60);
+    reject(image, /command size/);
+});
+
 test('Linux package identity does not expose the internal Electron backend project name', () => {
     assert.equal(electronBuilderConfig.productName, 'IPTVnator');
     assert.equal(electronBuilderConfig.extraMetadata?.name, 'iptvnator');
@@ -1032,7 +1144,7 @@ test('Windows CI packages embedded MPV from a staged x64 runtime', () => {
     );
     assert.match(
         windowsRuntimeRefreshWorkflow,
-        /actions\/setup-node@820762786026740c76f36085b0efc47a31fe5020/
+        /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/
     );
     assert.doesNotMatch(
         windowsRuntimeRefreshWorkflow,

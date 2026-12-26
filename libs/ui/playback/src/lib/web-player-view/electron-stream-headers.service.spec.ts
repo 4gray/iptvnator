@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 
@@ -15,10 +16,10 @@ const GATED_PLAYBACK = {
 
 describe('ElectronStreamHeadersService', () => {
     let service: ElectronStreamHeadersService;
-    let setUserAgent: jest.Mock;
+    let setUserAgent: Mock;
 
     beforeEach(() => {
-        setUserAgent = jest.fn().mockResolvedValue(true);
+        setUserAgent = vi.fn().mockResolvedValue(true);
         (window as unknown as { electron?: unknown }).electron = {
             setUserAgent,
         };
@@ -158,7 +159,10 @@ describe('ElectronStreamHeadersService', () => {
         expect(setUserAgent).toHaveBeenCalledWith(
             undefined,
             undefined,
-            STREAM_URL
+            STREAM_URL,
+            undefined,
+            undefined,
+            true
         );
     });
 
@@ -172,7 +176,7 @@ describe('ElectronStreamHeadersService', () => {
     });
 
     it('resolves instead of throwing when the bridge rejects', async () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {
             /* silence */
         });
         setUserAgent.mockRejectedValue(new Error('ipc down'));

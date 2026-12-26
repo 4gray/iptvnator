@@ -1,0 +1,393 @@
+@let item = match();
+<article class="detail" data-test-id="sports-detail">
+    <header class="detail__head">
+        <button
+            type="button"
+            class="detail__back"
+            [attr.aria-label]="'SPORTS.BACK' | translate"
+            (click)="closed.emit()"
+        >
+            <mat-icon aria-hidden="true">arrow_back</mat-icon>
+            {{ 'SPORTS.BACK' | translate }}
+        </button>
+        <p class="detail__meta">
+            {{ 'SPORTS.SPORT.' + sportKey(item.sport) | translate }} ·
+            @if (item.league; as league) {
+                <bdi data-test-id="sports-detail-league">{{ league.name }}</bdi>
+                ·
+            }
+            <span class="detail__when">{{ when() }}</span>
+        </p>
+        <h2 class="detail__title" data-test-id="sports-detail-title">
+            <bdi>{{ item.title }}</bdi>
+        </h2>
+        <div class="detail__actions">
+            <button
+                mat-icon-button
+                type="button"
+                class="detail__pin"
+                data-test-id="sports-pin"
+                [attr.aria-pressed]="pinned()"
+                [attr.aria-label]="'SPORTS.PIN' | translate"
+                [matTooltip]="
+                    (pinned() ? 'SPORTS.UNPIN' : 'SPORTS.PIN') | translate
+                "
+                (click)="togglePin()"
+            >
+                <mat-icon>{{
+                    pinned() ? 'bookmark' : 'bookmark_border'
+                }}</mat-icon>
+            </button>
+            <button
+                mat-icon-button
+                type="button"
+                class="detail__info"
+                data-test-id="sports-details-toggle"
+                [attr.aria-pressed]="details()"
+                [attr.aria-label]="'SPORTS.GUIDE_DETAILS' | translate"
+                [matTooltip]="'SPORTS.GUIDE_DETAILS' | translate"
+                (click)="details.set(!details())"
+            >
+                <mat-icon>info</mat-icon>
+            </button>
+        </div>
+        <p class="detail__status" data-test-id="sports-detail-status">
+            @if (onNow() && focusLive()) {
+                <span
+                    class="detail__dot"
+                    aria-hidden="true"
+                    [class.detail__dot--hollow]="!isSure(row().focus.state)"
+                ></span>
+            }
+            <span
+                class="detail__word"
+                [class.detail__word--live]="onNow() && focusLive()"
+                [class.detail__word--unsure]="!isSure(row().focus.state)"
+                [matTooltip]="showingWhy(row().focus)"
+                >{{
+                    'SPORTS.STATE.' + word(row().focus.state) | translate
+                }}</span
+            >
+            @if (onNow()) {
+                <span class="detail__clock">{{ startTime() }}</span>
+                <span
+                    class="detail__track"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-valuenow]="progress()"
+                    [attr.aria-label]="'SPORTS.SECTION.NOW' | translate"
+                    ><span
+                        class="detail__fill"
+                        [class.detail__fill--live]="focusLive()"
+                        [style.width.%]="progress()"
+                    ></span
+                ></span>
+                <span class="detail__clock">{{ stopTime() }}</span>
+            } @else if (ended()) {
+                <span>· {{ 'SPORTS.ENDED' | translate }}</span>
+            }
+        </p>
+        @if (item.sides?.length || item.league) {
+            <div class="detail__follow" data-test-id="sports-follow">
+                <span class="detail__follow-label">{{
+                    'SPORTS.FOLLOW' | translate
+                }}</span>
+                @for (side of item.sides ?? []; track side.key) {
+                    <button
+                        type="button"
+                        class="detail__chip"
+                        data-test-id="sports-follow-team"
+                        [attr.aria-pressed]="followsTeam(side.key)"
+                        (click)="toggleTeam(side.key)"
+                    >
+                        <mat-icon aria-hidden="true">{{
+                            followsTeam(side.key) ? 'check' : 'add'
+                        }}</mat-icon>
+                        <bdi>{{ side.name }}</bdi>
+                    </button>
+                }
+                @if (item.league; as league) {
+                    <button
+                        type="button"
+                        class="detail__chip"
+                        data-test-id="sports-follow-league"
+                        [attr.aria-pressed]="followsLeague(league.key)"
+                        (click)="toggleLeague(league.key)"
+                    >
+                        <mat-icon aria-hidden="true">{{
+                            followsLeague(league.key) ? 'check' : 'add'
+                        }}</mat-icon>
+                        <bdi>{{ league.name }}</bdi>
+                    </button>
+                }
+            </div>
+        }
+    </header>
+
+    @if (item.dispute; as dispute) {
+        <p class="detail__caution" data-test-id="sports-dispute">
+            <mat-icon aria-hidden="true">warning</mat-icon>
+            <span>
+                <strong>{{ 'SPORTS.DISPUTE' | translate }}.</strong>
+                {{
+                    'SPORTS.DISPUTE_DESCRIPTION'
+                        | translate
+                            : {
+                                  channels: dispute.channels.join(', '),
+                                  early: stamp(dispute.startMs, dispute.atMs),
+                                  confirmed: time(dispute.atMs),
+                              }
+                }}
+            </span>
+        </p>
+    }
+
+    @if (details() && (item.evidence || item.variants?.length || item.known)) {
+        <div class="detail__guide" data-test-id="sports-detail-why">
+            @if (item.evidence; as evidence) {
+                <p>
+                    <strong
+                        >{{
+                            'SPORTS.STATE.' + key(evidence.state) | translate
+                        }}.</strong
+                    >
+                    {{ 'SPORTS.REASON.' + reasonKey(evidence) | translate }}
+                    @if (reference(evidence); as ref) {
+                        <bdi class="detail__ref">{{ ref }}</bdi>
+                    }
+                </p>
+            }
+            @if (item.variants?.length) {
+                <p class="detail__variants">
+                    <strong>{{ 'SPORTS.VARIANTS' | translate }}</strong>
+                    @for (title of item.variants; track title) {
+                        <bdi>{{ title }}</bdi>
+                    }
+                </p>
+            }
+            @if (item.known) {
+                <p data-test-id="sports-dictionary">
+                    {{ 'SPORTS.DICTIONARY' | translate }}
+                </p>
+            }
+        </div>
+    }
+
+    <section class="detail__block">
+        <h3 class="detail__heading">
+            {{ 'SPORTS.HEADING.' + heading() | translate }}
+        </h3>
+        <ul class="detail__channels">
+            @for (line of lines(); track $index) {
+                <li
+                    class="channel"
+                    data-test-id="sports-show"
+                    [class.channel--best]="$first && line.playable"
+                    [class.channel--quiet]="line.kind !== 'own'"
+                    [class.channel--playing]="isPlaying(line)"
+                >
+                    @if (line.openable) {
+                        <button
+                            type="button"
+                            class="channel__main"
+                            [class.channel__main--early]="
+                                !line.playable && !isPlaying(line)
+                            "
+                            [attr.aria-pressed]="isPlaying(line)"
+                            [attr.data-test-id]="
+                                line.playable
+                                    ? 'sports-watch-show'
+                                    : 'sports-open-channel'
+                            "
+                            [matTooltip]="
+                                isPlaying(line)
+                                    ? ('MINI_PLAYER.CLOSE' | translate)
+                                    : line.playable
+                                      ? ''
+                                      : ('SPORTS.WATCH_CHANNEL'
+                                        | translate: { channel: line.name })
+                            "
+                            [attr.aria-label]="
+                                'SPORTS.WATCH_CHANNEL'
+                                    | translate: { channel: line.name }
+                            "
+                            (click)="play(line.option)"
+                        >
+                            <ng-container
+                                [ngTemplateOutlet]="body"
+                                [ngTemplateOutletContext]="{ $implicit: line }"
+                            />
+                        </button>
+                    } @else {
+                        <div
+                            class="channel__main"
+                            [matTooltip]="
+                                line.kind === 'hint'
+                                    ? ('SPORTS.BINDING.NAME' | translate)
+                                    : ''
+                            "
+                        >
+                            <ng-container
+                                [ngTemplateOutlet]="body"
+                                [ngTemplateOutletContext]="{ $implicit: line }"
+                            />
+                        </div>
+                    }
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="channel__more"
+                        data-test-id="sports-programme"
+                        [attr.aria-label]="
+                            ('SPORTS.PROGRAMME' | translate) + ': ' + line.name
+                        "
+                        [matTooltip]="'SPORTS.PROGRAMME' | translate"
+                        (click)="read(line)"
+                    >
+                        <mat-icon>article</mat-icon>
+                    </button>
+                </li>
+            }
+        </ul>
+        @if (!lines().length || lines()[0].kind === 'guide') {
+            <p class="detail__also" data-test-id="sports-not-in-playlists">
+                {{ 'SPORTS.NOT_IN_PLAYLISTS' | translate }}
+            </p>
+        }
+        @if (elsewhere().length) {
+            <p class="detail__also" data-test-id="sports-elsewhere">
+                {{ 'SPORTS.ALSO_ON' | translate }}
+                @for (show of elsewhere(); track $index) {
+                    <bdi>{{ show.channel }}</bdi>{{ $last ? '' : ',' }}
+                }
+            </p>
+        }
+    </section>
+
+    @if (others().length) {
+        <section class="detail__block">
+            <h3 class="detail__heading">
+                @if (othersAhead()) {
+                    {{ 'SPORTS.SECTION.LATER' | translate }}
+                } @else {
+                    {{ 'SPORTS.OTHER_SHOWS' | translate }}
+                }
+            </h3>
+            <ul class="detail__showings">
+                @for (showing of others(); track $index) {
+                    <li
+                        class="showing"
+                        data-test-id="sports-showing"
+                        [class.showing--ended]="showing.ended"
+                    >
+                        <span class="showing__time"
+                            >{{ stamp(showing.startMs) }} –
+                            {{ time(showing.stopMs) }}</span
+                        >
+                        <span
+                            class="showing__word"
+                            [class.showing__word--unsure]="
+                                !isSure(showing.state)
+                            "
+                            [matTooltip]="showingWhy(showing)"
+                            >{{
+                                'SPORTS.STATE.' + word(showing.state)
+                                    | translate
+                            }}</span
+                        >
+                        <span
+                            class="showing__where"
+                            [class.showing__where--guide]="!isMine(showing)"
+                        >
+                            <bdi>{{ channels(showing) }}</bdi>
+                            @if (showing.ended) {
+                                · {{ 'SPORTS.ENDED' | translate }}
+                            }
+                            @if (details()) {
+                                <bdi class="showing__guide">{{
+                                    showing.shows[0].title
+                                }}</bdi>
+                            }
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</article>
+
+<ng-template #body let-line>
+    <span class="channel__icon" aria-hidden="true">
+        <mat-icon class="channel__glyph">{{ icon(line) }}</mat-icon>
+        @if (line.openable && !line.playable && !isPlaying(line)) {
+            <!-- Not on yet: pointing at the row offers the channel as it
+                 is right now. -->
+            <mat-icon class="channel__go">play_arrow</mat-icon>
+        }
+    </span>
+    <span class="channel__text">
+        <span class="channel__top">
+            <bdi class="channel__name">{{
+                line.name || ('SPORTS.UNNAMED_CHANNEL' | translate)
+            }}</bdi>
+            @if (namesPlaylist() && playlistName(line.option)) {
+                <bdi class="channel__list">{{ playlistName(line.option) }}</bdi>
+            }
+            <span class="channel__time">
+                @if (line.kind === 'hint') {
+                    {{ 'SPORTS.NAME_ONLY' | translate }}
+                } @else {
+                    @if (line.show.evidence; as evidence) {
+                        <span
+                            [class.channel__unsure]="!isSure(evidence.state)"
+                            [matTooltip]="why(evidence)"
+                            >{{
+                                'SPORTS.STATE.' + word(evidence.state)
+                                    | translate
+                            }}</span
+                        >
+                        ·
+                    }
+                    <span
+                        [class.channel__unsure]="early(line.show)"
+                        [attr.data-test-id]="
+                            early(line.show) ? 'sports-early' : null
+                        "
+                        [matTooltip]="
+                            early(line.show)
+                                ? ('SPORTS.EARLY_START' | translate)
+                                : ''
+                        "
+                        >{{ time(line.show.startMs) }}</span
+                    >
+                    – {{ time(line.show.stopMs) }}
+                }
+            </span>
+        </span>
+        <bdi class="channel__guide" data-test-id="sports-guide-line">{{
+            line.show.title
+        }}</bdi>
+        @if (details()) {
+            <span class="channel__why" data-test-id="sports-show-why">
+                @if (line.show.evidence; as evidence) {
+                    {{ 'SPORTS.REASON.' + reasonKey(evidence) | translate }}
+                    @if (reference(evidence); as ref) {
+                        <bdi class="detail__ref">{{ ref }}</bdi>
+                    }
+                }
+                @if (line.show.inferredStop) {
+                    {{ 'SPORTS.INFERRED_STOP' | translate }}
+                }
+            </span>
+            @if (line.option; as option) {
+                <span class="channel__why">
+                    {{ 'SPORTS.BINDING.' + key(option.via) | translate }}
+                    @if (playlistName(option)) {
+                        · {{ playlistName(option) }}
+                    }
+                </span>
+            }
+        }
+    </span>
+</ng-template>

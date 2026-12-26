@@ -22,6 +22,7 @@ import {
 } from './services/main-window-first-show';
 import { attachMainWindowPerformanceCounters } from './services/performance-counters';
 import {
+    EMBEDDED_MPV_SELECTED,
     STARTUP_WINDOW_MODE,
     store,
     WINDOW_BOUNDS,
@@ -46,7 +47,12 @@ import {
     trackNativeFullScreen,
 } from './services/native-fullscreen-transitions';
 import { attachWindowBackGestures } from './services/window-back-gestures';
+import { attachCouchHomeKey } from './services/window-couch-home';
+import { attachCouchVoiceButton } from './services/window-couch-voice';
 import { resolveVisibleWindowBounds } from './services/window-bounds';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App');
 
 const externalBrowserProtocols = new Set(['http:', 'https:']);
 const trustedDevRendererHosts = new Set([
@@ -116,18 +122,22 @@ export function isTrustedRendererNavigationUrl(
 }
 
 export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructorOptions['webPreferences'] {
-    // The frame-copy embedded MPV experiment needs the preload script to
-    // load the shm frame-reader native addon, which the renderer sandbox
-    // forbids. Only that opt-in flag relaxes the sandbox; context isolation
-    // and nodeIntegration:false stay on either way, so page code never
-    // gains Node access. Revisit before the engine can become a default.
+    // The frame-copy embedded MPV engine needs the preload script to load
+    // the shm frame-reader native addon, which the renderer sandbox forbids.
+    // Only a usable frame-copy runtime relaxes the sandbox, and main.ts sets
+    // the flag by default only while Embedded MPV is the saved player (not
+    // in native-view compatibility mode), so everyone else keeps the
+    // sandbox (owner decision 2026-12-19). Context isolation and
+    // nodeIntegration:false stay on either way, so page code never gains
+    // Node access.
     const frameCopyExperiment =
         isEmbeddedMpvFeatureEnabled() &&
         ['1', 'true', 'yes', 'on'].includes(
             (process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY ?? '')
                 .trim()
                 .toLowerCase()
-        ) && isFrameCopyRuntimeUsable();
+        ) &&
+        isFrameCopyRuntimeUsable();
     return {
         contextIsolation: true,
         nodeIntegration: false,
@@ -139,11 +149,21 @@ export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructor
         // audible media and picture-in-picture running at full rate.
         backgroundThrottling: true,
         preload: join(__dirname, 'main.preload.js'),
+        // Lets the renderer skip reporting a saved player the main process
+        // already knows (read back in main.preload.ts), which keeps that
+        // report off the launch path.
+        additionalArguments:
+            store.get(EMBEDDED_MPV_SELECTED, false) === true
+                ? ['--iptvnator-embedded-mpv-selected']
+                : [],
     };
 }
 
 export async function clearElectronServiceWorkerStorage(
-    electronSession: Pick<Electron.Session, 'clearStorageData'> = session.defaultSession
+    electronSession: Pick<
+        Electron.Session,
+        'clearStorageData'
+    > = session.defaultSession
 ): Promise<void> {
     try {
         await electronSession.clearStorageData({
@@ -152,7 +172,7 @@ export async function clearElectronServiceWorkerStorage(
 
         traceStartupPhase('electron-service-worker-storage:cleared');
     } catch (error) {
-        console.warn('Failed to clear Electron service worker storage:', error);
+        logger.warn('Failed to clear Electron service worker storage:', error);
 
         traceStartupPhase(
             'electron-service-worker-storage:clear-failed',
@@ -293,7 +313,7 @@ export default class App {
 
     private static startMainWindowLoad(): void {
         void App.loadMainWindow().catch((error) => {
-            console.error('Failed to load main window:', error);
+            logger.error('Failed to load main window:', error);
         });
     }
 
@@ -551,6 +571,9 @@ export default class App {
         // Mouse Back buttons and Browser Back (Windows/Linux) and the
         // trackpad swipe (macOS) run the workspace header's Back.
         attachWindowBackGestures(App.mainWindow);
+        // The couch mode keeps a remote's Home key from opening the browser.
+        attachCouchHomeKey(App.mainWindow);
+        attachCouchVoiceButton(App.mainWindow);
         // Seeds the F11 tracker's fullscreen state now, while no transition
         // can be in flight; from here on it follows the window's events.
         trackNativeFullScreen(App.mainWindow);

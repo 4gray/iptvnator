@@ -9,6 +9,7 @@ export function ResumeCard({
     date,
     focusKey,
     next = false,
+    statusLabel,
 }: {
     progress: Progress;
     poster?: string;
@@ -17,6 +18,7 @@ export function ResumeCard({
     date?: number;
     focusKey?: string;
     next?: boolean;
+    statusLabel?: string;
 }) {
     const { item, seconds, duration } = progress;
     const knownDuration = Number.isFinite(duration) && duration > 0;
@@ -76,7 +78,8 @@ export function ResumeCard({
                 ) : null}
                 {sourceName ? <span class="muted">{sourceName}</span> : null}
                 <span class="resume-position">
-                    {next ? 'Next episode' : progressLabel(progress)}
+                    {statusLabel ??
+                        (next ? 'Next episode' : progressLabel(progress))}
                 </span>
                 {date !== undefined ? (
                     <time

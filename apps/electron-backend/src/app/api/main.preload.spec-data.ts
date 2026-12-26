@@ -71,7 +71,27 @@ const tmdbCacheEntry = {
 const vodSourceRequest = {
     title: 'The Matrix',
     year: 1999,
-    excludePlaylistId: playlistId,
+};
+const stalkerCatalogGenreQuery = {
+    type: 'vod',
+    term: '',
+    listing: { categoryId: '7', sortBy: 'added' },
+};
+const stalkerCatalogPage = {
+    type: 'vod',
+    status: 'running',
+    run: 1,
+    nextPage: 2,
+    total: 40,
+    items: [
+        {
+            providerId: '7',
+            title: 'Sample',
+            categoryId: '3',
+            added: null,
+            payload: { id: '7' },
+        },
+    ],
 };
 const vodSourceMatchKeys = ['tmdb:603', 'title:the matrix:1999'];
 const vodSourcePin = {
@@ -132,15 +152,33 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbMutateM3uFavorites',
-        args: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+        args: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
         channel: 'DB_MUTATE_M3U_FAVORITES',
-        forwardedArgs: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+        forwardedArgs: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
     },
     {
         method: 'dbTouchM3uHistory',
         args: [playlistId, m3uHistoryItem],
         channel: 'DB_TOUCH_M3U_HISTORY',
         forwardedArgs: [playlistId, m3uHistoryItem],
+    },
+    {
+        method: 'dbGetM3uDocumentMeta',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_DOCUMENT_META',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbSaveM3uDocumentMeta',
+        args: [playlist],
+        channel: 'DB_SAVE_M3U_DOCUMENT_META',
+        forwardedArgs: [playlist],
     },
     {
         method: 'dbUpsertAppPlaylist',
@@ -185,9 +223,29 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        // The instrumentation-only operation id never reaches the invoke.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId],
+    },
+    {
+        // The two-part read: same method and channel, one more argument.
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, operationId, { split: true }],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId, { split: true }],
+    },
+    {
         method: 'dbGetAppPlaylistFavoriteChannels',
         args: [playlistId],
         channel: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbGetM3uFavoritesDocument',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_FAVORITES_DOCUMENT',
         forwardedArgs: [playlistId],
     },
     {
@@ -255,6 +313,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, operationId, ['live'], startupCondition],
     },
     {
+        method: 'dbDeleteXtreamContent',
+        args: [playlistId, operationId, ['movie'], undefined, true],
+        channel: 'DB_DELETE_XTREAM_CONTENT',
+        forwardedArgs: [playlistId, operationId, ['movie'], undefined, true],
+    },
+    {
         method: 'dbRestoreXtreamFavorites',
         args: [playlistId, favorites, 'restore-1'],
         channel: 'DB_RESTORE_XTREAM_FAVORITES',
@@ -280,7 +344,14 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSaveCategories',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds, [[17, 42]]],
+        args: [
+            playlistId,
+            categories,
+            'live',
+            categoryIds,
+            categoryIds,
+            [[17, 42]],
+        ],
         channel: 'DB_SAVE_CATEGORIES',
         forwardedArgs: [
             playlistId,
@@ -320,6 +391,19 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId, 'movie'],
         channel: 'DB_GET_CONTENT',
         forwardedArgs: [playlistId, 'movie'],
+    },
+    {
+        // The request for the rows as text reaches the main process as it is.
+        method: 'dbGetContent',
+        args: [playlistId, 'movie', { text: true }],
+        channel: 'DB_GET_CONTENT',
+        forwardedArgs: [playlistId, 'movie', { text: true }],
+    },
+    {
+        method: 'dbGetContentHead',
+        args: [playlistId, 'movie', 50],
+        channel: 'DB_GET_CONTENT_HEAD',
+        forwardedArgs: [playlistId, 'movie', 50],
     },
     {
         method: 'dbSaveContent',
@@ -702,6 +786,42 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [vodSourceMatchKeys],
         channel: 'DB_CLEAR_VOD_SOURCE_PIN',
         forwardedArgs: [vodSourceMatchKeys],
+    },
+    {
+        method: 'dbGetStalkerCatalogState',
+        args: ['playlist-1'],
+        channel: 'DB_GET_STALKER_CATALOG_STATE',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSaveStalkerCatalogPage',
+        args: ['playlist-1', stalkerCatalogPage],
+        channel: 'DB_SAVE_STALKER_CATALOG_PAGE',
+        forwardedArgs: ['playlist-1', stalkerCatalogPage],
+    },
+    {
+        method: 'dbClearStalkerCatalog',
+        args: ['playlist-1'],
+        channel: 'DB_CLEAR_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSearchStalkerCatalog',
+        args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+        channel: 'DB_SEARCH_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+    },
+    {
+        method: 'dbGetStalkerCatalogGenres',
+        args: ['playlist-1', stalkerCatalogGenreQuery],
+        channel: 'DB_GET_STALKER_CATALOG_GENRES',
+        forwardedArgs: ['playlist-1', stalkerCatalogGenreQuery],
+    },
+    {
+        method: 'dbGetStalkerCatalogItem',
+        args: ['playlist-1', 'vod', '42'],
+        channel: 'DB_GET_STALKER_CATALOG_ITEM',
+        forwardedArgs: ['playlist-1', 'vod', '42'],
     },
 ];
 

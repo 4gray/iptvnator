@@ -1,4 +1,5 @@
 import type videoJs from 'video.js';
+import type { ArchiveSeekSource } from '@iptvnator/shared/interfaces';
 import type { NativePlaybackErrorInput } from '@iptvnator/playback/util';
 import { collectPlaybackCodecs } from '@iptvnator/playback/util';
 
@@ -11,7 +12,11 @@ export type VideoPlayerOptions = Record<string, unknown> & {
     autoplay?: boolean;
     controls?: boolean;
     isLive?: boolean;
+    /** MPEG-TS catch-up archive that seeks by reopening the stream. */
+    archiveSeek?: ArchiveSeekSource;
     reloadToken?: number;
+    /** CORS mode of the media element; set only for a cross-origin retry. */
+    crossOrigin?: 'anonymous';
     sources?: VideoPlayerSource[];
     spatialNavigation?: Record<string, unknown> & {
         enabled?: boolean;
@@ -37,7 +42,7 @@ export type VideoJsTextTrack = {
     mode: TextTrackMode;
 };
 
-export type VideoJsTrackList<TTrack> = {
+type VideoJsTrackList<TTrack> = {
     length: number;
     [index: number]: TTrack;
     addEventListener?: (
@@ -67,9 +72,16 @@ export type VideoJsQualityLevelList = VideoJsTrackList<VideoJsQualityLevel> & {
     selectedIndex?: number;
 };
 
-export type VideoJsTech = {
+/** Called for every VHS request before VHS reads the response itself. */
+export type VhsResponseHook = (request: { response?: unknown }) => void;
+
+type VideoJsTech = {
     el?: () => Element | null;
     vhs?: {
+        xhr?: {
+            onResponse?: (hook: VhsResponseHook) => void;
+            offResponse?: (hook: VhsResponseHook) => void;
+        };
         representations?: () => {
             codecs?: { audio?: unknown; video?: unknown };
         }[];
@@ -80,7 +92,7 @@ export type VideoJsTech = {
     };
 };
 
-export type VideoJsControlChild = {
+type VideoJsControlChild = {
     getChild?: (name: string) => VideoJsControlChild | null;
     addChild?: (
         name: string,

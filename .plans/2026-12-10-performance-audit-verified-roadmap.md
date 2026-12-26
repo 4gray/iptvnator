@@ -8,30 +8,32 @@ checked against the code and the contracts, and the key micro-benchmarks were
 reproduced. This document records what is taken from the report, what is not,
 in which order, and with which metrics.
 
-## 0. Ownership and state (2026-12-10)
+## 0. Ownership and state (2026-12-13)
 
 The audit below was made on `94125dd63`. #2477 (`08b032d93`) was merged
-afterwards, and a second session ("the M3U thread") continues the M3U document
-line. To avoid doing work twice:
+afterwards, and a second session ("the M3U thread") finished the M3U document
+line; all of it is in `master @ 089eb2f3a`:
 
 | Stage | State | Owner |
 | --- | --- | --- |
-| 0. Hygiene | Two items in review, one stale, one moved to its own thread (see stage 0) | this plan |
-| 1. M3U document reads for the dashboard | Launch path closed by a re-measurement (see stage 1); the favorite-click path is on the local branch `claude/m3u-favorite-channels-read` | M3U thread |
+| 0. Hygiene | Done: #2489, #2490; one item stale, one moved to its own thread (see stage 0) | closed |
+| 1. M3U document reads for the dashboard | Launch path closed by a re-measurement (see stage 1); the favorite-click path is done in #2510 | closed |
 | 2a. Document outside the `playlists` row | Done: #2477 (`playlist_payloads`, WAL 50 MB to 4 KB, kill switch `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE`) | closed |
-| 2b. M3U search | In progress as an index next to the documents: local branch `claude/m3u-search-index`; full normalization stays a maintainer decision | M3U thread |
-| 3, 4, 5, 6, 7 | Not started, no overlap with the M3U thread | separate tasks from this plan |
+| 2b. M3U search | Done: #2512 (index next to the documents) on top of #2511 (metadata writes without the channels); full normalization stays a maintainer decision | closed |
+| 3. J2: opening a cached Xtream source | 3b done (#2557); 3a in review on branch `claude/xtream-cached-before-account-check`; 3c is the measured next bottleneck and waits for #2567 (see stage 3) | audit thread |
+| 4, 5, 6, 7 | Not started | separate tasks from this plan |
+
+#2510, #2511 and #2512 are merged and the M3U thread has no open branches.
+All further stages run from this plan.
 
 Already in the audit base and accounted for in the verification: #2454 and
 #2476 (compact favorites and history), #2468 (programme FTS index dropped,
 60 s `busy_timeout`), #2470 and #2471 ("now playing" on a read-only worker and
 only for rendered rows), #2473 (Xtream import field projection), #2444, #2449.
 
-Rules of separation:
+Rules:
 
-- `libs/workspace/dashboard/data-access/**` and the M3U document operations
-  (`playlist-payload.operations.ts`, `m3u-global-search.ts`, the favorite
-  projections) are touched only by the M3U thread until its line is merged.
+- No files are reserved for another thread any more.
 - Before any stage from this plan: rebase on current `master` and re-measure.
   Several numbers quoted by the report were already stale.
 
@@ -119,11 +121,11 @@ From `AGENTS.md` and
 Ordered by user-visible effect over risk. Each stage is its own task with its
 own PR or series of PRs.
 
-### Stage 0. Hygiene (in review, 2026-12-10)
+### Stage 0. Hygiene (done, 2026-12-11)
 
 After checking current `master`, two of the four items remain:
 
-1. **In review**: branch `perf/drop-skeleton-loader-module` removes
+1. **Done in #2489**: removes
    `NgxSkeletonLoaderModule` from `apps/web/src/app/app.config.ts` and the
    `ngx-skeleton-loader` dependency (no template uses it). Counter:
    `renderer.initialBytes`, locally 1,173,537 to 1,173,139 (-398 bytes): the
@@ -145,15 +147,14 @@ After checking current `master`, two of the four items remain:
    `DashboardLiveEpgClock` (stop while `document.hidden`, run only with a
    consumer) and an idle timer counter. Open #2375 touches three of these
    files; do it after that merges.
-4. **In review**: branch `refactor/playback-position-playlist-probe`:
-   `ensurePlaylistExists()` reads only `id`. No gain is claimed.
+4. **Done in #2490**: `ensurePlaylistExists()` reads only `id`. No gain is claimed.
 
 ### Stage 1. Dashboard rails on a large library (J1 `launch-large`)
 
 **Closed without code (2026-12-10).** The M3U thread re-measured
 `launch-large` on `master 869f29435` (same Mac, five iterations, P50/P90;
 numbers from its report, not reproduced here; recorded in
-`performance-journeys.md` on its local branch):
+`performance-journeys.md`):
 
 | Metric | Measured 2026-10-15 | `869f29435` |
 | --- | --- | --- |
@@ -175,15 +176,24 @@ are gated on a playlist having favorites or recent items.
 
 - 2a. **Done in #2477.** Table `playlist_payloads(playlist_id, payload)`
   removes the document rewrite in the WAL on every `UPDATE playlists`.
-- 2b. **M3U thread.** Global search runs `LIKE` over the document and
-  `JSON.parse` of the whole playlist on every search and page (44 ms against
-  0.16 ms per 50k playlist in the micro-benchmark). The J4 fixture holds four
-  M3U channels, so the journey does not see the cost: a reproducible
-  measurement on a large M3U comes first. Open decisions for the maintainer:
-  index only (the document stays the source of truth) or a normalized
-  `m3u_channels` table that replaces the blob; the first-start cost and
-  downgrade behaviour; PWA and the self-hosted server, which keep the column.
-  `raw`/KODIPROP fields must become columns before the blob can go.
+- 2b. **Done in #2512, index only**, the variant the maintainer chose. Tables
+  `m3u_search_index` and `m3u_search_fts` (FTS5 trigram) are built in the
+  worker in the background; the document stays the source of truth. Numbers
+  from the M3U thread's report, not reproduced here: the new opt-in journey
+  `search-large` (192k M3U channels) reads `dbGlobalSearch` 353 to 11 ms.
+  Kill switch `IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1`. Known costs and limits:
+  the database grows by about 179 MB per 300k channels; the index is not
+  built at startup, so the first search after an update scans the documents
+  and starts the build; a query whose only long word is in every row takes
+  199 ms on 300k channels; a query without diacritics now matches a name
+  that has them.
+- 2c. **Done in #2511**: settings, favorite and history writes go through
+  `playlist_document_meta` without the channels (100k channels: 446 to
+  0.39 ms, 53.8 MB to 463 B each way, as reported). Kill switch
+  `IPTVNATOR_DISABLE_COMPACT_M3U_METADATA=1`.
+- Not done: a normalized `m3u_channels` table that replaces the blob. It
+  remains a candidate and a maintainer decision; `raw`/KODIPROP fields must
+  become columns first, and PWA and the self-hosted server keep the column.
 
 ### Stage 3. J2: opening a cached Xtream source
 
@@ -191,15 +201,27 @@ Goal: `clickToFirstPageMs`. J2's counters are "guard only" and there is no SQL
 counter, so the thread runs on wall-clock; add a counter of rows crossing IPC
 before the first page if needed.
 
-- 3a. Do not wait for `getAccountInfo` when the source has a cache: show the
-  cache and check the status in the background. UX question for the
-  maintainer: what a user with an expired account sees in the first seconds.
-- 3b. Load only the active section before the first page, the other two
-  after. Today the outlet waits for all three types
-  (`xtream-content-gate.component.ts:55`).
+- 3a. **In review.** Do not wait for `getAccountInfo` when the source has a
+  cache. The catalog initialization starts ahead of the account check and
+  reads saved rows at once; clearing an unfinished import and asking the
+  provider wait for the answer. An expired or unreachable account sees what
+  it saw before (the saved catalog with the offline notice, or the block
+  screen when nothing is saved), the notice just arrives with the answer.
+  Kill switch `localStorage['xtream-open:cached-first'] = 'off'`. Measured on
+  `open-source-large` with the account check held back by 0 / 150 / 400 ms:
+  `clickToFirstPageMs` 458 / 569 / 840 ms to 418 / 417 / 405 ms.
+- 3b. **Done (#2557).** Load the active section before the first page, the
+  other two after. The gate no longer waits; the wait was the serial
+  live, movies, series read order in `fetchAllContent`. Measured with the
+  opt-in `open-source-large` journey (20,000 items): `clickToFirstPageMs`
+  450 to 410 ms, bridge calls before the first page 17 to 14. The landed
+  section is movies, 60 % of that catalog, so its own read (about 310 ms)
+  is what remains: that is 3c.
 - 3c. SQL pagination of the first page (`LIMIT 25`). It touches sorting,
   filters and search in `with-content.feature.ts`, which work on an in-memory
-  array today. Decide after measuring 3a and 3b; it may no longer be needed.
+  array today. Measured after 3a and 3b: it is all that is left, about
+  410 ms of local read at any portal latency (12,000 movies for 50 cards).
+  Wait for the genre bar PR (#2567), which edits the same files.
 - Expectation: 3a removes the network round trip (the main share on a real
   portal), 3b about two thirds of the read and clone. Together 3-10x, not 26x.
 
@@ -267,7 +289,8 @@ Measure real counts on a large profile first.
 
 ## 7. Questions for the maintainer before each stage
 
-1. Stage 3a: may a cached Xtream source be shown before the account check
-   answers?
+1. Stage 3a: answered by the existing behavior. An expired or unreachable
+   account already opens its saved catalog with a notice, so reading it
+   before the answer changes only when the notice appears.
 2. Stage 5: is `enableStashBuffer: false` worth checking on real streams, or
    only the safe options?

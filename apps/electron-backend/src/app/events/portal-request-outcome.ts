@@ -2,7 +2,7 @@ import {
     isExpectedPortalHttpStatus,
     PortalRequestFailure,
 } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import { isRendererApiTraceEnabled, trace } from '../services/debug-trace';
 import { formatPortalRequestError } from './portal-request-error.util';
 
@@ -93,9 +93,9 @@ export function classifyExpectedPortalFailure(
  *
  * - cancelled: nothing, unless `IPTVNATOR_TRACE_IPC` (or the startup trace)
  *   is on — the renderer asked for it;
- * - HTTP 401/403: one `console.warn`, so an expired or wrong credential stays
+ * - HTTP 401/403: one warning, so an expired or wrong credential stays
  *   visible without a stack trace;
- * - anything else: `console.error`, as before.
+ * - anything else: an error, as before.
  *
  * Every level goes through the compact credential-free shape (host and
  * pathname only, never the query string) and the shared redactor.
@@ -120,9 +120,9 @@ export function logPortalRequestFailure(
     }
 
     if (expected?.kind === 'http') {
-        console.warn(`[${channel}] Refused`, details());
+        createLogger(channel).warn('Refused', details());
         return;
     }
 
-    console.error(`[${channel}] Failed`, details());
+    createLogger(channel).error('Failed', details());
 }

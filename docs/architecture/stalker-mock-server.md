@@ -321,6 +321,9 @@ interface ScenarioConfig {
   episodesPerSeason: number;
   isSeriesFraction: number;      // 0–1: fraction of VOD with is_series=1
   embeddedSeriesFraction: number; // 0–1: fraction of VOD with embedded series[]
+  tvLazySeriesFixture?: true;    // VOD movie_id queries use lazy Ministra
+                                 // season/episode pages
+  inlineSeriesFixture?: true;    // first VOD row carries scalar series=1
   supportsGetAllChannels?: boolean; // default true; false mimics legacy portals
                                     // without the ITV get_all_channels action
   marketingFixture?: true;          // replace generated VOD with shared posters
@@ -329,6 +332,12 @@ interface ScenarioConfig {
   staticChannelCmd?: true;          // ITV rows need no temporary link
 }
 ```
+
+The `inline-series-flag` scenario (`00:1A:79:00:00:0D`) marks its first VOD
+row with scalar `series: 1` while leaving `is_series` at `0`. Lazy
+`type=vod` season requests use the same synthetic Ministra season/episode
+pages as `tv-lazy-series`, so browser coverage can open the row from Movies,
+verify its episodes, and reopen it from Favorites.
 
 The `legacy-pagination` scenario (`00:1A:79:00:00:06`) sets
 `supportsGetAllChannels: false`: `get_all_channels` then answers with an error
@@ -451,15 +460,13 @@ PWA source tests reserve `00:1A:79:C0:00:00` through
 The allocator fails on range exhaustion. The fixture resets both MACs at
 setup and after closing the browser context at teardown. Each scoped reset
 clears generated portal data, favorites, adopted/pending auth tokens, pinned
-device identity, login state and watchdog counters for those MACs only.
+device identity and login state for those MACs only.
 The global token counter stays monotonic. Static media bytes are immutable
 and need no reset.
 
-A reset drops the generated content cache, favorites (`data-store.ts`), the
-auth/session record (`auth-store.ts`, including any pinned device identity) and
-the watchdog ping counters. Because generation is seed-deterministic, the next
-request regenerates identical content, so the observable data does not change
-across resets.
+A reset drops the generated content cache and favorites (`data-store.ts`) and
+the auth/session record (`auth-store.ts`, including any pinned device identity).
+The next request uses the same seed to regenerate identical content.
 
 ### Recommended Test Structure
 

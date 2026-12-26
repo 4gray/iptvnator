@@ -127,42 +127,6 @@ describe('VodMultiSourceHostService — pinning', () => {
         );
     });
 
-    it('asks discovery to keep a copy pinned inside the current playlist', async () => {
-        // The pin was set on another copy of the film in the playlist the user
-        // is now opening. Excluding that playlist wholesale would leave the pin
-        // pointing at a row that is not in the list, so Play would ignore it.
-        pins.get.mockResolvedValue({
-            matchKey: 'title:the matrix:1999',
-            playlistId: MOVIE_A.playlistId,
-            contentId: 4242,
-            portalType: 'xtream',
-        });
-
-        await loadMovie([]);
-
-        expect(discovery.discover).toHaveBeenCalledWith(
-            expect.objectContaining({
-                currentPlaylistId: MOVIE_A.playlistId,
-                keepContentId: 4242,
-            })
-        );
-    });
-
-    it('asks for no exception when the pin is in another playlist', async () => {
-        pins.get.mockResolvedValue({
-            matchKey: 'title:the matrix:1999',
-            playlistId: ALT_TWO.playlistId,
-            contentId: ALT_TWO.contentId,
-            portalType: 'xtream',
-        });
-
-        await loadMovie([ALT_TWO]);
-
-        expect(discovery.discover).toHaveBeenCalledWith(
-            expect.objectContaining({ keepContentId: null })
-        );
-    });
-
     it('resumes a pinned alternative from its OWN stored position', async () => {
         pins.get.mockResolvedValue({
             matchKey: 'title:the matrix:1999',
@@ -280,16 +244,9 @@ describe('VodMultiSourceHostService — pinning', () => {
         );
     });
 
-    it('lists the route’s own copy once when the pin keeps it', async () => {
-        pins.get.mockResolvedValue({
-            matchKey: 'title:the matrix:1999',
-            playlistId: MOVIE_A.playlistId,
-            contentId: MOVIE_A.contentId,
-            portalType: 'xtream',
-        });
-
-        // Pinning the copy the route is on makes discovery return that very
-        // row, and prepending the current source again would list one stream
+    it('lists the route’s own copy once, under its catalog title', async () => {
+        // Discovery reads the current playlist too and returns that very row;
+        // prepending the current source again would list one stream
         // twice — a phantom copy in the grouping and a chip that counts it.
         await loadMovie([
             {
@@ -297,11 +254,18 @@ describe('VodMultiSourceHostService — pinning', () => {
                 id: CURRENT_A_ID,
                 playlistId: MOVIE_A.playlistId,
                 contentId: MOVIE_A.contentId,
+                rawTitle: 'The Matrix HD',
+                quality: { value: 'HD', provenance: 'parsed' },
             },
         ]);
 
-        expect(service.sources().map((source) => source.id)).toEqual([
-            CURRENT_A_ID,
+        expect(service.sources()).toEqual([
+            expect.objectContaining({
+                id: CURRENT_A_ID,
+                playlistName: MOVIE_A.playlistName,
+                rawTitle: 'The Matrix HD',
+                quality: { value: 'HD', provenance: 'parsed' },
+            }),
         ]);
         expect(service.hasAlternatives()).toBe(false);
     });

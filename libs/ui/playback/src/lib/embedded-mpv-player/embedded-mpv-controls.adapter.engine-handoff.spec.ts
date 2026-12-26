@@ -73,22 +73,23 @@ function createController() {
         support: signal<EmbeddedMpvSupport | null>(support('frame-copy')),
         session: signal<EmbeddedMpvSession | null>(session()),
         stalled: signal(false),
-        togglePaused: jest.fn().mockResolvedValue(undefined),
-        seekTo: jest.fn().mockResolvedValue(undefined),
-        seekBy: jest.fn().mockResolvedValue(true),
-        applyVolume: jest.fn().mockResolvedValue(undefined),
-        setAudioTrack: jest.fn().mockResolvedValue(undefined),
-        setSubtitleTrack: jest.fn().mockResolvedValue(undefined),
-        setSpeed: jest.fn().mockResolvedValue(undefined),
-        setAspect: jest.fn().mockResolvedValue(undefined),
-        startRecording: jest
+        togglePaused: vi.fn().mockResolvedValue(undefined),
+        seekTo: vi.fn().mockResolvedValue(undefined),
+        seekBy: vi.fn().mockResolvedValue(true),
+        applyVolume: vi.fn().mockResolvedValue(undefined),
+        setAudioTrack: vi.fn().mockResolvedValue(undefined),
+        setSubtitleTrack: vi.fn().mockResolvedValue(undefined),
+        setSpeed: vi.fn().mockResolvedValue(undefined),
+        setAspect: vi.fn().mockResolvedValue(undefined),
+        startRecording: vi
             .fn<
-                Promise<EmbeddedMpvSession['recording'] | null>,
-                [string | undefined, string]
+                (
+                    ...args: [string | undefined, string]
+                ) => Promise<EmbeddedMpvSession['recording'] | null>
             >()
             .mockResolvedValue({ active: false }),
-        stopRecording: jest
-            .fn<Promise<EmbeddedMpvSession['recording'] | null>, []>()
+        stopRecording: vi
+            .fn<() => Promise<EmbeddedMpvSession['recording'] | null>>()
             .mockResolvedValue({ active: true }),
     };
 }
@@ -101,11 +102,11 @@ async function flushPromises(): Promise<void> {
 describe('EmbeddedMpvControlsAdapter engine handoff', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('cancels frame-copy recording work before a native session can reconcile it', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const controller = createController();
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -143,7 +144,7 @@ describe('EmbeddedMpvControlsAdapter engine handoff', () => {
         TestBed.tick();
         command.resolve({ active: false });
         await flushPromises();
-        jest.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
         TestBed.tick();
 
         expect(adapter.state().recording.message).toBeNull();

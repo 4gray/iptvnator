@@ -1,3 +1,4 @@
+import { createEpgProgressTracker, type EpgProgressMessage } from './epg-fetch-progress';
 import { epgLogger } from '../util/epg-logger';
 import type { Worker } from 'worker_threads';
 import type {
@@ -12,6 +13,7 @@ import {
     EPG_CANCEL_SIGNAL_STATES,
     createEpgCancelSignal,
 } from '../workers/epg-cancel-signal';
+import type { EpgImportSlot } from './epg-fetch-queue';
 import type { EpgWorkerRuntime } from './epg-worker-runtime';
 import type {
     EpgProgressDetails,
@@ -20,17 +22,15 @@ import type {
     EpgWorkerService,
 } from './epg-worker.service';
 
-interface EpgWorkerMessage {
-    type: string;
+interface EpgWorkerMessage extends EpgProgressMessage {
     error?: string;
     errorCode?: ElectronBridgeSecurityErrorCode;
     errorHost?: string;
     url?: string;
-    committedPrograms?: number;
-    stats?: EpgProgressStats;
 }
 
 interface FetchContext {
+    slot: EpgImportSlot;
     importId: number;
     runtime: EpgWorkerRuntime;
     workers: Map<string, Worker>;
@@ -130,13 +130,6 @@ export function runEpgFetch(
         const activeWorker = worker;
         context.workers.set(url, activeWorker);
 
-        let lastProgressStats: EpgProgressStats = {
-            totalChannels: 0,
-            totalPrograms: 0,
-        };
-        let lastCommittedPrograms = 0;
-        let savingStats: EpgProgressStats | undefined;
-
         const cancelIfRetired = (exited = false): boolean => {
             if (!isExternallyRetired()) return false;
             if (context.workers.get(url) === activeWorker)
@@ -154,28 +147,15 @@ export function runEpgFetch(
 
         const scheduleFetchTimeout = () => {
             clearFetchTimeout();
-            timeoutId = setTimeout(() => {
-                handleFetchTimeout();
-            }, context.fetchTimeoutMs);
+            timeoutId = setTimeout(handleFetchTimeout, context.fetchTimeoutMs);
         };
         rearmTimeout = scheduleFetchTimeout;
 
-        const hasProgressMoved = (stats: EpgProgressStats): boolean =>
-            stats.totalChannels > lastProgressStats.totalChannels ||
-            stats.totalPrograms > lastProgressStats.totalPrograms;
-
-        const recordProgress = (stats: EpgProgressStats): void => {
-            lastProgressStats = {
-                totalChannels: Math.max(
-                    lastProgressStats.totalChannels,
-                    stats.totalChannels
-                ),
-                totalPrograms: Math.max(
-                    lastProgressStats.totalPrograms,
-                    stats.totalPrograms
-                ),
-            };
-        };
+        const onProgress = createEpgProgressTracker(
+            context.slot,
+            scheduleFetchTimeout,
+            (stats, details) => emitProgress('loading', stats, details)
+        );
 
         const failAndTerminate = (
             reason: string,
@@ -215,68 +195,41 @@ export function runEpgFetch(
             if (settled || isExternallyRetired()) return;
             if (
                 cancelRequested &&
-                message.type !== 'EPG_COMPLETE' &&
-                message.type !== 'EPG_CANCELLED'
+                !['EPG_COMPLETE', 'EPG_CANCELLED', 'EPG_WAIT_FOR_WRITER'].includes(message.type)
             ) {
                 return;
             }
             try {
                 switch (message.type) {
                     case 'READY':
-                        scheduleFetchTimeout();
+                        clearFetchTimeout();
                         emitProgress(
                             'loading',
                             { totalChannels: 0, totalPrograms: 0 },
                             { phase: 'parsing' }
                         );
-                        activeWorker.postMessage({
-                            type: 'FETCH_EPG',
-                            url,
-                            options,
-                        });
+                        await context.runtime.postDatabaseCommand(
+                            activeWorker,
+                            {
+                                type: 'FETCH_EPG', url, options,
+                                ...(context.slot.previous ? { deferPublication: true } : {}),
+                            },
+                            scheduleFetchTimeout
+                        );
                         break;
 
-                    case 'EPG_PROGRESS':
-                        if (message.stats) {
-                            if (hasProgressMoved(message.stats)) {
-                                recordProgress(message.stats);
-                                scheduleFetchTimeout();
-                            }
-                            emitProgress('loading', message.stats, {
-                                phase: 'parsing',
-                            });
-                        }
-                        break;
-
-                    case 'EPG_COMMIT_START':
-                        savingStats = message.stats ?? lastProgressStats;
-                        scheduleFetchTimeout();
-                        emitProgress('loading', savingStats, {
-                            phase: 'saving',
-                            ...(savingStats.totalPrograms >= 10_000
-                                ? { committedPrograms: 0 }
-                                : {}),
-                        });
-                        break;
-
-                    case 'EPG_COMMIT_PROGRESS':
-                        if (
-                            typeof message.committedPrograms === 'number' &&
-                            message.committedPrograms > lastCommittedPrograms
-                        ) {
-                            savingStats =
-                                message.stats ??
-                                savingStats ??
-                                lastProgressStats;
-                            lastCommittedPrograms = message.committedPrograms;
+                    case 'EPG_WAIT_FOR_WRITER': {
+                        // The preceding import owns its watchdog while we wait.
+                        clearFetchTimeout();
+                        await context.slot.previous;
+                        if (settled || cancelIfRetired()) return;
+                        await context.runtime.withDatabaseAccess(() => {
+                            if (settled || cancelRequested || cancelIfRetired()) return;
                             scheduleFetchTimeout();
-                            emitProgress('loading', savingStats, {
-                                phase: 'saving',
-                                committedPrograms: message.committedPrograms,
-                            });
-                        }
+                            activeWorker.postMessage({ type: 'EPG_WRITER_READY' });
+                        });
                         break;
-
+                    }
                     case 'EPG_COMPLETE':
                         epgLogger.log(
                             context.loggerLabel,
@@ -327,6 +280,8 @@ export function runEpgFetch(
                             message.errorHost
                         );
                         break;
+                    default:
+                        onProgress(message);
                 }
             } catch (err) {
                 if (settled || cancelRequested || cancelIfRetired()) return;

@@ -1,10 +1,14 @@
 <main class="profile-picker" data-test-id="profile-picker">
     @if (loading()) {
+        <h1 class="visually-hidden">
+            {{ 'PROFILES.PICKER.TITLE' | translate }}
+        </h1>
         <p class="profile-picker__status" role="status">
             {{ 'PROFILES.PICKER.LOADING' | translate }}
         </p>
     } @else if (failed()) {
         <app-state-view
+            [headingLevel]="1"
             variant="offline"
             [heading]="'PROFILES.PICKER.OFFLINE_TITLE' | translate"
             [description]="'PROFILES.PICKER.OFFLINE_DESCRIPTION' | translate"
@@ -28,41 +32,69 @@
                     type="button"
                     class="profile-picker__tile"
                     [class.profile-picker__tile--active]="
-                        profile.id === activeId()
+                        profile.id === lastUsedId()
                     "
                     [attr.data-test-id]="'profile-tile-' + profile.id"
                     [attr.aria-current]="
-                        profile.id === activeId() ? 'true' : null
+                        profile.id === lastUsedId() ? 'true' : null
                     "
                     [disabled]="busy()"
                     (click)="choose(profile)"
                     (keydown)="onKeydown($event, index)"
                 >
-                    <app-profile-avatar
-                        class="profile-picker__avatar"
-                        [name]="profile.name"
-                        [colour]="profile.colour"
-                        [emoji]="profile.emoji"
-                    />
-                    <span class="profile-picker__name">{{ profile.name }}</span>
-                    @if (profile.kids || profile.hasPin) {
-                        <span class="profile-picker__meta">
-                            @if (profile.kids) {
-                                <span>{{
-                                    'PROFILES.BADGE_KIDS' | translate
-                                }}</span>
-                            }
-                            @if (profile.hasPin) {
+                    <span class="profile-picker__avatar-wrap">
+                        <app-profile-avatar
+                            class="profile-picker__avatar"
+                            [name]="profile.name"
+                            [colour]="profile.colour"
+                            [emoji]="profile.emoji"
+                        />
+                        @if (profile.kids) {
+                            <span class="profile-picker__mark">{{
+                                'PROFILES.BADGE_KIDS' | translate
+                            }}</span>
+                        } @else if (profile.hasPin) {
+                            <span class="profile-picker__mark">
                                 <mat-icon
+                                    role="img"
                                     [attr.aria-label]="
                                         'PROFILES.BADGE_PIN' | translate
                                     "
                                     >lock</mat-icon
                                 >
-                            }
-                        </span>
-                    }
+                            </span>
+                        }
+                    </span>
+                    <span class="profile-picker__name">{{ profile.name }}</span>
+                    <span class="profile-picker__sub">
+                        @if (profile.id === lastUsedId() && profiles().length > 1) {
+                            {{ 'PROFILES.PICKER.LAST_USED' | translate }}
+                        }
+                    </span>
                 </button>
+            }
+            @if (canAdd()) {
+                <a
+                    #tile
+                    class="profile-picker__tile profile-picker__tile--add"
+                    data-test-id="profile-picker-add"
+                    [routerLink]="['/workspace/settings', 'profiles']"
+                    [queryParams]="{ add: 1 }"
+                    (click)="markPicked()"
+                    (keydown)="onKeydown($event, profiles().length)"
+                >
+                    <span class="profile-picker__avatar-wrap">
+                        <span
+                            class="profile-picker__avatar profile-picker__plus"
+                        >
+                            <mat-icon aria-hidden="true">add</mat-icon>
+                        </span>
+                    </span>
+                    <span class="profile-picker__name">{{
+                        'SETTINGS.PROFILES.ADD' | translate
+                    }}</span>
+                    <span class="profile-picker__sub"></span>
+                </a>
             }
         </div>
         @if (error(); as key) {
@@ -72,6 +104,7 @@
         }
         @if (needsParentalPin()) {
             <a
+                mat-button
                 class="profile-picker__manage"
                 data-test-id="profile-picker-parental"
                 [routerLink]="['/workspace/settings', 'parental']"
@@ -80,6 +113,7 @@
             >
         }
         <a
+            mat-button
             class="profile-picker__manage"
             data-test-id="profile-picker-manage"
             [routerLink]="['/workspace/settings', 'profiles']"

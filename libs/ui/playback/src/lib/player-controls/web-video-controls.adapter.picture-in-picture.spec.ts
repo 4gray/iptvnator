@@ -1,3 +1,4 @@
+import type { MockedFunction } from 'vitest';
 import {
     PictureInPictureTestEnvironment,
     deferred,
@@ -69,7 +70,7 @@ describe('WebVideoControlsAdapter Picture-in-Picture', () => {
     it('requests entry synchronously and serializes the pending request', async () => {
         const pending = deferred<PictureInPictureWindow>();
         const video = installVideo({ request: () => pending.promise });
-        const request = video.requestPictureInPicture as jest.MockedFunction<
+        const request = video.requestPictureInPicture as MockedFunction<
             () => Promise<PictureInPictureWindow>
         >;
         adapter.attach(video);
@@ -268,7 +269,7 @@ describe('WebVideoControlsAdapter Picture-in-Picture', () => {
     it('ignores stale old-target events after replacement', () => {
         const oldVideo = installVideo();
         const replacement = installVideo();
-        const refresh = jest.spyOn(adapter, 'refresh');
+        const refresh = vi.spyOn(adapter, 'refresh');
         adapter.attach(oldVideo);
         adapter.attach(replacement);
         refresh.mockClear();

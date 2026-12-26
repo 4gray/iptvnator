@@ -24,8 +24,7 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     EmptyStateComponent,
-    PlaylistInfoComponent,
-    playlistInfoDialogConfig,
+    openPlaylistInfoDialog,
     PlaylistRefreshActionService,
 } from '@iptvnator/playlist/shared/ui';
 import {
@@ -34,12 +33,9 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { DialogService } from '@iptvnator/ui/components';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import {
-    PlaylistDeleteActionService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     DashboardDataService,
     DashboardFavoriteItem,
@@ -51,11 +47,16 @@ import {
     DashboardTrendingItem,
     DashboardTrendingService,
     GlobalRecentItem,
+    getRecentLivePlaylistNavigation,
+    getTitleMatchNavigation,
     resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
 import { createContinueWatchingPosters } from './dashboard-continue-watching-posters';
-import { connectDashboardTmdbRails } from './dashboard-tmdb-rails';
+import {
+    connectDashboardTmdbRails,
+    keepDashboardTmdbSourcesChecked,
+} from './dashboard-tmdb-rails';
 import { DashboardRailComponent } from './dashboard-rail.component';
 import { DashboardRailSkeletonComponent } from './dashboard-rail-skeleton.component';
 import type {
@@ -64,6 +65,7 @@ import type {
 } from './dashboard-rail.component';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
+import { DashboardFavoritesStandbyComponent } from './dashboard-favorites-standby.component';
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
@@ -79,23 +81,27 @@ import {
 import {
     buildDashboardCollectionViewState,
     buildDashboardContinueWatchingActions,
+    buildDashboardRecentLiveActions,
     buildDashboardRailSeeAllState,
     buildDashboardSourceActions,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
     recentContentSkeletonLayout,
+    shouldShowFavoritesStandby,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
     SKELETON_RAILS,
 } from './dashboard-rail.utils';
 import type {
     DashboardContinueWatchingActionId,
+    DashboardRecentLiveActionId,
     DashboardSourceActionId,
 } from './dashboard-rail.utils';
 
 @Component({
     selector: 'lib-workspace-dashboard-rails',
     imports: [
+        DashboardFavoritesStandbyComponent,
         DashboardHeroComponent,
         DashboardRailComponent,
         DashboardRailSkeletonComponent,
@@ -130,7 +136,6 @@ export class WorkspaceDashboardRailsComponent {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly sourceExpiry = inject(DashboardSourceExpiryService);
     readonly trendingService = inject(DashboardTrendingService);
@@ -139,7 +144,6 @@ export class WorkspaceDashboardRailsComponent {
     readonly hasPlaylists = computed(() => this.data.playlists().length > 0);
     readonly ready = this.data.dashboardReady;
     readonly xtreamPlaylistCount = this.data.xtreamPlaylistCount;
-    readonly isElectron = this.runtime.isElectron;
 
     readonly skeletonRails = SKELETON_RAILS;
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;
@@ -231,6 +235,14 @@ export class WorkspaceDashboardRailsComponent {
 
     private readonly playbackPositionReloadKey = computed(() =>
         buildPlaybackPositionReloadKey(this.data.globalRecentVodItems())
+    );
+
+    /** Neither favorites rail has anything yet: show the standby strip. */
+    readonly showFavoritesStandby = computed(() =>
+        shouldShowFavoritesStandby(this.dashboardRails(), {
+            dashboardReady: this.ready(),
+            favoriteCount: this.data.globalFavoriteItems().length,
+        })
     );
 
     readonly liveFavoriteCardsEnriched = computed<DashboardRailCard[]>(() =>
@@ -393,10 +405,19 @@ export class WorkspaceDashboardRailsComponent {
             trendingService: this.trendingService,
             recommendationsService: this.recommendationsService,
         });
+        keepDashboardTmdbSourcesChecked(
+            this.dashboardRails,
+            this.trendingService,
+            this.recommendationsService
+        );
     }
 
     onAddPlaylist(type?: WorkspacePlaylistType): void {
         this.shellActions.openAddPlaylistDialog(type);
+    }
+
+    onPaste(text: string): void {
+        this.shellActions.openAddPlaylistDialog('auto', text);
     }
 
     onSourceActionSelected(selection: DashboardRailActionSelection): void {
@@ -413,10 +434,7 @@ export class WorkspaceDashboardRailsComponent {
                 this.playlistRefreshAction.refresh(playlist);
                 break;
             case 'playlist-info':
-                this.dialog.open(
-                    PlaylistInfoComponent,
-                    playlistInfoDialogConfig(playlist)
-                );
+                void openPlaylistInfoDialog(this.dialog, playlist);
                 break;
             case 'account-info':
                 this.openAccountInfo(playlist);
@@ -456,6 +474,53 @@ export class WorkspaceDashboardRailsComponent {
                 );
                 break;
         }
+    }
+
+    onRecentLiveActionSelected(selection: DashboardRailActionSelection): void {
+        const item = this.data
+            .globalRecentLiveItems()
+            .find(
+                (candidate) =>
+                    this.recentCardId(candidate) === selection.card.id
+            );
+        if (!item) {
+            return;
+        }
+
+        switch (selection.action.id as DashboardRecentLiveActionId) {
+            case 'open-in-source': {
+                const target = getRecentLivePlaylistNavigation(item);
+                if (target) {
+                    void this.router.navigate(target.link, {
+                        state: target.state,
+                    });
+                }
+                break;
+            }
+            case 'toggle-favorite':
+                this.runContinueWatchingMutation(() =>
+                    this.data.toggleRecentLiveFavorite(item)
+                );
+                break;
+            case 'remove-from-history':
+                this.runContinueWatchingMutation(() =>
+                    this.data.removeGlobalRecentItem(item)
+                );
+                break;
+        }
+    }
+
+    private recentLiveActions(item: GlobalRecentItem) {
+        return buildDashboardRecentLiveActions({
+            openInSourceName:
+                getRecentLivePlaylistNavigation(item) === null
+                    ? null
+                    : playlistDisplayLabel(
+                          item.playlist_name,
+                          this.translate.instant('WORKSPACE.DASHBOARD.M3U')
+                      ),
+            isFavorite: this.data.isRecentLiveItemFavorite(item),
+        });
     }
 
     private resumeRecentItem(item: GlobalRecentItem): void {
@@ -530,7 +595,9 @@ export class WorkspaceDashboardRailsComponent {
                               !isPortalPlaybackWatched(position),
                       }),
                   }
-                : {}),
+                : item.type === 'live'
+                  ? { actions: this.recentLiveActions(item) }
+                  : {}),
         };
     }
 
@@ -608,16 +675,12 @@ export class WorkspaceDashboardRailsComponent {
             imageUrl: item.posterUrl ?? undefined,
             icon: item.mediaType === 'movie' ? 'movie' : 'video_library',
             contentType: item.mediaType === 'movie' ? 'movie' : 'series',
-            link: item.match
-                ? [
-                      '/workspace/xtreams',
-                      item.match.playlistId,
-                      item.match.type === 'movie' ? 'vod' : 'series',
-                      String(item.match.categoryId),
-                      String(item.match.xtreamId),
-                  ]
-                : ['/workspace/search'],
-            ...(item.match ? {} : { queryParams: { q: item.title } }),
+            ...(item.match
+                ? getTitleMatchNavigation(item.match)
+                : {
+                      link: ['/workspace/search'],
+                      queryParams: { q: item.title },
+                  }),
         };
     }
 
@@ -638,13 +701,7 @@ export class WorkspaceDashboardRailsComponent {
             imageUrl: item.posterUrl ?? undefined,
             icon: item.mediaType === 'movie' ? 'movie' : 'video_library',
             contentType: item.mediaType === 'movie' ? 'movie' : 'series',
-            link: [
-                '/workspace/xtreams',
-                item.match.playlistId,
-                item.match.type === 'movie' ? 'vod' : 'series',
-                String(item.match.categoryId),
-                String(item.match.xtreamId),
-            ],
+            ...getTitleMatchNavigation(item.match),
         };
     }
 

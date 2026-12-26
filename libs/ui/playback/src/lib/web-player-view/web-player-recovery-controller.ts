@@ -5,17 +5,19 @@ import {
     type Signal,
     type WritableSignal,
 } from '@angular/core';
-import type {
-    PlaybackDiagnostic,
-    PlaybackDiagnosticCode,
-    PlaybackFallbackRequest,
-    PlaybackRecommendationTarget,
+import {
+    InlinePlaybackPlayer,
+    type PlaybackDiagnostic,
+    type PlaybackDiagnosticCode,
+    type PlaybackFallbackRequest,
+    type PlaybackRecommendationTarget,
 } from '@iptvnator/playback/util';
 import {
     VideoPlayer,
     type EmbeddedMpvSession,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { supportsScopedStreamRequests } from './electron-stream-headers.service';
 import type { ExternalPlaybackRecoveryCoordinator } from './external-playback-recovery-coordinator';
 import type {
     PlaybackBinding,
@@ -23,6 +25,7 @@ import type {
 } from './playback-recovery-session';
 import type { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
 import type { WebPlayerApplicationToken } from './web-player-application-state';
+import { WebPlayerCrossOriginRetry } from './web-player-cross-origin-retry';
 import { createWebPlayerRecommendations } from './web-player-recovery-policy';
 
 export interface WebPlayerRecoveryControllerDeps {
@@ -36,14 +39,25 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly selectedPlayer: Signal<VideoPlayer>;
     readonly reloadToken: WritableSignal<number>;
     readonly playbackApplicationToken: Signal<WebPlayerApplicationToken>;
-    readonly embeddedSession: () =>
-        Pick<EmbeddedMpvSession, 'id' | 'reconnect'> | null | undefined;
+    readonly embeddedPlayer: () =>
+        | {
+              session(): Pick<EmbeddedMpvSession, 'id' | 'reconnect'> | null;
+              startOver(): void;
+          }
+        | undefined;
     readonly resolvedPlayback: Signal<ResolvedPortalPlayback>;
     readonly resolvedIsLive: Signal<boolean>;
     readonly playbackExternallyTransferable: Signal<boolean>;
     readonly alternativeSourceCount: () => number;
     readonly managedExternalPlayersAvailable: () => boolean;
-    readonly tryAutoLiveFormat?: (issue: PlaybackDiagnostic) => boolean;
+    /**
+     * Live Auto HLS -> TS (`true`), then a restart with the engine the bytes
+     * name (`'deferred'`: `reportOriginal` runs if no restart follows).
+     */
+    readonly tryFormatRecovery?: (
+        issue: PlaybackDiagnostic,
+        reportOriginal: () => void
+    ) => boolean | 'deferred';
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
     readonly emitExternalFallbackRequested: (
         request: PlaybackFallbackRequest
@@ -69,6 +83,10 @@ export class WebPlayerRecoveryController {
         void this.deps.reloadToken();
         return Symbol();
     });
+    /** The engine playing now: the saved one, a pinned one or a recovery's. */
+    get selectedPlayer(): Signal<VideoPlayer> {
+        return this.deps.selectedPlayer;
+    }
     private readonly diagnosticOwnerToken =
         signal<WebPlayerApplicationToken | null>(null);
     private playbackState?: {
@@ -102,13 +120,24 @@ export class WebPlayerRecoveryController {
         });
     });
 
-    constructor(private readonly deps: WebPlayerRecoveryControllerDeps) {}
+    readonly crossOriginRetry: WebPlayerCrossOriginRetry;
+
+    constructor(private readonly deps: WebPlayerRecoveryControllerDeps) {
+        this.crossOriginRetry = new WebPlayerCrossOriginRetry({
+            supported: supportsScopedStreamRequests,
+            playback: deps.resolvedPlayback,
+            isLive: deps.resolvedIsLive,
+            sessionKey: deps.playbackSessionKey,
+            player: deps.selectedPlayer,
+            reload: () => deps.reloadToken.update((value) => value + 1),
+        });
+    }
 
     recordTimeUpdate(
         token: WebPlayerApplicationToken,
         playing?: boolean
     ): boolean {
-        const embedded = this.deps.embeddedSession();
+        const embedded = this.deps.embeddedPlayer()?.session();
         if (embedded?.reconnect) this.recordEnd(token);
         if (!playing || embedded?.reconnect) return false;
         const embeddedId = embedded?.id;
@@ -137,7 +166,7 @@ export class WebPlayerRecoveryController {
     }
 
     readonly hasStartedPlayback = (): boolean => {
-        const embedded = this.deps.embeddedSession();
+        const embedded = this.deps.embeddedPlayer()?.session();
         const token = this.deps.playbackApplicationToken();
         if (embedded?.reconnect) this.recordEnd(token);
         return (
@@ -208,7 +237,13 @@ export class WebPlayerRecoveryController {
             this.clearDiagnostic();
             return;
         }
-        if (this.deps.tryAutoLiveFormat?.(issue)) {
+        const format = this.deps.tryFormatRecovery?.(issue, () =>
+            this.handlePlaybackIssue(issue, binding)
+        );
+        if (format === 'deferred') {
+            return;
+        }
+        if (format || this.crossOriginRetry.tryRetry(issue)) {
             applicationHandoff.invalidate();
             recoverySession.clearPlaybackBinding();
             this.clearDiagnostic();
@@ -257,6 +292,39 @@ export class WebPlayerRecoveryController {
             return;
         }
         recoverySession.beginPlayerSwitch(target, this.deps.resolvedIsLive());
+    }
+
+    /** False once hls.js has failed here: sound alone beats a switch loop. */
+    canSwitchToHlsJs(): boolean {
+        return !this.deps.recoverySession
+            .attemptedTargets()
+            .has(InlinePlaybackPlayer.Html5);
+    }
+
+    /**
+     * Leaves Video.js for a stream it can only play without its picture
+     * (#2601). Video.js counts as attempted, so a later failure of hls.js
+     * does not recommend going back to it.
+     */
+    switchToHlsJs(binding: PlaybackBinding): void {
+        const { recoverySession, resolvedIsLive } = this.deps;
+        if (!recoverySession.recordFailure(binding)) return;
+        this.clearDiagnostic();
+        recoverySession.beginPlayerSwitch(
+            InlinePlaybackPlayer.Html5,
+            resolvedIsLive()
+        );
+    }
+
+    /** Plays the current movie or episode again from its first second. */
+    startOver(retryWeb: () => void): void {
+        this.deps.recoverySession.startOver();
+        const embedded = this.deps.embeddedPlayer();
+        if (embedded) {
+            embedded.startOver();
+            return;
+        }
+        retryWeb();
     }
 
     retryPlayback(): void {

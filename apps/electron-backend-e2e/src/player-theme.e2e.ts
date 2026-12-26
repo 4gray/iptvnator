@@ -247,15 +247,20 @@ for (const engine of [
                             )
                         );
                         await expect(play).toHaveCSS('outline-width', '2px');
-                        const disabled = controls
-                            .locator(
-                                '.embedded-mpv-player__transport button:disabled'
-                            )
-                            .first();
-                        await expect(disabled).toBeDisabled();
-                        await expectTextContrast(disabled, 1.5);
+                        // Live renders no disabled dock button, so exercise the
+                        // disabled state on the record button.
+                        const setRecordDisabled = (disabled: boolean) =>
+                            record.evaluate((element, value) => {
+                                (element as HTMLButtonElement).disabled = value;
+                                element.classList.toggle(
+                                    'mat-mdc-button-disabled',
+                                    value
+                                );
+                            }, disabled);
+                        await setRecordDisabled(true);
+                        await expectTextContrast(record, 1.5);
                         expect(
-                            await disabled.evaluate(
+                            await record.evaluate(
                                 (el) => getComputedStyle(el).color
                             )
                         ).not.toEqual(
@@ -263,14 +268,30 @@ for (const engine of [
                                 (el) => getComputedStyle(el).color
                             )
                         );
+                        await setRecordDisabled(false);
                         await expectTextContrast(
                             controls.locator('.embedded-mpv-player__time')
                         );
                     }
                     if (engine === 'native') {
-                        await controls
-                            .locator('[data-embedded-mpv-menu-button="speed"]')
-                            .click();
+                        // A player beside the channel list may fold speed.
+                        const speed = controls.locator(
+                            '[data-embedded-mpv-menu-button="speed"]'
+                        );
+                        if (await speed.isVisible()) {
+                            await speed.click();
+                        } else {
+                            await controls
+                                .locator(
+                                    '[data-embedded-mpv-menu-button="more"]'
+                                )
+                                .click();
+                            await controls
+                                .getByRole('menuitem', {
+                                    name: 'Playback speed',
+                                })
+                                .click();
+                        }
                         const panel = controls.locator(
                             'app-embedded-mpv-dock-panel'
                         );

@@ -5,6 +5,7 @@ import {
 } from '../workers/database-worker.types';
 import {
     APP_MENU_OPEN,
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
     EMBEDDED_MPV_SET_VIDEO_FIT,
     APP_UPDATE_CHECK,
     APP_UPDATE_DOWNLOAD,
@@ -124,6 +125,28 @@ describe('main preload DB IPC contract', () => {
         }
     );
 
+    it('forwards picture adjustments through the typed preload IPC', async () => {
+        mockIpcRenderer.invoke.mockResolvedValueOnce(null);
+        const values = {
+            brightness: 10,
+            contrast: 0,
+            saturation: 0,
+            gamma: 0,
+            hue: 0,
+        };
+        await expect(
+            getExposedApi().setEmbeddedMpvPictureAdjustments?.(
+                'picture-session',
+                values
+            )
+        ).resolves.toBeNull();
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+            EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
+            'picture-session',
+            values
+        );
+    });
+
     it('requests the persisted zoom level synchronously and applies it at DOMContentLoaded', () => {
         // Through webFrame (temporary zoom) so the app's pushState routing
         // under file:// cannot reset it, and only once the document is parsed:
@@ -172,6 +195,27 @@ describe('main preload DB IPC contract', () => {
         expect(api.sourceSyncSavedConnection?.()).toEqual(saved);
         expect(mockIpcRenderer.sendSync).toHaveBeenLastCalledWith(
             'SOURCE_SYNC:SAVED_CONNECTION'
+        );
+
+        mockIpcRenderer.sendSync.mockReturnValueOnce([saved]);
+        expect(api.sourceSyncLibraries?.()).toEqual([saved]);
+        expect(mockIpcRenderer.sendSync).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:LIBRARIES'
+        );
+        const change = {
+            action: 'inspect' as const,
+            apiUrl: saved.apiUrl,
+            previous: saved,
+        };
+        await api.sourceSyncLibrary?.(change);
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:LIBRARY',
+            change
+        );
+        await api.sourceSyncLocalCount?.();
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DB_GET_STANDALONE_SOURCES',
+            true
         );
 
         await api.sourceSyncConfigure?.(
@@ -245,6 +289,82 @@ describe('main preload DB IPC contract', () => {
         }
     });
 
+    it.each(['0', '1'])(
+        'advertises the two-part playlist read according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_PLAYLIST_SPLIT_READ';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().splitPlaylistReadEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
+
+    it.each(['0', '1'])(
+        'advertises the playlist save as text according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_PLAYLIST_TEXT_WRITE';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().textPlaylistWriteEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
+
+    it.each(['0', '1'])(
+        'advertises the M3U refresh as text according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_PLAYLIST_TEXT_REFRESH';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().textPlaylistRefreshEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
+
+    it.each(['0', '1'])(
+        'advertises the Xtream list read as text according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_XTREAM_LIST_TEXT_READ';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().xtreamContentTextReadEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
+
     it('advertises the guarded Xtream startup refresh protocol', () => {
         expect(getExposedApi().xtreamStartupRefreshVersion).toBe(1);
     });
@@ -312,6 +432,29 @@ describe('main preload DB IPC contract', () => {
             'https://stream.example/live.m3u8',
             undefined,
             undefined
+        );
+    });
+
+    it('flags the release of a scoped playback', async () => {
+        const api = getExposedApi();
+
+        await api.setUserAgent(
+            undefined,
+            undefined,
+            'https://stream.example/live.m3u8',
+            undefined,
+            undefined,
+            true
+        );
+
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'set-user-agent',
+            undefined,
+            undefined,
+            'https://stream.example/live.m3u8',
+            undefined,
+            undefined,
+            true
         );
     });
 

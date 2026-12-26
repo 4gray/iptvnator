@@ -21,12 +21,13 @@ import { FavoritesButtonComponent } from '../stalker-favorites-button/stalker-fa
 import {
     findStalkerResumeLazySeason,
     resolveStalkerResumeEpisode,
-    STALKER_SERIES_RESUME_TARGET,
     StalkerResumeSeasonHydration,
     stalkerSeriesResumeKey,
 } from './stalker-series-resume';
 import {
-    AgeRatingChipComponent,
+    exploreTargetFromMatch,
+    injectExploreMenuEntry,
+    SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
     DetailActionSkeletonComponent,
@@ -34,7 +35,6 @@ import {
     DetailCreditsComponent,
     DetailMetaTemplateDirective,
     DetailTagsTemplateDirective,
-    MetaChipComponent,
     PortalDetailShellComponent,
     SeasonContainerComponent,
     SeasonContainerPlaybackToggleRequest,
@@ -67,6 +67,7 @@ import {
     createDiscoverFacetNavigation,
     resolveStalkerBackNavigation,
 } from '@iptvnator/portal/shared/util';
+import { createSimilarInSources } from '@iptvnator/portal/shared/data-access';
 import {
     getVodSeasonLoadStates,
     getVodSeriesSeasonKey,
@@ -82,10 +83,10 @@ import {
     normalizeStalkerEntityId,
     normalizeStalkerVodDetailsItem,
     StalkerSelectedVodItem,
-    StalkerStore,
     StalkerEpisodeResolver,
     StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     AutoplayStreakService,
     buildUpNextRailItems,
@@ -93,18 +94,23 @@ import {
     getSeriesPlaybackNavigation,
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
+    PortalInlineSkipEpisodeDirective,
     type SeriesPlaybackEpisodeState,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
 import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
+} from '@iptvnator/services';
+import {
+    CrossPortalSimilarItem,
+    CrossPortalSimilarService,
+} from '@iptvnator/services/cross-portal-similar';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
+import {
     TmdbEnrichmentService,
     type TmdbMatchContext,
-    injectTranslationTick,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { StalkerSeriesTmdbSeasonsService } from './stalker-series-tmdb-seasons.service';
 import { StalkerSeriesHeroPresenter } from './stalker-series-hero.presenter';
 import { StalkerSeriesLaunchQueue } from './stalker-series-launch-queue';
@@ -117,6 +123,8 @@ import { toStalkerSeriesId } from './stalker-series-id';
 import { StalkerSeriesPositionsService } from './stalker-series-positions.service';
 import { StalkerSeriesWatchToggleService } from './stalker-series-watch-toggle.service';
 import { StalkerVodSeasonEpisodeLoader } from './stalker-vod-season-episode-loader';
+import { injectStalkerSeriesResumeTarget } from './stalker-series-mini-player-resume';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import {
     createStalkerSeriesDownloadAdapter,
     STALKER_SERIES_DOWNLOAD_MODES,
@@ -151,7 +159,7 @@ interface StalkerSeriesPlaybackRequestContext {
     styleUrls: ['../styles/detail-view.scss'],
     imports: [
         FavoritesButtonComponent,
-        AgeRatingChipComponent,
+        SeriesDetailTagsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionSkeletonComponent,
@@ -159,11 +167,11 @@ interface StalkerSeriesPlaybackRequestContext {
         DetailCreditsComponent,
         DetailMetaTemplateDirective,
         DetailTagsTemplateDirective,
-        MetaChipComponent,
         PortalDetailShellComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,
+        PortalInlineSkipEpisodeDirective,
         TranslatePipe,
         SeasonContainerComponent,
     ],
@@ -201,7 +209,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     private readonly logger = createLogger('StalkerSeriesView');
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
     readonly episodePlaybackPositions = this.positions.episodePlaybackPositions;
-    private readonly seriesResumeTarget = inject(STALKER_SERIES_RESUME_TARGET);
+    private readonly seriesResumeTarget = injectStalkerSeriesResumeTarget();
+    private readonly miniPlayer = inject(MiniPlayerService);
     private consumedSeriesResumeKey: string | null = null;
     private readonly seriesResumeSeasonHydration =
         new StalkerResumeSeasonHydration();
@@ -271,44 +280,26 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         };
     });
 
+    /** Settings → Labs → Explore: "Explore connections" in the menu. */
+    readonly explore = injectExploreMenuEntry(() =>
+        exploreTargetFromMatch(this.tmdbMatch())
+    );
     private readonly tmdbSeasons = inject(StalkerSeriesTmdbSeasonsService);
-    private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
 
     /** Maps the status token to its translated label key */
     readonly seriesStatusLabelKey = seriesStatusLabelKey;
 
     /**
-     * TMDB recommendations found in the user's Xtream portals (batched DB
-     * match, Electron only). The detail host supplies current-portal matches.
+     * TMDB recommendations found in the user's other sources (Electron
+     * only). The detail host supplies the matches of the current one.
      */
-    private readonly similarInPortalsMatched = signal<CrossPortalSimilarItem[]>(
-        []
-    );
-    /** Filtered on read: a relock hides matches cached while unlocked. */
-    readonly similarInPortals = computed(() =>
-        this.crossPortalSimilar.visible(this.similarInPortalsMatched())
-    );
-    private readonly loadSimilarInPortals = effect(() => {
-        const recommendations = this.displayItem()?.info?.tmdb_recommendations;
-        untracked(() => {
-            this.similarInPortalsMatched.set([]);
-            if (
-                !recommendations?.length ||
-                !this.crossPortalSimilar.isAvailable
-            ) {
-                return;
-            }
-            void this.crossPortalSimilar
-                .matchRecommendations(recommendations, 'series')
-                .then((items) => {
-                    if (
-                        this.displayItem()?.info?.tmdb_recommendations ===
-                        recommendations
-                    ) {
-                        this.similarInPortalsMatched.set(items);
-                    }
-                });
-        });
+    readonly similarInPortals = createSimilarInSources({
+        type: 'series',
+        recommendations: () => this.displayItem()?.info?.tmdb_recommendations,
+        excludePlaylistId: () =>
+            this.heroPresenter.listsOwnSource
+                ? this.stalkerStore.currentPlaylist()?._id
+                : null,
     });
 
     /**
@@ -427,7 +418,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
             quickStart: this.quickStartButton,
             yearLabel: (releaseDate) => this.discover.yearLabel(releaseDate),
             similarInPortals: this.similarInPortals,
-            openSimilarInPortals: (item) => this.openSimilarInPortals(item),
         });
         this.menu.bind({
             quickStart: this.quickStartAction,
@@ -1156,10 +1146,6 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
     }
 
-    openSimilarInPortals(item: CrossPortalSimilarItem): void {
-        void this.router.navigate(this.crossPortalSimilar.buildLink(item));
-    }
-
     openActor(member: TmdbEnrichedCastMember): void {
         const playlistId = this.stalkerStore.currentPlaylist()?._id;
         if (!playlistId || !member.tmdbPersonId) {
@@ -1193,6 +1179,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         // Closing the detail is unconditional: a `none` decision (no return
         // target, or a marker left by an earlier handoff) still returns the
         // user to the category list — it only suppresses the navigation.
+        this.miniPlayer.closingInPlace();
         this.closeInlinePlayer();
         this.backClicked.emit();
         this.stalkerStore.clearSelectedItem();

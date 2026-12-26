@@ -61,6 +61,21 @@ class BareHostComponent {}
     imports: [DialogShellComponent],
     template: `
         <app-dialog-shell
+            heading="Motion Arena"
+            subtitle="Sports"
+            icon="live_tv"
+            iconImage="https://logos.example.com/motion-arena.png"
+        >
+            <p>Body only</p>
+        </app-dialog-shell>
+    `,
+})
+class PictureHostComponent {}
+
+@Component({
+    imports: [DialogShellComponent],
+    template: `
+        <app-dialog-shell
             heading="Manage groups"
             subtitle="Show or hide groups"
             bodyLayout="column"
@@ -87,7 +102,7 @@ class ColumnHostComponent {}
 class BrowseHostComponent {}
 
 describe('DialogShellComponent', () => {
-    const close = jest.fn();
+    const close = vi.fn();
 
     async function render<T>(
         host: Type<T>,
@@ -143,6 +158,23 @@ describe('DialogShellComponent', () => {
             root.querySelectorAll('.app-dialog__footer button')
         ).map((button) => button.textContent?.trim());
         expect(footerTexts).toEqual(['Clear', 'Cancel']);
+    });
+
+    it('shows a picture in the icon tile and falls back to the icon when it fails to load', async () => {
+        const root = await render(PictureHostComponent);
+
+        const tile = root.querySelector('.app-dialog__icon');
+        const image = tile?.querySelector('img');
+        expect(image?.getAttribute('src')).toBe(
+            'https://logos.example.com/motion-arena.png'
+        );
+        expect(tile?.querySelector('mat-icon')).toBeNull();
+
+        image?.dispatchEvent(new Event('error'));
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(tile?.querySelector('img')).toBeNull();
+        expect(tile?.querySelector('mat-icon')?.textContent).toBe('live_tv');
     });
 
     it('renders no footer or icon tile when nothing is projected or set, and marks itself footer-less', async () => {

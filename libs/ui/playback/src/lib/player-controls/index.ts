@@ -24,3 +24,5 @@ export * from './web-player-controls.flag';
 export * from './web-video-controls.adapter';
 export * from './web-video-stream-stats';
 export * from './web-video-controls.host';
+export * from './web-video-picture.connect';
+export * from './online-skip-segments';

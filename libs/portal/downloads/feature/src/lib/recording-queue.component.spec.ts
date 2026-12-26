@@ -2,7 +2,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import type { RecordingItem } from '@iptvnator/services';
+import type { RecordingItem } from '@iptvnator/services/recordings';
 import type { RecordingItemAction } from './recording-actions';
 import type { RecordingRowViewModel } from './recording-manager.viewmodel';
 import { RecordingQueueComponent } from './recording-queue.component';
@@ -111,7 +111,7 @@ describe('RecordingQueueComponent', () => {
 
     afterEach(() => {
         overlayContainer.getContainerElement().replaceChildren();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('renders no sections for empty inputs', () => {
@@ -121,7 +121,7 @@ describe('RecordingQueueComponent', () => {
     });
 
     it('renders an active recording with REC elapsed chip and stop as the only primary action', () => {
-        jest.useFakeTimers().setSystemTime(
+        vi.useFakeTimers().setSystemTime(
             new Date('2026-08-15T12:01:30Z')
         );
         const item = createItem(1, 'recording', {
@@ -169,7 +169,7 @@ describe('RecordingQueueComponent', () => {
             host.querySelector('[data-test-action="remove-recording"]')
         ).toBeNull();
 
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         fixture.detectChanges();
         expect(
             host
@@ -287,8 +287,8 @@ describe('RecordingQueueComponent', () => {
 
     it('disables every control and suppresses emissions while pending', () => {
         const item = createItem(6, 'recording');
-        const emitted = jest.fn();
-        const opened = jest.fn();
+        const emitted = vi.fn();
+        const opened = vi.fn();
         fixture.componentInstance.itemAction.subscribe(emitted);
         fixture.componentInstance.openRequested.subscribe(opened);
         render([createRow(item)], [], new Set([6]));

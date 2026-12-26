@@ -1,4 +1,5 @@
 import {
+    isVodSourceUnreachable,
     playlistDisplayLabel,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
@@ -24,6 +25,8 @@ export interface VodSourceGroup {
     /** Collapsed groups still need to advertise how much they hide. */
     count: number;
     hasActive: boolean;
+    /** The playlist is known not to answer, and no copy proves otherwise. */
+    unreachable: boolean;
 }
 
 export function groupVodSources(
@@ -52,6 +55,6 @@ export function groupVodSources(
         sources: groupSources,
         count: groupSources.length,
         hasActive: groupSources.some((s) => s.isActive),
+        unreachable: groupSources.every(isVodSourceUnreachable),
     }));
 }
-

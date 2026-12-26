@@ -10,7 +10,8 @@ import {
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
-import { filterXtreamVodByWatchState } from './xtream-vod-watch-filter';
+import { createWatchFilteredContent } from './xtream-vod-watch-filter';
+import { injectVisibleXtreamLive } from './xtream-visible-live';
 import { ContentType } from '../../xtream-state';
 import {
     CATALOG_INITIAL_WINDOW,
@@ -19,7 +20,6 @@ import {
     CatalogScrollState,
     SelectionState,
     XtreamCategorySortMode,
-    XtreamSelectionCategory,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
@@ -27,10 +27,17 @@ import {
 } from './with-selection.models';
 import { findSelectedCategory } from './with-selection-category.util';
 import {
+    createCatalogGenreState,
+    withCatalogGenreFilter,
+} from './with-catalog-genre-filter.feature';
+import {
+    createCatalogVersionsState,
+    withCatalogVersions,
+} from './with-catalog-versions.feature';
+import {
     sortByMode,
-    filterBySearchTerm,
-    filterByMinRating,
     buildCountMap,
+    refineCatalogContent,
 } from './with-selection-content.util';
 export {
     CATALOG_INITIAL_WINDOW,
@@ -38,7 +45,6 @@ export {
 } from './with-selection.models';
 export type {
     SelectionState,
-    CatalogScrollState,
     XtreamCategorySortMode,
 } from './with-selection.models';
 export {
@@ -70,6 +76,7 @@ export function withSelection() {
 
         withComputed((store) => {
             const runtime = inject(RuntimeCapabilitiesService);
+            const visibleLive = injectVisibleXtreamLive(store);
 
             const getVisibleContentForType = (
                 contentType: ContentType
@@ -77,7 +84,7 @@ export function withSelection() {
                 const storeAny = store as ParentSelectionStoreLike;
                 const content =
                     contentType === 'live'
-                        ? storeAny.liveStreams?.() || []
+                        ? visibleLive.streams()
                         : contentType === 'vod'
                           ? storeAny.vodStreams?.() || []
                           : storeAny.serialStreams?.() || [];
@@ -114,10 +121,14 @@ export function withSelection() {
                 const content = getVisibleContentForType(categoryType);
 
                 if (categoryType === 'vod' || categoryType === 'series') {
-                    return sortByMode(content, sortMode, categoryType);
+                    return sortByMode(
+                        content,
+                        sortMode,
+                        runtime.supportsXtreamSqliteDataSource
+                    );
                 }
 
-                return sortByMode(content, 'date-desc', categoryType);
+                return sortByMode(content, 'date-desc');
             });
 
             // ---------------------------------------------------------------------------
@@ -126,9 +137,7 @@ export function withSelection() {
             // switching content tabs no longer triggers an O(n) full scan.
             // ---------------------------------------------------------------------------
             const liveItemCounts = computed(() =>
-                buildCountMap(
-                    (store as ParentSelectionStoreLike).liveStreams?.() || []
-                )
+                buildCountMap(visibleLive.streams())
             );
             const vodItemCounts = computed(() =>
                 buildCountMap(
@@ -163,56 +172,40 @@ export function withSelection() {
             // Depends on category / search / sort — but NOT on page or limit.
             // This prevents re-sorting the full array on every page-navigation.
             // ---------------------------------------------------------------------------
-            const filteredAndSortedContent = computed(() => {
-                const categoryId = store.selectedCategoryId();
-                const categoryType = store.selectedContentType();
-                const sortMode = store.contentSortMode();
-                const searchTerm = store.categorySearchTerm();
-
-                if (categoryType === 'vod' || categoryType === 'series') {
-                    const minRating = store.minRating();
-                    let filtered = categoryId
-                        ? getVisibleContentForType(categoryType).filter(
-                              (item) => Number(item.category_id) === categoryId
-                          )
-                        : sortedContent();
-
-                    filtered = filterBySearchTerm(filtered, searchTerm);
-                    filtered = filterByMinRating(filtered, minRating);
-                    return categoryId || searchTerm || minRating
-                        ? sortByMode(filtered, sortMode, categoryType)
-                        : filtered;
-                }
-
-                if (!categoryId) {
-                    return filterBySearchTerm(sortedContent(), searchTerm);
-                }
-
-                const filtered = getVisibleContentForType(categoryType).filter(
-                    (item) => Number(item.category_id) === categoryId
-                );
-                return filterBySearchTerm(filtered, searchTerm);
-            });
-
-            const watchFilteredContent = computed(() => {
-                const content = filteredAndSortedContent();
-                const filter = store.watchStateFilter();
-                if (store.selectedContentType() !== 'vod' || filter === null)
-                    return content;
-                if (
-                    store.positionsPlaylistId() !==
-                        store.currentPlaylist()?.id ||
-                    store.positionsLoadState() !== 'ready'
-                )
-                    return [];
-                return filterXtreamVodByWatchState(
-                    content,
-                    filter,
-                    store.playbackPositions()
-                );
-            });
+            const refinedContent = computed(() =>
+                refineCatalogContent({
+                    categoryType: store.selectedContentType(),
+                    categoryId: store.selectedCategoryId(),
+                    searchTerm: store.categorySearchTerm(),
+                    sortMode: store.contentSortMode(),
+                    minRating: store.minRating(),
+                    persistentCatalog: runtime.supportsXtreamSqliteDataSource,
+                    visible: () =>
+                        getVisibleContentForType(store.selectedContentType()),
+                    sorted: sortedContent,
+                })
+            );
+            const versions = createCatalogVersionsState(
+                refinedContent,
+                store.groupVersions,
+                store.selectedContentType,
+                () =>
+                    (store as ParentSelectionStoreLike).vodCategories?.() || []
+            );
+            const genre = createCatalogGenreState(
+                versions.cards,
+                store.genreFilter,
+                store.selectedContentType
+            );
+            const watchFilteredContent = createWatchFilteredContent(
+                store,
+                genre.filtered,
+                versions.versions
+            );
 
             return {
+                visibleLiveStreams: visibleLive.streams,
+
                 /**
                  * Get the selected category from the parent store's categories
                  */
@@ -308,6 +301,14 @@ export function withSelection() {
 
                 selectedTypeContentState,
 
+                /** Genres of the refined list before the genre filter */
+                genreFacets: genre.facets,
+                activeGenre: genre.active,
+
+                /** Versions behind the cards while "Group versions" is on */
+                catalogVersions: versions.versions,
+                groupedCatalogCards: versions.cardsOf,
+
                 selectedTypeContentLoading,
 
                 selectedTypeContentReady,
@@ -337,7 +338,7 @@ export function withSelection() {
                     // Access parent store categories (from withContent)
                     const storeAny = store as ParentSelectionStoreLike;
                     return type === 'live'
-                        ? storeAny.liveCategories?.() || []
+                        ? visibleLive.categories()
                         : type === 'vod'
                           ? storeAny.vodCategories?.() || []
                           : storeAny.serialCategories?.() || [];
@@ -361,6 +362,7 @@ export function withSelection() {
                     visibleCount: CATALOG_INITIAL_WINDOW,
                     categorySearchTerm: '',
                     minRating: null,
+                    genreFilter: null,
                 });
             },
 
@@ -437,6 +439,7 @@ export function withSelection() {
                     searchTerm: store.categorySearchTerm(),
                     sortMode: store.contentSortMode(),
                     minRating: store.minRating(),
+                    genre: store.genreFilter(),
                     watchStateFilter: store.watchStateFilter(),
                     visibleCount: store.visibleCount(),
                     scrollTop,
@@ -469,6 +472,7 @@ export function withSelection() {
                     searchTerm: store.categorySearchTerm(),
                     sortMode: store.contentSortMode(),
                     minRating: store.minRating(),
+                    genre: store.genreFilter(),
                     watchStateFilter: store.watchStateFilter(),
                 };
                 const saved = store
@@ -549,6 +553,8 @@ export function withSelection() {
             resetSelection(): void {
                 patchState(store, initialSelectionState);
             },
-        }))
+        })),
+        withCatalogGenreFilter(),
+        withCatalogVersions()
     );
 }

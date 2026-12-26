@@ -20,10 +20,6 @@ import {
 } from './app-update-release-catalog';
 import { AppUpdateReleaseCatalogs } from './app-update-release-notes';
 
-export const APP_UPDATE_MANUAL_DOWNLOAD_URL = appUpdateReleasesPageUrl(
-    DEFAULT_APP_UPDATE_CHANNEL
-);
-
 interface AppUpdateAppAdapter {
     getVersion(): string;
     isPackaged: boolean;
@@ -90,6 +86,8 @@ export interface AppUpdateServiceOptions {
     releaseFetcher?: ReleaseFetcher;
     /** Persisted update channel at startup; `setChannel` follows later saves. */
     channel?: AppUpdateChannel;
+    /** Read at launch: `false` skips the startup check (manual checks still run). */
+    checkOnStartup?: () => boolean;
     /**
      * Runs right before `quitAndInstall()`. Lets the unsaved-settings close
      * guard stand down for the updater-driven window close, which on macOS
@@ -168,7 +166,7 @@ export class AppUpdateService {
     private readonly isPackaged: boolean;
     private readonly supportedSelfUpdate: boolean;
     private readonly catalogs: AppUpdateReleaseCatalogs;
-    private readonly updater: AppUpdaterAdapter | null = null;
+    private resolvedUpdater: AppUpdaterAdapter | null = null;
     private channel: AppUpdateChannel;
     private checkForUpdatesPromise: Promise<ElectronBridgeAppUpdateStatus> | null =
         null;
@@ -189,6 +187,13 @@ export class AppUpdateService {
             options.platform ?? process.platform,
             options.processEnv ?? process.env
         );
+        // Issue #153: the update check uses Node `fetch` (undici) in the main
+        // process, which does not honour the manual proxy. It is left direct in
+        // PR 1 on purpose: it only reaches the GitHub releases host (rarely the
+        // blocked target a proxy is set for), undici's dispatcher does not do
+        // SOCKS, and a failed check degrades to "no update found" rather than
+        // breaking playback. Routing it through the proxy is tracked as a
+        // follow-up alongside the other `fetch()` sites.
         const releaseFetcher: ReleaseFetcher =
             options.releaseFetcher ??
             ((url, init) => fetch(url, init) as Promise<ReleaseFetchResponse>);
@@ -204,13 +209,23 @@ export class AppUpdateService {
             channel: this.channel,
             installedChannel: appVersionChannel(this.currentVersion),
         };
+    }
 
-        if (this.supportedSelfUpdate) {
-            this.updater = this.resolveUpdater(options.updater);
-            this.updater.autoDownload = false;
-            this.updater.autoInstallOnAppQuit = false;
-            this.attachUpdaterEvents(this.updater);
+    /**
+     * The self-updater, created by the first check, download or install.
+     * Resolving the adapter evaluates electron-updater, which costs tens of
+     * milliseconds of main-thread time: a launch needs it once it checks for
+     * updates, not while the window is still loading.
+     */
+    private get updater(): AppUpdaterAdapter | null {
+        if (this.supportedSelfUpdate && !this.resolvedUpdater) {
+            const updater = this.resolveUpdater(this.options.updater);
+            updater.autoDownload = false;
+            updater.autoInstallOnAppQuit = false;
+            this.attachUpdaterEvents(updater);
+            this.resolvedUpdater = updater;
         }
+        return this.resolvedUpdater;
     }
 
     getStatus(): ElectronBridgeAppUpdateStatus {
@@ -298,7 +313,7 @@ export class AppUpdateService {
     }
 
     async checkForUpdatesOnStartup(): Promise<ElectronBridgeAppUpdateStatus> {
-        if (!this.isPackaged) {
+        if (!this.isPackaged || this.options.checkOnStartup?.() === false) {
             return this.getStatus();
         }
 

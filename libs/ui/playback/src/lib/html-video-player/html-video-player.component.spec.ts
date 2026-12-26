@@ -1,6 +1,7 @@
+import type { MockInstance } from 'vitest';
 import { PictureInPictureTestEnvironment } from '../player-controls/picture-in-picture.spec-helpers';
 import { SimpleChange } from '@angular/core';
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { DataService } from '@iptvnator/services';
@@ -22,9 +23,9 @@ import { HtmlVideoPlayerComponent } from './html-video-player.component';
 describe('HtmlVideoPlayerComponent', () => {
     let component: HtmlVideoPlayerComponent;
     let fixture: ComponentFixture<HtmlVideoPlayerComponent>;
-    let adapterAttach: jest.SpiedFunction<WebVideoControlsAdapter['attach']>;
+    let adapterAttach: MockInstance<WebVideoControlsAdapter['attach']>;
     const electronApi = {
-        setUserAgent: jest.fn().mockResolvedValue(true),
+        setUserAgent: vi.fn().mockResolvedValue(true),
     };
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     let dataService: DataService;
@@ -51,12 +52,12 @@ describe('HtmlVideoPlayerComponent', () => {
         },
     };
 
-    beforeEach(waitForAsync(() => {
+    beforeEach(async () => {
         const dataServiceMock = {
-            sendIpcEvent: jest.fn().mockResolvedValue(undefined),
+            sendIpcEvent: vi.fn().mockResolvedValue(undefined),
         };
 
-        TestBed.configureTestingModule({
+        await TestBed.configureTestingModule({
             imports: [HtmlVideoPlayerComponent, TranslateModule.forRoot()],
             // This suite covers the legacy vendor-chrome path, which is an
             // explicit opt-out now that shared controls default on.
@@ -65,10 +66,10 @@ describe('HtmlVideoPlayerComponent', () => {
                 { provide: WEB_PLAYER_SHARED_CONTROLS, useValue: false },
             ],
         }).compileComponents();
-    }));
+    });
 
     beforeEach(() => {
-        adapterAttach = jest.spyOn(WebVideoControlsAdapter.prototype, 'attach');
+        adapterAttach = vi.spyOn(WebVideoControlsAdapter.prototype, 'attach');
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: electronApi,
@@ -82,7 +83,7 @@ describe('HtmlVideoPlayerComponent', () => {
 
     afterEach(() => {
         delete (window as unknown as { electron?: unknown }).electron;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('should create', () => {
@@ -150,7 +151,7 @@ describe('HtmlVideoPlayerComponent', () => {
 
     it('detaches volume/metadata/timeupdate listeners on destroy (no leak)', () => {
         const el = component.videoPlayer.nativeElement;
-        const removeSpy = jest.spyOn(el, 'removeEventListener');
+        const removeSpy = vi.spyOn(el, 'removeEventListener');
         fixture.destroy();
 
         expect(removeSpy).toHaveBeenCalledWith(
@@ -168,10 +169,11 @@ describe('HtmlVideoPlayerComponent', () => {
     });
 
     it('should call play channel function after input changes', () => {
-        jest.spyOn(component, 'playChannel');
-        jest.spyOn(global.console, 'error').mockImplementation(() => {
-            /* empty */
-        });
+        vi.spyOn(component, 'playChannel');
+        const video = component.videoPlayer.nativeElement;
+        vi.spyOn(video, 'load').mockImplementation(() => undefined);
+        // Older media elements return undefined from play().
+        video.play = vi.fn();
         component.ngOnChanges({
             channel: new SimpleChange(null, TEST_CHANNEL, true),
         });
@@ -181,14 +183,13 @@ describe('HtmlVideoPlayerComponent', () => {
     });
 
     it('does not configure Electron header overrides itself — WebPlayerViewComponent owns them', () => {
-        jest.spyOn(
+        vi.spyOn(
             component.videoPlayer.nativeElement,
             'load'
         ).mockImplementation(() => undefined);
-        jest.spyOn(
-            component.videoPlayer.nativeElement,
-            'play'
-        ).mockResolvedValue(undefined);
+        vi.spyOn(component.videoPlayer.nativeElement, 'play').mockResolvedValue(
+            undefined
+        );
 
         component.playChannel({
             ...TEST_CHANNEL,
@@ -208,10 +209,10 @@ describe('HtmlVideoPlayerComponent', () => {
 
     it('replaces and reloads native video sources when switching episodes', () => {
         const video = component.videoPlayer.nativeElement;
-        const loadSpy = jest
+        const loadSpy = vi
             .spyOn(video, 'load')
             .mockImplementation(() => undefined);
-        const playSpy = jest.spyOn(video, 'play').mockResolvedValue(undefined);
+        const playSpy = vi.spyOn(video, 'play').mockResolvedValue(undefined);
 
         component.playChannel({
             ...TEST_CHANNEL,
@@ -265,7 +266,7 @@ describe('HtmlVideoPlayerComponent', () => {
         );
         Object.defineProperty(globalThis, 'MediaSource', {
             configurable: true,
-            value: { isTypeSupported: jest.fn(() => false) },
+            value: { isTypeSupported: vi.fn(() => false) },
         });
         const issues: unknown[] = [];
         component.playbackIssue.subscribe((issue) => issues.push(issue));
@@ -418,14 +419,13 @@ describe('HtmlVideoPlayerComponent', () => {
                 };
             }
         ).playbackEnded.subscribe(() => events.push('ended'));
-        jest.spyOn(
+        vi.spyOn(
             component.videoPlayer.nativeElement,
             'load'
         ).mockImplementation(() => undefined);
-        jest.spyOn(
-            component.videoPlayer.nativeElement,
-            'play'
-        ).mockResolvedValue(undefined);
+        vi.spyOn(component.videoPlayer.nativeElement, 'play').mockResolvedValue(
+            undefined
+        );
 
         component.videoPlayer.nativeElement.dispatchEvent(new Event('ended'));
         component.playChannel({

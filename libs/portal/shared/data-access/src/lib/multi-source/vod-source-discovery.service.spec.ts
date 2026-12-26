@@ -55,7 +55,6 @@ describe('VodSourceDiscoveryService — failure logging', () => {
         await expect(
             service.discover({
                 title: 'Dune',
-                currentPlaylistId: 'playlist-1',
             })
         ).resolves.toEqual({ sources: [], matchKind: 'title-year' });
 
@@ -92,6 +91,41 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
         delete (window as { electron?: unknown }).electron;
     });
 
+    it('also finds the versions listed under the catalog name', async () => {
+        const own = (id: number) => ({
+            ...row(id, undefined),
+            playlistId: 'here',
+        });
+        const find = jest.fn(async ({ title }: { title: string }) =>
+            title === 'Dune'
+                ? [own(1)]
+                : [
+                      own(1),
+                      own(2),
+                      { ...row(3, undefined), playlistId: 'elsewhere' },
+                  ]
+        );
+        (window as { electron?: unknown }).electron = {
+            dbFindTitleSources: find,
+        };
+        const service = createService();
+        const playlistId = 'here';
+        const discover = (title: string) =>
+            service.discover({
+                title: 'Dune',
+                year: 2021,
+                catalog: { playlistId, title },
+            });
+
+        const { sources } = await discover('Der Wüstenplanet (2021)');
+        expect(sources.map((source) => source.contentId)).toEqual([101, 102]);
+
+        // The same name needs no second search.
+        find.mockClear();
+        await discover('Dune (2021) 4K');
+        expect(find).toHaveBeenCalledTimes(1);
+    });
+
     it('derives the category language, leaving conflicts and noise empty', async () => {
         (window as { electron?: unknown }).electron = {
             dbFindTitleSources: jest
@@ -107,7 +141,6 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
 
         const result = await service.discover({
             title: 'Dune',
-            currentPlaylistId: 'playlist-0',
         });
 
         expect(result.sources.map((source) => source.categoryLanguage)).toEqual(
@@ -143,7 +176,6 @@ describe('VodSourceDiscoveryService — parental lock', () => {
 
         const result = await createService().discover({
             title: 'Dune',
-            currentPlaylistId: 'playlist-0',
         });
 
         expect(result.sources).toEqual([]);

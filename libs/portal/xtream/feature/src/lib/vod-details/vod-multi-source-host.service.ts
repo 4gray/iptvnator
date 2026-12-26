@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import {
     applyApiMetadata,
+    SourceChoiceService,
     VodMultiSourceController,
     VodSourceDiscoveryService,
     VodSourceProbeCacheService,
@@ -16,9 +17,9 @@ import {
 import {
     ParentalLockService,
     SettingsStore,
-    StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import {
     vodMultiSourceMovieKey,
     vodMultiSourceSessionKey,
@@ -32,6 +33,7 @@ import {
     type SwitchOutcome,
 } from './vod-multi-source-session';
 import type { VodMultiSourceSwitchNotice } from './vod-multi-source-notice';
+import { createSourceAvailability } from './vod-multi-source-availability';
 import { createVodSourceCounts } from './vod-multi-source-counts';
 import { createCheckQueue } from './vod-multi-source-check-queue';
 import {
@@ -118,7 +120,8 @@ export class VodMultiSourceHostService {
      */
     private readonly checkQueue = createCheckQueue(4);
 
-    private controller = new VodMultiSourceController();
+    private readonly sourceChoice = inject(SourceChoiceService);
+    private controller = this.createController();
     private bindings: VodMultiSourceBindings | null = null;
     private pinKeys: PinKeySets = { lookup: [], write: [] };
     /** Bumped per `load()`: discards a discovery the next one superseded. */
@@ -152,12 +155,12 @@ export class VodMultiSourceHostService {
         null
     );
 
-    readonly sources = this._sources.asReadonly();
+    readonly sources = createSourceAvailability(this._sources);
     readonly busySourceId = this._busySourceId.asReadonly();
     readonly lastSwitch = this._lastSwitch.asReadonly();
     readonly previousSourceId = this._previousSourceId.asReadonly();
 
-    private readonly counts = createVodSourceCounts(this._sources);
+    private readonly counts = createVodSourceCounts(this.sources);
     readonly alternatives = this.counts.alternatives;
     readonly hasAlternatives = this.counts.hasAlternatives;
     readonly alternativeCount = this.counts.alternativeCount;
@@ -198,7 +201,7 @@ export class VodMultiSourceHostService {
                 this.sessionToken++;
                 this.movieIdentity = null;
                 this.lastMovieKey = null;
-                this.controller = new VodMultiSourceController();
+                this.controller = this.createController();
                 this._sources.set([]);
             }
             this.lastLockVersion = lockVersion;
@@ -311,7 +314,7 @@ export class VodMultiSourceHostService {
 
         if (!sameMovie) {
             this.sessionToken++;
-            this.controller = new VodMultiSourceController();
+            this.controller = this.createController();
             this._sources.set([]);
             this._lastSwitch.set(null);
             this._busySourceId.set(null);
@@ -336,12 +339,16 @@ export class VodMultiSourceHostService {
                 // remove, being the row the user can actually see.
                 this.pinKeys = { ...this.pinKeys, loaded: pin.matchKey };
             },
-            discover: (keepContentId) =>
+            discover: () =>
                 this.discovery.discover({
                     title: movie.title,
                     year: movie.year,
-                    currentPlaylistId: movie.playlistId,
-                    keepContentId,
+                    catalog: movie.catalogTitle
+                        ? {
+                              playlistId: movie.playlistId,
+                              title: movie.catalogTitle,
+                          }
+                        : undefined,
                 }),
             routeSource,
             publish: () => this.publish(),
@@ -602,6 +609,12 @@ export class VodMultiSourceHostService {
             setNotice: (notice) => this._lastSwitch.set(notice),
             publish: () => this.publish(),
         });
+    }
+
+    private createController(): VodMultiSourceController {
+        return new VodMultiSourceController((playlistId) =>
+            this.sourceChoice.knownStatus(playlistId)
+        );
     }
 
     private publish(): void {

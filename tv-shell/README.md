@@ -142,11 +142,6 @@ the selected document.
 Backup export is unavailable in this runtime until a native document-save flow
 exists. Settings offers import only; a programmatic export cannot report success.
 
-The temporary player-loading rollback is
-`localStorage.setItem('iptvnator.eagerPlayerLoading', '1')`, followed by a reload:
-all engines load before Angular starts. Remove the key to restore deferred loading.
-Remove this rollback by release 0.27 (within two releases of 0.25).
-
 Returning from a deep catalog position synchronizes the TV grid before restoring
 card focus. Playback recovery keeps the actions and technical details in the
 video area. The diagnostics report uses allowlisted fields so stream URLs and
@@ -180,6 +175,8 @@ from the configured `--www` directory, with symbolic links confined to that dire
   Material checkboxes and radios keep native input focus, with the focus ring
   painted on their visible component even when the input itself is transparent.
   Up/Down can leave a native radio group; Left/Right retain native radio selection.
+  In a dialog, Down visits the controls scrolled past the bottom of its body
+  before the footer buttons.
   In the source switcher, Up/Down highlight sources; horizontal arrows move the
   search caret and leave it at the boundary. Menu opens the highlighted source's
   actions through the app's keyboard handler, with a mouse context-menu fallback.
@@ -466,6 +463,9 @@ from a channel goes through its available row actions on the way to the preview.
   IPTVnator file is modified. It sends `onReady` to the native bridge once Angular has
   rendered; the shell shows the error panel with the diagnostics when that does
   not happen within 30 s or when the page reports an `Uncaught SyntaxError`.
+- The desktop app loads the same file for its opt-in
+  [couch mode](../docs/architecture/couch-mode.md), with
+  `data-layout="desktop"`: changes to focus movement affect both.
   The 30 s wait doubles once while the page is still being fetched (a cold
   start after an update), starts again when the bundle has run (Angular's
   bootstrap gets its own period), and pauses while another app is in front (the
@@ -639,13 +639,7 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 - **Less animation than in a browser**: on purpose. `tv.js` turns off the
   focus-ring transitions, the LIVE pulse, the empty-state bobbing and the
   dashboard hero's crossfade and zoom (the slideshow still advances, as a cut):
-  each of them costs a frame of work per screen refresh on a Stick. To compare,
-  run `localStorage.setItem('tvshell.fullMotion', '1')` in the WebView console
-  (`chrome://inspect`) and reload; `removeItem` turns them off again.
-- **An HLS channel misbehaves with the HTML5 or ArtPlayer engine only**: those
-  engines demux MPEG-TS in hls.js's worker. `localStorage.setItem(
-  'iptvnator.hlsInlineTransmux', '1')` and a reload keep it on the page's
-  thread, as before, to compare.
+  each of them costs a frame of work per screen refresh on a Stick.
 
 ### Remote
 

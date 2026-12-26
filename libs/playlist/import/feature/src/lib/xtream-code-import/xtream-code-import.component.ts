@@ -19,16 +19,12 @@ import {
     Validators,
 } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import {
-    createXtreamConnectionTestState,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { createXtreamConnectionTestState } from '@iptvnator/services/xtream-connection-test-state';
 import { XtreamContentSelectionComponent } from '@iptvnator/ui/components';
 import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/password-visibility-toggle';
 import {
@@ -39,8 +35,14 @@ import {
     XTREAM_CONTENT_TYPES,
     Playlist,
 } from '@iptvnator/shared/interfaces';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('XtreamImport');
 
 function xtreamServerUrlValidator(
     control: AbstractControl
@@ -61,18 +63,17 @@ function xtreamServerUrlValidator(
 @Component({
     imports: [
         XtreamContentSelectionComponent,
+        FieldComponent,
+        FieldControlDirective,
         FormsModule,
-        MatFormFieldModule,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,
         TranslatePipe,
         RevealDetailsDirective,
     ],
     selector: 'app-xtream-code-import',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './xtream-code-import.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styles: [
@@ -202,7 +203,7 @@ export class XtreamCodeImportComponent {
             this.form.get('username')?.setValue(credentials.username);
             this.form.get('password')?.setValue(credentials.password);
         } catch (error) {
-            console.error('Invalid URL', error);
+            logger.error('Invalid URL', error);
         }
     }
 

@@ -1,5 +1,5 @@
 import { effect, inject, Injectable, Injector, signal } from '@angular/core';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type { WorkspaceNavigationTarget } from '@iptvnator/portal/shared/util';
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import type { OfflineDetailRouteContext } from './download-offline-file-coordinator.service';
@@ -115,7 +115,7 @@ export class DownloadOfflineProviderCoordinatorService {
         }
         const opening = { ...state, status: 'opening' as const };
         this.targetState.set(opening);
-        let succeeded = false;
+        let succeeded: boolean;
         try {
             succeeded = await this.navigation.navigateResolvedTarget(
                 state.target

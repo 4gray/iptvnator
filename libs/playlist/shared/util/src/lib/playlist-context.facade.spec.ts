@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
@@ -38,9 +39,9 @@ describe('PlaylistContextFacade', () => {
     let router: {
         url: string;
         events: ReturnType<Subject<NavigationEnd>['asObservable']>;
-        navigate: jest.Mock;
+        navigate: Mock;
     };
-    let dispatch: jest.Mock;
+    let dispatch: Mock;
     let playlistsSignal: ReturnType<typeof signal<PlaylistMeta[]>>;
     let loadedSignal: ReturnType<typeof signal<boolean>>;
     let activePlaylistIdSignal: ReturnType<typeof signal<string | null>>;
@@ -97,9 +98,9 @@ describe('PlaylistContextFacade', () => {
         router = {
             url: '/workspace/xtreams/xtream-a/live',
             events: routerEvents.asObservable(),
-            navigate: jest.fn().mockResolvedValue(true),
+            navigate: vi.fn().mockResolvedValue(true),
         };
-        dispatch = jest.fn((action: unknown) => action);
+        dispatch = vi.fn((action: unknown) => action);
         playlistsSignal = signal([
             xtreamA,
             xtreamB,
@@ -123,7 +124,7 @@ describe('PlaylistContextFacade', () => {
                     provide: Store,
                     useValue: {
                         dispatch,
-                        selectSignal: jest.fn((selector: unknown) => {
+                        selectSignal: vi.fn((selector: unknown) => {
                             if (selector === selectAllPlaylistsMeta) {
                                 return playlistsSignal;
                             }
@@ -151,7 +152,7 @@ describe('PlaylistContextFacade', () => {
     afterEach(() => {
         localStorage.clear();
         routerEvents.complete();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('preserves same-provider Xtream sections when switching through selectPlaylist', () => {
@@ -169,6 +170,23 @@ describe('PlaylistContextFacade', () => {
             xtreamB._id,
             'live',
         ]);
+    });
+
+    it('keeps the channel editor open when switching the source it edits', () => {
+        router.url = '/workspace/sources/xtream-a/channels?filter=new';
+        const service = instantiateFacade();
+        expect(service.resolvedPlaylistId()).toBe(xtreamA._id);
+        expect(service.routeProvider()).toBeNull();
+
+        service.selectPlaylist(m3uB);
+
+        expect(dispatch).toHaveBeenCalledWith(
+            PlaylistActions.setActivePlaylist({ playlistId: m3uB._id })
+        );
+        expect(router.navigate).toHaveBeenCalledWith(
+            ['workspace', 'sources', m3uB._id, 'channels'],
+            { replaceUrl: true }
+        );
     });
 
     it('preserves same-provider Stalker sections when resolving target commands', () => {

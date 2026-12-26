@@ -11,7 +11,7 @@
                 <app-channel-list-skeleton
                     [count]="9"
                     [showEpg]="supportsProviderEpg"
-                    [actionCount]="1"
+                    [actionCount]="0"
                 />
             </div>
         </div>
@@ -29,8 +29,9 @@
                     trackBy: trackBy;
                     templateCacheSize: 0
                 "
+                [attr.data-channel-id]="item.xtream_id"
                 [name]="item.title || item.name || ''"
-                [logo]="item.stream_icon ?? item.poster_url"
+                [logo]="logoFor(item)"
                 [selected]="
                     xtreamStore.selectedItem()?.xtream_id === item.xtream_id
                 "
@@ -48,8 +49,10 @@
                 [catchupAvailable]="isCatchupAvailable(item)"
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
-                [showProgramInfoButton]="true"
-                [showDetailsContextMenu]="supportsEpgMapping"
+                [showProgramDetails]="true"
+                [showDetailsContextMenu]="
+                    supportsEpgMapping || getContentTypeForItem(item) === 'live'
+                "
                 [showContextMenuButton]="
                     showFavoriteFolderMenu() &&
                     getContentTypeForItem(item) === 'live'
@@ -66,9 +69,29 @@
 
         <app-channel-context-menu
             [showMapEpg]="supportsEpgMapping"
+            [showDetails]="contextMenuIsLive()"
+            [showCopyStreamUrl]="contextMenuIsLive()"
             [favoriteFolderAction]="favoriteFolderMenuAction()"
+            [showHide]="canHideChannel()"
             (mapEpg)="openEpgMapping()"
+            (details)="openChannelDetails()"
+            (copyStreamUrl)="copyStreamUrl()"
+            (hide)="hideChannel()"
             (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
+        />
+    } @else if (searchTermInput() && searchClearable()) {
+        <!-- The result is expected here, so the way out sits here too. -->
+        <app-state-view
+            size="panel"
+            variant="no-results"
+            data-test-id="live-search-no-matches"
+            [heading]="
+                'CHANNELS.NO_MATCHES_FOR'
+                    | translate: { term: searchTermInput().trim() }
+            "
+            [description]="'CHANNELS.NO_MATCHES_HINT' | translate"
+            [actionLabel]="'CLEAR_SEARCH' | translate"
+            (action)="clearSearchRequested.emit()"
         />
     } @else {
         <app-state-view

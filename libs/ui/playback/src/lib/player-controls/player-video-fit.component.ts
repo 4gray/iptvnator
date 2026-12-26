@@ -15,7 +15,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { VideoFitMode } from './video-fit';
+import {
+    PlayerVideoFitStore,
+    VIDEO_FIT_MODES,
+} from '@iptvnator/services/player-video-fit';
 import { WebVideoFitController } from './web-video-fit-controller';
 
 @Component({
@@ -105,10 +108,9 @@ export class PlayerVideoFitComponent {
     private readonly host =
         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     readonly surface = input<HTMLElement | null>(null);
-    readonly owner = input<HTMLElement | null>(null);
     readonly floating = input(false);
     readonly menuOpen = output<boolean>();
-    readonly modes: readonly VideoFitMode[] = ['original', 'crop', 'stretch'];
+    readonly modes = VIDEO_FIT_MODES;
     readonly fit = new WebVideoFitController();
     readonly mode = this.fit.mode;
     readonly video = signal<HTMLVideoElement | null>(null);
@@ -117,6 +119,7 @@ export class PlayerVideoFitComponent {
     );
 
     constructor() {
+        this.fit.connect(inject(PlayerVideoFitStore));
         effect(() => {
             // Vendor fullscreen owns the tech video's parent, not the Angular shell.
             const parent = this.video()?.parentElement;
@@ -127,10 +130,6 @@ export class PlayerVideoFitComponent {
             ) {
                 parent.append(this.host);
             }
-        });
-        effect(() => {
-            const owner = this.owner() ?? this.surface();
-            untracked(() => this.fit.setOwner(owner));
         });
         effect((onCleanup) => {
             const surface = this.surface();

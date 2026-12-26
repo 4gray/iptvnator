@@ -9,7 +9,7 @@ const KEY = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_HEADER = 'x-iptvnator-device-key';
 const STATUS_HEADER = 'x-iptvnator-device-status';
 
-export function browserCloudflareDeviceKey(req: Request): string {
+function browserCloudflareDeviceKey(req: Request): string {
     const key = req.get('cookie')?.split(';').map((value) => value.trim())
         .find((value) => value.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) ?? '';
     return KEY.test(key) ? key : '';

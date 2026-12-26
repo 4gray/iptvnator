@@ -72,8 +72,49 @@ describe('ElectronXtreamDataSource (DB-first strategy)', () => {
             await expect(
                 harness.dataSource.getCachedContent(playlistId, 'live')
             ).resolves.toEqual([]);
+            await expect(
+                harness.dataSource.getContentHead(playlistId, 'movie', 50)
+            ).resolves.toEqual([]);
             expect(
                 harness.dbService.getXtreamCategories
+            ).not.toHaveBeenCalled();
+            expect(
+                harness.dbService.getXtreamContentHead
+            ).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('getContentHead', () => {
+        const firstPage = [
+            { id: 2, title: 'Synthetic Film 2', xtream_id: 202, type: 'movie' },
+        ];
+
+        it('reads the first page of a saved list from the database', async () => {
+            harness.dbService.getXtreamContentHead.mockResolvedValue(firstPage);
+
+            await expect(
+                harness.dataSource.getContentHead(playlistId, 'movie', 50)
+            ).resolves.toEqual(firstPage);
+            expect(harness.dbService.getXtreamContentHead).toHaveBeenCalledWith(
+                playlistId,
+                'movie',
+                50
+            );
+            expect(harness.apiService.getStreams).not.toHaveBeenCalled();
+        });
+
+        it('reads nothing for a section the source has turned off', async () => {
+            harness.dbService.getPlaylistById.mockResolvedValue({
+                id: playlistId,
+                xtreamContentTypes: ['live', 'series'],
+            });
+            harness.dbService.getXtreamContentHead.mockResolvedValue(firstPage);
+
+            await expect(
+                harness.dataSource.getContentHead(playlistId, 'movie', 50)
+            ).resolves.toEqual([]);
+            expect(
+                harness.dbService.getXtreamContentHead
             ).not.toHaveBeenCalled();
         });
     });

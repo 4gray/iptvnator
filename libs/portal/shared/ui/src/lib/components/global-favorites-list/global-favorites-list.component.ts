@@ -2,10 +2,6 @@ import { FavoriteFoldersToolbarComponent } from '../favorite-channel-folders/fav
 import type { FavoriteFoldersView } from '../favorite-channel-folders/favorite-folders-view';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
-    ChannelContextMenuComponent,
-    ChannelScrollFocusDirective,
-} from '@iptvnator/ui/components';
-import {
     CdkDragDrop,
     CdkDragRelease,
     DragDropModule,
@@ -25,8 +21,14 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import {
+    APP_ICONS,
+    ChannelContextMenuComponent,
     ChannelDetailsDialogComponent,
     ChannelListItemComponent,
+    ChannelScrollFocusDirective,
+    ChannelStreamUrlCopier,
+    EpgMappingDialogComponent,
+    injectM3uChannelHiding,
 } from '@iptvnator/ui/components';
 import {
     EpgPreferencesService,
@@ -41,7 +43,6 @@ import {
     playlistDisplayLabel,
 } from '@iptvnator/shared/interfaces';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
-import { APP_ICONS, EpgMappingDialogComponent } from '@iptvnator/ui/components';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     DEFAULT_FAVORITES_CHANNEL_SORT_MODE,
@@ -55,6 +56,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { TranslateModule } from '@ngx-translate/core';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { createSourceLabel } from '../unified-collection/collection-source-label';
 
 export interface EnrichedUnifiedFavorite extends UnifiedFavoriteChannel {
     currentEpgProgram: EpgProgram | null;
@@ -82,6 +84,9 @@ export type GlobalFavoritesListMode = 'favorites' | 'recent';
 export class GlobalFavoritesListComponent {
     protected readonly appIcons = APP_ICONS;
     private readonly dialog = inject(MatDialog);
+    private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
+    /** M3U rows only: the other source types are not marked here yet. */
+    readonly hiding = injectM3uChannelHiding();
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     get supportsEpgMapping(): boolean {
         return (
@@ -100,6 +105,7 @@ export class GlobalFavoritesListComponent {
     );
 
     readonly channels = input.required<UnifiedFavoriteChannel[]>();
+    protected readonly sourceLabel = createSourceLabel(this.channels);
     readonly mode = input<GlobalFavoritesListMode>('favorites');
     readonly folderView = input<FavoriteFoldersView | null>(null);
     /** Host switch for programme lines; each row also needs its guide. */
@@ -124,6 +130,12 @@ export class GlobalFavoritesListComponent {
     readonly progressTick = input<number>(0);
     readonly activeUid = input<string | null>(null);
     readonly searchTermInput = input('');
+    /**
+     * The host owns the search (the shell's header box): an empty result then
+     * names the term and offers to clear it through `clearSearchRequested`.
+     */
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly draggable = input(true);
     readonly sortMode = input<FavoritesChannelSortMode>(
         DEFAULT_FAVORITES_CHANNEL_SORT_MODE
@@ -378,6 +390,12 @@ export class GlobalFavoritesListComponent {
         return id || null;
     }
 
+    copyStreamUrl(): void {
+        void this.streamUrlCopier.copy(
+            this.contextMenuChannel()?.m3uChannel?.url
+        );
+    }
+
     openChannelDetails(): void {
         const item = this.contextMenuChannel();
         const channel = item?.m3uChannel;
@@ -391,9 +409,7 @@ export class GlobalFavoritesListComponent {
 
     removeContextMenuChannel(): void {
         const channel = this.contextMenuChannel();
-        if (!channel) {
-            return;
-        }
+        if (!channel) return;
 
         this.channelContextMenu().close();
         this.removeRequested.emit(channel);

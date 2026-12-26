@@ -10,7 +10,8 @@ export function useSeriesContext(tv: TvModel) {
             ...tv.favoriteItems(),
             tv.selected,
         ];
-        if (recoverSeriesContext(tv.data, parents) === tv.data) return;
+        const local = tv.repo.current!.data;
+        if (recoverSeriesContext(local, parents) === local) return;
         void tv
             .update((data) => recoverSeriesContext(data, parents))
             .catch(() => undefined);

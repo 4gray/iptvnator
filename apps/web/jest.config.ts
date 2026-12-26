@@ -26,6 +26,10 @@ export default {
     ? { cacheDirectory: process.env.JEST_CACHE_DIRECTORY }
     : {}),
   displayName: 'web',
+  // jsdom lacks structuredClone; see the file for why Node's is not reused.
+  setupFiles: [
+    '<rootDir>/../../libs/shared/testing/src/lib/structured-clone-polyfill.ts',
+  ],
   setupFilesAfterEnv: ['<rootDir>/src/test-setup.ts'],
   coverageDirectory: '../../coverage/apps/web',
   resolver: nxPreset.resolver,

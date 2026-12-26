@@ -1,8 +1,10 @@
 @if (folderView(); as folders) {
-    <app-favorite-folders-toolbar
-        [view]="folders"
-        (keydown.escape)="onSelectionEscape($event)"
-    />
+    @if (folders.folders().length || folders.selectionMode()) {
+        <app-favorite-folders-toolbar
+            [view]="folders"
+            (keydown.escape)="onSelectionEscape($event)"
+        />
+    }
 }
 <div
     appChannelScrollFocus
@@ -18,8 +20,10 @@
     @if (enrichedChannels().length === 0) {
         @let folderFiltered = folderView()?.hasFolderAssignments();
         @if (folderView()?.currentFolder() && !folderFiltered) {
+            <!-- Below the folder toolbar's h2. -->
             <app-state-view
                 size="panel"
+                [headingLevel]="3"
                 variant="empty"
                 icon="folder_open"
                 [heading]="
@@ -30,10 +34,30 @@
                 "
                 (action)="folderView()?.selectUnfiled()"
             />
-        } @else {
-            @let noResults = hasSearchTerm() || folderFiltered;
+        } @else if (
+            hasSearchTerm() && channels().length > 0 && searchClearable()
+        ) {
+            <!-- The search hid every row here (a folder's rows included):
+                 the result is expected here, so the way out sits here too. -->
             <app-state-view
                 size="panel"
+                [headingLevel]="folderView()?.folders()?.length ? 3 : 2"
+                variant="no-results"
+                data-test-id="live-search-no-matches"
+                [heading]="
+                    'CHANNELS.NO_MATCHES_FOR'
+                        | translate: { term: searchTermInput().trim() }
+                "
+                [description]="'CHANNELS.NO_MATCHES_HINT' | translate"
+                [actionLabel]="'CLEAR_SEARCH' | translate"
+                (action)="clearSearchRequested.emit()"
+            />
+        } @else {
+            @let noResults = hasSearchTerm() || folderFiltered;
+            <!-- The folder toolbar's h2 shows once there are folders. -->
+            <app-state-view
+                size="panel"
+                [headingLevel]="folderView()?.folders()?.length ? 3 : 2"
                 [variant]="noResults ? 'no-results' : 'empty'"
                 [icon]="noResults ? null : appIcons.favoriteOutline"
                 [heading]="
@@ -58,7 +82,7 @@
         @let showFolderActions =
             !folderView()?.selectionMode() && !!folderView()?.canFile(ch);
         <app-channel-list-item
-            [class.stack-actions]="showFolderActions"
+            [class.even-rows]="!!folderView()?.canFile(ch)"
             [isDraggable]="
                 canDragDrop() ||
                 (canDragToFolder() && !!folderView()?.canFile(ch))
@@ -75,7 +99,9 @@
             (dragEnded)="onDragEnded(ch)"
             [logo]="ch.logo"
             [name]="ch.name"
+            [sourceLabel]="sourceLabel(ch)"
             [disabled]="isUnavailable(ch)"
+            [hidden]="hiding.isHidden(ch.playlistId, ch.m3uChannel)"
             [statusLabel]="
                 isUnavailable(ch)
                     ? ((ch.catalogStatus === 'missing'
@@ -102,7 +128,8 @@
             [catchupDays]="catchupDays(ch)"
             [showFavoriteButton]="!folderView()?.selectionMode()"
             [isFavorite]="isChannelFavorite(ch)"
-            [showProgramInfoButton]="true"
+            [showProgramDetails]="true"
+            [showFavoriteMark]="mode() !== 'favorites'"
             [showDetailsContextMenu]="
                 !folderView()?.selectionMode() && hasChannelContextMenu(ch)
             "
@@ -116,6 +143,11 @@
     }
 </div>
 
+@let contextMenuHidden =
+    hiding.isHidden(
+        contextMenuChannel()?.playlistId,
+        contextMenuChannel()?.m3uChannel
+    );
 <!-- A favorite whose catalog entry is missing keeps only the actions that
      need no catalog: open in its playlist is gated by canOpenInPlaylist. -->
 <app-channel-context-menu
@@ -123,9 +155,18 @@
     [showDetails]="
         !!contextMenuChannel()?.m3uChannel && !contextMenuUnavailable()
     "
+    [showCopyStreamUrl]="
+        !!contextMenuChannel()?.m3uChannel && !contextMenuUnavailable()
+    "
     [openInPlaylistName]="
         contextMenuCanOpenInPlaylist() ? contextMenuPlaylistName() : null
     "
+    [showHide]="
+        !!contextMenuChannel()?.m3uChannel &&
+        !contextMenuUnavailable() &&
+        !contextMenuHidden
+    "
+    [showUnhide]="contextMenuHidden"
     [showRemoveFromHistory]="mode() === 'recent'"
     [favoriteFolderAction]="
         contextMenuChannel() && folderView()?.canFile(contextMenuChannel()!)
@@ -135,6 +176,19 @@
     (favoriteFolderRequested)="moveContextMenuChannel()"
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
+    (copyStreamUrl)="copyStreamUrl()"
+    (hide)="
+        hiding.toggle(
+            contextMenuChannel()?.playlistId,
+            contextMenuChannel()?.m3uChannel
+        )
+    "
+    (unhide)="
+        hiding.toggle(
+            contextMenuChannel()?.playlistId,
+            contextMenuChannel()?.m3uChannel
+        )
+    "
     (openInPlaylist)="openContextMenuChannelInPlaylist()"
     (removeFromHistory)="removeContextMenuChannel()"
 />

@@ -61,6 +61,8 @@ export class WebPlayerApplicationHandoffCoordinator {
                 streamUrl: playback.streamUrl,
                 isLive,
                 reloadToken,
+                sourceKind: playback.sourceKind,
+                archiveSeek: playback.archiveSeek,
             });
             accept({
                 channel: createWebPlayerChannel(playback),

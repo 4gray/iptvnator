@@ -1,0 +1,159 @@
+@use '../../../../../ui/styles/breakpoints' as bp;
+:host {
+    display: block;
+}
+
+.settings-group {
+    gap: var(--app-space-3);
+}
+
+.profiles-status {
+    margin: 0;
+}
+
+.profiles-list {
+    display: grid;
+    gap: var(--app-space-1);
+    margin: 0;
+    padding: var(--app-space-2);
+    list-style: none;
+}
+
+.profiles-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-3);
+    padding: var(--app-space-1-5) var(--app-space-2);
+    min-width: 0;
+}
+
+.profiles-row__text {
+    display: grid;
+    min-width: 0;
+}
+
+.profiles-row__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+// Says what Default is without repeating its name as a badge.
+.profiles-row__caption {
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+}
+
+.profiles-row__actions {
+    display: inline-flex;
+    margin-inline-start: auto;
+}
+
+.profiles-badge {
+    padding: var(--app-space-0-5) var(--app-space-2);
+    border-radius: var(--app-radius-full);
+    background: var(--app-hover-overlay);
+    font-size: var(--app-text-xs);
+}
+
+.profiles-parts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+// A status line, not a setting: one compact row with the state as plain
+// text, so it does not read as something to press.
+.profiles-part {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-4);
+    min-height: 44px;
+    padding: var(--app-space-2) var(--app-space-4);
+    box-sizing: border-box;
+
+    & + & {
+        border-top: 1px solid var(--settings-item-border);
+    }
+}
+
+// The offer row above the list keeps its divider.
+.setting-item + .profiles-parts {
+    border-top: 1px solid var(--settings-item-border);
+}
+
+.profiles-part__name {
+    color: var(--app-heading-color);
+    font-size: var(--app-text-md);
+    font-weight: 500;
+}
+
+.profiles-part__state {
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    text-align: end;
+}
+
+.profiles-part[data-separate='true'] .profiles-part__state {
+    color: var(--app-selection-text-color);
+}
+
+.profiles-offer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+}
+
+.profiles-error {
+    margin: 0 var(--app-space-4) var(--app-space-2);
+    color: var(--app-danger-text);
+    overflow-wrap: anywhere;
+}
+
+.profiles-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-4) var(--app-space-4);
+}
+
+button {
+    app-region: no-drag;
+}
+
+// Phone breakpoint: with two actions the row stays on one line; the name
+// truncates and the touch targets are 44px.
+@include bp.width-below(phone) {
+    .profiles-row__text {
+        flex: 1 1 0;
+    }
+
+    .profiles-row__name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .profiles-row__actions {
+        button {
+            min-width: 44px;
+            min-height: 44px;
+        }
+    }
+
+    .profiles-offer button {
+        min-height: 44px;
+    }
+
+    .profiles-add {
+        flex-direction: column;
+        align-items: stretch;
+
+        button {
+            min-height: 44px;
+        }
+    }
+}

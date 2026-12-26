@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { addSource, backend, nav, start } from './helpers';
+import { backFromPlayback, addSource, backend, nav, start } from './helpers';
 
 async function geometry(page: Page) {
     return page.evaluate(() => {
@@ -12,13 +12,14 @@ async function geometry(page: Page) {
             preview: rect('.preview-placeholder'),
             guide: rect('.programme-list'),
             channels: rect('.channels'),
+            categories: rect('.category-list'),
             overflow: main.scrollHeight > main.clientHeight,
             horizontal: main.scrollWidth > main.clientWidth,
         };
     });
 }
 
-test('Live categories use large rows, remote Back restores category/channel focus and browsing keeps preview', async ({
+test('Live shows categories beside channels, Back and Left restore category/channel focus and browsing keeps preview', async ({
     page,
 }) => {
     await start(page);
@@ -32,9 +33,9 @@ test('Live categories use large rows, remote Back restores category/channel focu
     await category.focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.channel').first()).toBeFocused();
-    await expect(
-        page.getByRole('button', { name: 'Back to categories' })
-    ).toContainText(categoryName);
+    await expect(page.locator('.channel-pane h2')).toHaveText(categoryName);
+    await expect(category).toBeVisible();
+    await expect(category).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('ArrowDown');
     const channel = page.locator('.channel').nth(1);
     await expect(channel).toBeFocused();
@@ -58,12 +59,18 @@ test('Live categories use large rows, remote Back restores category/channel focu
     ).toBeFocused();
     await page.getByRole('button', { name: 'Open fullscreen' }).click();
     await expect(page.locator('.fullscreen')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(
         page.getByRole('button', { name: 'Open fullscreen' })
     ).toBeFocused();
     await expect(page.locator('.channel')).not.toHaveCount(0);
-    await page.getByRole('button', { name: 'Back to categories' }).click();
+    await page.locator('.channel').first().focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(
+        page.locator('[data-focus=' + JSON.stringify(categoryKey) + ']')
+    ).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.channel:focus')).toHaveCount(1);
     await page.locator('[data-focus="live-category:"]').click();
     await expect(page.locator('.channel').first()).toBeFocused();
     await expect(page.locator('video[src], video source')).toHaveAttribute(
@@ -114,6 +121,10 @@ test('Live uses remaining screen height and EPG scroll never moves the preview o
         await page.setViewportSize(viewport);
         const before = await geometry(page);
         expect(before.channels.bottom).toBeGreaterThan(viewport.height - 40);
+        expect(before.categories.bottom).toBeGreaterThan(viewport.height - 40);
+        expect(
+            before.categories.x + before.categories.width
+        ).toBeLessThanOrEqual(before.channels.x);
         expect(before.guide.bottom).toBeGreaterThan(viewport.height - 40);
         expect(before.overflow).toBe(false);
         expect(before.horizontal).toBe(false);
@@ -138,7 +149,7 @@ test('Live uses remaining screen height and EPG scroll never moves the preview o
     });
 });
 
-test('many Live categories are windowed and restore a distant category; empty groups allow Back', async ({
+test('many Live categories are windowed and keep a distant category; empty groups allow Back', async ({
     page,
 }) => {
     await start(page);
@@ -159,24 +170,30 @@ test('many Live categories are windowed and restore a distant category; empty gr
     });
     await addSource(page, 'xtream');
     await nav(page, 'TV', false);
-    await expect(page.locator('.virtual-collection')).toHaveAttribute(
-        'data-loaded',
-        '181'
-    );
+    await expect(
+        page.locator('.category-list .virtual-collection')
+    ).toHaveAttribute('data-loaded', '181');
     expect(await page.locator('.live-category').count()).toBeLessThanOrEqual(
         20
     );
-    await page.locator('.channels').evaluate((e) => {
+    const all = page.locator('[data-focus="live-category:"]');
+    await all.click();
+    await expect(page.locator('.channel').first()).toBeFocused();
+    await page.locator('.category-list').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
     const last = page.locator('[data-focus="live-category:10179"]');
     await expect(last).toBeVisible();
+    // The open category left the rendered window; Left still returns to it.
+    await expect(all).toHaveCount(0);
+    await page.keyboard.press('ArrowLeft');
+    await expect(all).toBeFocused();
+    await page.locator('.category-list').evaluate((e) => {
+        e.scrollTop = e.scrollHeight;
+    });
+    await expect(last).toBeVisible();
     await last.click();
     await expect(page.locator('.empty')).toContainText('No channels');
-    await expect(
-        page.getByRole('button', { name: 'Back to categories' })
-    ).toBeFocused();
-    await page.keyboard.press('Escape');
     await expect(last).toBeFocused();
     expect(await page.locator('.live-category').count()).toBeLessThanOrEqual(
         20
@@ -208,9 +225,9 @@ test('Live category round trip restores a scrolled channel window without starti
     await page.locator('.channels').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
-    await expect(page.locator('.virtual-collection')).toHaveAttribute(
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
     // Capture a visible card's identity; the rendered window may move on append.
     const id = await page.locator('.channels').evaluate((root) => {
@@ -227,6 +244,9 @@ test('Live category round trip restores a scrolled channel window without starti
     expect(id).toBeTruthy();
     const last = page.locator('[data-focus=' + JSON.stringify(id) + ']');
     await last.focus();
+    await expect(last).toBeFocused();
+    // Asking for the open category again returns to the row left behind.
+    await page.locator('[data-focus="live-category:"]').click();
     await expect(last).toBeFocused();
     const scroll = await page.locator('.channels').evaluate((e) => e.scrollTop);
     await page.keyboard.press('Escape');

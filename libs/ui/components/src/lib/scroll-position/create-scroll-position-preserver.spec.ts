@@ -10,13 +10,13 @@ describe('createScrollPositionPreserver', () => {
     beforeEach(() => {
         callbacks = new Map();
         let nextFrame = 0;
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
             (callback) => {
                 callbacks.set(++nextFrame, callback);
                 return nextFrame;
             }
         );
-        jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(
+        vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(
             (frame) => {
                 callbacks.delete(frame);
             }
@@ -28,13 +28,13 @@ describe('createScrollPositionPreserver', () => {
             },
         } as DestroyRef);
         container = document.createElement('div');
-        container.scrollTo = jest.fn((options?: ScrollToOptions | number) => {
+        container.scrollTo = vi.fn((options?: ScrollToOptions | number) => {
             container.scrollTop =
                 typeof options === 'object' ? (options.top ?? 0) : 0;
         });
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     function flushFrames(): void {
         const pending = [...callbacks.values()];

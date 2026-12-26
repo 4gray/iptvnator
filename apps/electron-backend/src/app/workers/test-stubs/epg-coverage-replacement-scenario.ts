@@ -9,7 +9,7 @@ import {
     parseXmltvDate,
     type ParsedChannel,
     type ParsedProgram,
-} from '../epg-streaming-parser';
+} from '@iptvnator/shared/epg-parser';
 
 type ProgrammeRow = { start: string; stop: string; title: string };
 

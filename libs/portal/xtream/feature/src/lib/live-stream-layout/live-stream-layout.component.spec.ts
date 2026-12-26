@@ -19,14 +19,12 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgArchiveDownloadService,
     EpgArchiveCopyService,
-    EpgListViewComponent,
-    EpgTimelineComponent,
 } from '@iptvnator/ui/epg';
 import {
     type PlaybackFallbackRequest,
@@ -48,6 +46,8 @@ import {
     sampleChannel,
     playlist,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
+    LIVE_ROOT_EPG_STUB,
     StubGridListComponent,
     StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
@@ -114,6 +114,7 @@ describe('LiveStreamLayoutComponent', () => {
         resolveCatchupUrl: jest
             .fn()
             .mockResolvedValue('https://example.com/timeshift.ts'),
+        getCatchupPlaybackExtras: jest.fn(() => ({ archiveTsUrl: 'a.ts' })),
     };
     const portalPlayer = {
         isEmbeddedPlayer: jest.fn().mockReturnValue(true),
@@ -249,8 +250,6 @@ describe('LiveStreamLayoutComponent', () => {
                 remove: {
                     imports: [
                         EpgArchiveCopyService,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,
@@ -270,6 +269,8 @@ describe('LiveStreamLayoutComponent', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
+            .overrideProvider(...LIVE_ROOT_EPG_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
@@ -375,7 +376,7 @@ describe('LiveStreamLayoutComponent', () => {
         component.playLive(sampleChannel);
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         const timeline = fixture.debugElement.query(
             By.directive(StubEpgTimelineComponent)
         );
@@ -396,14 +397,14 @@ describe('LiveStreamLayoutComponent', () => {
         );
         timeline.componentInstance.collapsedChange.emit(true);
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'collapsed'
         );
 
         timeline.componentInstance.collapsedChange.emit(false);
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(false);
+        expect(component.epgPanel.isCollapsed()).toBe(false);
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'expanded'
         );
@@ -439,7 +440,7 @@ describe('LiveStreamLayoutComponent', () => {
             )
         ).not.toBeNull();
         expect(
-            fixture.nativeElement.querySelector('app-portal-empty-state')
+            fixture.nativeElement.querySelector('app-standby-panel')
         ).toBeNull();
     });
 
@@ -456,17 +457,13 @@ describe('LiveStreamLayoutComponent', () => {
             xtream_id: 302,
             name: 'Second Channel',
             category_id: '8',
-            added: String(
-                Math.floor(Date.parse('2026-04-03T12:00:00Z') / 1000)
-            ),
+            added: '1775217600',
         };
         const thirdChannel = {
             xtream_id: 303,
             name: 'Third Channel',
             category_id: '9',
-            added: String(
-                Math.floor(Date.parse('2026-04-02T12:00:00Z') / 1000)
-            ),
+            added: '1775131200',
         };
         selectedCategoryId.set(null);
         selectedTypeContentLoading.set(false);
@@ -485,14 +482,14 @@ describe('LiveStreamLayoutComponent', () => {
         );
         expect(grid).not.toBeNull();
         expect(grid.componentInstance.items()).toEqual([
-            firstChannel,
-            secondChannel,
+            expect.objectContaining(firstChannel),
+            expect.objectContaining(secondChannel),
         ]);
         expect(grid.componentInstance.variant()).toBe('logo');
         expect(grid.componentInstance.type()).toBe('live');
         expect(
             fixture.nativeElement.querySelector('.category-title').textContent
-        ).toContain('PORTALS.ALL_ITEMS');
+        ).toContain('CHANNELS.ALL_CHANNELS');
         expect(
             fixture.nativeElement.querySelector('.category-subtitle')
                 .textContent
@@ -504,7 +501,7 @@ describe('LiveStreamLayoutComponent', () => {
             )
         ).toBeNull();
         expect(
-            fixture.nativeElement.querySelector('app-portal-empty-state')
+            fixture.nativeElement.querySelector('app-standby-panel')
         ).toBeNull();
     });
 
@@ -795,6 +792,7 @@ describe('LiveStreamLayoutComponent', () => {
         expect(component.activePlayback()).toEqual(
             expect.objectContaining({
                 streamUrl: 'https://example.com/timeshift.ts',
+                archiveTsUrl: 'a.ts',
                 isLive: false,
             })
         );

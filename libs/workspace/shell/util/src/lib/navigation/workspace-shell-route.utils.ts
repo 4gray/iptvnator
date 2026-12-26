@@ -12,6 +12,7 @@ export type WorkspaceShellPageKind =
     | 'portal'
     | 'settings'
     | 'sources'
+    | 'sports'
     | 'unknown';
 
 export type WorkspaceShellContextPanel =
@@ -85,6 +86,18 @@ const STALKER_CATEGORY_CONTEXT_SECTIONS = new Set<PortalRailSection>([
     'series',
     'itv',
     'radio',
+]);
+
+/** `/workspace/<page>` pages that are not a portal. */
+const PAGE_KINDS: ReadonlyMap<string, WorkspaceShellPageKind> = new Map([
+    ['dashboard', 'dashboard'],
+    ['sources', 'sources'],
+    ['settings', 'settings'],
+    ['global-favorites', 'global-favorites'],
+    ['global-recent', 'global-recent'],
+    ['search', 'global-search'],
+    ['downloads', 'downloads'],
+    ['sports', 'sports'],
 ]);
 
 function normalizePath(url: string): {
@@ -189,6 +202,7 @@ function resolveRouteSearchMode(
         kind === 'sources' ||
         kind === 'settings' ||
         kind === 'downloads' ||
+        kind === 'sports' ||
         kind === 'global-favorites' ||
         kind === 'global-recent'
     ) {
@@ -242,6 +256,23 @@ function resolveContextPanel(
     return 'none';
 }
 
+/**
+ * Focused pages hide the context panel and route search:
+ * /workspace/downloads/:downloadId (3 segments), the recording detail
+ * /workspace/downloads/recording/:recordingId (4 segments) and the channel
+ * editor /workspace/sources/:sourceId/channels.
+ */
+function isFocusedWorkspacePage(
+    kind: WorkspaceShellPageKind,
+    segments: readonly string[]
+): boolean {
+    if (kind === 'sources') return segments[3] === 'channels';
+    if (kind !== 'downloads') return false;
+    return segments[2] === 'recording'
+        ? segments.length === 4
+        : segments.length === 3;
+}
+
 export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
     const { segments, queryParams } = normalizePath(url);
 
@@ -293,34 +324,11 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
     }
 
     const page = segments[1];
-    const kind: WorkspaceShellPageKind =
-        !page || page === 'dashboard'
-            ? 'dashboard'
-            : page === 'sources'
-              ? 'sources'
-              : page === 'settings'
-                ? 'settings'
-                : page === 'global-favorites'
-                  ? 'global-favorites'
-                  : page === 'global-recent'
-                    ? 'global-recent'
-                    : page === 'search'
-                      ? 'global-search'
-                      : page === 'downloads'
-                        ? 'downloads'
-                        : 'unknown';
-    // Focused detail pages hide the context panel and route search:
-    // /workspace/downloads/:downloadId (3 segments) and the recording detail
-    // /workspace/downloads/recording/:recordingId (4 segments).
-    const isFocusedDownloadDetail =
-        kind === 'downloads' &&
-        ((segments.length === 3 &&
-            segments[2] !== 'recording' &&
-            Boolean(segments[2])) ||
-            (segments.length === 4 &&
-                segments[2] === 'recording' &&
-                Boolean(segments[3])));
-    const searchMode = isFocusedDownloadDetail
+    const kind: WorkspaceShellPageKind = page
+        ? (PAGE_KINDS.get(page) ?? 'unknown')
+        : 'dashboard';
+    const isFocusedPage = isFocusedWorkspacePage(kind, segments);
+    const searchMode = isFocusedPage
         ? 'none'
         : resolveRouteSearchMode(kind, null, null);
 
@@ -332,7 +340,7 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
         searchMode,
         usesQuerySearch:
             searchMode === 'local-filter' || searchMode === 'remote-search',
-        contextPanel: isFocusedDownloadDetail
+        contextPanel: isFocusedPage
             ? 'none'
             : resolveContextPanel(kind, null, null),
     };

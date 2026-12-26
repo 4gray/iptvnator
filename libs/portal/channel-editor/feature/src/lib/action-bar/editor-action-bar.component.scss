@@ -1,0 +1,67 @@
+@use '../../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../../ui/styles/breakpoints' as bp;
+
+:host {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-2) var(--app-space-4);
+    box-sizing: border-box;
+    min-height: 52px;
+    padding: var(--app-space-2) var(--app-space-4);
+    border-top: 1px solid var(--app-separator);
+
+    @include bp.width-below(phone) {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+}
+
+:host(.editor-action-bar--idle) {
+    min-height: 0;
+    padding-block: 0;
+    border-top: 0;
+}
+
+.editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-width: 0;
+}
+
+.editor-actions__subject {
+    margin-inline-end: var(--app-space-1);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.editor-actions__button {
+    @include controls.secondary-button(sm);
+}
+
+.editor-actions__quiet {
+    @include controls.ghost-button(sm);
+}
+
+.editor-actions__change {
+    margin-inline-start: auto;
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.editor-actions__message {
+    min-width: 0;
+    max-width: 280px;
+    overflow: hidden;
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

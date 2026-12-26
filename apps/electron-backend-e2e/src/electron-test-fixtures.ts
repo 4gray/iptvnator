@@ -455,7 +455,7 @@ export function resolvePackagedElectronLaunchArgs(
 }
 
 /**
- * Launch a real packaged Linux executable. Unlike the regular source E2E
+ * Launch a real packaged Linux or macOS executable. Unlike the regular source E2E
  * launcher, this deliberately keeps Chromium's GPU path enabled and ignores
  * its GPU blocklist: the frame-copy smoke sets LIBGL_ALWAYS_SOFTWARE=1, and
  * CI's llvmpipe WebGL2 context must prove that the shared-memory frame reaches
@@ -466,9 +466,9 @@ export async function launchPackagedElectronApp(
     dataDir: string,
     options: LaunchElectronAppOptions = {}
 ): Promise<LaunchedElectronApp> {
-    if (process.platform !== 'linux') {
+    if (process.platform !== 'linux' && process.platform !== 'darwin') {
         throw new Error(
-            'The packaged embedded-MPV launcher is available on Linux only.'
+            'The packaged embedded-MPV launcher is available on Linux and macOS only.'
         );
     }
 
@@ -480,9 +480,10 @@ export async function launchPackagedElectronApp(
         }
     } catch (error) {
         throw new Error(
-            `Packaged Linux executable is not a regular executable file at ${resolvedExecutablePath}: ${
+            `Packaged executable is not a regular executable file at ${resolvedExecutablePath}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
 
@@ -679,7 +680,8 @@ export async function waitForAppReady(page: Page): Promise<void> {
         throw new Error(
             `Electron app did not render visible app-root within 30000ms. ${reason}. Diagnostics: ${JSON.stringify(
                 diagnostics
-            )}`
+            )}`,
+            { cause: error }
         );
     }
 
@@ -1384,7 +1386,7 @@ export function channelItemByTitle(page: Page, title: string): Locator {
 
 export function contentCardByTitle(page: Page, title: string): Locator {
     return page.locator('app-content-card').filter({
-        has: page.locator('h3', {
+        has: page.locator('.card-title', {
             hasText: flexibleTextPattern(title),
         }),
     });
@@ -1430,6 +1432,16 @@ export function playlistSwitcherTitle(page: Page): Locator {
     return page
         .locator('.playlist-switcher-trigger .playlist-info .name')
         .first();
+}
+
+/**
+ * A catalog grid card by its exact visible title. Not by accessible name: a
+ * card is named by everything it shows, so a rated one is "7.3 Title".
+ */
+export function catalogCardByTitle(page: Page, title: string): Locator {
+    return page
+        .locator('app-grid-list mat-card')
+        .filter({ has: page.getByText(title, { exact: true }) });
 }
 
 export function gridListCardByTitle(page: Page, title: string): Locator {
@@ -1584,11 +1596,10 @@ export async function selectSourceSort(
     await expect(sortTrigger).toBeVisible();
     await sortTrigger.click();
 
+    // By name: the row shows the direction of a date sort as an arrow.
     const option = page
-        .locator('.cdk-overlay-pane [role="menuitemradio"]')
-        .filter({
-            hasText: flexibleTextPattern(sortLabel),
-        })
+        .locator('.cdk-overlay-pane')
+        .getByRole('menuitemradio', { name: flexibleTextPattern(sortLabel) })
         .first();
 
     await expect(option).toBeVisible();
@@ -2331,7 +2342,7 @@ async function isButtonToggleSelected(toggle: Locator): Promise<boolean> {
 
 async function visibleContentCardTitles(page: Page): Promise<string[]> {
     return page
-        .locator('app-content-card h3')
+        .locator('app-content-card .card-title')
         .allInnerTexts()
         .then((titles) => titles.map((title) => title.trim()).filter(Boolean));
 }

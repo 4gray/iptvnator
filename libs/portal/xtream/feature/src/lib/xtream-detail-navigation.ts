@@ -3,19 +3,15 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
     createDiscoverFacetNavigation,
     type DiscoverFacetNavigation,
+    titleMatchNavigation,
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
-import {
-    CrossPortalSimilarItem,
-    CrossPortalSimilarService,
-    RuntimeCapabilitiesService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
 
@@ -48,7 +44,6 @@ export function injectXtreamDetailNavigation(
     const injector = inject(Injector);
     const runtime = inject(RuntimeCapabilitiesService);
     const xtreamStore = inject(XtreamStore);
-    const crossPortalSimilar = inject(CrossPortalSimilarService);
     const tmdbEnrichment = inject(TmdbEnrichmentService);
 
     return {
@@ -138,7 +133,8 @@ export function injectXtreamDetailNavigation(
             });
         },
         openSimilarInPortals(item) {
-            void router.navigate(crossPortalSimilar.buildLink(item));
+            const target = titleMatchNavigation(item.match, router.url);
+            void router.navigate(target.link, { state: target.state });
         },
     };
 }

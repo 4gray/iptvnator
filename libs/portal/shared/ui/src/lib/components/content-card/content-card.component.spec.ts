@@ -46,9 +46,66 @@ describe('ContentCardComponent', () => {
             'content-card--posters-only'
         );
         expect(info()).toBeNull();
-        expect(overlay().nativeElement.textContent.trim()).toBe(
-            'Blade Runner'
-        );
+        expect(overlay().nativeElement.textContent.trim()).toBe('Blade Runner');
+    });
+
+    it('names the source on the card, its overlay and for screen readers', () => {
+        fixture.componentRef.setInput('sourceLabel', 'Harbor Xtream');
+        fixture.detectChanges();
+        expect(overlay().nativeElement.textContent).toContain('Harbor Xtream');
+        expect(
+            fixture.nativeElement
+                .querySelector('[role="button"]')
+                .getAttribute('aria-label')
+        ).toBe('Blade Runner, Harbor Xtream');
+
+        showCoverTitles.set(true);
+        fixture.componentRef.setInput('date', '2026-12-24T10:00:00Z');
+        fixture.detectChanges();
+        const parts = info().nativeElement.querySelectorAll('.date-info span');
+        expect(parts.length).toBe(2);
+        expect(parts[0].textContent).toBe('Harbor Xtream');
+
+        // A status takes the date's place, not the source's.
+        fixture.componentRef.setInput('statusLabel', 'Not in the catalog');
+        fixture.detectChanges();
+        expect(
+            Array.from(
+                info().nativeElement.querySelectorAll('.date-info span'),
+                (part) => (part as HTMLElement).textContent
+            )
+        ).toEqual(['Harbor Xtream', 'Not in the catalog']);
+    });
+
+    it('draws watch progress and marks like the catalog grid', () => {
+        fixture.componentRef.setInput('progress', 40);
+        fixture.componentRef.setInput('watchState', 'in-progress');
+        fixture.detectChanges();
+
+        expect(
+            fixture.debugElement.query(By.css('app-progress-capsule'))
+        ).not.toBeNull();
+        expect(
+            fixture.debugElement.query(By.css('app-watched-badge'))
+        ).toBeNull();
+
+        fixture.componentRef.setInput('progress', 100);
+        fixture.componentRef.setInput('watchState', 'watched');
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('.watched-badge')?.textContent
+        ).toContain('check_circle');
+
+        // A started series has no percent: the eye says it was touched.
+        fixture.componentRef.setInput('progress', undefined);
+        fixture.componentRef.setInput('watchState', 'in-progress');
+        fixture.detectChanges();
+        expect(
+            fixture.debugElement.query(By.css('app-progress-capsule'))
+        ).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.watched-badge')?.textContent
+        ).toContain('remove_red_eye');
     });
 
     it('keeps the info row when the host opts the card out (search results)', () => {

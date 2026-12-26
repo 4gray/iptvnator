@@ -1,13 +1,17 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
 import {
     CatalogTitleMatchService,
-    TmdbEnrichmentService,
     groupTitleMatchesByKey,
     pickTitleMatch,
-} from '@iptvnator/services';
+} from '@iptvnator/services/catalog-title-match';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import type { TmdbTrendingEntry } from '@iptvnator/services';
+import type { TmdbTrendingEntry } from '@iptvnator/shared/tmdb-runtime';
 import { DashboardDataService } from './dashboard-data.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 /** One trending card: TMDB entry + optional library match for navigation */
 export interface DashboardTrendingItem extends TmdbTrendingEntry {
@@ -27,6 +31,11 @@ export class DashboardTrendingService {
     private readonly enrichment = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
     private readonly data = inject(DashboardDataService);
+    /**
+     * A copy in a source that does not answer is no match: the card then
+     * opens the search, as for a title no source holds.
+     */
+    private readonly rankOf = inject(SourceChoiceService).rankOf();
 
     private readonly loaded = signal<{
         entries: TmdbTrendingEntry[];
@@ -51,6 +60,8 @@ export class DashboardTrendingService {
             match: this.matchFor(entry, grouped),
         }));
     });
+    /** Every copy the cards were chosen from, for the source checks. */
+    readonly candidates = computed(() => this.loaded().matches);
     readonly loading = signal(false);
 
     /** What the shown rail was loaded for; a load for the same inputs is skipped. */
@@ -85,12 +96,13 @@ export class DashboardTrendingService {
             }
 
             const matches = await this.titleMatch.matchTitles(
-                entries.map((entry) => entry.title)
+                entries.map((entry) => entry.title),
+                { includeStalker: true }
             );
             this.loaded.set({ entries, matches });
             this.loadedKey = key;
         } catch (error) {
-            console.warn('Dashboard trending load failed:', error);
+            logger.warn('Dashboard trending load failed:', error);
         } finally {
             this.loading.set(false);
             // The call that noticed a change returned on the loading guard.
@@ -117,7 +129,8 @@ export class DashboardTrendingService {
                 titles: [entry.title],
                 year: entry.year,
             },
-            grouped
+            grouped,
+            this.rankOf
         );
     }
 }

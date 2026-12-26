@@ -33,7 +33,7 @@ jest.mock('../workers/worker-runtime-paths', () => ({
 }));
 
 import { EpgWorkerService } from './epg-worker.service';
-import { epgSourceGeneration } from './epg-source-generation';
+import { epgSourceGeneration, retireEpgSource } from './epg-source-generation';
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 const firstUrl = 'https://first.example/guide';
@@ -55,7 +55,207 @@ describe('EPG import queue', () => {
         jest.spyOn(console, 'error').mockImplementation();
         service = new EpgWorkerService('[queue test]', 1000);
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
+
+    const saving = (worker: MockWorker) => {
+        worker.emit('message', { type: 'READY' });
+        worker.emit('message', { type: 'EPG_DATABASE_READY' });
+        worker.emit('message', {
+            type: 'EPG_COMMIT_START',
+            canPrepareNext: true,
+            stats: { totalChannels: 1, totalPrograms: 100_000 },
+        });
+    };
+
+    it('stages one successor but waits for confirmed exit before publication', async () => {
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        const third = service.fetchEpgFromUrl('https://third.example/guide');
+        saving(mockWorkers[0]);
+        await flush();
+        expect(mockWorkers).toHaveLength(2);
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        expect(preparing.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'FETCH_EPG',
+                deferPublication: true,
+            })
+        );
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        let finish!: () => void;
+        writer.terminate.mockImplementation(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                })
+        );
+        writer.emit('message', { type: 'EPG_COMPLETE' });
+        await flush();
+        expect(preparing.postMessage).toHaveBeenCalledTimes(1);
+        finish();
+        await first;
+        await flush();
+        expect(preparing.postMessage).toHaveBeenLastCalledWith({
+            type: 'EPG_WRITER_READY',
+        });
+        expect(mockWorkers).toHaveLength(2);
+        preparing.emit('message', { type: 'EPG_COMPLETE' });
+        await second;
+        await flush();
+        complete(mockWorkers[2]);
+        await third;
+    });
+
+    it.each(['cancel', 'failure'])(
+        'does not bypass the writer after early preparation %s',
+        async (reason) => {
+            const first = service.fetchEpgFromUrl(firstUrl);
+            const second = service.fetchEpgFromUrl(queuedUrl);
+            const third = service.fetchEpgFromUrl(
+                'https://third.example/guide'
+            );
+            saving(mockWorkers[0]);
+            await flush();
+            const preparing = mockWorkers[1];
+            preparing.emit('message', { type: 'READY' });
+            if (reason === 'cancel') {
+                preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+                await service.cancelFetch(queuedUrl);
+                await second;
+            } else {
+                preparing.emit('message', {
+                    type: 'EPG_ERROR',
+                    error: 'invalid XML',
+                });
+                await expect(second).rejects.toThrow('invalid XML');
+            }
+            await flush();
+            expect(mockWorkers).toHaveLength(2);
+            mockWorkers[0].emit('message', { type: 'EPG_COMPLETE' });
+            await first;
+            await flush();
+            expect(preparing.postMessage).toHaveBeenCalledTimes(1);
+            complete(mockWorkers[2]);
+            await third;
+        }
+    );
+
+    it('pauses the waiting worker timeout and rearms it after writer permission', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        saving(mockWorkers[0]);
+        await flush();
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        jest.advanceTimersByTime(600);
+        writer.emit('message', {
+            type: 'EPG_COMMIT_PROGRESS',
+            committedPrograms: 10_000,
+        });
+        jest.advanceTimersByTime(600);
+        expect(preparing.terminate).not.toHaveBeenCalled();
+        writer.emit('message', { type: 'EPG_COMPLETE' });
+        await first;
+        await flush();
+        expect(preparing.postMessage).toHaveBeenLastCalledWith({
+            type: 'EPG_WRITER_READY',
+        });
+        jest.advanceTimersByTime(1001);
+        await expect(second).rejects.toThrow('timed out');
+    });
+
+    it('retires the staged worker as well as the writer when EPG is disabled', async () => {
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        saving(mockWorkers[0]);
+        await flush();
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        await service.setEnabled(false);
+        await Promise.all([first, second]);
+        expect(preparing.postMessage).toHaveBeenCalledTimes(1);
+        expect(writer.terminate).toHaveBeenCalledTimes(1);
+        expect(preparing.terminate).toHaveBeenCalledTimes(1);
+    });
+
+    it('settles a retired preparation even if reconciliation never reaches its clear', async () => {
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        const third = service.fetchEpgFromUrl('https://third.example/guide');
+        saving(mockWorkers[0]);
+        await flush();
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        retireEpgSource(queuedUrl);
+        writer.emit('message', { type: 'EPG_COMPLETE' });
+        await first;
+        await flush();
+        expect(preparing.terminate).toHaveBeenCalledTimes(1);
+        expect(preparing.postMessage).toHaveBeenCalledTimes(1);
+        await second;
+        expect(service.getLastFetchOutcome(queuedUrl)).toBe('cancelled');
+        complete(mockWorkers[2]);
+        await third;
+    });
+
+    it('waits for a source clear already writing when the previous import exits', async () => {
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        saving(mockWorkers[0]);
+        await flush();
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        preparing.emit('message', { type: 'EPG_DATABASE_READY' });
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        const clear = service.clearEpgDataForSource(
+            'https://removed.example/guide'
+        );
+        await flush();
+        const clearing = mockWorkers[2];
+        clearing.emit('message', { type: 'READY' });
+        await flush();
+        expect(clearing.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'CLEAR_EPG_SOURCE' })
+        );
+        writer.emit('message', { type: 'EPG_COMPLETE' });
+        await first;
+        await flush();
+        const commandsBeforeClear = preparing.postMessage.mock.calls.length;
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        await flush();
+        expect(preparing.postMessage).toHaveBeenLastCalledWith({
+            type: 'EPG_WRITER_READY',
+        });
+        preparing.emit('message', { type: 'EPG_COMPLETE' });
+        await second;
+        expect(commandsBeforeClear).toBe(1);
+    });
+
+    it('rejects a prepared successor when writer shutdown cannot be confirmed', async () => {
+        const first = service.fetchEpgFromUrl(firstUrl);
+        const second = service.fetchEpgFromUrl(queuedUrl);
+        saving(mockWorkers[0]);
+        await flush();
+        const [writer, preparing] = mockWorkers;
+        preparing.emit('message', { type: 'READY' });
+        preparing.emit('message', { type: 'EPG_WAIT_FOR_WRITER' });
+        writer.terminate.mockRejectedValue(new Error('writer still busy'));
+        writer.emit('message', { type: 'EPG_ERROR', error: 'save failed' });
+        await Promise.all([
+            expect(first).rejects.toThrow('save failed'),
+            expect(second).rejects.toThrow('writer still busy'),
+        ]);
+        expect(preparing.postMessage).toHaveBeenCalledTimes(1);
+    });
 
     it('waits for the previous worker exit and deduplicates a queued forced source with its trust options', async () => {
         const first = service.fetchEpgFromUrl(firstUrl, {}, true);
@@ -200,6 +400,130 @@ describe('EPG import queue', () => {
         await Promise.all([local, remote, queued]);
         expect(beforeClear).toBe(1);
         expect(mockWorkers).toHaveLength(2);
+    });
+
+    it('holds a source clear only until another import has opened its guide', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const importing = mockWorkers[0];
+        importing.emit('message', { type: 'READY' });
+        const clear = service.clearEpgDataForSource(queuedUrl);
+        await flush();
+        const clearing = mockWorkers[1];
+        clearing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
+        jest.advanceTimersByTime(600);
+        expect(clearing.terminate).not.toHaveBeenCalled();
+        expect(clearing.postMessage).not.toHaveBeenCalled();
+        importing.emit('message', { type: 'EPG_DATABASE_READY' });
+        await flush();
+        expect(clearing.postMessage).toHaveBeenCalledWith({
+            type: 'CLEAR_EPG_SOURCE',
+            sourceUrl: queuedUrl,
+        });
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        importing.emit('message', { type: 'EPG_COMPLETE' });
+        await fetch;
+    });
+
+    it('fails an admitted waiter if migration shutdown fails and allows a later retry', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const timedOut = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[0];
+        importing.terminate.mockRejectedValue(new Error('still running'));
+        importing.emit('message', { type: 'READY' });
+        const clear = service.clearEpgDataForSource(queuedUrl);
+        const outcome = jest.fn();
+        void clear.then(
+            () => outcome('completed'),
+            (error: Error) => outcome(error.message)
+        );
+        await flush();
+        const clearing = mockWorkers[1];
+        clearing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(1000);
+        await expect(timedOut).resolves.toContain('timed out');
+        await flush();
+        expect(outcome).toHaveBeenCalledWith('still running');
+        expect(clearing.postMessage).not.toHaveBeenCalled();
+        expect(clearing.terminate).toHaveBeenCalledTimes(1);
+        importing.terminate.mockResolvedValue(0);
+        const retry = service.clearEpgDataForSource(queuedUrl);
+        await flush();
+        complete(mockWorkers[2]);
+        await retry;
+    });
+
+    it('rechecks failed shutdowns registered while a ready fetch waits on another clear', async () => {
+        const clear = service.clearEpgDataForSource(firstUrl);
+        await flush();
+        const clearing = mockWorkers[0];
+        clearing.emit('message', { type: 'READY' });
+        const fetch = service.fetchEpgFromUrl(queuedUrl, {}, true);
+        const importing = mockWorkers[1];
+        importing.emit('message', { type: 'READY' });
+        let finish!: () => void;
+        clearing.terminate.mockImplementationOnce(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                })
+        );
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await flush();
+        importing.terminate.mockRejectedValue(new Error('still running'));
+        await expect(service.clearEpgDataForSource(queuedUrl)).rejects.toThrow(
+            'still running'
+        );
+        finish();
+        await clear;
+        await flush();
+        expect(importing.postMessage).not.toHaveBeenCalled();
+        await expect(fetch).resolves.toBeUndefined();
+    });
+
+    it('keeps migration heartbeats active after a failed cancellation', async () => {
+        jest.useFakeTimers();
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const outcome = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[0];
+        importing.emit('message', { type: 'READY' });
+        importing.terminate.mockRejectedValueOnce(new Error('still running'));
+        await expect(service.cancelFetch(firstUrl)).rejects.toThrow(
+            'still running'
+        );
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_DATABASE_READY' });
+        importing.emit('message', { type: 'EPG_COMPLETE' });
+        await expect(outcome).resolves.toBeUndefined();
+        expect(service.hasFetchedUrl(firstUrl)).toBe(true);
+    });
+
+    it('gives a fetch its full timeout after a pending clear releases the guide', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const clear = service.clearEpgDataForSource(firstUrl);
+        await flush();
+        const clearing = mockWorkers[0];
+        clearing.emit('message', { type: 'READY' });
+        const fetch = service.fetchEpgFromUrl(queuedUrl, {}, true);
+        const outcome = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[1];
+        importing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(600);
+        expect(importing.postMessage).not.toHaveBeenCalled();
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        await flush();
+        expect(importing.postMessage).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(999);
+        expect(importing.terminate).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(1);
+        await expect(outcome).resolves.toContain('timed out');
     });
 
     it('emits cancelled immediately for a queued in-flight source when cleared while another import is active', async () => {

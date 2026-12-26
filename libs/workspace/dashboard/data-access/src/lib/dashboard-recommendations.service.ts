@@ -1,11 +1,12 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import {
-    CatalogTitleMatchService,
     TmdbEnrichmentService,
     type TmdbMatchChoice,
     type TmdbMatchIdentity,
     type TmdbMatchService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,
@@ -32,6 +33,9 @@ import {
     toCandidates,
     trustedReleaseYear,
 } from './dashboard-recommendations.util';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 interface LoadedRecommendations {
     candidates: readonly RecommendationCandidate[];
@@ -59,7 +63,7 @@ interface SeedRecommendations {
  * Fewer confident matches than this hides the rail entirely — a rail of
  * two cards reads worse than no rail.
  */
-export const MIN_RECOMMENDATION_MATCHES = 5;
+const MIN_RECOMMENDATION_MATCHES = 5;
 const MAX_SEEDS = 3;
 const MAX_ITEMS = 18;
 
@@ -86,6 +90,8 @@ export class DashboardRecommendationsService {
     private readonly enrichment = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
     private readonly data = inject(DashboardDataService);
+    /** A title that only a source that does not answer holds is left out. */
+    private readonly rankOf = inject(SourceChoiceService).rankOf();
 
     /** The last load's candidates and ALL their catalog matches. */
     private readonly loaded = signal<LoadedRecommendations>(EMPTY_LOAD);
@@ -106,7 +112,8 @@ export class DashboardRecommendationsService {
         const visible = buildRecommendationItems(
             candidates,
             this.titleMatch.visibleMatches(matches),
-            MAX_ITEMS
+            MAX_ITEMS,
+            this.rankOf
         );
         return visible.length < MIN_RECOMMENDATION_MATCHES ? [] : visible;
     });
@@ -115,6 +122,8 @@ export class DashboardRecommendationsService {
         const contributed = new Set(this.items().map((item) => item.seedTitle));
         return this.seedOrder().filter((title) => contributed.has(title));
     });
+    /** Every copy the cards were chosen from, for the source checks. */
+    readonly candidates = computed(() => this.loaded().matches);
     readonly loading = signal(false);
 
     private loadedKey: string | null = null;
@@ -229,7 +238,7 @@ export class DashboardRecommendationsService {
                 }
             }
         } catch (error) {
-            console.warn('Dashboard recommendations load failed:', error);
+            logger.warn('Dashboard recommendations load failed:', error);
         } finally {
             this.loading.set(false);
         }
@@ -555,7 +564,9 @@ export class DashboardRecommendationsService {
                 queryTitles.push(candidate.originalTitle);
             }
         }
-        const matches = await this.titleMatch.matchTitles(queryTitles);
+        const matches = await this.titleMatch.matchTitles(queryTitles, {
+            includeStalker: true,
+        });
         return { candidates, matches };
     }
 }

@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import type { WebVideoControlsAdapter } from './web-video-controls.adapter';
 import {
     attachWebVideoControls,
@@ -6,7 +7,7 @@ import {
 
 describe('attachWebVideoControls', () => {
     it('attaches the adapter to the video with the supplied options', () => {
-        const adapter = { attach: jest.fn() } as unknown as jest.Mocked<
+        const adapter = { attach: vi.fn() } as unknown as Mocked<
             Pick<WebVideoControlsAdapter, 'attach'>
         >;
         const video = document.createElement('video');
@@ -22,7 +23,7 @@ describe('attachWebVideoControls', () => {
     });
 
     it('defaults omitted options to an empty object', () => {
-        const adapter = { attach: jest.fn() } as unknown as jest.Mocked<
+        const adapter = { attach: vi.fn() } as unknown as Mocked<
             Pick<WebVideoControlsAdapter, 'attach'>
         >;
         const video = document.createElement('video');

@@ -1,6 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { ParentalLockService } from '@iptvnator/services';
 import {
+    normalizeTitleKeys,
+    releaseTagYear,
+    titleYearsCompatible,
     unambiguousCategoryLanguage,
     type VodSourceCandidate,
     type VodSourceCandidateRow,
@@ -10,7 +13,8 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import { parseTitleMetadata } from './vod-source-metadata.util';
 
 /**
- * Finds the same movie in the user's other playlists.
+ * Finds the same movie in the user's playlists, the current one
+ * included: a portal can list HD and 4K versions side by side.
  *
  * Electron-only, and deliberately lazy: it runs when a detail page opens, not
  * as a background index. Discovery returns rows the `content` table can prove
@@ -22,14 +26,12 @@ import { parseTitleMetadata } from './vod-source-metadata.util';
 export interface VodSourceDiscoveryRequest {
     title: string;
     year?: number | null;
-    /** The playlist being viewed; never offered back as an alternative. */
-    currentPlaylistId: string;
     /**
-     * One stream id inside it to keep anyway — a pin can point at another copy
-     * of the film in the playlist the user is currently on, and excluding it
-     * would silently ignore an explicit preference.
+     * The film's name in its own catalog. Details often give another one, and
+     * the versions listed beside it are found by the catalog name only: the
+     * grouped catalog relies on every one of them being offered.
      */
-    keepContentId?: number | null;
+    catalog?: { playlistId: string; title: string };
 }
 
 export interface VodSourceDiscoveryResult {
@@ -76,12 +78,15 @@ export class VodSourceDiscoveryService {
             const rows = await window.electron.dbFindTitleSources({
                 title: request.title,
                 year: request.year ?? null,
-                excludePlaylistId: request.currentPlaylistId,
-                keepContentId: request.keepContentId ?? null,
             });
 
+            const siblings = await this.findCatalogSiblings(request);
+            const known = new Set((rows ?? []).map(rowId));
             return {
-                sources: (rows ?? []).map(toCandidate),
+                sources: [
+                    ...(rows ?? []),
+                    ...siblings.filter((row) => !known.has(rowId(row))),
+                ].map(toCandidate),
                 matchKind: 'title-year',
             };
         } catch (error) {
@@ -89,6 +94,36 @@ export class VodSourceDiscoveryService {
             return empty;
         }
     }
+
+    /** Versions the first search misses, because the details differ. */
+    private async findCatalogSiblings({
+        title,
+        year,
+        catalog,
+    }: VodSourceDiscoveryRequest): Promise<VodSourceCandidateRow[]> {
+        if (!catalog) {
+            return [];
+        }
+        const statedYear = releaseTagYear(catalog.title);
+        if (
+            normalizeTitleKeys(catalog.title).base ===
+                normalizeTitleKeys(title).base &&
+            titleYearsCompatible(statedYear, year)
+        ) {
+            return [];
+        }
+        const rows = await window.electron.dbFindTitleSources({
+            title: catalog.title,
+            year: statedYear ?? year ?? null,
+        });
+        return (rows ?? []).filter(
+            (row) => row.playlistId === catalog.playlistId
+        );
+    }
+}
+
+function rowId(row: VodSourceCandidateRow): string {
+    return `${row.playlistId}:xtream:${row.xtreamId}`;
 }
 
 function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
@@ -97,7 +132,7 @@ function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
     const parsed = parseTitleMetadata(row.title);
 
     return {
-        id: `${row.playlistId}:xtream:${row.xtreamId}`,
+        id: rowId(row),
         playlistId: row.playlistId,
         playlistName: row.playlistName,
         portalType: 'xtream',

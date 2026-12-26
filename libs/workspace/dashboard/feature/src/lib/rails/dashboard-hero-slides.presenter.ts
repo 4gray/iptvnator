@@ -1,4 +1,3 @@
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
     computed,
     DestroyRef,
@@ -10,15 +9,18 @@ import {
     untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
 import {
+    isCatalogUnavailable,
     playlistDisplayLabel,
     resolvePortalActivityWatchKind,
     type PlaybackPositionData,
-    type PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
-import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
+import {
+    createDashboardAddedArtwork,
+    DashboardDataService,
+} from '@iptvnator/workspace/dashboard/data-access';
 import {
     DashboardHeroTmdbService,
     type DashboardHeroTmdbExtras,
@@ -26,6 +28,7 @@ import {
 import {
     dashboardHeroHue,
     resolveDashboardHeroArtwork,
+    savedHeroBackdrop,
     type DashboardHeroAction,
     type DashboardHeroSlide,
 } from './dashboard-hero.utils';
@@ -78,6 +81,7 @@ export class DashboardHeroSlidesPresenter {
     private readonly data = inject(DashboardDataService);
     private readonly liveEpg = inject(DashboardLiveEpgPresenter);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
+    private readonly addedArtwork = createDashboardAddedArtwork();
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
 
@@ -166,51 +170,44 @@ export class DashboardHeroSlidesPresenter {
         inject(DestroyRef).onDestroy(() => clearTimeout(liveAnswerWait));
 
         effect(() => {
-            if (!this.heroTmdb.isEnabled()) {
-                return;
-            }
+            if (!this.heroTmdb.isEnabled()) return;
             // Keys read here, tracked: they carry the TMDB language, so a
             // language change loads the localized overview and genres.
-            const requests = this.sources()
-                .map((source) => source.item)
-                .filter((item) => item.type !== 'live')
-                .map((item) => {
-                    const position =
-                        'viewed_at' in item
-                            ? this.data.getPlaybackPositionForItem(item)
-                            : null;
-                    return {
-                        item,
-                        position,
-                        key: this.heroTmdb.keyFor(item, position),
-                    };
+            for (const { item } of this.sources()) {
+                if (item.type === 'live') continue;
+                const position =
+                    'viewed_at' in item
+                        ? this.data.getPlaybackPositionForItem(item)
+                        : null;
+                const key = this.heroTmdb.keyFor(item, position);
+                if (this.requestedTmdbKeys.has(key)) continue;
+                this.requestedTmdbKeys.add(key);
+                const result = untracked(() =>
+                    this.heroTmdb.getExtras(item, position, key)
+                );
+                void result.then((extras) => {
+                    this.tmdbExtras.update((state) =>
+                        new Map(state).set(key, extras)
+                    );
                 });
-            untracked(() =>
-                requests.forEach(({ item, key, position }) =>
-                    this.loadTmdbExtras(item, key, position)
-                )
-            );
+            }
         });
+    }
+
+    requestMissingArtwork(index: number): void {
+        const source = this.sources()[index];
+        if (source?.kind !== 'added') return;
+        if (this.heroTmdb.isEnabled()) {
+            const key = this.heroTmdb.keyFor(source.item);
+            if (!this.tmdbExtras().has(key)) return;
+        }
+        void this.addedArtwork.request(source.item);
     }
 
     markImageFailed(url: string): void {
         this.failedImages.update((state) =>
             state[url] ? state : { ...state, [url]: true }
         );
-    }
-
-    private loadTmdbExtras(
-        item: PortalActivityItem,
-        key: string,
-        position: PlaybackPositionData | null
-    ): void {
-        if (this.requestedTmdbKeys.has(key)) {
-            return;
-        }
-        this.requestedTmdbKeys.add(key);
-        void this.heroTmdb.getExtras(item, position, key).then((extras) => {
-            this.tmdbExtras.update((state) => new Map(state).set(key, extras));
-        });
     }
 
     private toSlide(
@@ -256,16 +253,19 @@ export class DashboardHeroSlidesPresenter {
                 return playlist?.portalUrl ?? playlist?.url ?? '';
             },
             tmdbChoice: () =>
-                this.heroTmdb.isEnabled()
-                    ? this.heroTmdb.choiceFor(item)
-                    : undefined,
+                tmdbKey ? this.heroTmdb.choiceFor(item) : undefined,
             imageFailed: (url) =>
                 !!failedImages[url] ||
                 (!!favoriteRecovery && url === favoriteUrl),
         });
         const artwork = resolveDashboardHeroArtwork(
             {
-                backdropUrl: item.backdrop_url || extras?.backdropUrl || null,
+                backdropUrl: savedHeroBackdrop(source, this.heroTmdb),
+                tmdbBackdropUrl: extras?.backdropUrl,
+                provider:
+                    source.kind === 'added'
+                        ? this.addedArtwork.get(source.item)
+                        : undefined,
                 recoveredBackdropUrl:
                     item.source === 'stalker'
                         ? recovered?.backdropUrl

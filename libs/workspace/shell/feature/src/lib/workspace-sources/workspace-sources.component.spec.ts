@@ -15,20 +15,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { MatTooltip } from '@angular/material/tooltip';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
 import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
-import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import {
-    RuntimeCapabilitiesService,
-    SortBy,
-    SortOrder,
-    SortService,
-} from '@iptvnator/services';
+    PlaylistContextFacade,
+    SourcesViewStateService,
+} from '@iptvnator/playlist/shared/util';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { SortBy, SortOrder, SortService } from '@iptvnator/services/sort';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     MenuItemRadioCheckDirective,
@@ -62,10 +62,14 @@ const PLAYLISTS = [
 describe('WorkspaceSourcesComponent', () => {
     let fixture: ComponentFixture<WorkspaceSourcesComponent>;
     let setSortOptions: jest.Mock;
+    const navigate = jest.fn();
+    const activeId = signal<string | null>(null);
 
     beforeEach(async () => {
         localStorage.clear();
         setSortOptions = jest.fn();
+        navigate.mockClear();
+        activeId.set(null);
         await TestBed.configureTestingModule({
             imports: [WorkspaceSourcesComponent, NoopAnimationsModule],
             providers: [
@@ -98,6 +102,11 @@ describe('WorkspaceSourcesComponent', () => {
                             reachability: p._id === 'playlist-2' ? 'bad' : 'ok',
                         }),
                     },
+                },
+                { provide: Router, useValue: { navigate } },
+                {
+                    provide: PlaylistContextFacade,
+                    useValue: { resolvedPlaylistId: activeId },
                 },
                 {
                     provide: SourceRemovalService,
@@ -173,6 +182,7 @@ describe('WorkspaceSourcesComponent', () => {
                         MatDividerModule,
                         MatIconModule,
                         MatMenuModule,
+                        MatTooltip,
                         MenuItemRadioCheckDirective,
                         MenuItemRadioDirective,
                         MockRecentPlaylistsComponent,
@@ -271,6 +281,36 @@ describe('WorkspaceSourcesComponent', () => {
             '.cleanup-trigger .sources-action__count'
         );
         expect(pill?.textContent?.trim()).toBe('1');
+    });
+
+    it('opens the channel editor on the active source, else the first', () => {
+        fixture.detectChanges();
+        const button = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector<HTMLElement>('[data-test-id="sources-edit-channels"]');
+
+        button?.click();
+        activeId.set('playlist-2');
+        button?.click();
+
+        expect(navigate.mock.calls.map(([commands]) => commands[2])).toEqual([
+            PLAYLISTS[0]._id,
+            'playlist-2',
+        ]);
+    });
+
+    it('shows the direction of a date sort as an arrow, and says it', () => {
+        fixture.detectChanges();
+        const trigger = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector<HTMLElement>('.sort-trigger');
+
+        expect(
+            trigger?.querySelector('.sort-label__direction')?.textContent
+        ).toBe('arrow_downward');
+        expect(trigger?.getAttribute('aria-label')).toBe(
+            'WORKSPACE.REFINE_SORT_SECTION: Date added (Newest first)'
+        );
     });
 
     it('offers the source sorts as radio rows with the active one checked', async () => {

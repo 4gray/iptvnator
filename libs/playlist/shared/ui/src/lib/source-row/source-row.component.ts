@@ -23,7 +23,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     isPortalAccountPlaylist,
     PlaylistMeta,
@@ -97,6 +97,7 @@ export class SourceRowComponent {
     readonly activated = output<void>();
     readonly refreshRequested = output<void>();
     readonly editRequested = output<void>();
+    readonly channelsRequested = output<void>();
     readonly removeRequested = output<void>();
     readonly cancelBusyRequested = output<void>();
     readonly playlistInfoRequested = output<void>();

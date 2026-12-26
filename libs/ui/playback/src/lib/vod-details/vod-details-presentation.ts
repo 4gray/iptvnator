@@ -13,12 +13,11 @@ import type {
     TmdbEnrichedCastMember,
     TmdbGenreFacet,
 } from '@iptvnator/shared/interfaces';
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import {
     castMembersFromNames,
+    EXPLORE_MENU_ACTION,
     splitPeopleNames,
     type DetailActionButtonState,
-    type SimilarRailItem,
     type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
 
@@ -40,6 +39,7 @@ export const VOD_DETAILS_MENU_ACTION = {
     ExternalPlayer: 'external-player',
     StartOver: 'start-over',
     ResetProgress: 'reset-progress',
+    Explore: EXPLORE_MENU_ACTION,
 } as const;
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
@@ -93,18 +93,6 @@ export function vodDurationSeconds(
     playbackDurationSeconds: number | null
 ): number {
     return playbackDurationSeconds || parseDurationSeconds(meta.duration);
-}
-
-export function buildSimilarRailItems(
-    items: readonly CrossPortalSimilarItem[]
-): SimilarRailItem[] {
-    return items.map((item) => ({
-        key: `x${item.match.playlistId}-${item.match.xtreamId}`,
-        title: item.title,
-        posterUrl: item.posterUrl,
-        year: item.year,
-        tooltip: `${item.title} — ${item.match.playlistName}`,
-    }));
 }
 
 export function buildPrimaryAction(

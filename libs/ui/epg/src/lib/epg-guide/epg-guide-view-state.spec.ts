@@ -123,7 +123,7 @@ describe('EpgGuideViewState', () => {
     ])(
         'follows midnight while it shows today ($viewing)',
         ({ viewing, moves }) => {
-            jest.useFakeTimers({
+            vi.useFakeTimers({
                 now: new Date(2026, 5, 28, 23, 59, 30).getTime(),
             });
             try {
@@ -132,7 +132,7 @@ describe('EpgGuideViewState', () => {
                 TestBed.flushEffects();
                 const before = state.dayKey();
 
-                jest.advanceTimersByTime(60_000);
+                vi.advanceTimersByTime(60_000);
                 TestBed.flushEffects();
 
                 expect(state.dayKey()).toBe(
@@ -140,26 +140,26 @@ describe('EpgGuideViewState', () => {
                 );
                 expect(state.isToday()).toBe(true);
             } finally {
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
 
     it('stops its clock when destroyed', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             state = create();
             const first = state.nowMs();
 
-            jest.advanceTimersByTime(60_000);
+            vi.advanceTimersByTime(60_000);
             expect(state.nowMs()).toBeGreaterThan(first);
 
             const last = state.nowMs();
             state.destroy();
-            jest.advanceTimersByTime(120_000);
+            vi.advanceTimersByTime(120_000);
             expect(state.nowMs()).toBe(last);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });

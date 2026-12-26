@@ -68,7 +68,7 @@ export function formatClock(seconds: number): string {
  * Watched and remaining time from the same position and duration that draw the
  * progress bar, so the words can never contradict the bar.
  */
-export function progressParts(progress: Progress): {
+function progressParts(progress: Progress): {
     watched: string;
     left?: string;
 } {
@@ -125,6 +125,7 @@ export function setWatchState(
         watched: action === 'watched',
         reset: action === 'reset',
         revision: (old?.revision ?? 0) + 1,
+        activityLocalModifiedAt: now,
         updated: old?.updated ?? now,
     };
     if (!old) return recordProgress(data, progress);

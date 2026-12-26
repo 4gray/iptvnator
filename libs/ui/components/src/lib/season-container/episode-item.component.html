@@ -74,8 +74,8 @@
 
 <div class="episode-item__text">
     <div class="episode-item__title-row">
-        <h4 class="episode-item__title">{{ item.title }}</h4>
-        @if (timeLabel() || airDate()) {
+        <h3 class="episode-item__title">{{ item.title }}</h3>
+        @if (timeLabel() || airDate() || qualityLabel()) {
             <small class="episode-item__meta">
                 @if (timeLabel(); as time) {
                     {{ time.key | translate: time.params }}
@@ -84,6 +84,12 @@
                     ·
                 }
                 {{ airDate() }}
+                @if (qualityLabel(); as quality) {
+                    @if (timeLabel() || airDate()) {
+                        ·
+                    }
+                    <span data-testid="episode-quality">{{ quality }}</span>
+                }
             </small>
         }
         @if (bare()) {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type {
     DownloadLibraryEntity,
     DownloadSeriesCardViewModel,
@@ -155,8 +155,8 @@ describe('DownloadLibraryComponent', () => {
             },
         ]);
         await fixture.whenStable();
-        const actions = jest.fn(),
-            open = jest.fn();
+        const actions = vi.fn(),
+            open = vi.fn();
         component.itemAction.subscribe(actions);
         component.openRequested.subscribe(open);
         fixture.nativeElement

@@ -1,0 +1,192 @@
+// Bottom-right like the Up next card (the two never overlap in time: one runs
+// at the start of an episode, the other at its end), inside the controls host
+// (the `player-controls` container) whose `--pc-*` palette it reads, in the
+// card's glass: same border, radius and shadow. It can
+// show while the controls are hidden, so it sits low over the video and
+// moves above the dock whenever the dock is shown.
+:host {
+    position: absolute;
+    right: 32px;
+    bottom: 40px;
+    z-index: 3;
+    display: flex;
+    gap: var(--app-space-2);
+    transition: bottom 180ms ease-out;
+}
+
+:host(.player-skip--raised) {
+    bottom: 136px;
+}
+
+:host(.player-skip--compact) {
+    right: 12px;
+    bottom: 20px;
+}
+
+:host(.player-skip--compact.player-skip--raised) {
+    bottom: 92px;
+}
+
+.player-skip__button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-height: 44px;
+    padding: 0 var(--app-space-4) 0 var(--app-space-5);
+    color: var(--pc-text, #e7ecf3);
+    background: var(--pc-glass-bg-dense, rgba(12, 16, 23, 0.86));
+    border: 1px solid var(--pc-glass-border, rgba(255, 255, 255, 0.09));
+    border-radius: var(--app-radius-2xl);
+    box-shadow: var(--app-elev-3);
+    backdrop-filter: blur(18px) saturate(1.3);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--app-text-lg);
+    font-weight: 600;
+    // The controls host is transparent to the mouse; the button opts back in.
+    pointer-events: auto;
+    position: relative;
+    white-space: nowrap;
+    animation: player-skip-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition:
+        background 120ms ease-out,
+        transform 120ms ease-out;
+}
+
+// "Undo" is the quieter follow-up: icon first, dimmer text.
+.player-skip__button--undo {
+    padding: 0 var(--app-space-5) 0 var(--app-space-4);
+    color: var(--pc-text-secondary, #aab4c4);
+    font-weight: 500;
+}
+
+.player-skip__button:hover {
+    color: var(--pc-text, #e7ecf3);
+    background: rgba(12, 16, 23, 0.94);
+    transform: translateY(-1px);
+}
+
+.player-skip__button:focus-visible {
+    outline: 2px solid var(--pc-text, #e7ecf3);
+    outline-offset: 2px;
+}
+
+.player-skip__button mat-icon {
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+}
+
+:host(.player-skip--compact) .player-skip__button {
+    min-height: 36px;
+    padding: 0 var(--app-space-2-5) 0 var(--app-space-4);
+    font-size: var(--app-text-md);
+}
+
+// The compact button stays 36px tall so it covers less of a small picture;
+// its hit area still reaches 44px.
+:host(.player-skip--compact) .player-skip__button::before {
+    position: absolute;
+    inset: calc(var(--app-space-1) * -1) 0;
+    content: '';
+}
+
+:host(.player-skip--compact) .player-skip__button--undo {
+    padding: 0 var(--app-space-4) 0 var(--app-space-2-5);
+}
+
+// The one-time question about online intro times: the same glass, wider,
+// with the text wrapping inside a fixed measure.
+.player-skip__consent {
+    display: grid;
+    gap: var(--app-space-2);
+    // Measured against the player (the controls host is a size container),
+    // not the window: an inline player can be much narrower than the page.
+    box-sizing: border-box;
+    width: min(340px, calc(100cqw - 2 * var(--app-space-6)));
+    padding: var(--app-space-4);
+    color: var(--pc-text, #e7ecf3);
+    background: var(--pc-glass-bg-dense, rgba(12, 16, 23, 0.86));
+    border: 1px solid var(--pc-glass-border, rgba(255, 255, 255, 0.09));
+    border-radius: var(--app-radius-2xl);
+    box-shadow: var(--app-elev-3);
+    backdrop-filter: blur(18px) saturate(1.3);
+    pointer-events: auto;
+    animation: player-skip-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.player-skip__consent-title,
+.player-skip__consent-text {
+    margin: 0;
+}
+
+.player-skip__consent-title {
+    font-size: var(--app-text-lg);
+    font-weight: 600;
+}
+
+.player-skip__consent-text {
+    color: var(--pc-text-secondary, #aab4c4);
+    font-size: var(--app-text-md);
+    line-height: 1.45;
+}
+
+.player-skip__consent-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-1);
+}
+
+.player-skip__consent-action {
+    min-height: 36px;
+    padding: 0 var(--app-space-4);
+    color: var(--pc-text-secondary, #aab4c4);
+    background: transparent;
+    border: 0;
+    border-radius: var(--app-radius-lg);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--app-text-md);
+    font-weight: 600;
+}
+
+.player-skip__consent-action--primary {
+    color: #0c1017;
+    background: var(--pc-text, #e7ecf3);
+}
+
+.player-skip__consent-action:hover {
+    color: var(--pc-text, #e7ecf3);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.player-skip__consent-action--primary:hover {
+    color: #0c1017;
+    background: #fff;
+}
+
+.player-skip__consent-action:focus-visible {
+    outline: 2px solid var(--pc-text, #e7ecf3);
+    outline-offset: 2px;
+}
+
+@keyframes player-skip-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host,
+    .player-skip__button,
+    .player-skip__consent {
+        animation: none;
+        transition: none;
+    }
+}

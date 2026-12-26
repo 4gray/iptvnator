@@ -21,6 +21,14 @@ concurrency:
 permissions:
     contents: read
 
+# A stalled git fetch fails after 60 s below 1000 B/s instead of hanging for
+# 10+ minutes; actions/checkout then retries it (3 attempts). Healthy checkouts
+# took at most 41 s, full history included. e2e-tests.yaml repeats these values:
+# a caller's env does not reach a reusable workflow.
+env:
+    GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+    GIT_HTTP_LOW_SPEED_TIME: '60'
+
 jobs:
     # Combines the dependency-free PR/workflow gates and merge-diff scope
     # checks into one fast runner so they do not each queue for a runner slot
@@ -49,11 +57,6 @@ jobs:
             - name: Validate release note format
               if: github.event_name == 'pull_request'
               run: node tools/release/build-release-notes.mjs --validate
-
-            # The webOS/Tizen package version must equal package.json's release
-            # version (a release cut runs tv-version.mjs --apply).
-            - name: TV package version follows the release
-              run: node tools/release/tv-version.mjs --check
 
             # Labels are fetched live rather than read from the (stale) event
             # payload, so applying `no-release-note` or `cross-platform-e2e`
@@ -135,10 +138,10 @@ jobs:
                   fetch-depth: 0
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -227,10 +230,10 @@ jobs:
                   fetch-depth: 2
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -378,10 +381,10 @@ jobs:
               uses: actions/checkout@v7
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -455,10 +458,10 @@ jobs:
                   fetch-depth: 2
 
             - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
+              uses: pnpm/action-setup@v6.1.1
 
             - name: Setup Node.js
-              uses: actions/setup-node@v7
+              uses: actions/setup-node@v7.2.0
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
@@ -472,6 +475,26 @@ jobs:
             - name: Validate Nx dependency version policy
               run: pnpm run deps:nx:validate
 
+            # No unused files; unused exports only go down
+            # (tools/knip/check-unused-code.mjs, knip.json).
+            - name: Validate unused code
+              run: pnpm run code:unused:validate
+
+            # Functions over complexity 20 or 150 lines only shrink
+            # (tools/eslint/check-function-size.mjs).
+            - name: Validate function size
+              run: pnpm run code:function-size:validate
+
+            # Every kill switch is registered with the release it must be gone
+            # by, and none outlives it (tools/kill-switches/kill-switches.json).
+            - name: Validate kill switches
+              run: pnpm run code:kill-switches:validate
+
+            # Raw console.* calls in production code only go down; new code
+            # logs through createLogger() (tools/eslint/check-console-usage.mjs).
+            - name: Validate console usage
+              run: pnpm run code:console:validate
+
             - name: Validate Vite dev-server transform filter patch
               run: pnpm run deps:vite:test
 
@@ -483,6 +506,9 @@ jobs:
 
             - name: Validate mpegts.js loader abort patch
               run: pnpm run deps:mpegts:test
+
+            - name: Validate side-effect-free libraries
+              run: pnpm run libs:side-effects:validate
 
             - name: Validate the font weight scale
               run: pnpm run styles:font-weights:validate
@@ -541,6 +567,16 @@ jobs:
             # (tools/nx/check-kit-controls.mjs).
             - name: Validate UI-kit buttons and pickers
               run: pnpm run ui:kit-controls:validate
+
+            # Text inputs and textareas use the compact app-field: the
+            # mat-form-fields that wrap no mat-select only go down, per file
+            # (tools/nx/check-text-form-fields.mjs, baseline in
+            # tools/nx/text-form-fields-baseline.json). HEAD^1 is the PR's
+            # base (fetch-depth: 2): its baseline caps this one.
+            - name: Validate compact text fields
+              run: |
+                  pnpm run ui:text-fields:test
+                  node tools/nx/check-text-form-fields.mjs --base HEAD^1
 
             # m3-theme.scss themes only the Material components the app
             # imports; a new import without a theme entry renders unthemed.

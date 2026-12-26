@@ -140,13 +140,13 @@ const jsonLd = buildFeaturePageSchema({
     }}
   />
 
-  <DownloadSection id="unlocked" eyebrow="What you get" title="One login," accent="the whole library" lead="Everything the provider exposes through the API, organized the way a desktop app should organize it.">
+  <DownloadSection id="unlocked" title="One login," accent="the whole library" lead="Everything the provider exposes through the API, organized the way a desktop app should organize it.">
     <FeatureList items={unlocked} />
   </DownloadSection>
 
-  <DownloadSection id="series" eyebrow="Series" title="Seasons, episodes," accent="progress">
+  <DownloadSection id="series" title="Seasons, episodes," accent="progress">
     <div class="grid gap-8 lg:grid-cols-2 lg:items-center">
-      <div class="space-y-4 text-base leading-relaxed text-surface-400">
+      <div class="space-y-4 text-base leading-relaxed text-surface-300">
         <p>
           A series opens with its seasons as tabs and the episodes of the selected season below, with stills and
           descriptions from the provider or from TMDB when enrichment is on. IPTVnator remembers the position in every
@@ -158,13 +158,13 @@ const jsonLd = buildFeaturePageSchema({
           episode by episode for offline viewing.
         </p>
       </div>
-      <figure class="overflow-hidden rounded-xl border border-surface-600/60 bg-surface-900/60 p-2">
+      <figure class="overflow-hidden rounded-xl">
         <img
           src="/iptvnator/blog/v0-23/screenshots/xtream-series-season-open-dark.png"
           alt="Series details with season tabs and the episode list of a season"
           width={2560}
           height={1440}
-          class="h-auto w-full rounded-lg"
+          class="h-auto w-full"
           loading="lazy"
           decoding="async"
         />
@@ -172,17 +172,17 @@ const jsonLd = buildFeaturePageSchema({
     </div>
   </DownloadSection>
 
-  <DownloadSection id="connection" eyebrow="Under the hood" title="Connection" accent="details">
+  <DownloadSection id="connection" title="Connection" accent="details">
     <SpecList items={connection} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="Xtream Codes">
+  <DownloadSection id="faq" title="Questions about" accent="Xtream Codes">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['xtream-codes-setup-guide', 'stalker-portal-setup-guide', 'why-external-players-help']} />
     <div class="mt-10">
       <OfficialSourcesNote />

@@ -79,7 +79,7 @@ function normalizeContentType(
 }
 
 function readArrayCount(value: unknown): number | null {
-    let isArray = false;
+    let isArray: boolean;
     try {
         isArray = Array.isArray(value);
     } catch {

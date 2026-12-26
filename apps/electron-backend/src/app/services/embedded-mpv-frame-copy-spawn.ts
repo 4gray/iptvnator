@@ -17,6 +17,8 @@ export interface FrameCopyHelperSpawnRequest {
     helperLaunchFileSystem?: LinuxFrameCopyHelperLaunchFileSystem;
     helperPath: string;
     initialVolume?: number;
+    /** The session's setting (`!Settings.embeddedMpvScreenResolution`). */
+    renderAtVideoSize?: boolean;
     resolveRuntimeMode: () => EmbeddedMpvFrameCopyRuntimeMode | null;
     scale: number;
     sessionId: string;
@@ -30,6 +32,37 @@ export interface FrameCopyHelperSpawnPlan {
     width: number;
 }
 
+/**
+ * Whether the helper renders at the video's own size while no subtitles are
+ * shown. The setting decides; `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE`
+ * (`1`/`0`) overrides it for diagnostics and measurements. See "Frame-Copy
+ * Engine" in docs/architecture/embedded-mpv-native.md.
+ */
+function isFrameCopyVideoSizeRenderingEnabled(
+    setting: boolean,
+    environment: NodeJS.ProcessEnv
+): boolean {
+    const override = environment.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+    if (override === '1') return true;
+    if (override === '0') return false;
+    return setting;
+}
+
+/**
+ * Kill switch for zero-copy VideoToolbox decoding on macOS: the copying
+ * decoder is what `hwdec=auto` selected before the runtime had the interop.
+ * The native-view addon reads the same variable.
+ */
+export function frameCopyHwdecArgs(
+    platform: NodeJS.Platform,
+    environment: NodeJS.ProcessEnv
+): string[] {
+    return platform === 'darwin' &&
+        environment.IPTVNATOR_DISABLE_EMBEDDED_MPV_ZERO_COPY_DECODING === '1'
+        ? ['--hwdec', 'videotoolbox-copy']
+        : [];
+}
+
 export function resolveFrameCopyHelperSpawn(
     request: FrameCopyHelperSpawnRequest
 ): FrameCopyHelperSpawnPlan {
@@ -39,6 +72,7 @@ export function resolveFrameCopyHelperSpawn(
         helperLaunchFileSystem,
         helperPath,
         initialVolume,
+        renderAtVideoSize,
         resolveRuntimeMode,
         scale,
         sessionId,
@@ -64,6 +98,21 @@ export function resolveFrameCopyHelperSpawn(
         // Session options follow as the first stdin line (see
         // buildMpvOptionsPreamble), never as arguments `ps` could read.
         '--mpv-options-stdin',
+        // Render at the video's own size (capped at the viewport) while no
+        // subtitles are shown and let the canvas scale it up.
+        ...(isFrameCopyVideoSizeRenderingEnabled(
+            renderAtVideoSize === true,
+            process.env
+        )
+            ? ['--render-at-video-size']
+            : []),
+        // Kill switch: publish each frame when the next one renders, as the
+        // helper did before (tools/kill-switches/kill-switches.json).
+        ...(process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_DEFERRED_PUBLISH ===
+        '1'
+            ? ['--deferred-publish']
+            : []),
+        ...frameCopyHwdecArgs(process.platform, process.env),
     ];
 
     if (process.platform !== 'linux') {

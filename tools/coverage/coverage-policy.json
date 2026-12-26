@@ -54,6 +54,20 @@
         "description": "Tier A projects collect and trend source coverage. Tier B projects are validated without percentage coverage. Tier C projects are excluded from the source coverage baseline.",
         "tierA": [
             {
+                "name": "shared-epg-store",
+                "root": "libs/shared/epg-store",
+                "sourceRoot": "libs/shared/epg-store/src",
+                "validationCommand": "pnpm nx test shared-epg-store",
+                "e2eTags": ["@epg"]
+            },
+            {
+                "name": "shared-epg-parser",
+                "root": "libs/shared/epg-parser",
+                "sourceRoot": "libs/shared/epg-parser/src",
+                "validationCommand": "pnpm nx test shared-epg-parser",
+                "e2eTags": ["@epg"]
+            },
+            {
                 "name": "shared-epg",
                 "root": "libs/shared/epg",
                 "sourceRoot": "libs/shared/epg/src",
@@ -95,6 +109,27 @@
                 "sourceRoot": "libs/services/src",
                 "validationCommand": "pnpm nx test services",
                 "e2eTags": ["@m3u", "@persistence", "@settings"]
+            },
+            {
+                "name": "shared-server-storage",
+                "root": "libs/shared/server-storage",
+                "sourceRoot": "libs/shared/server-storage/src",
+                "validationCommand": "pnpm nx test shared-server-storage",
+                "e2eTags": ["@self-hosted"]
+            },
+            {
+                "name": "shared-sync",
+                "root": "libs/shared/sync",
+                "sourceRoot": "libs/shared/sync/src",
+                "validationCommand": "pnpm nx test shared-sync",
+                "e2eTags": ["@persistence", "@self-hosted"]
+            },
+            {
+                "name": "shared-tmdb-runtime",
+                "root": "libs/shared/tmdb-runtime",
+                "sourceRoot": "libs/shared/tmdb-runtime/src",
+                "validationCommand": "pnpm nx test shared-tmdb-runtime",
+                "e2eTags": ["@tmdb"]
             },
             {
                 "name": "epg-data-access",
@@ -158,6 +193,13 @@
                 "sourceRoot": "libs/portal/catalog/feature/src",
                 "validationCommand": "pnpm nx test portal-catalog-feature",
                 "e2eTags": ["@xtream", "@stalker"]
+            },
+            {
+                "name": "portal-channel-editor-feature",
+                "root": "libs/portal/channel-editor/feature",
+                "sourceRoot": "libs/portal/channel-editor/feature/src",
+                "validationCommand": "pnpm nx test portal-channel-editor-feature",
+                "e2eTags": ["@m3u", "@xtream", "@stalker"]
             },
             {
                 "name": "portal-downloads-feature",
@@ -272,6 +314,13 @@
                 "e2eTags": ["@mobile", "@electron"]
             },
             {
+                "name": "ui-motion",
+                "root": "libs/ui/motion",
+                "sourceRoot": "libs/ui/motion/src",
+                "validationCommand": "pnpm nx test ui-motion",
+                "e2eTags": ["@a11y"]
+            },
+            {
                 "name": "ui-state",
                 "root": "libs/ui/state",
                 "sourceRoot": "libs/ui/state/src",
@@ -284,6 +333,13 @@
                 "sourceRoot": "libs/ui/epg/src",
                 "validationCommand": "pnpm nx test ui-epg",
                 "e2eTags": ["@epg"]
+            },
+            {
+                "name": "shared-portals",
+                "root": "libs/ui/shared-portals",
+                "sourceRoot": "libs/ui/shared-portals/src",
+                "validationCommand": "pnpm nx test shared-portals",
+                "e2eTags": ["@stalker", "@xtream"]
             },
             {
                 "name": "@iptvnator/pipes",
@@ -305,6 +361,41 @@
                 "sourceRoot": "libs/workspace/dashboard/data-access/src",
                 "validationCommand": "pnpm nx test workspace-dashboard-data-access",
                 "e2eTags": ["@dashboard", "@persistence"]
+            },
+            {
+                "name": "workspace-runtime-data-access",
+                "root": "libs/workspace/runtime/data-access",
+                "sourceRoot": "libs/workspace/runtime/data-access/src",
+                "validationCommand": "pnpm nx test workspace-runtime-data-access",
+                "e2eTags": ["@settings", "@persistence", "@pwa"]
+            },
+            {
+                "name": "workspace-settings-feature",
+                "root": "libs/workspace/settings/feature",
+                "sourceRoot": "libs/workspace/settings/feature/src",
+                "validationCommand": "pnpm nx test workspace-settings-feature",
+                "e2eTags": ["@settings", "@persistence"]
+            },
+            {
+                "name": "workspace-profiles-ui",
+                "root": "libs/workspace/profiles/ui",
+                "sourceRoot": "libs/workspace/profiles/ui/src",
+                "validationCommand": "pnpm nx test workspace-profiles-ui",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-profiles-util",
+                "root": "libs/workspace/profiles/util",
+                "sourceRoot": "libs/workspace/profiles/util/src",
+                "validationCommand": "pnpm nx test workspace-profiles-util",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-release-notes-ui",
+                "root": "libs/workspace/release-notes/ui",
+                "sourceRoot": "libs/workspace/release-notes/ui/src",
+                "validationCommand": "pnpm nx test workspace-release-notes-ui",
+                "e2eTags": ["@settings"]
             },
             {
                 "name": "workspace-dashboard-feature",
@@ -440,11 +531,6 @@
                 "name": "remote-control",
                 "root": "libs/ui/remote-control",
                 "reason": "Small phone UI: focused specs cover its labels and language choice; validate the rest through remote-control flows."
-            },
-            {
-                "name": "shared-portals",
-                "root": "libs/ui/shared-portals",
-                "reason": "Type-only library after the dead epg-view/live-epg-panel components were removed; only the LiveEpgPanelSummary interface remains, so there is no runtime code to unit test."
             }
         ]
     },

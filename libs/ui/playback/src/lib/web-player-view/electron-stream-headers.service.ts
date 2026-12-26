@@ -1,5 +1,17 @@
 import { Injectable } from '@angular/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('ElectronStreamHeaders');
+
+/**
+ * Whether the main process scopes requests to the selected stream. The same
+ * scope adds the CORS header a provider leaves out. Feature-detects the bridge
+ * method: partial bridges (tests, older preloads) must behave like the PWA.
+ */
+export function supportsScopedStreamRequests(): boolean {
+    return typeof window.electron?.setUserAgent === 'function';
+}
 
 function getHeaderValue(
     headers: ResolvedPortalPlayback['headers'] | undefined,
@@ -76,10 +88,7 @@ export class ElectronStreamHeadersService {
                 origin
             )
             .catch((error: unknown) => {
-                console.warn(
-                    '[ElectronStreamHeaders] Failed to configure request headers:',
-                    error
-                );
+                logger.warn('Failed to configure request headers:', error);
                 return true;
             })
             .then(() => sequence === this.syncSequence);
@@ -102,7 +111,14 @@ export class ElectronStreamHeadersService {
         this.syncSequence += 1;
         this.currentScopeUrl = null;
         void window.electron
-            .setUserAgent(undefined, undefined, streamUrl)
+            .setUserAgent(
+                undefined,
+                undefined,
+                streamUrl,
+                undefined,
+                undefined,
+                true
+            )
             .catch(() => undefined);
     }
 }

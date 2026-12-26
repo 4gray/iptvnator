@@ -6,6 +6,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { ActorFilmographyCredit } from '@iptvnator/shared/tmdb';
 import { Kind, Media, ProviderClient } from '@iptvnator/tv/util';
+import { catalogLookupPageLimit } from './catalog-lookup-limit';
 
 export type FilmographyMatch =
     | { status: 'found'; item: Media }
@@ -104,7 +105,8 @@ export async function findFilmographyTitle(
             const seen = new Set<string>();
             let complete = false;
             try {
-                for (let page = 0; page < 20; page++) {
+                let limit = catalogLookupPageLimit();
+                for (let page = 0; page < limit; page++) {
                     if (signal.aborted)
                         throw new DOMException('Aborted', 'AbortError');
                     const catalog = await provider.catalog(
@@ -115,6 +117,8 @@ export async function findFilmographyTitle(
                         signal,
                         'provider'
                     );
+                    if (page === 0)
+                        limit = catalogLookupPageLimit(catalog.pageSize);
                     if (signal.aborted)
                         throw new DOMException('Aborted', 'AbortError');
                     const before = seen.size;

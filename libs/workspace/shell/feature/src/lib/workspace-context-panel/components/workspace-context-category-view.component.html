@@ -11,7 +11,10 @@
         @for (item of items(); track $index) {
             <button
                 type="button"
-                class="nav-item category-item"
+                class="nav-item"
+                [class.category-item]="!item.appRow"
+                [class.category-all-row]="item.appRow"
+                [class.category-new-row]="item.accent === 'new'"
                 (keydown)="onCategoryKeydown($event)"
                 [attr.data-category-id]="
                     $any(item).category_id ?? $any(item).xtream_id ?? item.id
@@ -36,7 +39,11 @@
                         }}
                     }
                 </span>
-                @if (showCounts()) {
+                @if (item.ownCount !== undefined) {
+                    <div class="item-count app-count-badge">
+                        {{ item.ownCount }}
+                    </div>
+                } @else if (showCounts()) {
                     @if (countDisplayMode() === 'loading') {
                         <div
                             class="item-count item-count--loading"
@@ -57,6 +64,7 @@
             <app-state-view
                 variant="no-results"
                 size="panel"
+                [headingLevel]="3"
                 [heading]="'PORTALS.EMPTY_LIST_VIEW.TITLE' | translate"
                 [description]="
                     'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS' | translate
@@ -68,6 +76,7 @@
     <app-state-view
         class="category-empty-state"
         size="panel"
+        [headingLevel]="3"
         icon="category"
         [heading]="'PORTALS.NO_CATEGORIES' | translate"
     />

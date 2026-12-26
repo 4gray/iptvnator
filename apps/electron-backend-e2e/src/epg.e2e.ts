@@ -13,6 +13,7 @@ import {
     goToDashboard,
     importM3uPlaylistFromUrl,
     launchElectronApp,
+    openGlobalFavorites,
     openWorkspaceSection,
     openSettings,
     openSettingsSection,
@@ -327,14 +328,14 @@ test.describe('Electron EPG', () => {
                 .locator('.epg-source-row input')
                 .first();
             await field.fill('guide.xml');
-            // Material reveals errors once the control is touched.
+            // Settings reveals a field's error once it is touched.
             await field.blur();
             await expect(
-                app.mainWindow.locator('.epg-source-row mat-error')
+                app.mainWindow.locator('.epg-source-row .app-field__error')
             ).toBeVisible();
             await field.fill(localGuide);
             await expect(
-                app.mainWindow.locator('.epg-source-row mat-error')
+                app.mainWindow.locator('.epg-source-row .app-field__error')
             ).toHaveCount(0);
 
             // Native dialogs cannot be driven from Playwright: stub them in
@@ -466,6 +467,9 @@ test.describe('Electron EPG', () => {
             await expect(
                 app.mainWindow.locator('.epg-progress-panel .status-complete')
             ).toHaveCount(1);
+            await expect(
+                app.mainWindow.locator('app-epg-source-status .status--archive')
+            ).toHaveText(/Oldest kept:\s*Mar 2[78], 2026/);
             epgServer.setBody(
                 epgFixtureXml.replace('Guide Bulletin', 'Updated Bulletin')
             );
@@ -1162,10 +1166,16 @@ test.describe('Electron EPG', () => {
                 .filter({ hasText: 'Mirror News' })
                 .first();
             await expect(card).toBeVisible({ timeout: 20000 });
-            await expect(card.locator('.rail__channel-now')).toContainText(
+            await expect(card.locator('.live-channel-card__now')).toContainText(
                 'Other Playlist Bulletin',
                 { timeout: 30000 }
             );
+
+            // Favorites never scopes by source, so its row answers alike.
+            await openGlobalFavorites(app.mainWindow);
+            await expect(
+                channelItemByTitle(app.mainWindow, 'Mirror News')
+            ).toContainText('Other Playlist Bulletin', { timeout: 30000 });
         } finally {
             await closeElectronApp(app);
             await guidelessServer.close();

@@ -3,8 +3,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
-import { ProfileSwitchService } from '../services/profile-switch.service';
-import { ProfilesRuntime } from '../services/profiles-runtime';
+import {
+    ProfileSwitchService,
+    ProfilesRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 import { ProfileChoiceService } from './profile-choice.service';
 import {
     ADULT_ID,
@@ -13,7 +15,7 @@ import {
     ok,
     PIN_ID,
     syntheticProfile,
-} from './profiles.stub';
+} from '@iptvnator/workspace/runtime/data-access/testing';
 
 function setup(
     options: { hasPin?: boolean; leave?: boolean; forced?: boolean } = {}

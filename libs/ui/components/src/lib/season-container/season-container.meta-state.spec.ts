@@ -6,7 +6,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
 import { SeasonDownloadCoordinator } from '@iptvnator/portal/shared/data-access';
 import { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { SeasonContainerComponent } from './season-container.component';
 
 // Loading skeleton, full rows and bare rows of the season container,
@@ -70,9 +70,9 @@ describe('SeasonContainerComponent metadata state', () => {
                         downloads: signal([]),
                     },
                 },
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 SeasonDownloadCoordinator,
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
             ],
         }).compileComponents();
 
@@ -246,24 +246,24 @@ describe('SeasonContainerComponent metadata state', () => {
     });
 
     it('stops waiting for metadata after the cap and renders the provider rows', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             fixture.componentRef.setInput('metadataLoading', true);
             setRequiredInputs(bareSeason());
             fixture.detectChanges();
             expect(component.metaState()).toBe('loading');
 
-            jest.advanceTimersByTime(3999);
+            vi.advanceTimersByTime(3999);
             fixture.detectChanges();
             expect(component.metaState()).toBe('loading');
 
-            jest.advanceTimersByTime(1);
+            vi.advanceTimersByTime(1);
             fixture.detectChanges();
             expect(component.metaState()).toBe('bare');
             expect(all('[data-testid="episode-skeleton"]')).toHaveLength(0);
             expect(all('.episode-item')).toHaveLength(3);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });

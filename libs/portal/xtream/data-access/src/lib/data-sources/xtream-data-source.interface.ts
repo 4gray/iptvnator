@@ -21,10 +21,7 @@ import {
 // Re-export for backward compatibility
 export type { PlaybackPositionData };
 
-export {
-    XTREAM_CONTENT_TYPES,
-    type XtreamContentType,
-} from '@iptvnator/shared/interfaces';
+export { XTREAM_CONTENT_TYPES } from '@iptvnator/shared/interfaces';
 
 /** Captured from the content that actually starts playback, not a later catalog lookup. */
 export interface XtreamPlayedContent extends ContentMetadataPatch {
@@ -57,6 +54,8 @@ export interface XtreamPlaylistData {
     name: string;
     title?: string; // Alias for name, used in some templates
     updateDate?: number;
+    /** When the source was added (ISO); the catalog date until a refresh. */
+    importDate?: string;
     serverUrl: string;
     username: string;
     password: string;
@@ -80,11 +79,16 @@ export interface XtreamContentItem {
     title: string;
     rating: string;
     added: string;
+    catalog_added?: number | null;
+    /** Desktop only: position in the provider's list after a merging refresh. */
+    provider_order?: number | null;
     poster_url: string;
     backdrop_url?: string | null;
     tmdb_id?: number | null;
     release_year?: number | null;
     original_title?: string | null;
+    /** Provider genre text of a movie or series ("Drama, Crime") */
+    genre?: string | null;
     epg_channel_id?: string | null;
     tv_archive?: number | null;
     tv_archive_duration?: number | null;
@@ -164,7 +168,7 @@ export function mapCategoryTypeToDbType(type: CategoryType): DbCategoryType {
 /**
  * Progress callback for bulk operations
  */
-export type ProgressCallback = (count: number) => void;
+type ProgressCallback = (count: number) => void;
 
 export interface XtreamOperationOptions {
     /** Renderer-local cancellation; never serialized across IPC. */
@@ -173,6 +177,30 @@ export interface XtreamOperationOptions {
     sessionId?: string;
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
+    /**
+     * Awaited before a read leaves the saved catalog: before an incomplete
+     * import is cleared and before the provider is asked. Rejecting keeps
+     * the catalog untouched. Renderer-local; never serialized across IPC.
+     */
+    beforeRemote?: () => Promise<void>;
+    /**
+     * Browser only: also return channels of hidden categories. SQLite reads
+     * always return them. Locked categories stay out either way.
+     */
+    includeHidden?: boolean;
+}
+
+/** Waits for `beforeRemote`, when the caller set one. */
+export const awaitRemoteGate = (
+    options?: XtreamOperationOptions
+): Promise<void> | undefined => options?.beforeRemote?.();
+
+/** The account check did not answer "active", so no import may start. */
+export class XtreamAccountNotActiveError extends Error {
+    constructor() {
+        super('Xtream account is not active.');
+        this.name = 'XtreamAccountNotActiveError';
+    }
 }
 
 /**
@@ -304,6 +332,19 @@ export interface IXtreamDataSource {
     getCachedContent(
         playlistId: string,
         type: StreamType
+    ): Promise<XtreamContentItem[]>;
+
+    /**
+     * The first `limit` rows of a saved movie or series list, in the order
+     * the catalog view shows when no category, search, filter or other sort
+     * is chosen, so that the view can paint them before `getContent` has
+     * returned the whole list. Empty when the saved list is not complete.
+     * Only a source with a local catalog implements it.
+     */
+    getContentHead?(
+        playlistId: string,
+        type: Exclude<StreamType, 'live'>,
+        limit: number
     ): Promise<XtreamContentItem[]>;
 
     // =========================================================================

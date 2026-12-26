@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import {
     EmbeddedMpvSession,
@@ -9,69 +10,69 @@ import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller'
 describe('EmbeddedMpvSessionController', () => {
     let electron: {
         platform: string;
-        getEmbeddedMpvSupport: jest.Mock;
-        prepareEmbeddedMpv: jest.Mock;
-        createEmbeddedMpvSession: jest.Mock;
-        loadEmbeddedMpvPlayback: jest.Mock;
-        disposeEmbeddedMpvSession: jest.Mock;
-        setEmbeddedMpvBounds: jest.Mock;
-        onEmbeddedMpvSessionUpdate: jest.Mock;
-        setEmbeddedMpvPaused: jest.Mock;
-        seekEmbeddedMpv: jest.Mock;
-        seekEmbeddedMpvBy: jest.Mock;
-        setEmbeddedMpvVolume: jest.Mock;
+        getEmbeddedMpvSupport: Mock;
+        prepareEmbeddedMpv: Mock;
+        createEmbeddedMpvSession: Mock;
+        loadEmbeddedMpvPlayback: Mock;
+        disposeEmbeddedMpvSession: Mock;
+        setEmbeddedMpvBounds: Mock;
+        onEmbeddedMpvSessionUpdate: Mock;
+        setEmbeddedMpvPaused: Mock;
+        seekEmbeddedMpv: Mock;
+        seekEmbeddedMpvBy: Mock;
+        setEmbeddedMpvVolume: Mock;
     };
     let sessionUpdate: ((session: EmbeddedMpvSession) => void) | null;
-    let unsubscribeSessionUpdate: jest.Mock;
+    let unsubscribeSessionUpdate: Mock;
     let testingModuleDestroyed: boolean;
 
     beforeEach(() => {
         // Fake timers before anything else: the controller's startup chain is
         // driven from here (see `waitFor`), and the rAF shim below defers
         // through `setTimeout`, so it has to resolve to the faked one.
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         testingModuleDestroyed = false;
         sessionUpdate = null;
-        unsubscribeSessionUpdate = jest.fn();
+        unsubscribeSessionUpdate = vi.fn();
         electron = {
             platform: 'darwin',
-            getEmbeddedMpvSupport: jest.fn().mockResolvedValue({
+            getEmbeddedMpvSupport: vi.fn().mockResolvedValue({
                 supported: true,
                 platform: 'darwin',
             }),
-            prepareEmbeddedMpv: jest.fn().mockResolvedValue({
+            prepareEmbeddedMpv: vi.fn().mockResolvedValue({
                 supported: true,
                 platform: 'darwin',
             }),
-            createEmbeddedMpvSession: jest
+            createEmbeddedMpvSession: vi
                 .fn()
                 .mockResolvedValue(createSession({ id: 'mpv-1' })),
-            loadEmbeddedMpvPlayback: jest.fn().mockResolvedValue(undefined),
-            disposeEmbeddedMpvSession: jest.fn().mockResolvedValue(undefined),
-            setEmbeddedMpvBounds: jest.fn().mockResolvedValue(undefined),
-            onEmbeddedMpvSessionUpdate: jest.fn((callback) => {
+            loadEmbeddedMpvPlayback: vi.fn().mockResolvedValue(undefined),
+            disposeEmbeddedMpvSession: vi.fn().mockResolvedValue(undefined),
+            setEmbeddedMpvBounds: vi.fn().mockResolvedValue(undefined),
+            onEmbeddedMpvSessionUpdate: vi.fn((callback) => {
                 sessionUpdate = callback;
                 return unsubscribeSessionUpdate;
             }),
-            setEmbeddedMpvPaused: jest.fn().mockResolvedValue(
+            setEmbeddedMpvPaused: vi.fn().mockResolvedValue(
                 createSession({
                     id: 'mpv-1',
                     status: 'paused',
                 })
             ),
-            seekEmbeddedMpv: jest.fn().mockResolvedValue(
+            seekEmbeddedMpv: vi.fn().mockResolvedValue(
                 createSession({
                     id: 'mpv-1',
                     positionSeconds: 15,
                 })
             ),
-            seekEmbeddedMpvBy: jest.fn().mockResolvedValue(
+            seekEmbeddedMpvBy: vi.fn().mockResolvedValue(
                 createSession({
                     id: 'mpv-1',
                     positionSeconds: 15,
                 })
             ),
-            setEmbeddedMpvVolume: jest.fn().mockResolvedValue(
+            setEmbeddedMpvVolume: vi.fn().mockResolvedValue(
                 createSession({
                     id: 'mpv-1',
                     volume: 0.25,
@@ -85,8 +86,8 @@ describe('EmbeddedMpvSessionController', () => {
         Object.defineProperty(globalThis, 'ResizeObserver', {
             configurable: true,
             value: class MockResizeObserver {
-                observe = jest.fn();
-                disconnect = jest.fn();
+                observe = vi.fn();
+                disconnect = vi.fn();
             },
         });
         Object.defineProperty(window, 'requestAnimationFrame', {
@@ -113,8 +114,8 @@ describe('EmbeddedMpvSessionController', () => {
         delete (window as unknown as { electron?: unknown }).electron;
         // After teardown has cancelled the controller's timers, so the stalled
         // tracker's 30s timeout never leaks into the real timer queue.
-        jest.useRealTimers();
-        jest.restoreAllMocks();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
     });
 
     function destroyTestingModule(): void {
@@ -163,7 +164,14 @@ describe('EmbeddedMpvSessionController', () => {
             { x: 10.6, y: 20.5, width: 640, height: 360 },
             'Example Movie',
             0.7,
-            false
+            false,
+            {
+                brightness: 0,
+                contrast: 0,
+                saturation: 0,
+                gamma: 0,
+                hue: 0,
+            }
         );
         expect(electron.loadEmbeddedMpvPlayback).toHaveBeenCalledWith(
             'mpv-1',
@@ -243,17 +251,17 @@ describe('EmbeddedMpvSessionController', () => {
 
     it('delegates track, speed, aspect, and recording commands to the runner', async () => {
         const commandBridge = {
-            setEmbeddedMpvAudioTrack: jest.fn().mockResolvedValue(null),
-            setEmbeddedMpvSubtitleTrack: jest.fn().mockResolvedValue(null),
-            setEmbeddedMpvSpeed: jest.fn().mockResolvedValue(null),
-            setEmbeddedMpvAspect: jest.fn().mockResolvedValue(null),
-            seekEmbeddedMpv: jest.fn().mockResolvedValue(null),
-            startEmbeddedMpvRecording: jest.fn().mockResolvedValue(
+            setEmbeddedMpvAudioTrack: vi.fn().mockResolvedValue(null),
+            setEmbeddedMpvSubtitleTrack: vi.fn().mockResolvedValue(null),
+            setEmbeddedMpvSpeed: vi.fn().mockResolvedValue(null),
+            setEmbeddedMpvAspect: vi.fn().mockResolvedValue(null),
+            seekEmbeddedMpv: vi.fn().mockResolvedValue(null),
+            startEmbeddedMpvRecording: vi.fn().mockResolvedValue(
                 createSession({
                     recording: { active: true, targetPath: '/tmp/rec.ts' },
                 })
             ),
-            stopEmbeddedMpvRecording: jest
+            stopEmbeddedMpvRecording: vi
                 .fn()
                 .mockResolvedValue(
                     createSession({ recording: { active: false } })
@@ -395,7 +403,7 @@ function createSession(
  */
 async function drainRound(): Promise<void> {
     await Promise.resolve();
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
 }
 
 /**

@@ -14,6 +14,10 @@ export interface ResolvedPortalPlayback {
     requiresFreshStreamUrl?: boolean;
     /** Source-owner supplied, advertised TS alternative for Xtream live Auto only. */
     liveAutoTsUrl?: string;
+    /** Web catch-up only: MPEG-TS archive to switch to when the HLS archive does not start. */
+    archiveTsUrl?: string;
+    /** Catch-up only: lets an MPEG-TS archive seek by reopening the stream. */
+    archiveSeek?: ArchiveSeekSource;
     title: string;
     thumbnail?: string | null;
     isLive?: boolean;
@@ -31,4 +35,28 @@ export interface ResolvedPortalPlayback {
     referer?: string;
     origin?: string;
     drm?: ChannelDrm;
+    /**
+     * Engine family learned from the stream's own first bytes after the
+     * URL-chosen engine failed to start (#1959, #2429). Overrides the URL
+     * shape in every built-in web player; never set by a source owner.
+     */
+    sourceKind?: PlaybackStreamSourceKind;
 }
+
+/**
+ * A catch-up archive served as plain MPEG-TS can't be seeked past what is
+ * buffered (mpegts.js only seeks FLV with a keyframe index). The provider
+ * can serve the same archive from any later start, so the player reopens
+ * the stream there: `urls[i]` plays the archive from `i * stepSeconds`
+ * to its end. Data only, so the playback stays serializable.
+ */
+export interface ArchiveSeekSource {
+    /** Length of the whole archive window. */
+    durationSeconds: number;
+    /** Spacing of `urls`; the provider's start granularity (Xtream: 60 s). */
+    stepSeconds: number;
+    urls: readonly string[];
+}
+
+/** Mirrors `PlaybackUrlSourceKind` in `@iptvnator/playback/util`. */
+export type PlaybackStreamSourceKind = 'hls' | 'dash' | 'mpegts' | 'native';

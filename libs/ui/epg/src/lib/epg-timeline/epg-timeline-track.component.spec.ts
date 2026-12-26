@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import { TimelineRenderBlock } from './epg-timeline.utils';
 
@@ -49,9 +49,9 @@ describe('EpgTimelineTrackComponent', () => {
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        onLangChange: new BehaviorSubject(null),
-                        onTranslationChange: new BehaviorSubject(null),
-                        onDefaultLangChange: new BehaviorSubject(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         get: () => new BehaviorSubject(''),
                         stream: () => new BehaviorSubject(''),
                         instant: (key: string) => key,
@@ -61,6 +61,28 @@ describe('EpgTimelineTrackComponent', () => {
         });
         fixture = TestBed.createComponent(EpgTimelineTrackComponent);
         component = fixture.componentInstance;
+    });
+
+    it('draws the now line inside the block under the playhead', () => {
+        const onNow = renderBlock({ leftPx: 100, widthPx: 36 });
+        fixture.componentRef.setInput('items', [
+            { ...onNow, block: { ...onNow.block, when: 'now' } },
+        ]);
+        fixture.componentRef.setInput('playheadLeftPx', 112);
+        fixture.detectChanges();
+        const fill = fixture.nativeElement.querySelector(
+            '.epg-timeline__fill--live'
+        ) as HTMLElement;
+        // 12px into the block, whatever share of its width that is
+        expect(fill.style.width).toBe('12px');
+
+        // a block moved past the playhead keeps the line at its own edge
+        fixture.componentRef.setInput('playheadLeftPx', 90);
+        fixture.detectChanges();
+        expect(fill.style.width).toBe('0px');
+        fixture.componentRef.setInput('playheadLeftPx', 500);
+        fixture.detectChanges();
+        expect(fill.style.width).toBe('35px');
     });
 
     it.each([
@@ -304,28 +326,152 @@ describe('EpgTimelineTrackComponent', () => {
         expect(component.isSelected(item)).toBe(true);
     });
 
-    it('activates the block on Enter only when the block itself is focused', () => {
-        const item = renderBlock();
-        const emitted: unknown[] = [];
-        component.blockClick.subscribe((b) => emitted.push(b));
+    describe('programme actions', () => {
+        function renderCatchUp(
+            when: 'past' | 'now' = 'past',
+            tier: TimelineRenderBlock['tier'] = 'med'
+        ) {
+            const base = renderBlock({ tier, widthPx: 120, canCatchUp: true });
+            fixture.componentRef.setInput('items', [
+                { ...base, block: { ...base.block, when } },
+            ]);
+            fixture.detectChanges();
+            const events: string[] = [];
+            component.blockClick.subscribe(() => events.push('block'));
+            component.watchClick.subscribe(() => events.push('watch'));
+            component.infoClick.subscribe(() => events.push('info'));
+            const get = (name: string) =>
+                (fixture.nativeElement as HTMLElement).querySelector(
+                    `.epg-timeline__${name}`
+                ) as HTMLElement;
+            return { events, get };
+        }
 
-        const node = {} as EventTarget;
-        // Enter with the block itself as the target → activates.
-        component.onBlockActivate(
-            { target: node, currentTarget: node } as unknown as Event,
-            item.block
-        );
-        expect(emitted).toHaveLength(1);
+        it.each(['past', 'now'] as const)(
+            'keeps the controls of a %s programme side by side',
+            (when) => {
+                const { get } = renderCatchUp(when);
+                const block = get('block');
+                expect(block.hasAttribute('role')).toBe(false);
+                expect(block.hasAttribute('tabindex')).toBe(false);
 
-        // Enter bubbled up from a nested watch/info button → ignored, so a
-        // keyboard user gets the button's own action, not timeshift playback.
-        component.onBlockActivate(
-            {
-                target: {} as EventTarget,
-                currentTarget: node,
-            } as unknown as Event,
-            item.block
+                const buttons = [...block.querySelectorAll('button')];
+                expect(buttons.map((button) => button.className)).toEqual([
+                    'epg-timeline__block-main',
+                    'epg-timeline__watch',
+                    'epg-timeline__info',
+                ]);
+                for (const button of buttons) {
+                    // Native buttons: Enter and Space click them.
+                    expect(button.type).toBe('button');
+                    expect(button.disabled).toBe(false);
+                    expect(button.tabIndex).toBe(0);
+                    expect(button.querySelector('button, [tabindex]')).toBe(
+                        null
+                    );
+                }
+            }
         );
-        expect(emitted).toHaveLength(1);
+
+        it('activates once from the main button and from the card around it', () => {
+            const { events, get } = renderCatchUp();
+            get('block-main').click();
+            expect(events).toEqual(['block']);
+            get('block').click();
+            expect(events).toEqual(['block', 'block']);
+        });
+
+        it('keeps Watch and Details from activating the programme', () => {
+            const { events, get } = renderCatchUp();
+            get('watch').click();
+            get('info').click();
+            expect(events).toEqual(['watch', 'info']);
+        });
+
+        it('hands the focus of a Watch button that catch-up removes to its programme', () => {
+            const { get } = renderCatchUp('past');
+            document.body.appendChild(fixture.nativeElement);
+            component.watchClick.subscribe((block) =>
+                fixture.componentRef.setInput('activeProgram', block.program)
+            );
+            get('watch').focus();
+            get('watch').click();
+            fixture.detectChanges();
+            expect(get('watch')).toBeNull();
+            expect(document.activeElement).toBe(get('block-main'));
+        });
+
+        it("leaves the focus on a live programme's Watch button, which stays", () => {
+            const { get } = renderCatchUp('now');
+            document.body.appendChild(fixture.nativeElement);
+            get('watch').focus();
+            get('watch').click();
+            expect(document.activeElement).toBe(get('watch'));
+        });
+
+        it.each(['block-main', 'watch', 'info'])(
+            'leaves Enter and Space on %s to the button',
+            (name) => {
+                const { events, get } = renderCatchUp();
+                const onDocument = vi.fn();
+                document.addEventListener('keydown', onDocument);
+                document.body.appendChild(fixture.nativeElement);
+                const press = (key: string) => {
+                    const event = new KeyboardEvent('keydown', {
+                        key,
+                        bubbles: true,
+                        cancelable: true,
+                    });
+                    get(name).dispatchEvent(event);
+                    return event;
+                };
+                // A prevented keydown would stop the browser's own click.
+                expect(press('Enter').defaultPrevented).toBe(false);
+                expect(onDocument).toHaveBeenCalledTimes(1);
+                expect(press(' ').defaultPrevented).toBe(false);
+                // The player's document shortcuts never see Space.
+                expect(onDocument).toHaveBeenCalledTimes(1);
+                const shifted = new KeyboardEvent('keydown', {
+                    key: ' ',
+                    shiftKey: true,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                get(name).dispatchEvent(shifted);
+                expect(shifted.defaultPrevented).toBe(false);
+                expect(onDocument).toHaveBeenCalledTimes(1);
+                document.removeEventListener('keydown', onDocument);
+                expect(events).toEqual([]);
+            }
+        );
+
+        it('names the main button by its visible text, without the preview', () => {
+            const { get } = renderCatchUp('now', 'wide');
+            const main = get('block-main');
+            expect(main.hasAttribute('aria-label')).toBe(false);
+            expect(main.textContent).toContain('Breaking News');
+            expect(
+                main.querySelector('.epg-timeline__tag.is-now')
+            ).toBeTruthy();
+            expect(get('block-desc').getAttribute('aria-hidden')).toBe('true');
+        });
+
+        it('names a micro block, which shows no text, by its title', () => {
+            const { get } = renderCatchUp('past', 'micro');
+            expect(get('block-main').getAttribute('aria-label')).toBe(
+                'Breaking News'
+            );
+        });
+
+        it('opens and closes the popover with focus on any of its buttons', () => {
+            const { get } = renderCatchUp();
+            document.body.appendChild(fixture.nativeElement);
+            get('block-main').focus();
+            expect(component.popover()?.title).toBe('Breaking News');
+            get('info').focus();
+            expect(component.popover()?.title).toBe('Breaking News');
+            get('info').blur();
+            expect(component.popover()).toBeNull();
+        });
     });
 });

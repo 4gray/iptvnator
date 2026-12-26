@@ -1,4 +1,8 @@
-import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
+import { LIVE_ROOT_EPG_STUB } from './live-stream-layout-stubs.spec-data';
+import {
+    EpgArchiveDownloadService,
+    LiveEpgPanelComponent,
+} from '@iptvnator/ui/epg';
 import { EpgArchiveCopyService } from '@iptvnator/ui/epg';
 import {
     Component,
@@ -8,11 +12,12 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { Subject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import {
     LIVE_CATEGORIES_POPOVER,
     LiveLayoutSidebarStateService,
@@ -25,11 +30,10 @@ import {
 } from '@iptvnator/portal/shared/ui';
 import {
     FavoritesService,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
@@ -52,6 +56,8 @@ class StubPortalChannelsListComponent {
     readonly sortMode = input('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     readonly filteredChannels = signal<unknown[]>([]);
@@ -77,6 +83,7 @@ class StubChannelListHiddenStateComponent {
 })
 class StubGridListComponent {
     readonly items = input<unknown[]>([]);
+    readonly showEpg = input(false);
     readonly isLoading = input(false);
     readonly searchTerm = input('');
     readonly variant = input('poster');
@@ -102,12 +109,14 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
     };
     const selectedCategoryId = signal<number | null>(1);
     const emptyList = signal<unknown[]>([]);
+    const rootChannels = signal<unknown[]>([]);
+    const openOnDoubleClick = signal(false);
     const xtreamStore = {
         getCategoriesBySelectedType: signal([
             { category_id: 1, category_name: 'News' },
         ]),
         getCategoryItemCounts: signal(new Map<number, number>([[1, 7]])),
-        getPaginatedContent: emptyList,
+        getPaginatedContent: rootChannels,
         hasMoreContent: signal(false),
         epgItems: emptyList,
         currentEpgItem: signal(null),
@@ -129,11 +138,14 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         loadMoreContent: jest.fn(),
     };
 
+    const routeQuery = new BehaviorSubject(convertToParamMap({}));
+
     function query<T extends HTMLElement>(selector: string): T | null {
         return fixture.nativeElement.querySelector(selector);
     }
 
     beforeEach(async () => {
+        routeQuery.next(convertToParamMap({}));
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
         categoriesPopover.open.mockClear();
         categoriesPopover.close.mockClear();
@@ -163,7 +175,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                             data: {},
                             queryParamMap: convertToParamMap({}),
                         },
-                        queryParamMap: of(convertToParamMap({})),
+                        queryParamMap: routeQuery.asObservable(),
                     },
                 },
                 {
@@ -193,7 +205,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        openStreamOnDoubleClick: signal(false),
+                        openStreamOnDoubleClick: openOnDoubleClick,
                         resolvedEpgViewMode: signal('timeline'),
                         resolvedEpgOffsetMinutes: signal(0),
                     },
@@ -215,8 +227,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                 remove: {
                     imports: [
                         ChannelListHiddenStateComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
+                        LiveEpgPanelComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,
@@ -233,6 +244,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     ],
                 },
             })
+            .overrideProvider(...LIVE_ROOT_EPG_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
@@ -292,6 +304,58 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(
             query('.category-content-header--panels-collapsed')
         ).not.toBeNull();
+    });
+
+    it('switches the "All channels" overview between the grid and the list', () => {
+        localStorage.removeItem('xtream-live-overview-view-mode');
+        selectedCategoryId.set(null);
+        fixture.detectChanges();
+        expect(query('app-grid-list.live-all-items-grid')).not.toBeNull();
+        expect(query('.live-all-items-list')).toBeNull();
+
+        query<HTMLButtonElement>('[data-view-mode="list"] button')?.click();
+        fixture.detectChanges();
+
+        // Nothing to list: the grid keeps the empty and loading states.
+        expect(query('.live-all-items-list')).toBeNull();
+        expect(localStorage.getItem('xtream-live-overview-view-mode')).toBe(
+            'list'
+        );
+
+        rootChannels.set([{ xtream_id: 7, title: 'Aurora News' }]);
+        fixture.detectChanges();
+
+        expect(query('app-grid-list.live-all-items-grid')).toBeNull();
+        expect(
+            query('.live-all-items-list app-channel-list-item')?.getAttribute(
+                'data-catalog-focus-key'
+            )
+        ).toBe('7');
+        rootChannels.set([]);
+        localStorage.removeItem('xtream-live-overview-view-mode');
+    });
+
+    it('waits for the second click on an overview row when streams open on double click', () => {
+        const component = fixture.componentInstance;
+        const playLive = jest
+            .spyOn(component, 'playLive')
+            .mockImplementation(() => undefined);
+        const channel = { xtream_id: 7, title: 'Aurora News' };
+        openOnDoubleClick.set(true);
+
+        component.onLiveRootRowClick(channel);
+        expect(playLive).not.toHaveBeenCalled();
+
+        component.onLiveRootItemClick(channel, true);
+        expect(playLive).toHaveBeenCalledWith(channel, true, expect.any(Array));
+
+        openOnDoubleClick.set(false);
+        component.onLiveRootRowClick(channel);
+        expect(playLive).toHaveBeenLastCalledWith(
+            channel,
+            undefined,
+            expect.any(Array)
+        );
     });
 
     it('keeps the same show-categories button, and its focus, across the loading to ready swap', async () => {
@@ -383,6 +447,45 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         selectedCategoryId.set(1);
         fixture.detectChanges();
         expect(fixture.componentInstance.sidebarItemCount()).toBe(7);
+    });
+
+    it('says what a search left of the category and offers the way out when nothing matched', () => {
+        routeQuery.next(convertToParamMap({ q: 'xyzzy' }));
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+        const count = () => query('.category-count')?.textContent?.trim();
+
+        const prompt = () => query('app-standby-panel');
+        // The list has not reported yet: the plain total, the usual prompt.
+        expect(count()).toBe('7');
+        expect(prompt()).not.toBeNull();
+
+        component.listedChannelCount.set(0);
+        fixture.detectChanges();
+        expect(count()).toBe('CHANNELS.COUNT_OF_TOTAL');
+        // The list carries the message and the way out; the content area
+        // no longer asks for a channel there is none of.
+        const list = fixture.debugElement.query(
+            By.directive(StubPortalChannelsListComponent)
+        ).componentInstance as StubPortalChannelsListComponent;
+        expect(list.searchClearable()).toBe(true);
+        expect(prompt()).toBeNull();
+
+        list.clearSearchRequested.emit();
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({
+                queryParams: { q: null },
+                queryParamsHandling: 'merge',
+            })
+        );
+
+        // Search gone: the total and the select prompt are back.
+        routeQuery.next(convertToParamMap({}));
+        component.listedChannelCount.set(7);
+        fixture.detectChanges();
+        expect(count()).toBe('7');
+        expect(prompt()).not.toBeNull();
     });
 
     it('turns the heading into a category dropdown that opens the shell popover', () => {

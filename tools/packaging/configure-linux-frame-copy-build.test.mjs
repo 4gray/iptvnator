@@ -493,7 +493,14 @@ test('keeps non-Linux builds independent from the Linux runtime prerequisite', (
         'nightly-version',
         'build-cross-platform',
         'build-linux',
+        'build-tv-webos',
     ]);
+    // The LG webOS package is built by the same events as the installers
+    // and never waits for the Linux runtime.
+    const tvWebosJob = buildWorkflowConfig.jobs['build-tv-webos'];
+    assert.ok(tvWebosJob);
+    assert.deepEqual(tvWebosJob.needs, crossPlatformJob.needs);
+    assert.equal(tvWebosJob.if, crossPlatformJob.if);
     assert.match(buildWorkflow, /steps:\s+&electron-build-steps/);
     assert.match(buildWorkflow, /steps:\s+\*electron-build-steps/);
 });
@@ -552,6 +559,22 @@ test('Linux CI verifies every package family and exercises intended environments
         /HELPER_PATH=.*iptvnator_mpv_helper/
     );
     assert.doesNotMatch(buildWorkflow, /\bldd\b/);
+});
+
+test('Flatpak CI installs the runtime and SDK the package is built against', () => {
+    const { baseVersion, runtimeVersion } = electronBuilderConfig.flatpak;
+    const runtimeStep = workflowStep('Configure Flatpak build runtime');
+
+    assert.equal(baseVersion, runtimeVersion);
+    assert.deepEqual(
+        [...runtimeStep.matchAll(/org\.freedesktop\.(\w+)\/\/(\S+)/g)].map(
+            ([, name, version]) => ({ name, version })
+        ),
+        [
+            { name: 'Platform', version: runtimeVersion },
+            { name: 'Sdk', version: runtimeVersion },
+        ]
+    );
 });
 
 test('Flatpak application runtime probe runs under an isolated D-Bus session', () => {
@@ -1057,6 +1080,27 @@ test('dedicated packaged x64 smoke cannot silently skip', () => {
         /IPTVNATOR_E2E_REQUIRE_PACKAGED_FRAME_COPY: '1'/
     );
     assert.doesNotMatch(hardwareDiagnostic, /LIBGL_ALWAYS_SOFTWARE/);
+});
+
+test('macOS builds play a clip with the packaged native-view runtime', () => {
+    const smoke = workflowStep('Run packaged macOS native-view smoke');
+    assert.match(smoke, /if: matrix\.os == 'macos'\n/);
+    assert.match(
+        smoke,
+        /executables\/\$\{\{ matrix\.arch == 'x64' && 'mac' \|\| 'mac-arm64' \}\}\/IPTVnator\.app/
+    );
+    assert.match(
+        smoke,
+        /IPTVNATOR_E2E_PACKAGED_EXECUTABLE="\$\{APP_BUNDLE\}\/Contents\/MacOS\/IPTVnator"/
+    );
+    // Only PR packages are unsigned: never replace a release signature.
+    assert.match(
+        smoke,
+        /if \[ "\$\{GITHUB_EVENT_NAME\}" = pull_request \]; then\n\s+codesign --force --deep --sign - /
+    );
+    assert.match(smoke, /electron-backend-e2e:packaged-native-view-smoke/);
+    // A package whose native view cannot play must not become a nightly.
+    assert.doesNotMatch(smoke, /continue-on-error/);
 });
 
 test('draft release consumes split Linux artifacts and source compliance', () => {

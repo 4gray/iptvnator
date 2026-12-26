@@ -70,9 +70,17 @@
     (favoriteFolderRequested)="folderMenu?.open(contextMenuChannel(), $event)"
     [showMapEpg]="supportsEpgMapping"
     [showDetails]="true"
+    [showCopyStreamUrl]="true"
+    [showHide]="
+        !!playlistId() && !hiding.isHidden(playlistId(), contextMenuChannel())
+    "
+    [showUnhide]="hiding.isHidden(playlistId(), contextMenuChannel())"
+    (hide)="hiding.toggle(playlistId(), contextMenuChannel())"
+    (unhide)="hiding.toggle(playlistId(), contextMenuChannel())"
     [showRemoveFromHistory]="true"
     (mapEpg)="openEpgMapping()"
     (details)="openChannelDetails()"
+    (copyStreamUrl)="copyStreamUrl()"
     (removeFromHistory)="removeContextMenuChannel()"
 />
 
@@ -91,6 +99,7 @@
         [epgProgram]="item.epgProgram"
         [progressPercentage]="item.progressPercentage"
         [selected]="activeChannelUrl() === item.channel.url"
+        [hidden]="hiding.isHidden(playlistId(), item.channel)"
         [showDetailsContextMenu]="true"
         [showContextMenuButton]="folderMenu?.available() ?? false"
         [showAuxActionButton]="true"

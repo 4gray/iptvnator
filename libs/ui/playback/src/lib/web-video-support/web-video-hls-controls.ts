@@ -66,6 +66,8 @@ export class WebVideoHlsControls {
         return hls.audioTracks.map((track, index) => ({
             id: index,
             label: track.name || track.lang || `Audio ${index + 1}`,
+            language: track.lang || undefined,
+            title: track.name || undefined,
             selected: index === hls.audioTrack,
         }));
     }
@@ -130,6 +132,8 @@ export class WebVideoHlsControls {
         return hls.subtitleTracks.map((track, index) => ({
             id: index,
             label: track.name || track.lang || `Subtitle ${index + 1}`,
+            language: track.lang || undefined,
+            title: track.name || undefined,
             selected:
                 hls.subtitleDisplay === true && index === hls.subtitleTrack,
         }));

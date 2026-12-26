@@ -14,9 +14,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     StalkerItvChannel,
-    StalkerStore,
     normalizeStalkerEntityId,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 
 type SelectionContext = Signal<string> | 'preserve' | undefined;
 interface LiveNavigationOptions {
@@ -216,12 +216,13 @@ export class StalkerLiveNavigation {
         };
     }
 
-    adjacent(direction: 'up' | 'down'): void {
+    adjacent(direction: 'up' | 'down', steps = 1): void {
         const next = getAdjacentChannelItem(
             this.channels(),
             this.activeItem()?.id,
             direction,
-            (item) => item.id
+            (item) => item.id,
+            steps
         );
         if (next) this.options.play(next);
     }

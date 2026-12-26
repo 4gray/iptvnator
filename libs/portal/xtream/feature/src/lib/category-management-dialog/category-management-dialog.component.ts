@@ -26,7 +26,7 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     CategoryEditorComponent,
     CategoryEditorRow,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/ui/components';
 
 export interface CategoryManagementDialogData {
     playlistId: string;
@@ -47,6 +47,9 @@ interface CategoryWithSelection extends CategoryEditorRow {
             [(categories)]="categories"
             subtitle="DIALOGS.XTREAM_CATEGORIES"
             [showLocks]="showLocks()"
+            [editChannelsOf]="
+                data.contentType === 'live' ? data.playlistId : null
+            "
             [isLoading]="isLoading()"
             [isSaving]="isSaving()"
             (saveRequested)="save()"

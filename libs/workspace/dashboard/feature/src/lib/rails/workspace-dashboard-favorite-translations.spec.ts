@@ -8,11 +8,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { NEVER, Subject } from 'rxjs';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
 import { COLLECTION_VIEW_STATE_KEY } from '@iptvnator/portal/shared/util';
-import {
-    PlaylistDeleteActionService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
 import { DialogService } from '@iptvnator/ui/components';
 import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {

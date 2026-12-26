@@ -3,53 +3,60 @@ import {
     Component,
     computed,
     DestroyRef,
-    effect,
     inject,
     input,
     output,
     signal,
     viewChild,
-    ElementRef,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatTooltip } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    StalkerStore,
     asStalkerPortalError,
+    resolveStalkerWithheldCategoryIds,
+    type StalkerContentType,
 } from '@iptvnator/portal/stalker/data-access';
+import { WorkspaceShellStalkerCatalogSyncService } from '../workspace-shell/services/workspace-shell-stalker-catalog-sync.service';
+import {
+    stalkerCategoryBadges,
+    withNewTitlesRow,
+} from './stalker-catalog-category-counts';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
-    PortalCategorySortMode,
     PortalCategorySortStateService,
-    sortPortalCategoryItems,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     ParentalLockService,
     RuntimeCapabilitiesService,
     SourceActivityService,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     toParentalLockStalkerCategoryType,
     toParentalLockXtreamCategoryType,
+    foldSearchText,
+    NameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import {
     CategoryLockMenuComponent,
-    MenuItemRadioCheckDirective,
-    MenuItemRadioDirective,
+    CategoryRailHeaderComponent,
 } from '@iptvnator/ui/components';
 import {
     WorkspaceCategoryViewItem,
     WorkspaceContextCategoryViewComponent,
 } from './components/workspace-context-category-view.component';
+import {
+    isAllCategoryRow,
+    withAllCategoryCount,
+    withAllCategoryRow,
+} from './workspace-all-category-row';
 import {
     CategoryLockTarget,
     WorkspaceCategoryLockActionService,
@@ -60,7 +67,6 @@ import {
     hasActiveLiveCategoryRoute,
 } from './workspace-context-panel-route.utils';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
-import { foldSearchText } from '@iptvnator/shared/interfaces';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
@@ -89,12 +95,8 @@ interface WorkspaceCategoryLike {
     selector: 'app-workspace-context-panel',
     imports: [
         CategoryLockMenuComponent,
-        MatIconButton,
+        CategoryRailHeaderComponent,
         MatIcon,
-        MatMenuModule,
-        MatTooltip,
-        MenuItemRadioCheckDirective,
-        MenuItemRadioDirective,
         TranslatePipe,
         WorkspaceContextCategoryViewComponent,
         StateViewComponent,
@@ -174,12 +176,7 @@ export class WorkspaceContextPanelComponent {
                 this.xtreamStore.isContentBlocked()
             )
     );
-    private readonly hideCategoriesButton = viewChild('hideCategoriesButton', {
-        read: ElementRef<HTMLElement>,
-    });
-    private readonly firstHeaderAction = viewChild('firstHeaderAction', {
-        read: ElementRef<HTMLElement>,
-    });
+    private readonly railHeader = viewChild(CategoryRailHeaderComponent);
 
     readonly isXtreamCategories = computed(
         () =>
@@ -198,7 +195,13 @@ export class WorkspaceContextPanelComponent {
     );
 
     readonly xtreamCategories = this.xtreamStore.getCategoriesBySelectedType;
-    readonly xtreamCategoryItemCounts = this.xtreamStore.getCategoryItemCounts;
+    readonly xtreamCategoryItemCounts = computed(() =>
+        withAllCategoryCount(
+            this.xtreamCategories(),
+            this.xtreamStore.getCategoryItemCounts(),
+            !this.runtime.supportsXtreamSqliteDataSource
+        )
+    );
     readonly xtreamSelectedCategoryId = this.xtreamStore.selectedCategoryId;
     readonly xtreamSelectedTypeContentState =
         this.xtreamStore.selectedTypeContentState;
@@ -338,64 +341,47 @@ export class WorkspaceContextPanelComponent {
             'WORKSPACE.CONTEXT.LOAD_CATEGORIES_ERROR_HINT'
         );
     });
-    // Category count badges are only available for Stalker Live TV, where the
-    // full channel list is cached — VOD/series/radio still page lazily, so
-    // their per-category totals are unknown.
-    readonly stalkerCategoryItemCounts =
-        this.stalkerStore.itvCategoryItemCounts;
-    readonly stalkerShowCounts = computed(
-        () =>
-            this.isStalkerCategories() &&
-            this.section() === 'itv' &&
-            (this.stalkerStore.itvFullListActive() ||
-                this.stalkerStore.itvFullListLoading())
-    );
-    readonly stalkerCountDisplayMode = computed<'loading' | 'ready'>(() =>
-        this.stalkerStore.itvFullListActive() ? 'ready' : 'loading'
+    private readonly stalkerBadges = stalkerCategoryBadges({
+        store: this.stalkerStore,
+        catalogTypes: inject(WorkspaceShellStalkerCatalogSyncService, {
+            optional: true,
+        })?.catalogTypes,
+        isStalker: this.isStalkerCategories,
+        section: this.section,
+        categories: this.stalkerCategories,
+        allCategories: this.stalkerStore.getAllCategoriesForSelectedType,
+        withheld: computed(() => {
+            this.parentalLock.version();
+            const playlist = this.stalkerStore.currentPlaylist();
+            const section = this.section() as StalkerContentType;
+            return resolveStalkerWithheldCategoryIds(
+                this.parentalLock,
+                playlist?._id,
+                section,
+                playlist?.hiddenStalkerCategories?.[section]
+            );
+        }),
+    });
+    readonly stalkerCategoryItemCounts = this.stalkerBadges.itemCounts;
+    readonly stalkerShowCounts = this.stalkerBadges.showCounts;
+    readonly stalkerCountDisplayMode = this.stalkerBadges.displayMode;
+    readonly stalkerRailCategories = computed(() =>
+        withNewTitlesRow(
+            this.filteredStalkerCategories(),
+            this.stalkerBadges.newTitles(),
+            this.categorySearchTerm()
+        )
     );
     readonly skeletonRows = Array.from({ length: 14 }, (_, index) => index);
     readonly skeletonLabelWidths = [
         78, 66, 74, 59, 83, 69, 76, 62, 81, 64, 72, 67, 79, 61,
     ];
 
-    readonly searchInput =
-        viewChild<ElementRef<HTMLInputElement>>('searchInput');
     readonly isSearchOpen = signal(false);
     readonly categorySearchTerm = signal('');
     // Shared with the popover copy of this panel; see the service's note.
     private readonly categorySort = inject(PortalCategorySortStateService);
     readonly categorySortMode = this.categorySort.mode;
-    readonly categorySortLabelKey = computed(() =>
-        this.getCategorySortLabelKey(this.categorySortMode())
-    );
-    readonly categorySortOptions: ReadonlyArray<{
-        mode: PortalCategorySortMode;
-        translationKey: string;
-        icon: string;
-    }> = [
-        {
-            mode: 'server',
-            translationKey: 'WORKSPACE.SORT_SERVER',
-            icon: 'dns',
-        },
-        {
-            mode: 'name-asc',
-            translationKey: 'WORKSPACE.SORT_NAME_ASC',
-            icon: 'sort_by_alpha',
-        },
-        {
-            mode: 'name-desc',
-            translationKey: 'WORKSPACE.SORT_NAME_DESC',
-            icon: 'arrow_downward',
-        },
-    ];
-    readonly categorySortIcon = computed(
-        () =>
-            this.categorySortOptions.find(
-                (option) => option.mode === this.categorySortMode()
-            )?.icon ?? 'dns'
-    );
-
     readonly canSearchCategories = computed(
         () =>
             (this.isXtreamCategories() && this.xtreamCategories().length > 0) ||
@@ -411,7 +397,7 @@ export class WorkspaceContextPanelComponent {
 
     readonly filteredXtreamCategories = computed(() => {
         this.languageTick();
-        const cats = this.xtreamCategories();
+        const cats = withAllCategoryRow(this.xtreamCategories());
         const term = foldSearchText(this.categorySearchTerm().trim());
         const filtered = term
             ? cats.filter((category) =>
@@ -419,7 +405,7 @@ export class WorkspaceContextPanelComponent {
               )
             : cats;
 
-        return sortPortalCategoryItems(
+        return sortByName(
             filtered,
             this.categorySortMode(),
             (category) => this.getCategoryLabel(category),
@@ -437,7 +423,7 @@ export class WorkspaceContextPanelComponent {
               )
             : cats;
 
-        return sortPortalCategoryItems(
+        return sortByName(
             filtered,
             this.categorySortMode(),
             (category) => this.getCategoryLabel(category),
@@ -482,16 +468,6 @@ export class WorkspaceContextPanelComponent {
         return '';
     });
 
-    constructor() {
-        effect(() => {
-            if (this.isSearchOpen()) {
-                queueMicrotask(() => {
-                    this.searchInput()?.nativeElement.focus();
-                });
-            }
-        });
-    }
-
     /**
      * The control the shell sidebar hands focus to once this rail has
      * unfolded (the button the user activated to bring it back is gone by
@@ -501,34 +477,10 @@ export class WorkspaceContextPanelComponent {
      * the sidebar falls back to the rail itself.
      */
     focusTarget(): HTMLElement | null {
-        const firstAction = this.firstHeaderAction()?.nativeElement;
-        return (
-            this.hideCategoriesButton()?.nativeElement ??
-            (firstAction && !firstAction.hasAttribute('disabled')
-                ? firstAction
-                : null)
-        );
+        return this.railHeader()?.focusTarget() ?? null;
     }
 
-    toggleCategorySearch(): void {
-        const opening = !this.isSearchOpen();
-        this.isSearchOpen.set(opening);
-        if (!opening) {
-            this.categorySearchTerm.set('');
-        }
-    }
-
-    onSearchInput(event: Event): void {
-        const value = (event.target as HTMLInputElement).value;
-        this.categorySearchTerm.set(value);
-    }
-
-    clearCategorySearch(): void {
-        this.categorySearchTerm.set('');
-        this.searchInput()?.nativeElement.focus();
-    }
-
-    setCategorySortMode(mode: PortalCategorySortMode): void {
+    setCategorySortMode(mode: NameSortMode): void {
         this.categorySort.setMode(mode);
     }
 
@@ -554,10 +506,7 @@ export class WorkspaceContextPanelComponent {
             section: this.section(),
             item: request.item,
         };
-        if (
-            provider === 'stalker' &&
-            String(request.item.category_id ?? request.item.id) === '*'
-        ) {
+        if (isAllCategoryRow(request.item) || request.item.appRow) {
             return;
         }
         this.categoryLockTarget = target;
@@ -728,18 +677,22 @@ export class WorkspaceContextPanelComponent {
         if (rawCategoryId === undefined || rawCategoryId === null) {
             return;
         }
-        const numericCategoryId = Number(rawCategoryId);
-        if (Number.isNaN(numericCategoryId)) {
+        const allRow = isAllCategoryRow(category);
+        const categoryId = Number(rawCategoryId);
+        if (Number.isNaN(categoryId) && !allRow) {
             return;
         }
-        const categoryId = numericCategoryId;
         this.contextDrawer?.close();
         this.categorySelected.emit();
 
         const currentSelectedId = this.xtreamSelectedCategoryId();
+        if (allRow && currentSelectedId === null) {
+            return;
+        }
         if (
-            currentSelectedId !== null &&
-            Number(currentSelectedId) === categoryId
+            allRow ||
+            (currentSelectedId !== null &&
+                Number(currentSelectedId) === categoryId)
         ) {
             clearCategoryScope({
                 router: this.router,
@@ -879,18 +832,6 @@ export class WorkspaceContextPanelComponent {
         }
     }
 
-    private getCategorySortLabelKey(mode: PortalCategorySortMode): string {
-        switch (mode) {
-            case 'name-asc':
-                return 'WORKSPACE.SORT_NAME_ASC';
-            case 'name-desc':
-                return 'WORKSPACE.SORT_NAME_DESC';
-            case 'server':
-            default:
-                return 'WORKSPACE.SORT_SERVER';
-        }
-    }
-
     /** The label the rail shows, so the search filters what is on screen. */
     private getCategoryLabel(category: WorkspaceCategoryLike): string {
         if (category.labelKey) {
@@ -900,6 +841,6 @@ export class WorkspaceContextPanelComponent {
     }
 
     private isAllCategory(category: WorkspaceCategoryLike): boolean {
-        return String(category.category_id ?? category.id) === '*';
+        return isAllCategoryRow(category);
     }
 }

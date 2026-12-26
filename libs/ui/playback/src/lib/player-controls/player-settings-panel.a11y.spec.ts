@@ -1,3 +1,4 @@
+import type { Mock, Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -21,6 +22,7 @@ function createFakeController() {
         externalSubtitles: true,
         subtitleDelay: true,
         subtitleStyle: true,
+        subtitlePosition: true,
         qualityLevels: true,
         playbackSpeed: true,
         aspectRatio: true,
@@ -38,12 +40,12 @@ function createFakeController() {
         ],
     });
     const commands = {
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-    } as unknown as jest.Mocked<PlayerControlsCommands>;
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+    } as unknown as Mocked<PlayerControlsCommands>;
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
 }
@@ -299,6 +301,39 @@ describe('PlayerSettingsPanelComponent accessibility', () => {
         expect(document.activeElement).toBe(speed[3]);
         press(speed[3], 'ArrowRight');
         expect(document.activeElement).toBe(speed[2]);
+    });
+
+    it('drills into the picture view, applies slider moves and comes back', async () => {
+        fake.capabilities.update((caps) => ({ ...caps, pictureAdjust: true }));
+        const setPicture = vi.fn();
+        (fake.commands as unknown as Record<string, Mock>)[
+            'setPictureAdjustments'
+        ] = setPicture;
+        fixture.detectChanges();
+        openPanel();
+
+        query('[data-test-id="player-settings-picture-open"]')?.click();
+        fixture.detectChanges();
+        expect(query('app-player-picture-settings')).not.toBeNull();
+        expect(query('[role="radiogroup"]')).toBeNull();
+
+        const slider = query('input[type="range"]') as HTMLInputElement;
+        slider.value = '15';
+        slider.dispatchEvent(new Event('input'));
+        expect(setPicture).toHaveBeenLastCalledWith(
+            expect.objectContaining({ brightness: 15 }),
+            false
+        );
+
+        const back = query('[data-test-id="player-picture-back"]');
+        back?.focus();
+        back?.click();
+        fixture.detectChanges();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(query('app-player-picture-settings')).toBeNull();
+        expect(document.activeElement).toBe(
+            query('[data-test-id="player-settings-picture-open"]')
+        );
     });
 
     it('announces that the tune button opens a dialog', () => {

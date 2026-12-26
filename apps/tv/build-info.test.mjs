@@ -5,11 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-    tvBuildInfo,
-    tvBuildIdentity,
-    tvPackageVersion,
-} from './build-info.ts';
+import { tvBuildInfo, tvBuildIdentity } from './build-info.ts';
 
 function fixture(t) {
     const root = mkdtempSync(join(tmpdir(), 'tv-build-info-'));
@@ -36,11 +32,11 @@ function fixture(t) {
     return { root, app };
 }
 
-test('TV build metadata follows the manifests and remains usable without Git', (t) => {
+test('TV version follows the workspace even with a stale app manifest and no Git', (t) => {
     const { root, app } = fixture(t);
-    assert.deepEqual(tvBuildInfo(root, '2026-01-02T03:04:05.000Z'), {
+    assert.deepEqual(tvBuildInfo(root, '2026-01-02T03:04:05.000Z', ''), {
         title: app.title,
-        version: app.version,
+        version: '0.30.0',
         vendor: app.vendor,
         appId: app.id,
         releaseVersion: '0.30.0',
@@ -50,6 +46,24 @@ test('TV build metadata follows the manifests and remains usable without Git', (
         modified: false,
         builtAt: '2026-01-02T03:04:05.000Z',
     });
+});
+
+test('Nightly uses a separate application and an increasing numeric webOS version', (t) => {
+    const { root } = fixture(t);
+    const version = '0.30.1-nightly.20260102.99';
+    const first = tvBuildInfo(root, undefined, version);
+    const next = tvBuildInfo(root, undefined, '0.30.1-nightly.20260102.100');
+    assert.equal(first.title, 'Synthetic TV Nightly');
+    assert.equal(first.appId, 'com.iptvnator.tv.nightly');
+    assert.equal(first.releaseVersion, version);
+    assert.equal(first.version, '0.30.99');
+    assert.equal(next.version, '0.30.100');
+    assert.equal(next.appId, first.appId);
+    for (const invalid of ['0.30.0', version + '-test', version + '00000000'])
+        assert.throws(
+            () => tvBuildInfo(root, undefined, invalid),
+            /TV_NIGHTLY_VERSION/
+        );
 });
 
 test('a new revision and local changes invalidate the build identity cache key', (t) => {
@@ -97,36 +111,4 @@ test('a new revision and local changes invalidate the build identity cache key',
         ),
         { ...next, modified: true }
     );
-});
-
-test('the TV package version puts the build number in place of the patch', (t) => {
-    const { root } = fixture(t);
-    const saved = process.env.TV_BUILD_NUMBER;
-    t.after(() => {
-        if (saved === undefined) delete process.env.TV_BUILD_NUMBER;
-        else process.env.TV_BUILD_NUMBER = saved;
-    });
-    delete process.env.TV_BUILD_NUMBER;
-    // No Git history: the manifest version stays.
-    assert.equal(tvPackageVersion(root, '0.30.0'), '0.30.0');
-    const git = (...args) =>
-        execFileSync(
-            'git',
-            ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args],
-            { cwd: root, stdio: 'ignore' }
-        );
-    git('init', '--quiet');
-    git('config', 'user.name', 'Synthetic builder');
-    git('config', 'user.email', 'builder@example.invalid');
-    git('add', '.');
-    git('commit', '--quiet', '-m', 'Synthetic first revision');
-    git('commit', '--quiet', '--allow-empty', '-m', 'Synthetic second revision');
-    assert.equal(tvPackageVersion(root, '0.30.0'), '0.30.2');
-    assert.equal(tvBuildInfo(root).version, '0.9.2');
-    process.env.TV_BUILD_NUMBER = '4200';
-    assert.equal(tvPackageVersion(root, '0.30.0'), '0.30.4200');
-    for (const bad of ['65536', '01', '1.2', 'x']) {
-        process.env.TV_BUILD_NUMBER = bad;
-        assert.throws(() => tvPackageVersion(root, '0.30.0'), bad);
-    }
 });

@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import type { SettingsProfilesState } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
-import { loadProfilesRuntime } from './profiles-runtime.providers';
+import { loadProfilesRuntime } from '@iptvnator/workspace/runtime/data-access';
 
 /**
  * Whether profiles are unsupported, off or on here. Without a connected

@@ -172,6 +172,20 @@ describe('stream stats formatting', () => {
     });
 
     describe('buildStreamStatsRows', () => {
+        it('names software decoding with a phrase to translate', () => {
+            expect(
+                buildStreamStatsRows(
+                    emptyStreamStats({ hardwareDecoder: 'no' })
+                )
+            ).toEqual([
+                {
+                    labelKey: 'EMBEDDED_MPV.PLAYER.STATS_DECODER',
+                    value: 'no',
+                    valueKey: 'EMBEDDED_MPV.PLAYER.STATS_DECODER_SOFTWARE',
+                },
+            ]);
+        });
+
         it('emits one row per known value, in reading order', () => {
             const rows = buildStreamStatsRows(
                 emptyStreamStats({
@@ -180,6 +194,7 @@ describe('stream stats formatting', () => {
                     fps: 50,
                     videoCodec: 'h264',
                     videoBitrateBps: 4_600_000,
+                    hardwareDecoder: 'videotoolbox',
                     audioCodec: 'aac',
                     audioBitrateBps: 128_000,
                     audioChannels: 6,
@@ -203,6 +218,10 @@ describe('stream stats formatting', () => {
                 {
                     labelKey: 'EMBEDDED_MPV.PLAYER.STATS_VIDEO',
                     value: 'h264 · 4.6 Mbps',
+                },
+                {
+                    labelKey: 'EMBEDDED_MPV.PLAYER.STATS_DECODER',
+                    value: 'videotoolbox',
                 },
                 {
                     labelKey: 'EMBEDDED_MPV.PLAYER.STATS_AUDIO',

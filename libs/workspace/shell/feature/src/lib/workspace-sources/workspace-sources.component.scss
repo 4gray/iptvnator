@@ -37,9 +37,9 @@
 
 .sources-title {
     margin: 0;
-    font-size: var(--app-text-display-sm);
-    font-weight: 700;
-    letter-spacing: -0.4px;
+    font-size: var(--app-text-2xl);
+    font-weight: 600;
+    letter-spacing: -0.02em;
     line-height: 1.2;
     color: var(--app-heading-color);
     // A long translated title wraps rather than cuts off (content headings
@@ -80,6 +80,21 @@
     @include controls.trigger-chevron;
 }
 
+.sort-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+}
+
+// Outweighs the icon size and margin a button or a menu item sets.
+.sort-label .sort-label__direction.mat-icon {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 14px;
+}
+
 .sources-content {
     display: flex;
     flex: 1;
@@ -91,6 +106,12 @@
 
 .sources-page--empty .sources-content {
     padding: 0;
+}
+
+// The welcome fills the pane and grows past it on a short window, where the
+// pane scrolls.
+.sources-page--empty app-recent-playlists {
+    flex: 1 0 auto;
 }
 
 @include bp.width-below(desktop) {

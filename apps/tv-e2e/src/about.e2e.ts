@@ -5,9 +5,6 @@ import { join } from 'node:path';
 import { workspaceRoot } from '@nx/devkit';
 import { nav, start } from './helpers';
 
-const manifest = JSON.parse(
-    readFileSync(join(workspaceRoot, 'apps/tv/public/appinfo.json'), 'utf8')
-);
 const pkg = JSON.parse(
     readFileSync(join(workspaceRoot, 'package.json'), 'utf8')
 );
@@ -22,6 +19,9 @@ const aboutTab = (page: Page) =>
 test('About shows packaged build metadata without a source and fits both TV viewports', async ({
     page,
 }) => {
+    const manifest = JSON.parse(
+        readFileSync(join(workspaceRoot, 'dist/apps/tv/appinfo.json'), 'utf8')
+    );
     await start(page);
     await nav(page, 'Settings');
     await aboutTab(page).click();
@@ -31,13 +31,11 @@ test('About shows packaged build metadata without a source and fits both TV view
     await expect(
         panel.getByRole('heading', { name: `About ${manifest.title}` })
     ).toBeVisible();
-    // major.minor of the release, then the build number (see build-info.ts).
-    const [major, minor] = manifest.version.split('.');
-    await expect(value(page, 'TV app version')).toHaveText(
-        new RegExp(`^${major}\\.${minor}\\.\\d+$`)
-    );
+    await expect(value(page, 'TV app version')).toHaveText(manifest.version);
     await expect(value(page, 'Application ID')).toHaveText(manifest.id);
-    await expect(value(page, 'IPTVnator release')).toHaveText(pkg.version);
+    await expect(value(page, 'IPTVnator release')).toHaveText(
+        process.env.TV_NIGHTLY_VERSION || pkg.version
+    );
     await expect(value(page, 'Revision')).toHaveText(
         /^[a-f0-9]{12}( · local changes)?$/
     );

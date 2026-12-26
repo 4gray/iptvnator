@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -10,7 +11,7 @@ import {
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
@@ -52,6 +53,7 @@ describe('StalkerLiveStreamLayoutComponent EPG fallback races', () => {
             logo: 'two.png',
         },
     ];
+    const channelVisibility = { hideChannel: jest.fn() };
     const itvChannels = signal(channels);
     const selectedItvId = signal<string | undefined>(channels[0].id);
     const selectedItem = signal<(typeof channels)[number] | null>(channels[0]);
@@ -71,6 +73,7 @@ describe('StalkerLiveStreamLayoutComponent EPG fallback races', () => {
         selectedItvId,
         selectedItem,
         itvChannels,
+        visibleItvChannels: itvChannels,
         radioChannels: signal([]),
         searchPhrase: signal(''),
         hasMoreChannels: signal(false),
@@ -138,6 +141,10 @@ describe('StalkerLiveStreamLayoutComponent EPG fallback races', () => {
         await TestBed.configureTestingModule({
             imports: [StalkerLiveStreamLayoutComponent],
             providers: [
+                {
+                    provide: ChannelVisibilityService,
+                    useValue: channelVisibility,
+                },
                 { provide: StalkerStore, useValue: store },
                 {
                     provide: RuntimeCapabilitiesService,

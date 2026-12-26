@@ -75,18 +75,18 @@ picker), so each marks itself on the form's `events` through
 
 - [x] `apps/web/src/app/app.component.ts` (idle audit root)
 - [x] `apps/web/src/app/app-update-notification-panel.component.ts` (idle audit root)
-- [x] `apps/web/src/app/settings/app-update-release-notes-dialog.component.ts`
-- [x] `apps/web/src/app/settings/settings.component.ts`
-- [x] `apps/web/src/app/settings/settings-about-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-backup-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-dashboard-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-delete-all-playlists-dialog.component.ts`
-- [x] `apps/web/src/app/settings/settings-epg-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-general-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-playback-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-remote-control-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-tmdb-section.component.ts`
-- [x] `apps/web/src/app/settings/settings-unsaved-changes-dialog.component.ts`
+- [x] `libs/workspace/release-notes/ui/src/lib/app-update-release-notes-dialog.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-about-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-backup-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-dashboard-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-delete-all-playlists-dialog.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-epg-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-general-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-playback-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-remote-control-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-tmdb-section.component.ts`
+- [x] `libs/workspace/settings/feature/src/lib/settings-unsaved-changes-dialog.component.ts`
 
 ### libs/ui (20 files, 21 components)
 
@@ -147,7 +147,6 @@ picker), so each marks itself on the form's `events` through
 ### libs/portal (6)
 
 - [x] `libs/portal/shared/ui/src/lib/components/playlist-error-view/playlist-error-view.component.ts`
-- [x] `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
 - [x] `libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-catalog-detail.component.ts`
 - [x] `libs/portal/stalker/feature/src/lib/stalker-favorites-button/stalker-favorites-button.component.ts`
 - [x] `libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts`
@@ -176,7 +175,7 @@ the field a signal (or a `computed`), or writes it through one.
 | [x] | `libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts` (favorites load) | `favorites` Map filled in a `subscribe` without `markForCheck`; the component is OnPush already, so this is a latent bug today | portal |
 | [x] | `libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts` (favorites load) | same pattern; the neighbouring `favoriteMarks.changes$` handler does call `markForCheck` | portal |
 | [x] | same file, programme dialog `afterClosed` | deletes from `epgPrograms`/`currentProgramsProgress` after `await` without marking | portal |
-| [x] | `apps/web/src/app/settings/settings-backup.facade.ts` (backup import) | `change` listener on a detached file input → `hydrateFromStore()`; section templates read `form().value.theme`/`coverSize`; each section now marks itself on its form's `events` (`markSectionForCheckOnFormEvents`), which `settings.component.form.spec.ts` guards without a forced render | apps/web |
+| [x] | `libs/workspace/settings/feature/src/lib/settings-backup.facade.ts` (backup import) | `change` listener on a detached file input → `hydrateFromStore()`; section templates read `form().value.theme`/`coverSize`; each section now marks itself on its form's `events` (`markSectionForCheckOnFormEvents`), which `settings.component.form.spec.ts` guards without a forced render | apps/web |
 | [x] | `libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts` (jump to now, keyboard focus) | `afterNextRender` registered from CDK/RxJS callbacks; zone.js followed them with a tick, zoneless schedules no render, so the guide opened at midnight. It now marks itself when it registers the hook. Found by `epg-guide.e2e.ts` on the zoneless build | flag |
 | [x] | `libs/ui/remote-control/src/lib/remote-control/remote-control.component.ts` | plain `isLoading`/`error`/`status` written after `await` and from a 2 s `setInterval` | remote pilot: explicit notifications and request lifecycle guards; Zone bootstrap retained |
 
@@ -187,7 +186,7 @@ and `runOutsideAngular` just call through) and were removed in the flip PR,
 because with zone.js on they still mattered. The embedded MPV position poll's
 spec case that asserted `runOutsideAngular` went with it.
 
-- [x] `apps/web/src/app/settings/settings-unload-guard.service.ts`: two
+- [x] `libs/workspace/settings/feature/src/lib/settings-unload-guard.service.ts`: two
   `zone.run` calls around the window-close dialog (IPC
   `onWindowCloseRequested` and `beforeunload`).
 - [x] `libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts`:

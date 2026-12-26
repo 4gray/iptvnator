@@ -6,10 +6,8 @@ import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
-import {
-    StalkerStore,
-    type StalkerSelectedVodItem,
-} from '@iptvnator/portal/stalker/data-access';
+import { type StalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { StalkerCatalogVodPosition } from './stalker-catalog-detail/stalker-catalog-vod-position';

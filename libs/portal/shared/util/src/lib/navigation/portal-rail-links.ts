@@ -14,6 +14,13 @@ export type PortalRailSection =
     | 'series'
     | 'vod';
 
+/**
+ * Search inside one source (filters, sorting, results by type). The plain
+ * magnifier belongs to global search across all sources, which sits in the
+ * same rail on desktop, so the two must not share a glyph.
+ */
+export const PORTAL_SEARCH_ICON = 'manage_search';
+
 export interface PortalRailLink {
     icon: string;
     tooltip: string;
@@ -75,7 +82,7 @@ export function buildPortalRailLinks(
                 section: 'recently-added',
             },
             {
-                icon: 'search',
+                icon: PORTAL_SEARCH_ICON,
                 tooltip: 'Search (this playlist)',
                 path: [...root, 'search'],
                 section: 'search',
@@ -124,7 +131,7 @@ export function buildPortalRailLinks(
 
         const secondary: PortalRailLink[] = [
             {
-                icon: 'search',
+                icon: PORTAL_SEARCH_ICON,
                 tooltip: 'Search (this playlist)',
                 path: [...root, 'search'],
                 section: 'search',

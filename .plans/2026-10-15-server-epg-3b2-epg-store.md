@@ -1,6 +1,11 @@
 # Server EPG 3b-2: @iptvnator/shared/epg-store Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **2026-12-26 update.** The [current roadmap](2026-10-15-server-epg.md)
+> supersedes the October task order, review gates and code samples.
+> The write path is now 3b-2a, using the existing shared parser and
+> dedicated guide cache. Keep cache migration and the worker scheduler in Electron.
+> The read path is a separate 3b-2b change. Recheck current reader ownership and
+> access rules before using the query examples below. Server transport belongs to 3c.
 
 **Goal:** Move the XMLTV import pipeline and the EPG queries out of `apps/electron-backend` into a Node-only library `@iptvnator/shared/epg-store`, give `ValidatedHttpClient` a capped streaming mode, and keep Electron's behavior unchanged.
 

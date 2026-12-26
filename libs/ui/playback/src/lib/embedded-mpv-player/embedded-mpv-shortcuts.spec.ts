@@ -1,27 +1,28 @@
+import type { Mock } from 'vitest';
 import { EmbeddedMpvShortcuts } from './embedded-mpv-shortcuts';
 
 describe('EmbeddedMpvShortcuts', () => {
     let shortcuts: EmbeddedMpvShortcuts;
     let handlers: {
-        isAvailable: jest.Mock<boolean, []>;
-        onEscape: jest.Mock;
-        togglePaused: jest.Mock;
-        toggleFullscreen: jest.Mock;
-        seekBy: jest.Mock;
-        adjustVolume: jest.Mock;
-        toggleMute: jest.Mock;
+        isAvailable: Mock<() => boolean>;
+        onEscape: Mock;
+        togglePaused: Mock;
+        toggleFullscreen: Mock;
+        seekBy: Mock;
+        adjustVolume: Mock;
+        toggleMute: Mock;
     };
 
     beforeEach(() => {
         shortcuts = new EmbeddedMpvShortcuts();
         handlers = {
-            isAvailable: jest.fn(() => true),
-            onEscape: jest.fn(),
-            togglePaused: jest.fn(),
-            toggleFullscreen: jest.fn(),
-            seekBy: jest.fn(),
-            adjustVolume: jest.fn(),
-            toggleMute: jest.fn(),
+            isAvailable: vi.fn(() => true),
+            onEscape: vi.fn(),
+            togglePaused: vi.fn(),
+            toggleFullscreen: vi.fn(),
+            seekBy: vi.fn(),
+            adjustVolume: vi.fn(),
+            toggleMute: vi.fn(),
         };
         shortcuts.attach(handlers);
     });
@@ -57,6 +58,56 @@ describe('EmbeddedMpvShortcuts', () => {
             }
         }
     );
+
+    it('takes a requested jump of any length', () => {
+        expect(requestSeek(-600)).toBe(true);
+        expect(handlers.seekBy.mock.calls).toEqual([[-600]]);
+    });
+
+    it('gives a requested jump to one player only', () => {
+        const other = new EmbeddedMpvShortcuts();
+        const otherSeek = vi.fn();
+        other.attach({ ...handlers, seekBy: otherSeek });
+
+        requestSeek(60);
+
+        expect(handlers.seekBy.mock.calls).toEqual([[60]]);
+        expect(otherSeek).not.toHaveBeenCalled();
+        other.detach();
+    });
+
+    it('ignores a requested jump while suspended, unavailable or detached', () => {
+        const region = document.createElement('div');
+        region.setAttribute('data-player-shortcuts-suspended', '');
+        const host = document.createElement('div');
+        region.appendChild(host);
+        document.body.appendChild(region);
+        const surface = handlers as unknown as {
+            hostElement?: () => HTMLElement;
+        };
+        surface.hostElement = () => host;
+        expect(requestSeek(60)).toBe(false);
+        region.remove();
+        delete surface.hostElement;
+
+        handlers.isAvailable.mockReturnValue(false);
+        expect(requestSeek(60)).toBe(false);
+
+        handlers.isAvailable.mockReturnValue(true);
+        shortcuts.detach();
+        expect(requestSeek(60)).toBe(false);
+        expect(handlers.seekBy).not.toHaveBeenCalled();
+    });
+
+    /** True when a player took the request. */
+    function requestSeek(seconds: number): boolean {
+        return !document.dispatchEvent(
+            new CustomEvent('iptvnator:seek-request', {
+                cancelable: true,
+                detail: { seconds },
+            })
+        );
+    }
 
     it('forwards playback, seek, volume, and fullscreen shortcuts', () => {
         expect(dispatchKey(' ')).toBe(true);

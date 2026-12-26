@@ -14,14 +14,14 @@ import {
 import { EMPTY, of, Subject } from 'rxjs';
 import type { StalkerGlobalSearchContext } from './stalker-global-search.types';
 
-type LoadSearchPage = typeof stalker.loadStalkerSearchPage;
+type LoadSearchPage = typeof stalker.searchStalkerCatalogPage;
 const loadPage = jest.fn<
     ReturnType<LoadSearchPage>,
     Parameters<LoadSearchPage>
 >();
 jest.unstable_mockModule('@iptvnator/portal/stalker/data-access', () => ({
     ...stalker,
-    loadStalkerSearchPage: loadPage,
+    searchStalkerCatalogPage: loadPage,
 }));
 
 const { StalkerGlobalSearchService } =

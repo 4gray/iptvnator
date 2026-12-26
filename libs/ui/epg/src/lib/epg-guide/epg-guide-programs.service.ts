@@ -29,7 +29,7 @@ export const EPG_GUIDE_LOAD_CHUNK = 100;
  * scope change mid-flight) without immediately needing a second chunk and a
  * new round-trip contract.
  */
-export const EPG_GUIDE_COVERAGE_CHUNK = 1000;
+const EPG_GUIDE_COVERAGE_CHUNK = 1000;
 
 export type EpgGuideRowStatus =
     'idle' | 'loading' | 'loaded' | 'none' | 'error';

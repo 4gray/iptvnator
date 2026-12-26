@@ -141,15 +141,35 @@ services:
 
 The entrypoint renders the nginx config from `docker/nginx.conf`, starts the
 backend, waits for `/health`, and only then starts nginx. The nginx config
-serves the PWA with SPA fallback, avoids caching `assets/app-config.js`, and
-proxies `/api/*` to the internal backend. The Dockerfile and compose file both
-define a health check against `/api/health`. If nginx or the backend exits
-after startup, the entrypoint exits the container so Docker Compose can apply
-the `restart: unless-stopped` policy.
+serves the PWA gzipped with SPA fallback, avoids caching
+`assets/app-config.js`, and proxies `/api/*` to the internal backend. The
+Dockerfile and compose file both define a health check against `/api/health`.
+If nginx or the backend exits after startup, the entrypoint exits the container
+so Docker Compose can apply the `restart: unless-stopped` policy.
 
 The bundled nginx requires Alpine package `1.30.7-r0` or later for
 CVE-2026-123007 and CVE-2026-123633. The default configuration serves HTTP/1.1.
 If a separate nginx reverse proxy terminates HTTP/2, update that proxy too.
+
+### Request logs
+
+The bundled nginx keeps no access log, because provider user names and passwords
+are part of the `/api/` query string and nothing rotates log files inside the
+container. Only critical nginx errors go to the container log (`docker logs`).
+nginx adds the request URL to an error tied to a request, so a rare one, such as
+a full disk, can still show it. Check a log before sharing it.
+
+To get an access log back, copy `docker/nginx.conf`, add this line above
+`server {`:
+
+```nginx
+log_format no_query '$remote_addr [$time_local] $request_method $uri $status $body_bytes_sent';
+```
+
+Then replace `access_log off;` with `access_log /dev/stdout no_query;` and mount
+the copy at `/etc/nginx/http.d/default.conf.template`. This format leaves out the
+query string; nginx's default format would log the credentials. The log then goes
+to `docker logs`, whose size limit is a setting of your Docker logging driver.
 
 ## Run the server from the desktop app
 
@@ -223,9 +243,10 @@ within a 15-second polling interval.
 
 Settings → Connectivity can preview and import the device's original local sources.
 Matching connections are deduplicated; the original library is retained.
-Disconnecting returns to that library without removing sources from NAS.
-Use **Reconnect** in Settings → Connectivity to reuse the saved address and any
-available token, or **Forget server** to clear them. The desktop app keeps the
+On desktop and in the browser, **Use local library** returns to the original
+library. **Connect** checks a saved server before switching. **Edit** updates its
+address, optional name or token. **Remove** forgets the connection on this
+device and keeps all server data. The desktop app keeps the
 token across restarts when protected storage is available. In the browser,
 the token is kept in the current tab.
 Connection changes restart/reload the client. A previously synchronized client
@@ -265,8 +286,10 @@ on a NAS or home server. The steps below use Docker.
    else runs the server, ask them for its address and token. This is not your
    IPTV provider's password. Changing the environment requires recreating the
    container with `docker compose -f docker/docker-compose.yml up -d`.
-4. In Electron, open **Settings → Connectivity**, enter the app address and token,
-   then choose **Connect**. Use the address from step 2, not the container's
+4. In Electron, open **Settings → Connectivity**. Choose **Add server** if
+   the form is hidden. Enter the app address, an optional name and any required
+   token. **Add server** saves it for later. **Connect** saves it and selects
+   the library. Use the address from step 2, not the container's
    internal backend port, `/api/v1`, a provider login URL or an address with
    query parameters. The client adds `/api` automatically; an existing `/api`
    suffix is also accepted. Connection changes restart/reload the application.

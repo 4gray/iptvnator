@@ -7,6 +7,7 @@ import {
     CATALOG_WINDOW_CHUNK,
     withSelection,
 } from './with-selection.feature';
+import { sortByMode } from './with-selection-content.util';
 
 /** A category larger than two render windows, for window-growth tests. */
 const BULK_CATEGORY_SIZE = CATALOG_INITIAL_WINDOW + CATALOG_WINDOW_CHUNK + 20;
@@ -138,26 +139,34 @@ const TestSelectionStore = signalStore(
             {
                 xtream_id: 101,
                 category_id: '30',
+                id: 203,
                 title: 'Stargate SG-1',
-                last_modified: '10',
+                genre: 'Sci-Fi & Fantasy, Drama',
+                added: '10',
             },
             {
                 xtream_id: 102,
                 category_id: '30',
+                id: 201,
                 title: 'The Expanse',
-                last_modified: '9',
+                genre: 'Драма, Фантастика',
+                added: '9',
             },
             {
                 xtream_id: 103,
                 category_id: '40',
+                id: 204,
                 title: 'Stargate Atlantis',
-                last_modified: '8',
+                genre: 'Sci-Fi & Fantasy',
+                added: '8',
             },
             {
                 xtream_id: 104,
                 category_id: '40',
+                id: 202,
                 title: 'The Wire',
-                last_modified: '7',
+                genre: 'Crime, Drama',
+                added: '7',
             },
         ],
     }),
@@ -328,6 +337,116 @@ describe('withSelection', () => {
         ).toEqual(['Stargate SG-1', 'Stargate Atlantis']);
     });
 
+    it('restores SQLite provider order across all items and within a category', () => {
+        store.setSelectedContentType('series');
+        store.setSelectedCategory(null);
+        store.setContentSortMode('provider');
+
+        const titles = () =>
+            store.selectItemsFromSelectedCategory().map((item) => item.title);
+
+        expect(titles()).toEqual([
+            'The Expanse',
+            'The Wire',
+            'Stargate SG-1',
+            'Stargate Atlantis',
+        ]);
+
+        store.setSelectedCategory(30);
+        expect(titles()).toEqual(['The Expanse', 'Stargate SG-1']);
+    });
+
+    it('preserves provider array order regardless of stream ID in web catalogs', () => {
+        const items = [
+            { id: 99, title: 'Feature preview', added: '7' },
+            { id: 3, title: 'A synthetic show', added: '10' },
+        ];
+
+        expect(sortByMode(items, 'provider')).toEqual(items);
+        expect(sortByMode(items, 'date-desc')).toEqual([items[1], items[0]]);
+    });
+
+    it('preserves catalog milliseconds and does not use an update for an undated movie', () => {
+        const items = [
+            { added: '1700000000', catalog_added: 1700000000100 },
+            { added: '1700000000', catalog_added: 1700000000200 },
+            { added: '1700000001', catalog_added: 0 },
+            { added: '1700000000', catalog_added: null },
+        ];
+
+        expect(sortByMode(items, 'date-desc')).toEqual([
+            items[1],
+            items[0],
+            items[3],
+            items[2],
+        ]);
+    });
+
+    it('treats an item without any date as the oldest', () => {
+        const items = [
+            { id: 1, title: 'Undated' },
+            { id: 2, title: 'Unparsable', added: 'N/A' },
+            { id: 3, title: 'Dated', added: '1700000000' },
+        ];
+
+        expect(sortByMode(items, 'date-desc')).toEqual([
+            items[2],
+            items[0],
+            items[1],
+        ]);
+        expect(sortByMode(items, 'date-asc')).toEqual([
+            items[0],
+            items[1],
+            items[2],
+        ]);
+    });
+
+    it('breaks date ties by import order only for SQLite catalogs', () => {
+        const items = [
+            { id: 9, title: 'Later import', catalog_added: 5 },
+            { id: 4, title: 'Earlier import', catalog_added: 5 },
+        ];
+
+        expect(sortByMode(items, 'date-desc')).toEqual(items);
+        expect(sortByMode(items, 'date-desc', true)).toEqual([
+            items[1],
+            items[0],
+        ]);
+        expect(sortByMode(items, 'provider', true)).toEqual([
+            items[1],
+            items[0],
+        ]);
+    });
+
+    it('lists SQLite rows by the position a merging refresh saved, the row ID standing in for a missing one', () => {
+        const items = [
+            { id: 4, title: 'Kept row', catalog_added: 5 },
+            {
+                id: 91,
+                title: 'New last',
+                catalog_added: 5,
+                provider_order: 1029,
+            },
+            {
+                id: 5,
+                title: 'Next kept row',
+                catalog_added: 5,
+                provider_order: null,
+            },
+            {
+                id: 90,
+                title: 'New first',
+                catalog_added: 5,
+                provider_order: -1020,
+            },
+        ];
+        const listed = [items[3], items[0], items[2], items[1]];
+
+        expect(sortByMode(items, 'provider', true)).toEqual(listed);
+        expect(sortByMode(items, 'date-desc', true)).toEqual(listed);
+        expect(sortByMode(items, 'provider')).toEqual(items);
+    });
+
     it('keeps VOD category route search scoped to the selected category', () => {
         store.setSelectedContentType('vod');
         store.setSelectedCategory(10);
@@ -391,5 +510,78 @@ describe('withSelection', () => {
         store.setSelectedCategory(10);
 
         expect(store.minRating()).toBe(7);
+    });
+
+    describe('genre bar', () => {
+        beforeEach(() => store.setSelectedContentType('series'));
+
+        it('counts the genres of the current list, most frequent first', () => {
+            expect(store.genreFacets()).toEqual([
+                { key: 'drama', count: 3 },
+                { key: 'science_fiction', count: 3 },
+                { key: 'fantasy', count: 2 },
+                { key: 'crime', count: 1 },
+            ]);
+
+            store.setSelectedCategory(40);
+
+            expect(store.genreFacets()).toEqual([
+                { key: 'crime', count: 1 },
+                { key: 'drama', count: 1 },
+                { key: 'fantasy', count: 1 },
+                { key: 'science_fiction', count: 1 },
+            ]);
+        });
+
+        it('filters by genre without changing the counts', () => {
+            store.setGenreFilter('drama');
+
+            expect(
+                store
+                    .selectItemsFromSelectedCategory()
+                    .map((item) => item.title)
+            ).toEqual(['Stargate SG-1', 'The Expanse', 'The Wire']);
+            expect(store.genreFacets()[0]).toEqual({
+                key: 'drama',
+                count: 3,
+            });
+        });
+
+        it('combines with search', () => {
+            store.setGenreFilter('science_fiction');
+            store.setCategorySearchTerm('stargate');
+
+            expect(
+                store
+                    .selectItemsFromSelectedCategory()
+                    .map((item) => item.title)
+            ).toEqual(['Stargate SG-1', 'Stargate Atlantis']);
+        });
+
+        it('keeps the genre across categories and ignores it where absent', () => {
+            store.setGenreFilter('crime');
+            store.setSelectedCategory(30);
+            expect(store.activeGenre()).toBeNull();
+            expect(store.selectItemsFromSelectedCategory()).toHaveLength(2);
+
+            store.setSelectedCategory(null);
+            expect(store.activeGenre()).toBe('crime');
+            expect(
+                store
+                    .selectItemsFromSelectedCategory()
+                    .map((item) => item.title)
+            ).toEqual(['The Wire']);
+        });
+
+        it('clears the genre on a content type change', () => {
+            store.setGenreFilter('crime');
+            store.setSelectedContentType('vod');
+            expect(store.genreFilter()).toBeNull();
+        });
+
+        it('has no genres for live channels', () => {
+            store.setSelectedContentType('live');
+            expect(store.genreFacets()).toEqual([]);
+        });
     });
 });

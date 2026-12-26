@@ -1,10 +1,14 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
+import { tvPackageInfo } from './build-info.ts';
 import { verifyTvBundle } from './build-check.mjs';
 import { stageTizenPackage } from './tizen-package.mjs';
 const base = 'dist/apps/tv';
 const bytes = verifyTvBundle(base);
 const app = JSON.parse(readFileSync(base + '/appinfo.json', 'utf8'));
+assert.deepEqual(app, tvPackageInfo().app);
+const { version } = app;
+assert.match(version, /^\d+\.\d+\.\d+$/);
 assert.equal(app.disableBackHistoryAPI, true);
 assert.equal(app.main, 'index.html');
 assert.equal(
@@ -15,14 +19,27 @@ assert.equal(
 // The LG package carries the provider service; its ID must extend the app ID.
 const service = 'dist/apps/tv-webos-service';
 const serviceId = `${app.id}.service`;
-assert.equal(
-    JSON.parse(readFileSync(service + '/package.json', 'utf8')).name,
-    serviceId
+const servicePackage = JSON.parse(
+    readFileSync(service + '/package.json', 'utf8')
 );
-assert.equal(
-    JSON.parse(readFileSync(service + '/services.json', 'utf8')).id,
-    serviceId
+assert.equal(servicePackage.name, serviceId);
+assert.equal(servicePackage.version, version);
+assert.equal(servicePackage.main, 'bootstrap.cjs');
+for (const file of ['bootstrap.cjs', 'native-pairing.cjs', 'isrg-root-x2.pem'])
+    assert(
+        existsSync(service + '/' + file),
+        'Missing typed native pairing runtime ' + file
+    );
+const services = JSON.parse(readFileSync(service + '/services.json', 'utf8'));
+assert.equal(services.id, serviceId);
+assert.deepEqual(
+    services.services.map(({ name }) => name),
+    [serviceId]
 );
+assert.deepEqual(services.services[0].commands, [
+    { name: 'start', public: false },
+    { name: 'libraryPairing', public: false },
+]);
 const bundle = readdirSync(base + '/assets').find((f) => f.endsWith('.js'));
 const appCode = readFileSync(`${base}/assets/${bundle}`, 'utf8');
 // The client derives its service's Luna ID from the running app's ID.
@@ -54,7 +71,7 @@ for (const name of lunaServices) {
 }
 stageTizenPackage(process.cwd());
 console.log(
-    'Verified LG and Tizen inputs: classic deferred TV bundle, ES2018 syntax, unsupported-builtin scan (' +
+    'Verified LG and Tizen inputs: classic deferred TV bundle, ES2016 syntax, unsupported-builtin scan (' +
         bytes +
-        ' bytes), the LG provider service ID and its Luna ACG groups. This is not a Chromium 68 or device runtime test.'
+        ' bytes), the LG provider service ID and its Luna ACG groups. This is not a Chromium 53/68 or device runtime test.'
 );

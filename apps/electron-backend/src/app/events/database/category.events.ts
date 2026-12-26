@@ -3,9 +3,12 @@
  * Operations for managing categories within playlists
  */
 
-import { handleWorkerRequest } from './worker-events.utils';
+import {
+    handleBridgeWorkerRequest,
+    handleWorkerRequest,
+} from './worker-events.utils';
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_HAS_CATEGORIES',
     (playlistId: string, type: 'live' | 'movies' | 'series') => ({
         playlistId,
@@ -13,7 +16,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_GET_CATEGORIES',
     (playlistId: string, type: 'live' | 'movies' | 'series') => ({
         playlistId,
@@ -43,7 +46,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_SET_CATEGORY_LOCKS',
     (
         playlistId: string,
@@ -65,7 +68,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_GET_ALL_CATEGORIES',
     (playlistId: string, type: 'live' | 'movies' | 'series') => ({
         playlistId,

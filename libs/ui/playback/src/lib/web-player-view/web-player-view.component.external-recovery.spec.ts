@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import { signal } from '@angular/core';
 import {
@@ -38,16 +39,16 @@ import {
     StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent external recovery integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
     let activeSession: ReturnType<typeof signal<ExternalPlayerSession | null>>;
-    let closeSession: jest.Mock<Promise<void>, [ExternalPlayerSession]>;
+    let closeSession: Mock<(...args: [ExternalPlayerSession]) => Promise<void>>;
 
     beforeAll(async () => {
         ({ WebPlayerViewComponent } =
@@ -56,7 +57,7 @@ describe('WebPlayerViewComponent external recovery integration', () => {
 
     beforeEach(async () => {
         activeSession = signal<ExternalPlayerSession | null>(null);
-        closeSession = jest.fn(async (session) => {
+        closeSession = vi.fn(async (session) => {
             activeSession.set({
                 ...session,
                 status: 'closed',
@@ -71,7 +72,7 @@ describe('WebPlayerViewComponent external recovery integration', () => {
                 {
                     provide: StorageMap,
                     useValue: {
-                        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
+                        get: vi.fn(() => of({ player: VideoPlayer.VideoJs })),
                     },
                 },
                 {
@@ -81,8 +82,8 @@ describe('WebPlayerViewComponent external recovery integration', () => {
                 {
                     provide: ElectronStreamHeadersService,
                     useValue: {
-                        apply: jest.fn(() => null),
-                        clear: jest.fn(),
+                        apply: vi.fn(() => null),
+                        clear: vi.fn(),
                     },
                 },
                 {
@@ -97,7 +98,7 @@ describe('WebPlayerViewComponent external recovery integration', () => {
                     useValue: {
                         activeSession,
                         visibleSession: activeSession,
-                        dismissActiveSession: jest.fn(),
+                        dismissActiveSession: vi.fn(),
                         closeSession,
                     },
                 },

@@ -18,6 +18,9 @@ export function ViewingCard({
     progress,
     actions,
     date,
+    poster,
+    historyOnly = false,
+    serverHistory = false,
     focusKey = progress.item.id,
 }: {
     tv: TvModel;
@@ -28,9 +31,13 @@ export function ViewingCard({
         leave: () => void;
     };
     date?: number;
+    poster?: string;
+    historyOnly?: boolean;
+    serverHistory?: boolean;
     focusKey?: string;
 }) {
     const [menu, setMenu] = useState(false);
+    const [remove, setRemove] = useState(false);
     const origin = useRef<NavigationOrigin>({ focus: focusKey, scroll: 0 });
     const { item } = progress;
     const source = tv.data.sources.find((s) => s.id === item.sourceId);
@@ -39,24 +46,25 @@ export function ViewingCard({
         date === undefined &&
         item.kind === 'episode' &&
         watchState(progress) === 'unwatched';
-    const playLabel =
-        item.kind === 'live'
-            ? 'Watch live'
-            : next
-              ? 'Next episode'
-              : watchLabel(progress);
+    const playLabel = viewingActionLabel(progress, next);
     return (
         <>
             <ResumeCard
                 progress={progress}
                 date={date}
                 next={next}
+                statusLabel={
+                    historyOnly ? 'Recently viewed on server' : undefined
+                }
                 focusKey={focusKey}
                 sourceName={source?.name ?? 'Source unavailable'}
-                poster={storedMediaPoster(item, source, [
-                    ...tv.home,
-                    ...tv.favoriteItems(),
-                ])}
+                poster={
+                    poster ??
+                    storedMediaPoster(item, source, [
+                        ...tv.home,
+                        ...tv.favoriteItems(),
+                    ])
+                }
                 open={() => {
                     actions.leave();
                     origin.current = navigationOrigin(focusKey);
@@ -79,12 +87,14 @@ export function ViewingCard({
                             data-dialog-initial
                             onClick={() => {
                                 close();
-                                actions.play(item, origin.current);
+                                if (item.kind === 'series')
+                                    actions.open(item, origin.current);
+                                else actions.play(item, origin.current);
                             }}
                         >
                             {playLabel}
                         </button>
-                        {item.kind !== 'live' ? (
+                        {item.kind !== 'live' && item.kind !== 'series' ? (
                             <button
                                 onClick={() => {
                                     close();
@@ -94,7 +104,18 @@ export function ViewingCard({
                                 Details
                             </button>
                         ) : null}
-                        {item.kind === 'movie' || item.kind === 'episode' ? (
+                        {serverHistory ? (
+                            <button
+                                onClick={() => {
+                                    close();
+                                    setRemove(true);
+                                }}
+                            >
+                                Remove from server history
+                            </button>
+                        ) : null}
+                        {!historyOnly &&
+                        (item.kind === 'movie' || item.kind === 'episode') ? (
                             <WatchedButton
                                 tv={tv}
                                 progress={progress}
@@ -115,6 +136,80 @@ export function ViewingCard({
                     </div>
                 </TvDialog>
             ) : null}
+            {remove ? (
+                <RemoveServerHistory
+                    tv={tv}
+                    item={item}
+                    origin={origin.current}
+                    close={() => setRemove(false)}
+                />
+            ) : null}
         </>
+    );
+}
+
+function viewingActionLabel(progress: Progress, next: boolean) {
+    const { item } = progress;
+    return item.kind === 'series'
+        ? 'Details'
+        : item.kind === 'live'
+          ? 'Watch live'
+          : next
+            ? 'Next episode'
+            : watchLabel(progress);
+}
+
+function RemoveServerHistory({
+    tv,
+    item,
+    origin,
+    close,
+}: {
+    tv: TvModel;
+    item: Media;
+    origin: NavigationOrigin;
+    close: () => void;
+}) {
+    const restore = (onlyIfLost = false) => {
+        restoreFocus(origin.focus, 'nav:history', origin.scroll, () => {
+            const history = document.querySelector(
+                '[data-focus="nav:history"][aria-current="page"]'
+            );
+            return (
+                tv.ownsView() &&
+                !!history &&
+                !history.closest('[hidden]') &&
+                !document.querySelector('[data-tv-modal]') &&
+                (!onlyIfLost || document.activeElement === document.body)
+            );
+        });
+    };
+    const cancel = () => {
+        close();
+        restore();
+    };
+    return (
+        <TvDialog title="Remove from server history?" close={cancel}>
+            <p>
+                Remove {mediaTitle(item)} from this profile's server history?
+                This TV's local history and viewing progress remain.
+            </p>
+            <div class="tv-card-options">
+                <button data-dialog-initial onClick={cancel}>
+                    Cancel
+                </button>
+                <button
+                    onClick={async () => {
+                        cancel();
+                        await tv.historySync.command('remove', item);
+                        // A remote-only card can disappear after the server
+                        // refresh. Recover only lost focus, not a new choice.
+                        restore(true);
+                    }}
+                >
+                    Remove from server history
+                </button>
+            </div>
+        </TvDialog>
     );
 }

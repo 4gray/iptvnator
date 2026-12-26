@@ -20,6 +20,20 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPortalConnectivityGuard).toBe(false);
     });
 
+    it('offers storage usage only with the whole storage bridge', () => {
+        const service = new RuntimeCapabilitiesService();
+        testWindow.electron = {
+            storageGetUsage: jest.fn(),
+            storageCompactDatabase: jest.fn(),
+            storageClearImageCache: jest.fn(),
+        };
+        expect(service.supportsStorageUsage).toBe(false);
+        testWindow.electron['storageRevealDataDirectory'] = jest.fn();
+        expect(service.supportsStorageUsage).toBe(true);
+        testWindow.electron = undefined;
+        expect(service.supportsStorageUsage).toBe(false);
+    });
+
     it('offers the parental lock worker filter only with both bridge methods', () => {
         const service = new RuntimeCapabilitiesService();
         testWindow.electron = { setParentalLockState: jest.fn() };
@@ -340,6 +354,19 @@ describe('RuntimeCapabilitiesService', () => {
             toggleFullScreenWindow: jest.fn(),
         };
         expect(service.supportsStartupWindowMode).toBe(true);
+    });
+
+    it('offers the couch mode only where the window forwards Back', () => {
+        const service = new RuntimeCapabilitiesService();
+
+        testWindow.electron = undefined;
+        expect(service.supportsCouchMode).toBe(false);
+
+        testWindow.electron = { updateSettings: jest.fn() };
+        expect(service.supportsCouchMode).toBe(false);
+
+        testWindow.electron = { onWindowBackRequested: jest.fn() };
+        expect(service.supportsCouchMode).toBe(true);
     });
 
     it('offers window Back gestures only with their push subscription', () => {

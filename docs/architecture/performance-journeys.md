@@ -350,9 +350,11 @@ thread runs the shared connection's schema creation and migrations (about 90
 statements on the J1 profile) in one synchronous block after the load event,
 and `ready-to-show` is dispatched after it. The stale-download and
 stale-recording recovery that follows (one statement each) races the event,
-so iterations differ by two and the summary marks the counter
-`stable: false`. The database worker runs no statement before the first
-paint.
+and so do the renderer's first reads since the database worker is started
+ahead of them ([startup prewarm](sqlite-db-worker.md#startup-prewarm)): the
+worker can answer before `ready-to-show` is dispatched. Iterations read 108
+to 130 on the J1 profile (108 to 113 before the prewarm) and the summary
+marks the counter `stable: false`.
 Each frozen counter carries its epoch. The record refuses an iteration whose
 window counter was frozen after the gate saw the first load, or whose
 `ready-to-show` counter was frozen before the gate released the real
@@ -452,16 +454,104 @@ process before the first card.
   completion bumps `EpgSourceSettingsService.revision()`, the fence that
   keeps XMLTV lookups from returning data of a removed source.
 
-- The main thread must stay free between the load and the first card. The
-  renderer's first database read creates the database worker, and every
-  request waits until the main process has handled the worker's `ready`
-  message. Until #1784 the login-shell PATH lookup (`fix-path`) ran right
+- The main thread must stay free between the load and the first card. Every
+  database request waits until the main process has handled the worker's
+  `ready` message. Until #1784 the login-shell PATH lookup (`fix-path`) ran right
   after `bootstrap-events:done` and spawned `$SHELL -ilc env` synchronously:
   on a Mac with a typical zsh profile it held the main thread for about
   1-2 s, the first `dbGetAppState` resolved about 2.3 s after spawn, and
   everything after it (about 20 ms of IPC) waited. It now runs the shell
   asynchronously (`startup/login-shell-path.ts`). On Linux runners bash
   starts in tens of milliseconds, so the effect there is small.
+- The database worker starts before the renderer asks for it. The renderer's
+  first read used to create the worker, so it waited for the thread to start
+  and evaluate its bundle on top of the query. `bootstrapDeferredEvents()`
+  now starts the thread while the page loads
+  ([startup prewarm](sqlite-db-worker.md#startup-prewarm), kill switch
+  `IPTVNATOR_DISABLE_DB_WORKER_PREWARM`). No counter sees this, because the
+  same calls run in the same order; the wall-clock entries are
+  `loadToFirstDbResponseMs` on `launch-large` and the time from the load to
+  the first card.
+- The deferred bootstrap evaluates only what the window needs. It runs at
+  the window's `did-start-loading`, and the page load waits for whatever the
+  main thread does in that time: on the cloud VM each millisecond of module
+  evaluation there moved the load event and the first paint by about as
+  much. Three things left it:
+    - axios is evaluated by the first request (`util/lazy-axios.ts`).
+      Main-process code imports only types from `axios` and reaches the
+      client through `loadAxios()`.
+    - electron-updater is evaluated by the first update check.
+      `AppUpdateService` creates and configures the updater then, and the
+      startup check runs once the window has loaded. A build that updates
+      itself therefore still pays for it on launch, after the load instead
+      of during it.
+    - `libs/shared/epg-parser` (`time.ts`) imports `date-fns/parseISO`
+      instead of the package root, which evaluated all of date-fns for one
+      function. The two modules that run before `ready`
+      (`electron-profile-bootstrap.ts`, `store.service.ts`) import the path
+      helpers from `@iptvnator/shared/database/path-utils` instead of the
+      barrel, which evaluated drizzle-orm, better-sqlite3 and date-fns
+      before the window existed.
+
+  The kill switch `IPTVNATOR_DISABLE_LAZY_MAIN_MODULES`
+  (`startup/lazy-main-modules.ts`) evaluates axios and electron-updater with
+  the bootstrap again; the narrower imports have none. No counter sees this
+  either: the wall-clock entry is `spawnToDidFinishLoadMs`.
+- The main process reads its dependencies from its own two files. The
+  build hook compiles the plain-JavaScript dependencies into `main.app.js`
+  and `deferred-events.js`
+  ([main-process ownership](../development/electron-debugging.md#main-process-ownership)).
+  Before, a launch resolved and read 326 files of 60 packages from
+  `node_modules`; now it reads 50 files of 18 packages (better-sqlite3, and
+  shell-path with its helpers after the load). With the files in the page
+  cache that moved the window by about 20 ms on the cloud VM (598 to 576 ms);
+  with the page cache dropped before each launch the window was shown at
+  1,360 against 1,714 ms and the first card at 1,788 against 2,150 ms
+  (medians of 9 alternating launches, 2026-12-25). This is a build setting,
+  so it has no kill switch.
+
+Prewarm preview (Linux cloud VM, 4 vCPU, Xvfb, 2026-12-25, `master` at
+`789c6f70` against the prewarm build as sibling performance builds, in
+alternating rounds of one warm-up plus five measured iterations, load average
+0.3-1.3 for `launch` and 0.4-2.3 for `launch-large`):
+
+| P50 per round, ms                               | `master`      | prewarm       |
+| ----------------------------------------------- | ------------- | ------------- |
+| `launch-large` `loadToFirstDbResponseMs`        | 171 / 154     | 41 / 40       |
+| `launch-large` `spawnToFirstCardMs`             | 1,237 / 1,105 | 1,105 / 1,051 |
+| `launch-large` `spawnToRailsSettledMs`          | 1,766 / 1,586 | 1,620 / 1,530 |
+| `launch` `spawnToFirstCardMs`                   | 1,117 / 1,146 | 994 / 1,067   |
+| `launch` load to the first card, per iteration  | 443 / 433     | 312 / 342     |
+| `launch` `spawnToDidFinishLoadMs`               | 674 / 691     | 687 / 737     |
+
+The enforced counters did not move (`renderer.ipcCallsToFirstCard` 15 and
+`renderer.domMutationsToFirstCard` 520 in every iteration of both builds).
+The load event itself is not earlier, and in the harness it read 13-46 ms
+later: the gate loads a blank document first, so the worker thread starts
+exactly while the real document is released. A launch without the harness
+on the same machine shows no shift of the load (15 alternating launches:
+`DOMContentLoaded` at 637 against 632 ms) and the first card 125 ms earlier
+(1,067 against 942 ms); pinned to two cores the load moves 35 ms later and
+the first card 84 ms earlier. The gain is the worker's start time, so it is
+smaller where a thread starts faster than on this VM.
+
+Lazy modules preview (same VM and method, 2026-12-25, `master` at
+`9f0db4f7` plus the prewarm against the lazy build, load average 0.4-2.9):
+
+| P50 per round, ms                 | `master`      | lazy modules |
+| --------------------------------- | ------------- | ------------ |
+| `launch` `spawnToDidFinishLoadMs` | 762 / 770     | 644 / 623    |
+| `launch` `spawnToFirstCardMs`     | 1,086 / 1,116 | 985 / 957    |
+
+The enforced counters did not move (`renderer.ipcCallsToFirstCard` 15,
+`renderer.domMutationsToFirstCard` 520 and
+`main.modulesRegisteredBeforeWindow` 2 in every iteration of both builds). A
+launch without the harness (15 alternating launches) reaches `ready` at 238
+against 324 ms, shows the window at 587 against 702 ms and the first card at
+927 against 1,028 ms; with the kill switch the window is shown at 647 ms.
+The large profile (window 585 against 704 ms, first card 1,024 against
+1,122 ms) and a run pinned to two cores (window 645 against 786 ms) move by
+the same amount.
 
 Validation (#1716, Principle 3): deferring the download list, update status
 and dashboard recent/favorites reads until after the first render took the
@@ -891,6 +981,27 @@ The pre-fix build read 34 bridge calls and 20-23 ticks (zone.js) before the
 first card. No baseline is added by this measurement: values come from the
 runner, and the journey has to show stable runner numbers first.
 
+Re-measured on 2026-12-10 (`master` at `869f29435`, the same Mac, load
+average 2-7, five measured iterations), after #2454, #2476 and #2477:
+
+| P50 / P90, ms               | 2026-10-15    | 2026-12-10 |
+| --------------------------- | ------------- | ---------- |
+| `loadToFirstDbResponseMs`   | 107 / 131     | 38 / 41    |
+| `playlistMetasMs`           | 12 / 32       | 5 / 6      |
+| `spawnToFirstCardMs`        | 914 / 1,060   | 536 / 546  |
+| `playbackPositionsSpanMs`   | 478 / 1,210   | 14 / 16    |
+| `firstCardToRailsSettledMs` | 1,398 / 1,550 | 161 / 166  |
+| `spawnToRailsSettledMs`     | 2,369 / 2,580 | 703 / 706  |
+
+The queue of full payload reads is gone: the M3U favorites come from 14
+`dbGetAppPlaylistFavoriteChannels` calls (140 to 240 ms after the load),
+`dbGetAppPlaylist` is called 23 times, of which the nine that overlap them
+end by 275 ms, seven more take 1-3 ms each by 305 ms, and seven run one
+every 200 ms afterwards at 1-2 ms each (small rows, not M3U documents).
+`dbGetAllGlobalFavorites` ends 260 ms after the load instead of 1.0 s. The
+candidate thread named above is closed on this profile; its largest M3U
+document is 13 MB, so it says nothing about sources of 100,000 channels.
+
 ### CI cost
 
 The journey runs weekly in `performance-ratchet.yml` (the composite action's
@@ -968,7 +1079,7 @@ sentinel `cancelSourceProbe('__iptvnator-journey-open-source-end__')` and closes
 the observers at the same post-paint cutoff as J1. A portal card opens the
 source's default section, which is VOD (`getPlaylistLink` links to
 `/workspace/xtreams/<id>/vod`): the category list is the movie category list
-and the first page is the "All items" grid. The plan's "live category list"
+and the first page is the "All categories" grid. The plan's "live category list"
 would need a second click and is not measured; the landed section is
 recorded under `evidence.firstPage.section`.
 The seeded portal is already imported, so the click only reads the saved
@@ -1518,6 +1629,19 @@ that every store reads. The rest loads on demand: the rail's profile switcher
 is a small stand-in at startup and loads with the server connection, and the
 picker, PIN prompts and the switch itself load when used.
 
+The Xtream store left the initial bundle in December 2026, 1,205,656 to
+1,129,101 bytes (-76,555) on a local production build of `master` aaf3b8ef,
+and the baseline follows that measurement. Startup imported the
+`@iptvnator/portal/xtream/data-access` barrel from `app.config.ts`, the
+activity-sync providers and the playback-position service, and the barrel
+re-exports `XtreamStore`, whose top-level `signalStore()` call esbuild cannot
+drop; the parental-lock enforcement service also injected the store. Startup
+now imports the data source providers through
+`@iptvnator/portal/xtream/data-access/data-sources`, and each `XtreamStore`
+registers itself with `ParentalLockXtreamCatalogs`, which the enforcement
+service reads instead. This is a loading-boundary change with no new
+user-facing behavior.
+
 The OS file-open listener also stays eager so startup files cannot be lost,
 but it imports the file-import adapter only after receiving a valid request.
 `PlaylistFileImportService` is shared with the lazy picker and drop zone;
@@ -1539,6 +1663,62 @@ The app shell keeps the EPG progress listener on the startup path through a
 dedicated entry point. The XMLTV fetch and lookup service loads on demand from
 startup imports and M3U effects. M3U imports carry the source revision across
 that load so removed XMLTV sources stay retired.
+
+### Side-effect-free libraries
+
+`libs/package.json` and the package manifests below it declare
+`"sideEffects": false`. Without it the bundler must assume that every module
+a library's `index.ts` re-exports does something when it loads, so one import
+from `@iptvnator/ui/components` kept every component of that library in the
+importing chunk. With it, a library module is bundled only where one of its
+bindings is used. On the commit that added the flag this removed 24,350 bytes
+from this counter and about 643 KB of JavaScript from the lazy shell and
+dashboard chunks, which the counter does not see but the browser fetches
+before the first card.
+
+The flag is a promise that no library module is needed for its import-time
+effect alone. `pnpm run libs:side-effects:validate` (CI) keeps it: it rejects
+a manifest under `libs/` without the flag, a bare import of a workspace
+module, and a statement that runs at import time in a runtime library source.
+Put such an effect in an exported function that the consumer calls.
+The check is syntactic and does not look into initializers: a top-level
+`const registration = register()` or a static class field passes it, and the
+bundler drops that module with its registration when none of its exports is
+used. A declaration whose initializer changes shared state needs the same
+exported function.
+
+### Click-only code off the first screen
+
+The renderer counter does not see the lazy shell and dashboard chunks, but
+the browser fetches them before the first dashboard card. Code that only a
+click, a key or a later route needs stays out of them: dialogs open through
+a local function that imports the component (`openPlaylistInfoDialog()`, the
+shortcuts dialog), and shell regions that are empty on the dashboard sit in
+`@defer` blocks (the source switcher list, the import overlay, the external
+playback dock). The context sidebar is the exception: its `<aside>` renders
+with the route, so the layout width is there in the first frame, and only
+the panel inside it is deferred. Deferring the whole sidebar shifted the
+sources page when the chunk arrived (`layoutShiftScore` 0.657 in the
+open-source journey). The route context panel of the portal routes is not a
+`@defer` block either: a deferred block renders one async turn after it is
+created, which added a change-detection tick to the open-source journey.
+The Xtream and Stalker routes await `WorkspaceContextPanelLoader` and the
+chunk of their store (`WorkspacePortalStoresService.preloadXtream()` /
+`preloadStalker()`) next to their own chunk (`withPortalShell()` in the web
+app routes), and the sidebar renders the panel through `NgComponentOutlet`,
+so both are there before the portal route renders and it paints in one pass.
+The store is created only during that pass: creating it while the route was
+still resolving set a signal the shell reads and cost one more tick, and
+loading it after the route context resolved cost the same tick and about
+80 ms to the first page.
+
+Two traps undo that. A component or pipe used only inside `@defer` is loaded
+through a dynamic import of its import path: from a library barrel that pulls
+the whole library into one chunk, from a package such as `@ngx-translate/core`
+it keeps the whole package in the initial files. Import such a component
+through a file-level entry (`@iptvnator/ui/components/external-playback-dock`)
+and use such a pipe outside the block. And `prefetch on idle` fires before the
+first card, so it does not keep anything off the first screen.
 
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
@@ -2062,7 +2242,7 @@ The standing instruction for an agent on a journey thread:
    optimize what it cannot measure.
 3. **Change.** One PR per cause, sized for review. User-visible changes go
    behind a kill switch: an environment variable such as
-   `IPTVNATOR_DISABLE_COMPILE_CACHE`, or a settings-store key. The switch is
+   `IPTVNATOR_DISABLE_EPG_READ_WORKER`, or a settings-store key. The switch is
    removed within two releases; note the removal date in the PR.
 4. **Validate.** Measure master and the branch side by side: sibling builds
    launched in alternating rounds of one warm-up plus five measured
@@ -2104,6 +2284,155 @@ opens the tightening PR ([Weekly tightening](#weekly-tightening)). The idle
 audit is repeated after any change that adds a timer, an animation or a
 periodic sync; its findings are threads, not fixes in the auditing PR.
 
+## J2 on a large library (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-open-source-large`
+runs `open-source-large`: J2's click, probe and record
+(`measureOpenSourceJourney`, `toOpenSourceIterationRecord`) on the
+large-library profile of `launch-large`, whose first Xtream portal holds
+20,000 saved items (4,000 live, 12,000 movies, 4,000 series). J2's own
+profile holds a few hundred, so it cannot see what reading the saved
+catalog costs.
+
+The profile's portals refuse every connection, which would open the
+cached-offline view and hydrate only the open section. Before the
+iterations `open-source-large-seed.ts` (under Electron as Node, like the
+profile generator) points the first portal's `serverUrl` at the mock
+request ledger, so the account check answers "active" and the click takes
+the path of a working account: one `get_account_info` request, then the
+saved catalog from SQLite.
+
+The numbers to read are `clickToFirstPageMs` and
+`renderer.ipcCallsToFirstPage`. The journey is skipped by the default
+`journeys` target unless `IPTVNATOR_JOURNEY_OPEN_SOURCE_LARGE=1`; it is not
+in PR CI or the ratchet.
+
+Local measurement, 2026-12-15 (same Mac, one warm-up and five measured
+iterations per build, load average 4 to 10), `master ca2847e1e` against the
+branch that reads the open section's type first:
+
+| Journey             | Metric                         | `master`      | Open section first |
+| ------------------- | ------------------------------ | ------------- | ------------------ |
+| `open-source-large` | `clickToFirstPageMs` P50 / P90 | 450.1 / 457.1 | 410.3 / 415.8      |
+| `open-source-large` | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
+| `open-source`       | `clickToFirstPageMs` P50 / P90 | 82.7 / 88.7   | 75.2 / 77.2        |
+| `open-source`       | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
+
+What the click still waits on, from the bridge timeline of one large
+iteration: about 60 ms until the account check and the three category
+reads are back, then the movie read (`dbGetContent`, 12,000 rows) for
+about 310 ms. The first page shows 50 cards, so that read is the next
+bottleneck (a paged first read, stage 3c of the roadmap).
+
+Source-first catalog read, 2026-12-24 (4-vCPU Linux cloud VM, Electron
+43.10.1, three alternating rounds of `master 5d66e911` and the branch, one
+warm-up and five measured iterations each, load average 1.4 to 2.5):
+
+| Round | `master` `clickToFirstPageMs` P50 / P90 | Source-first read P50 / P90 |
+| ----- | --------------------------------------- | --------------------------- |
+| 1     | 1529.4 / 1763.6                         | 737.0 / 804.5               |
+| 2     | 1506.4 / 1563.3                         | 525.5 / 580.3               |
+| 3     | 1313.7 / 1382.6                         | 636.6 / 662.4               |
+
+`renderer.ipcCallsToFirstPage` stays 14. The movie read is the same call and
+returns the same 12,000 rows; it no longer walks the 1,440,000 movie rows of
+the other 119 portals to find them
+([database worker](sqlite-db-worker.md#content)). The journey launches the
+app with a runtime-only environment, so
+`IPTVNATOR_DISABLE_SOURCE_FIRST_CATALOG_READ` does not reach it: compare two
+builds. The first page still shows 50 cards of those 12,000, so the paged
+first read stays the next step.
+
+### Account-check latency (stage 3a)
+
+The loopback mock answers the account check in about a millisecond, so the
+journey above cannot show what a portal's latency costs.
+`IPTVNATOR_JOURNEY_ACCOUNT_CHECK_DELAY_MS=<ms>` makes the mock request
+ledger hold back `get_account_info` (and only it) by that long.
+
+Local measurement, 2026-12-22 (same Mac, one warm-up and five measured
+iterations per run, load average 4 to 7), `master b3a21a741` against the
+branch that starts reading the saved catalog ahead of the account check
+(`clickToFirstPageMs` P50 / P90):
+
+| Account-check delay | `master`      | Saved catalog first |
+| ------------------- | ------------- | ------------------- |
+| 0 ms                | 457.8 / 461.4 | 418.1 / 431.3       |
+| 150 ms              | 569.3 / 572.6 | 417.2 / 436.1       |
+| 400 ms              | 840.2 / 843.8 | 405.4 / 409.4       |
+
+`renderer.ipcCallsToFirstPage` stays 14 (13 when the account answer, and
+its timezone write, land after the first page). On `master` every
+millisecond of portal latency is added to the click; on the branch the
+first page costs the same at any latency. Two more `master` runs at 0 ms
+gave 426 and 433 ms, so the 0 ms row is within noise. What remains, about
+410 ms, is the local read of 12,000 movies for 50 cards: stage 3c.
+
+First page before the list, 2026-12-25 (4-vCPU Linux cloud VM, Electron
+43.10.1, three alternating rounds of the commit before the change and the
+branch, one warm-up and five measured iterations each, load average 1.9 to
+2.7):
+
+| Round | Before `clickToFirstPageMs` P50 / P90 | First page first P50 / P90 |
+| ----- | ------------------------------------- | -------------------------- |
+| 1     | 598.6 / 622.7                         | 326.3 / 333.5              |
+| 2     | 537.5 / 611.2                         | 355.4 / 387.3              |
+| 3     | 566.7 / 586.4                         | 382.8 / 423.1              |
+
+| Counter, every iteration of every round | Before | First page first |
+| --------------------------------------- | ------ | ---------------- |
+| `renderer.ipcCallsToFirstPage`          | 14     | 11               |
+| `renderer.domMutationsToFirstPage`      | 2,340  | 2,123            |
+| `renderer.cdTicksToFirstPage`           | 9      | 9                |
+| `renderer.layoutShiftScore`             | 0.001  | 0.001            |
+| `main.mockHttpRequestsToSettled`        | 1      | 1                |
+
+The click no longer waits for the movie list: the store shows the 50 rows of
+`dbGetContentHead` and reads the list behind them
+([first page before the list](xtream-portal-compatibility.md#store-composition-and-catalog-windowing)).
+`dbGetContent`, two `dbGetAppState` and one `dbSetAppState` leave the path to
+the first page and `dbGetContentHead` joins it. One round of `open-source`,
+whose source holds a few hundred items, gave 318.7 / 360.6 ms before and
+293.5 / 352.9 ms after on the same VM, with the same change of the call
+counter (14 to 11), `renderer.cdTicksToFirstPage` 8 and
+`renderer.layoutShiftScore` 0 in both: a source of 12,000 movies now opens
+within about 60 ms of a small one. What both still wait on is not a database
+read: the account request, the route change and the first render of the
+cards (in the large profile two renderer long tasks of about 110 and 70 ms
+on this VM). The page
+query still sorts the source's rows of the type in SQLite, 31 ms for 60,000
+movies ([database worker](sqlite-db-worker.md#content)), so a source column
+with an index on `content` is the step after this one only if that sort
+shows in a profile.
+
+## J4 on a large library (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-search-large`
+runs `search-large`: J4's typed search and record
+(`measureSearchJourney`, `toSearchIterationRecord`) on the large-library
+profile of `launch-large`, whose 40 M3U playlists hold 192,000 channels.
+J4's own profile has four M3U channels, so it cannot see the M3U arm of
+global search. The query is `29999`: it matches one channel in each of the
+four 30,000-channel playlists and no Xtream title, so the scan cannot stop
+early at the 5,000-match limit.
+
+Before the iterations `search-large-index-seed.ts` builds the profile's
+M3U search index with the app's own builder (under Electron as Node, like
+the profile generator): the app builds it in the background two seconds
+after the first search, which an iteration never reaches. With
+`IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1` the step is skipped and the run
+measures the document scan. `evidence.searchIndex` of every iteration says
+which (`{ disabled: true }` or the built playlists and channels).
+
+The number to read is `evidence.finalQuery.durationMs`, the
+`dbGlobalSearch` call of the final term; `lastKeystrokeToSettledMs`
+contains it plus the 300 ms debounce. Both are wall-clock: the scan's work
+is parsing in the worker, which no deterministic counter of the harness
+sees (`renderer.sqlStatementsPerSearch` is the same either way). The
+journey is skipped by the default `journeys` target unless
+`IPTVNATOR_JOURNEY_SEARCH_LARGE=1`; it is not in PR CI or the ratchet.
+Results: [M3U channel search index](m3u-playlist-module.md#m3u-channel-search-index-electron).
+
 ## M3U favorite mutation baseline (opt-in)
 
 `pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-m3u-favorites`
@@ -2125,10 +2454,23 @@ documents kept in the playlists row; each iteration records it as
 The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
 complete playlist envelopes crossing the renderer/main boundary in either
 direction. `renderer.fullPlaylistItemsTransferred` counts their items.
+A playlist read in two parts
+([M3U contract](m3u-playlist-module.md#m3u-document-read-in-two-parts-electron))
+or saved as text
+([M3U contract](m3u-playlist-module.md#m3u-document-save-as-text-electron))
+is one envelope with the channel count it carries.
 The test-only preload observes public `ipcMain.handle` registrations; it
 never serializes catalogs to measure size. It also observes the existing
 redacted renderer API success trace. No application handlers are replaced
 with synthetic results. There is no production instrumentation change.
+
+The probe's calls into the main process (`control`,
+`m3u-favorites-probe.ts`) answer from a task of their own
+(`setImmediate`). `electronApplication.evaluate` of a function that returns
+a plain value fails with "Resulting promise was garbage collected" when the
+main process runs a major collection between the call and its report, and
+after a 100,000-channel import the first idle poll arrives at about that
+moment.
 
 The observation starts before the click after 500 ms without database
 activity and no database request in flight. Calls before the renderer click

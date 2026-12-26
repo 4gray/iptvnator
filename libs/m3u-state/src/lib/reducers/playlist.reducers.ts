@@ -8,6 +8,7 @@ import {
 import { PlaylistActions } from '../actions';
 import { playlistsAdapter } from '../playlists.state';
 import { PlaylistState } from '../state';
+import { publishedUpdateDate } from './published-update-date';
 
 /** Keep channel payloads out of the long-lived playlist metadata map. */
 function toEntityMeta(playlist: PlaylistMeta): PlaylistMeta {
@@ -24,6 +25,18 @@ function retainPersonalProjection(current?: PlaylistMeta) {
         favorites: current?.favorites ?? [],
         recentlyViewed: current?.recentlyViewed ?? [],
         hiddenStalkerCategories: current?.hiddenStalkerCategories,
+        channelVisibility: current?.channelVisibility,
+    };
+}
+
+function patchPlaylist(
+    state: PlaylistState,
+    id: string,
+    changes: Partial<PlaylistMeta>
+): PlaylistState {
+    return {
+        ...state,
+        playlists: playlistsAdapter.updateOne({ id, changes }, state.playlists),
     };
 }
 
@@ -145,7 +158,7 @@ export const playlistReducers = [
                                   ? { autoImportEpg }
                                   : {}),
                               _id: action.playlistId,
-                              updateDate: Date.now(),
+                              updateDate: publishedUpdateDate(action),
                               count: action.playlist.playlist.items.length,
                               userAgent:
                                   action.playlist.userAgent ??
@@ -218,30 +231,21 @@ export const playlistReducers = [
     ),
     on(
         PlaylistActions.xtreamStartupRefreshCommitted,
-        (state, action): PlaylistState => ({
-            ...state,
-            playlists: playlistsAdapter.updateOne(
-                {
-                    id: action.playlistId,
-                    changes: { updateDate: action.updateDate },
-                },
-                state.playlists
-            ),
-        })
+        (state: PlaylistState, action) =>
+            patchPlaylist(state, action.playlistId, {
+                updateDate: action.updateDate,
+            })
     ),
     on(
         PlaylistActions.stalkerCategoryVisibilitySaved,
-        (state, action): PlaylistState => ({
-            ...state,
-            playlists: playlistsAdapter.updateOne(
-                {
-                    id: action.playlistId,
-                    changes: {
-                        hiddenStalkerCategories: action.hiddenStalkerCategories,
-                    },
-                },
-                state.playlists
-            ),
+        (state: PlaylistState, action) =>
+            patchPlaylist(state, action.playlistId, {
+                hiddenStalkerCategories: action.hiddenStalkerCategories,
+            })
+    ),
+    on(PlaylistActions.channelVisibilitySaved, (state: PlaylistState, action) =>
+        patchPlaylist(state, action.playlistId, {
+            channelVisibility: action.channelVisibility,
         })
     ),
     on(PlaylistActions.updatePlaylistMeta, (state, action): PlaylistState => {

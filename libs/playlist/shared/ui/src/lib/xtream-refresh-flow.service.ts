@@ -9,10 +9,10 @@ import {
     DatabaseService,
     type DbOperationEvent,
     isDbAbortError,
-    resetHostConnectivityGuard,
     SourceActivityService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
+import { resetHostConnectivityGuard } from '@iptvnator/services/host-connectivity-reset';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     PlaylistMeta,
@@ -24,9 +24,32 @@ import {
     type XtreamPendingRestoreState,
 } from '@iptvnator/shared/interfaces';
 import {
+    createLogger,
     measureRendererPerformancePhase,
     RENDERER_PERFORMANCE_PHASE,
 } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist refresh');
+
+/**
+ * Kill switch: `off` restores the refresh that removes the saved catalog
+ * before the source is asked for a new one. Registered, remove by 0.29.
+ */
+const IN_PLACE_KILL_SWITCH = 'iptvnator.xtreamRefreshInPlace';
+
+const IN_PLACE_ERROR_KEYS = {
+    emptied: 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.EMPTY_CATALOG',
+    failed: 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR_KEPT',
+    incomplete: 'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR',
+} as const;
+
+function isInPlaceRefreshDisabled(): boolean {
+    try {
+        return localStorage.getItem(IN_PLACE_KILL_SWITCH) === 'off';
+    } catch {
+        return false;
+    }
+}
 
 /** Identifies one confirmed run, so a reporter can scope its own state to it. */
 export interface XtreamRefreshRun {
@@ -150,10 +173,152 @@ export class XtreamRefreshFlowService {
         });
     }
 
-    private async runRefresh(
+    /**
+     * Drops the cached catalog without importing it again, to free disk
+     * space (Settings → Storage). The user data is parked exactly as for a
+     * refresh, so the import that runs when the source is next opened
+     * restores it. Resolves to whether the catalog was deleted.
+     */
+    clearCatalog(
         item: PlaylistMeta,
         reporter: XtreamRefreshProgressReporter
-    ): Promise<void> {
+    ): Promise<boolean> {
+        return this.runRefresh(item, reporter, false);
+    }
+
+    /**
+     * Parks favorites, history and playback state durably before the catalog
+     * is deleted, so the import that follows restores them.
+     */
+    private async parkUserData(item: PlaylistMeta): Promise<void> {
+        // Migrate an older parked favorite list before replacing its state.
+        // A durable receipt prevents replay after an explicit user removal.
+        const pending = this.pendingRestoreService.getOrThrow(item._id);
+        if (pending) {
+            await this.databaseService.restoreXtreamFavoriteSnapshots(
+                item._id,
+                pending.favorites,
+                pending.favoritesRestoreId
+            );
+        }
+
+        const recovery = await import('./xtream-refresh-recovery');
+        const deferred = this.injector.get(
+            recovery.XtreamDeferredCatalogRestoreService
+        );
+        if (pending && !pending.preservePlaybackPositions) {
+            // An unfinished explicit archive keeps its authoritative state.
+            await recovery.clearCatalogHistoryRecovery(
+                this.databaseService,
+                item._id
+            );
+        } else {
+            let state: XtreamPendingRestoreState;
+            let archivedHistory: XtreamBackupRecentlyViewedItem[];
+            if (pending) {
+                const legacy =
+                    await recovery.prepareLegacyCatalogHistoryRecovery(
+                        this.databaseService,
+                        deferred,
+                        item._id,
+                        pending
+                    );
+                const catalogSnapshot =
+                    pending.catalogSnapshot ??
+                    (legacy
+                        ? {
+                              key: legacy.key,
+                              generation: legacy.generation,
+                          }
+                        : undefined);
+                state = {
+                    ...pending,
+                    recentlyViewed: [],
+                    hiddenCategories: (
+                        await recovery.readCatalogRecoveryVisibility(
+                            this.databaseService,
+                            item._id,
+                            pending.hiddenCategories
+                        )
+                    ).hiddenCategories,
+                    ...(catalogSnapshot ? { catalogSnapshot } : {}),
+                };
+                const archive = deferred.getSnapshot(item._id);
+                const ownsArchive =
+                    pending.catalogSnapshot?.key === archive.key &&
+                    pending.catalogSnapshot.generation === archive.generation;
+                archivedHistory = ownsArchive
+                    ? archive.state.recentlyViewed
+                    : [];
+            } else {
+                const captured =
+                    await recovery.captureCatalogCacheRecoveryState(
+                        this.databaseService,
+                        deferred,
+                        item._id,
+                        normalizeXtreamContentTypes(item.xtreamContentTypes)
+                    );
+                state = captured.state;
+                archivedHistory = captured.archivedHistory;
+            }
+            if (!this.pendingRestoreService.set(item._id, state))
+                throw new Error(
+                    `Parking pending restore state for "${item._id}" failed.`
+                );
+            await recovery.beginCatalogHistoryRecovery(
+                this.databaseService,
+                item._id,
+                XTREAM_CONTENT_TYPES,
+                archivedHistory
+            );
+        }
+    }
+
+    /** Reports its own outcome; resolves true when the catalog was replaced. */
+    private async refreshInPlace(
+        item: PlaylistMeta,
+        run: XtreamRefreshRun,
+        reporter: XtreamRefreshProgressReporter
+    ): Promise<boolean> {
+        const { refreshXtreamCatalogInPlace } =
+            await import('./xtream-refresh-in-place');
+        const outcome = await refreshXtreamCatalogInPlace(
+            {
+                injector: this.injector,
+                database: this.databaseService,
+                router: this.router,
+                store: this.store,
+                hasPendingRestore: () => this.hasPendingRestore(item._id),
+                report: (event) => reporter.report(run, event),
+                ownHolds: () => this.activity.holds(item._id),
+                onError: (error) =>
+                    logger.error('Error refreshing Xtream playlist:', error),
+            },
+            item
+        );
+        if (outcome === 'refreshed') {
+            this.notifications.success(
+                'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
+            );
+        } else {
+            this.notifications.error(IN_PLACE_ERROR_KEYS[outcome]);
+        }
+        return outcome === 'refreshed';
+    }
+
+    private hasPendingRestore(playlistId: string): boolean {
+        try {
+            return Boolean(this.pendingRestoreService.getOrThrow(playlistId));
+        } catch {
+            return true;
+        }
+    }
+
+    private async runRefresh(
+        item: PlaylistMeta,
+        reporter: XtreamRefreshProgressReporter,
+        reimport = true
+    ): Promise<boolean> {
         // The shared registry also holds deletes, the startup auto-refresh
         // and M3U refreshes from either entry point.
         if (
@@ -161,7 +326,7 @@ export class XtreamRefreshFlowService {
             this.activity.isBusy(item._id) ||
             reporter.isBusy(item._id)
         ) {
-            return;
+            return false;
         }
 
         const operationId =
@@ -178,109 +343,48 @@ export class XtreamRefreshFlowService {
             // catalog at all until the cooldown expires. Both entry points
             // reach the reset through here, which is the point of the shared
             // flow — see docs/architecture/host-connectivity-guard.md.
-            await resetHostConnectivityGuard(this.dataService, item.serverUrl);
-
-            // Show immediate feedback — deletion can take several seconds for
-            // large playlists.
-            this.notifications.info(
-                'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.STARTED',
-                undefined,
-                { duration: 'short' }
-            );
+            if (reimport) {
+                await resetHostConnectivityGuard(
+                    this.dataService,
+                    item.serverUrl
+                );
+            }
+            // A parked restore means the saved catalog is already gone or
+            // incomplete: only the import of the opened source finishes it.
+            // A source with no section selected has nothing to download.
+            if (
+                reimport &&
+                !isInPlaceRefreshDisabled() &&
+                normalizeXtreamContentTypes(item.xtreamContentTypes).length &&
+                !this.pendingRestoreService.getOrThrow(item._id)
+            ) {
+                await reporter.waitForVisibleProgress?.();
+                return await this.refreshInPlace(item, run, reporter);
+            }
+            if (reimport) {
+                // Show immediate feedback — deletion can take several seconds
+                // for large playlists.
+                this.notifications.info(
+                    'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.STARTED',
+                    undefined,
+                    { duration: 'short' }
+                );
+            }
             await reporter.waitForVisibleProgress?.();
 
-            // Migrate an older parked favorite list before replacing its state.
-            // A durable receipt prevents replay after an explicit user removal.
-            const pending = this.pendingRestoreService.getOrThrow(item._id);
-            if (pending) {
-                await this.databaseService.restoreXtreamFavoriteSnapshots(
-                    item._id,
-                    pending.favorites,
-                    pending.favoritesRestoreId
-                );
-            }
-
-            const recovery = await import('./xtream-refresh-recovery');
-            const deferred = this.injector.get(
-                recovery.XtreamDeferredCatalogRestoreService
-            );
-            if (pending && !pending.preservePlaybackPositions) {
-                // An unfinished explicit archive keeps its authoritative state.
-                await recovery.clearCatalogHistoryRecovery(
-                    this.databaseService,
-                    item._id
-                );
-            } else {
-                let state: XtreamPendingRestoreState;
-                let archivedHistory: XtreamBackupRecentlyViewedItem[];
-                if (pending) {
-                    const legacy =
-                        await recovery.prepareLegacyCatalogHistoryRecovery(
-                            this.databaseService,
-                            deferred,
-                            item._id,
-                            pending
-                        );
-                    const catalogSnapshot =
-                        pending.catalogSnapshot ??
-                        (legacy
-                            ? {
-                                  key: legacy.key,
-                                  generation: legacy.generation,
-                              }
-                            : undefined);
-                    state = {
-                        ...pending,
-                        recentlyViewed: [],
-                        hiddenCategories: (
-                            await recovery.readCatalogRecoveryVisibility(
-                                this.databaseService,
-                                item._id,
-                                pending.hiddenCategories
-                            )
-                        ).hiddenCategories,
-                        ...(catalogSnapshot ? { catalogSnapshot } : {}),
-                    };
-                    const archive = deferred.getSnapshot(item._id);
-                    const ownsArchive =
-                        pending.catalogSnapshot?.key === archive.key &&
-                        pending.catalogSnapshot.generation ===
-                            archive.generation;
-                    archivedHistory = ownsArchive
-                        ? archive.state.recentlyViewed
-                        : [];
-                } else {
-                    const captured =
-                        await recovery.captureCatalogCacheRecoveryState(
-                            this.databaseService,
-                            deferred,
-                            item._id,
-                            normalizeXtreamContentTypes(item.xtreamContentTypes)
-                        );
-                    state = captured.state;
-                    archivedHistory = captured.archivedHistory;
-                }
-                if (!this.pendingRestoreService.set(item._id, state))
-                    throw new Error(
-                        `Parking pending restore state for "${item._id}" failed.`
-                    );
-                await recovery.beginCatalogHistoryRecovery(
-                    this.databaseService,
-                    item._id,
-                    XTREAM_CONTENT_TYPES,
-                    archivedHistory
-                );
-            }
+            await this.parkUserData(item);
 
             // Recovery is durable before deletion. Current positions remain in
             // their own store; the cache policy never rewinds them on retry.
-            const updateDate = Date.now();
-            await Promise.all([
+            const deleteCatalog =
                 this.databaseService.deleteXtreamPlaylistContent(item._id, {
                     operationId,
                     contentTypes: item.xtreamContentTypes,
                     onEvent: (event) => reporter.report(run, event),
-                }),
+                });
+            const updateDate = Date.now();
+            await Promise.all([
+                deleteCatalog,
                 this.databaseService.updateXtreamPlaylistDetails({
                     id: item._id,
                     updateDate,
@@ -299,6 +403,11 @@ export class XtreamRefreshFlowService {
                 () => ({ items: 1 })
             );
 
+            // The new update date is what makes an already opened account
+            // bootstrap again; a plain clear stops here and leaves the import
+            // to whenever the account is next opened.
+            if (!reimport) return true;
+
             // Navigate to the playlist to trigger re-import
             const section = getXtreamContentRoute(item.xtreamContentTypes);
             await this.router.navigate([
@@ -307,13 +416,18 @@ export class XtreamRefreshFlowService {
                 item._id,
                 ...(section ? [section] : []),
             ]);
+            return true;
         } catch (error) {
             if (!isDbAbortError(error)) {
-                console.error('Error refreshing Xtream playlist:', error);
-                this.notifications.error(
-                    'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR'
-                );
+                logger.error('Error refreshing Xtream playlist:', error);
+                // The storage page reports its own failure.
+                if (reimport) {
+                    this.notifications.error(
+                        'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR'
+                    );
+                }
             }
+            return false;
         } finally {
             this.setRunning(item._id, false);
             release();

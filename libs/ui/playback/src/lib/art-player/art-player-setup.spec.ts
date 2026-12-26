@@ -1,5 +1,6 @@
 import {
     ART_PLAYER_NATIVE_SOURCE_TYPE,
+    ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
     buildArtPlayerChrome,
     exitOwnedArtPlayerFullscreen,
     getArtPlayerVideoType,
@@ -45,7 +46,32 @@ describe('ArtPlayer setup', () => {
             gesture: false,
             miniProgressBar: false,
             subtitleOffset: false,
+            icons: { loading: '' },
         });
+    });
+
+    it('drops the loading icon when storage is blocked', () => {
+        const getItem = vi
+            .spyOn(Storage.prototype, 'getItem')
+            .mockImplementation(() => {
+                throw new Error('blocked');
+            });
+        try {
+            expect(buildArtPlayerChrome(true)).toHaveProperty('icons', {
+                loading: '',
+            });
+        } finally {
+            getItem.mockRestore();
+        }
+    });
+
+    it('keeps the animated loading icon when the kill switch is off', () => {
+        localStorage.setItem(ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY, 'off');
+        try {
+            expect(buildArtPlayerChrome(true)).not.toHaveProperty('icons');
+        } finally {
+            localStorage.removeItem(ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY);
+        }
     });
 
     it('uses authoritative live metadata only in shared mode', () => {
@@ -110,6 +136,16 @@ describe('ArtPlayer setup', () => {
         ).toBe('mpd');
     });
 
+    it('lets an engine learned from the response override the URL', () => {
+        const url = 'https://example.test/live/user/pass/1';
+        expect(getArtPlayerVideoType(url, 'hls')).toBe('m3u8');
+        expect(getArtPlayerVideoType(url, 'native')).not.toBe('ts');
+        expect(
+            getArtPlayerVideoType('https://example.test/a.m3u8', 'mpegts')
+        ).toBe('ts');
+        expect(getArtPlayerVideoType(url, null)).toBe('ts');
+    });
+
     it('exits fullscreen only when the shared ArtPlayer shell owns it', () => {
         const fullscreenElementDescriptor = Object.getOwnPropertyDescriptor(
             document,
@@ -121,8 +157,8 @@ describe('ArtPlayer setup', () => {
         );
         const surface = document.createElement('div');
         let fullscreenElement: Element | null = document.createElement('div');
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
-        const reportError = jest.fn();
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
+        const reportError = vi.fn();
 
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,

@@ -4,8 +4,9 @@ import type {
 } from './player-controls.model';
 
 /** The groups of the settings panel, in the order they are rendered. */
-export const SETTINGS_GROUPS = [
+const SETTINGS_GROUPS = [
     'videoFit',
+    'picture',
     'audio',
     'subtitles',
     'quality',
@@ -13,7 +14,7 @@ export const SETTINGS_GROUPS = [
     'aspect',
 ] as const;
 
-export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
+type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 export type SettingsGroupAvailability = Readonly<
     Record<SettingsGroup, boolean>
 >;
@@ -39,6 +40,7 @@ export function getSettingsGroupAvailability(
         speed: capabilities.playbackSpeed,
         aspect: capabilities.aspectRatio,
         videoFit: capabilities.videoFit,
+        picture: capabilities.pictureAdjust,
     };
 }
 

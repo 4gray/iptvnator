@@ -1,35 +1,36 @@
+import type { Mock } from 'vitest';
 import { ControlsShortcuts } from './controls-shortcuts';
 
 describe('ControlsShortcuts', () => {
     let shortcuts: ControlsShortcuts;
     let handlers: {
-        isAvailable: jest.Mock<boolean, []>;
-        canTogglePaused: jest.Mock<boolean, []>;
-        canSeek: jest.Mock<boolean, []>;
-        canAdjustVolume: jest.Mock<boolean, []>;
-        canToggleFullscreen: jest.Mock<boolean, []>;
-        onEscape: jest.Mock;
-        togglePaused: jest.Mock;
-        toggleFullscreen: jest.Mock;
-        seekBy: jest.Mock;
-        adjustVolume: jest.Mock;
-        toggleMute: jest.Mock;
+        isAvailable: Mock<() => boolean>;
+        canTogglePaused: Mock<() => boolean>;
+        canSeek: Mock<() => boolean>;
+        canAdjustVolume: Mock<() => boolean>;
+        canToggleFullscreen: Mock<() => boolean>;
+        onEscape: Mock;
+        togglePaused: Mock;
+        toggleFullscreen: Mock;
+        seekBy: Mock;
+        adjustVolume: Mock;
+        toggleMute: Mock;
     };
 
     beforeEach(() => {
         shortcuts = new ControlsShortcuts();
         handlers = {
-            isAvailable: jest.fn(() => true),
-            canTogglePaused: jest.fn(() => true),
-            canSeek: jest.fn(() => true),
-            canAdjustVolume: jest.fn(() => true),
-            canToggleFullscreen: jest.fn(() => true),
-            onEscape: jest.fn(),
-            togglePaused: jest.fn(),
-            toggleFullscreen: jest.fn(),
-            seekBy: jest.fn(),
-            adjustVolume: jest.fn(),
-            toggleMute: jest.fn(),
+            isAvailable: vi.fn(() => true),
+            canTogglePaused: vi.fn(() => true),
+            canSeek: vi.fn(() => true),
+            canAdjustVolume: vi.fn(() => true),
+            canToggleFullscreen: vi.fn(() => true),
+            onEscape: vi.fn(),
+            togglePaused: vi.fn(),
+            toggleFullscreen: vi.fn(),
+            seekBy: vi.fn(),
+            adjustVolume: vi.fn(),
+            toggleMute: vi.fn(),
         };
         shortcuts.attach(handlers);
     });
@@ -37,6 +38,64 @@ describe('ControlsShortcuts', () => {
     afterEach(() => {
         shortcuts.detach();
     });
+
+    it('takes a requested jump of any length', () => {
+        expect(requestSeek(-600)).toBe(true);
+        expect(handlers.seekBy.mock.calls).toEqual([[-600]]);
+    });
+
+    it('leaves a requested jump alone when the content cannot seek', () => {
+        handlers.canSeek.mockReturnValue(false);
+
+        expect(requestSeek(60)).toBe(false);
+        expect(handlers.seekBy).not.toHaveBeenCalled();
+    });
+
+    it('gives a requested jump to the owner of the arrows only', () => {
+        const companion = new ControlsShortcuts();
+        const companionSeek = vi.fn();
+        companion.attach({ ...handlers, seekBy: companionSeek });
+        shortcuts.activate();
+
+        requestSeek(60);
+
+        expect(handlers.seekBy.mock.calls).toEqual([[60]]);
+        expect(companionSeek).not.toHaveBeenCalled();
+        companion.detach();
+    });
+
+    it('ignores a requested jump while suspended, unavailable or detached', () => {
+        const region = document.createElement('div');
+        region.setAttribute('data-player-shortcuts-suspended', '');
+        const host = document.createElement('div');
+        region.appendChild(host);
+        document.body.appendChild(region);
+        const surface = handlers as unknown as {
+            hostElement?: () => HTMLElement;
+        };
+        surface.hostElement = () => host;
+        expect(requestSeek(60)).toBe(false);
+        region.remove();
+        delete surface.hostElement;
+
+        handlers.isAvailable.mockReturnValue(false);
+        expect(requestSeek(60)).toBe(false);
+
+        handlers.isAvailable.mockReturnValue(true);
+        shortcuts.detach();
+        expect(requestSeek(60)).toBe(false);
+        expect(handlers.seekBy).not.toHaveBeenCalled();
+    });
+
+    /** True when a player took the request. */
+    function requestSeek(seconds: number): boolean {
+        return !document.dispatchEvent(
+            new CustomEvent('iptvnator:seek-request', {
+                cancelable: true,
+                detail: { seconds },
+            })
+        );
+    }
 
     it('forwards playback, seek, volume, and fullscreen shortcuts', () => {
         expect(dispatchKey(' ')).toBe(true);
@@ -54,6 +113,36 @@ describe('ControlsShortcuts', () => {
         expect(handlers.adjustVolume).toHaveBeenCalledWith(-0.05);
         expect(handlers.toggleFullscreen).toHaveBeenCalledTimes(1);
         expect(handlers.toggleMute).toHaveBeenCalledTimes(1);
+    });
+
+    it('claims S and Escape only when the skip offer took them', () => {
+        const offer = {
+            activate: vi.fn(() => true),
+            dismiss: vi.fn(() => true),
+        };
+        shortcuts.attach({ ...handlers, skipOffer: () => offer });
+
+        expect(dispatchKey('s')).toBe(true);
+        expect(dispatchKey('Escape')).toBe(true);
+        expect(offer.activate).toHaveBeenCalledTimes(1);
+        expect(offer.dismiss).toHaveBeenCalledTimes(1);
+
+        offer.activate.mockReturnValue(false);
+        offer.dismiss.mockReturnValue(false);
+        expect(dispatchKey('S')).toBe(false);
+        expect(dispatchKey('Escape')).toBe(false);
+    });
+
+    it('leaves the skip offer alone when Escape closed something else', () => {
+        const offer = {
+            activate: vi.fn(() => true),
+            dismiss: vi.fn(() => true),
+        };
+        handlers.onEscape.mockReturnValue(true);
+        shortcuts.attach({ ...handlers, skipOffer: () => offer });
+
+        expect(dispatchKey('Escape')).toBe(true);
+        expect(offer.dismiss).not.toHaveBeenCalled();
     });
 
     it('claims Escape only when the handler closed something', () => {
@@ -319,17 +408,17 @@ describe('ControlsShortcuts', () => {
     it('routes shortcuts to the active instance and falls back after detach', () => {
         const other = new ControlsShortcuts();
         const otherHandlers = {
-            isAvailable: jest.fn(() => true),
-            canTogglePaused: jest.fn(() => true),
-            canSeek: jest.fn(() => true),
-            canAdjustVolume: jest.fn(() => true),
-            canToggleFullscreen: jest.fn(() => true),
-            onEscape: jest.fn(),
-            togglePaused: jest.fn(),
-            toggleFullscreen: jest.fn(),
-            seekBy: jest.fn(),
-            adjustVolume: jest.fn(),
-            toggleMute: jest.fn(),
+            isAvailable: vi.fn(() => true),
+            canTogglePaused: vi.fn(() => true),
+            canSeek: vi.fn(() => true),
+            canAdjustVolume: vi.fn(() => true),
+            canToggleFullscreen: vi.fn(() => true),
+            onEscape: vi.fn(),
+            togglePaused: vi.fn(),
+            toggleFullscreen: vi.fn(),
+            seekBy: vi.fn(),
+            adjustVolume: vi.fn(),
+            toggleMute: vi.fn(),
         };
         other.attach(otherHandlers);
 
@@ -354,17 +443,17 @@ describe('ControlsShortcuts', () => {
     it('falls back to an available instance when the active one is unavailable', () => {
         const other = new ControlsShortcuts();
         const otherHandlers = {
-            isAvailable: jest.fn(() => true),
-            canTogglePaused: jest.fn(() => true),
-            canSeek: jest.fn(() => true),
-            canAdjustVolume: jest.fn(() => true),
-            canToggleFullscreen: jest.fn(() => true),
-            onEscape: jest.fn(),
-            togglePaused: jest.fn(),
-            toggleFullscreen: jest.fn(),
-            seekBy: jest.fn(),
-            adjustVolume: jest.fn(),
-            toggleMute: jest.fn(),
+            isAvailable: vi.fn(() => true),
+            canTogglePaused: vi.fn(() => true),
+            canSeek: vi.fn(() => true),
+            canAdjustVolume: vi.fn(() => true),
+            canToggleFullscreen: vi.fn(() => true),
+            onEscape: vi.fn(),
+            togglePaused: vi.fn(),
+            toggleFullscreen: vi.fn(),
+            seekBy: vi.fn(),
+            adjustVolume: vi.fn(),
+            toggleMute: vi.fn(),
         };
         other.attach(otherHandlers);
         handlers.isAvailable.mockReturnValue(false);

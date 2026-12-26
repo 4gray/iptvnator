@@ -12,7 +12,10 @@ import { join } from 'node:path';
 import { type Playlist } from '@iptvnator/shared/interfaces';
 import { sourceFromPlaylist } from '@iptvnator/shared/interfaces/source-definition';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
-import { readStandaloneSources } from './standalone-sources.operations';
+import {
+    countStandaloneSources,
+    readStandaloneSources,
+} from './standalone-sources.operations';
 
 jest.mock('@iptvnator/shared/database/path-utils', () => ({
     getIptvnatorDataRoot: jest.fn(),
@@ -27,6 +30,20 @@ describe('read-only import from an original SQLite profile', () => {
         (getIptvnatorDataRoot as jest.Mock).mockReturnValue(directory);
     });
     afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+    it('counts every configured source without reading channel payloads or migrating', () => {
+        expect(countStandaloneSources(Database)).toBe(0);
+        expect(existsSync(filename)).toBe(false);
+        mkdirSync(join(directory, 'databases'));
+        const db = new Database(filename);
+        db.exec(
+            "CREATE TABLE playlists (id TEXT PRIMARY KEY, type TEXT); INSERT INTO playlists VALUES ('a','m3u-file'),('b','stalker'),('c','xtream')"
+        );
+        db.close();
+        const original = readFileSync(filename);
+        expect(countStandaloneSources(Database)).toBe(3);
+        expect(readFileSync(filename)).toEqual(original);
+    });
 
     it('reads historical snake-case columns and portable M3U without changing the original database', () => {
         mkdirSync(join(directory, 'databases'));
@@ -87,6 +104,46 @@ describe('read-only import from an original SQLite profile', () => {
             rawM3u: '#EXTM3U\n#EXTINF:-1,Portable\nhttps://media.test/one',
         });
         expect(readFileSync(filename)).toEqual(original);
+    });
+
+    it('applies fields saved without the channels over the stored document', () => {
+        mkdirSync(join(directory, 'databases'));
+        const sqlite = new Database(filename);
+        sqlite.exec(
+            'CREATE TABLE playlists (id TEXT PRIMARY KEY, name TEXT, type TEXT, favorites TEXT, payload TEXT)'
+        );
+        sqlite.exec(
+            'CREATE TABLE playlist_payloads (playlist_id TEXT PRIMARY KEY, payload TEXT NOT NULL)'
+        );
+        sqlite.exec(
+            'CREATE TABLE playlist_document_meta (playlist_id TEXT PRIMARY KEY, meta TEXT NOT NULL)'
+        );
+        sqlite
+            .prepare(
+                "INSERT INTO playlists VALUES ('edited', 'Original text', 'm3u-text', '[]', NULL)"
+            )
+            .run();
+        sqlite.prepare('INSERT INTO playlist_payloads VALUES (?, ?)').run(
+            'edited',
+            JSON.stringify({
+                title: 'Original text',
+                playlist: { items: [{ name: 'Synthetic channel' }] },
+            })
+        );
+        sqlite
+            .prepare('INSERT INTO playlist_document_meta VALUES (?, ?)')
+            .run(
+                'edited',
+                JSON.stringify({ title: 'Renamed text', playlist: {} })
+            );
+        sqlite.close();
+
+        expect(readStandaloneSources(Database)).toEqual([
+            expect.objectContaining({
+                title: 'Renamed text',
+                playlist: { items: [{ name: 'Synthetic channel' }] },
+            }),
+        ]);
     });
 
     it('reads an M3U document the desktop app moved out of the playlists row', () => {

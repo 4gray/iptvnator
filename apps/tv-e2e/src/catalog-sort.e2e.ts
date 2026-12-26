@@ -42,6 +42,9 @@ test('movie and series sorting defaults to recent, survives append/detail/relaun
         'data-value',
         'recent'
     );
+    await expect(page.getByLabel('Sort by')).toHaveText(
+        'Date added (latest first)'
+    );
     await expect(title(page)).toHaveText('Title 124');
     await expect(page.locator('.poster-card').first()).toBeVisible();
     await page.locator('main').evaluate((e) => {
@@ -49,10 +52,10 @@ test('movie and series sorting defaults to recent, survives append/detail/relaun
     });
     await expect(page.locator('.virtual-collection')).toHaveAttribute(
         'data-loaded',
-        '120'
+        '80'
     );
-    const card = page.locator('.poster-card[data-virtual-index="80"]');
-    await expect(card.locator('strong')).toHaveText('Title 044');
+    const card = page.locator('.poster-card[data-virtual-index="50"]');
+    await expect(card.locator('strong')).toHaveText('Title 074');
     await card.click();
     await expect(page.locator('.detail-hero')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -73,6 +76,7 @@ test('movie and series sorting defaults to recent, survives append/detail/relaun
         page.getByText('Uses update dates when added dates are unavailable.')
     ).toBeVisible();
     await chooseTv(page, 'Sort by', 'provider');
+    await expect(page.getByLabel('Sort by')).toHaveText('Provider order');
     await expect(title(page)).toHaveText('Title 000');
     await page.reload();
     await expect(page.locator('.loading')).toBeHidden();
@@ -184,10 +188,10 @@ test('changing sort cancels an old append and a late reply cannot mix catalog or
         release();
         await expect(page.locator('.virtual-collection')).toHaveAttribute(
             'data-loaded',
-            '60'
+            '40'
         );
         await expect(page.locator('.poster-card strong').last()).toHaveText(
-            'Title 059'
+            'Title 039'
         );
     } finally {
         release();

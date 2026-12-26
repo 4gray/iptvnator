@@ -178,12 +178,12 @@ describe('FullscreenChannelPanelComponent', () => {
     const openByHover = () => {
         stage.dispatchEvent(pointerEvent('pointermove'));
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
     };
 
     beforeEach(async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         await TestBed.configureTestingModule({
             imports: [
                 HostComponent,
@@ -209,7 +209,7 @@ describe('FullscreenChannelPanelComponent', () => {
 
     afterEach(() => {
         fixture.destroy();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('renders nothing outside fullscreen', () => {
@@ -286,23 +286,23 @@ describe('FullscreenChannelPanelComponent', () => {
             panel()?.dispatchEvent(
                 pointerEvent('pointerleave', 'mouse', { relatedTarget: pane })
             );
-            jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+            vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
             fixture.detectChanges();
             expect(isOpen()).toBe(true);
 
             // A pending close is cancelled by reaching the menu.
             panel()?.dispatchEvent(pointerEvent('pointerleave'));
             pane.dispatchEvent(pointerEvent('pointerover'));
-            jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+            vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
             fixture.detectChanges();
             expect(isOpen()).toBe(true);
 
             // Leaving the menu for the video closes after the grace period.
             document.body.dispatchEvent(pointerEvent('pointerover'));
-            jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
+            vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
             fixture.detectChanges();
             expect(isOpen()).toBe(true);
-            jest.advanceTimersByTime(1);
+            vi.advanceTimersByTime(1);
             fixture.detectChanges();
             expect(isOpen()).toBe(false);
         });
@@ -361,7 +361,7 @@ describe('FullscreenChannelPanelComponent', () => {
         fixture.detectChanges();
         expect(isHintVisible()).toBe(true);
 
-        jest.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_HINT_IDLE_MS);
         fixture.detectChanges();
         expect(isHintVisible()).toBe(false);
 
@@ -380,7 +380,7 @@ describe('FullscreenChannelPanelComponent', () => {
             )
         ).toBe(true);
 
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
         expect(edgeHint()).toBeNull();
@@ -444,13 +444,13 @@ describe('FullscreenChannelPanelComponent', () => {
             pointerEvent('pointerover')
         );
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
         panel()?.dispatchEvent(pointerEvent('pointerenter'));
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
     });
@@ -466,7 +466,7 @@ describe('FullscreenChannelPanelComponent', () => {
         // next target is still inside the panel, so no close is scheduled.
         list.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         panel()?.dispatchEvent(pointerEvent('pointerover'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
 
         expect(isOpen()).toBe(true);
@@ -496,7 +496,7 @@ describe('FullscreenChannelPanelComponent', () => {
             children.indexOf(scrim)
         );
         hotZone()?.dispatchEvent(pointerEvent('pointerover'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS + 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS + 1);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
@@ -504,7 +504,7 @@ describe('FullscreenChannelPanelComponent', () => {
         query('fullscreen-channel-panel-scrim')?.dispatchEvent(
             pointerEvent('pointerover')
         );
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
     });
@@ -512,9 +512,9 @@ describe('FullscreenChannelPanelComponent', () => {
     it('does not open for a mouse that merely sweeps across the edge', () => {
         setFullscreen(stage);
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS - 1);
         hotZone()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
 
         expect(isOpen()).toBe(false);
@@ -523,7 +523,7 @@ describe('FullscreenChannelPanelComponent', () => {
     it('opens on a touch tap on the edge without any dwell', () => {
         setFullscreen(stage);
         hotZone()?.dispatchEvent(pointerEvent('pointerenter', 'touch'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
 
@@ -597,7 +597,7 @@ describe('FullscreenChannelPanelComponent', () => {
         stage.dispatchEvent(pointerEvent('pointermove'));
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
         hotZone()?.dispatchEvent(pointerEvent('pointerdown'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
@@ -635,14 +635,14 @@ describe('FullscreenChannelPanelComponent', () => {
         openByHover();
 
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS - 1);
         panel()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
         panel()?.dispatchEvent(pointerEvent('pointerleave'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_CLOSE_GRACE_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
     });
@@ -663,7 +663,7 @@ describe('FullscreenChannelPanelComponent', () => {
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
 
-        jest.advanceTimersByTime(0);
+        vi.advanceTimersByTime(0);
         expect(document.activeElement).toBe(
             query('fullscreen-channel-panel-search')
         );
@@ -707,7 +707,7 @@ describe('FullscreenChannelPanelComponent', () => {
         // The panel slid out from under the pointer: the browser reports the
         // hot zone under it again without any movement. The edge stays clear.
         hotZone()?.dispatchEvent(pointerEvent('pointerenter'));
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(false);
         expect(isHintVisible()).toBe(false);
@@ -715,7 +715,7 @@ describe('FullscreenChannelPanelComponent', () => {
         stage.dispatchEvent(pointerEvent('pointermove'));
         fixture.detectChanges();
         expect(isHintVisible()).toBe(true);
-        jest.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
+        vi.advanceTimersByTime(CHANNEL_PANEL_OPEN_DWELL_MS);
         fixture.detectChanges();
         expect(isOpen()).toBe(true);
     });
@@ -836,7 +836,7 @@ describe('FullscreenChannelPanelComponent', () => {
         it('lands keyboard focus on the panel itself when C opens it', () => {
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
             noSearch.detectChanges();
-            jest.advanceTimersByTime(0);
+            vi.advanceTimersByTime(0);
 
             expect(document.activeElement).toBe(q('fullscreen-channel-panel'));
         });

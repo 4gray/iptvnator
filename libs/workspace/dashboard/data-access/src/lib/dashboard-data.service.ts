@@ -4,7 +4,10 @@ import {
     FavoriteChannelMembershipEvents,
 } from '@iptvnator/services/favorites-events';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
-import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
+import {
+    UnifiedFavoritesDataService,
+    UnifiedRecentDataService,
+} from '@iptvnator/portal/shared/data-access';
 import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
@@ -28,8 +31,8 @@ import {
     GlobalRecentlyAddedKind,
     PlaylistsService,
     RuntimeCapabilitiesService,
-    injectTranslationTick,
 } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     XTREAM_DATA_SOURCE,
     XtreamRecentItem,
@@ -77,12 +80,21 @@ import {
     type DashboardContentKind,
 } from './dashboard-navigation.util';
 import { createDashboardContinueWatching } from './dashboard-continue-watching';
+import { M3uFavoriteLoadCoalescer } from './dashboard-m3u-favorite-loads';
 import {
     emptyDashboardPlaybackPositionMaps,
     loadDashboardPlaybackPositions,
     storedDashboardPlaybackPositionForItem,
     seriesPlaybackPositionMapKey,
 } from './dashboard-playback-positions';
+import { createLogger } from '@iptvnator/shared/logging';
+import {
+    buildLiveFavoriteIdentitySet,
+    isRecentLiveItemFavorite,
+    recentLiveCollectionItem,
+} from './dashboard-recent-live.util';
+
+const logger = createLogger('DashboardData');
 
 export type { DashboardContentKind };
 
@@ -98,6 +110,7 @@ export type DashboardRecentlyAddedFilterKind = GlobalRecentlyAddedKind;
 export class DashboardDataService {
     private readonly history = inject(HISTORY_PLAYLIST_BRIDGE);
     private readonly collectionHistory = inject(UnifiedRecentDataService);
+    private readonly collectionFavorites = inject(UnifiedFavoritesDataService);
     private readonly stalkerMetadata = inject(StalkerCollectionMetadataService);
     private readonly favoriteSync = inject(FAVORITES_PLAYLIST_BRIDGE);
     private readonly store = inject(Store);
@@ -140,6 +153,9 @@ export class DashboardDataService {
         { fingerprint: string; items: DashboardFavoriteItem[] }
     >();
     private readonly m3uFavoriteRevisions = new Map<string, number>();
+    private readonly m3uFavoriteLoads = new M3uFavoriteLoadCoalescer<
+        DashboardFavoriteItem[]
+    >();
 
     private readonly m3uGlobalFavorites = computed<DashboardFavoriteItem[]>(
         () => {
@@ -268,6 +284,35 @@ export class DashboardDataService {
     readonly globalFavoriteLiveItems = computed<DashboardFavoriteItem[]>(() =>
         this.globalFavoriteItems().filter((item) => item.type === 'live')
     );
+
+    private readonly liveFavoriteIdentities = computed(() =>
+        buildLiveFavoriteIdentitySet(this.globalFavoriteLiveItems())
+    );
+
+    /** Whether a recently watched channel is also a live favorite. */
+    isRecentLiveItemFavorite(item: GlobalRecentItem): boolean {
+        return isRecentLiveItemFavorite(item, this.liveFavoriteIdentities());
+    }
+
+    /**
+     * Adds a recently watched channel to its source's favorites, or removes
+     * it, through the same service the collection pages use, then reloads
+     * the dashboard favorites so both rails show the change. Rejects when
+     * the row cannot be identified or the write did not happen.
+     */
+    async toggleRecentLiveFavorite(item: GlobalRecentItem): Promise<void> {
+        const row = recentLiveCollectionItem(item);
+        if (!row) {
+            throw new Error('Recent channel has no favorite identity');
+        }
+        const saved = this.isRecentLiveItemFavorite(item)
+            ? await this.collectionFavorites.removeFavorite(row)
+            : await this.collectionFavorites.addFavorite(row);
+        if (saved === false) {
+            throw new Error('Favorite was not saved');
+        }
+        await this.reloadGlobalFavorites();
+    }
 
     // Playback positions, keyed by `${playlist_id}::${contentXtreamId}::${type}`.
     // Loaded lazily on dashboard mount (and refreshed when recent items
@@ -521,6 +566,7 @@ export class DashboardDataService {
         this.xtreamGlobalFavorites.set([]);
         this.m3uPlaylistFavoritesMap.set(new Map());
         this.m3uFavoritesCache.clear();
+        this.m3uFavoriteLoads.clear([]);
         this.m3uFavoriteRevisions.clear();
         this.playbackPositionsLoadGeneration++;
         this.playbackPositionMaps.set(emptyDashboardPlaybackPositionMaps());
@@ -546,10 +592,7 @@ export class DashboardDataService {
                 if (epoch === this.profileEpoch())
                     this.xtreamGlobalRecentItems.set(recentItems);
             } catch (err) {
-                console.warn(
-                    '[DashboardData] Failed to reload PWA recent items',
-                    err
-                );
+                logger.warn('Failed to reload PWA recent items', err);
             } finally {
                 this.finishRecentLoad(epoch);
             }
@@ -565,10 +608,7 @@ export class DashboardDataService {
                 this.xtreamGlobalRecentItems.set(normalized);
         } catch (err) {
             if (epoch !== this.profileEpoch()) return;
-            console.warn(
-                '[DashboardData] Failed to reload global recent items',
-                err
-            );
+            logger.warn('Failed to reload global recent items', err);
             this.xtreamGlobalRecentItems.set([]);
         } finally {
             this.finishRecentLoad(epoch);
@@ -656,10 +696,7 @@ export class DashboardDataService {
             const items = await this.getXtreamRecentlyAddedItems(limit);
             this.xtreamRecentlyAddedItemsState.set(items);
         } catch (err) {
-            console.warn(
-                '[DashboardData] Failed to reload Xtream recently added items',
-                err
-            );
+            logger.warn('Failed to reload Xtream recently added items', err);
             this.xtreamRecentlyAddedItemsState.set([]);
         } finally {
             this.xtreamRecentlyAddedLoadingState.set(false);
@@ -685,10 +722,7 @@ export class DashboardDataService {
                 this.xtreamGlobalFavorites.set(normalized);
         } catch (err) {
             if (epoch !== this.profileEpoch()) return;
-            console.warn(
-                '[DashboardData] Failed to reload global favorites',
-                err
-            );
+            logger.warn('Failed to reload global favorites', err);
             this.xtreamGlobalFavorites.set([]);
         }
     }
@@ -856,8 +890,8 @@ export class DashboardDataService {
                 try {
                     items = await this.loadM3uPlaylistFavorites(playlist);
                 } catch (err) {
-                    console.warn(
-                        '[DashboardData] Failed to load M3U favorites for playlist',
+                    logger.warn(
+                        'Failed to load M3U favorites for playlist',
                         playlist._id,
                         err
                     );
@@ -1139,6 +1173,18 @@ export class DashboardDataService {
             return cached.items;
         }
 
+        return this.m3uFavoriteLoads.run(
+            playlistMeta._id,
+            fingerprint,
+            cached !== undefined,
+            () => this.readM3uPlaylistFavorites(playlistMeta, fingerprint)
+        );
+    }
+
+    private async readM3uPlaylistFavorites(
+        playlistMeta: PlaylistMeta,
+        fingerprint: string
+    ): Promise<DashboardFavoriteItem[]> {
         const fastPathItems =
             await this.loadM3uPlaylistFavoritesFromResolvedChannels(
                 playlistMeta,
@@ -1232,8 +1278,8 @@ export class DashboardDataService {
                 this.playlistsService.getM3uFavoriteChannels(playlistMeta._id)
             );
         } catch (err) {
-            console.warn(
-                '[DashboardData] Failed to load resolved M3U favorites, falling back to full playlist payload',
+            logger.warn(
+                'Failed to load resolved M3U favorites, falling back to full playlist payload',
                 err
             );
             return null;

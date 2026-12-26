@@ -40,24 +40,27 @@
 
     @if (mode() === 'manual') {
         <p class="match-help">{{ 'TMDB_MATCH.SEARCH_HELP' | translate }}</p>
-        <mat-form-field appearance="outline" class="match-search">
-            <mat-label>{{
+        <app-field
+            class="match-search"
+            [label]="
                 (data.identity.mediaType === 'tv'
                     ? 'TMDB_MATCH.SEARCH_TV'
                     : 'TMDB_MATCH.SEARCH_MOVIE'
                 ) | translate
-            }}</mat-label>
-            <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+            "
+        >
+            <mat-icon appFieldPrefix aria-hidden="true">search</mat-icon>
             <input
                 appImeInput
-                matInput
+                appFieldControl
+                type="text"
                 [ngModel]="query()"
                 (ngModelChange)="setQuery($event)"
                 [disabled]="saving()"
                 (keydown.enter)="onSearchEnter($event)"
                 autocomplete="off"
             />
-        </mat-form-field>
+        </app-field>
 
         <div class="match-results" [attr.aria-busy]="loading()">
             @if (loading()) {
@@ -123,6 +126,7 @@
                     <app-state-view
                         class="match-empty"
                         size="panel"
+                        [headingLevel]="3"
                         [variant]="searched() ? 'no-results' : 'empty'"
                         icon="search_off"
                         [heading]="

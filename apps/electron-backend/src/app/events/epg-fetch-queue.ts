@@ -1,18 +1,60 @@
-/** One import owns the SQLite writer slot through its worker's shutdown. */
-export class EpgFetchQueue {
-    private tail: Promise<void> | undefined;
+export interface EpgImportSlot {
+    /** Only set when parsing can start before the preceding worker exits. */
+    previous?: Promise<void>;
+    allowPreparation: () => void;
+}
 
-    run<T>(operation: () => Promise<T>): Promise<T> {
-        // Start an idle queue immediately. Only admission waits here; callers
-        // authorize local files first and retain their own generation fence.
-        const result = this.tail ? this.tail.then(operation) : operation();
-        const tail = result.then(
+interface QueueEntry {
+    ready: Promise<void>;
+    done: Promise<void>;
+    finished: boolean;
+    url?: string;
+}
+
+/** At most one writer and one worker staging the next guide. */
+export class EpgFetchQueue {
+    private tail?: QueueEntry;
+
+    /** Batch callers can offer a neighbour once this source starts saving. */
+    preparationWindow(url: string): Promise<void> | undefined {
+        return this.tail?.url === url ? this.tail.ready : undefined;
+    }
+
+    run<T>(
+        operation: (slot: EpgImportSlot) => Promise<T>,
+        url?: string
+    ): Promise<T> {
+        const previous = this.tail;
+        let allowPreparation!: () => void;
+        const ready = new Promise<void>((resolve) => {
+            allowPreparation = resolve;
+        });
+        const start = () =>
+            operation({
+                previous: previous?.finished ? undefined : previous?.done,
+                allowPreparation,
+            });
+        // Keep same-source retries, local files and database handoffs serial.
+        const wait =
+            url && /^https?:/i.test(url) && url !== previous?.url
+                ? previous?.ready
+                : previous?.done;
+        const result = wait ? wait.then(start) : start();
+        const settled = result.then(
             () => undefined,
             () => undefined
         );
-        this.tail = tail;
-        void tail.then(() => {
-            if (this.tail === tail) this.tail = undefined;
+        // A failed or cancelled preparation can finish before the writer.
+        // It must not let a third source bypass that writer's shutdown.
+        const done = previous
+            ? Promise.all([previous.done, settled]).then(() => undefined)
+            : settled;
+        const entry = { ready, done, finished: false, url };
+        this.tail = entry;
+        void done.then(() => {
+            entry.finished = true;
+            allowPreparation();
+            if (this.tail === entry) this.tail = undefined;
         });
         return result;
     }

@@ -123,6 +123,16 @@ using OS-backed encryption. Worker, connector and public Access route status
 are shown separately. **Pair a device** stays visible while the public route
 check verifies the OAuth challenge. The button becomes available when the
 challenge is detected.
+
+**Settings > Connectivity** reads the server and connector status every three
+seconds, and the device list every two seconds while the list or a Cloudflare
+invitation is open. In Cloudflare mode each server status read also starts the
+public route check, unless one is already running. A hidden window skips these
+reads; the first status read, which fills the form, and the local invitation
+expiry check still run. The section reads once as soon as the window is visible
+again. `localStorage['settings:hosted-hidden-poll-pause'] = 'off'` restores
+reads in a hidden window (remove by 0.29.0).
+
 The hosted web player leaves Cloudflare authorization and discovery paths to
 the edge. Android requests an isolated browser session for sign-in and bypasses
 older service workers when opening the same-origin authorization endpoint.
@@ -185,12 +195,6 @@ The renderer warms the M3U player route and the configured web engine after the
 first route settles and a saved source is available. An empty workspace waits
 for a source. Each web engine also loads on demand when playback needs it.
 The PWA service worker can fetch the same assets independently for offline use.
-To restore eager loading in Electron, PWA or the Android shell, set
-`localStorage.setItem('iptvnator.eagerPlayerLoading', '1')` in that runtime's
-developer console and reload. Bootstrap then waits for the player route and all
-web engines before rendering Angular. Remove the key and reload to restore the
-default. Blocked storage leaves the default enabled. This temporary rollback is
-introduced for 0.25 and must be removed by 0.27 (within two releases).
 
 ## Service Worker Build
 
@@ -260,8 +264,8 @@ Docker serves `/ngsw.json` and `/ngsw-worker.js` without HTTP caching or the
 SPA fallback. A missing manifest returns 503 so a temporary deployment
 problem preserves Angular's existing worker and cache.
 
-Angular service worker 22.2.2 is pinned with
-`patches/@angular__service-worker@22.2.2.patch`. A failed candidate download
+Angular service worker 22.3.4 is pinned with
+`patches/@angular__service-worker@22.3.4.patch`. A failed candidate download
 previously moved the driver to `EXISTING_CLIENTS_ONLY`, making a subsequent
 offline navigation return an empty 504 even though the installed version was
 healthy. The patch retains the previous driver state after a failed candidate;
@@ -361,7 +365,10 @@ storage: 'server' | 'none', auth: 'none' | 'token' }`
   M3U bodies; collection `ETag` and conditional `304` reads
 - `GET /v1/sources/:id`: complete definition, including uploaded M3U text
 - `PUT /v1/sources/:id`: create with `If-None-Match: *`; matching source
-  fingerprints return the existing source and its ID
+  fingerprints return the existing source and its ID. M3U URL imports preserve
+  path slashes and fragments. Clients reject an older server's remap to a
+  different M3U URL before merging local activity. Persisted activity
+  fingerprints retain their original format.
 - `PATCH|DELETE /v1/sources/:id`: require the current `If-Match` revision;
   stale edits return `412`, missing revisions `428`
 - `DELETE /v1/sources`: requires the collection revision
@@ -481,12 +488,29 @@ Rechecking the selected endpoint keeps its saved token when the password field
 is empty. Renewing credentials for the same endpoint and instance does not
 reload either client. Switching an endpoint or server instance still requires
 the native profile restart; disconnecting returns to the retained local profile.
-Disconnecting saves the last confirmed server address for an explicit
-**Reconnect**. Startup stays in the local library until the user reconnects.
-**Forget server** removes the saved address and credential without enabling
-automatic discovery. The browser can still clear the address if it denies
-access to tab storage. Reconnect verifies the server instance before reusing a
-token. A replacement server requires a new token or a fresh connection.
+In the desktop and browser **Connection on this device** list, **Add server**
+verifies and saves a library without activating it. **Connect** also selects it.
+**Edit** keeps the current selection, restarting only for a changed active endpoint.
+**Use local library** disables automatic discovery and retains all saved servers.
+**Remove** forgets the device record and its credential. Removing the active
+server explicitly confirms the return to local. No source deletion is sent.
+Android pairing and the legacy recovery form keep their own controls.
+
+A pre-existing selected or disconnected server is included without a startup
+migration. Electron keeps the selected or last disconnected record at the root
+of `source-server.json` and other disconnected records in `others`, with tokens
+protected individually. The browser stores names and identities in
+`iptvnator:source-libraries` and continues using the original active and
+disabled keys. Manual tokens stay in tab storage. Credentials are reused only
+for the same API base after an anonymous instance check. Selection also requires
+a valid source inventory. A failed attempt leaves the previous selection intact.
+
+Opening the list probes inactive servers read-only for their source counts.
+The selected server uses the synchronized source IDs. Standalone counts come
+from IndexedDB or the worker's read-only SQLite count. These totals include
+M3U, Stalker and Xtream definitions. Failed checks show an unknown count.
+Device storage, remote storage and shared caches do not give a reliable
+per-library size. Import remains a separate preview and confirmation.
 Connection and activity status share a compact summary with timestamps formatted
 in the selected UI language.
 The form validates full HTTP(S) app addresses before either runtime is called;
@@ -540,7 +564,7 @@ identity error keeps its recovery controls visible. The status panel uses
 **Retry connection** as a secondary action and offers an icon-only dismiss
 action for a cached outage. During an outage that blocks startup, retry is
 the primary action. For rejected credentials, the primary action opens
-Server settings. Disconnect in Server settings uses the destructive tint. A successful projection
+Server settings. Removing a saved server uses the destructive tint. A successful projection
 publishes its inventory change to refresh mounted views. Its collection
 revision advances only after the local
 initialization receipt is persisted, so a failed write retries the inventory
@@ -734,6 +758,54 @@ MPV and VLC preload launch methods (`openInMpv` and `openInVlc`), and
 (`setMpvPlayerPath` and `setVlcPlayerPath`); a partial Electron bridge must not
 expose desktop-only actions in the PWA/shared UI.
 
+## Optional stored Xtream catalogue API
+
+A backend with server storage advertises `xtream-catalogue-v1` in
+`GET /v1/instance`. Existing clients are unchanged, and a stateless proxy does
+not advertise the capability. The optional `GET /v1/playlists/:id/catalog`
+requires the same server access policy as the library and the exact verified
+`x-iptvnator-instance-id` and an exact `If-Match` playlist ETag obtained from
+`GET /v1/playlists/:id`. Wildcards and lists are not accepted. The server checks
+that monotonic source generation before and after querying, returning it as
+`sourceEtag`; source edits that revert the same credentials cannot publish
+under an older generation. It accepts a stored Xtream source ID only, never a
+caller-supplied provider URL or credentials. The validated provider HTTP transport
+and host circuit breaker enforce the present network policy and response limits.
+
+The query accepts `kind` (`movie`, `series`, `live`), `sort` (`recent`, `title`,
+`provider`), zero-based `page`, `limit` (default 40, maximum 100), `category`, `q`
+(up to 200 characters) and explicit `refresh=1`. Query terms are bounded,
+parameterized Unicode FTS5 token-prefix matches (case/diacritic insensitive);
+metadata and category filters never become SQL. Recency and title-rank indexes
+serve sorted unfiltered pages without re-sorting the full list. A page contains slim display rows,
+total, page, limit, categories and a revision shared by pages of the same index.
+Direct playback URLs, provider credentials and unrelated detail fields are not
+part of the page. Playback and details continue through existing provider paths.
+
+Indexes are process-local, not persisted catalogue migrations. A source's
+existing incarnation plus exact connection fingerprint fences cache reuse;
+repoint/deletion/recreation or credentials changing during a download cannot
+publish the old index. Concurrent requests for the same generation share a
+bounded build, and a superseding request aborts the previous fetch or index
+worker. A cold build fetches one title list and one category list, sends bounded
+scalar batches to a short-lived worker, and transfers the in-memory SQLite
+index back. The server publishes it only after the worker exits and its source
+generation is rechecked.
+No catalogue file or credentials are written to temporary storage; title sort
+and index creation do not block the backend request thread. The hosted desktop
+package includes the worker as an unpacked CommonJS resource alongside its
+already-unpacked native SQLite module. At most two builds
+run at once (including worker cancellation); each worker has a 512 MiB JS heap
+limit;
+indexes cap rows at 500,000, category rows at 10,000 and SQLite pages at 128 MiB
+per index. The retained cache is LRU, at most six indexes and 256 MiB total.
+The validated transport independently bounds each upstream response. Successful
+indexes expire after six hours, and an explicit refresh can update sooner. A
+failed refresh may return the last exact-source index with `stale: true`, never
+another account's data. A disconnected request does not cancel a shared build;
+it has a bounded deadline and other requests can still use its index. The TV
+client's opt-in browsing mode is separate from this backend API.
+
 ## Server Storage Mode
 
 The sections below describe the legacy whole-document PWA integration and its
@@ -742,8 +814,10 @@ PWA and Electron now use the [shared source library](#shared-source-library).
 Viewing activity is local by default; the separate
 [activity synchronization](#viewing-activity-synchronization) consent enables
 progress and watched marks. The existing user-state API remains compatible
-for explicit consumers. Do not re-enable automatic activity uploads by adding
-`provideServerStorage()` alongside source sync.
+for explicit consumers. The app-side provider set (`provideServerStorage()`)
+and its startup migration prompt and dialog were removed as unreachable
+code; do not bring back automatic activity uploads alongside source sync.
+The paragraphs below describe the removed bootstrap for historical context.
 
 `main.ts` probes `GET /v1/instance` before bootstrapping, and only when the
 deployment wrote a runtime `BACKEND_URL` into `window.__IPTVNATOR_CONFIG__`
@@ -759,7 +833,7 @@ an empty browser library. Until that reload it sends no writes
 is null for an unverified instance): the address may lead to another
 server or database by then, which the reload's probe finds out. An answer without server storage, or a 404 from
 an older backend, forgets it (`server-storage-start.ts`). Everything else of the
-client lives behind the `@iptvnator/services/server-storage` sub-entry, so
+client lives behind the `@iptvnator/shared/server-storage` sub-entry, so
 other builds never load it; `ServerStorageStatusService` and the token
 helpers stay in the main `@iptvnator/services` barrel because the rail,
 settings and guards read them in every build.
@@ -1174,13 +1248,22 @@ Default runtime values:
 better-sqlite3 is a native addon, so the Dockerfile builds it in a separate
 `native` stage that is not pinned to `$BUILDPLATFORM`; multi-arch builds
 produce it for each target platform. nginx raises `client_max_body_size` to
-64 MB for `/api/` and gzips JSON responses.
+64 MB for `/api/` and gzips JSON responses. Static text files (HTML, JavaScript,
+CSS, JSON, SVG) of 1 KB and more are gzipped too; the service worker hashes the
+decoded content, so its precache checks are unaffected.
 
 The bundled nginx uses a 300-second read timeout for `/api/parse` and 120
 seconds for other API routes. The playlist route sends its first response bytes
 after the provider download and parsing finish. The backend allows up to 120
 seconds of provider inactivity per HTTP hop, so the proxy needs room for the
 rest of the transfer and parsing.
+
+The bundled nginx (also `docker/tv/nginx.conf`) writes no access log and sends
+only `crit` and worse errors to `/dev/stderr`: `/api/xtream` carries the provider
+login in its query string, nginx prints the request line with every
+request-bound error, and nothing rotates files in the container. Configuration
+and bind errors still reach the container log. A `crit` error bound to a request,
+such as a full disk while buffering, still includes its URL.
 
 When hosting behind another domain, set `CLIENT_URL` to the browser origin and
 keep `BACKEND_URL=/api` unless the reverse proxy exposes the backend elsewhere.
@@ -1280,7 +1363,7 @@ The implementation uses narrow entry points, outside the eager main barrels:
   session/reset rules and local transactions;
 - `@iptvnator/shared/database/activity-sync`: SQLite local state/outbox and
   server state/idempotency receipts;
-- `@iptvnator/services/activity-sync`: client delivery, IndexedDB and Electron
+- `@iptvnator/shared/sync/activity`: client delivery, IndexedDB and Electron
   local-store adapters;
 - `@iptvnator/services/activity-events`: explicit playback begin/checkpoint and
   Stalker alias registration; a no-op without consent.
@@ -1408,6 +1491,14 @@ once per poll. Because a window no longer re-announces on every poll, the
 local invalidation is also posted on a same-origin `BroadcastChannel`, so
 sibling tabs sharing the store reload their views; a receiving tab dispatches
 it locally and never re-posts it.
+The favorites refresh follows the same contract with its own skip rule: it reads
+the source's local rows once, on the first listed entry, and calls `mutate` only
+when mirroring the server entry would change the record. It compares whole
+records, not revisions: an edit made while opted out keeps the server revision
+and must still be replaced once favorites sync is on again. Consent and source
+incarnation are rechecked after that read and for every entry, including the
+skipped ones, and a write recomputes the record inside `mutate`, so a stale
+snapshot never decides what is stored.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 
@@ -1840,7 +1931,11 @@ Projection filters locked categories first; archival import stays complete.
 History refresh first reuses the source service to verify transport after startup
 or an outage. Verified contexts are persisted in canonical source-ID order, so
 unchanged polling cannot trigger reciprocal storage-event refreshes between tabs
-with different context insertion orders. History invalidation reuses the
+with different context insertion orders. An idle history poll does not write: it
+reads the stored record and commits only when the record is missing or the server
+state is not older and differs from the stored base. Consent, profile and source
+incarnation are rechecked after that read, and a commit decides again on the
+record it replaces, so queued and local work survives. History invalidation reuses the
 collection page's guarded reload, retaining nested detail/player ownership.
 Mixed-runtime tests are in `history-sync.e2e.ts` and `history-provider-sync.e2e.ts`
 under the isolated source-sync Playwright configuration. Protocol, real multi-tab
@@ -2280,7 +2375,7 @@ the worker at once, before the settings have loaded (the first catalog read is f
 It is never persisted and never mirrored into the settings or electron-conf. While it is
 on, Settings > Parental lock disables the switch with an explanation, replacing the PIN
 needs the current one (`setupPin` verifies it), and turning the lock off still needs the
-PIN. `ProfilesKidsLock` (`services/profiles-kids-lock.ts`) drives it: forced while the
+PIN. `ProfilesKidsLock` (`libs/workspace/runtime/data-access/src/lib/profiles-kids-lock.ts`) drives it: forced while the
 active profile is kids, or while the device cannot tell yet.
 
 **Slow start.** The device remembers per server instance that the last profile was kids

@@ -1,4 +1,5 @@
-import { fileURLToPath } from 'node:url';
+import type { Mock } from 'vitest';
+import { STREAM_HEAD_READER } from './stream-head-reader';
 import { AndroidPlayerMenuComponent } from './android-player-menu.component';
 
 import {
@@ -38,22 +39,19 @@ import {
 } from './web-player-view.spec-stubs';
 import type { WebPlayerViewComponent as WebPlayerView } from './web-player-view.component';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
-const prepareWebEngine = jest.fn<Promise<void>, [VideoPlayer]>();
-jest.unstable_mockModule(
-    fileURLToPath(
-        new URL('./web-player-engine-preparation.ts', import.meta.url)
-    ),
-    () => ({ prepareWebPlaybackEngine: prepareWebEngine })
-);
+const prepareWebEngine = vi.fn<(...args: [VideoPlayer]) => Promise<void>>();
+vi.doMock('./web-player-engine-preparation', () => ({
+    prepareWebPlaybackEngine: prepareWebEngine,
+}));
 
 describe('Android TV playback handoff and recovery', () => {
     let fixture: ComponentFixture<WebPlayerView>;
-    let postMessage: jest.Mock;
-    let beginActivity: jest.Mock<Promise<void>>;
+    let postMessage: Mock;
+    let beginActivity: Mock<() => Promise<void>>;
     const playback = {
         streamUrl: 'https://media.example.test/synthetic-channel.m3u8',
         title: 'Synthetic channel',
@@ -63,8 +61,8 @@ describe('Android TV playback handoff and recovery', () => {
 
     beforeEach(async () => {
         prepareWebEngine.mockReset().mockResolvedValue(undefined);
-        postMessage = jest.fn();
-        beginActivity = jest.fn().mockResolvedValue(undefined);
+        postMessage = vi.fn();
+        beginActivity = vi.fn().mockResolvedValue(undefined);
         Object.assign(window, {
             TvShell: { postMessage },
             iptvnatorAndroidPlaybackEnabled: true,
@@ -75,6 +73,9 @@ describe('Android TV playback handoff and recovery', () => {
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
+                // These specs pin the first failure's diagnostic; engine
+                // sniffing has its own spec.
+                { provide: STREAM_HEAD_READER, useValue: null },
                 {
                     provide: PLAYBACK_ACTIVITY_EVENTS,
                     useValue: { begin: beginActivity, active: () => true },
@@ -476,7 +477,7 @@ describe('Android TV playback handoff and recovery', () => {
             headers: { Authorization: 'Bearer synthetic' },
         };
         let finish!: (value: typeof renewed) => void;
-        const resolveFresh = jest.fn(
+        const resolveFresh = vi.fn(
             () =>
                 new Promise<typeof renewed>((resolve) => {
                     finish = resolve;
@@ -518,8 +519,8 @@ describe('Android TV playback handoff and recovery', () => {
     });
 
     it('offers another Media3 attempt after a failed link request', async () => {
-        const resolveFresh = jest
-            .fn<Promise<typeof expiringPlayback>, []>()
+        const resolveFresh = vi
+            .fn<() => Promise<typeof expiringPlayback>>()
             .mockRejectedValueOnce(new Error('synthetic link failure'))
             .mockResolvedValueOnce(expiringPlayback);
         fixture.componentRef.setInput('playback', expiringPlayback);
@@ -557,7 +558,7 @@ describe('Android TV playback handoff and recovery', () => {
             streamUrl: 'https://media.example.test/parental-web-recovery.m3u8',
         };
         let finishNative!: (value: typeof expiringPlayback) => void;
-        const resolve = jest
+        const resolve = vi
             .fn()
             .mockImplementationOnce(
                 () =>
@@ -630,7 +631,7 @@ describe('Android TV playback handoff and recovery', () => {
 
     it('keeps the active web engine mounted when the next channel is tuning', () => {
         const available = signal(true);
-        const resolve = jest.fn().mockResolvedValue(expiringPlayback);
+        const resolve = vi.fn().mockResolvedValue(expiringPlayback);
         fixture.componentRef.setInput('playback', expiringPlayback);
         fixture.componentRef.setInput('resolveFreshLivePlayback', {
             available,
@@ -670,7 +671,7 @@ describe('Android TV playback handoff and recovery', () => {
             ...expiringPlayback,
             streamUrl: 'https://media.example.test/synthetic-web.m3u8',
         };
-        const resolveFresh = jest
+        const resolveFresh = vi
             .fn()
             .mockResolvedValueOnce(firstResult)
             .mockResolvedValueOnce(renewed);
@@ -727,7 +728,7 @@ describe('Android TV playback handoff and recovery', () => {
                 ...expiringPlayback,
                 streamUrl: 'https://media.example.test/retried-channel.m3u8',
             };
-            const resolve = jest.fn().mockResolvedValue(renewed);
+            const resolve = vi.fn().mockResolvedValue(renewed);
             fixture.componentRef.setInput('playback', expiringPlayback);
             fixture.componentRef.setInput('resolveFreshLivePlayback', {
                 available,
@@ -774,7 +775,7 @@ describe('Android TV playback handoff and recovery', () => {
             streamUrl: 'https://media.example.test/retained-channel.m3u8',
         };
         let discard!: (playback: null) => void;
-        const resolve = jest
+        const resolve = vi
             .fn()
             .mockImplementationOnce(
                 () =>
@@ -823,7 +824,7 @@ describe('Android TV playback handoff and recovery', () => {
                 ...expiringPlayback,
                 streamUrl: 'https://media.example.test/queued-web-channel.m3u8',
             };
-            const resolve = jest
+            const resolve = vi
                 .fn()
                 .mockResolvedValueOnce(expiringPlayback)
                 .mockResolvedValueOnce(renewed);
@@ -891,7 +892,7 @@ describe('Android TV playback handoff and recovery', () => {
                     'https://media.example.test/synthetic-saved-engine.m3u8',
             };
             let resolveWeb!: (playback: typeof renewed) => void;
-            const resolve = jest
+            const resolve = vi
                 .fn()
                 .mockResolvedValueOnce(expiringPlayback)
                 .mockImplementationOnce(
@@ -974,7 +975,7 @@ describe('Android TV playback handoff and recovery', () => {
                 ...expiringPlayback,
                 streamUrl: 'https://media.example.test/synthetic-web.m3u8',
             };
-            const resolveFresh = jest
+            const resolveFresh = vi
                 .fn()
                 .mockResolvedValueOnce(expiringPlayback)
                 .mockResolvedValueOnce(renewed);
@@ -1199,7 +1200,7 @@ describe('Android TV playback handoff and recovery', () => {
         'allows the guide to retune after live Media3 exit, EOF=%s',
         (ended) => {
             const component = fixture.componentInstance;
-            const started = jest.fn();
+            const started = vi.fn();
             component.playbackStarted.subscribe(started);
             const binding = component.activeBinding();
             if (!binding) throw new Error('Expected an active web player');

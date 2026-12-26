@@ -4,11 +4,8 @@ import {
     VodSourceDiscoveryService,
     VodSourceResolverService,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    SettingsStore,
-    StreamProbeService,
-    VodSourcePinService,
-} from '@iptvnator/services';
+import { SettingsStore, VodSourcePinService } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import type { VodMultiSourceMovie } from './vod-multi-source-identity';
@@ -19,6 +16,7 @@ import {
     CURRENT_A_ID,
     MOVIE_A,
     MOVIE_B,
+    NO_PLAYLIST_STATUS,
     PROBE_OK,
     createDeferred,
     resolveWith,
@@ -85,6 +83,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
                 { provide: VodSourceDiscoveryService, useValue: discovery },
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
+                ...NO_PLAYLIST_STATUS,
                 { provide: StreamProbeService, useValue: probes },
                 { provide: SettingsStore, useValue: { vodAutoFailover } },
             ],

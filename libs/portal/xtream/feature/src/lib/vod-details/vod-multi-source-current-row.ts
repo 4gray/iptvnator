@@ -8,9 +8,9 @@ import type { VodMultiSourceMovie } from './vod-multi-source-identity';
 /**
  * The row standing for the source the route is already playing.
  *
- * Discovery only returns OTHER playlists, so without this the popover would
- * list the alternatives and say nothing about where the film is coming from
- * right now — and the "playing" badge would have nothing to attach to.
+ * Discovery can miss this copy (a renamed title, a hidden category), and the
+ * popover would then say nothing about where the film is coming from right
+ * now — and the "playing" badge would have nothing to attach to.
  *
  * It carries the provider's stated facts when the page has them. An
  * alternative gets its facts from the resolve that precedes playing it, but

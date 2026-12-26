@@ -9,10 +9,10 @@ const MINUTE_MS = 60_000;
 
 /** The lane always spans three hours: half an hour back, 2.5 hours ahead. */
 export const PANEL_TIMELINE_SPAN_MS = 3 * 60 * MINUTE_MS;
-export const PANEL_TIMELINE_LOOKBACK_MS = 30 * MINUTE_MS;
+const PANEL_TIMELINE_LOOKBACK_MS = 30 * MINUTE_MS;
 /** The window moves in 5-minute steps, so programmes reload at most that often. */
-export const PANEL_TIMELINE_STEP_MS = 5 * MINUTE_MS;
-export const PANEL_TIMELINE_TICK_MS = 30 * MINUTE_MS;
+const PANEL_TIMELINE_STEP_MS = 5 * MINUTE_MS;
+const PANEL_TIMELINE_TICK_MS = 30 * MINUTE_MS;
 export const PANEL_TIMELINE_CHANNEL_COLUMN_PX = 196;
 export const PANEL_TIMELINE_ROW_HEIGHT_PX = 60;
 

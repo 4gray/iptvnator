@@ -1,5 +1,7 @@
 export interface ScenarioConfig {
     tvLazySeriesFixture?: true;
+    /** First VOD row carries scalar series=1 instead of is_series. */
+    inlineSeriesFixture?: true;
     name: string;
     description: string;
     seed: number;
@@ -39,6 +41,18 @@ export interface ScenarioConfig {
      * honouring the flags must play those without calling `create_link`.
      */
     staticChannelCmd?: true;
+    /**
+     * Reseller panel seen in the wild: `/portal.php` enforces the Bearer
+     * token but answers a token-less request with HTTP 200 and an EMPTY body
+     * instead of "Authorization failed.".
+     */
+    emptyAuthFailure?: true;
+    /**
+     * `create_link` returns this server's own `/stream/mag-ua/video.mp4`,
+     * which answers 401 to the browser-style MAG User-Agent (`QtEmbedded`)
+     * and serves any other — proves the player's short-UA retry.
+     */
+    rejectsQtEmbeddedStreamUa?: true;
 }
 
 /**
@@ -191,6 +205,33 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         embeddedSeriesFraction: 0,
         staticChannelCmd: true,
     },
+    '00:1a:79:00:00:0d': {
+        name: 'inline-series-flag',
+        description: 'VOD row marked by scalar series=1 rather than is_series',
+        seed: 1313,
+        categoryCount: { itv: 1, radio: 0, vod: 1, series: 0 },
+        itemsPerCategory: 2,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 3,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        inlineSeriesFixture: true,
+    },
+    '00:1a:79:00:00:0c': {
+        name: 'reseller-panel',
+        description:
+            'Empty body for token-less requests; streams 401 the ' +
+            'QtEmbedded MAG User-Agent',
+        seed: 1212,
+        categoryCount: { itv: 2, radio: 0, vod: 1, series: 1 },
+        itemsPerCategory: 5,
+        seasonsPerSeries: 1,
+        episodesPerSeason: 3,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        emptyAuthFailure: true,
+        rejectsQtEmbeddedStreamUa: true,
+    },
 };
 
 /** Worker-scoped aliases used by parallel auth E2E runs. */
@@ -200,7 +241,7 @@ const WORKER_LOGIN_REQUIRED_MAC = /^00:1a:79:ae:[0-9a-f]{2}:02$/;
  * Convert a MAC address string to a numeric seed for unknown MACs.
  * e.g. "AA:BB:CC:DD:EE:FF" -> sum of byte values
  */
-export function macToSeed(mac: string): number {
+function macToSeed(mac: string): number {
     return mac
         .toLowerCase()
         .split(':')

@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import {
     EpgGuideKeyboardController,
     EpgGuideKeyboardHost,
@@ -15,22 +16,24 @@ function key(
 }
 
 describe('EpgGuideKeyboardController', () => {
-    let host: jest.Mocked<EpgGuideKeyboardHost>;
+    let host: Mocked<EpgGuideKeyboardHost>;
     let controller: EpgGuideKeyboardController;
 
     beforeEach(() => {
         host = {
-            rowCount: jest.fn(() => 5),
-            blockCount: jest.fn((_row: number) => 3),
-            activeRow: jest.fn(() => 2),
-            isBlocked: jest.fn(() => false),
-            isOwnedTarget: jest.fn((_target: EventTarget | null) => true),
-            play: jest.fn(),
-            details: jest.fn(),
-            revealFocus: jest.fn(),
-            jumpNow: jest.fn(),
-            stepDay: jest.fn(),
-            close: jest.fn(),
+            rowCount: vi.fn(() => 5),
+            blockCount: vi.fn<EpgGuideKeyboardHost['blockCount']>(() => 3),
+            activeRow: vi.fn(() => 2),
+            isBlocked: vi.fn(() => false),
+            isOwnedTarget: vi.fn<EpgGuideKeyboardHost['isOwnedTarget']>(
+                () => true
+            ),
+            play: vi.fn(),
+            details: vi.fn(),
+            revealFocus: vi.fn(),
+            jumpNow: vi.fn(),
+            stepDay: vi.fn(),
+            close: vi.fn(),
         };
         controller = new EpgGuideKeyboardController(host);
     });
@@ -136,8 +139,7 @@ describe('EpgGuideKeyboardController', () => {
     });
 
     it('still handles keys on its own grid surfaces', () => {
-        const card = document.createElement('div');
-        card.setAttribute('role', 'button');
+        const card = document.createElement('button');
         card.setAttribute('data-epg-guide-grid', '');
         expect(controller.handle(key('Enter', { target: card }))).toBe(true);
         expect(host.play).toHaveBeenCalledWith(2);
@@ -165,12 +167,12 @@ describe('EpgGuideKeyboardController', () => {
         expect(host.close).toHaveBeenCalled();
     });
 
-    it('leaves the catch-up button inside a card to the button', () => {
-        const card = document.createElement('div');
-        card.setAttribute('role', 'button');
+    it('leaves the catch-up button beside a card to the button', () => {
+        const block = document.createElement('div');
+        const card = document.createElement('button');
         card.setAttribute('data-epg-guide-grid', '');
         const watch = document.createElement('button');
-        card.appendChild(watch);
+        block.append(card, watch);
         expect(controller.handle(key('Enter', { target: watch }))).toBe(false);
         expect(host.play).not.toHaveBeenCalled();
     });

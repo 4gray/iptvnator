@@ -112,7 +112,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     verdict="Keep the built-in player until a stream refuses to play, then send that stream to MPV or VLC. The built-in players keep every in-app control and are the only ones whose failures the app can react to; MPV and VLC decode almost anything but play in their own window."
   />
 
-  <DownloadSection id="built-in" eyebrow="The built-in three" title="Web players," accent="side by side" lead="All three render inside the app and share one control bar. They differ in the extras.">
+  <DownloadSection id="built-in" title="Web players," accent="side by side" lead="All three render inside the app and share one control bar. They differ in the extras.">
     <ComparisonTable
       columns={engineColumns}
       rows={engineRows}
@@ -121,7 +121,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="targets" eyebrow="Where video plays" title="Three ways to" accent="decode a stream">
+  <DownloadSection id="targets" title="Three ways to" accent="decode a stream">
     <ComparisonTable
       columns={targetColumns}
       rows={targetRows}
@@ -130,17 +130,17 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="guidance" eyebrow="Choosing" title="A rule of" accent="thumb">
+  <DownloadSection id="guidance" title="A rule of" accent="thumb">
     <FeatureList items={guidance} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="playback">
+  <DownloadSection id="faq" title="Questions about" accent="playback">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['why-external-players-help', 'embedded-mpv-macos-experiment', 'm3u-playlist-epg-setup-guide']} />
     <div class="mt-10">
       <OfficialSourcesNote />

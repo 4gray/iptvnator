@@ -1,4 +1,4 @@
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import {
     buildDownloadLibrary,
     compareDownloadIds,
@@ -133,7 +133,7 @@ describe('download library view model helpers', () => {
         [Number.NaN, false],
         [Number.POSITIVE_INFINITY, false],
         [-1, false],
-    ])('classifies %p as usable=%s', (value, expected) => {
+    ])('classifies %o as usable=%s', (value, expected) => {
         expect(isUsableDownloadOrderNumber(value)).toBe(expected);
     });
 

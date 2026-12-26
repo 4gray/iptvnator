@@ -19,9 +19,7 @@ import {
 } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -32,6 +30,7 @@ import {
     parseStalkerDate,
     STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS,
     StalkerPortalDiscoveryService,
+    StalkerSessionService,
     normalizeStalkerPortalIdentity,
     stalkerSessionFingerprint,
 } from '@iptvnator/portal/stalker/data-access';
@@ -51,8 +50,15 @@ import {
     toStalkerImportFeedback,
     toStalkerPlaylistIdentityFields,
 } from './stalker-import-identity';
+import { StalkerSerialPrefill } from './stalker-serial-prefill';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('StalkerImport');
 
 /**
  * A MAC and the device IDs that belong to exactly it. Kept together because
@@ -70,16 +76,15 @@ interface StalkerSettledIdentity {
         RevealDetailsDirective,
         FormsModule,
         MatCheckboxModule,
-        MatFormFieldModule,
+        FieldComponent,
+        FieldControlDirective,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,
         TranslatePipe,
     ],
     selector: 'app-stalker-portal-import',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './stalker-portal-import.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './stalker-portal-import.component.scss',
@@ -111,6 +116,7 @@ export class StalkerPortalImportComponent {
     });
 
     private readonly portalDiscovery = inject(StalkerPortalDiscoveryService);
+    private readonly stalkerSession = inject(StalkerSessionService);
     private readonly destroyRef = inject(DestroyRef);
     private importController: AbortController | null = null;
     private readonly store = inject(Store);
@@ -136,6 +142,8 @@ export class StalkerPortalImportComponent {
 
     /** Stamps each derivation so a late one cannot overwrite a newer one. */
     private deriveGeneration = 0;
+
+    private readonly serialPrefill = new StalkerSerialPrefill();
 
     constructor() {
         this.destroyRef.onDestroy(() => this.cancelPendingImport());
@@ -252,6 +260,10 @@ export class StalkerPortalImportComponent {
         // import actually runs, so correcting a typo must correct the ID it
         // would otherwise bind the account to forever.
         const derived = await this.applyDerivedDeviceIds(macAddress);
+        // A requested serial prefill must land before the import snapshots
+        // the form, or discovery authenticates without it and the portal
+        // pins that.
+        if (this.serialPrefill.pending) await this.serialPrefill.pending;
 
         return {
             macAddress,
@@ -339,10 +351,16 @@ export class StalkerPortalImportComponent {
         return derived;
     }
 
+    /** Explicit prefill only; see `StalkerSerialPrefill`. */
+    deriveSerialNumber(): Promise<void> {
+        return this.serialPrefill.run(this.form.controls);
+    }
+
     clearForm(): void {
         // Same hazard as unticking the box: a digest still in flight would
         // resolve into the freshly cleared form.
         this.invalidatePendingDerivation();
+        this.serialPrefill.invalidate();
         this.derivesDeviceIds.set(false);
         this.feedback.set(null);
         // A cleared form is a fresh entry: the next password starts masked.
@@ -479,10 +497,7 @@ export class StalkerPortalImportComponent {
                     );
                 }
             } else if (discovery.status === 'auth-rejected') {
-                console.error(
-                    '[StalkerImport] Authentication failed:',
-                    discovery.error
-                );
+                logger.error('Authentication failed:', discovery.error);
                 // The portal explains its own refusals — a demanded login, a
                 // rejected one, a device conflict — so relay those words
                 // instead of the generic "check URL and MAC".
@@ -563,6 +578,11 @@ export class StalkerPortalImportComponent {
                 stalkerAccountInfo,
                 ...toStalkerPlaylistIdentityFields(stalkerIdentity),
             } as Playlist;
+
+            // Publish before the row can be used: otherwise a duplicate's
+            // older shared cache entry wins even though this import may have
+            // invalidated it on a strict portal.
+            this.stalkerSession.publishImportedSession(playlist);
 
             this.store.dispatch(PlaylistActions.addPlaylist({ playlist }));
             this.addClicked.emit();

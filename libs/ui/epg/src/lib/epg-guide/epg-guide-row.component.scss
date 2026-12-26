@@ -160,20 +160,13 @@
     bottom: 7px;
     box-sizing: border-box;
     border-radius: 8px;
-    padding: var(--app-space-1-5) var(--app-space-2-5);
     border: 1px solid $line-strong;
     background: $surface-1;
     color: $text-primary;
     cursor: pointer;
     overflow: hidden;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: var(--app-space-0-5);
     min-width: 0;
-    // The width is set inline from the programme length; the container lets
-    // the ON NOW tag adapt to it.
-    container: epg-guide-block / inline-size;
     transition:
         border-color 120ms,
         transform 120ms;
@@ -183,8 +176,9 @@
         transform: translateY(-1px);
         z-index: 3;
     }
+    // The block draws its card button's ring.
     &.is-focused,
-    &:focus-visible {
+    &:has(> .epg-guide-row__card:focus-visible) {
         @include focus-ring.focus-ring-declarations($offset: 1px);
         z-index: 3;
     }
@@ -213,14 +207,14 @@
         padding-right: 18px;
     }
     &[data-tier='narrow'] {
-        padding: var(--app-space-1-5) var(--app-space-2);
+        --epg-guide-card-padding: var(--app-space-1-5) var(--app-space-2);
 
         .epg-guide-row__meta {
             display: none;
         }
     }
     &[data-tier='micro'] {
-        padding: 0;
+        --epg-guide-card-padding: 0;
         border-radius: 4px;
 
         .epg-guide-row__meta,
@@ -231,10 +225,41 @@
     :host(.is-compact) & {
         top: 5px;
         bottom: 5px;
+        border-radius: 6px;
+    }
+}
+
+// The card's action: a real button without button chrome, filling the block.
+.epg-guide-row__card {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: var(--app-space-0-5);
+    margin: 0;
+    padding: var(
+        --epg-guide-card-padding,
+        var(--app-space-1-5) var(--app-space-2-5)
+    );
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    cursor: pointer;
+    // The block's width is set inline from the programme length; the
+    // container lets the ON NOW tag adapt to it.
+    container: epg-guide-block / inline-size;
+
+    :host(.is-compact) & {
         flex-direction: row;
         align-items: center;
         gap: var(--app-space-2);
-        border-radius: 6px;
         padding: 0 9px;
     }
 }

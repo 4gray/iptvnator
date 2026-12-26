@@ -6,6 +6,7 @@ import {
     SOURCE_SYNC_CONNECTION,
     SOURCE_SYNC_DISCONNECT,
     SOURCE_SYNC_FORGET,
+    SOURCE_SYNC_LIBRARY,
     SOURCE_SYNC_REQUEST,
     SOURCE_SYNC_SAVED_CONNECTION,
 } from '@iptvnator/shared/interfaces/ipc-commands';
@@ -13,6 +14,7 @@ import {
     clearSourceServerConfig,
     readSourceServerConfig,
     readSavedSourceServerConfig,
+    sourceLibraryRevision,
     saveSourceServerConfig,
     disconnectSourceServerConfig,
     sourceServerToken,
@@ -33,6 +35,9 @@ jest.mock('electron', () => ({
 }));
 jest.mock('../services/source-server-config', () => ({
     readSourceServerConfig: jest.fn(),
+    storedLibraries: jest.fn(() => [connection]),
+    sourceLibraryRevision: jest.fn(() => 0),
+    hasSessionToken: jest.fn(() => false),
     saveSourceServerConfig: jest.fn(),
     clearSourceServerConfig: jest.fn(),
     disconnectSourceServerConfig: jest.fn(),
@@ -479,6 +484,110 @@ describe('native source transport and connection IPC', () => {
             data: source,
             headers: { Authorization: 'Bearer synthetic-nas-token' },
         });
+    });
+
+    it('does not let an older save overwrite a newer process-only credential', async () => {
+        (readSourceServerConfig as jest.Mock).mockReturnValue(null);
+        (requestWithValidatedRedirects as jest.Mock)
+            .mockResolvedValueOnce({ status: 200, headers: {}, data: instance })
+            .mockResolvedValueOnce({
+                status: 200,
+                headers: {},
+                data: { entries: [] },
+            });
+        const saving = handler(SOURCE_SYNC_LIBRARY)(
+            {},
+            {
+                action: 'save',
+                apiUrl: connection.apiUrl,
+                previous: connection,
+                token: 'older',
+            }
+        );
+        jest.mocked(sourceLibraryRevision).mockReturnValueOnce(1);
+        await expect(saving).rejects.toThrow('SELECTION_CHANGED');
+        expect(saveSourceServerConfig).not.toHaveBeenCalled();
+    });
+
+    it('revokes an open import when editing the active library detects a replacement', async () => {
+        const send = handler(SOURCE_SYNC_REQUEST);
+        await send({}, { operation: 'instance' });
+        (requestWithValidatedRedirects as jest.Mock).mockResolvedValue({
+            status: 200,
+            headers: {},
+            data: { ...instance, instanceId: 'replacement' },
+        });
+        await expect(
+            handler(SOURCE_SYNC_LIBRARY)(
+                {},
+                {
+                    action: 'save',
+                    apiUrl: connection.apiUrl,
+                    previous: connection,
+                }
+            )
+        ).rejects.toThrow('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
+        await expect(send({}, { operation: 'list' })).rejects.toThrow(
+            'SOURCE_SYNC.INSTANCE_CHANGED'
+        );
+        expect(sourceServerToken).not.toHaveBeenCalled();
+        expect(saveSourceServerConfig).not.toHaveBeenCalled();
+    });
+
+    it('withholds the old token during a replacement inventory check', async () => {
+        const send = handler(SOURCE_SYNC_REQUEST);
+        await send({}, { operation: 'instance' });
+        const replacement = {
+            status: 200,
+            headers: {},
+            data: { ...instance, instanceId: 'replacement' },
+        };
+        const http = requestWithValidatedRedirects as jest.Mock;
+        let backgroundError: unknown;
+        let lateProbe!: Promise<unknown>;
+        let finishProbe!: (value: unknown) => void;
+        http.mockResolvedValueOnce(replacement)
+            .mockImplementationOnce(async () => {
+                // Simulate a background request before the new inventory responds.
+                await send({}, { operation: 'list' }).catch((error) => {
+                    backgroundError = error;
+                });
+                // Another probe starts during the check but returns after it fails.
+                lateProbe = send({}, { operation: 'instance' });
+                return { status: 503, headers: {} };
+            })
+            .mockResolvedValueOnce(replacement)
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishProbe = resolve;
+                    })
+            );
+        await expect(
+            handler(SOURCE_SYNC_LIBRARY)(
+                {},
+                {
+                    action: 'save',
+                    apiUrl: connection.apiUrl,
+                    previous: connection,
+                    token: 'synthetic-fresh',
+                }
+            )
+        ).rejects.toThrow('SOURCE_SYNC.CONNECTION_FAILED');
+        finishProbe({ status: 200, headers: {}, data: instance });
+        await expect(lateProbe).rejects.toThrow('SOURCE_SYNC.OFFLINE');
+        expect(http.mock.calls[2][1].headers.Authorization).toBe(
+            'Bearer synthetic-fresh'
+        );
+        expect(backgroundError).toEqual(
+            new Error('SOURCE_SYNC.INSTANCE_CHANGED')
+        );
+        expect(http.mock.calls[3][0]).toBe(connection.apiUrl + '/v1/instance');
+        expect(http.mock.calls[3][1].headers).not.toHaveProperty(
+            'Authorization'
+        );
+        expect(sourceServerToken).not.toHaveBeenCalled();
+        expect(saveSourceServerConfig).not.toHaveBeenCalled();
     });
 
     it('does not let a late successful probe restore authorization after a newer identity failure', async () => {

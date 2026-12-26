@@ -54,11 +54,12 @@
         flex: 1;
         flex-wrap: wrap;
 
-        h2 {
+        h1 {
             margin: 0;
             white-space: nowrap;
-            font-size: 1.2rem;
+            font-size: var(--app-text-2xl);
             font-weight: 600;
+            line-height: 1.2;
             letter-spacing: -0.02em;
         }
 

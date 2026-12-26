@@ -1,237 +1,74 @@
 <app-dialog-shell
     icon="live_tv"
+    [iconImage]="channel.tvg?.logo"
     [heading]="channel.name"
-    [subtitle]="'CHANNELS.DETAILS_DIALOG.DESCRIPTION' | translate"
+    [subtitle]="subtitle"
 >
-    <div appDialogHeaderEnd class="channel-dialog__status-cluster">
-        @if (channel.radio === 'true') {
-            <span
-                class="channel-dialog__status-pill channel-dialog__status-pill--radio"
-            >
-                {{ 'CHANNELS.DETAILS_DIALOG.RADIO' | translate }}
-            </span>
-        }
-        @if (catchupAvailable) {
-            <span
-                class="channel-dialog__status-pill channel-dialog__status-pill--active"
-            >
-                {{ 'CHANNELS.DETAILS_DIALOG.CATCHUP_AVAILABLE' | translate }}
-            </span>
-        }
-        @if (catchupPlaybackSupported) {
-            <span
-                class="channel-dialog__status-pill channel-dialog__status-pill--playback"
-            >
-                {{ 'CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED' | translate }}
-            </span>
-        }
-    </div>
-    <section class="channel-dialog__hero">
-        <div class="channel-dialog__hero-copy">
-            <div class="channel-dialog__eyebrow">
-                <span class="channel-dialog__eyebrow-mark"></span>
-                {{ channel.group.title || 'M3U' }}
+    <dl class="channel-details">
+        @for (row of rows; track row.labelKey) {
+            <div class="channel-details__row">
+                <dt>{{ row.labelKey | translate }}</dt>
+                <dd [class.channel-details__value--mono]="row.monospace">
+                    <span class="channel-details__value">{{ row.value }}</span>
+                    @if (row.monospace) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="channel-details__copy"
+                            [cdkCopyToClipboard]="row.copyValue || row.value"
+                            [attr.aria-label]="
+                                'CHANNELS.DETAILS_DIALOG.COPY_VALUE'
+                                    | translate
+                                        : { field: (row.labelKey | translate) }
+                            "
+                        >
+                            <mat-icon>content_copy</mat-icon>
+                        </button>
+                    }
+                </dd>
             </div>
-
-            @if (channel.tvg.logo) {
-                <img
-                    class="channel-dialog__logo"
-                    [src]="channel.tvg.logo"
-                    [alt]="channel.name"
-                    (error)="logoError = true"
-                    [hidden]="logoError"
-                />
-            }
-        </div>
-
-        <div class="channel-dialog__hero-stats">
-            @for (stat of heroStats; track stat.labelKey) {
-                <article class="channel-stat">
-                    <div class="channel-stat__icon">
-                        <mat-icon>{{ stat.icon }}</mat-icon>
-                    </div>
-                    <div class="channel-stat__label">
-                        {{ stat.labelKey | translate }}
-                    </div>
-                    <div
-                        class="channel-stat__value"
-                        [class.channel-stat__value--mono]="stat.mono"
-                        [class.channel-stat__value--empty]="stat.empty"
-                    >
-                        @if (stat.valueKey) {
+        }
+        @if (showCatchup) {
+            <div class="channel-details__row">
+                <dt>{{ 'CHANNELS.DETAILS_DIALOG.CATCHUP' | translate }}</dt>
+                <dd>
+                    <span class="channel-details__value">
+                        @if (catchupAvailable) {
                             {{
-                                stat.valueKey | translate: stat.translateParams
+                                archiveWindowKey
+                                    | translate: { count: archiveDays }
                             }}
-                        } @else {
-                            {{ stat.value }}
                         }
-                    </div>
-                </article>
+                        @if (catchupAvailable && catchupPlaybackSupported) {
+                            ·
+                        }
+                        @if (catchupPlaybackSupported) {
+                            {{
+                                'CHANNELS.DETAILS_DIALOG.PLAYBACK_SUPPORTED'
+                                    | translate
+                            }}
+                        }
+                        @if (!catchupAvailable && !catchupPlaybackSupported) {
+                            {{
+                                'CHANNELS.DETAILS_DIALOG.CATCHUP_NONE'
+                                    | translate
+                            }}
+                        }
+                    </span>
+                </dd>
+            </div>
+        }
+    </dl>
+
+    @if (missingLabelKeys.length > 0) {
+        <p class="channel-details__missing">
+            {{ 'CHANNELS.DETAILS_DIALOG.NOT_SET' | translate }}
+            @for (key of missingLabelKeys; track key; let last = $last) {
+                {{ key | translate }}{{ last ? '.' : ',' }}
             }
-        </div>
-    </section>
+        </p>
+    }
 
-    <div class="channel-dialog__content">
-        <div class="channel-dialog__grid">
-            <section class="channel-panel">
-                <div class="channel-panel__header">
-                    <p class="channel-panel__eyebrow">
-                        {{ 'CHANNELS.DETAILS_DIALOG.SUMMARY' | translate }}
-                    </p>
-                    <h3>
-                        {{ 'CHANNELS.DETAILS_DIALOG.STREAM_URL' | translate }}
-                    </h3>
-                </div>
-
-                <div class="channel-dialog__url-block">
-                    <code>{{ channel.url }}</code>
-                    <button
-                        mat-icon-button
-                        type="button"
-                        class="channel-dialog__copy-btn"
-                        [cdkCopyToClipboard]="channel.url"
-                        [attr.aria-label]="
-                            'CHANNELS.DETAILS_DIALOG.COPY_STREAM_URL'
-                                | translate
-                        "
-                    >
-                        <mat-icon>content_copy</mat-icon>
-                    </button>
-                </div>
-
-                <dl class="channel-detail-list">
-                    @for (field of streamFields; track field.labelKey) {
-                        <div class="channel-detail-row">
-                            <dt>{{ field.labelKey | translate }}</dt>
-                            <dd
-                                [class.channel-detail-row__value--mono]="
-                                    field.monospace
-                                "
-                                [class.channel-detail-row__value--empty]="
-                                    field.empty
-                                "
-                            >
-                                @if (field.valueKey) {
-                                    {{
-                                        field.valueKey
-                                            | translate: field.translateParams
-                                    }}
-                                } @else {
-                                    {{ field.value }}
-                                }
-                            </dd>
-                        </div>
-                    }
-                </dl>
-
-                @if (hasTvgData) {
-                    <div class="channel-chip-section">
-                        <p class="channel-chip-section__label">
-                            {{ 'CHANNELS.DETAILS_DIALOG.TVG' | translate }}
-                        </p>
-                        <dl class="channel-detail-list">
-                            @for (field of tvgFields; track field.labelKey) {
-                                <div class="channel-detail-row">
-                                    <dt>{{ field.labelKey | translate }}</dt>
-                                    <dd
-                                        [class.channel-detail-row__value--mono]="
-                                            field.monospace
-                                        "
-                                        [class.channel-detail-row__value--empty]="
-                                            field.empty
-                                        "
-                                    >
-                                        @if (field.valueKey) {
-                                            {{
-                                                field.valueKey
-                                                    | translate
-                                                        : field.translateParams
-                                            }}
-                                        } @else {
-                                            {{ field.value }}
-                                        }
-                                    </dd>
-                                </div>
-                            }
-                        </dl>
-                    </div>
-                }
-            </section>
-
-            <section class="channel-panel">
-                <div class="channel-panel__header">
-                    <p class="channel-panel__eyebrow">
-                        {{ 'CHANNELS.DETAILS_DIALOG.CATCHUP' | translate }}
-                    </p>
-                    <h3>
-                        {{
-                            channel.catchup?.type ||
-                                ('CHANNELS.DETAILS_DIALOG.NOT_AVAILABLE'
-                                    | translate)
-                        }}
-                    </h3>
-                </div>
-
-                <dl class="channel-detail-list">
-                    @for (field of catchupFields; track field.labelKey) {
-                        <div class="channel-detail-row">
-                            <dt>{{ field.labelKey | translate }}</dt>
-                            <dd
-                                [class.channel-detail-row__value--mono]="
-                                    field.monospace
-                                "
-                                [class.channel-detail-row__value--empty]="
-                                    field.empty
-                                "
-                            >
-                                @if (field.valueKey) {
-                                    {{
-                                        field.valueKey
-                                            | translate: field.translateParams
-                                    }}
-                                } @else {
-                                    {{ field.value }}
-                                }
-                            </dd>
-                        </div>
-                    }
-                </dl>
-
-                @if (hasHttpData) {
-                    <div class="channel-chip-section">
-                        <p class="channel-chip-section__label">
-                            {{ 'CHANNELS.DETAILS_DIALOG.HTTP' | translate }}
-                        </p>
-                        <dl class="channel-detail-list">
-                            @for (field of httpFields; track field.labelKey) {
-                                <div class="channel-detail-row">
-                                    <dt>{{ field.labelKey | translate }}</dt>
-                                    <dd
-                                        [class.channel-detail-row__value--mono]="
-                                            field.monospace
-                                        "
-                                        [class.channel-detail-row__value--empty]="
-                                            field.empty
-                                        "
-                                    >
-                                        @if (field.valueKey) {
-                                            {{
-                                                field.valueKey
-                                                    | translate
-                                                        : field.translateParams
-                                            }}
-                                        } @else {
-                                            {{ field.value }}
-                                        }
-                                    </dd>
-                                </div>
-                            }
-                        </dl>
-                    </div>
-                }
-            </section>
-        </div>
-    </div>
     <div appDialogFooter>
         <button mat-button mat-dialog-close>
             {{ 'CLOSE' | translate }}

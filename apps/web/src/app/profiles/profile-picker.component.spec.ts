@@ -4,10 +4,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
+import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
-import { ProfileSwitchService } from '../services/profile-switch.service';
-import { ProfilesRuntime } from '../services/profiles-runtime';
-import { ProfilesKidsLock } from '../services/profiles-kids-lock';
+import {
+    ProfileSwitchService,
+    ProfilesRuntime,
+    ProfilesKidsLock,
+    writeActiveProfileId,
+} from '@iptvnator/workspace/runtime/data-access';
 import { ProfilePickerComponent } from './profile-picker.component';
 import {
     profilePickedThisSession,
@@ -20,7 +24,7 @@ import {
     KIDS_ID,
     ok,
     PIN_ID,
-} from './profiles.stub';
+} from '@iptvnator/workspace/runtime/data-access/testing';
 
 const kidsLockBuilt = jest.fn(() => ({}));
 
@@ -126,14 +130,20 @@ async function setup(
     };
 }
 
-/** jsdom has no layout: put the tiles on rows of `columns`. */
+/** jsdom has no layout: put the tiles on rows of `columns`, a short last row centred. */
 function layOut(tiles: HTMLElement[], columns: number) {
-    tiles.forEach((tile, index) =>
-        Object.defineProperty(tile, 'offsetTop', {
-            configurable: true,
-            value: Math.floor(index / columns) * 200,
-        })
-    );
+    const width = 100;
+    const lastRow = Math.floor((tiles.length - 1) / columns);
+    const lastCount = tiles.length - lastRow * columns;
+    tiles.forEach((tile, index) => {
+        const row = Math.floor(index / columns);
+        const inset = row === lastRow ? ((columns - lastCount) * width) / 2 : 0;
+        const set = (name: string, value: number) =>
+            Object.defineProperty(tile, name, { configurable: true, value });
+        set('offsetTop', row * 200);
+        set('offsetLeft', inset + (index % columns) * width);
+        set('offsetWidth', width);
+    });
 }
 
 describe('ProfilePickerComponent', () => {
@@ -157,8 +167,13 @@ describe('ProfilePickerComponent', () => {
             `profile-tile-${ADULT_ID}`,
             `profile-tile-${KIDS_ID}`,
             `profile-tile-${PIN_ID}`,
+            'profile-picker-add',
         ]);
-        expect(tiles().every((tile) => tile.tagName === 'BUTTON')).toBe(true);
+        expect(
+            tiles()
+                .slice(0, -1)
+                .every((tile) => tile.tagName === 'BUTTON')
+        ).toBe(true);
         expect(el.textContent).toContain('PROFILES.BADGE_KIDS');
         expect(
             el.querySelector('[data-test-id="profile-picker-manage"]')
@@ -216,22 +231,27 @@ describe('ProfilePickerComponent', () => {
     it('moves with the arrow keys in the grid and leaves the edges to the page', async () => {
         const { tiles, press, fixture } = await setup();
         document.body.appendChild(fixture.nativeElement);
-        layOut(tiles(), 3); // rows: [0 1 2] [3]
+        layOut(tiles(), 3); // rows: [0 1 2] and, centred under them, [3 add]
         tiles()[0].focus();
         expect(press(tiles()[0], 'ArrowRight').defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(tiles()[1]);
-        expect(press(tiles()[1], 'ArrowDown').defaultPrevented).toBe(false); // nothing below column 1
-        expect(press(tiles()[1], 'ArrowRight').defaultPrevented).toBe(true);
         expect(press(tiles()[2], 'ArrowRight').defaultPrevented).toBe(false); // row end
-        expect(press(tiles()[2], 'ArrowDown').defaultPrevented).toBe(false);
+        expect(press(tiles()[0], 'ArrowLeft').defaultPrevented).toBe(false); // row start
+        expect(press(tiles()[3], 'ArrowLeft').defaultPrevented).toBe(false);
+        // Down and up go to the nearest tile of the centred short row.
         press(tiles()[0], 'ArrowDown');
         expect(document.activeElement).toBe(tiles()[3]);
-        expect(press(tiles()[3], 'ArrowUp').defaultPrevented).toBe(true);
+        press(tiles()[2], 'ArrowDown');
+        expect(document.activeElement).toBe(tiles()[4]); // the add tile
+        press(tiles()[4], 'ArrowUp');
+        expect(document.activeElement).toBe(tiles()[1]);
+        press(tiles()[3], 'ArrowUp');
         expect(document.activeElement).toBe(tiles()[0]);
-        expect(press(tiles()[0], 'ArrowLeft').defaultPrevented).toBe(false); // row start
+        expect(press(tiles()[4], 'ArrowDown').defaultPrevented).toBe(false);
+        expect(press(tiles()[0], 'ArrowUp').defaultPrevented).toBe(false);
         press(tiles()[0], 'End');
-        expect(document.activeElement).toBe(tiles()[3]);
-        press(tiles()[3], 'Home');
+        expect(document.activeElement).toBe(tiles()[4]);
+        press(tiles()[4], 'Home');
         expect(document.activeElement).toBe(tiles()[0]);
         fixture.nativeElement.remove();
     });
@@ -288,6 +308,67 @@ describe('ProfilePickerComponent', () => {
         expect(el.querySelector('[role="alert"]')?.textContent).toContain(
             'PROFILES.ERRORS.KIDS_NEEDS_PARENTAL_PIN'
         );
+    });
+
+    it('marks the last used profile with a caption, and only that one', async () => {
+        const { el, tile } = await setup();
+        const marked = Array.from(
+            el.querySelectorAll('.profile-picker__tile')
+        ).filter((item) =>
+            item.textContent?.includes('PROFILES.PICKER.LAST_USED')
+        );
+        expect(marked).toHaveLength(1);
+        expect(marked[0].getAttribute('aria-current')).toBe('true');
+        expect(tile(KIDS_ID).textContent).not.toContain(
+            'PROFILES.PICKER.LAST_USED'
+        );
+    });
+
+    it('marks a saved PIN profile as last used although Default is shown until its PIN', async () => {
+        localStorage.setItem(
+            'iptvnator:source-server',
+            JSON.stringify({
+                apiUrl: 'https://nas.example/api',
+                instanceId: 'synthetic-nas',
+            })
+        );
+        await prepareSourceConnection();
+        writeActiveProfileId('synthetic-nas', PIN_ID);
+        const { tile } = await setup();
+        expect(tile(PIN_ID).textContent).toContain('PROFILES.PICKER.LAST_USED');
+        expect(tile(DEFAULT_PROFILE_ID).textContent).not.toContain(
+            'PROFILES.PICKER.LAST_USED'
+        );
+        expect(document.activeElement).toBe(tile(PIN_ID));
+    });
+
+    it('puts Kids and the lock on the avatar, with a named lock icon', async () => {
+        const { tile } = await setup();
+        expect(
+            tile(KIDS_ID).querySelector('.profile-picker__mark')?.textContent
+        ).toContain('PROFILES.BADGE_KIDS');
+        const lock = tile(PIN_ID).querySelector('.profile-picker__mark mat-icon');
+        expect(lock?.getAttribute('role')).toBe('img');
+        expect(lock?.getAttribute('aria-label')).toBe('PROFILES.BADGE_PIN');
+        expect(tile(ADULT_ID).querySelector('.profile-picker__mark')).toBeNull();
+    });
+
+    it('ends the row with a tile that opens the add form in Settings', async () => {
+        const { el, tiles } = await setup();
+        const add = el.querySelector<HTMLAnchorElement>(
+            '[data-test-id="profile-picker-add"]'
+        );
+        expect(add?.textContent).toContain('SETTINGS.PROFILES.ADD');
+        expect(tiles().at(-1)).toBe(add);
+    });
+
+    it('offers no add tile while profiles are off', async () => {
+        const { el, fake, fixture } = await setup();
+        fake.list.update((list) => ({ ...list!, enabled: false }));
+        fixture.detectChanges();
+        expect(
+            el.querySelector('[data-test-id="profile-picker-add"]')
+        ).toBeNull();
     });
 
     it('offers a link to Settings > Parental lock beside the message, and only then', async () => {
@@ -414,6 +495,9 @@ describe('ProfilePickerComponent', () => {
         fake.state.set('offline');
         fixture.detectChanges();
         expect(el.querySelector('app-state-view')).toBeTruthy();
+        // The offline state is the whole screen, so it names the page.
+        expect(el.querySelectorAll('h1')).toHaveLength(1);
+        expect(el.querySelector('.app-state-view__title')?.tagName).toBe('H1');
         fixture.componentInstance.continueAsDefault();
         expect(navigateByUrl).toHaveBeenCalledWith('/workspace/dashboard');
         expect(profilePickedThisSession()).toBe(true);

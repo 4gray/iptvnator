@@ -5,7 +5,7 @@ import { MatProgressBarHarness } from '@angular/material/progress-bar/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import type { DownloadItemAction } from './download-actions';
 import type { DownloadListItemViewModel } from './download-manager.viewmodel';
 import {
@@ -311,7 +311,7 @@ describe('DownloadQueueComponent', () => {
         async (status, primaryAction, menuActions) => {
             const viewModel = createRow(7, status);
             const emitted: DownloadItemAction[] = [];
-            const opened = jest.fn();
+            const opened = vi.fn();
             fixture.componentInstance.itemAction.subscribe((action) =>
                 emitted.push(action)
             );
@@ -362,8 +362,8 @@ describe('DownloadQueueComponent', () => {
 
     it('emits copy-url with the original item only through the Material overflow menu', async () => {
         const viewModel = createRow(11, 'queued');
-        const emitted = jest.fn<void, [DownloadItemAction]>();
-        const opened = jest.fn();
+        const emitted = vi.fn<(action: DownloadItemAction) => void>();
+        const opened = vi.fn();
         fixture.componentInstance.itemAction.subscribe(emitted);
         fixture.componentInstance.openRequested.subscribe(opened);
         render([viewModel]);
@@ -424,8 +424,8 @@ describe('DownloadQueueComponent', () => {
 
     it('disables navigation, primary actions, overflow, and an open menu command while pending', async () => {
         const viewModel = createRow(17, 'paused');
-        const emitted = jest.fn();
-        const opened = jest.fn();
+        const emitted = vi.fn();
+        const opened = vi.fn();
         fixture.componentInstance.itemAction.subscribe(emitted);
         fixture.componentInstance.openRequested.subscribe(opened);
         render([viewModel]);
@@ -539,7 +539,7 @@ describe('DownloadQueueComponent', () => {
         [2 * 1024 ** 3, '2 GB'],
         [3.25 * 1024 ** 4, '3.3 TB'],
         [1024 ** 5, '1024 TB'],
-    ])('formats byte metadata %p as %s', (bytes, expected) => {
+    ])('formats byte metadata %o as %s', (bytes, expected) => {
         expect(formatDownloadBytes(bytes)).toBe(expected);
     });
 

@@ -1,15 +1,16 @@
 {
     "extends": "./tsconfig.json",
     "compilerOptions": {
+        "emitDecoratorMetadata": false,
         "outDir": "../../../dist/out-tsc",
-        "module": "ESNext",
-        "target": "ESNext",
-        "types": ["jest", "node"],
+        "module": "preserve",
+        "target": "es2022",
+        "lib": ["es2022", "dom"],
+        "types": ["vitest/globals", "node"],
         "moduleResolution": "bundler"
     },
-    "files": ["src/test-setup.ts", "../../../global.d.ts"],
+    "files": ["../../../global.d.ts"],
     "include": [
-        "jest.config.ts",
         "src/**/*.test.ts",
         "src/**/*.spec.ts",
         "src/**/*.d.ts"

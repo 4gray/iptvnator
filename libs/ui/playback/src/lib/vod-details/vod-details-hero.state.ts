@@ -5,24 +5,28 @@ import {
     playbackProgressPercent,
     type ExternalPlaybackButtonLabel,
 } from '@iptvnator/portal/shared/util';
-import type { CrossPortalSimilarItem } from '@iptvnator/services';
+import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
+import { otherSourceRailItems } from '@iptvnator/ui/components';
 import {
     VideoPlayer,
     type ExternalPlayerName,
     type NormalizedVodMeta,
 } from '@iptvnator/shared/interfaces';
-import type { DetailActionButtonState } from '@iptvnator/ui/components';
+import {
+    findVodMenuItem,
+    type DetailActionButtonState,
+} from '@iptvnator/ui/components';
 import {
     buildCastMembers,
     buildCountryChips,
     buildDirectorMembers,
     buildGenreChips,
     buildPrimaryAction,
-    buildSimilarRailItems,
     buildVodMenuSections,
     labelOf,
     vodDurationSeconds,
     formatPlaybackClock,
+    VOD_DETAILS_MENU_ACTION,
 } from './vod-details-presentation';
 
 export interface VodDetailsHeroStateDeps {
@@ -79,6 +83,24 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
         deps.configuredPlayer() === VideoPlayer.VLC ? 'vlc' : 'mpv'
     );
 
+    const menuSections = computed(() =>
+        buildVodMenuSections({
+            // Provider-only mode hides local/download controls, not the
+            // provider's own stream in MPV/VLC.
+            externalPlayerAvailable: deps.supportsExternalPlayers(),
+            externalPlayerHint: externalPlayer() === 'vlc' ? 'VLC' : 'MPV',
+            hasPlaybackPosition: deps.hasPlaybackPosition(),
+            hasStoredProgress:
+                (deps.playbackPosition() ?? 0) > 0 || deps.isWatched(),
+            // Inline playback collapses the hero; an external player, or
+            // a start still resolving its stream, can still own the row
+            // while the menu is reachable.
+            playbackActive:
+                deps.externalState() !== 'idle' || deps.playbackStartPending(),
+            startPending: deps.playbackStartPending(),
+        })
+    );
+
     return {
         kindLabel,
         durationSeconds,
@@ -117,26 +139,18 @@ export function createVodDetailsHeroState(deps: VodDetailsHeroStateDeps) {
             )
         ),
         similarRailItems: computed(() =>
-            buildSimilarRailItems(deps.similarInPortals())
+            otherSourceRailItems(deps.similarInPortals())
         ),
         externalPlayer,
-        menuSections: computed(() =>
-            buildVodMenuSections({
-                // Provider-only mode hides local/download controls, not the
-                // provider's own stream in MPV/VLC.
-                externalPlayerAvailable: deps.supportsExternalPlayers(),
-                externalPlayerHint: externalPlayer() === 'vlc' ? 'VLC' : 'MPV',
-                hasPlaybackPosition: deps.hasPlaybackPosition(),
-                hasStoredProgress:
-                    (deps.playbackPosition() ?? 0) > 0 || deps.isWatched(),
-                // Inline playback collapses the hero; an external player, or
-                // a start still resolving its stream, can still own the row
-                // while the menu is reachable.
-                playbackActive:
-                    deps.externalState() !== 'idle' ||
-                    deps.playbackStartPending(),
-                startPending: deps.playbackStartPending(),
-            })
+        menuSections,
+        /** Also its own button beside Continue, unless MPV/VLC owns that row. */
+        startOver: computed(() =>
+            deps.externalState() === 'idle'
+                ? findVodMenuItem(
+                      menuSections(),
+                      VOD_DETAILS_MENU_ACTION.StartOver
+                  )
+                : null
         ),
     };
 }

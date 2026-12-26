@@ -314,7 +314,8 @@ function readJsonFileInside(root, relativePath, label) {
         throw new Error(
             `Invalid JSON in ${label}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
 }

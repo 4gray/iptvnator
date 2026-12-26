@@ -53,6 +53,9 @@ describe('parseTitleMetadata', () => {
         ['Dune 4K', '2160p'],
         ['Dune UHD', '2160p'],
         ['Dune 1080i', '1080p'],
+        ['Dune FHD', '1080p'],
+        ['Dune HD', 'HD'],
+        ['Dune 4K HD', '2160p'],
         ['Dune 720P', '720p'],
     ])('normalizes quality tag %s', (title, expected) => {
         expect(parseTitleMetadata(title).quality?.value).toBe(expected);

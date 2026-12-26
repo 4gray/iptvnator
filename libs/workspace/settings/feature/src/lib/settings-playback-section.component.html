@@ -1,0 +1,1263 @@
+<section class="settings-group" id="playback" [formGroup]="form()">
+    <header class="settings-group__header">
+        <h1>{{ 'SETTINGS.PLAYBACK' | translate }}</h1>
+        <p>{{ 'SETTINGS.PLAYBACK_SUBTITLE' | translate }}</p>
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h2>{{ 'SETTINGS.CARD_PLAYER' | translate }}</h2>
+        </div>
+        <div class="settings-card">
+            @if (androidSettingsControls; as controls) {
+                <div
+                    class="setting-item"
+                    data-setting-id="android-external-player"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.ANDROID_EXTERNAL_PLAYER' | translate }}
+                        </div>
+                    </div>
+                    <div class="setting-item__control">
+                        <button
+                            type="button"
+                            mat-flat-button
+                            aria-haspopup="dialog"
+                            data-test-id="android-external-player"
+                            (click)="controls.openSettingsSection('playback')"
+                        >
+                            {{
+                                'SETTINGS.ANDROID_EXTERNAL_PLAYER_SETTINGS'
+                                    | translate
+                            }}
+                        </button>
+                    </div>
+                </div>
+            }
+            <div class="setting-item" data-setting-id="video-player">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title" id="video-player-label">
+                        {{ 'SETTINGS.VIDEO_PLAYER_LABEL' | translate }}
+                        @if (isEmbeddedMpvSelected()) {
+                            <span class="settings-chip">{{
+                                'SETTINGS.CHIP_EXPERIMENTAL' | translate
+                            }}</span>
+                        }
+                    </div>
+                    <p>{{ 'SETTINGS.VIDEO_PLAYER_DESCRIPTION' | translate }}</p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #videoPlayerField="appField"
+                        [label]="'SETTINGS.VIDEO_PLAYER_LABEL' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="player"
+                                [aria-labelledby]="videoPlayerField.labelId"
+                                data-test-id="select-video-player"
+                                (openedChange)="
+                                    $event && refreshExternalAvailability()
+                                "
+                            >
+                                @for (player of players(); track player.id) {
+                                    <mat-option
+                                        [value]="player.id"
+                                        [attr.data-test-id]="player.id"
+                                        >{{ player.labelKey | translate }}
+                                        @if (
+                                            externalPlayerUnavailable(player.id)
+                                        ) {
+                                            ·
+                                            {{
+                                                'SETTINGS.EXTERNAL_PLAYER_UNAVAILABLE'
+                                                    | translate
+                                            }}
+                                        }
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            @if (
+                supportsExternalPlayerPathSettings() &&
+                form().value.player === 'mpv'
+            ) {
+                <div class="setting-item" data-setting-id="mpv-player-path">
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.MPV_PLAYER_PATH_LABEL' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.MPV_PLAYER_PATH_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                        <p data-test-id="mpv-compatible-player-tip">
+                            {{
+                                'SETTINGS.MPV_COMPATIBLE_PLAYER_TIP' | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            class="settings-text-field"
+                            [label]="
+                                'SETTINGS.MPV_PLAYER_PATH_LABEL' | translate
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                type="text"
+                                id="mpvPlayerPath"
+                                formControlName="mpvPlayerPath"
+                                [placeholder]="
+                                    'SETTINGS.PLAYER_PATH_PLACEHOLDER'
+                                        | translate
+                                "
+                            />
+                        </app-field>
+                    </div>
+                </div>
+            }
+
+            @if (
+                supportsExternalPlayerPathSettings() &&
+                form().value.player === 'vlc'
+            ) {
+                <div class="setting-item" data-setting-id="vlc-player-path">
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.VLC_PLAYER_PATH_LABEL' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.VLC_PLAYER_PATH_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            class="settings-text-field"
+                            [label]="
+                                'SETTINGS.VLC_PLAYER_PATH_LABEL' | translate
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                type="text"
+                                id="vlcPlayerPath"
+                                formControlName="vlcPlayerPath"
+                                [placeholder]="
+                                    'SETTINGS.PLAYER_PATH_PLACEHOLDER'
+                                        | translate
+                                "
+                            />
+                        </app-field>
+                    </div>
+                </div>
+            }
+
+            @if (canCheckExternalPlayers() && isExternalPlayerSelected()) {
+                <div class="setting-item__sub">
+                    <p
+                        role="status"
+                        aria-live="polite"
+                        data-test-id="external-player-status"
+                    >
+                        {{ externalPlayerStatusKey() | translate }}
+                    </p>
+                    <button
+                        mat-button
+                        type="button"
+                        data-test-id="check-external-players"
+                        [disabled]="checkingExternalPlayers()"
+                        (click)="refreshExternalAvailability()"
+                    >
+                        {{ 'SETTINGS.EXTERNAL_PLAYER_CHECK_AGAIN' | translate }}
+                    </button>
+                </div>
+            }
+
+            <!-- The runtime note belongs to the choice it describes, and
+                 only while that choice is made. -->
+            @if (isDesktop() && isEmbeddedMpvSelected()) {
+                <div class="setting-item__sub">
+                    <div
+                        class="settings-callout settings-callout--info"
+                        data-test-id="embedded-mpv-notice"
+                    >
+                        <mat-icon>info</mat-icon>
+                        <div>
+                            <b>{{
+                                'SETTINGS.EMBEDDED_MPV_NOTICE_TITLE' | translate
+                            }}</b>
+                            {{
+                                'SETTINGS.EMBEDDED_MPV_NOTICE_DESCRIPTION'
+                                    | translate
+                            }}
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (isWebPlayerSelected()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="web-player-shared-controls"
+                    data-test-id="web-player-shared-controls-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS'
+                                    | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS'
+                                    | translate
+                            "
+                            formControlName="webPlayerSharedControls"
+                            data-test-id="web-player-shared-controls-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+
+                <div
+                    class="setting-item"
+                    data-setting-id="player-ambient-mode"
+                    data-test-id="player-ambient-mode-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PLAYER_AMBIENT_MODE' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.PLAYER_AMBIENT_MODE_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.PLAYER_AMBIENT_MODE' | translate
+                            "
+                            formControlName="playerAmbientMode"
+                            data-test-id="player-ambient-mode-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
+            @if (supportsPictureAdjustments()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="player-picture"
+                    data-test-id="player-picture-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'PLAYER_PICTURE.TITLE' | translate }}
+                        </div>
+                        <p data-test-id="player-picture-setting-summary">
+                            @if (pictureChanged()) {
+                                @for (
+                                    entry of pictureSummary();
+                                    track entry.key;
+                                    let last = $last
+                                ) {
+                                    {{
+                                        'PLAYER_PICTURE.' +
+                                            entry.key.toUpperCase() | translate
+                                    }}
+                                    {{ entry.value > 0 ? '+' : ''
+                                    }}{{ entry.value }}{{ last ? '. ' : ', ' }}
+                                }
+                                {{ 'PLAYER_PICTURE.SCOPE_NOTE' | translate }}
+                            } @else {
+                                {{
+                                    'PLAYER_PICTURE.SETTINGS_DESCRIPTION'
+                                        | translate
+                                }}
+                            }
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <button
+                            mat-flat-button
+                            type="button"
+                            data-test-id="player-picture-setting-reset"
+                            [disabled]="!pictureChanged()"
+                            (click)="picture.reset()"
+                        >
+                            <mat-icon aria-hidden="true">restart_alt</mat-icon>
+                            {{ 'PLAYER_PICTURE.RESET_ALL' | translate }}
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (
+                supportsManagedExternalPlayers() && isExternalPlayerSelected()
+            ) {
+                <div
+                    class="setting-item"
+                    data-setting-id="external-player-double-click"
+                    data-test-id="external-player-double-click-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="external-player-double-click-label"
+                        >
+                            {{
+                                'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK'
+                                    | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="openStreamOnDoubleClick"
+                            aria-labelledby="external-player-double-click-label"
+                            data-test-id="external-player-double-click-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
+            @if (isDesktop()) {
+                @if (
+                    frameCopyAvailable() || form().value.embeddedMpvNativeView
+                ) {
+                    <div
+                        class="setting-item"
+                        data-setting-id="embedded-mpv-native-view"
+                        data-test-id="embedded-mpv-native-view-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <div
+                                class="setting-item__title"
+                                id="embedded-mpv-native-view-label"
+                            >
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW'
+                                        | translate
+                                }}
+                                @if (
+                                    frameCopyAvailable() &&
+                                    isEmbeddedMpvSelected() &&
+                                    !!form().value.embeddedMpvNativeView ===
+                                        frameCopyActive()
+                                ) {
+                                    <span
+                                        class="settings-chip"
+                                        [matTooltip]="
+                                            'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW_RESTART'
+                                                | translate
+                                        "
+                                        >{{
+                                            'SETTINGS.CHIP_RESTART' | translate
+                                        }}</span
+                                    >
+                                }
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                formControlName="embeddedMpvNativeView"
+                                aria-labelledby="embedded-mpv-native-view-label"
+                                data-test-id="embedded-mpv-native-view-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
+
+                @if (isEmbeddedMpvSelected()) {
+                    <div
+                        class="setting-item setting-item--full-control"
+                        data-setting-id="embedded-mpv-extra-options"
+                        data-test-id="embedded-mpv-extra-options-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <div class="setting-item__title">
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS'
+                                        | translate
+                                }}
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control">
+                            @let extraOptionsErrors =
+                                form().get('embeddedMpvExtraOptions')?.errors;
+                            <app-field
+                                labelHidden
+                                [label]="
+                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS'
+                                        | translate
+                                "
+                                [hint]="
+                                    (extraOptionsSetPicture()
+                                        ? 'PLAYER_PICTURE.EXTRA_OPTIONS_HINT'
+                                        : 'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_HINT'
+                                    ) | translate
+                                "
+                                [error]="
+                                    extraOptionsErrors?.['forbiddenKeys']
+                                        ? ('SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_FORBIDDEN_KEYS'
+                                          | translate
+                                              : {
+                                                    keys: extraOptionsErrors?.[
+                                                        'forbiddenKeys'
+                                                    ].join(', '),
+                                                })
+                                        : extraOptionsErrors?.['invalidLines']
+                                          ? ('SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_INVALID_LINES'
+                                            | translate
+                                                : {
+                                                      lines: extraOptionsErrors?.[
+                                                          'invalidLines'
+                                                      ].join(', '),
+                                                  })
+                                          : null
+                                "
+                            >
+                                <textarea
+                                    appFieldControl
+                                    id="embeddedMpvExtraOptions"
+                                    formControlName="embeddedMpvExtraOptions"
+                                    placeholder="hwdec=auto-safe"
+                                    rows="3"
+                                    spellcheck="false"
+                                    autocomplete="off"
+                                ></textarea>
+                            </app-field>
+                        </div>
+                    </div>
+
+                    @if (frameCopyActive()) {
+                        <div
+                            class="setting-item"
+                            data-setting-id="embedded-mpv-screen-resolution"
+                            data-test-id="embedded-mpv-screen-resolution-setting"
+                        >
+                            <div class="setting-item__meta">
+                                <div
+                                    class="setting-item__title"
+                                    id="embedded-mpv-screen-resolution-label"
+                                >
+                                    {{
+                                        'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION'
+                                            | translate
+                                    }}
+                                </div>
+                                <p>
+                                    {{
+                                        'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION'
+                                            | translate
+                                    }}
+                                </p>
+                            </div>
+                            <div
+                                class="setting-item__control setting-item__toggle"
+                            >
+                                <mat-slide-toggle
+                                    formControlName="embeddedMpvScreenResolution"
+                                    aria-labelledby="embedded-mpv-screen-resolution-label"
+                                    data-test-id="embedded-mpv-screen-resolution-toggle"
+                                ></mat-slide-toggle>
+                            </div>
+                        </div>
+                    }
+
+                    <div
+                        class="setting-item"
+                        data-setting-id="embedded-mpv-auto-reconnect"
+                        data-test-id="embedded-mpv-auto-reconnect-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <div
+                                class="setting-item__title"
+                                id="embedded-mpv-auto-reconnect-label"
+                            >
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT'
+                                        | translate
+                                }}
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                formControlName="embeddedMpvAutoReconnect"
+                                aria-labelledby="embedded-mpv-auto-reconnect-label"
+                                data-test-id="embedded-mpv-auto-reconnect-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
+            }
+
+            @if (
+                supportsExternalPlayerPathSettings() &&
+                form().value.player === 'mpv'
+            ) {
+                <div
+                    class="setting-item setting-item--full-control setting-item--external-player-arguments"
+                    data-setting-id="mpv-player-arguments"
+                    data-test-id="mpv-player-arguments-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.MPV_PLAYER_ARGUMENTS_LABEL'
+                                    | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.MPV_PLAYER_ARGUMENTS_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            [label]="
+                                'SETTINGS.MPV_PLAYER_ARGUMENTS_LABEL'
+                                    | translate
+                            "
+                            [hint]="
+                                'SETTINGS.EXTERNAL_PLAYER_ARGUMENTS_HINT'
+                                    | translate
+                            "
+                        >
+                            <textarea
+                                appFieldControl
+                                id="mpvPlayerArguments"
+                                formControlName="mpvPlayerArguments"
+                                [placeholder]="mpvPlayerArgumentsPlaceholder"
+                                rows="3"
+                                spellcheck="false"
+                                autocomplete="off"
+                            ></textarea>
+                        </app-field>
+                    </div>
+                </div>
+
+                <div class="setting-item" data-setting-id="mpv-reuse-instance">
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="mpv-reuse-instance-label"
+                        >
+                            {{
+                                'SETTINGS.MPV_REUSE_INSTANCE_LABEL' | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.MPV_REUSE_INSTANCE_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="mpvReuseInstance"
+                            aria-labelledby="mpv-reuse-instance-label"
+                            data-test-id="mpv-reuse-instance-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
+            @if (
+                supportsExternalPlayerPathSettings() &&
+                form().value.player === 'vlc'
+            ) {
+                <div
+                    class="setting-item setting-item--full-control setting-item--external-player-arguments"
+                    data-setting-id="vlc-player-arguments"
+                    data-test-id="vlc-player-arguments-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.VLC_PLAYER_ARGUMENTS_LABEL'
+                                    | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.VLC_PLAYER_ARGUMENTS_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            [label]="
+                                'SETTINGS.VLC_PLAYER_ARGUMENTS_LABEL'
+                                    | translate
+                            "
+                            [hint]="
+                                'SETTINGS.EXTERNAL_PLAYER_ARGUMENTS_HINT'
+                                    | translate
+                            "
+                        >
+                            <textarea
+                                appFieldControl
+                                id="vlcPlayerArguments"
+                                formControlName="vlcPlayerArguments"
+                                [placeholder]="vlcPlayerArgumentsPlaceholder"
+                                rows="3"
+                                spellcheck="false"
+                                autocomplete="off"
+                            ></textarea>
+                        </app-field>
+                    </div>
+                </div>
+
+                <div class="setting-item" data-setting-id="vlc-reuse-instance">
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="vlc-reuse-instance-label"
+                        >
+                            {{
+                                'SETTINGS.VLC_REUSE_INSTANCE_LABEL' | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.VLC_REUSE_INSTANCE_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="vlcReuseInstance"
+                            aria-labelledby="vlc-reuse-instance-label"
+                            data-test-id="vlc-reuse-instance-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h2>{{ 'SETTINGS.CARD_WATCHING' | translate }}</h2>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="show-captions">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title" id="show-captions-label">
+                        {{ 'SETTINGS.SHOW_CAPTIONS' | translate }}
+                    </div>
+                    <p>
+                        {{ 'SETTINGS.SHOW_CAPTIONS_DESCRIPTION' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="showCaptions"
+                        aria-labelledby="show-captions-label"
+                        data-test-id="show-captions-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="player-audio-language">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.PLAYER_AUDIO_LANGUAGE' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_AUDIO_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #audioLanguageField="appField"
+                        [label]="'SETTINGS.PLAYER_AUDIO_LANGUAGE' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="playerAudioLanguage"
+                                [aria-labelledby]="audioLanguageField.labelId"
+                                data-test-id="select-player-audio-language"
+                            >
+                                <mat-option value="">{{
+                                    'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
+                                        | translate
+                                }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerAudioLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
+                                @for (
+                                    language of trackLanguages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.label
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div
+                class="setting-item"
+                data-setting-id="player-subtitle-language"
+            >
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.PLAYER_SUBTITLE_LANGUAGE' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_SUBTITLE_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #subtitleLanguageField="appField"
+                        [label]="
+                            'SETTINGS.PLAYER_SUBTITLE_LANGUAGE' | translate
+                        "
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="playerSubtitleLanguage"
+                                [aria-labelledby]="
+                                    subtitleLanguageField.labelId
+                                "
+                                data-test-id="select-player-subtitle-language"
+                            >
+                                <mat-option value="">{{
+                                    'SETTINGS.PLAYER_TRACK_LANGUAGE_NONE'
+                                        | translate
+                                }}</mat-option>
+                                @if (
+                                    unlistedTrackLanguage(
+                                        'playerSubtitleLanguage'
+                                    );
+                                    as remembered
+                                ) {
+                                    <mat-option [value]="remembered.code">{{
+                                        remembered.label
+                                    }}</mat-option>
+                                }
+                                @for (
+                                    language of trackLanguages();
+                                    track language.code
+                                ) {
+                                    <mat-option [value]="language.code">{{
+                                        language.label
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div
+                class="setting-item"
+                data-setting-id="player-remember-track-language"
+            >
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE'
+                                | translate
+                        }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="
+                            'SETTINGS.PLAYER_REMEMBER_TRACK_LANGUAGE'
+                                | translate
+                        "
+                        formControlName="playerRememberTrackLanguage"
+                        data-test-id="player-remember-track-language-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+
+            <!-- A details-page feature: shown for every player, not only the web ones. -->
+            <div
+                class="setting-item"
+                data-setting-id="detail-trailer-backdrop"
+                data-test-id="detail-trailer-backdrop-setting"
+            >
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="
+                            'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND' | translate
+                        "
+                        formControlName="detailTrailerBackdrop"
+                        data-test-id="detail-trailer-backdrop-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="series-autoplay">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.SERIES_AUTOPLAY' | translate }}
+                    </div>
+                    <p>
+                        {{ 'SETTINGS.SERIES_AUTOPLAY_DESCRIPTION' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        [aria-label]="'SETTINGS.SERIES_AUTOPLAY' | translate"
+                        formControlName="seriesAutoplay"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+
+            @if (isWebPlayerSelected()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="player-up-next-rail"
+                    data-test-id="player-up-next-rail-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate
+                            "
+                            formControlName="playerUpNextRail"
+                            data-test-id="player-up-next-rail-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
+            @if (supportsUpNextCard()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="player-up-next-card"
+                    data-test-id="player-up-next-card-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PLAYER_UP_NEXT_CARD' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.PLAYER_UP_NEXT_CARD_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.PLAYER_UP_NEXT_CARD' | translate
+                            "
+                            formControlName="playerUpNextCard"
+                            data-test-id="player-up-next-card-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
+            @if (supportsSkipIntro()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="player-skip-intro"
+                    data-test-id="player-skip-intro-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.PLAYER_SKIP_INTRO' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.PLAYER_SKIP_INTRO_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.PLAYER_SKIP_INTRO' | translate
+                            "
+                            formControlName="playerSkipIntro"
+                            data-test-id="player-skip-intro-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+
+                @if (form().value.playerSkipIntro !== false) {
+                    <div
+                        class="setting-item"
+                        data-setting-id="player-auto-skip-intro"
+                        data-test-id="player-auto-skip-intro-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <div class="setting-item__title">
+                                {{
+                                    'SETTINGS.PLAYER_AUTO_SKIP_INTRO'
+                                        | translate
+                                }}
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.PLAYER_AUTO_SKIP_INTRO_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                [aria-label]="
+                                    'SETTINGS.PLAYER_AUTO_SKIP_INTRO'
+                                        | translate
+                                "
+                                formControlName="playerAutoSkipIntro"
+                                data-test-id="player-auto-skip-intro-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
+
+                @if (form().value.playerSkipIntro !== false) {
+                    <div
+                        class="setting-item"
+                        data-setting-id="player-skip-intro-online"
+                        data-test-id="player-skip-intro-online-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <div class="setting-item__title">
+                                {{
+                                    'SETTINGS.PLAYER_SKIP_INTRO_ONLINE'
+                                        | translate
+                                }}
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.PLAYER_SKIP_INTRO_ONLINE_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                [aria-label]="
+                                    'SETTINGS.PLAYER_SKIP_INTRO_ONLINE'
+                                        | translate
+                                "
+                                [checked]="
+                                    form().value.playerSkipIntroOnline === 'on'
+                                "
+                                (change)="setSkipIntroOnline($event.checked)"
+                                data-test-id="player-skip-intro-online-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                }
+            }
+
+            @if (supportsFullscreenChannelPanel()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="fullscreen-channel-panel"
+                    data-test-id="fullscreen-channel-panel-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.FULLSCREEN_CHANNEL_PANEL' | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.FULLSCREEN_CHANNEL_PANEL' | translate
+                            "
+                            formControlName="fullscreenChannelPanel"
+                            data-test-id="fullscreen-channel-panel-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
+            <!-- Only the web players raise a playback diagnostic, so under MPV,
+                 VLC or Embedded MPV nothing would ever trigger a failover. -->
+            @if (supportsVodMultiSource() && isWebPlayerSelected()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="vod-auto-failover"
+                    data-test-id="vod-auto-failover-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.VOD_AUTO_FAILOVER' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.VOD_AUTO_FAILOVER_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.VOD_AUTO_FAILOVER' | translate
+                            "
+                            formControlName="vodAutoFailover"
+                            data-test-id="vod-auto-failover-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h2>{{ 'SETTINGS.CARD_XTREAM' | translate }}</h2>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="stream-format">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title" id="stream-format-label">
+                        {{ 'SETTINGS.STREAM_FORMAT' | translate }}
+                    </div>
+                    <p>
+                        {{ 'SETTINGS.STREAM_FORMAT_DESCRIPTION' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #streamFormatField="appField"
+                        [label]="'SETTINGS.STREAM_FORMAT' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="streamFormat"
+                                [aria-labelledby]="streamFormatField.labelId"
+                                data-test-id="select-stream-format"
+                            >
+                                @for (
+                                    streamFormat of streamFormatEnum()
+                                        | keyvalue;
+                                    track streamFormat
+                                ) {
+                                    <mat-option
+                                        [value]="streamFormat.value"
+                                        [attr.data-test-id]="streamFormat.value"
+                                        >{{ streamFormat.value }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (isDesktop()) {
+        <section class="settings-section">
+            <div class="settings-section__header">
+                <h2>{{ 'SETTINGS.CARD_DESKTOP' | translate }}</h2>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item"
+                    data-setting-id="show-external-playback-bar"
+                >
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="show-external-playback-bar-label"
+                        >
+                            {{
+                                'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR'
+                                    | translate
+                            }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="showExternalPlaybackBar"
+                            aria-labelledby="show-external-playback-bar-label"
+                            data-test-id="show-external-playback-bar-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+
+                <div
+                    class="setting-item"
+                    data-setting-id="recording-folder"
+                    data-test-id="recording-folder-setting"
+                >
+                    <div class="setting-item__meta">
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.RECORDING_FOLDER_LABEL' | translate }}
+                        </div>
+                        <p>
+                            {{
+                                'SETTINGS.RECORDING_FOLDER_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <app-field
+                            labelHidden
+                            class="settings-text-field"
+                            [label]="
+                                'SETTINGS.RECORDING_FOLDER_LABEL' | translate
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                type="text"
+                                id="recordingFolder"
+                                formControlName="recordingFolder"
+                                [placeholder]="
+                                    'SETTINGS.RECORDING_FOLDER_PLACEHOLDER'
+                                        | translate
+                                "
+                            />
+                            <button
+                                mat-icon-button
+                                appFieldSuffix
+                                type="button"
+                                [attr.aria-label]="
+                                    'SETTINGS.RECORDING_FOLDER_SELECT'
+                                        | translate
+                                "
+                                (click)="selectRecordingFolder.emit()"
+                            >
+                                <mat-icon>folder_open</mat-icon>
+                            </button>
+                        </app-field>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+</section>

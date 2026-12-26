@@ -35,10 +35,10 @@ import {
     createStalkerInlineDetailState,
     normalizeStalkerEntityId,
     StalkerSelectedVodItem,
-    StalkerStore,
     StalkerCollectionMetadataService,
     mergeStalkerDisplayInfo,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
     PlaybackPositionRuntimeBridgeService,
@@ -57,6 +57,7 @@ import {
 } from './stalker-collection-detail-mode';
 import { StalkerCollectionFavoritesController } from './stalker-collection-favorites.controller';
 import { StalkerCollectionPlaybackController } from './stalker-collection-playback.controller';
+import { resumeStalkerCollectionVodFromMiniPlayer } from './stalker-vod-mini-player-resume';
 import {
     captureStalkerCollectionStoreState,
     restoreStalkerCollectionStoreState,
@@ -207,6 +208,7 @@ export class StalkerCollectionDetailComponent implements ViewInPortalHandoff {
             this.playback.applyRuntimePosition(data)
         );
         inject(DestroyRef).onDestroy(() => unsubscribePositionUpdates?.());
+        resumeStalkerCollectionVodFromMiniPlayer(this);
 
         effect(() => {
             this.portalFavorites.value();

@@ -46,7 +46,7 @@ async function watch(page: Page, index: number, episode = false) {
     return title;
 }
 
-test('home features three unfinished titles with manual wrap, remote focus, details and resume', async ({
+test('home features the title in focus, with remote focus, details and resume', async ({
     page,
 }) => {
     test.setTimeout(90000);
@@ -59,27 +59,22 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
     await expect(page.locator('[data-focus="hero"]')).toHaveText(
         'Explore title →'
     );
-    await expect(page.locator('.hero-switcher')).toHaveCount(0);
     const titles: string[] = [];
     for (let i = 0; i < 4; i++) titles.push(await watch(page, i));
     const heading = page.locator('.hero h1');
-    const next = page.getByRole('button', { name: 'Next unfinished title' });
-    const previous = page.getByRole('button', {
-        name: 'Previous unfinished title',
-    });
     await expect(heading).toHaveText(titles[3]);
     await expect(page.locator('.resume-card')).toHaveCount(4);
-    await expect(page.locator('.hero-switcher')).toContainText('1 / 3');
-    await previous.focus();
-    await expect(previous).toBeFocused();
-    await page.keyboard.press('ArrowRight');
-    await expect(next).toBeFocused();
-    for (const index of [2, 1, 3]) {
-        await page.keyboard.press('Enter');
+    // The hero follows the card in focus; the newest title comes first.
+    await page.locator('.rail .resume-card').first().focus();
+    for (const index of [2, 1, 0]) {
+        await page.keyboard.press('ArrowRight');
         await expect(heading).toHaveText(titles[index]);
-        await expect(next).toBeFocused();
     }
-    await previous.click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(heading).toHaveText(titles[1]);
+    // Its own buttons act on that title and keep it featured.
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.hero button:focus')).toHaveCount(1);
     await expect(heading).toHaveText(titles[1]);
     await page.locator('[data-focus="hero"]').click();
     await expect(page.locator('.detail-hero h1')).toHaveText(titles[1]);
@@ -91,7 +86,7 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
         await page.setViewportSize({ width, height: 1080 });
         const geometry = await page.locator('.hero').evaluate((hero) => {
             const switcher = hero
-                .querySelector('.hero-switcher')!
+                .querySelector('.actions')!
                 .getBoundingClientRect();
             const rail = document
                 .querySelector('.resume-card')!
@@ -117,12 +112,11 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
                 .evaluate((v: HTMLVideoElement) => v.currentTime)
         )
         .toBeGreaterThan(7);
-    await page.keyboard.press('Escape');
+    await backFromPlayback(page);
     await expect(page.locator('[data-focus="hero-resume"]')).toBeFocused();
     await expect(heading).toHaveText(titles[1]);
     await page.reload();
     await expect(heading).toHaveText(titles[1]);
-    await expect(page.locator('.hero-switcher')).toContainText('1 / 3');
     await expect(page.locator('.resume-card')).toHaveCount(4);
     await addSource(page, 'm3u');
     await nav(page, 'Home');
@@ -160,7 +154,6 @@ for (const provider of ['xtream', 'stalker'] as const)
         );
         await page.reload();
         await expect(page.locator('.hero-position')).toContainText('S1 · E1');
-        await expect(page.locator('.hero-switcher')).toHaveCount(0);
         const title = await page.locator('.hero h1').innerText();
         expect(title).toBe(seriesTitle);
         await expect(page.locator('.resume-card strong').first()).toHaveText(
@@ -370,22 +363,37 @@ for (const action of ['exit', 'play'] as const) {
             await expect.poll(() => held).toBe(1);
             if (action === 'exit') {
                 await page.locator('[data-focus="hero-resume"]').click();
-                await page
-                    .locator('[data-focus="player-series-details"]')
-                    .click();
+                await expect
+                    .poll(() =>
+                        page
+                            .locator('video')
+                            .evaluate((v: HTMLVideoElement) => v.currentTime)
+                    )
+                    .toBeGreaterThan(0.1);
+                const details = page.locator(
+                    '[data-focus="player-series-details"]'
+                );
+                await details.click();
+                await expect(details).toBeDisabled();
             } else await page.locator('[data-focus="hero"]').click();
-            await expect.poll(() => held).toBe(2);
+            await expect.poll(() => held).toBeGreaterThanOrEqual(2);
             if (action === 'exit') {
+                // One Back cancels the pending details and leaves playback.
                 await page.keyboard.press('Escape');
+                await expect(
+                    page.locator('.native-player.fullscreen')
+                ).toHaveCount(0);
                 await expect(page.locator('[data-focus="hero"]')).toBeEnabled();
             } else {
                 await page.locator('[data-focus="hero-resume"]').click();
                 await expect(page.locator('.player-controls')).toBeVisible();
             }
             release();
-            // Fullscreen also owns a canceled/restarted next-episode sequence lookup.
+            // The fullscreen sequence lookup may start before the exit Back. The
+            // initial Home lookup, explicit details, fullscreen sequence and
+            // returning Home sequence are the four eligible owners.
             await expect.poll(() => released).toBeGreaterThanOrEqual(2);
-            expect(held).toBeLessThanOrEqual(3);
+            expect(held).toBeLessThanOrEqual(action === 'exit' ? 4 : 3);
             await expect
                 .poll(() =>
                     page.evaluate(

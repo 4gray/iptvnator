@@ -22,7 +22,7 @@ export const credentials: XtreamCredentials = {
     password: 'secret',
 };
 
-export function createDbServiceMock() {
+function createDbServiceMock() {
     const appState = new Map<string, string>();
     return {
         readAppState: jest.fn(async (key: string) => ({
@@ -46,6 +46,7 @@ export function createDbServiceMock() {
         updateCategoryVisibility: jest.fn().mockResolvedValue(true),
         hasXtreamContent: jest.fn().mockResolvedValue(false),
         getXtreamContent: jest.fn().mockResolvedValue([]),
+        getXtreamContentHead: jest.fn().mockResolvedValue([]),
         saveXtreamContent: jest.fn().mockResolvedValue(0),
         searchXtreamContent: jest.fn().mockResolvedValue([]),
         getFavorites: jest.fn().mockResolvedValue([]),
@@ -74,7 +75,7 @@ export function createDbServiceMock() {
     };
 }
 
-export function createVodSourcePinServiceMock() {
+function createVodSourcePinServiceMock() {
     return {
         listForPlaylist: jest.fn().mockResolvedValue([]),
         replaceForPlaylist: jest.fn().mockResolvedValue(true),
@@ -82,7 +83,7 @@ export function createVodSourcePinServiceMock() {
     };
 }
 
-export function createPlaybackServiceMock() {
+function createPlaybackServiceMock() {
     return {
         savePlaybackPosition: jest.fn().mockResolvedValue(undefined),
         getPlaybackPosition: jest.fn().mockResolvedValue(null),
@@ -99,13 +100,13 @@ export function createPlaybackServiceMock() {
     };
 }
 
-export function createPendingRestoreServiceMock() {
+function createPendingRestoreServiceMock() {
     return {
         get: jest.fn().mockReturnValue(null),
     };
 }
 
-export function createApiServiceMock() {
+function createApiServiceMock() {
     return {
         getCategories: jest.fn().mockResolvedValue([]),
         getStreams: jest.fn().mockResolvedValue([]),

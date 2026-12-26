@@ -28,7 +28,9 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { queryParamSignal } from '@iptvnator/portal/shared/util';
 import {
     ChannelActions,
+    ChannelVisibilityService,
     FavoritesActions,
+    injectChannelVisibility,
     PlaylistActions,
     resolveChannelEpgLookupKey,
     selectActive,
@@ -59,9 +61,11 @@ import {
     EpgProgram,
     epgProviderClockMs,
     isM3uRecentlyViewedItem,
+    m3uChannelIdentity,
     normalizeStalkerDate,
     PlaylistMeta,
     PlaylistRecentlyViewedItem,
+    withoutHiddenChannels,
 } from '@iptvnator/shared/interfaces';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
@@ -172,10 +176,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     private readonly visibleEpgKeys = inject(VisibleEpgKeys);
     private epgVisibleFetchSubscription?: Subscription;
     private readonly visibleEpgKeyChanges = this.visibleEpgKeys.changes
-        .pipe(
-            debounceTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS),
-            takeUntilDestroyed()
-        )
+        .pipe(debounceTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS), takeUntilDestroyed())
         .subscribe(() => this.fetchMissingVisiblePrograms());
     private epgMetadataFetchSubscription?: Subscription;
 
@@ -219,8 +220,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         return JSON.stringify({
             globalUrls: Array.from(new Set(globalUrls)).sort(),
             playlistUrls: Array.from(new Set(playlistUrls)).sort(),
+            // Preferring guide logos widens the icon lookup to channels that
+            // carry their own tvg-logo, so a change refetches the metadata.
+            preferEpgLogos: this.preferEpgLogos(),
         });
     });
+    private readonly preferEpgLogos = computed(
+        () => this.settingsStore.preferEpgChannelLogos?.() ?? false
+    );
     readonly openStreamOnDoubleClick = computed(() =>
         this.settingsStore.openStreamOnDoubleClick()
     );
@@ -248,6 +255,11 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      * the sidebar's persisted choice.
      */
     readonly compact = input(false);
+    /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
     /**
      * A second list instance beside the sidebar (the fullscreen channel
      * panel) must not stop playback when it unmounts; only the page's own
@@ -370,7 +382,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     });
 
     /** The M3U playlist the parental lock keys its group locks by. */
-    private readonly lockPlaylistId = computed(() => {
+    protected readonly lockPlaylistId = computed(() => {
         const playlist = this.activePlaylist();
         if (!playlist || playlist.serverUrl || playlist.macAddress) {
             return null;
@@ -454,9 +466,24 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         return this.visibleChannelList();
     });
 
+    private readonly channelVisibilityService = inject(
+        ChannelVisibilityService
+    );
+    private readonly channelVisibility = injectChannelVisibility(() =>
+        this.lockPlaylistId()
+    );
+    /** Without the channels the user hid; Favorites and Recent keep them. */
+    private readonly listedChannels = computed(() =>
+        withoutHiddenChannels(
+            this.displayedChannels(),
+            this.channelVisibility(),
+            m3uChannelIdentity
+        )
+    );
+
     /** Channels shown in All Channels: excludes both parental-locked and hidden groups. */
     readonly allViewChannels = computed(() => {
-        const channels = this.visibleChannelList();
+        const channels = this.listedChannels();
         const hidden = this.hiddenGroupTitles();
         if (hidden.length === 0) {
             return channels;
@@ -469,7 +496,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
     /** Object with channels sorted by groups */
     readonly groupedChannels = computed(() =>
-        groupChannelsByTitle(this.displayedChannels())
+        groupChannelsByTitle(this.listedChannels())
     );
 
     readonly recentChannelItems = computed<RecentViewItem[]>(() => {
@@ -645,11 +672,18 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             this.channelEpgMap.set(new Map());
         }
 
+        // Without the preference only logo-less channels need the guide's
+        // icon; with it every channel does. The main process answers either
+        // in one batched, indexed read.
+        const preferEpgLogos = this.preferEpgLogos();
         const metadataChannelIds = Array.from(
             new Set(
                 channels
                     .filter(
-                        (channel) => !fastPath || !channel.tvg?.logo?.trim()
+                        (channel) =>
+                            !fastPath ||
+                            preferEpgLogos ||
+                            !channel.tvg?.logo?.trim()
                     )
                     .map((channel) => resolveChannelEpgLookupKey(channel))
                     .filter((id) => !!id)
@@ -925,6 +959,15 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     onFavoritesReordered(channelIds: string[]): void {
         if (!this.canFavorite()) return;
         this.store.dispatch(FavoritesActions.setFavorites({ channelIds }));
+    }
+
+    hideChannel(channel: Channel): void {
+        const playlistId = this.lockPlaylistId();
+        if (!playlistId) return;
+        void this.channelVisibilityService.hideChannel(
+            playlistId,
+            m3uChannelIdentity(channel)
+        );
     }
 
     async removeRecentChannel(channelUrl: string): Promise<void> {

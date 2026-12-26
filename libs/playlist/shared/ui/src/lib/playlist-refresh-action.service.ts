@@ -1,4 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { NotificationService } from '@iptvnator/services/notifications';
@@ -8,12 +9,12 @@ import {
     DatabaseService,
     type DbOperationEvent,
     isDbAbortError,
-    PlaylistRefreshService,
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistRefreshService } from '@iptvnator/services/playlist-refresh';
 import { ChannelActions, PlaylistActions } from '@iptvnator/m3u-state';
 import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
@@ -21,6 +22,7 @@ import {
     parseSecurityPolicyError,
     PLAYLIST_UPDATE,
     PlaylistMeta,
+    type Playlist,
 } from '@iptvnator/shared/interfaces';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +30,9 @@ import {
     XtreamRefreshFlowService,
     type XtreamRefreshProgressReporter,
 } from './xtream-refresh-flow.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist refresh');
 
 /** What an M3U refresh did; a failure has already been reported. */
 export type M3uRefreshOutcome = 'refreshed' | 'failed' | 'skipped';
@@ -43,6 +48,7 @@ export interface XtreamRefreshPreparationState {
 @Injectable({ providedIn: 'root' })
 export class PlaylistRefreshActionService {
     private readonly store = inject(Store);
+    private readonly router = inject(Router);
     private readonly activity = inject(SourceActivityService);
     private readonly translate = inject(TranslateService);
     private readonly notifications = inject(NotificationService);
@@ -151,7 +157,7 @@ export class PlaylistRefreshActionService {
             );
             return loaded === false ? 'failed' : 'refreshed';
         } catch (error) {
-            console.error('Error refreshing playlist:', error);
+            logger.error('Error refreshing playlist:', error);
             this.notifications.error('HOME.PLAYLISTS.PLAYLIST_UPDATE_ERROR');
             return 'failed';
         } finally {
@@ -212,6 +218,7 @@ export class PlaylistRefreshActionService {
             );
         }
 
+        const startedAt = Date.now();
         try {
             const operationId =
                 this.databaseService.createOperationId('playlist-refresh');
@@ -248,13 +255,11 @@ export class PlaylistRefreshActionService {
                 })
             );
 
-            this.notifications.success(
-                'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
-            );
+            this.reportRefreshed(saved, startedAt);
             return 'refreshed';
         } catch (error) {
             if (!isDbAbortError(error)) {
-                console.error('Error refreshing playlist:', error);
+                logger.error('Error refreshing playlist:', error);
                 if (
                     item.url &&
                     this.handlePlaylistSecurityError(error, () =>
@@ -276,6 +281,33 @@ export class PlaylistRefreshActionService {
             this.isRefreshing.set(false);
             release();
         }
+    }
+
+    /** Names the channels this refresh added and offers to look at them. */
+    private reportRefreshed(playlist: Playlist, startedAt: number): void {
+        const count = Object.values(
+            playlist.channelVisibility?.added ?? {}
+        ).filter((at) => at >= startedAt).length;
+        if (count === 0) {
+            this.notifications.success(
+                'HOME.PLAYLISTS.PLAYLIST_UPDATE_SUCCESS'
+            );
+            return;
+        }
+        this.notifications.success(
+            'CHANNEL_VISIBILITY.REFRESHED_WITH_NEW',
+            { count },
+            {
+                action: {
+                    labelKey: 'CHANNEL_VISIBILITY.SHOW',
+                    run: () =>
+                        void this.router.navigate(
+                            ['/workspace', 'sources', playlist._id, 'channels'],
+                            { queryParams: { filter: 'new' } }
+                        ),
+                },
+            }
+        );
     }
 
     private getRefreshErrorKey(error: unknown, item: PlaylistMeta): string {

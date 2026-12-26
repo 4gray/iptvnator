@@ -1,6 +1,7 @@
 import {
     dbConfig,
     PlaylistUpdateState,
+    refreshM3uChannelVisibility,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
 import { applySourceDefinition } from '@iptvnator/shared/interfaces/source-definition';
@@ -11,6 +12,19 @@ import {
 } from '@iptvnator/shared/m3u-utils';
 import { mutateIndexedDbPlaylist } from './source-sync/indexeddb-playlist-mutation';
 import { inheritSourceRowSnapshot } from './source-sync/source-row-snapshot-context';
+
+function carryChannelVisibility(current: Playlist, updated: Playlist) {
+    const { channelVisibility } = current;
+    const after = updated.playlist?.items;
+    return after
+        ? refreshM3uChannelVisibility(
+              channelVisibility,
+              current.playlist?.items ?? [],
+              after,
+              Date.now()
+          )
+        : channelVisibility;
+}
 
 /** Refresh owns parsed content; the current row owns connection and device activity. */
 export function mergeRefreshedPlaylist(
@@ -52,6 +66,10 @@ export function mergeRefreshedPlaylist(
             ? {
                   hiddenStalkerCategories:
                       currentPlaylist.hiddenStalkerCategories,
+                  channelVisibility: carryChannelVisibility(
+                      currentPlaylist,
+                      updatedPlaylist
+                  ),
                   favorites: currentPlaylist.favorites,
                   recentlyViewed: currentPlaylist.recentlyViewed,
                   position: currentPlaylist.position,

@@ -34,6 +34,10 @@ import {
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 
+// Nothing saved is the standby screen ("No favorites yet"); with folders or
+// another tab holding items the live list says "No live TV favorites yet".
+const EMPTY_FAVORITES_HEADING = /^No (live TV )?favorites yet$/;
+
 const frontendUrl = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4307'}`;
 
 test.skip(
@@ -303,7 +307,7 @@ for (const failReceipt of [false, true]) {
                     .getByRole('link', { name: 'Connectivity' })
                     .click();
                 await expect(
-                    page.getByTestId('source-server-connect')
+                    page.getByTestId('library-edit')
                 ).toBeVisible();
                 await expect(
                     page.getByTestId('settings-section-about')
@@ -905,6 +909,8 @@ test('imports original browser sources once and returns to the preserved local l
         ).toHaveCount(0);
         await openSettings(page);
         await openSettingsSection(page, 'server');
+        await expect(page.getByTestId('library-local')).toContainText('Sources · 1');
+        await expect(page.getByTestId('library-server')).toContainText('Sources · 0');
         await page.getByTestId('source-server-import').click();
         await expect(page.locator('app-settings-server-section li')).toHaveText(
             ['Retained local source']
@@ -923,9 +929,9 @@ test('imports original browser sources once and returns to the preserved local l
         ).json();
         expect(inventory.entries).toHaveLength(1);
         await page
-            .getByRole('button', { name: 'Disconnect', exact: true })
+            .getByTestId('source-server-disconnect')
             .click();
-        await expect(page.getByTestId('source-server-connect')).toBeVisible();
+        await expect(page.getByTestId('library-select')).toBeVisible();
         await openSources(page);
         await expect(
             page.getByText('Retained local source', { exact: true }).first()
@@ -999,8 +1005,7 @@ test('keeps standalone pending favorites out of a server profile with the same s
         await openWorkspaceSection(page, 'Global favorites');
         await expect(
             page.getByRole('heading', {
-                name: 'No live TV favorites yet',
-                exact: true,
+                name: EMPTY_FAVORITES_HEADING,
             })
         ).toBeVisible();
         expect(

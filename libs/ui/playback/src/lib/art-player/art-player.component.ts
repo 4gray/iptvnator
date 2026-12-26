@@ -14,7 +14,11 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import Artplayer from 'artplayer';
-import { Channel, createDevLogger } from '@iptvnator/shared/interfaces';
+import {
+    type ArchiveSeekSource,
+    Channel,
+    createDevLogger,
+} from '@iptvnator/shared/interfaces';
 import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { PLAYER_PROGRESS_COLOR } from '../player-controls/player-palette';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
@@ -39,6 +43,7 @@ import {
 import { ArtPlayerSourceSession } from './art-player-source-session';
 import { ArtPlayerVideoSession } from './art-player-video-session';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
 const debugArtPlayer = createDevLogger('ArtPlayer');
 
@@ -61,6 +66,8 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
     readonly volume = input(1);
     readonly showCaptions = input(false);
     readonly startTime = input(0);
+    /** Catch-up archive that seeks by reopening the MPEG-TS stream. */
+    readonly archiveSeek = input<ArchiveSeekSource | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
     readonly isLive = input(true);
     readonly interactionEnabled = input(true);
@@ -81,7 +88,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
     readonly nextEpisodeRequested = output<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     readonly playerRoot = viewChild<ElementRef<HTMLElement>>('playerRoot');
     private readonly artplayerContainer =
         viewChild.required<ElementRef<HTMLDivElement>>('artplayer');
@@ -98,7 +105,6 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
-                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         } else {
@@ -167,6 +173,8 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             showCaptions: () => this.showCaptions(),
             emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
             getDrm: () => this.channel().drm,
+            crossOrigin: () => this.channel().crossOrigin,
+            archiveSeek: () => this.archiveSeek(),
         });
         this.sourceSession = sourceSession;
 
@@ -180,7 +188,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
                 channel.url
             ),
             autoplay: true,
-            type: getArtPlayerVideoType(channel.url),
+            type: getArtPlayerVideoType(channel.url, channel.sourceKind),
             playsInline: true,
             backdrop: true,
             mutex: true,
@@ -207,6 +215,9 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             sourceUrl: channel.url,
             getStartTime: () => this.startTime(),
             getDuration: () => sourceSession.resolveDuration(player.duration),
+            timeline: () => sourceSession.timeline(),
+            resumeAt: (seconds, seekElement) =>
+                sourceSession.resumeAt(seconds, seekElement),
             persistSharedVolume: this.sharedControls,
             emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
             emitTimeUpdate: (value) => this.timeUpdate.emit(value),

@@ -2,10 +2,8 @@ import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import {
-    type StalkerCategoryLabel,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { type StalkerCategoryLabel } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
@@ -57,6 +55,7 @@ describe('StalkerCatalogFacadeService', () => {
     let stalkerStoreMock: Record<string, unknown> & {
         setSearchPhrase: jest.Mock;
         setSelectedItem: jest.Mock;
+        setContentSortMode: jest.Mock;
     };
 
     beforeEach(() => {
@@ -84,6 +83,12 @@ describe('StalkerCatalogFacadeService', () => {
             page: signal(0),
             selectedCategoryId: signal<string | null>('5'),
             searchPhrase: signal(''),
+            genreFacets: signal([{ key: 'drama', count: 2 }]),
+            activeGenre: signal<string | null>(null),
+            setGenreFilter: jest.fn(),
+            contentSortMode: signal<'date-desc' | 'name-asc' | 'provider'>(
+                'date-desc'
+            ),
             getSelectedCategory: signal(null),
             getPaginatedContent: signal([]),
             selectedItem: signal(null),
@@ -92,9 +97,13 @@ describe('StalkerCatalogFacadeService', () => {
             isPaginatedContentLoading: signal(false),
             currentPlaylist: signal(playlist),
             getSelectedCategoryLabel: signal({ name: '', labelKey: null }),
+            getAllCategoriesForSelectedType: signal([
+                { category_id: '7', category_name: 'Drama' },
+            ]),
             setSelectedCategory: jest.fn(),
             clearSelectedItem: jest.fn(),
             setSearchPhrase: jest.fn(),
+            setContentSortMode: jest.fn(),
             nextPage: jest.fn(),
             retryContentPage: jest.fn(),
             saveCatalogSimilarReturn: jest.fn(() => false),
@@ -328,6 +337,71 @@ describe('StalkerCatalogFacadeService', () => {
         expect(service.selectedCategoryTitle()).toBeNull();
     });
 
+    it('captions the New titles and hides the sort there', () => {
+        const now = new Date().toISOString();
+        (
+            stalkerStoreMock['getPaginatedContent'] as ReturnType<
+                typeof signal<unknown[]>
+            >
+        ).set([{ id: '1', category_id: '7', iptvnator_first_seen: now }]);
+        const catalog = TestBed.inject(StalkerCatalogFacadeService);
+        expect(catalog.paginatedContent()[0]).not.toHaveProperty('caption');
+
+        (
+            stalkerStoreMock['selectedCategoryId'] as ReturnType<
+                typeof signal<string | null>
+            >
+        ).set('@new');
+        expect(catalog.paginatedContent()[0]).toMatchObject({
+            caption: 'Drama · today',
+        });
+        expect(catalog.contentSortMode()).toBeNull();
+    });
+
+    it('offers the portal sort orders for movies and series only', () => {
+        localStorage.removeItem('stalker-category-sort-mode');
+        const catalog = TestBed.inject(StalkerCatalogFacadeService);
+        const type = stalkerStoreMock['selectedContentType'] as ReturnType<
+            typeof signal<'vod' | 'series' | 'itv'>
+        >;
+
+        expect(catalog.sortModes).toEqual([
+            'date-desc',
+            'name-asc',
+            'provider',
+        ]);
+        expect(catalog.contentSortMode()).toBe('date-desc');
+        type.set('series');
+        expect(catalog.contentSortMode()).toBe('date-desc');
+        type.set('itv');
+        expect(catalog.contentSortMode()).toBeNull();
+    });
+
+    it('applies, remembers and restores the catalog sort order', () => {
+        localStorage.removeItem('stalker-category-sort-mode');
+        const catalog = TestBed.inject(StalkerCatalogFacadeService);
+
+        catalog.setContentSortMode('name-asc');
+        expect(stalkerStoreMock.setContentSortMode).toHaveBeenCalledWith(
+            'name-asc'
+        );
+        expect(localStorage.getItem('stalker-category-sort-mode')).toBe(
+            'name-asc'
+        );
+
+        // Orders a portal cannot apply are ignored.
+        catalog.setContentSortMode('name-desc');
+        catalog.setContentSortMode('rating-desc');
+        expect(stalkerStoreMock.setContentSortMode).toHaveBeenCalledTimes(1);
+
+        stalkerStoreMock.setContentSortMode.mockClear();
+        catalog.initialize('5');
+        expect(stalkerStoreMock.setContentSortMode).toHaveBeenCalledWith(
+            'name-asc'
+        );
+        localStorage.removeItem('stalker-category-sort-mode');
+    });
+
     it('delegates category search query updates to the Stalker store', () => {
         const service = TestBed.inject(StalkerCatalogFacadeService);
 
@@ -392,6 +466,38 @@ describe('StalkerCatalogFacadeService', () => {
                 expect.objectContaining({
                     id: '42',
                     is_series: true,
+                })
+            );
+        }
+    );
+
+    it.each([true, 1, '1', 'true', 'TRUE'] as const)(
+        'normalizes inline series=%p when selecting a VOD item',
+        (series) => {
+            const service = TestBed.inject(StalkerCatalogFacadeService);
+
+            service.selectItem({ id: '42', series });
+
+            expect(stalkerStoreMock.setSelectedItem).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: '42',
+                    is_series: true,
+                })
+            );
+        }
+    );
+
+    it.each([false, 0, '0', 'false', '', undefined] as const)(
+        'keeps inline series=%p on the ordinary VOD path',
+        (series) => {
+            const service = TestBed.inject(StalkerCatalogFacadeService);
+
+            service.selectItem({ id: '42', series });
+
+            expect(stalkerStoreMock.setSelectedItem).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: '42',
+                    is_series: undefined,
                 })
             );
         }
@@ -562,6 +668,24 @@ describe('StalkerCatalogFacadeService', () => {
         categoryId.set('5');
         expect(service.consumeSavedScrollPosition()).toBe(420);
         // One-shot: consumed positions do not restore twice.
+        expect(service.consumeSavedScrollPosition()).toBeNull();
+    });
+
+    it('passes the genre bar through and keeps an offset per genre', () => {
+        const service = TestBed.inject(StalkerCatalogFacadeService);
+        expect(service.genreFacets()).toEqual([{ key: 'drama', count: 2 }]);
+        service.saveScrollPosition(420);
+
+        service.setGenreFilter('drama');
+        expect(stalkerStoreMock['setGenreFilter']).toHaveBeenCalledWith(
+            'drama'
+        );
+        (
+            stalkerStoreMock['activeGenre'] as ReturnType<
+                typeof signal<string | null>
+            >
+        ).set('drama');
+        expect(service.genreFilter()).toBe('drama');
         expect(service.consumeSavedScrollPosition()).toBeNull();
     });
 

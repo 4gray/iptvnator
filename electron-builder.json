@@ -38,7 +38,11 @@
         {
             "from": "dist/apps/web-backend",
             "to": "hosted-backend",
-            "filter": ["main.cjs", "tv-setup/**/*"]
+            "filter": [
+                "main.cjs",
+                "app/storage/catalogue-index.worker.cjs",
+                "tv-setup/**/*"
+            ]
         },
         {
             "from": "dist/apps/hosted-pwa/browser",
@@ -51,6 +55,7 @@
         "!**/*.map"
     ],
     "asarUnpack": [
+        "**/app/storage/catalogue-index.worker.cjs",
         "**/better-sqlite3/**",
         "**/bindings/**",
         "**/file-uri-to-path/**",
@@ -80,6 +85,9 @@
             }
         ],
         "category": "public.app-category.video",
+        "extendInfo": {
+            "NSLocalNetworkUsageDescription": "IPTVnator connects to servers and media sources on your local network."
+        },
         "forceCodeSigning": true,
         "gatekeeperAssess": false,
         "hardenedRuntime": true,
@@ -133,10 +141,10 @@
     "flatpak": {
         "branch": "stable",
         "runtime": "org.freedesktop.Platform",
-        "runtimeVersion": "24.08",
+        "runtimeVersion": "26.08",
         "sdk": "org.freedesktop.Sdk",
         "base": "org.electronjs.Electron2.BaseApp",
-        "baseVersion": "24.08",
+        "baseVersion": "26.08",
         "finishArgs": [
             "--socket=wayland",
             "--socket=x11",

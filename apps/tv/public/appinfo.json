@@ -1,6 +1,5 @@
 {
     "id": "com.iptvnator.tv.prototype",
-    "version": "0.26.0",
     "vendor": "IPTVnator",
     "type": "web",
     "main": "index.html",

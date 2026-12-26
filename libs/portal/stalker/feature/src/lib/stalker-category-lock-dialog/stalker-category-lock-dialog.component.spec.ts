@@ -7,7 +7,7 @@ import { of, throwError } from 'rxjs';
 import {
     CategoryEditorComponent,
     CategoryEditorRow,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/ui/components';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
 import { ParentalLockService, PlaylistsService } from '@iptvnator/services';

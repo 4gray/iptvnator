@@ -1,32 +1,47 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import CopyCommand from '../../components/blog/CopyCommand.astro';
+import DownloadButton from '../../components/download/DownloadButton.astro';
 import DownloadSection from '../../components/download/DownloadSection.astro';
 import OfficialSourcesNote from '../../components/download/OfficialSourcesNote.astro';
-import { LATEST_RELEASE_URL, REPO_URL, formatAssetSize, formatReleaseDate, getLatestRelease, resolveDownloads } from '../../lib/downloads';
-import { DOWNLOAD_PLATFORMS, PLATFORM_ICON_PATHS, PLATFORM_LABELS, PLATFORM_PAGES } from '../../lib/platforms';
+import { LATEST_RELEASE_URL, REPO_URL, formatReleaseDate, getLatestRelease, resolveDownloads } from '../../lib/downloads';
+import { DOWNLOAD_PLATFORMS, PLATFORM_LABELS, PLATFORM_PAGES } from '../../lib/platforms';
 import { absoluteUrl } from '../../lib/site';
+import mascotImg from '../../assets/illustrations/iptvnator-1-mascot.png';
 
 const release = await getLatestRelease();
 const releaseDate = formatReleaseDate(release.publishedAt);
 const pageUrl = absoluteUrl('/download/');
 
-const platformSummaries = {
-  windows: 'Installer for Windows 10 and 11, 64-bit.',
-  macos: 'Disk images for Apple Silicon and Intel, signed and notarized. Also on Homebrew.',
-  linux: 'AppImage, .deb, .rpm, pacman, Flatpak and Snap for x86_64 and ARM.',
+const stageCopy = {
+  windows: {
+    guess: 'Looks like a Windows PC',
+    summary: 'Installer for Windows 10 and 11, 64-bit.',
+    help: { question: 'SmartScreen shows a warning?', label: 'Why that happens', href: '/iptvnator/download/windows/#install' },
+  },
+  macos: {
+    guess: 'Looks like a Mac',
+    summary: 'Signed and notarized. Pick the chip your Mac has. Not sure? Apple menu, About This Mac.',
+    help: { question: 'macOS says the app is damaged?', label: 'See the fix', href: '/iptvnator/blog/macos-arm-app-damaged-fix/' },
+  },
+  linux: {
+    guess: 'Looks like Linux',
+    summary: 'AppImage, .deb, .rpm, pacman, Flatpak and Snap for x86_64 and ARM.',
+    help: { question: 'Arch, Fedora or ARM?', label: 'All packages and commands', href: '/iptvnator/download/linux/#packages' },
+  },
 } as const;
 
-const cards = DOWNLOAD_PLATFORMS.map((platform) => {
-  const downloads = resolveDownloads(release, platform);
-  const primary = downloads.find((download) => download.recommended) ?? downloads[0];
+/** Two files at most in the big block; the platform page lists every package. */
+const stages = DOWNLOAD_PLATFORMS.map((platform) => {
+  const all = resolveDownloads(release, platform);
   return {
     platform,
     label: PLATFORM_LABELS[platform],
     href: PLATFORM_PAGES[platform],
-    summary: platformSummaries[platform],
-    primaryName: primary?.fileName ?? null,
-    primarySize: primary ? formatAssetSize(primary.size) : null,
+    buttons: all.slice(0, 2),
+    more: all.length - Math.min(all.length, 2),
+    ...stageCopy[platform],
   };
 });
 
@@ -40,13 +55,26 @@ const tvBuilds = [
     title: 'LG webOS & Samsung Tizen',
     description: 'LG and Samsung share a dedicated TV client. Build the package for your TV, install it in Developer Mode, and connect it to a compatible IPTVnator web backend.',
     guides: [
+      { label: 'Use it without a home server', href: '/iptvnator/blog/tv-without-server-guide/' },
       { label: 'LG webOS installation', href: `${REPO_URL}/blob/master/apps/tv/README.md#installation` },
       { label: 'Samsung Tizen installation', href: `${REPO_URL}/blob/master/apps/tv/tizen/README.md` },
     ],
   },
+  {
+    title: 'Enigma2 receivers',
+    description: 'Dreaminator is a standalone IPTV plugin with a browser-based playlist manager. Tested on the Dreambox DM520 and Vu+ Uno 4K SE.',
+    guides: [
+      { label: 'Dreaminator on GitHub', href: 'https://github.com/4gray/dreaminator' },
+      { label: 'Read the blog post', href: '/iptvnator/blog/dreaminator-enigma2/' },
+    ],
+  },
 ];
 
-const tvGuideLinkClass = 'inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400';
+const screens = [
+  ...stages.map((stage) => ({ id: stage.platform as string, label: stage.label, href: stage.href, text: stage.summary as string })),
+  { id: 'browser', label: 'In a browser', href: '/iptvnator/download/docker/', text: 'One Docker container on a home server, for any device that cannot install the app.' },
+  { id: 'tv', label: 'TV', href: '#tv', text: 'LG and Samsung, Fire TV and Android TV, Enigma2 receivers. Experimental.' },
+];
 
 const title = 'Download IPTVnator – Windows, macOS and Linux';
 const description =
@@ -86,139 +114,114 @@ const jsonLd = [
   keywords={['IPTVnator download', 'IPTV player download', 'IPTV player Windows', 'IPTV player Mac', 'IPTV player Linux', 'open-source IPTV player']}
   jsonLd={jsonLd}
 >
-  <section class="relative overflow-hidden pt-36 pb-16 sm:pt-40">
-    <div class="pointer-events-none absolute top-0 left-1/2 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/3 rounded-full bg-accent-500/[0.06] blur-[120px]"></div>
-
-    <div class="relative mx-auto max-w-6xl px-6">
-      <div class="mx-auto max-w-2xl text-center">
-        <span class="font-mono text-xs uppercase tracking-[0.2em] text-accent-500">Download</span>
-        <h1 class="mt-4 font-display text-4xl font-bold tracking-tight text-surface-50 sm:text-5xl lg:text-6xl">
-          Get <span class="text-accent-400">IPTVnator</span>
-        </h1>
-        <p class="mt-6 text-lg leading-relaxed text-surface-400">
-          Pick your operating system for a direct download, install steps and the answers to the usual questions.
-          Desktop installers come from the latest GitHub release.
-        </p>
-        <a href="#tv" class="mt-2 inline-flex min-h-11 items-center text-sm text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300">
-          Explore experimental TV builds
-        </a>
-        <p class="mt-5 font-mono text-[11px] uppercase tracking-[0.12em] text-surface-500">
-          Version {release.version}
-          {releaseDate && <span> · Released {releaseDate}</span>}
-          <span> · </span>
-          <a href={release.url} class="text-surface-400 underline decoration-surface-600 underline-offset-4 transition-colors hover:text-accent-400">Release notes</a>
-        </p>
-      </div>
-
-      <div class="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
-          <a href={card.href} class="card-panel group flex flex-col p-7">
-            <div class="flex items-center gap-3">
-              <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-500/[0.08] ring-1 ring-accent-500/20 transition-all duration-300 group-hover:bg-accent-500/[0.14] group-hover:ring-accent-500/35">
-                <svg class="h-5 w-5 text-accent-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={PLATFORM_ICON_PATHS[card.platform]} />
-                </svg>
-              </span>
-              <h2 class="font-display text-xl font-bold tracking-tight text-surface-50">{card.label}</h2>
-            </div>
-            <p class="mt-4 flex-1 text-sm leading-relaxed text-surface-400">{card.summary}</p>
-            {card.primaryName && (
-              <p class="mt-5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-surface-500" title={card.primaryName}>
-                {card.primarySize && <span class="text-surface-300">{card.primarySize} · </span>}
-                {card.primaryName}
-              </p>
-            )}
-            <span class="mt-4 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.1em] text-accent-500 transition-colors group-hover:text-accent-400">
-              Download for {card.label}
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </span>
-          </a>
-        ))}
-        <a href="/iptvnator/download/docker/" class="card-panel group flex flex-col p-7">
-          <div class="flex items-center gap-3">
-            <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-500/[0.08] ring-1 ring-accent-500/20 transition-all duration-300 group-hover:bg-accent-500/[0.14] group-hover:ring-accent-500/35">
-              <svg class="h-5 w-5 text-accent-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
-              </svg>
-            </span>
-            <h2 class="font-display text-xl font-bold tracking-tight text-surface-50">Docker</h2>
+  <section class="relative overflow-hidden pb-14 pt-32 lg:pt-40">
+    <div class="wrap grid items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div>
+        <div data-stage="generic">
+          <h1 class="font-display text-5xl font-extrabold text-surface-50 sm:text-7xl">Get IPTVnator</h1>
+          <p class="mt-5 max-w-xl text-lg leading-relaxed text-surface-200">
+            Free, with no account. Pick your screen for a direct download, install steps and the answers to the usual questions.
+          </p>
+          <div class="mt-8 grid max-w-xl gap-3 sm:grid-cols-3">
+            {stages.map((stage) => <a href={stage.href} class="btn-secondary py-4">{stage.label}</a>)}
           </div>
-          <p class="mt-4 flex-1 text-sm leading-relaxed text-surface-400">The browser version in one container, for a home server or any device that cannot install the app.</p>
-          <p class="mt-5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-surface-500">4gray/iptvnator · amd64 & arm64</p>
-          <span class="mt-4 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.1em] text-accent-500 transition-colors group-hover:text-accent-400">
-            Self-host with Docker
-            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
-          </span>
-        </a>
+        </div>
+        {stages.map((stage) => (
+          <div data-stage={stage.platform} hidden>
+            <p class="text-base text-surface-200">{stage.guess}</p>
+            {/* Becomes the page's h1 when the script shows this block, so there is always exactly one. */}
+            <p data-stage-title class="mt-2 font-display text-5xl font-extrabold text-surface-50 [font-stretch:80%] sm:text-7xl">IPTVnator for {stage.label}</p>
+            <p class="mt-5 max-w-xl text-lg leading-relaxed text-surface-200">{stage.summary}</p>
+            <div class:list={['mt-8 grid max-w-xl gap-3', stage.buttons.length > 1 && 'sm:grid-cols-2']}>
+              {stage.buttons.map((download) => <DownloadButton download={download} primary={download.recommended === true} />)}
+              {stage.buttons.length === 0 && <a href={LATEST_RELEASE_URL} class="btn-primary">Download from GitHub releases</a>}
+            </div>
+            <p class="mt-5 text-base text-surface-200">
+              {stage.help.question} <a href={stage.help.href} class="text-link">{stage.help.label}</a>
+            </p>
+            <p class="mt-1 text-base text-surface-200">
+              <a href={stage.href} class="text-link">Install steps and requirements for {stage.label}</a>
+            </p>
+          </div>
+        ))}
+        <p class="mt-5 text-base text-surface-300">
+          Version {release.version}{releaseDate && `, released ${releaseDate}`}. <a href={release.url} class="text-link">Release notes</a>
+        </p>
       </div>
+      <Image src={mascotImg} alt="" width={900} class="mascot mx-auto hidden h-auto w-full max-w-lg sm:block" loading="eager" />
     </div>
   </section>
 
-  <DownloadSection id="tv" eyebrow="Experimental" title="IPTVnator for TV">
-    <div class="grid gap-5 md:grid-cols-2">
+  <section class="wrap py-8" aria-labelledby="other-screens">
+    <h2 id="other-screens" class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">Other screens</h2>
+    <div class="mt-5">
+      {screens.map((screen) => (
+        <a href={screen.href} data-screen={screen.id} class="row-link grid gap-x-10 gap-y-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+          <span class="font-display text-2xl font-bold text-surface-50">{screen.label}</span>
+          <span class="self-center text-base leading-relaxed text-surface-300">{screen.text}</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <DownloadSection id="tv" title="IPTVnator for TV" lead="Experimental builds. Expect a few manual steps the first time.">
+    <div class="grid gap-x-14 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
       {tvBuilds.map(({ title, description, guides }) => (
-        <div class="card-panel flex flex-col sm:p-7">
-          <h3 class="font-display text-xl font-bold tracking-tight text-surface-50">{title}</h3>
-          <p class="mt-3 flex-1 text-sm leading-relaxed text-surface-300">{description}</p>
-          <div class="mt-3 flex flex-wrap gap-x-6">
+        <div>
+          <h3 class="font-display text-2xl font-bold text-surface-50">{title}</h3>
+          <p class="mt-3 text-base leading-relaxed text-surface-300">{description}</p>
+          <ul class="mt-3">
             {guides.map(({ label, href }) => (
-              <a href={href} class={tvGuideLinkClass}>
-                {label}
-              </a>
+              <li><a href={href} class="text-link inline-flex min-h-11 items-center">{label}</a></li>
             ))}
-          </div>
+          </ul>
         </div>
       ))}
     </div>
-    <div class="card-panel mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 sm:p-7">
-      <div class="max-w-xl">
-        <h3 class="font-display text-xl font-bold tracking-tight text-surface-50">Enigma2 receivers</h3>
-        <p class="mt-3 text-sm leading-relaxed text-surface-300">
-          Dreaminator is a standalone IPTV plugin with a browser-based playlist manager.
-          Tested on the Dreambox DM520 and Vu+ Uno 4K SE.
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-x-6">
-        <a href="https://github.com/4gray/dreaminator" class={tvGuideLinkClass}>Dreaminator on GitHub</a>
-        <a href="/iptvnator/blog/dreaminator-enigma2/" class={tvGuideLinkClass}>Read the blog post</a>
-      </div>
-    </div>
   </DownloadSection>
 
-  <section class="relative py-20">
-    <hr class="section-divider mb-20" />
-    <div class="mx-auto max-w-6xl px-6">
-      <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div>
-          <span class="font-mono text-xs uppercase tracking-[0.2em] text-accent-500">Package managers</span>
-          <h2 class="mt-4 font-display text-3xl font-bold tracking-tight text-surface-50 sm:text-4xl">
-            One command instead
-          </h2>
-          <p class="mt-4 text-lg text-surface-400">
-            Homebrew, the Snap Store and the AUR track every release. The self-hosted browser version runs from a
-            single Docker image for devices that cannot install the desktop app.
-          </p>
-          <p class="mt-6 text-sm text-surface-500">
-            Browser version:{' '}
-            <a href="/iptvnator/download/docker/" class="text-accent-400 underline decoration-accent-500/30 underline-offset-4 transition-colors hover:text-accent-300">
-              self-host it with Docker
-            </a>
-          </p>
-        </div>
-        <div>
-          <CopyCommand title="Homebrew (macOS)" command="brew install --cask iptvnator" />
-          <CopyCommand title="Snap Store (Linux)" command="sudo snap install iptvnator" />
-          <CopyCommand title="AUR (Arch Linux)" command="yay -S iptvnator-bin" />
-        </div>
+  <section class="wrap pb-24 pt-14">
+    <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div>
+        <h2 class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">One command instead</h2>
+        <p class="mt-4 text-lg leading-relaxed text-surface-300">
+          Homebrew, the Snap Store and the AUR track every release. The self-hosted browser version runs from a
+          single Docker image for devices that cannot install the desktop app.
+        </p>
+        <p class="mt-4 text-base text-surface-300">
+          <a href="/iptvnator/download/docker/" class="text-link">Self-host the browser version with Docker</a>
+        </p>
       </div>
+      <div class="-mt-6">
+        <CopyCommand title="Homebrew (macOS)" command="brew install --cask iptvnator" />
+        <CopyCommand title="Snap Store (Linux)" command="sudo snap install iptvnator" />
+        <CopyCommand title="AUR (Arch Linux)" command="yay -S iptvnator-bin" />
+      </div>
+    </div>
 
-      <div class="mt-16">
-        <OfficialSourcesNote />
-      </div>
+    <div class="mt-14">
+      <OfficialSourcesNote />
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  import { detectPlatform } from '../../lib/detect-platform';
+
+  // The generic block is correct for everyone; a confident guess swaps in the
+  // two buttons that visitor needs and drops the same OS from the list below.
+  const platform = detectPlatform();
+  const stage = platform && document.querySelector<HTMLElement>(`[data-stage="${platform}"]`);
+  if (stage) {
+    document.querySelector('[data-stage="generic"]')?.remove();
+    const title = stage.querySelector('[data-stage-title]');
+    if (title) {
+      const heading = document.createElement('h1');
+      heading.className = title.className;
+      heading.textContent = title.textContent;
+      title.replaceWith(heading);
+    }
+    stage.hidden = false;
+    document.querySelector(`[data-screen="${platform}"]`)?.remove();
+  }
+</script>

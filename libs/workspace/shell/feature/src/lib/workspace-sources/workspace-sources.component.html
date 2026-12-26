@@ -2,7 +2,7 @@
     @if (hasPlaylists()) {
         <header class="sources-header">
             <div class="sources-header__title">
-                <h2 class="sources-title">{{ title() }}</h2>
+                <h1 class="sources-title">{{ title() }}</h1>
                 <span class="sources-count" data-test-id="sources-count">{{
                     visibleCount()
                 }}</span>
@@ -14,10 +14,11 @@
                         type="button"
                         class="sources-action cleanup-trigger"
                         [attr.aria-label]="'SOURCE_CLEANUP.TITLE' | translate"
+                        [matTooltip]="'SOURCE_CLEANUP.TITLE' | translate"
                         (click)="openCleanup()"
                     >
                         <mat-icon>cleaning_services</mat-icon>
-                        <span>{{ 'SOURCE_CLEANUP.TITLE' | translate }}</span>
+                        <span>{{ 'SOURCE_CLEANUP.ACTION' | translate }}</span>
                         @if (failingCount() > 0) {
                             <span class="sources-action__count">{{
                                 failingCount()
@@ -25,6 +26,16 @@
                         }
                     </button>
                 }
+                <button
+                    mat-flat-button
+                    type="button"
+                    class="sources-action"
+                    data-test-id="sources-edit-channels"
+                    (click)="editChannels()"
+                >
+                    <mat-icon>view_column</mat-icon>
+                    {{ 'CHANNEL_VISIBILITY.EDIT_CHANNELS' | translate }}
+                </button>
                 <button
                     mat-flat-button
                     type="button"
@@ -37,9 +48,17 @@
                     "
                 >
                     <mat-icon>sort</mat-icon>
-                    <span class="sort-trigger__label">{{
-                        activeSortLabel()
-                    }}</span>
+                    <span class="sort-label">
+                        {{
+                            activeSort().compact?.labelKey ??
+                                activeSort().translationKey | translate
+                        }}
+                        @if (activeSort().compact; as compact) {
+                            <mat-icon class="sort-label__direction">{{
+                                compact.icon
+                            }}</mat-icon>
+                        }
+                    </span>
                     <mat-icon class="sort-trigger__chevron" iconPositionEnd
                         >expand_more</mat-icon
                     >
@@ -56,12 +75,24 @@
                                 mat-menu-item
                                 type="button"
                                 [appMenuItemRadio]="isSortActive(option)"
+                                [attr.aria-label]="
+                                    option.translationKey | translate
+                                "
                                 (click)="setSortOption(option)"
                             >
                                 <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                                <span>{{
-                                    option.translationKey | translate
-                                }}</span>
+                                <span class="sort-label">
+                                    {{
+                                        option.compact?.labelKey ??
+                                            option.translationKey | translate
+                                    }}
+                                    @if (option.compact; as compact) {
+                                        <mat-icon
+                                            class="sort-label__direction"
+                                            >{{ compact.icon }}</mat-icon
+                                        >
+                                    }
+                                </span>
                             </button>
                         }
                     </div>
@@ -94,6 +125,7 @@
         <app-recent-playlists
             [searchQueryInput]="searchQuery()"
             (addPlaylistClicked)="onAddPlaylist($event)"
+            (pasteSubmitted)="onPaste($event)"
         />
     </div>
 </section>

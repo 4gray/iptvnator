@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { configureWebPlayerViewTest } from './web-player-view.spec-setup';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -6,6 +7,7 @@ import { of } from 'rxjs';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ErrorDetails, ErrorTypes } from 'hls.js';
+import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import {
     PlaybackDiagnostic,
@@ -16,7 +18,7 @@ import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey as resolveDiagnosticDescriptionKey,
     getDiagnosticDetails,
-    getDiagnosticMeta,
+    getDiagnosticFacts,
     getDiagnosticTitleKey,
 } from '../playback-diagnostic-panel/playback-diagnostic-view.util';
 import {
@@ -28,20 +30,20 @@ import {
     StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
 
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('WebPlayerViewComponent', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     let component: WebPlayerViewComponentInstance;
     const storageMap = {
-        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
-        set: jest.fn(() => of(undefined)),
+        get: vi.fn(() => of({ player: VideoPlayer.VideoJs })),
+        set: vi.fn(() => of(undefined)),
     };
     let runtimeCapabilities: { supportsManagedExternalPlayers: boolean };
 
@@ -196,9 +198,6 @@ describe('WebPlayerViewComponent', () => {
         expect(banner.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.UNSUPPORTED_CONTAINER.TITLE'
         );
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE'
-        );
         mpvButton.nativeElement.click();
 
         expect(requests).toEqual([
@@ -232,7 +231,7 @@ describe('WebPlayerViewComponent', () => {
 
         expect(banner.nativeElement.textContent).toContain('HTTP 404');
         expect(mpvButton).toBeNull();
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(getDiagnosticDetails(issue)).toEqual(
             expect.arrayContaining([
                 {
@@ -269,10 +268,6 @@ describe('WebPlayerViewComponent', () => {
 
             const banner = fixture.debugElement.query(
                 By.css('[data-test-id="playback-diagnostic-banner"]')
-            );
-
-            expect(banner.nativeElement.textContent).toContain(
-                'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_FAILURE_TITLE'
             );
             expect(banner.nativeElement.textContent).toContain(
                 'PLAYBACK_DIAGNOSTICS.UNTRANSFERABLE_DESCRIPTION'
@@ -379,7 +374,7 @@ describe('WebPlayerViewComponent', () => {
         const details = getDiagnosticDetails(issue);
         const renderedDetails = details.map(({ value }) => value).join(' ');
 
-        expect(getDiagnosticMeta(issue)).toBe('HTTP 404');
+        expect(getDiagnosticFacts(issue)).toEqual([{ value: 'HTTP 404' }]);
         expect(details).toEqual(
             expect.arrayContaining([
                 {
@@ -903,7 +898,7 @@ describe('WebPlayerViewComponent', () => {
         );
     });
 
-    it('uses an inline recovery headline when external fallback actions are unavailable', () => {
+    it('names the problem in the heading when external fallback actions are unavailable', () => {
         fixture.detectChanges();
         emitPlaybackIssue(createNetworkDiagnostic());
         fixture.detectChanges();
@@ -918,9 +913,6 @@ describe('WebPlayerViewComponent', () => {
         expect(mpvButton).toBeNull();
         expect(banner.nativeElement.textContent).toContain(
             'PLAYBACK_DIAGNOSTICS.NETWORK_ERROR.TITLE'
-        );
-        expect(banner.nativeElement.textContent).toContain(
-            'PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE'
         );
     });
 
@@ -1020,10 +1012,10 @@ describe('WebPlayerViewComponent', () => {
                 Authorization: 'Bearer TOKEN123',
             },
         };
-        let setUserAgent: jest.Mock;
+        let setUserAgent: Mock;
 
         beforeEach(() => {
-            setUserAgent = jest.fn().mockResolvedValue(true);
+            setUserAgent = vi.fn().mockResolvedValue(true);
             (window as unknown as { electron?: unknown }).electron = {
                 setUserAgent,
             };
@@ -1079,6 +1071,11 @@ describe('WebPlayerViewComponent', () => {
         });
 
         it('applies only the newest playback when a switch supersedes a pending header IPC', async () => {
+            // Angular stability does not track the Electron promise chain.
+            const apply = vi.spyOn(
+                TestBed.inject(ElectronStreamHeadersService),
+                'apply'
+            );
             const resolvers: Array<() => void> = [];
             setUserAgent.mockImplementation(
                 () =>
@@ -1099,10 +1096,12 @@ describe('WebPlayerViewComponent', () => {
 
             // The stale IPC completion must not hand the old source over.
             resolvers[0]();
+            await apply.mock.results[0].value;
             await fixture.whenStable();
             expect(component.channel()).toBeUndefined();
 
             resolvers[1]();
+            await apply.mock.results[1].value;
             await fixture.whenStable();
             expect(component.channel()?.url).toBe(
                 'http://portal.example:8080/live/ch2.ts'
@@ -1120,7 +1119,10 @@ describe('WebPlayerViewComponent', () => {
             expect(setUserAgent).toHaveBeenCalledWith(
                 undefined,
                 undefined,
-                GATED_STREAM_URL
+                GATED_STREAM_URL,
+                undefined,
+                undefined,
+                true
             );
         });
     });

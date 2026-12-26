@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type Database from 'better-sqlite3';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import * as currentSchema from '../schema';
+import { assertContentOrderUpgrade } from './content-order-upgrade-assertions';
 
 export function verifyCurrentSchema(sqlite: Database.Database): void {
     for (const table of Object.values(currentSchema)) {
@@ -29,4 +30,6 @@ export function verifyCurrentSchema(sqlite: Database.Database): void {
             assert.equal(actual.unique, Number(config.unique), config.name);
         }
     }
+    // Triggers are schema too, but a Drizzle table config cannot name them.
+    assertContentOrderUpgrade(sqlite);
 }

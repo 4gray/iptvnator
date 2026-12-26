@@ -197,4 +197,24 @@ describe('Stalker live channel folder menu', () => {
             );
         }
     );
+
+    it('hides the channel the menu was opened for', () => {
+        const { component } = setup();
+        const hideChannel = jest.fn();
+        Object.assign(component, { channelVisibility: { hideChannel } });
+
+        component.hideChannel();
+        expect(hideChannel).not.toHaveBeenCalled();
+
+        component.onChannelContextMenu(
+            { ...channel, tv_genre_id: '7' },
+            new MouseEvent('contextmenu')
+        );
+        component.hideChannel();
+        expect(hideChannel).toHaveBeenCalledWith('synthetic-stalker', {
+            key: 'legacy-17',
+            name: 'Synthetic original title',
+            category: '7',
+        });
+    });
 });

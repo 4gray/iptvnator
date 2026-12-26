@@ -2,7 +2,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import type { RecordingItem } from '@iptvnator/services';
+import type { RecordingItem } from '@iptvnator/services/recordings';
 import type { RecordingItemAction } from './recording-actions';
 import type { RecordingRowViewModel } from './recording-manager.viewmodel';
 import { RecordingLibraryComponent } from './recording-library.component';
@@ -216,7 +216,7 @@ describe('RecordingLibraryComponent', () => {
             playlistName: 'Alpha Source',
         });
         const emitted: RecordingItemAction[] = [];
-        const opened = jest.fn();
+        const opened = vi.fn();
         fixture.componentInstance.itemAction.subscribe((action) =>
             emitted.push(action)
         );

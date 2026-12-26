@@ -8,10 +8,10 @@ const runtime = {
     language: () => 'ru-RU',
     appLanguage: () => 'ru',
 };
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 it('fetches combined credits once per person/language and forwards cancellation', async () => {
     const abort = new AbortController();
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockImplementation(async (input, options) => {
             expect(options?.signal).toBe(abort.signal);
@@ -34,13 +34,13 @@ it('fetches combined credits once per person/language and forwards cancellation'
     expect(fetch).toHaveBeenCalledTimes(2);
 });
 it('disabled/invalid lookups make no request, and API failures are sanitized and retryable', async () => {
-    const fetch = jest
+    const fetch = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response('', { status: 401 }))
         .mockImplementation(async () => Response.json({ id: 10 }));
     const cache = new TmdbMemoryCache();
     const api = new TmdbApiClient();
-    const report = jest.fn();
+    const report = vi.fn();
     const client = new TmdbPersonClient(runtime, api, cache, report);
     expect(await client.getPersonDetails(-1)).toBeNull();
     expect(
@@ -54,6 +54,20 @@ it('disabled/invalid lookups make no request, and API failures are sanitized and
     expect(await client.getPersonDetails(10)).toBeNull();
     expect(report).toHaveBeenCalledWith('TMDB person enrichment failed.');
     expect(await client.getPersonDetails(10)).toMatchObject({ id: 10 });
+});
+it('rethrow passes a failed request on but keeps a 404 as null', async () => {
+    vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response('', { status: 503 }))
+        .mockResolvedValueOnce(new Response('', { status: 404 }));
+    const client = new TmdbPersonClient(
+        runtime,
+        new TmdbApiClient(),
+        new TmdbMemoryCache()
+    );
+    await expect(client.getPersonDetails(10, undefined, true)).rejects.toThrow(
+        '503'
+    );
+    expect(await client.getPersonDetails(10, undefined, true)).toBeNull();
 });
 it('TV can display all deduplicated acting/directing credits while Angular keeps its existing default limit', () => {
     const person = {

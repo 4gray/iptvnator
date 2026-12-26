@@ -66,6 +66,7 @@ import {
 } from './season-random-episode.state';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import {
     readSavedEpisodeViewMode,
     saveEpisodeViewMode,
@@ -393,7 +394,10 @@ export class SeasonContainerComponent implements OnInit {
             const target = this.host.nativeElement.querySelector(
                 `[data-episode-id="${this.playingEpisodeId()}"]`
             );
-            target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            target?.scrollIntoView({
+                block: 'center',
+                behavior: smoothScrollBehavior(),
+            });
         });
     }
 

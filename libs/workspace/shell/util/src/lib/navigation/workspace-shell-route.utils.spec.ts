@@ -63,6 +63,16 @@ describe('workspace-shell-route.utils', () => {
                 usesQuerySearch: true,
             })
         );
+        // The Sports lab filters its matches from the header's search box.
+        expect(parseWorkspaceShellRoute('/workspace/sports?q=arena')).toEqual(
+            expect.objectContaining({
+                kind: 'sports',
+                section: null,
+                contextPanel: 'none',
+                searchMode: 'local-filter',
+                usesQuerySearch: true,
+            })
+        );
     });
 
     it('disables collection shell state for focused download details', () => {
@@ -86,6 +96,17 @@ describe('workspace-shell-route.utils', () => {
                 kind: 'downloads',
                 context: null,
                 section: null,
+                contextPanel: 'none',
+                searchMode: 'none',
+                usesQuerySearch: false,
+            })
+        );
+
+        expect(
+            parseWorkspaceShellRoute('/workspace/sources/pl-1/channels')
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'sources',
                 contextPanel: 'none',
                 searchMode: 'none',
                 usesQuerySearch: false,

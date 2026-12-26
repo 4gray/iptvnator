@@ -18,8 +18,14 @@ import {
 } from '@angular/core';
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import mpegts from 'mpegts.js';
+import { stopHlsLoadWhileLivePaused } from '../web-video-support/hls-paused-live-load';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
-import { type Channel, createDevLogger } from '@iptvnator/shared/interfaces';
+import {
+    type ArchiveSeekSource,
+    type Channel,
+    createDevLogger,
+} from '@iptvnator/shared/interfaces';
+import { MpegTsArchiveTimeline } from '../vjs-player/vjs-mpegts-archive';
 import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import {
     InlinePlaybackPlayer,
@@ -58,6 +64,7 @@ import {
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -84,6 +91,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Input() startTime = 0;
     @Input() seriesNavigation: SeriesPlaybackNavigation | null = null;
     readonly isLive = input(true);
+    /** Catch-up archive that seeks by reopening the MPEG-TS stream. */
+    readonly archiveSeek = input<ArchiveSeekSource | null>(null);
     readonly interactionEnabled = input(true);
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
@@ -102,7 +111,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
@@ -128,12 +137,20 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     private captionTracks: WebVideoSourceTracks | null = null;
     private videoSession: HtmlVideoElementSession | null = null;
     private legacyShortcuts: LegacyPlayerShortcuts | null = null;
+    private readonly archive = new MpegTsArchiveTimeline({
+        source: () =>
+            this.mpegtsPlayer && this.sharedControls && !this.isLive()
+                ? this.archiveSeek()
+                : null,
+        video: () =>
+            this.mpegtsPlayer ? this.videoPlayer.nativeElement : null,
+        reopen: (url, play) => this.startMpegTs(url, play),
+    });
 
     ngOnInit() {
         if (this.sharedControls) {
             this.seriesNavigationSignal.set(this.seriesNavigation);
             this.controlsAdapter.setContext({
-                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
             this.controlsBridge = new HtmlVideoPlayerControlsBridge({
@@ -141,6 +158,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 adapter: this.controlsAdapter,
                 isLive: () => this.isLive(),
                 showCaptions: () => this.showCaptions(),
+                timeline: () => this.archive.active(),
             });
             this.controlsBridge.attach();
         } else {
@@ -212,7 +230,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (channel.url) {
             this.playbackIssue.emit(null);
             const url = channel.url + (channel.epgParams ?? '');
-            const sourceKind = resolvePlaybackUrlSourceKind(channel.url);
+            const sourceKind = resolvePlaybackUrlSourceKind(
+                channel.url,
+                channel.sourceKind
+            );
 
             // The scoped Electron header override is owned by
             // WebPlayerViewComponent, which configures the full header set
@@ -246,30 +267,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                     channel.name,
                     url
                 );
-                this.mpegtsPlayer = mpegts.createPlayer({
-                    type: 'mpegts',
-                    isLive: this.isLive(),
-                    url: url,
-                });
-                this.mpegtsPlayer.attachMediaElement(
-                    this.videoPlayer.nativeElement
-                );
-                this.bindControlsSource({ kind: 'mpegts' });
-                const engine = this.mpegtsPlayer;
-                this.mpegtsPlayer.on(
-                    mpegts.Events.ERROR,
-                    (type: string, details: string, info: unknown): void => {
-                        if (this.mpegtsPlayer !== engine) return;
-                        emitMpegTsPlaybackError(
-                            url,
-                            { type, details, info },
-                            (issue) => this.playbackIssue.emit(issue),
-                            engine.mediaInfo
-                        );
-                    }
-                );
-                this.mpegtsPlayer.load();
-                this.handlePlayOperation();
+                this.startMpegTs(url);
             } else if (
                 sourceKind !== PlaybackSourceKind.Native &&
                 Hls &&
@@ -291,11 +289,14 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                     this.handleHlsError(url, data);
                 });
                 hls.attachMedia(this.videoPlayer.nativeElement);
+                stopHlsLoadWhileLivePaused(hls, this.videoPlayer.nativeElement);
                 this.bindControlsSource({ kind: 'hls', hls });
                 hls.loadSource(url);
                 this.handlePlayOperation();
             } else {
                 debugHtmlPlayer('Using native video player');
+                this.videoPlayer.nativeElement.crossOrigin =
+                    channel.crossOrigin ?? null;
                 setNativeVideoSource(
                     this.videoPlayer.nativeElement,
                     url,
@@ -306,6 +307,36 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 this.handlePlayOperation();
             }
         }
+    }
+
+    /** Opens a raw MPEG-TS stream; an archive seek reopens it paused or not. */
+    private startMpegTs(url: string, play = true): void {
+        this.destroyMpegtsPlayer();
+        const engine = mpegts.createPlayer({
+            type: 'mpegts',
+            isLive: this.isLive(),
+            url,
+        });
+        this.mpegtsPlayer = engine;
+        // The template autoplays; a paused archive seek must stay paused.
+        this.videoPlayer.nativeElement.autoplay = play;
+        engine.attachMediaElement(this.videoPlayer.nativeElement);
+        this.archive.opened(url);
+        this.bindControlsSource({ kind: 'mpegts' });
+        engine.on(
+            mpegts.Events.ERROR,
+            (type: string, details: string, info: unknown): void => {
+                if (this.mpegtsPlayer !== engine) return;
+                emitMpegTsPlaybackError(
+                    url,
+                    { type, details, info },
+                    (issue) => this.playbackIssue.emit(issue),
+                    engine.mediaInfo
+                );
+            }
+        );
+        engine.load();
+        if (play) this.handlePlayOperation();
     }
 
     private bindControlsSource(source: HtmlVideoControlsSource): void {
@@ -389,6 +420,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession?.destroy();
         this.videoSession = null;
         this.destroyMpegtsPlayer();
+        this.archive.destroy();
         this.destroyHls();
         this.shakaSession?.destroy();
         this.shakaSession = null;
@@ -399,6 +431,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             video: this.videoPlayer.nativeElement,
             getChannelUrl: () => this.channel?.url,
             getStartTime: () => this.startTime,
+            timeline: () => this.archive.active(),
+            resumeAt: (seconds, seekElement) =>
+                this.archive.resumeAt(seconds, seekElement),
             emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
             emitTimeUpdate: (value) => this.timeUpdate.emit(value),
             emitPlaybackEnded: () => this.playbackEnded.emit(),

@@ -6,12 +6,20 @@ import {
     createPlaybackSourceMetadata,
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
 
 export interface ArtPlayerVideoSessionConfig {
     player: Artplayer;
     sourceUrl: string;
     getStartTime: () => number;
     getDuration: () => number;
+    /** A catch-up archive's timeline: positions and resume on its clock. */
+    timeline?: () => WebVideoTimeline | null;
+    /** Applies the resume point; defaults to seeking the player. */
+    resumeAt?: (
+        seconds: number,
+        seekElement: (seconds: number) => void
+    ) => void;
     persistSharedVolume: boolean;
     emitPlaybackIssue: (issue: PlaybackDiagnostic | null) => void;
     emitTimeUpdate: (value: PlayerTimeUpdate) => void;
@@ -26,6 +34,8 @@ export class ArtPlayerVideoSession {
 
     private readonly handleNativePlaybackError = (): void => {
         const { player, sourceUrl } = this.config;
+        // A failed seek never ticks; recovery resumes from its target.
+        if (player.video.seeking) this.handleTimeUpdate();
         this.config.emitPlaybackIssue(
             classifyNativePlaybackIssue(
                 player.video.error,
@@ -61,16 +71,22 @@ export class ArtPlayerVideoSession {
     };
 
     private readonly handleReady = (): void => {
+        const seekElement = (seconds: number) => {
+            this.config.player.seek = seconds;
+        };
         const startTime = this.config.getStartTime();
-        if (startTime > 0) {
-            this.config.player.seek = startTime;
+        if (this.config.resumeAt) {
+            this.config.resumeAt(startTime, seekElement);
+        } else if (startTime > 0) {
+            seekElement(startTime);
         }
     };
 
     private readonly handleTimeUpdate = (): void => {
         const player = this.config.player;
         this.config.emitTimeUpdate({
-            currentTime: player.currentTime,
+            currentTime:
+                this.config.timeline?.()?.position() ?? player.currentTime,
             duration: this.config.getDuration(),
             playing: !player.video.paused && !player.video.seeking,
         });

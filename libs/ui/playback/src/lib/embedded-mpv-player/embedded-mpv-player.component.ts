@@ -1,4 +1,7 @@
-import { videoFitModes, type VideoFitMode } from '../player-controls/video-fit';
+import {
+    PlayerVideoFitStore,
+    type VideoFitMode,
+} from '@iptvnator/services/player-video-fit';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -19,7 +22,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     EmbeddedMpvAudioTrack,
     RecordingStartMetadata,
@@ -28,6 +31,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { sameTimelineSegments } from '../player-controls/chapter-timeline-segments';
 import { PlayerControlsComponent } from '../player-controls/player-controls.component';
+import { providePlayerSeriesKey } from '../player-controls/series-track-choice';
+import {
+    type PictureAdjustmentChange,
+    PlayerPictureSettingsComponent,
+} from '../player-controls/player-picture-settings.component';
 import type {
     PlayerMediaTitle,
     PlayerUpNextItem,
@@ -38,10 +46,18 @@ import type {
     MultiviewLayout,
     MultiviewSlot,
 } from '../second-stream/second-stream-open-stream';
-import { embeddedMpvTimelineSegments } from './embedded-mpv-chapter-segments';
+import {
+    embeddedMpvTimelineSegments,
+    injectEmbeddedMpvSkipSegments,
+} from './embedded-mpv-chapter-segments';
 import { EmbeddedMpvControlsAdapter } from './embedded-mpv-controls.adapter';
 import { EmbeddedMpvDockPanelComponent } from './embedded-mpv-dock-panel.component';
+import {
+    EmbeddedMpvDockLayout,
+    EmbeddedMpvOverflowAction,
+} from './embedded-mpv-dock-layout';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
+import { EmbeddedMpvDockSubtitleActions } from './embedded-mpv-dock-subtitle-actions';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
@@ -79,9 +95,16 @@ const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
         MatProgressSpinnerModule,
         MatTooltipModule,
         PlayerControlsComponent,
+        PlayerPictureSettingsComponent,
         TranslatePipe,
     ],
-    providers: [EmbeddedMpvControlsAdapter, EmbeddedMpvSessionController],
+    providers: [
+        EmbeddedMpvControlsAdapter,
+        EmbeddedMpvSessionController,
+        providePlayerSeriesKey(
+            () => inject(EmbeddedMpvPlayerComponent).playback
+        ),
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         class: 'embedded-mpv-player-host',
@@ -99,6 +122,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly initialVolumeOverride = input<number | null>(null);
     readonly retryEnabled = input(true);
     readonly liveSubtitlesOff = model(false);
+    readonly showCaptions = input(true);
     readonly recordingFolder = input('');
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
@@ -148,16 +172,11 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             void this.controller.setVideoFit(mode);
         };
     });
-    readonly videoFitMode = signal<VideoFitMode>('original');
-    /**
-     * Key for the remembered fit. Multiview players share one fullscreen stage,
-     * so only the primary uses it; companions keep their fit per player root.
-     * ponytail: a companion remount resets to Original; key by slot if that matters.
-     */
-    readonly videoFitOwner = computed(() =>
-        this.multiviewSlot() === 1
-            ? this.fullscreenSurface()
-            : this.playerSurface()
+    private readonly fitStore = inject(PlayerVideoFitStore);
+    // Companion slots share the fullscreen stage but own their fit until teardown.
+    private readonly companionFit = signal<VideoFitMode>('original');
+    readonly videoFitMode = computed(() =>
+        this.multiviewSlot() === 1 ? this.fitStore.mode() : this.companionFit()
     );
     // Linux replaces its MPV process on load; wait until polling confirms IPC readiness.
     readonly videoFitReady = computed(
@@ -176,6 +195,18 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly playerRoot = viewChild<ElementRef<HTMLDivElement>>('playerRoot');
     readonly playerSurface = computed(
         () => this.playerRoot()?.nativeElement ?? null
+    );
+    readonly dockLayout = new EmbeddedMpvDockLayout(
+        () => ({
+            live: this.isLivePlayback(),
+            fixedTransportButtons:
+                1 +
+                (this.sharedControls.capabilities().liveEdge ? 1 : 0) +
+                (this.showSeriesNavigation() ? 2 : 0),
+            actions: this.dockActions(),
+        }),
+        this.playerSurface,
+        this.menus
     );
     /** Element that owns DOM fullscreen: the host's target, else the root. */
     readonly fullscreenSurface = computed(
@@ -196,6 +227,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             ),
         { equal: sameTimelineSegments }
     );
+    /** Intro / recap chapters of the file, for the "Skip intro" button. */
+    readonly skipSegments = injectEmbeddedMpvSkipSegments(this.session);
     readonly stalled = this.controller.stalled;
 
     readonly volume = signal(readStoredVolume());
@@ -248,6 +281,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
         return !playback.contentInfo;
     });
+    private readonly initialSubtitlesOff = computed(
+        () =>
+            this.capabilities().subtitles &&
+            (!this.showCaptions() ||
+                (this.isLivePlayback() && this.liveSubtitlesOff()))
+    );
     /**
      * A live stream that ended and is not being reconnected: a broadcast
      * never ends on its own, so this is a loss the viewer must be able to
@@ -313,8 +352,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly subtitleTracks = computed(
         () => this.session()?.subtitleTracks ?? []
     );
-    readonly hasSubtitleTracks = computed(
-        () => this.subtitleTracks().length > 0
+    /** A track to pick, or an engine that can load a subtitle file. */
+    readonly canChooseSubtitles = computed(
+        () =>
+            this.capabilities().subtitles &&
+            (this.subtitleTracks().length > 0 ||
+                this.capabilities().externalSubtitles === true)
     );
     readonly selectedSubtitleTrackId = computed(
         () => this.session()?.selectedSubtitleTrackId ?? null
@@ -371,6 +414,19 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.isSupported() &&
             !this.isErrored()
     );
+    /** Dock actions on offer, before the width decides inline or More. */
+    private readonly dockActions = computed(() => {
+        const caps = this.capabilities();
+        const available: EmbeddedMpvOverflowAction[] = [];
+        if (this.hasAudioTracks()) available.push('audio');
+        if (this.canChooseSubtitles()) available.push('subtitle');
+        if (caps.playbackSpeed) available.push('speed');
+        if (this.videoFitCommand()) available.push('fit');
+        if (caps.pictureAdjust) available.push('picture');
+        if (caps.aspectOverride) available.push('aspect');
+        if (this.canRecord()) available.push('record');
+        return available;
+    });
     readonly isRecording = computed(
         () => this.session()?.recording?.active === true
     );
@@ -446,32 +502,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
         this.legacyInteractions.attach();
 
-        this.dockPanels = new EmbeddedMpvDockPanelState({
-            menus: this.menus,
-            audioTracks: this.audioTracks,
-            subtitleTracks: this.subtitleTracks,
-            selectedSubtitleTrackId: this.selectedSubtitleTrackId,
-            playbackSpeed: this.playbackSpeed,
-            aspectOverride: this.aspectOverride,
-            translateLabel: (key) => {
-                this.translationsTick();
-                return this.translate.instant(key);
-            },
-            audioTrackLabel: (track, index) => this.trackLabel(track, index),
-            subtitleTrackLabel: (track, index) =>
-                this.subtitleLabel(track, index),
-            aspectLabel: (aspect) => this.aspectLabel(aspect),
-            selectAudioTrack: (trackId) => void this.selectAudioTrack(trackId),
-            selectSubtitleTrack: (trackId) =>
-                void this.selectSubtitleTrack(trackId),
-            selectSpeed: (speed) => void this.selectSpeed(speed),
-            selectAspect: (aspect) => void this.selectAspect(aspect),
-            videoFitMode: this.videoFitMode,
-            selectVideoFit: (mode) => this.selectVideoFit(mode),
-            closePanels: () => this.legacyInteractions.closePopovers(),
-            playerRoot: () => this.playerRoot()?.nativeElement ?? null,
-            revealControls: () => this.legacyInteractions.revealControls(),
-        });
+        this.dockPanels = this.createDockPanels();
 
         this.sharedControls.configure({
             videoFit: {
@@ -603,14 +634,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.setRecordingMessage(null);
             const teardown = this.controller.startSession(
                 viewport.nativeElement,
-                playback,
+                this.withStartOver(playback),
                 untracked(() => this.initialVolumeOverride() ?? this.volume()),
-                untracked(
-                    () =>
-                        this.liveSubtitlesOff() &&
-                        this.isLivePlayback() &&
-                        this.capabilities().subtitles
-                )
+                untracked(this.initialSubtitlesOff)
             );
             onCleanup(teardown);
         });
@@ -620,22 +646,16 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.controller.triggerBoundsSync();
         });
 
-        effect(() => {
-            const owner = this.videoFitOwner();
-            untracked(() =>
-                this.videoFitMode.set(
-                    (owner && videoFitModes.get(owner)) || 'original'
-                )
-            );
-        });
-
+        let overriddenSession: string | null = null;
         effect(() => {
             const command = this.videoFitCommand();
             const mode = this.videoFitMode();
-            const owner = this.videoFitOwner();
-            // No implicit reset on mount: only replay an explicit choice.
-            if (command && owner && videoFitModes.has(owner))
-                untracked(() => command(mode));
+            const id = this.videoFitSessionId();
+            if (!command || !id) return;
+            // Fit restores the native baseline only in an overridden session.
+            if (mode === 'original' && overriddenSession !== id) return;
+            untracked(() => command(mode));
+            overriddenSession = mode === 'original' ? null : id;
         });
 
         effect(() => {
@@ -704,6 +724,43 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         });
     }
 
+    private createDockPanels(): EmbeddedMpvDockPanelState {
+        const translateLabel = (key: string): string => {
+            this.translationsTick();
+            return this.translate.instant(key);
+        };
+        return new EmbeddedMpvDockPanelState({
+            menus: this.menus,
+            audioTracks: this.audioTracks,
+            subtitleTracks: this.subtitleTracks,
+            selectedSubtitleTrackId: this.selectedSubtitleTrackId,
+            subtitleActions: new EmbeddedMpvDockSubtitleActions({
+                controls: this.sharedControls,
+                translateLabel,
+            }),
+            playbackSpeed: this.playbackSpeed,
+            aspectOverride: this.aspectOverride,
+            translateLabel,
+            audioTrackLabel: (track, index) => this.trackLabel(track, index),
+            subtitleTrackLabel: (track, index) =>
+                this.subtitleLabel(track, index),
+            aspectLabel: (aspect) => this.aspectLabel(aspect),
+            selectAudioTrack: (trackId) => void this.selectAudioTrack(trackId),
+            selectSubtitleTrack: (trackId) =>
+                void this.selectSubtitleTrack(trackId),
+            selectSpeed: (speed) => void this.selectSpeed(speed),
+            selectAspect: (aspect) => void this.selectAspect(aspect),
+            videoFitMode: this.videoFitMode,
+            selectVideoFit: (mode) => this.selectVideoFit(mode),
+            overflowActions: () => this.dockLayout.plan().folded,
+            isRecording: this.isRecording,
+            toggleRecording: () => void this.toggleRecording(),
+            closePanels: () => this.legacyInteractions.closePopovers(),
+            playerRoot: () => this.playerRoot()?.nativeElement ?? null,
+            revealControls: () => this.legacyInteractions.revealControls(),
+        });
+    }
+
     ngOnDestroy(): void {
         this.shortcuts.detach();
         this.feedback.dispose();
@@ -764,6 +821,28 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 `${deltaSeconds >= 0 ? '+' : ''}${Math.round(deltaSeconds)}s`
             );
         }
+    }
+
+    /** Restarted from zero by the viewer; later retries keep that start. */
+    private startOverPlayback: ResolvedPortalPlayback | null = null;
+
+    startOver(): void {
+        this.legacyInteractions.revealControls();
+        if (this.isPlaying() || this.session()?.status === 'paused') {
+            void this.controller.seekTo(0);
+        } else if (this.retryEnabled()) {
+            // A failed session cannot seek: reload the file from zero.
+            this.startOverPlayback = this.playback();
+            this.controller.retry();
+        }
+    }
+
+    private withStartOver(
+        playback: ResolvedPortalPlayback
+    ): ResolvedPortalPlayback {
+        return this.startOverPlayback === playback
+            ? { ...playback, startTime: 0 }
+            : playback;
     }
 
     /** Legacy dock only; the shared controls call the adapter themselves. */
@@ -840,6 +919,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         this.legacyInteractions.revealControls();
     }
 
+    toggleMoreMenu(): void {
+        this.dockPanels.toggle('more');
+    }
     toggleAudioMenu(): void {
         this.dockPanels.toggle('audio');
     }
@@ -855,12 +937,22 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     toggleFitMenu(): void {
         this.dockPanels.toggle('fit');
     }
+    togglePictureMenu(): void {
+        this.dockPanels.toggle('picture');
+    }
+    /** Native-view picture strip: same store and commands as the panel. */
+    changePicture(change: PictureAdjustmentChange): void {
+        this.legacyInteractions.revealControls(false);
+        this.sharedControls.commands.setPictureAdjustments(
+            change.values,
+            change.commit
+        );
+    }
 
     /** Native-view fit picker lives in the dock: a CDK menu would hide MPV. */
     selectVideoFit(mode: VideoFitMode): void {
-        this.videoFitMode.set(mode);
-        const owner = this.videoFitOwner();
-        if (owner) videoFitModes.set(owner, mode);
+        if (this.multiviewSlot() === 1) this.fitStore.select(mode);
+        else this.companionFit.set(mode);
         this.menus.close('fit');
         this.legacyInteractions.scheduleControlsHide();
     }
@@ -1054,5 +1146,3 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         void this.controller.applyVolume(value);
     }
 }
-
-export type EmbeddedMpvAudioTrackView = EmbeddedMpvAudioTrack;

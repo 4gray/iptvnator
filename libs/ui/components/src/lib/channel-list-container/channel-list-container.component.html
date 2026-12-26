@@ -1,3 +1,16 @@
+@if (
+    pageHeading() && !compact() && (channelsLoading() || !showChannelViews())
+) {
+    <!-- The skeleton and the empty state below have no title of their own. -->
+    <h1 class="visually-hidden">
+        {{
+            (activeView() === 'groups'
+                ? 'CHANNELS.GROUPS'
+                : 'CHANNELS.ALL_CHANNELS'
+            ) | translate
+        }}
+    </h1>
+}
 @if (channelsLoading()) {
     <app-channel-list-loading-state
         [view]="activeView()"
@@ -26,6 +39,7 @@
                 [channels]="allViewChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
+                [pageHeading]="pageHeading()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
@@ -36,6 +50,8 @@
                 [favoriteIds]="favoriteIds()"
                 (channelSelected)="onChannelSelected($event)"
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
+                [canHide]="lockPlaylistId() !== null"
+                (hideRequested)="hideChannel($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
                 (clearSearchRequested)="onClearSearchRequested()"
@@ -47,6 +63,7 @@
                 [groupedChannels]="groupedChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
+                [pageHeading]="pageHeading()"
                 [compact]="compact()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"
@@ -63,6 +80,8 @@
                 [sidebarWidth]="sidebarWidth()"
                 (channelSelected)="onChannelSelected($event)"
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
+                [canHide]="lockPlaylistId() !== null"
+                (hideRequested)="hideChannel($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (hiddenGroupTitlesChanged)="onHiddenGroupTitlesChanged($event)"
                 (lockedGroupTitlesChanged)="onLockedGroupTitlesChanged($event)"
@@ -80,6 +99,7 @@
                 <app-favorites-view
                     [canFavorite]="canFavorite()"
                     [favorites]="favorites"
+                    [playlistId]="lockPlaylistId()"
                     [searchTerm]="workspaceSearchTerm()"
                     [channelEpgMap]="channelEpgMap()"
                     [channelIconMap]="channelIconMap()"
@@ -100,6 +120,7 @@
         @case ('recent') {
             <app-recent-view
                 [recentItems]="recentChannelItems()"
+                [playlistId]="lockPlaylistId()"
                 [searchTerm]="workspaceSearchTerm()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"

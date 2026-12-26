@@ -33,11 +33,15 @@ IPTVNATOR_TRACE_STARTUP=1 pnpm nx serve electron-backend
     - `IPTVNATOR_PERF_CAPTURE=1` enables development/test-only, redacted M3U and Xtream preload IPC request/completion markers plus count-only M3U acquire/parse/normalize, Xtream main network/JSON-transform/success-response-ready/cancel-dispatch, and renderer store phase capture; renderer wrappers emit only while the benchmark installs its Symbol hook, benchmark tooling sets the flag explicitly, and production launches must leave it unset. It also keeps count-only main-process counters (startup phases, database worker SQL statements, and their values at main-window creation and `ready-to-show`) and registers the main-only `performance:read-counters` IPC handler, which the preload does not expose; see [performance journeys](../architecture/performance-journeys.md)
     - `IPTVNATOR_PERF_COUNT_SQL=1`, together with `IPTVNATOR_PERF_CAPTURE=1`, also counts every SQL statement of the main-process and database-worker connections for `main.sqlStatementsBeforeReadyToShow`; it wraps each statement execution, including every row of a bulk insert, so only the launch journey sets it and the import benchmarks leave it unset
     - `IPTVNATOR_PERF_WORKER_PROFILING=1` enables development/test-only, request-scoped worker receive/work/response-post timestamps, thread CPU, event-loop utilization/delay, count-only playlist serialization/SQLite write/read/deserialization plus Xtream category/content/cache-clear/delete/in-source-search phase events, profiling-only worker cancel-receipt acknowledgements, valid-sample-counted isolate peak memory, and the database worker's idle-only one-shot post-GC heap probe; overlapping database requests are explicitly invalidated instead of misattributed, the performance benchmark sets the flag automatically, and production launches must leave it unset
-    - `IPTVNATOR_DISABLE_COMPILE_CACHE=1` disables the main-process V8 compile cache; `IPTVNATOR_COMPILE_CACHE_DIR=<dir>` relocates it. The startup trace reports the outcome as `compile-cache`
+    - Node's `NODE_DISABLE_COMPILE_CACHE=1` disables the main-process V8 compile cache; `IPTVNATOR_COMPILE_CACHE_DIR=<dir>` relocates it. The startup trace reports the outcome as `compile-cache`
 
 - Settings, portal request/response, and trace payloads must use
   `@iptvnator/shared/logging` or the redacting portal logger before reaching
   `console.*`; never log raw credentials while debugging.
+- External MPV stdout and stderr are decoded independently and redacted as
+  complete lines before tracing, logging or notifying the renderer. CR, LF and
+  normal stream end finish a line. Lines longer than 16,384 UTF-16 code units
+  are discarded through the next delimiter so an unredacted tail cannot escape.
 
 - If local Nx state gets weird before a rerun:
 
@@ -139,7 +143,7 @@ listener. That import and its registrations finish within the same task, so no
 renderer `invoke` can find a missing handler (`app/startup/deferred-bootstrap.ts`
 holds the scheduler and its test); the startup trace reports it as
 `deferred-events:start` and `deferred-events:done`. The cache is
-disposable; `IPTVNATOR_DISABLE_COMPILE_CACHE=1` turns it off and
+disposable; Node's `NODE_DISABLE_COMPILE_CACHE=1` turns it off and
 `IPTVNATOR_COMPILE_CACHE_DIR` relocates it (E2E runs keep it inside
 `IPTVNATOR_E2E_DATA_DIR`). nx-electron packages the backend through an
 allowlist, so `apps/electron-backend/project.json` lists `main.app.js` and
@@ -152,6 +156,23 @@ from `app.asar`. The preload is
 [workspace shell](../architecture/workspace-shell.md) for window behavior,
 [DB worker](../architecture/sqlite-db-worker.md) for worker ownership and
 [Electron security](../architecture/electron-security.md) for bridge boundaries.
+
+The build hook (`apps/electron-backend/webpack.config.cjs`) compiles the
+plain-JavaScript dependencies of the main process into `main.app.js` and
+`deferred-events.js`: axios, date-fns, debug, drizzle-orm, electron-conf, the
+proxy agents, iptv-playlist-parser and proxy-from-env, each with its own
+dependencies. Left as run-time `require` calls they were resolved and read
+from `node_modules` file by file on every launch. Electron, better-sqlite3 (a
+native addon), electron-updater, shell-path and `@noble/hashes` stay run-time
+`require` calls, and so does every dependency that is not on the hook's
+`BUNDLED_PACKAGES` list, including one added later. Put a package on the list
+only when it is plain JavaScript and reads no file from its own folder at run
+time. Bundled code must not add files, because packaging lists the
+main-process files by name: the hook turns the shared vendor chunk off and
+compiles a dependency's own `import()` into the chunk that contains it.
+`src/build/main-process-bundle.spec.ts` holds these decisions. The packaged
+`node_modules` does not change: nx-electron writes the package manifest from
+the project graph, not from what the bundle still requires.
 
 `apps/electron-backend/tsconfig.app.json` sets `"target": "ES2022"` for the
 main-process bundles (`main.js`, `main.app.js`, `deferred-events.js`) and the

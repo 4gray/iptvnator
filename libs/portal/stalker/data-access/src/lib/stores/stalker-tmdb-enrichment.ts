@@ -1,9 +1,9 @@
 import {
     TmdbEnrichmentService,
-    extractYear,
     loadTmdbMergers,
     type TmdbMatchIdentity,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import {
     stalkerVodMediaType,
     StalkerVodInfo,
@@ -11,6 +11,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { StalkerVodSource } from '../models';
 import { firstNonBlankStalkerIdText } from '../stalker-vod.utils';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('TMDB');
 
 /**
  * Async TMDB enrichment of the currently selected Stalker item. Runs after
@@ -171,6 +174,6 @@ export async function enrichStalkerSelectionWithTmdb(
         });
     } catch (error) {
         // Never degrade provider data over a malformed payload shape
-        console.warn('[TMDB] Stalker merge failed:', error);
+        logger.warn('Stalker merge failed:', error);
     }
 }

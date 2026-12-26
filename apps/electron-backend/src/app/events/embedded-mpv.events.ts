@@ -18,6 +18,7 @@ import {
     EMBEDDED_MPV_SET_SPEED,
     EMBEDDED_MPV_SET_SUBTITLE_DELAY,
     EMBEDDED_MPV_SET_SUBTITLE_STYLE,
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
     EMBEDDED_MPV_SET_SUBTITLE_TRACK,
     EMBEDDED_MPV_SET_VOLUME,
     EmbeddedMpvSubtitleStyle,
@@ -31,14 +32,23 @@ import {
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import {
+    normalizePictureAdjustments,
+    pictureAdjustmentsToMpvOptions,
+} from '@iptvnator/shared/interfaces/picture-adjustments';
+import {
     EmbeddedMpvNativeService,
     embeddedMpvNativeService,
 } from '../services/embedded-mpv-native.service';
+import { resolveHlsRedirectForEmbeddedMpv } from '../services/embedded-mpv-hls-redirect';
 import { readEmbeddedMpvSessionOptions } from '../services/embedded-mpv-session-options';
+import { adaptExternalStreamUserAgent } from './external-player-playback-request';
 import {
     waitForLoginShellPath,
     whenLoginShellPathSettled,
 } from '../startup/login-shell-path';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Embedded MPV');
 
 export default class EmbeddedMpvEvents {
     static bootstrapEmbeddedMpvEvents(): Electron.IpcMain {
@@ -64,7 +74,7 @@ function handleEmbeddedMpv<Args extends unknown[]>(
         try {
             return await handler(...(args as Args));
         } catch (error) {
-            console.error(`[Embedded MPV] ${channel} handler failed:`, error);
+            logger.error(`${channel} handler failed:`, error);
             throw error;
         }
     });
@@ -106,29 +116,67 @@ handleEmbeddedMpv(
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        picture?: unknown
     ) => {
         // Apply an explicit Off at initialization; async sid and loadfile
-        // commands can run out of order in libmpv.
+        // commands can run out of order in libmpv. Picture adjustments
+        // follow the user's extra options so the sliders stay authoritative
+        // and the first frame is already adjusted.
         const options = readEmbeddedMpvSessionOptions();
-        return getService().createSession(
-            bounds,
-            title,
-            initialVolume,
-            subtitlesOff === true
-                ? {
-                      ...options,
-                      extraOptions: [...options.extraOptions, 'sid=no'],
-                  }
-                : options
-        );
+        return getService().createSession(bounds, title, initialVolume, {
+            ...options,
+            extraOptions: [
+                ...options.extraOptions,
+                ...(picture === undefined
+                    ? []
+                    : pictureAdjustmentsToMpvOptions(
+                          normalizePictureAdjustments(picture)
+                      )),
+                ...(subtitlesOff === true ? ['sid=no'] : []),
+            ],
+        });
     }
 );
 
+async function adaptEmbeddedStreamUserAgent(
+    playback: ResolvedPortalPlayback
+): Promise<ResolvedPortalPlayback> {
+    if (!playback.streamUrl || playback.drm) {
+        return playback;
+    }
+    const request = { ...playback, url: playback.streamUrl };
+    const adapted = await adaptExternalStreamUserAgent(request);
+    return adapted === request
+        ? playback
+        : {
+              ...playback,
+              userAgent: adapted.userAgent,
+              headers: adapted.headers,
+          };
+}
+
+/** Latest load per session: a slower redirect lookup must not win a zap. */
+const latestLoadBySession = new Map<string, number>();
+let loadSequence = 0;
+
 handleEmbeddedMpv(
     EMBEDDED_MPV_LOAD_PLAYBACK,
-    (sessionId: string, playback: ResolvedPortalPlayback) =>
-        getService().loadPlayback(sessionId, playback)
+    async (sessionId: string, playback: ResolvedPortalPlayback) => {
+        const load = ++loadSequence;
+        latestLoadBySession.set(sessionId, load);
+        // Some reseller stream servers answer 401 to the QtEmbedded MAG UA;
+        // reconnects reload the adapted playback, so they keep the short UA.
+        const source = await adaptEmbeddedStreamUserAgent(playback);
+        // libmpv resolves relative HLS URIs against the pre-redirect URL
+        // (#1688), so hand it the redirect target instead.
+        const resolved = await resolveHlsRedirectForEmbeddedMpv(source);
+        if (latestLoadBySession.get(sessionId) !== load) {
+            return;
+        }
+        latestLoadBySession.delete(sessionId);
+        getService().loadPlayback(sessionId, resolved, source);
+    }
 );
 
 handleEmbeddedMpv(
@@ -187,6 +235,12 @@ handleEmbeddedMpv(
     EMBEDDED_MPV_SET_SUBTITLE_STYLE,
     (sessionId: string, style: EmbeddedMpvSubtitleStyle) =>
         getService().setSubtitleStyle(sessionId, style)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
+    (sessionId: string, values: unknown) =>
+        getService().setPictureAdjustments(sessionId, values)
 );
 
 handleEmbeddedMpv(EMBEDDED_MPV_SELECT_SUBTITLE_FILE, () =>

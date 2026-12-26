@@ -7,7 +7,7 @@ import { TrailerDialogService } from './trailer-dialog.service';
 describe('TrailerDialogService', () => {
     it('reports the modal as open until it closed', () => {
         const closed = new Subject<void>();
-        const open = jest.fn().mockReturnValue({ afterClosed: () => closed });
+        const open = vi.fn().mockReturnValue({ afterClosed: () => closed });
         TestBed.configureTestingModule({
             providers: [{ provide: MatDialog, useValue: { open } }],
         });

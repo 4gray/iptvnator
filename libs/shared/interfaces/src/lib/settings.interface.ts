@@ -1,4 +1,6 @@
 import type { AppUpdateChannel } from './app-update-channel.util';
+import type { LabsSettings } from './labs-settings';
+import type { OnlineSkipLookupConsent } from './skip-segment-online.util';
 import { Language } from './language.enum';
 import { StreamFormat } from './stream-format.enum';
 import { ThemeAccent } from './theme-accent';
@@ -54,7 +56,7 @@ export enum StartupBehavior {
  */
 export type StartupWindowMode = 'normal' | 'maximized' | 'fullscreen';
 
-export const STARTUP_WINDOW_MODES: readonly StartupWindowMode[] = [
+const STARTUP_WINDOW_MODES: readonly StartupWindowMode[] = [
     'normal',
     'maximized',
     'fullscreen',
@@ -167,6 +169,46 @@ export interface Settings {
      */
     playerUpNextCard?: boolean;
     /**
+     * Show the "Skip intro" / "Skip recap" button in the shared player
+     * controls while an episode's opening titles or recap play. The times
+     * come from the file's own chapters (Embedded MPV) or, with
+     * `playerSkipIntroOnline`, from an online lookup. On by default;
+     * missing values mean enabled.
+     */
+    playerSkipIntro?: boolean;
+    /**
+     * Jump past the intro / recap automatically, once per episode, and offer
+     * "Undo" instead of the button. Off by default; only applies while
+     * `playerSkipIntro` is on.
+     */
+    playerAutoSkipIntro?: boolean;
+    /**
+     * Whether intro and recap times of a series episode may be looked up at
+     * TheIntroDB when the file has no chapters. The request names the
+     * series, season and episode being watched, so nothing is sent until
+     * the viewer agrees: `ask` (the default, also for missing values) makes
+     * the player ask once, `on` / `off` hold the answer.
+     */
+    playerSkipIntroOnline?: OnlineSkipLookupConsent;
+    /**
+     * Preferred audio language as an ISO 639-1 code; '' or missing means
+     * none. When a stream offers an audio track in it, the shared player
+     * controls select that track.
+     */
+    playerAudioLanguage?: string;
+    /**
+     * Preferred subtitle language as an ISO 639-1 code; '' or missing means
+     * none. A video that has subtitles in it opens with them on, whatever
+     * `showCaptions` says. Not applied to live streams.
+     */
+    playerSubtitleLanguage?: string;
+    /**
+     * A track picked in the player updates the two languages above, and
+     * turning subtitles off clears the subtitle language. On by default;
+     * missing values mean enabled.
+     */
+    playerRememberTrackLanguage?: boolean;
+    /**
      * Slide the live channel list over the video in fullscreen — resting the
      * mouse on the left edge, tapping that edge on touch, or pressing `C` —
      * so a channel can be switched without leaving fullscreen. On by
@@ -208,6 +250,12 @@ export interface Settings {
      */
     startupWindowMode?: StartupWindowMode;
     /**
+     * Hide the custom renderer-drawn title bar controls (menu, minimize,
+     * maximize, close) on Windows and Linux. Useful on tiling window managers
+     * such as Hyprland, Sway, or i3. Missing means `false`.
+     */
+    hideWindowControls?: boolean;
+    /**
      * Desktop update channel: `stable` (tagged releases) or `nightly`
      * (prereleases published from every master merge). Electron only;
      * a missing value means `stable`. Mirrored into the main-process config
@@ -216,6 +264,13 @@ export interface Settings {
      * stable release exists.
      */
     updateChannel?: AppUpdateChannel;
+    /**
+     * Desktop: look for a new release once at launch. Electron only; a
+     * missing value means `true`. Mirrored into the main-process config on
+     * Save because the startup check runs before any renderer exists. The
+     * manual check in Settings → About keeps working when this is off.
+     */
+    checkForUpdatesOnStartup?: boolean;
     /** Show the desktop footer bar for external playback status */
     showExternalPlaybackBar?: boolean;
     /** Strip country/group prefixes like "US | " or "UK - " from channel names */
@@ -248,26 +303,48 @@ export interface Settings {
     vlcReuseInstance: boolean;
     remoteControl: boolean;
     remoteControlPort: number;
+    /**
+     * Desktop couch mode: navigation with a TV remote's arrows, OK and Back.
+     * Switching it on applies at once, switching it off at the next start.
+     */
+    couchMode?: boolean;
+    /**
+     * Couch mode: typed channel number = position in the live list + offset.
+     * -1 when the list starts with an entry that is not channel 1.
+     */
+    couchChannelOffset?: number;
+    /** Couch mode: play the last live channel again at start. On by default. */
+    couchResumeLastChannel?: boolean;
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
     /** Custom live recording folder path (uses system Downloads folder if not set) */
     recordingFolder?: string;
     /**
-     * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
-     * Applied on the next app start — the engine relaxes the window sandbox
-     * for its preload frame pump, which is fixed at window creation.
+     * Embedded MPV compatibility mode: keep the native-view engine instead
+     * of frame-copy, the default wherever its runtime is usable (macOS Apple
+     * Silicon, Windows, Linux x64). Applied on the next app start —
+     * frame-copy relaxes the window sandbox for its preload frame pump,
+     * which is fixed at window creation.
      */
-    embeddedMpvFrameCopy?: boolean;
+    embeddedMpvNativeView?: boolean;
     /**
      * Extra libmpv options for the embedded engine, one `key=value` per line
      * (no leading `--`), applied on every engine after the built-in options
      * and the network defaults, so a line here overrides them. Keys the
      * embed depends on (`EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS`) are refused by
      * the form and skipped at session creation. Mirrored into the
-     * main-process config like `embeddedMpvFrameCopy`; a change applies to
+     * main-process config like `embeddedMpvNativeView`; a change applies to
      * the next embedded session.
      */
     embeddedMpvExtraOptions?: string;
+    /**
+     * Frame-copy engine: always render at the viewport's (screen) size.
+     * Off by default: while no subtitle track is selected, the helper
+     * renders at the video's own size and the canvas scales it up, which
+     * saves most of the copy and upload energy on large windows. Mirrored
+     * into the main-process config; applies to the next session.
+     */
+    embeddedMpvScreenResolution?: boolean;
     /**
      * Reload a dropped embedded MPV stream automatically (mpv error, or EOF
      * on a live stream) with capped backoff. Default on; only a stream that
@@ -288,6 +365,12 @@ export interface Settings {
      * carry meta rows the overlay cannot hold.
      */
     showCoverTitles?: boolean;
+    /**
+     * Xtream movie grids: one card for the versions (HD, 4K, a second upload)
+     * of a film. Off by default. Desktop only, where the movie page offers
+     * the versions behind the card.
+     */
+    groupMovieVersions?: boolean;
     /**
      * Favorites, Recently viewed and Watched: a "This source / All sources"
      * switch in their header while a source is open (default), or always
@@ -315,6 +398,23 @@ export interface Settings {
      * Only meaningful for Xtream playlists in Electron.
      */
     preferUploadedEpgOverXtream?: boolean;
+    /**
+     * When true, a channel logo from the XMLTV guide (`<channel><icon>`)
+     * replaces the logo the playlist or provider supplies. When false
+     * (default), the guide's logo only fills channels that have none.
+     * Applies to M3U playlists and Xtream live channels.
+     */
+    preferEpgChannelLogos?: boolean;
+    /**
+     * Legacy: the switch of web catch-up before it became the `webCatchUp`
+     * lab. Only read once, by `labsWithLegacySwitches`.
+     */
+    webXtreamCatchUp?: boolean;
+    /**
+     * Legacy: the switch of the Stalker catalog copy before it became the
+     * `stalkerCatalog` lab. Only read once, by `labsWithLegacySwitches`.
+     */
+    stalkerLocalCatalog?: boolean;
     /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF
@@ -348,6 +448,12 @@ export interface Settings {
      * counts as interaction. Default 15.
      */
     parentalLockRelockMinutes?: ParentalLockRelockMinutes;
+    /**
+     * Settings → Labs: experimental features, all off by default and
+     * switched immediately (not through the staged settings form). See
+     * `labs-settings.ts`.
+     */
+    labs?: LabsSettings;
 }
 
 export type ParentalLockRelockMinutes = 0 | 5 | 15 | 30 | 60;

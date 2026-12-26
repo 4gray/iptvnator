@@ -13,14 +13,11 @@ import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
     XTREAM_DATA_SOURCE,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
-import {
-    RecordingsService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { RecordingsService } from '@iptvnator/services/recordings';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';

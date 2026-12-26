@@ -3,8 +3,8 @@ import type {
     NavigationExtras,
     Router,
 } from '@angular/router';
-import type { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import type { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import type { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import type { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 
 import { CATEGORY_SCOPE_CLEAR_NAVIGATION } from '../workspace-shell/services/helpers/workspace-shell-constants';
 

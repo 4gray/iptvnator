@@ -507,8 +507,9 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
         0
     );
     expect(playerBox.y).toBeCloseTo(headerBox.y + headerBox.height, 0);
-    expect(heartBox.x).toBeCloseTo(menuBox.x, 0);
-    expect(heartBox.y + heartBox.height).toBeLessThanOrEqual(menuBox.y);
+    // Side by side on the name line.
+    expect(heartBox.x + heartBox.width).toBeLessThanOrEqual(menuBox.x);
+    expect(heartBox.y).toBeCloseTo(menuBox.y, 0);
     const sidebarToggle = page.locator('.collection-sidebar-toggle');
     const hideFolders = panel(page).getByRole('button', {
         name: 'Hide channel folders',
@@ -566,15 +567,15 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
         'true'
     );
 
-    const folderActions = page.locator(
-        '[data-test-id="favorite-folder-actions"]'
-    );
+    // "Without folder" has nothing to rename or delete; selecting sits in the
+    // page menu, with or without folders.
     await expect(
-        list(page).getByRole('button', { name: 'Select', exact: true })
+        page.locator('[data-test-id="favorite-folder-actions"]')
     ).toHaveCount(0);
-    await folderActions.press('Enter');
+    const pageMenu = page.locator('[data-test-id="collection-more-actions"]');
+    await pageMenu.press('Enter');
     await page
-        .getByRole('menuitem', { name: 'Select', exact: true })
+        .getByRole('menuitem', { name: 'Select channels', exact: true })
         .press('Enter');
     const selectAll = list(page).getByRole('checkbox', {
         name: 'Select all shown',
@@ -602,7 +603,7 @@ test('@m3u @xtream @collections upgrades the old flat list and organizes it with
         .getByRole('button', { name: 'Move', exact: true })
         .click();
     await expect(titles(page)).toHaveText(['Synthetic duplicate URL']);
-    await expect(folderActions).toBeFocused();
+    await expect(pageMenu).toBeFocused();
 
     await folder(page, 'Synthetic folder').click();
     await expect(titles(page)).toHaveText([
@@ -801,7 +802,7 @@ test('@m3u @collections adds and moves from a playlist and filters by search and
         dialog(page).getByRole('textbox', { name: 'Folder name' })
     ).toBeFocused();
     const fieldGap = await dialog(page)
-        .locator('mat-form-field')
+        .locator('app-field')
         .evaluateAll(
             ([destination, name]) =>
                 name.getBoundingClientRect().top -

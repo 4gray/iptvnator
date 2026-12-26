@@ -379,7 +379,7 @@ test.describe('Settings', () => {
     }) => {
         // Offline, or rate-limited by api.github.com: the release check never
         // answers, yet the installed version is known locally.
-        await page.route('**/repos/4gray/iptvnator/releases*', (route) =>
+        await page.route('**/repos/4gray/iptvnator/releases**', (route) =>
             route.abort()
         );
         await openSettings(page);
@@ -412,7 +412,7 @@ test.describe('Settings', () => {
         // The rail link's tooltip is still up after the click that opened
         // settings, and a visible tooltip consumes Escape: move on and wait
         // for it to finish closing first.
-        await page.locator('.settings-group__header h2').click();
+        await page.locator('.settings-group__header h1').click();
         await expect(page.locator('.mat-mdc-tooltip')).toHaveCount(0);
         await page.keyboard.press('Escape');
 
@@ -583,8 +583,9 @@ test.describe('Settings', () => {
         );
         await expect(search).toBeEnabled();
 
-        // "subtitles" is a keyword of the "Show subtitles" row, which lives
-        // on the Playback page: the result leads there from General.
+        // "subtitles" is a keyword of the "Show subtitles" row and of the two
+        // track language rows, all on the Playback page: the result leads
+        // there from General.
         await search.fill('subtitles');
         await expect(page).toHaveURL(/\/workspace\/settings\/general\?q=subtitles$/);
         await expect(
@@ -593,7 +594,7 @@ test.describe('Settings', () => {
         await expect(page.locator('app-settings-general-section')).toHaveCount(0);
         await expect(
             page.locator('[data-test-id="settings-section-matches-playback"]')
-        ).toHaveText('1');
+        ).toHaveText('3');
         await expect(
             page.locator('[data-test-id="settings-section-matches-general"]')
         ).toHaveText('0');
