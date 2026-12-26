@@ -8,9 +8,13 @@ const time = `(${digit.repeat(14)} [+-]${digit.repeat(4)})`;
 const times = `start="${time}"(?: stop="${time}")?`;
 const channelId = String.raw`channel="([\w.:+-]+)"`;
 const attributes = `(?:${channelId} )?${times}(?: ${channelId})?`;
-// Exclude entities, markup (including ]]>), CR normalization, invalid XML 1.0
-// characters and surrogate pairs. SAX handles all of these cases.
-const text = String.raw`([^<>&\x00-\x08\x0B-\x1F\uD800-\uDFFF\uFFFE\uFFFF]*)`;
+// Leave CR normalization, invalid XML 1.0 characters and surrogate pairs to SAX.
+const unsupported = String.raw`\x00-\x08\x0B-\x1F\uD800-\uDFFF\uFFFE\uFFFF`;
+const plain = `[^<>&${unsupported}]*`;
+// A single whole-field section. Stop at the first ']' so we never cross
+// a CDATA terminator or combine adjacent sections. SAX handles the rest.
+const cdata = String.raw`<!\[CDATA\[[^\]${unsupported}]*\]\]>`;
+const text = `(${plain}|${cdata})`;
 const lang = String.raw`(?: lang="([\w-]*)")?`;
 const field = (name: string) => `${lang}>${text}</${name}>`;
 // Capture the empty tag separately. SAX emits one empty value for <desc/>
@@ -32,6 +36,13 @@ const simpleProgramme = new RegExp(
         '</programme>',
     'y'
 );
+
+function fieldValue(raw: string): string {
+    // Plain text cannot begin with '<'. CDATA contents are always literal.
+    return (
+        raw[0] === '<' ? raw.slice('<![CDATA['.length, -']]>'.length) : raw
+    ).trim();
+}
 
 export function readSimpleProgrammes(
     chunk: string,
@@ -76,23 +87,35 @@ export function readSimpleProgrammes(
             start: begin,
             stop: end,
             channel: channel ?? leadingChannel,
-            title: [{ lang: titleLang || '', value: title.trim() }],
+            title: [{ lang: titleLang || '', value: fieldValue(title) }],
             desc:
                 desc === undefined
                     ? []
-                    : [{ lang: descLang || '', value: desc.trim() }],
+                    : [{ lang: descLang || '', value: fieldValue(desc) }],
             category:
                 category === undefined
                     ? []
-                    : [{ lang: categoryLang || '', value: category.trim() }],
+                    : [
+                          {
+                              lang: categoryLang || '',
+                              value: fieldValue(category),
+                          },
+                      ],
             date: '',
             episodeNum:
                 episodeNumber === undefined
                     ? []
-                    : [{ system: episodeSystem, value: episodeNumber.trim() }],
+                    : [
+                          {
+                              system: episodeSystem,
+                              value: fieldValue(episodeNumber),
+                          },
+                      ],
             icon: src ? [{ src, width: undefined, height: undefined }] : [],
             rating:
-                value === undefined ? [] : [{ system, value: value.trim() }],
+                value === undefined
+                    ? []
+                    : [{ system, value: fieldValue(value) }],
         });
     }
     return from;

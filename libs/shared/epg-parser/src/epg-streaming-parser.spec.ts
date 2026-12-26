@@ -398,6 +398,57 @@ describe('streamed XMLTV programme batches', () => {
         }
     });
 
+    function expectSaxInput(xml: string, expected: string) {
+        const reference = parse([xml], false);
+        const writes = vi.spyOn(SaxesParser.prototype, 'write');
+        try {
+            expect(parse([xml], true)).toStrictEqual(reference);
+            expect(writes.mock.calls.map(([chunk]) => chunk).join('')).toBe(
+                expected
+            );
+        } finally {
+            writes.mockRestore();
+        }
+        return reference;
+    }
+
+    it('skips SAX for complete CDATA fields and keeps their text literal', () => {
+        const listing = channelFirst(
+            '<title lang="fr"><![CDATA[ Café &amp; <HD> ]]></title>' +
+                '<desc><![CDATA[Line 1\n</programme> & line 2]]></desc>' +
+                '<category lang="en"><![CDATA[]]></category>' +
+                icon +
+                '<episode-num system="onscreen"><![CDATA[ S1 E2 ]]></episode-num>' +
+                '<rating system="age"><value><![CDATA[ 6+ ]]></value></rating>'
+        );
+        const mixed = programme(
+            '<title>Text</title><desc><![CDATA[<br>]]></desc>'
+        );
+        const xml = header + plain + listing + mixed + detailed + '</tv>';
+        const reference = expectSaxInput(xml, header + plain + '</tv>');
+        for (let i = 1; i < listing.length; i++) {
+            const cut = header.length + plain.length + i;
+            expect(
+                parse([xml.slice(0, cut), xml.slice(cut)], true)
+            ).toStrictEqual(reference);
+        }
+    });
+
+    it.each([
+        'Before <![CDATA[after]]>',
+        '<![CDATA[first]]><![CDATA[second]]>',
+        '<![CDATA[one] two]]>',
+        '<![CDATA[one\r\ntwo]]>',
+        '<![CDATA[🎬]]>',
+    ])(
+        'leaves complex CDATA with SAX and resumes at the next listing (case %#)',
+        (text) => {
+            const prefix = header + plain + programme(`<title>${text}</title>`);
+            const xml = prefix + illustrated + '</tv>';
+            expectSaxInput(xml, prefix + '</tv>');
+        }
+    );
+
     it('reads channel names and programme texts from CDATA sections', () => {
         const xml =
             '<tv><channel id="test"><display-name><![CDATA[Arts & Culture]]></display-name></channel>' +
@@ -462,6 +513,8 @@ describe('streamed XMLTV programme batches', () => {
                 gap +
                 detailed +
                 gap +
+                programme('<title><![CDATA[First\nSecond]]></title>') +
+                gap +
                 illustrated +
                 '<bad></tv>';
             const message = (fast: boolean) => {
@@ -489,6 +542,9 @@ describe('streamed XMLTV programme batches', () => {
     it.each([
         '<title>unescaped & text</title>',
         '<title>bad ]]></title>',
+        '<title><![CDATA[bad\u0000text]]></title>',
+        '<title><![CDATA[open</title>',
+        '<title><![CDATA[closed]]><bad></title>',
         '<title>bad\u0000</title>',
         '<title>bad\uffff</title>',
         '<title>bad</desc>',
