@@ -91,6 +91,8 @@ export class MiniPlayerChannelService {
                 channelId: row.id,
                 streamUrl: row.url,
                 m3uChannel: row,
+                // Lets the resolver play this row without a second read.
+                m3uUpdateDate: playlist.updateDate ?? null,
             };
         }
         const playback = await this.resolver.resolvePlayback(item);
