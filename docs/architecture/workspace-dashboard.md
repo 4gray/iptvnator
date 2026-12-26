@@ -519,7 +519,10 @@ all, and none inside the hero.
        imported library, hiding itself below five matched cards; its rail
        label names the seed ("Because you watched X") when exactly one
        seed contributed. `trendingCards` shows TMDB's weekly trending and
-       falls back to a prefilled global search for unmatched titles.
+       falls back to a prefilled global search for unmatched titles. Both
+       open the copy whose source responds; a title held only by a source
+       that does not is dropped from the recommendations and searched for
+       from the trending rail.
        Contracts: `docs/architecture/tmdb-metadata-enrichment.md`
        ("Dashboard Integration").
     6. `sourceCards` — maps `recentPlaylists()` to rail cards. `recentPlaylists()`

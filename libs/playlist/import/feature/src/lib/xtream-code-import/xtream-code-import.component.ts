@@ -23,10 +23,8 @@ import { MatIcon } from '@angular/material/icon';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import {
-    createXtreamConnectionTestState,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { createXtreamConnectionTestState } from '@iptvnator/services/xtream-connection-test-state';
 import { XtreamContentSelectionComponent } from '@iptvnator/ui/components';
 import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/password-visibility-toggle';
 import {

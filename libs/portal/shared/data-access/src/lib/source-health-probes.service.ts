@@ -1,15 +1,16 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import {
     DataService,
-    PortalStatusService,
     SettingsStore,
     withSourceProbe,
 } from '@iptvnator/services';
+import { PortalStatusService } from '@iptvnator/services/portal-status';
 import { StalkerSourceHealthService } from '@iptvnator/portal/stalker/data-access';
 import {
     PlaylistMeta,
     SourceProbeContext,
     SourceHealthResult,
+    sourceHealthError,
     sourceHealthUnknown,
     sourceHealthType,
     accountHealth,
@@ -41,70 +42,77 @@ export class SourceHealthProbesService {
                             .trustedInsecureTlsHosts?.() ?? [],
                     probe,
                 });
-            case 'xtream': {
-                const data = withSourceProbe(this.data, probe, signal);
-                let failure: unknown;
-                for (const action of [
-                    'get_account_info',
-                    null,
-                    'get_profile',
-                ]) {
-                    try {
-                        const response = await data.sendIpcEvent<{
-                            payload?: XtreamPortalStatusResponseLike;
-                        }>('XTREAM_REQUEST', {
-                            url: p.serverUrl,
-                            ...(p.userAgent?.trim()
-                                ? { userAgent: p.userAgent.trim() }
-                                : {}),
-                            params: {
-                                username: p.username,
-                                password: p.password,
-                                ...(action ? { action } : {}),
-                            },
-                            suppressErrorLog: true,
-                        });
-                        if (!response?.payload?.user_info) continue;
-                        this.injector
-                            .get(PortalStatusService)
-                            .rememberXtreamResponse(
-                                p.serverUrl!,
-                                p.username!,
-                                p.password!,
-                                response.payload,
-                                p.userAgent
-                            );
-                        const info = response.payload.user_info;
-                        if (
-                            info.auth === false ||
-                            info.auth === 0 ||
-                            info.auth === '0'
-                        ) {
-                            const explicit = accountHealth(info.status);
-                            return explicit.confirmedInactive
-                                ? explicit
-                                : {
-                                      ...sourceHealthUnknown('auth'),
-                                      state: 'inactive',
-                                  };
-                        }
-                        return accountHealth(
-                            info.status,
-                            resolveXtreamPortalExpiration(response.payload) ??
-                                undefined,
-                            info.auth === true ||
-                                info.auth === 1 ||
-                                info.auth === '1'
-                        );
-                    } catch (error) {
-                        failure = error;
-                    }
-                }
-                if (failure) throw failure;
-                return sourceHealthUnknown('invalid');
-            }
+            case 'xtream':
+                return this.checkXtream(p, probe, signal);
             default:
                 return sourceHealthUnknown();
         }
+    }
+
+    private async checkXtream(
+        p: PlaylistMeta,
+        probe: SourceProbeContext,
+        signal?: AbortSignal
+    ): Promise<SourceHealthResult> {
+        const data = withSourceProbe(this.data, probe, signal);
+        let failure: unknown;
+        for (const action of ['get_account_info', null, 'get_profile']) {
+            try {
+                const response = await data.sendIpcEvent<{
+                    payload?: XtreamPortalStatusResponseLike;
+                }>('XTREAM_REQUEST', {
+                    url: p.serverUrl,
+                    ...(p.userAgent?.trim()
+                        ? { userAgent: p.userAgent.trim() }
+                        : {}),
+                    params: {
+                        username: p.username,
+                        password: p.password,
+                        ...(action ? { action } : {}),
+                    },
+                    suppressErrorLog: true,
+                });
+                if (!response?.payload?.user_info) continue;
+                this.injector
+                    .get(PortalStatusService)
+                    .rememberXtreamResponse(
+                        p.serverUrl!,
+                        p.username!,
+                        p.password!,
+                        response.payload,
+                        p.userAgent
+                    );
+                const info = response.payload.user_info;
+                if (
+                    info.auth === false ||
+                    info.auth === 0 ||
+                    info.auth === '0'
+                ) {
+                    const explicit = accountHealth(info.status);
+                    return explicit.confirmedInactive
+                        ? explicit
+                        : {
+                              ...sourceHealthUnknown('auth'),
+                              state: 'inactive',
+                          };
+                }
+                return accountHealth(
+                    info.status,
+                    resolveXtreamPortalExpiration(response.payload) ??
+                        undefined,
+                    info.auth === true || info.auth === 1 || info.auth === '1'
+                );
+            } catch (error) {
+                // Two failures open the connectivity guard, and its
+                // refusal of the next request says nothing about the
+                // portal: the failure that opened it does.
+                if (failure && sourceHealthError(error).reason === 'paused') {
+                    break;
+                }
+                failure = error;
+            }
+        }
+        if (failure) throw failure;
+        return sourceHealthUnknown('invalid');
     }
 }

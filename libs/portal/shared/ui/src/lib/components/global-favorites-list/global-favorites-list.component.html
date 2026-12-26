@@ -1,8 +1,10 @@
 @if (folderView(); as folders) {
-    <app-favorite-folders-toolbar
-        [view]="folders"
-        (keydown.escape)="onSelectionEscape($event)"
-    />
+    @if (folders.folders().length || folders.selectionMode()) {
+        <app-favorite-folders-toolbar
+            [view]="folders"
+            (keydown.escape)="onSelectionEscape($event)"
+        />
+    }
 }
 <div
     appChannelScrollFocus
@@ -80,7 +82,7 @@
         @let showFolderActions =
             !folderView()?.selectionMode() && !!folderView()?.canFile(ch);
         <app-channel-list-item
-            [class.stack-actions]="showFolderActions"
+            [class.even-rows]="!!folderView()?.canFile(ch)"
             [isDraggable]="
                 canDragDrop() ||
                 (canDragToFolder() && !!folderView()?.canFile(ch))
@@ -97,6 +99,7 @@
             (dragEnded)="onDragEnded(ch)"
             [logo]="ch.logo"
             [name]="ch.name"
+            [sourceLabel]="sourceLabel(ch)"
             [disabled]="isUnavailable(ch)"
             [hidden]="hiding.isHidden(ch.playlistId, ch.m3uChannel)"
             [statusLabel]="
@@ -125,7 +128,8 @@
             [catchupDays]="catchupDays(ch)"
             [showFavoriteButton]="!folderView()?.selectionMode()"
             [isFavorite]="isChannelFavorite(ch)"
-            [showProgramInfoButton]="true"
+            [showProgramDetails]="true"
+            [showFavoriteMark]="mode() !== 'favorites'"
             [showDetailsContextMenu]="
                 !folderView()?.selectionMode() && hasChannelContextMenu(ch)
             "

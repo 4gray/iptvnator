@@ -29,6 +29,7 @@ import {
 } from '../database/operations/category.operations';
 import {
     clearXtreamImportCache,
+    contentRowsAsText,
     getContent,
     getContentHead,
     getContentByXtreamId,
@@ -173,11 +174,12 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         const payload = message.payload as {
             playlistId: string;
             type: 'live' | 'movie' | 'series';
+            text?: boolean;
             categorySelection?: CategorySelectionSnapshot;
         };
         const capturePhase =
             createWorkerPerformancePhaseAdapter(performanceCapture);
-        return getContent(
+        const rows = getContent(
             db,
             payload.playlistId,
             payload.type,
@@ -186,6 +188,7 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
                 ? []
                 : [payload.categorySelection])
         );
+        return payload.text === true ? rows.then(contentRowsAsText) : rows;
     },
     DB_GET_CONTENT_HEAD: ({ db, message }) => {
         const payload = message.payload as {

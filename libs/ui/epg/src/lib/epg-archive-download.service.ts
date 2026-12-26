@@ -1,6 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { DownloadsService, type DownloadStartInput } from '@iptvnator/services';
+import {
+    DownloadsService,
+    type DownloadStartInput,
+} from '@iptvnator/services/downloads';
 
 @Injectable({ providedIn: 'root' })
 export class EpgArchiveDownloadService {
