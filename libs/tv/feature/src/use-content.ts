@@ -13,6 +13,24 @@ import type { Route } from './navigation';
 import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
 const EMPTY_HOME: Media[] = [];
 
+async function homeTitles(client: ProviderClient, signal: AbortSignal) {
+    const failures: unknown[] = [];
+    const lists = await loadHomeCatalogues(client, signal, (kind) =>
+        client
+            .catalog(kind, '', 0, '', signal)
+            .then((c) => c.items.slice(0, 12))
+            .catch((error: unknown) => {
+                failures.push(error);
+                return [];
+            })
+    );
+    if (failures.length === 3)
+        throw failures.every(exceedsSizeLimit)
+            ? failures[0]
+            : new Error('Catalog unavailable');
+    return [...lists[0], ...lists[1], ...lists[2]];
+}
+
 export function useContent(
     route: Route,
     provider: { current?: ProviderClient },
@@ -83,25 +101,8 @@ export function useContent(
         setBusy(true);
         const load = async () => {
             if (route.view === 'home') {
-                const failures: unknown[] = [];
-                const lists = await loadHomeCatalogues(
-                    client,
-                    job.signal,
-                    (kind) =>
-                        client
-                            .catalog(kind, '', 0, '', job.signal)
-                            .then((c) => c.items.slice(0, 12))
-                            .catch((error: unknown) => {
-                                failures.push(error);
-                                return [];
-                            })
-                );
-                if (failures.length === 3)
-                    throw failures.every(exceedsSizeLimit)
-                        ? failures[0]
-                        : new Error('Catalog unavailable');
+                const items = await homeTitles(client, job.signal);
                 if (lane.owns(job)) {
-                    const items = [...lists[0], ...lists[1], ...lists[2]];
                     setHome(items);
                     // Catalog rows often have only posters. Fill the featured
                     // title's actual provider backdrop without holding the page.
