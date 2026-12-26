@@ -33,6 +33,7 @@ describe('live subtitles lab options', () => {
             targetLanguage: 'pt-BR',
             sourceLanguage: 'de',
             holdLivePicture: false,
+            voiceOver: true,
         };
         expect(normalizeLiveSubtitlesLabOptions(stored)).toEqual(stored);
         expect(
@@ -52,6 +53,7 @@ describe('live subtitles lab options', () => {
                 targetLanguage: 'Russian!',
                 sourceLanguage: 5,
                 holdLivePicture: 'no',
+                voiceOver: 'yes',
             },
         ],
         [{ engineUrl: `ws://${'a'.repeat(400)}`, targetLanguage: '' }],

@@ -30,6 +30,10 @@ class SessionState:
     votes: dict[str, float] = field(default_factory=dict)
     foreign_run: list[str] = field(default_factory=list)
     context: list[tuple[str, str]] = field(default_factory=list)
+    #: Counts seeks and channel changes; work begun before one is dropped.
+    run: int = 0
+    #: The voice-over speaks with the higher voice of its language.
+    high_voice: bool = False
 
     def reset_context(self) -> None:
         self.context.clear()

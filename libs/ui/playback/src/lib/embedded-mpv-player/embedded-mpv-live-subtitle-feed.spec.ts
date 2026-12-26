@@ -11,6 +11,7 @@ function setup() {
     const bridge = {
         setEmbeddedMpvAudioAhead: vi.fn(() => Promise.resolve()),
         setEmbeddedMpvPaused: vi.fn(() => Promise.resolve(null)),
+        setEmbeddedMpvDucking: vi.fn(() => Promise.resolve()),
         onEmbeddedMpvAudioAhead: vi.fn((callback: typeof listener) => {
             listener = callback;
             return () => {
@@ -20,7 +21,8 @@ function setup() {
     };
     const feed = new EmbeddedMpvLiveSubtitleFeed(
         ID,
-        bridge as unknown as EmbeddedMpvLiveSubtitleBridge
+        bridge as unknown as EmbeddedMpvLiveSubtitleBridge,
+        () => 1.3
     );
     const audio = vi.fn();
     const unavailable = vi.fn();
@@ -70,6 +72,14 @@ describe('EmbeddedMpvLiveSubtitleFeed', () => {
         expect(unavailable).not.toHaveBeenCalled();
         emit({ sessionId: ID, type: 'unavailable' });
         expect(unavailable).toHaveBeenCalledTimes(1);
+    });
+
+    it('lowers the sound of its session for a voice-over and reports the player volume', () => {
+        const { bridge, feed } = setup();
+        feed.duck(0.18);
+        expect(bridge.setEmbeddedMpvDucking).toHaveBeenCalledWith(ID, 0.18);
+        // mpv goes above 100%; the voice does not.
+        expect(feed.volume).toBe(1);
     });
 
     it('says when the stream was loaded again', () => {

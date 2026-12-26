@@ -185,4 +185,17 @@ describe('SettingsLiveSubtitlesSectionComponent', () => {
         });
         expect(source.checked).toBe(true);
     });
+
+    it('saves the voice-over switch and puts it back when saving fails', async () => {
+        const { facade } = setup(false);
+        const source = { checked: true };
+        await fixture.componentInstance.onToggleVoice({
+            checked: true,
+            source,
+        } as never);
+        expect(facade.setOptions).toHaveBeenCalledWith('liveSubtitles', {
+            voiceOver: true,
+        });
+        expect(source.checked).toBe(false);
+    });
 });

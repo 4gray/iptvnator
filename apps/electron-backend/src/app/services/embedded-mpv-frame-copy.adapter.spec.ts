@@ -438,6 +438,18 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(() => adapter.setAudioAhead('ended', false)).not.toThrow();
     });
 
+    it('lowers the sound for a voice-over and restores it', () => {
+        const sessionId = createSession();
+
+        adapter.setDucking(sessionId, 0.18);
+        expect(child.stdin.written.at(-1)).toBe('duck\tvalue=0.180\n');
+
+        adapter.setDucking(sessionId, 1);
+        expect(child.stdin.written.at(-1)).toBe('duck\tvalue=1.000\n');
+
+        expect(() => adapter.setDucking('ended', 1)).not.toThrow();
+    });
+
     it('sends the subtitle protocol commands over stdin', () => {
         const sessionId = createSession();
 

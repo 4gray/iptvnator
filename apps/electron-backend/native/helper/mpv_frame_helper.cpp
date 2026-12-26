@@ -838,6 +838,30 @@ void handleRecordCommand(const Command& command) {
     g_state.dirty = true;
 }
 
+/* Lowers the programme's sound under a voice-over. It is a filter of its
+ * own, so the volume the viewer set and the reported volume stay as they are.
+ * The filter is added on the first call (the renderer asks for level 1 when
+ * a voice-over starts): adding it restarts the audio chain once. */
+void setDucking(double level) {
+    static bool added = false;
+    if (!added) {
+        const char* add[] = {"af", "add",
+                             "@iptvnator-duck:lavfi=[volume=volume=1]",
+                             nullptr};
+        if (mpv_command(g_state.mpv, add) < 0) return;
+        added = true;
+    }
+    const std::string value = std::to_string(level);
+    const char* args[] = {"af-command", "iptvnator-duck", "volume",
+                          value.c_str(), "volume", nullptr};
+    /* A filter that was just added, or whose chain is being rebuilt, does
+     * not take commands for a moment. */
+    for (int attempt = 0; attempt < 8; attempt++) {
+        if (mpv_command(g_state.mpv, args) >= 0) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+    }
+}
+
 void handleCommand(const Command& command) {
     if (command.name == "load") {
         handleLoadCommand(command);
@@ -946,6 +970,8 @@ void handleCommand(const Command& command) {
         g_state.pipeline.setPublishing(command.getDouble("value", 1) != 0);
     } else if (command.name == "audio-ahead") {
         g_state.audioAhead.setEnabled(command.getDouble("value", 0) != 0);
+    } else if (command.name == "duck") {
+        setDucking(std::clamp(command.getDouble("value", 1), 0.0, 1.0));
     } else if (command.name == "quit") {
         g_state.running.store(false);
         mpv_wakeup(g_state.mpv);

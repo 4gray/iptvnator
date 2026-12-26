@@ -11,6 +11,7 @@ import {
     EMBEDDED_MPV_SELECT_SUBTITLE_FILE,
     EMBEDDED_MPV_SET_ASPECT,
     EMBEDDED_MPV_SET_AUDIO_AHEAD,
+    EMBEDDED_MPV_SET_DUCKING,
     EMBEDDED_MPV_SET_VIDEO_FIT,
     EMBEDDED_MPV_SET_AUDIO_TRACK,
     EMBEDDED_MPV_SET_BOUNDS,
@@ -307,6 +308,16 @@ handleEmbeddedMpv(
             throw new Error('Invalid embedded MPV audio request.');
         }
         getService().setAudioAhead(sessionId, enabled);
+    }
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_SET_DUCKING,
+    (sessionId: string, level: number) => {
+        if (typeof sessionId !== 'string' || !Number.isFinite(level)) {
+            throw new Error('Invalid embedded MPV ducking request.');
+        }
+        getService().setDucking(sessionId, Math.max(0, Math.min(1, level)));
     }
 );
 

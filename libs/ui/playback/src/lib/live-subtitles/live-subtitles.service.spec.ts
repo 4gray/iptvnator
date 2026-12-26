@@ -122,8 +122,26 @@ describe('LiveSubtitlesService', () => {
         expect(
             JSON.parse(FakeEngineSocket.last.sent[0] as string)
         ).toMatchObject({ sourceLanguage: 'tr', targetLanguage: 'de' });
+        expect(
+            JSON.parse(FakeEngineSocket.last.sent[0] as string)
+        ).not.toHaveProperty('voice');
         run.stop();
         expect(FakeEngineSocket.last.closed).toBe(true);
+    });
+
+    it('asks the engine for the voice-over when the option is on', () => {
+        stubBrowser();
+        const { service } = setup(true, { voiceOver: true });
+        const run = service.start(
+            new FakeVideo().asVideo(),
+            () => false,
+            () => undefined
+        );
+        FakeEngineSocket.last.open();
+        expect(
+            JSON.parse(FakeEngineSocket.last.sent[0] as string)
+        ).toMatchObject({ voice: true });
+        run.stop();
     });
 
     it('remembers once, and only for a while, that a reload was for the subtitles', () => {

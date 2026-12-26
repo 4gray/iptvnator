@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Indícalo si el motor se equivoca de idioma.",
             "SOURCE_AUTO": "Detectar",
             "HOLD": "Retener la imagen en directo",
-            "HOLD_HINT": "Los canales en directo se pausan una vez unos segundos al empezar los subtítulos, para que cada línea llegue antes de que se diga. Sin esto, las líneas aparecen tarde."
+            "HOLD_HINT": "Los canales en directo se pausan una vez unos segundos al empezar los subtítulos, para que cada línea llegue antes de que se diga. Sin esto, las líneas aparecen tarde.",
+            "VOICE": "Leer la traducción en voz alta",
+            "VOICE_HINT": "Cada línea traducida también se pronuncia, y el sonido del programa se baja mientras tanto. El motor descarga una voz para el idioma de los subtítulos la primera vez. Algunos idiomas aún no tienen voz."
         }
     }
 }

@@ -17,6 +17,11 @@ export interface LiveSubtitlesLabOptions {
      * before the picture reaches it.
      */
     holdLivePicture: boolean;
+    /**
+     * Speak each translated line aloud over the programme's own sound,
+     * which is lowered while a line is spoken.
+     */
+    voiceOver: boolean;
 }
 
 export const DEFAULT_LIVE_SUBTITLES_ENGINE_URL = 'ws://127.0.0.1:8765';
@@ -26,6 +31,7 @@ export const DEFAULT_LIVE_SUBTITLES_LAB_OPTIONS: LiveSubtitlesLabOptions = {
     targetLanguage: '',
     sourceLanguage: 'auto',
     holdLivePicture: true,
+    voiceOver: false,
 };
 
 /**
@@ -123,6 +129,7 @@ export function normalizeLiveSubtitlesLabOptions(
                 ? sourceLanguage
                 : 'auto',
         holdLivePicture: options['holdLivePicture'] !== false,
+        voiceOver: options['voiceOver'] === true,
     };
 }
 
@@ -170,6 +177,8 @@ export const LIVE_SUBTITLES_LAB: LabDefinition<LiveSubtitlesLabOptions> = {
         'captions',
         'speech',
         'whisper',
+        'voice',
+        'dubbing',
         'language',
     ],
     defaultOptions: DEFAULT_LIVE_SUBTITLES_LAB_OPTIONS,

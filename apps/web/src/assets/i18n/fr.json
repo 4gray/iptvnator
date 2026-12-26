@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "À définir si le moteur se trompe de langue.",
             "SOURCE_AUTO": "Détecter",
             "HOLD": "Retenir l'image du direct",
-            "HOLD_HINT": "Les chaînes en direct se mettent une fois en pause quelques secondes au démarrage des sous-titres, pour que chaque ligne arrive avant d'être prononcée. Sans cela, les lignes apparaissent en retard."
+            "HOLD_HINT": "Les chaînes en direct se mettent une fois en pause quelques secondes au démarrage des sous-titres, pour que chaque ligne arrive avant d'être prononcée. Sans cela, les lignes apparaissent en retard.",
+            "VOICE": "Lire la traduction à voix haute",
+            "VOICE_HINT": "Chaque ligne traduite est aussi prononcée, et le son du programme est baissé pendant ce temps. Le moteur télécharge une voix pour la langue des sous-titres à la première utilisation. Certaines langues n'ont pas encore de voix."
         }
     }
 }

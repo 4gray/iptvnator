@@ -1,6 +1,8 @@
 import {
     type LiveSubtitleCueMessage,
     type LiveSubtitleStartMessage,
+    type LiveSubtitleVoiceClip,
+    decodeLiveSubtitleVoice,
     encodeLiveSubtitleAudio,
     parseLiveSubtitleServerMessage,
 } from '@iptvnator/playback/util';
@@ -9,8 +11,11 @@ import type { LiveSubtitleAudioFrame } from './live-subtitle-audio-pipeline';
 export interface LiveSubtitleEngineClientConfig {
     readonly url: string;
     readonly start: LiveSubtitleStartMessage;
-    onReady: (engine: string) => void;
+    /** `voice`: whether the engine will speak the lines of this session. */
+    onReady: (engine: string, voice: boolean) => void;
     onCue: (cue: LiveSubtitleCueMessage) => void;
+    /** A line as speech; it follows the cue of the same phrase. */
+    onVoice?: (clip: LiveSubtitleVoiceClip) => void;
     /** The engine reported an error; the connection is closed after it. */
     onEngineError: (code: string) => void;
     /** The connection ended or never opened. */
@@ -104,12 +109,19 @@ export class LiveSubtitleEngineClient {
         if (this.closed) {
             return;
         }
+        if (typeof data !== 'string') {
+            const clip = decodeLiveSubtitleVoice(data);
+            if (clip) {
+                this.config.onVoice?.(clip);
+            }
+            return;
+        }
         const message = parseLiveSubtitleServerMessage(data);
         if (!message) {
             return;
         }
         if (message.type === 'ready') {
-            this.config.onReady(message.engine);
+            this.config.onReady(message.engine, message.voice);
         } else if (message.type === 'cue') {
             this.config.onCue(message);
         } else if (message.type === 'error') {

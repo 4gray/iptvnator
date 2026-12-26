@@ -17,6 +17,7 @@ import {
 const ENGINE_URL = 'ws://127.0.0.1:8765';
 const CHANNEL = 'Synthetic Speech Channel';
 const LINE = 'A synthetic translated line';
+const VOICE_SECONDS = 1.5;
 
 const FILM = 'Synthetic Plain File';
 const FIXTURES = join(__dirname, '../../xtream-mock-server/src/fixtures');
@@ -29,7 +30,25 @@ interface StandInEngine {
     firstMediaTime: number | null;
 }
 
-/** Answers on the engine's address: one cue for the first audio it gets. */
+/** A spoken line of the stand-in engine: a quiet tone, as the protocol sends it. */
+function spokenLine(start: number, seconds: number): Buffer {
+    const sampleRate = 22050;
+    const samples = Math.round(seconds * sampleRate);
+    const message = Buffer.alloc(24 + samples * 2);
+    message.writeDoubleLE(start, 0);
+    message.writeDoubleLE(start + seconds, 8);
+    message.writeUInt32LE(sampleRate, 16);
+    for (let index = 0; index < samples; index += 1) {
+        const tone = Math.sin((2 * Math.PI * 220 * index) / sampleRate);
+        message.writeInt16LE(Math.round(tone * 2000), 24 + index * 2);
+    }
+    return message;
+}
+
+/**
+ * Answers on the engine's address: one cue for the first audio it gets, and
+ * the line spoken when the app asked for the voice-over.
+ */
 async function routeStandInEngine(page: Page): Promise<StandInEngine> {
     const engine: StandInEngine = {
         start: null,
@@ -42,13 +61,18 @@ async function routeStandInEngine(page: Page): Promise<StandInEngine> {
                 type: 'hello',
                 protocol: 1,
                 engine: 'Stand-in engine',
+                voice: true,
             })
         );
         socket.onMessage((message) => {
             if (typeof message === 'string') {
                 engine.start = JSON.parse(message);
                 socket.send(
-                    JSON.stringify({ type: 'ready', engine: 'Stand-in engine' })
+                    JSON.stringify({
+                        type: 'ready',
+                        engine: 'Stand-in engine',
+                        voice: engine.start?.['voice'] === true,
+                    })
                 );
                 return;
             }
@@ -65,6 +89,9 @@ async function routeStandInEngine(page: Page): Promise<StandInEngine> {
                     language: 'de',
                 })
             );
+            if (engine.start?.['voice'] === true) {
+                socket.send(spokenLine(engine.firstMediaTime, VOICE_SECONDS));
+            }
         });
     });
     return engine;
@@ -167,6 +194,10 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
         await expect(page.getByTestId('live-subtitles-engine-url')).toHaveValue(
             ENGINE_URL
         );
+        await setSwitch(
+            page.getByTestId('live-subtitles-voice').getByRole('switch'),
+            true
+        );
         await page.screenshot({
             animations: 'disabled',
             path: testInfo.outputPath('live-subtitles-settings.png'),
@@ -178,6 +209,13 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
             .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
             .toBeGreaterThan(0.2);
 
+        // What the programme's sound does while the line is spoken.
+        const heard = await video.evaluate((v: HTMLVideoElement) => {
+            const volumes: number[] = [];
+            v.addEventListener('volumechange', () => volumes.push(v.volume));
+            Object.assign(window, { liveSubtitleVolumes: volumes });
+            return { volume: v.volume };
+        });
         await pickSubtitles(page, 'Live translation');
         await page.getByTestId('player-settings-close').click();
 
@@ -189,7 +227,26 @@ test('Live subtitles lab sends the played audio to the engine and shows its cues
             sampleRate: 16000,
             sourceLanguage: 'auto',
             targetLanguage: 'en',
+            voice: true,
         });
+        // The voice-over lowers the programme under the line, gives it back
+        // after the last word and never saves the lowered volume.
+        const volumes = () =>
+            page.evaluate(
+                () =>
+                    (window as unknown as { liveSubtitleVolumes: number[] })
+                        .liveSubtitleVolumes
+            );
+        await expect
+            .poll(async () => Math.min(heard.volume, ...(await volumes())))
+            .toBeCloseTo(heard.volume * 0.18, 2);
+        await expect
+            .poll(async () => (await volumes()).at(-1), { timeout: 10000 })
+            .toBeCloseTo(heard.volume, 2);
+        const stored = await page.evaluate(() =>
+            localStorage.getItem('volume')
+        );
+        expect(Number(stored ?? heard.volume)).toBeCloseTo(heard.volume, 2);
         // The whole 6 s clip was buffered before it was played.
         await expect.poll(() => engine.samples).toBeGreaterThan(16000 * 5);
         expect(engine.firstMediaTime).toBeLessThan(1);

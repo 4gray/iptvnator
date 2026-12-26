@@ -1724,6 +1724,12 @@ export interface ElectronBridgeApi {
     onEmbeddedMpvAudioAhead?: (
         callback: (event: EmbeddedMpvAudioAheadEvent) => void
     ) => () => void;
+    /**
+     * Frame-copy engine only: lowers the programme's sound to `level` (0 to
+     * 1) of the volume the viewer set, for a voice-over; 1 restores it. The
+     * session's reported volume does not change.
+     */
+    setEmbeddedMpvDucking?: (sessionId: string, level: number) => Promise<void>;
     downloadsStart: (
         data: ElectronBridgeDownloadStartPayload
     ) => Promise<ElectronBridgeDownloadStartResult>;

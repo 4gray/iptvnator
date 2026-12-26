@@ -6,7 +6,10 @@ import {
     createPlaybackSourceMetadata,
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
-import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
+import {
+    type WebVideoTimeline,
+    isVideoDucked,
+} from '../player-controls/web-video-controls.media-helpers';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -70,6 +73,9 @@ export class HtmlVideoElementSession {
     };
 
     private readonly handleVolumeChange = (): void => {
+        if (isVideoDucked(this.config.video)) {
+            return;
+        }
         const currentVolume = this.config.video.volume;
         debugHtmlPlayer('Volume changed to:', currentVolume);
         localStorage.setItem('volume', currentVolume.toString());

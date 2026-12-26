@@ -1,4 +1,5 @@
-import type { VideoJsPlayer } from './vjs-player.types';
+import { isVideoDucked } from '../player-controls/web-video-controls.media-helpers';
+import { type VideoJsPlayer, getVideoJsTechVideo } from './vjs-player.types';
 
 type ResetPlayer = Pick<VideoJsPlayer, 'pause' | 'paused' | 'reset' | 'volume'>;
 
@@ -65,7 +66,17 @@ export class VjsPlayerResetCoordinator {
     }
 
     shouldSuppressVolumeChange(): boolean {
-        return this.inFlight;
+        if (this.inFlight) {
+            return true;
+        }
+        // Lowered under a voice-over: not a volume the viewer chose.
+        const player = this.config.player();
+        return (
+            'tech' in player &&
+            isVideoDucked(
+                getVideoJsTechVideo(player as Pick<VideoJsPlayer, 'tech'>)
+            )
+        );
     }
 
     canApplyReadySource(): boolean {

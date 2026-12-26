@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Motor dili yanlış tahmin ederse ayarlayın.",
             "SOURCE_AUTO": "Algıla",
             "HOLD": "Canlı görüntüyü beklet",
-            "HOLD_HINT": "Altyazılar başladığında canlı kanallar bir kez birkaç saniye duraklar, böylece her satır söylenmeden önce gelir. Bu olmadan satırlar geç görünür."
+            "HOLD_HINT": "Altyazılar başladığında canlı kanallar bir kez birkaç saniye duraklar, böylece her satır söylenmeden önce gelir. Bu olmadan satırlar geç görünür.",
+            "VOICE": "Çeviriyi seslendir",
+            "VOICE_HINT": "Çevrilen her satır ayrıca sesli okunur ve bu sırada programın kendi sesi kısılır. Motor, altyazı dili için bir sesi ilk kullanımda indirir. Bazı diller için henüz ses yok."
         }
     }
 }

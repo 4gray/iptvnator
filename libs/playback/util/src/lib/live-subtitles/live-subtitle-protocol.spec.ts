@@ -1,6 +1,7 @@
 import {
     LIVE_SUBTITLE_PROTOCOL_VERSION,
     createLiveSubtitleStartMessage,
+    decodeLiveSubtitleVoice,
     encodeLiveSubtitleAudio,
     normalizeLiveSubtitleEngineUrl,
     parseLiveSubtitleServerMessage,
@@ -16,6 +17,43 @@ describe('live subtitle protocol', () => {
             sourceLanguage: 'auto',
             targetLanguage: 'en',
         });
+    });
+
+    it('asks for the voice-over only when it is wanted', () => {
+        expect(
+            createLiveSubtitleStartMessage(16000, 'auto', 'en', true)
+        ).toMatchObject({ voice: true });
+        expect(
+            createLiveSubtitleStartMessage(16000, 'auto', 'en', false)
+        ).not.toHaveProperty('voice');
+    });
+
+    it('reads a spoken line: phrase times, sample rate, then PCM', () => {
+        const buffer = new ArrayBuffer(24 + 6);
+        const view = new DataView(buffer);
+        view.setFloat64(0, 100.5, true);
+        view.setFloat64(8, 103.25, true);
+        view.setUint32(16, 22050, true);
+        view.setInt16(24, 7, true);
+        view.setInt16(26, -8, true);
+        view.setInt16(28, 32767, true);
+
+        expect(decodeLiveSubtitleVoice(buffer)).toEqual({
+            start: 100.5,
+            end: 103.25,
+            sampleRate: 22050,
+            pcm: new Int16Array([7, -8, 32767]),
+        });
+    });
+
+    it.each([
+        ['text', '{"type":"cue"}'],
+        ['a header alone', new ArrayBuffer(24)],
+        ['an impossible sample rate', voiceMessage(1, 2, 100)],
+        ['a phrase that ends before it starts', voiceMessage(5, 2, 22050)],
+        ['a time that is not a number', voiceMessage(NaN, 2, 22050)],
+    ])('drops a voice message with %s', (_name, raw) => {
+        expect(decodeLiveSubtitleVoice(raw)).toBeNull();
     });
 
     it('packs the media time in front of little-endian PCM', () => {
@@ -34,10 +72,20 @@ describe('live subtitle protocol', () => {
             parseLiveSubtitleServerMessage(
                 '{"type":"hello","protocol":1,"engine":"Stand-in"}'
             )
-        ).toEqual({ type: 'hello', protocol: 1, engine: 'Stand-in' });
+        ).toEqual({
+            type: 'hello',
+            protocol: 1,
+            engine: 'Stand-in',
+            voice: false,
+        });
         expect(
             parseLiveSubtitleServerMessage('{"type":"ready","engine":"x"}')
-        ).toEqual({ type: 'ready', engine: 'x' });
+        ).toEqual({ type: 'ready', engine: 'x', voice: false });
+        expect(
+            parseLiveSubtitleServerMessage(
+                '{"type":"ready","engine":"x","voice":true}'
+            )
+        ).toMatchObject({ voice: true });
         expect(
             parseLiveSubtitleServerMessage(
                 '{"type":"cue","start":1,"end":2.5,"text":" A line ","language":"de"}'
@@ -149,3 +197,12 @@ describe('probeLiveSubtitleEngine', () => {
         ).resolves.toBeDefined();
     });
 });
+
+function voiceMessage(start: number, end: number, rate: number): ArrayBuffer {
+    const buffer = new ArrayBuffer(24 + 4);
+    const view = new DataView(buffer);
+    view.setFloat64(0, start, true);
+    view.setFloat64(8, end, true);
+    view.setUint32(16, rate, true);
+    return buffer;
+}

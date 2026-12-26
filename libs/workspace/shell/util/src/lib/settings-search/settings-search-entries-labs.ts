@@ -68,4 +68,12 @@ export const LABS_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['subtitles', 'live', 'delay', 'buffer', 'hold'],
         requires: ['lab-liveSubtitles'],
     },
+    {
+        id: 'live-subtitles-voice',
+        section: 'live-subtitles',
+        labelKey: 'LIVE_SUBTITLES.SETTINGS.VOICE',
+        descriptionKey: 'LIVE_SUBTITLES.SETTINGS.VOICE_HINT',
+        keywords: ['voice', 'speak', 'dubbing', 'translation', 'audio'],
+        requires: ['lab-liveSubtitles'],
+    },
 ];

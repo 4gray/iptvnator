@@ -238,6 +238,11 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `audio-ahead\tvalue=${enabled ? 1 : 0}`);
     }
 
+    setDucking(sessionId: string, level: number): void {
+        if (!this.sessions.has(sessionId)) return;
+        this.send(sessionId, `duck\tvalue=${level.toFixed(3)}`);
+    }
+
     setPaused(sessionId: string, paused: boolean): void {
         this.send(sessionId, `pause\tvalue=${paused ? 1 : 0}`);
     }

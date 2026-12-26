@@ -111,7 +111,8 @@ export class EmbeddedMpvLiveSubtitles {
                 () =>
                     (this.feed = new EmbeddedMpvLiveSubtitleFeed(
                         sessionId,
-                        window.electron
+                        window.electron,
+                        () => this.context.controller.session()?.volume ?? 1
                     ))
             )
         );

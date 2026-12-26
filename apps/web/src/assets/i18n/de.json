@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Lege sie fest, wenn die Engine die Sprache falsch erkennt.",
             "SOURCE_AUTO": "Erkennen",
             "HOLD": "Livebild zurückhalten",
-            "HOLD_HINT": "Livesender pausieren einmal für einige Sekunden, wenn die Untertitel starten, damit jede Zeile da ist, bevor sie gesprochen wird. Ohne diese Option erscheinen die Zeilen verspätet."
+            "HOLD_HINT": "Livesender pausieren einmal für einige Sekunden, wenn die Untertitel starten, damit jede Zeile da ist, bevor sie gesprochen wird. Ohne diese Option erscheinen die Zeilen verspätet.",
+            "VOICE": "Übersetzung vorlesen",
+            "VOICE_HINT": "Jede übersetzte Zeile wird zusätzlich gesprochen, der Originalton wird währenddessen leiser. Die Engine lädt beim ersten Mal eine Stimme für die Untertitelsprache herunter. Für manche Sprachen gibt es noch keine Stimme."
         }
     }
 }

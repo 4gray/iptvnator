@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Set it when the engine guesses the language wrong.",
             "SOURCE_AUTO": "Detect",
             "HOLD": "Hold live picture",
-            "HOLD_HINT": "Live channels pause once for a few seconds when the subtitles start, so each line arrives before it is spoken. Without it the lines appear late."
+            "HOLD_HINT": "Live channels pause once for a few seconds when the subtitles start, so each line arrives before it is spoken. Without it the lines appear late.",
+            "VOICE": "Speak the translation",
+            "VOICE_HINT": "Each translated line is also spoken aloud, and the programme's own sound is lowered while it speaks. The engine downloads a voice for the subtitle language on first use. Some languages have no voice yet."
         }
     }
 }

@@ -1,4 +1,5 @@
 import type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
+import type { LiveSubtitleVoiceOutput } from './live-subtitle-voice';
 
 /** The part of a `<video>` live subtitles need to follow playback. */
 export interface LiveSubtitleClock {
@@ -11,7 +12,8 @@ export interface LiveSubtitleClock {
 }
 
 /** A player without a `<video>` that hands out its sound ahead of playback. */
-export interface LiveSubtitleFeed extends LiveSubtitleClock {
+export interface LiveSubtitleFeed
+    extends LiveSubtitleClock, LiveSubtitleVoiceOutput {
     /** Media time the sound handed out so far reaches. */
     readonly endTime: number | null;
     start(

@@ -347,6 +347,11 @@ export class EmbeddedMpvNativeService {
         this.frameCopyAdapter?.setAudioAhead(sessionId, enabled);
     }
 
+    /** The programme's sound under a voice-over; frame-copy only. */
+    setDucking(sessionId: string, level: number): void {
+        this.frameCopyAdapter?.setDucking(sessionId, level);
+    }
+
     private getFrameCopyAdapter(): EmbeddedMpvFrameCopyAdapter {
         if (!this.frameCopyAdapter) {
             this.frameCopyAdapter = new EmbeddedMpvFrameCopyAdapter({

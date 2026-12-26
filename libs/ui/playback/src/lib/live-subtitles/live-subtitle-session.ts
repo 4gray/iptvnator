@@ -15,6 +15,7 @@ import type { LiveSubtitleClock, LiveSubtitleFeed } from './live-subtitle-feed';
 import { LiveSubtitleHold } from './live-subtitle-hold';
 import { LiveSubtitleLateLines } from './live-subtitle-late-lines';
 import type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
+import { LiveSubtitleVoice, videoVoiceOutput } from './live-subtitle-voice';
 import type { MediaSourceTap } from './media-source-tap';
 
 export type LiveSubtitleProblem =
@@ -56,6 +57,8 @@ export interface LiveSubtitleSessionConfig {
     readonly isLive: () => boolean;
     /** How far a live picture runs behind its audio; 0 never holds it. */
     readonly leadSeconds: number;
+    /** Speak each line over the programme's lowered sound. */
+    readonly voice?: boolean;
     readonly onView: (view: LiveSubtitleView) => void;
     /**
      * Asks the host to load the media again so that its sound may be read
@@ -65,6 +68,7 @@ export interface LiveSubtitleSessionConfig {
     /** Injectable for specs. */
     readonly capture?: LiveSubtitleCaptureStarter;
     readonly webSocket?: typeof WebSocket;
+    readonly audioContext?: AudioContext;
     readonly codecs?: ConstructorParameters<
         typeof LiveSubtitleAudioPipeline
     >[0]['codecs'];
@@ -98,6 +102,7 @@ export class LiveSubtitleSession {
     private captureTriedAt = 0;
     private reloadAskedAt = 0;
     private readonly hold: LiveSubtitleHold;
+    private readonly voice: LiveSubtitleVoice | null;
     private client: LiveSubtitleEngineClient | null = null;
     private unsubscribe: (() => void) | null = null;
     private timer: ReturnType<typeof setInterval> | null = null;
@@ -118,11 +123,15 @@ export class LiveSubtitleSession {
      * the engine still answers with its time on the old clock.
      */
     private heardSinceReload: number | null = null;
-    private readonly onSeeking = () => this.resync();
+    private readonly onSeeking = () => {
+        this.voice?.interrupt(this.clock.currentTime);
+        this.resync();
+    };
     /** A stream that was loaded again may count its time from zero. */
     private readonly onEmptied = () => {
         this.cues.clear();
         this.lateLines.clear();
+        this.voice?.clear();
         this.heardSinceReload = 0;
         if (this.problem === 'unsupported-source') {
             this.problem = null;
@@ -135,6 +144,14 @@ export class LiveSubtitleSession {
         this.clock = 'feed' in source ? source.feed : source.video;
         this.pipeline = this.createPipeline();
         this.hold = new LiveSubtitleHold(this.clock, config.leadSeconds);
+        this.voice = config.voice
+            ? new LiveSubtitleVoice(
+                  'feed' in source
+                      ? source.feed
+                      : videoVoiceOutput(source.video),
+                  config.audioContext
+              )
+            : null;
         this.clock.addEventListener('seeking', this.onSeeking);
         this.feed?.addEventListener('emptied', this.onEmptied);
         this.connect();
@@ -226,6 +243,7 @@ export class LiveSubtitleSession {
         this.capture?.stop();
         this.capture = null;
         this.hold.release();
+        this.voice?.stop();
         this.cues.clear();
         this.lateLines.clear();
     }
@@ -237,7 +255,8 @@ export class LiveSubtitleSession {
             start: createLiveSubtitleStartMessage(
                 LIVE_SUBTITLE_SAMPLE_RATE,
                 this.config.sourceLanguage,
-                this.config.targetLanguage
+                this.config.targetLanguage,
+                this.voice !== null
             ),
             webSocket: this.config.webSocket,
             onReady: () => {
@@ -254,6 +273,11 @@ export class LiveSubtitleSession {
                 }
             },
             onCue: (cue) => this.addCue(cue.start, cue.end, cue.text),
+            onVoice: (clip) => {
+                if (!this.cutOffByReload(clip.start)) {
+                    this.voice?.add(clip, this.clock.currentTime);
+                }
+            },
             onEngineError: () => this.setProblem('engine-error'),
             onDisconnected: () => this.handleDisconnect(),
         });
@@ -288,8 +312,13 @@ export class LiveSubtitleSession {
         this.hold.release();
     }
 
+    /** A phrase the reload cut off still carries its time on the old clock. */
+    private cutOffByReload(start: number): boolean {
+        return this.heardSinceReload !== null && start > this.heardSinceReload;
+    }
+
     private addCue(start: number, end: number, text: string): void {
-        if (this.heardSinceReload !== null && start > this.heardSinceReload) {
+        if (this.cutOffByReload(start)) {
             return;
         }
         const now = this.clock.currentTime;
@@ -374,6 +403,7 @@ export class LiveSubtitleSession {
         const time = this.clock.currentTime;
         this.cues.prune(time);
         this.lateLines.prune(time);
+        this.voice?.update(time, !this.clock.paused);
         const text =
             (this.lateLines.activeAt(time) ?? this.cues.activeAt(time))?.text ??
             null;

@@ -6,7 +6,10 @@ import {
     createPlaybackSourceMetadata,
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
-import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
+import {
+    type WebVideoTimeline,
+    isVideoDucked,
+} from '../player-controls/web-video-controls.media-helpers';
 
 export interface ArtPlayerVideoSessionConfig {
     player: Artplayer;
@@ -57,7 +60,10 @@ export class ArtPlayerVideoSession {
     };
 
     private readonly handleVolumeChange = (): void => {
-        if (!this.config.persistSharedVolume) {
+        if (
+            !this.config.persistSharedVolume ||
+            isVideoDucked(this.config.player.video)
+        ) {
             return;
         }
         localStorage.setItem(

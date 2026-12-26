@@ -1,5 +1,9 @@
 import type { Mock } from 'vitest';
 import type { LegacyPlayerShortcuts } from '../player-controls';
+import {
+    duckVideo,
+    readVideoVolume,
+} from '../player-controls/web-video-controls.media-helpers';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
 
 describe('attachHtmlVideoLegacyShortcuts', () => {
@@ -81,6 +85,18 @@ describe('attachHtmlVideoLegacyShortcuts', () => {
         dispatchKey('ArrowUp');
         expect(video.volume).toBeCloseTo(0.05);
         expect(video.muted).toBe(false);
+    });
+
+    it('steps from the volume the viewer set while a voice-over lowers the sound', () => {
+        duckVideo(video, 0.2);
+        expect(video.volume).toBeCloseTo(0.1);
+
+        dispatchKey('ArrowUp');
+        expect(readVideoVolume(video)).toBeCloseTo(0.55);
+        expect(video.volume).toBeCloseTo(0.11);
+
+        duckVideo(video, 1);
+        expect(video.volume).toBeCloseTo(0.55);
     });
 
     it('toggles mute with M', () => {

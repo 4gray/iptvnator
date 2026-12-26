@@ -12,6 +12,15 @@ export const LIVE_SUBTITLE_PROTOCOL_VERSION = 1;
 /** Bytes in front of the PCM of an audio message: the media time, float64 LE. */
 const LIVE_SUBTITLE_AUDIO_HEADER_BYTES = 8;
 
+/**
+ * Bytes in front of the PCM of a voice message: the media time of the
+ * phrase's start and end (float64 LE each), the sample rate (uint32 LE) and
+ * four reserved bytes.
+ */
+const LIVE_SUBTITLE_VOICE_HEADER_BYTES = 24;
+/** A spoken line longer than this is not a line. */
+const MAX_VOICE_SECONDS = 60;
+
 /** `auto` lets the engine detect the spoken language. */
 export type LiveSubtitleSourceLanguage = 'auto' | string;
 
@@ -22,6 +31,8 @@ export interface LiveSubtitleStartMessage {
     readonly sampleRate: number;
     readonly sourceLanguage: LiveSubtitleSourceLanguage;
     readonly targetLanguage: string;
+    /** Asks the engine to speak each translated line as well. */
+    readonly voice?: true;
 }
 
 /** Sent by the engine as soon as a connection opens. */
@@ -30,12 +41,25 @@ export interface LiveSubtitleHelloMessage {
     readonly protocol: number;
     /** Free text for the settings page, e.g. the model names. */
     readonly engine: string;
+    /** Whether this engine can speak translated lines at all. */
+    readonly voice: boolean;
 }
 
 /** The engine's answer to `start`: it now takes audio. */
 interface LiveSubtitleReadyMessage {
     readonly type: 'ready';
     readonly engine: string;
+    /** Whether the lines of this session will be spoken. */
+    readonly voice: boolean;
+}
+
+/** A translated line as speech, for the phrase between `start` and `end`. */
+export interface LiveSubtitleVoiceClip {
+    readonly start: number;
+    readonly end: number;
+    readonly sampleRate: number;
+    /** 16-bit mono PCM. */
+    readonly pcm: Int16Array;
 }
 
 export interface LiveSubtitleCueMessage {
@@ -64,7 +88,8 @@ export type LiveSubtitleServerMessage =
 export function createLiveSubtitleStartMessage(
     sampleRate: number,
     sourceLanguage: LiveSubtitleSourceLanguage,
-    targetLanguage: string
+    targetLanguage: string,
+    voice = false
 ): LiveSubtitleStartMessage {
     return {
         type: 'start',
@@ -72,7 +97,43 @@ export function createLiveSubtitleStartMessage(
         sampleRate,
         sourceLanguage,
         targetLanguage,
+        ...(voice ? { voice: true as const } : {}),
     };
+}
+
+/** Reads a binary engine message: one spoken line, or `null`. */
+export function decodeLiveSubtitleVoice(
+    raw: unknown
+): LiveSubtitleVoiceClip | null {
+    if (
+        !(raw instanceof ArrayBuffer) ||
+        raw.byteLength <= LIVE_SUBTITLE_VOICE_HEADER_BYTES
+    ) {
+        return null;
+    }
+    const view = new DataView(raw);
+    const start = view.getFloat64(0, true);
+    const end = view.getFloat64(8, true);
+    const sampleRate = view.getUint32(16, true);
+    const samples = (raw.byteLength - LIVE_SUBTITLE_VOICE_HEADER_BYTES) >> 1;
+    if (
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        end < start ||
+        sampleRate < 8000 ||
+        sampleRate > 96000 ||
+        samples > sampleRate * MAX_VOICE_SECONDS
+    ) {
+        return null;
+    }
+    const pcm = new Int16Array(samples);
+    for (let index = 0; index < samples; index += 1) {
+        pcm[index] = view.getInt16(
+            LIVE_SUBTITLE_VOICE_HEADER_BYTES + index * 2,
+            true
+        );
+    }
+    return { start, end, sampleRate, pcm };
 }
 
 /** One audio message: the media time of the first sample, then 16-bit PCM. */
@@ -122,12 +183,14 @@ export function parseLiveSubtitleServerMessage(
                     ? message['protocol']
                     : 0,
             engine: readText(message['engine'], 200) ?? '',
+            voice: message['voice'] === true,
         };
     }
     if (message['type'] === 'ready') {
         return {
             type: 'ready',
             engine: readText(message['engine'], 200) ?? '',
+            voice: message['voice'] === true,
         };
     }
     if (message['type'] === 'error') {

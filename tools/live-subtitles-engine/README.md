@@ -41,11 +41,21 @@ subtitle list.
 | `--phrase-limit`                       | `8`         | Longest phrase in seconds before a forced cut.                                                       |
 | `--vad-model`                          | downloaded  | Path to `silero_vad.onnx`, to skip the download.                                                     |
 | `--backend captions --asr-model <dir>` |             | Recognition without translation on any CPU, with a sherpa-onnx transducer model. Meant for tests.    |
+| `--no-voice`                           | off         | Never speak the lines, whatever the app asks for.                                                    |
 | `--verbose`                            | off         | Print every phrase with its timing. Off by default so that nothing you watch ends up in a log.       |
 
 Models are cached where Hugging Face keeps them (`HF_HOME`); the phrase
-detector goes to `~/.cache/iptvnator-live-subtitles`
+detector and the voices go to `~/.cache/iptvnator-live-subtitles`
 (`IPTVNATOR_LIVE_SUBTITLES_CACHE`).
+
+## Voice-over
+
+With "Speak the translation" on in the lab's options, the engine also speaks
+each translated line and the app plays it over the lowered programme. The
+voice for the subtitle language (about 60 to 80 MB) is downloaded the first
+time it is needed. Languages with a voice are listed in `VOICES` in
+`voice.py`; where there are two, the lower or the higher one is picked from
+the pitch of the speaker. It runs on the CPU and needs no extra packages.
 
 ## Models
 
@@ -53,3 +63,6 @@ detector goes to `~/.cache/iptvnator-live-subtitles`
 - Translation: `mlx-community/translategemma-12b-it-4bit` (or `4b`).
   The model has its own terms of use; they are linked on its model page.
 - Phrase detection: Silero VAD through sherpa-onnx.
+- Voices: Piper voices as packaged by the sherpa-onnx project. Every voice
+  has its own licence in its model card, and some allow non-commercial use
+  only.

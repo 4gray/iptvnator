@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Ustaw, gdy silnik błędnie rozpoznaje język.",
             "SOURCE_AUTO": "Wykrywaj",
             "HOLD": "Wstrzymuj obraz na żywo",
-            "HOLD_HINT": "Kanały na żywo zatrzymują się raz na kilka sekund, gdy startują napisy, aby każda linia pojawiała się, zanim zostanie wypowiedziana. Bez tego linie pojawiają się z opóźnieniem."
+            "HOLD_HINT": "Kanały na żywo zatrzymują się raz na kilka sekund, gdy startują napisy, aby każda linia pojawiała się, zanim zostanie wypowiedziana. Bez tego linie pojawiają się z opóźnieniem.",
+            "VOICE": "Czytaj tłumaczenie na głos",
+            "VOICE_HINT": "Każda przetłumaczona linia jest też wypowiadana, a dźwięk programu jest w tym czasie ściszany. Silnik pobiera głos dla języka napisów przy pierwszym użyciu. Dla niektórych języków nie ma jeszcze głosu."
         }
     }
 }

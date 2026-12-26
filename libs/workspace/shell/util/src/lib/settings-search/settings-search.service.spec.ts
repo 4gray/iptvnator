@@ -257,10 +257,10 @@ describe('SettingsSearchService', () => {
         expect(entries).toContain('source-server');
         expect(entries).toContain('storage-usage');
         // The three Profiles rows stay out until profiles are available, and
-        // the two Explore and four Live subtitles option rows until their
+        // the two Explore and five Live subtitles option rows until their
         // labs are on.
         expect(entries).not.toContain('live-subtitles-engine');
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 18);
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 19);
     });
 
     it('offers the Explore options page only while that lab is on', () => {

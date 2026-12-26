@@ -388,6 +388,8 @@ const electronApi: ElectronBridgeApi = {
         enabled: boolean
     ): Promise<void> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_AUDIO_AHEAD', sessionId, enabled),
+    setEmbeddedMpvDucking: (sessionId: string, level: number): Promise<void> =>
+        ipcRenderer.invoke('EMBEDDED_MPV_SET_DUCKING', sessionId, level),
     onEmbeddedMpvAudioAhead: (
         callback: (event: EmbeddedMpvAudioAheadEvent) => void
     ) => {

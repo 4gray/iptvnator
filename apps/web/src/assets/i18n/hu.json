@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Állítsd be, ha a motor rosszul ismeri fel a nyelvet.",
             "SOURCE_AUTO": "Felismerés",
             "HOLD": "Élő kép visszatartása",
-            "HOLD_HINT": "Az élő csatornák a feliratok indulásakor egyszer néhány másodpercre megállnak, így minden sor előbb érkezik meg, mint ahogy elhangzik. Enélkül a sorok késve jelennek meg."
+            "HOLD_HINT": "Az élő csatornák a feliratok indulásakor egyszer néhány másodpercre megállnak, így minden sor előbb érkezik meg, mint ahogy elhangzik. Enélkül a sorok késve jelennek meg.",
+            "VOICE": "Fordítás felolvasása",
+            "VOICE_HINT": "Minden lefordított sor el is hangzik, közben a műsor saját hangja halkabb lesz. A motor az első használatkor letölt egy hangot a felirat nyelvéhez. Néhány nyelvhez még nincs hang."
         }
     }
 }

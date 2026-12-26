@@ -8,6 +8,7 @@ export type EmbeddedMpvLiveSubtitleBridge = Pick<
     | 'setEmbeddedMpvAudioAhead'
     | 'onEmbeddedMpvAudioAhead'
     | 'setEmbeddedMpvPaused'
+    | 'setEmbeddedMpvDucking'
 >;
 
 /** Playback this far from where the clock expected it was a seek. */
@@ -36,9 +37,21 @@ export class EmbeddedMpvLiveSubtitleFeed
 
     constructor(
         private readonly sessionId: string,
-        private readonly bridge: EmbeddedMpvLiveSubtitleBridge
+        private readonly bridge: EmbeddedMpvLiveSubtitleBridge,
+        /** The volume the viewer set, 0 to 1. */
+        private readonly playerVolume: () => number = () => 1
     ) {
         super();
+    }
+
+    get volume(): number {
+        return Math.max(0, Math.min(1, this.playerVolume()));
+    }
+
+    duck(level: number): void {
+        void this.bridge
+            .setEmbeddedMpvDucking?.(this.sessionId, level)
+            .catch(() => undefined);
     }
 
     get currentTime(): number {

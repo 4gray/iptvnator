@@ -2,6 +2,7 @@ import { LegacyMuteMemory, LegacyPlayerShortcuts } from '../player-controls';
 import {
     applyVideoCurrentTime,
     applyVideoVolume,
+    readVideoVolume,
 } from '../player-controls/web-video-controls.media-helpers';
 
 export interface HtmlVideoLegacyShortcutOptions {
@@ -52,14 +53,14 @@ export function attachHtmlVideoLegacyShortcuts(
         },
         adjustVolume: (delta) => {
             const video = options.video();
-            applyVideoVolume(video, (video.muted ? 0 : video.volume) + delta);
+            applyVideoVolume(video, readVideoVolume(video) + delta);
         },
         toggleMute: () => {
             const video = options.video();
             if (video.muted || video.volume === 0) {
                 applyVideoVolume(video, muteMemory.unmuteVolume(video.volume));
             } else {
-                muteMemory.rememberIfAudible(video.volume);
+                muteMemory.rememberIfAudible(readVideoVolume(video));
                 video.muted = true;
             }
         },

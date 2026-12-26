@@ -182,6 +182,28 @@
                     ></mat-slide-toggle>
                 </div>
             </div>
+
+            <div class="setting-item" data-setting-id="live-subtitles-voice">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'LIVE_SUBTITLES.SETTINGS.VOICE' | translate }}
+                    </div>
+                    <p>
+                        {{ 'LIVE_SUBTITLES.SETTINGS.VOICE_HINT' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        data-test-id="live-subtitles-voice"
+                        [checked]="current.voiceOver"
+                        [disabled]="facade.busy()"
+                        (change)="onToggleVoice($event)"
+                        [aria-label]="
+                            'LIVE_SUBTITLES.SETTINGS.VOICE' | translate
+                        "
+                    ></mat-slide-toggle>
+                </div>
+            </div>
         </div>
     </section>
 </section>

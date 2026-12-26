@@ -8,6 +8,7 @@ timeline. Protocol: docs/architecture/live-subtitles.md.
 
     python engine.py                    # Apple Silicon: Whisper + TranslateGemma 12B
     python engine.py --translator 4b    # smaller translator, less memory
+    python engine.py --no-voice         # subtitles only, no voice-over
 """
 
 from __future__ import annotations
@@ -26,8 +27,9 @@ from pathlib import Path
 import numpy as np
 import websockets
 
-from backends import CaptionsBackend, MlxBackend, SessionState
+from backends import CaptionsBackend, MlxBackend, SessionState, primary
 from phrases import SAMPLE_RATE, Phrase, PhraseCutter
+from voice import Voices
 
 PROTOCOL = 1
 VAD_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
@@ -35,6 +37,9 @@ CACHE = Path(os.environ.get("IPTVNATOR_LIVE_SUBTITLES_CACHE", Path.home() / ".ca
 #: Phrases waiting for the models; beyond it the oldest are dropped, so a slow
 #: machine falls behind by seconds instead of minutes.
 MAX_WAITING = 12
+#: Translated lines waiting for the voice. A line is spoken in a fraction of
+#: its length, so more than a few waiting means the viewer has moved on.
+MAX_WAITING_VOICE = 6
 #: One audio message may carry at most this much sound.
 MAX_MESSAGE_SECONDS = 120
 
@@ -53,15 +58,19 @@ def vad_model(path: str | None) -> str:
 
 
 class Engine:
-    def __init__(self, backend, vad: str, limit: float):
+    def __init__(self, backend, vad: str, limit: float, voices: Voices | None = None):
         self.backend = backend
         self.vad = vad
         self.limit = limit
+        self.voices = voices
         # The models are not safe to call from two threads; one worker serves all viewers in turn.
         self.worker = ThreadPoolExecutor(max_workers=1)
+        # The voice runs on the CPU beside them, so a line is spoken while the next is translated.
+        self.voice_worker = ThreadPoolExecutor(max_workers=1)
 
     async def serve(self, websocket) -> None:
-        await send(websocket, {"type": "hello", "protocol": PROTOCOL, "engine": self.backend.name})
+        hello = {"type": "hello", "protocol": PROTOCOL, "engine": self.backend.name, "voice": self.voices is not None}
+        await send(websocket, hello)
         try:
             start = json.loads(await asyncio.wait_for(websocket.recv(), timeout=30))
         except (asyncio.TimeoutError, websockets.ConnectionClosed, ValueError, TypeError):
@@ -73,9 +82,14 @@ class Engine:
         state = SessionState(source=start["sourceLanguage"], target=start["targetLanguage"])
         cutter = PhraseCutter(self.vad, self.limit)
         waiting: asyncio.Queue[Phrase] = asyncio.Queue()
-        await send(websocket, {"type": "ready", "engine": self.backend.name})
-        log.info("viewer connected: %s to %s", state.source, state.target)
-        translating = asyncio.create_task(self.translate(websocket, waiting, state))
+        voices = self.voices if start.get("voice") is True and Voices.speaks(state.target) else None
+        spoken: asyncio.Queue[tuple[Phrase, str, int]] | None = asyncio.Queue() if voices else None
+        await send(websocket, {"type": "ready", "engine": self.backend.name, "voice": voices is not None})
+        log.info("viewer connected: %s to %s%s", state.source, state.target, ", with voice" if voices else "")
+        tasks = [asyncio.create_task(self.translate(websocket, waiting, state, spoken))]
+        if voices and spoken:
+            asyncio.get_running_loop().run_in_executor(self.voice_worker, voices.prepare, state.target)
+            tasks.append(asyncio.create_task(self.speak(websocket, spoken, state, voices)))
         try:
             async for message in websocket:
                 if isinstance(message, str) or len(message) < 10:
@@ -88,6 +102,9 @@ class Engine:
                 if restarted:
                     # A seek or a channel change: what was waiting is no longer on screen.
                     drain(waiting)
+                    if spoken:
+                        drain(spoken)
+                    state.run += 1
                     state.reset_context()
                 for phrase in phrases:
                     while waiting.qsize() >= MAX_WAITING:
@@ -96,10 +113,17 @@ class Engine:
         except websockets.ConnectionClosed:
             pass
         finally:
-            translating.cancel()
+            for task in tasks:
+                task.cancel()
             log.info("viewer disconnected")
 
-    async def translate(self, websocket, waiting: asyncio.Queue[Phrase], state: SessionState) -> None:
+    async def translate(
+        self,
+        websocket,
+        waiting: asyncio.Queue[Phrase],
+        state: SessionState,
+        spoken: asyncio.Queue[tuple[Phrase, str, int]] | None,
+    ) -> None:
         loop = asyncio.get_running_loop()
         while True:
             phrase = await waiting.get()
@@ -122,6 +146,40 @@ class Engine:
             }
             try:
                 await send(websocket, cue)
+            except websockets.ConnectionClosed:
+                return
+            # Speech in the viewer's own language needs no second voice.
+            if spoken and primary(result.language) != primary(state.target):
+                while spoken.qsize() >= MAX_WAITING_VOICE:
+                    spoken.get_nowait()
+                spoken.put_nowait((phrase, result.text, state.run))
+
+    async def speak(
+        self,
+        websocket,
+        spoken: asyncio.Queue[tuple[Phrase, str, int]],
+        state: SessionState,
+        voices: Voices,
+    ) -> None:
+        """Sends each translated line as speech: a header, then 16-bit mono PCM."""
+        loop = asyncio.get_running_loop()
+        while True:
+            phrase, text, run = await spoken.get()
+            began = time.monotonic()
+            try:
+                clip = await loop.run_in_executor(
+                    self.voice_worker, voices.speak, text, state.target, phrase.audio, state
+                )
+            except Exception:  # one line without a voice must not end the session
+                log.exception("voice failed")
+                continue
+            if clip is None or run != state.run:
+                continue
+            seconds = len(clip.pcm) / clip.sample_rate
+            log.debug("%.1f s of %s in %.2f s", seconds, clip.voice, time.monotonic() - began)
+            header = struct.pack("<ddII", phrase.start, phrase.end, clip.sample_rate, 0)
+            try:
+                await websocket.send(header + clip.pcm.tobytes())
             except websockets.ConnectionClosed:
                 return
 
@@ -158,6 +216,7 @@ async def main() -> None:
     parser.add_argument("--asr-model", help="sherpa-onnx transducer model directory (captions)")
     parser.add_argument("--vad-model", help="silero_vad.onnx; downloaded on first use when omitted")
     parser.add_argument("--phrase-limit", type=float, default=8.0, help="longest phrase in seconds")
+    parser.add_argument("--no-voice", action="store_true", help="never speak the translation")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(asctime)s %(message)s")
@@ -174,7 +233,8 @@ async def main() -> None:
             if not args.asr_model:
                 parser.error("--backend captions needs --asr-model")
             backend = CaptionsBackend(args.asr_model)
-        worker_engine.append(Engine(backend, vad, args.phrase_limit))
+        voices = None if args.no_voice else Voices(CACHE)
+        worker_engine.append(Engine(backend, vad, args.phrase_limit, voices))
 
     # Load on the worker thread: the models stay with the thread that made them.
     loader = ThreadPoolExecutor(max_workers=1)

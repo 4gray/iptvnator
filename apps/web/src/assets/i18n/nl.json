@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Stel deze in als de engine de taal verkeerd raadt.",
             "SOURCE_AUTO": "Detecteren",
             "HOLD": "Livebeeld vasthouden",
-            "HOLD_HINT": "Livezenders pauzeren één keer een paar seconden wanneer de ondertitels starten, zodat elke regel er is voordat hij wordt uitgesproken. Zonder deze optie verschijnen de regels te laat."
+            "HOLD_HINT": "Livezenders pauzeren één keer een paar seconden wanneer de ondertitels starten, zodat elke regel er is voordat hij wordt uitgesproken. Zonder deze optie verschijnen de regels te laat.",
+            "VOICE": "Vertaling voorlezen",
+            "VOICE_HINT": "Elke vertaalde regel wordt ook uitgesproken en het geluid van het programma wordt intussen zachter gezet. De engine downloadt bij het eerste gebruik een stem voor de ondertiteltaal. Voor sommige talen is er nog geen stem."
         }
     }
 }

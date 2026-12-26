@@ -1,3 +1,4 @@
+import { duckVideo } from '../player-controls/web-video-controls.media-helpers';
 import { VjsPlayerResetCoordinator } from './vjs-player-reset-coordinator';
 import type { VideoJsPlayer } from './vjs-player.types';
 
@@ -41,6 +42,25 @@ describe('VjsPlayerResetCoordinator', () => {
 
         expect(coordinator.shouldSuppressVolumeChange()).toBe(true);
         expect(coordinator.handlePlayerReset()).toBe(0.3);
+        expect(coordinator.shouldSuppressVolumeChange()).toBe(false);
+    });
+
+    it('suppresses the volume change of a voice-over lowering the sound', () => {
+        const harness = createHarness(true, 0.5);
+        const video = document.createElement('video');
+        const coordinator = new VjsPlayerResetCoordinator({
+            player: () =>
+                Object.assign(harness.player, {
+                    tech: () => ({ el: () => video }),
+                }),
+            fallbackVolume: () => 0.5,
+            queueTask: (callback) => callback(),
+            reportError: () => undefined,
+        });
+
+        duckVideo(video, 0.2);
+        expect(coordinator.shouldSuppressVolumeChange()).toBe(true);
+        duckVideo(video, 1);
         expect(coordinator.shouldSuppressVolumeChange()).toBe(false);
     });
 

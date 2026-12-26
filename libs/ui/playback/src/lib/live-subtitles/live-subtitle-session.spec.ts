@@ -6,6 +6,7 @@ import {
 import type { LiveSubtitleFeed } from './live-subtitle-feed';
 import type { LiveSubtitleAudioFrame } from './live-subtitle-pcm-stage';
 import {
+    FakeAudioContext,
     FakeEngineSocket,
     FakeVideo,
     audioChunk,
@@ -479,6 +480,45 @@ describe('LiveSubtitleSession', () => {
         session.stop();
     });
 
+    it('speaks the lines of the engine over the lowered programme and follows a seek', () => {
+        const context = new FakeAudioContext();
+        const { video, tap, start } = setup({
+            voice: true,
+            audioContext: context.asContext(),
+        });
+        video.volume = 0.5;
+        tap.append(initChunk());
+        const session = start();
+        const socket = FakeEngineSocket.last;
+        socket.open();
+        expect(JSON.parse(socket.sent[0] as string)).toMatchObject({
+            voice: true,
+        });
+
+        socket.emit('message', { data: spokenLine(2, 4, 22050, 44100) });
+        socket.emit('message', { data: spokenLine(30, 32, 22050, 22050) });
+        tick();
+        expect(context.sources).toHaveLength(0);
+
+        video.currentTime = 2;
+        tick();
+        expect(context.sources).toHaveLength(1);
+        expect(context.sources[0].seconds).toBe(2);
+        expect(video.volume).toBeCloseTo(0.09);
+        expect(context.gain.value).toBe(0.5);
+
+        video.currentTime = 30;
+        video.dispatchEvent(new Event('seeking'));
+        expect(context.sources[0].stopped).toBe(true);
+        expect(video.volume).toBe(0.5);
+        tick();
+        expect(context.sources).toHaveLength(2);
+
+        session.stop();
+        expect(context.sources[1].stopped).toBe(true);
+        expect(video.volume).toBe(0.5);
+    });
+
     it('lets go of everything on stop', () => {
         const { tap, video, start, views } = setup({
             isLive: () => true,
@@ -502,3 +542,18 @@ describe('LiveSubtitleSession', () => {
         expect(tap.subscriptions).toBe(1);
     });
 });
+
+/** A voice message of the engine: `samples` of silence for a phrase. */
+function spokenLine(
+    start: number,
+    end: number,
+    sampleRate: number,
+    samples: number
+): ArrayBuffer {
+    const buffer = new ArrayBuffer(24 + samples * 2);
+    const view = new DataView(buffer);
+    view.setFloat64(0, start, true);
+    view.setFloat64(8, end, true);
+    view.setUint32(16, sampleRate, true);
+    return buffer;
+}

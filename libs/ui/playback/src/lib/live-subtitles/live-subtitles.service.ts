@@ -114,6 +114,7 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
             leadSeconds: options.holdLivePicture
                 ? LIVE_SUBTITLE_LEAD_SECONDS
                 : 0,
+            voice: options.voiceOver,
             onView,
             reloadReadable,
         });

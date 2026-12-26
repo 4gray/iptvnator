@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Impostala se il motore sbaglia lingua.",
             "SOURCE_AUTO": "Rileva",
             "HOLD": "Trattieni l'immagine in diretta",
-            "HOLD_HINT": "I canali in diretta vanno in pausa una volta per qualche secondo quando partono i sottotitoli, così ogni riga arriva prima di essere pronunciata. Senza questa opzione le righe compaiono in ritardo."
+            "HOLD_HINT": "I canali in diretta vanno in pausa una volta per qualche secondo quando partono i sottotitoli, così ogni riga arriva prima di essere pronunciata. Senza questa opzione le righe compaiono in ritardo.",
+            "VOICE": "Leggi la traduzione ad alta voce",
+            "VOICE_HINT": "Ogni riga tradotta viene anche pronunciata e l'audio del programma si abbassa nel frattempo. Il motore scarica una voce per la lingua dei sottotitoli al primo utilizzo. Alcune lingue non hanno ancora una voce."
         }
     }
 }

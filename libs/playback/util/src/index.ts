@@ -17,4 +17,5 @@ export * from './lib/live-subtitles/fmp4-audio-track';
 export * from './lib/live-subtitles/fmp4-boxes';
 export * from './lib/live-subtitles/live-subtitle-cues';
 export * from './lib/live-subtitles/live-subtitle-protocol';
+export * from './lib/live-subtitles/live-subtitle-voice-queue';
 export * from './lib/live-subtitles/pcm-resampler';

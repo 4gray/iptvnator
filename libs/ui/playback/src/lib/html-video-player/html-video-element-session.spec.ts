@@ -1,4 +1,8 @@
 import { HtmlVideoElementSession } from './html-video-element-session';
+import {
+    applyVideoVolume,
+    duckVideo,
+} from '../player-controls/web-video-controls.media-helpers';
 
 describe('HtmlVideoElementSession', () => {
     it('owns native video events and detaches them idempotently', () => {
@@ -117,6 +121,25 @@ describe('HtmlVideoElementSession', () => {
         video.dispatchEvent(new Event('volumechange'));
 
         expect(localStorage.getItem('volume')).toBe('0.35');
+        session.destroy();
+    });
+
+    it('does not store a volume that a voice-over lowered', () => {
+        const video = document.createElement('video');
+        video.volume = 0.5;
+        const session = createSession(video);
+        localStorage.setItem('volume', '0.5');
+        session.attach();
+
+        duckVideo(video, 0.2);
+        video.dispatchEvent(new Event('volumechange'));
+        expect(localStorage.getItem('volume')).toBe('0.5');
+
+        applyVideoVolume(video, 0.8);
+        expect(video.volume).toBeCloseTo(0.16);
+        duckVideo(video, 1);
+        video.dispatchEvent(new Event('volumechange'));
+        expect(localStorage.getItem('volume')).toBe('0.8');
         session.destroy();
     });
 

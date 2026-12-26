@@ -8,8 +8,11 @@ function setup(webSocket: typeof WebSocket = FakeEngineSocket.asWebSocket()) {
         url: 'ws://127.0.0.1:8765',
         start: createLiveSubtitleStartMessage(16000, 'auto', 'en'),
         webSocket,
-        onReady: (engine) => events.push(`ready:${engine}`),
+        onReady: (engine, voice) =>
+            events.push(`ready:${engine}${voice ? ':voice' : ''}`),
         onCue: (cue) => events.push(`cue:${cue.text}`),
+        onVoice: (clip) =>
+            events.push(`voice:${clip.start}:${clip.pcm.length}`),
         onEngineError: (code) => events.push(`error:${code}`),
         onDisconnected: () => events.push('disconnected'),
     });
@@ -65,6 +68,22 @@ describe('LiveSubtitleEngineClient', () => {
             'cue:A line',
             'error:busy',
         ]);
+    });
+
+    it('passes spoken lines on and says whether the engine will speak', () => {
+        const { socket, events } = setup();
+        socket.readyState = 1;
+        socket.emit('open');
+        socket.message({ type: 'ready', engine: 'Stand-in', voice: true });
+        const line = new ArrayBuffer(24 + 8);
+        const view = new DataView(line);
+        view.setFloat64(0, 3, true);
+        view.setFloat64(8, 5, true);
+        view.setUint32(16, 22050, true);
+        socket.emit('message', { data: line });
+        socket.emit('message', { data: new ArrayBuffer(3) });
+
+        expect(events).toEqual(['ready:Stand-in:voice', 'voice:3:4']);
     });
 
     it('reports a lost connection once', () => {

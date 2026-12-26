@@ -15,13 +15,14 @@ machine unless the viewer points the lab at an engine on another machine.
 
 | Part | Where | Job |
 | --- | --- | --- |
-| Lab definition, options, language list | `libs/shared/interfaces/src/lib/labs-live-subtitles.ts` | `liveSubtitles` + `liveSubtitlesOptions` (`engineUrl`, `targetLanguage`, `sourceLanguage`, `holdLivePicture`) |
+| Lab definition, options, language list | `libs/shared/interfaces/src/lib/labs-live-subtitles.ts` | `liveSubtitles` + `liveSubtitlesOptions` (`engineUrl`, `targetLanguage`, `sourceLanguage`, `holdLivePicture`, `voiceOver`) |
 | Requirement checks | `libs/workspace/shell/util/src/lib/lab-requirements-live-subtitles.ts` | Audio decoding available, engine answers, player is a web player |
-| Options page | `libs/workspace/settings/feature/src/lib/settings-live-subtitles-section.component.*` | Engine address with a live status line, the two languages, the hold switch |
+| Options page | `libs/workspace/settings/feature/src/lib/settings-live-subtitles-section.component.*` | Engine address with a live status line, the two languages, the hold switch, the voice-over switch |
 | fMP4 reading, resampling, protocol, cue store | `libs/playback/util/src/lib/live-subtitles/` | Pure code without DOM access |
 | Tap, audio pipeline, element capture, engine client, session, hold, overlay, track | `libs/ui/playback/src/lib/live-subtitles/` | Everything bound to the media element |
 | Reload of a film with CORS | `libs/ui/playback/src/lib/web-player-view/web-player-cross-origin-retry.ts` | Provided to the track as `LIVE_SUBTITLE_HOST` |
-| Engine | `tools/live-subtitles-engine/` | Phrase cutting, speech recognition, translation |
+| Voice-over | `live-subtitle-voice-queue.ts` (util), `live-subtitle-voice.ts` (UI) | Which spoken line is due, playing it, lowering the programme |
+| Engine | `tools/live-subtitles-engine/` | Phrase cutting, speech recognition, translation, speech for the voice-over |
 
 `WebVideoControlsAdapter` owns one `LiveSubtitleTrack` per player.
 `connectWebVideoPicture` hands it `LiveSubtitlesService` as its port, so the
@@ -117,17 +118,23 @@ One WebSocket per viewer session. Text messages are JSON.
 
 | Direction | Message |
 | --- | --- |
-| engine → app | `{"type":"hello","protocol":1,"engine":"<display name>"}` right after connect |
-| app → engine | `{"type":"start","protocol":1,"sampleRate":16000,"sourceLanguage":"auto"` or a code`,"targetLanguage":"<code>"}` |
-| engine → app | `{"type":"ready","engine":"<display name>"}` or `{"type":"error","code":"<reason>"}` |
+| engine → app | `{"type":"hello","protocol":1,"engine":"<display name>","voice":<bool>}` right after connect |
+| app → engine | `{"type":"start","protocol":1,"sampleRate":16000,"sourceLanguage":"auto"` or a code`,"targetLanguage":"<code>"}`, with `"voice":true` when the viewer wants the lines spoken |
+| engine → app | `{"type":"ready","engine":"<display name>","voice":<bool>}` or `{"type":"error","code":"<reason>"}` |
 | app → engine | binary: float64 little-endian media time of the first sample, then int16 little-endian mono PCM |
 | engine → app | `{"type":"cue","start":<s>,"end":<s>,"text":"…","sourceText":"…","language":"<code>"}` |
+| engine → app | binary, only after `"voice":true`: float64 start and float64 end of the phrase, uint32 sample rate, uint32 zero, then int16 mono PCM of the spoken line, all little-endian |
 
 Times are seconds on the media element's timeline. A jump of more than 0.3 s
 between two audio messages tells the engine that the viewer seeked or changed
 the channel: it drops the phrases still waiting and forgets the translation
 context. The options page and the requirement check use the `hello` message
 alone (`probeLiveSubtitleEngine`) and never send audio.
+
+The `voice` fields are optional additions to version 1: an engine without
+them never sends a spoken line, and an app without them never asks for one.
+`hello.voice` says that the engine can speak at all, `ready.voice` that it
+has a voice for the target language of this session.
 
 The app reconnects after 2, 5, 10 and then every 20 seconds.
 
@@ -204,6 +211,48 @@ What the helper does when there is nothing ahead:
 
 The capability `audioAhead` says whether the running engine can do this.
 
+## Voice-over
+
+With "Speak the translation" on (off by default) every translated line is
+also spoken, and the programme's own sound is lowered under it. It is the
+same session and the same engine connection as the subtitles; the lines stay
+on screen.
+
+**Engine.** After a cue is sent, the line goes to a second worker
+(`voice.py`) that speaks it with a Piper voice through sherpa-onnx on the
+CPU, so the translator never waits for speech. `VOICES` holds one or two
+voices per language. With two, the lower or the higher one is taken by the
+median pitch of the heard phrase (split at 175 Hz); a phrase with too little
+voiced sound keeps the previous choice. A line that runs longer than its
+phrase is spoken again faster, up to 1.4 times. A voice is downloaded on
+first use into the engine's cache. Nothing is spoken when the speech is
+already in the target language, and at most six lines wait for the voice: the
+oldest are dropped, so the voice falls silent rather than behind.
+
+**App.** `LiveSubtitleVoiceQueue` keeps the spoken lines by media time and
+hands out one when the playhead reaches its phrase. A line that arrives late
+is spoken at once, a line more than four seconds overdue is skipped, and a
+line never starts while another is spoken. `LiveSubtitleVoice` plays it
+through one shared `AudioContext` at the player's volume, pauses and resumes
+with the picture, stops on a seek and drops everything when the stream is
+loaded again.
+
+**Lowering the programme** goes through `LiveSubtitleVoiceOutput.duck(level)`
+(0.18 while a line is spoken, back to 1 about 0.35 s after the last word):
+
+- Web players: `duckVideo` in `web-video-controls.media-helpers.ts` keeps the
+  viewer's volume in a registry and sets `video.volume` to the lowered value.
+  `readVideoVolume` and `applyVideoVolume` answer with the viewer's volume, so
+  the slider does not move, and the three places that save the volume skip a
+  lowered one (`isVideoDucked`). The element is not routed through Web Audio:
+  that cannot be undone for an element and silences cross-origin media
+  without CORS.
+- Embedded MPV: the helper command `duck` adds the labelled filter
+  `@iptvnator-duck:lavfi=[volume=volume=1]` once and then changes it with
+  `af-command`, so mpv's own `volume` and what the app shows stay as they
+  are. The command is repeated for a moment after the filter is added,
+  because a new filter graph does not take commands at once.
+
 ## Limits
 
 - External players decode on their own, the app cannot hear them. Embedded
@@ -223,6 +272,14 @@ The capability `audioAhead` says whether the running engine can do this.
 - After a seek into the middle of a phrase the phrase starts cut off.
 - Subtitles are not saved and are not available to the mini player window or
   multiview tiles unless the track is chosen there.
+- The voice-over speaks after the translation, so on a film that plays as a
+  plain file and on a live channel without the hold it comes as late as the
+  lines do. The player does not say when the engine has no voice for the
+  language. The legacy keyboard shortcuts of Video.js and ArtPlayer read the
+  lowered volume while a line is spoken. Which of two voices is the lower
+  one was measured for Russian and English only.
+- Each Piper voice has its own licence, some of them non-commercial. The
+  engine downloads a voice to the viewer's machine; the app ships none.
 
 ## Rules that must hold
 
@@ -254,5 +311,11 @@ The capability `audioAhead` says whether the running engine can do this.
   `ao=null`: on a runner without a sound device mpv would otherwise play the
   film without its audio track, and the track would report that the sound
   cannot be read.
+  The first test also turns the voice-over on: the stand-in engine sends a
+  spoken line, and the test checks that the element's volume drops under it,
+  comes back and that the lowered value is never saved. Lowering Embedded
+  MPV is covered by the specs of the feed and the adapter; the helper
+  command itself was measured by hand (`ao=pcm`, level 0.18 of a steady
+  tone).
 - A check with the real models is manual: start the engine and play any
   stream with speech.

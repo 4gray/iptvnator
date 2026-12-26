@@ -3626,7 +3626,9 @@
             "SOURCE_HINT": "Defina quando o motor errar o idioma.",
             "SOURCE_AUTO": "Detectar",
             "HOLD": "Reter a imagem ao vivo",
-            "HOLD_HINT": "Os canais ao vivo pausam uma vez por alguns segundos quando as legendas começam, para que cada linha chegue antes de ser falada. Sem isso, as linhas aparecem atrasadas."
+            "HOLD_HINT": "Os canais ao vivo pausam uma vez por alguns segundos quando as legendas começam, para que cada linha chegue antes de ser falada. Sem isso, as linhas aparecem atrasadas.",
+            "VOICE": "Falar a tradução",
+            "VOICE_HINT": "Cada linha traduzida também é falada, e o som do programa fica mais baixo enquanto isso. O mecanismo baixa uma voz para o idioma das legendas no primeiro uso. Alguns idiomas ainda não têm voz."
         }
     }
 }

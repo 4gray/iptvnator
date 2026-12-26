@@ -42,7 +42,8 @@ const PROBE_EVERY_MS = 5000;
 
 /**
  * Settings → Labs → Live subtitles: where the engine is, which language the
- * subtitles are written in, and whether a live picture is held back. The
+ * subtitles are written in, whether a live picture is held back and whether
+ * the translation is spoken. The
  * page exists only while the lab is on and writes at once.
  */
 @Component({
@@ -132,6 +133,15 @@ export class SettingsLiveSubtitlesSectionComponent {
         });
         if (!saved) {
             event.source.checked = this.options().holdLivePicture;
+        }
+    }
+
+    async onToggleVoice(event: MatSlideToggleChange): Promise<void> {
+        const saved = await this.facade.setOptions('liveSubtitles', {
+            voiceOver: event.checked,
+        });
+        if (!saved) {
+            event.source.checked = this.options().voiceOver;
         }
     }
 

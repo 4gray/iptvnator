@@ -168,6 +168,8 @@ export class FakeVideo extends EventTarget {
     currentSrc = '';
     src = '';
     srcObject: unknown = null;
+    volume = 1;
+    muted = false;
     pauses = 0;
     plays = 0;
 
@@ -186,5 +188,77 @@ export class FakeVideo extends EventTarget {
 
     asVideo(): HTMLVideoElement {
         return this as unknown as HTMLVideoElement;
+    }
+}
+
+/** A sound started in a `FakeAudioContext`. */
+export interface FakeVoiceSource {
+    /** Length of what was handed over, in seconds. */
+    readonly seconds: number;
+    /** Where in it playback began. */
+    offset: number;
+    stopped: boolean;
+    onended: (() => void) | null;
+    /** The sound ran to its end. */
+    finish(): void;
+}
+
+/** As much of Web Audio as the voice-over touches; nothing is heard. */
+export class FakeAudioContext {
+    currentTime = 0;
+    state = 'running';
+    destination = {};
+    readonly sources: FakeVoiceSource[] = [];
+    readonly gain = { value: 1 };
+
+    resume(): Promise<void> {
+        this.state = 'running';
+        return Promise.resolve();
+    }
+
+    createBuffer(_channels: number, length: number, sampleRate: number) {
+        const samples = new Float32Array(length);
+        return {
+            seconds: length / sampleRate,
+            getChannelData: () => samples,
+        };
+    }
+
+    createGain() {
+        return {
+            gain: this.gain,
+            connect: () => undefined,
+            disconnect: () => undefined,
+        };
+    }
+
+    createBufferSource() {
+        const sources = this.sources;
+        const source = {
+            buffer: null as { seconds: number } | null,
+            offset: 0,
+            stopped: false,
+            onended: null as (() => void) | null,
+            get seconds() {
+                return this.buffer?.seconds ?? 0;
+            },
+            connect: () => undefined,
+            disconnect: () => undefined,
+            start(_when: number, offset: number) {
+                this.offset = offset;
+                sources.push(this);
+            },
+            stop() {
+                this.stopped = true;
+            },
+            finish() {
+                this.onended?.();
+            },
+        };
+        return source;
+    }
+
+    asContext(): AudioContext {
+        return this as unknown as AudioContext;
     }
 }

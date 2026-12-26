@@ -128,8 +128,12 @@ export function applyVideoVolume(
         return;
     }
     const clamped = Math.max(0, Math.min(1, value));
+    const ducked = duckedVideos.get(video);
     try {
-        video.volume = clamped;
+        if (ducked) {
+            ducked.volume = clamped;
+        }
+        video.volume = clamped * (ducked?.level ?? 1);
         video.muted = clamped <= 0;
     } catch {
         // Ignore transient native media setter failures.
@@ -198,7 +202,41 @@ export function readVideoVolume(video: HTMLVideoElement | null): number {
     if (!video) {
         return 1;
     }
-    return video.muted ? 0 : video.volume;
+    return video.muted ? 0 : (duckedVideos.get(video)?.volume ?? video.volume);
+}
+
+/** Elements whose sound is lowered: the volume the viewer set, and by how much. */
+const duckedVideos = new WeakMap<
+    HTMLVideoElement,
+    { volume: number; level: number }
+>();
+
+/**
+ * Lowers an element's sound to `level` of the volume the viewer set (a
+ * voice-over speaks over it); 1 restores it. While lowered, the element's
+ * own `volume` is not what the viewer chose: read it with
+ * `readVideoVolume`, and do not store it (`isVideoDucked`).
+ */
+export function duckVideo(video: HTMLVideoElement, level: number): void {
+    const ducked = duckedVideos.get(video);
+    const volume = ducked?.volume ?? video.volume;
+    try {
+        if (level >= 1) {
+            if (ducked) {
+                video.volume = volume;
+                duckedVideos.delete(video);
+            }
+            return;
+        }
+        duckedVideos.set(video, { volume, level });
+        video.volume = volume * Math.max(0, level);
+    } catch {
+        // Ignore transient native media setter failures.
+    }
+}
+
+export function isVideoDucked(video: HTMLVideoElement | null): boolean {
+    return !!video && duckedVideos.has(video);
 }
 
 export function readVideoDuration(
