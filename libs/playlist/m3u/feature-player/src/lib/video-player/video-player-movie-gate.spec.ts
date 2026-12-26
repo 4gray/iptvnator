@@ -1,13 +1,21 @@
 import { AsyncPipe } from '@angular/common';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+    ActivatedRoute,
+    NavigationEnd,
+    NavigationStart,
+    Router,
+    type Event as RouterEvent,
+} from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { BehaviorSubject, EMPTY, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, Subject, of } from 'rxjs';
 import {
+    ChannelActions,
+    EpgActions,
     selectActive,
     selectActiveEpgProgram,
     selectActivePlaybackUrl,
@@ -34,7 +42,10 @@ import {
 import { FiniteStreamsService } from '@iptvnator/playback/data-access';
 import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
-import { translateServiceProvider } from './video-player.spec-harness';
+import {
+    buildAiringProgram,
+    translateServiceProvider,
+} from './video-player.spec-harness';
 
 // The component's chain reaches video.js (ui/playback → VjsPlayer); the CJS
 // bundle breaks under the ESM jest environment, so it is mocked before the
@@ -56,6 +67,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
     let fixture: ComponentFixture<VideoPlayerComponentInstance>;
     let component: VideoPlayerComponentInstance;
 
+    const routerEvents = new Subject<RouterEvent>();
     const playlistId = signal('playlist-1');
     const activeChannel = signal<Channel | null>(null);
     const activePlaybackUrl = signal<string | null>(null);
@@ -142,6 +154,8 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
 
     beforeEach(async () => {
         syncStoreState(null);
+        activePlaybackUrl.set(null);
+        activeEpgProgram.set(null);
         m3uVodDetails.set(true);
         tmdbEnabled.set(true);
 
@@ -162,6 +176,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     provide: Router,
                     useValue: {
                         url: '/workspace/playlists/playlist-1/all',
+                        events: routerEvents.asObservable(),
                         navigate: jest.fn(),
                         currentNavigation: jest.fn().mockReturnValue(null),
                     },
@@ -207,6 +222,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                     provide: SettingsStore,
                     useValue: {
                         player,
+                        miniPlayerEnabled: signal(true),
                         showCaptions,
                         stripCountryPrefix,
                         m3uVodDetails,
@@ -381,6 +397,71 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
             expect(component.showMovieDetail()).toBe(true);
         });
     });
+
+    it.each([false, true])(
+        'reopens the exact row on the same page after a mini player handover (archive: %s)',
+        async (archive) => {
+            const mini = TestBed.inject(MiniPlayerService);
+            const selected = {
+                ...liveChannel,
+                id: 'second-row',
+                name: 'Second channel',
+            };
+            const program = buildAiringProgram('Replay');
+            const playbackUrl = 'https://media.example.test/replay.ts';
+            syncStoreState(selected);
+            if (archive) {
+                activePlaybackUrl.set(playbackUrl);
+                activeEpgProgram.set(program);
+            }
+            fixture.detectChanges();
+
+            const playback = component.embeddedPlayback();
+            if (!playback) throw new Error('Expected a selected M3U channel');
+            mini.pageStreamOpened(playback.streamUrl, VideoPlayer.VideoJs);
+            const dashboard = '/workspace/dashboard';
+            routerEvents.next(new NavigationStart(1, dashboard));
+            mini.pageStreamClosed({
+                playback,
+                player: VideoPlayer.VideoJs,
+                isLive: !archive,
+                position: 35,
+            });
+            routerEvents.next(new NavigationEnd(1, dashboard, dashboard));
+            // The navigation settles after the player capability check.
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(mini.returnTarget()?.state).toEqual({
+                openM3uChannelId: selected.id,
+            });
+
+            // The user has already reopened the same playlist. The router
+            // would skip navigation. Rows may arrive after the expand request.
+            syncStoreState(null);
+            activePlaybackUrl.set(null);
+            activeEpgProgram.set(null);
+            fixture.detectChanges();
+            storeMock.dispatch.mockClear();
+            await mini.expand(48);
+            fixture.detectChanges();
+            expect(mini.reopenInPlace()).not.toBeNull();
+            channels.set([liveChannel, selected]);
+            fixture.detectChanges();
+            expect(mini.reopenInPlace()).toBeNull();
+            expect(storeMock.dispatch).toHaveBeenCalledWith(
+                ChannelActions.setActiveChannel({
+                    channel: selected,
+                    ...(archive ? { skipExternalPlayback: true } : {}),
+                })
+            );
+            if (archive) {
+                expect(storeMock.dispatch).toHaveBeenCalledWith(
+                    EpgActions.setActivePlaybackUrl({ playbackUrl, program })
+                );
+                expect(mini.returnPosition(playbackUrl)).toBe(48);
+            }
+        }
+    );
 
     it('starts a movie where the mini player left it', () => {
         jest.spyOn(

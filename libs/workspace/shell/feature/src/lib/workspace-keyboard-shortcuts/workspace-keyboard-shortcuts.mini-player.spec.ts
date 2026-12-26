@@ -41,7 +41,7 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
                 { provide: Router, useValue: router },
             ],
         });
-        TestBed.inject(WorkspaceKeyboardShortcutsService);
+        const action = TestBed.inject(WorkspaceKeyboardShortcutsService);
         const press = (init: KeyboardEventInit = {}, target?: Element) => {
             const event = new KeyboardEvent('keydown', {
                 key: 'i',
@@ -52,7 +52,7 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
             (target ?? document).dispatchEvent(event);
             return event;
         };
-        return { miniPlayer, backGestures, router, press };
+        return { action, miniPlayer, backGestures, router, press };
     }
 
     afterEach(() => TestBed.resetTestingModule());
@@ -82,6 +82,21 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
         );
     });
 
+    it('checks the current playback and navigation state on a button press', () => {
+        const { action, miniPlayer, backGestures, router } = setup();
+        expect(action.minimize()).toBe(false);
+        expect(backGestures.goBack).not.toHaveBeenCalled();
+        miniPlayer.pagePlaying = true;
+        backGestures.goBack.mockReturnValue('blocked');
+        expect(action.minimize()).toBe(false);
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+        backGestures.goBack.mockReturnValue('back');
+        expect(action.minimize()).toBe(true);
+        miniPlayer.enabled.set(false);
+        expect(action.minimize()).toBe(false);
+        expect(backGestures.goBack).toHaveBeenCalledTimes(2);
+    });
+
     it('stays out of the way when there is nothing to move', () => {
         const { miniPlayer, backGestures, press } = setup();
 
@@ -102,7 +117,7 @@ describe('WorkspaceKeyboardShortcutsService: the mini player key', () => {
         expect(press().defaultPrevented).toBe(false);
         backGestures.peek.mockReturnValue('back');
 
-        // The lab is off.
+        // The setting is off.
         miniPlayer.enabled.set(false);
         expect(press().defaultPrevented).toBe(false);
         expect(backGestures.goBack).not.toHaveBeenCalled();

@@ -76,6 +76,7 @@ function createForm(player: VideoPlayer): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
+        miniPlayerEnabled: new FormControl(false),
         playerAmbientMode: new FormControl(false),
         detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),

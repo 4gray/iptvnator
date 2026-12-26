@@ -1,36 +1,39 @@
 # Mini player
 
-The mini player is a lab (Settings → Labs → Mini player, off by default,
-see [labs.md](labs.md)). With it on, leaving a page whose player is playing
-collapses the player into a small floating window that stays over the rest
-of the app. The window leads back to the page, where watching continues.
+Settings → Playback → Mini player controls whether a playing channel,
+movie or episode continues in a floating window when the user leaves its
+page. It defaults to off. Settings load the former `labs.miniPlayer` before
+normalizing Labs. An explicit `miniPlayerEnabled` takes precedence, including
+`false`. The next save persists the new field.
 
 ## How it works: stream hand-over
 
 Every page player is an `app-web-player-view` that lives and dies with its
-page. The mini player does not move it. The page player hands its stream
-over, and the workspace shell opens the same stream again:
+page. The workspace shell reuses the running frame-copy MPV session or
+reopens the resolved stream with the web engine that played it.
 
 1. `createMiniPlayerSource()` (`mini-player-source.ts`) runs inside every
    `app-web-player-view` (`WebPlayerPlaybackEvents`). While the view has a
    stream it tells `MiniPlayerService` so (`pageStreamOpened` /
    `pageStreamClosed`). It keeps the last position and the time of the last
-   _playing_ report.
+   _playing_ report. A new application token invalidates reports from
+   the old player, even when the URL stays the same. The source keeps the
+   working descriptor after format recovery, including HLS to MPEG-TS.
 2. When the view is destroyed and a playing report is younger than four
    seconds, it offers `{ playback, isLive, position, player }`. `player` is
    the engine the page played it with (HTML5 for an M3U DASH channel while
    Video.js is saved, or a recovery's choice); the window mounts the same
    one, and with the volume the page player stored.
 3. `MiniPlayerService` (root, `mini-player.service.ts`) takes the offer only
-   while a router navigation is in flight and the lab is on. On
+   while a router navigation is in flight and the setting is on. On
    `NavigationEnd` to a different page it publishes `session()`, unless a
    page player has a stream by then.
 4. The shell (`workspace-shell.component.html`) renders `<app-mini-player>`
    in a `@defer` block while `session()` is set. The window mounts its own
    `app-web-player-view` with the handed-over `ResolvedPortalPlayback`; a
    movie or an episode starts at the handed-over second, a channel at the
-   live edge. Expect a gap of a second or two while the stream opens again.
-5. As soon as any page player gets a stream, the service closes the window:
+   live edge. Web engines can briefly buffer while reopening.
+5. When a page player gets a stream, including radio, the service closes the window:
    one stream plays at a time, which also keeps single-connection providers
    working.
 
@@ -66,8 +69,13 @@ registry; `EmbeddedMpvSessionController.startSession` is its only user:
 The session is matched by `streamUrl` alone. A page that resolves a fresh
 URL on return (expiring links) does not match and opens the stream as
 before. The adopting player ignores `startTime`: the session is already at
-the right second. Other engines and native-view MPV use the hand-over
-described above.
+the right second. Only confirmed frame-copy support permits a floating
+MPV session. A page hand-over checks for the matching parked session
+after teardown, avoiding a second support probe and a fallback reload.
+A preview without a page checks the bridge and declines on probe failure.
+The canvas moves with the DOM, so frame-copy observes size and display
+scale changes and skips scroll events and position polling. Native-view
+still follows position changes.
 
 ## Started from a list
 
@@ -89,9 +97,8 @@ Sports uses it: Play tries a channel out, the next Play switches the window.
   leaving the list is dropped without a fallback.
 - `playing()` is the key of the channel in the window or on its way there;
   a list marks its rows with it. `stop()` closes the window.
-- It does not need the Mini player lab, which is about leaving a page that
-  plays. With the lab off the window closes when the page of the list is
-  left; with it on the window stays.
+- Preview works independently of the Playback switch. With the switch off,
+  leaving the list closes the preview. With it on, the window stays.
 - "Back to the page" and a click on the picture lead to `target`. The page's
   player then takes over as usual, seamlessly with frame-copy Embedded MPV.
 - Trying a channel out does not record it as recently viewed. Its page does.
@@ -99,6 +106,7 @@ Sports uses it: Play tries a channel out, the next Play switches the window.
 ## What is not handed over
 
 - A paused, stalled, failed or finished player, and one the user closed.
+- Active recording, multiview, system picture-in-picture and radio.
 - External players (MPV, VLC): they have their own dock in the shell footer.
 - The native-view Embedded MPV engine. It draws in a platform window under
   the page and cannot follow a floating element; only the frame-copy engine
@@ -107,15 +115,15 @@ Sports uses it: Play tries a channel out, the next Play switches the window.
 
 A page must not close its player before it navigates away, or there is
 nothing left to hand over: the Back of the Xtream movie and series pages
-keeps the player while the lab is on (`closeBeforeLeaving`) and lets the
+keeps the player while the setting is on (`closeBeforeLeaving`) and lets the
 route change remove it.
 
 - Leaving the workspace shell (the window belongs to the shell).
 
 A profile switch (`iptvnator-profile-switched`), the parental lock coming
-back on (`ParentalLockService.active`) and turning the lab off end the
+back on (`ParentalLockService.active`) and disabling the setting end the
 session and drop any pending hand-over or resume; it is not restored
-when the lab is turned on again. Nothing is restored after a reload.
+when the setting is enabled again. Nothing is restored after a reload.
 
 ## The window
 
@@ -125,7 +133,10 @@ the geometry, `appFloatingWindowMove` / `appFloatingWindowResize` for the
 pointer and the keyboard, and the `chrome` / `handle` / `resize-corner`
 mixins. Position and width are kept in `localStorage`
 (`mini-player:placement`) as a relative point, so the window stays in its
-corner when the app window is resized.
+corner when the app window is resized. Resize handles are available at
+both bottom corners and at the top left. The top-left handle fixes the
+bottom-right corner and limits growth to the available space above and
+to the left. All three accept arrow keys, Home and End.
 
 The inner player is `inert` and takes no pointer events, and the engines'
 own controls are hidden. Of a playback error it shows the title only: the
@@ -149,7 +160,7 @@ leads:
 | ------------------------------ | --------------------------------------------------------------------------------------- |
 | Xtream channel                 | `buildXtreamNavigationTarget` (auto-open state: the channel plays in its category)      |
 | Stalker channel                | `buildStalkerLiveNavigationTarget`                                                      |
-| M3U entry (channel or movie)   | `/workspace/playlists/:id/all` with `openM3uChannelUrl`                                 |
+| M3U entry or catch-up         | `/workspace/playlists/:id/all` with `openM3uChannelId`, falling back to the URL          |
 | Portal movie or episode        | The left URL with that page's own history state; the page starts the title again itself |
 | Anything else (e.g. favorites) | The left URL                                                                            |
 
@@ -196,6 +207,12 @@ navigate to, which the router would skip. `expand()` publishes the state as
 again, `createCollectionDetailState` pushes the detail's history entry
 again. The title then resumes exactly as after a navigation.
 
+M3U uses the active channel id so duplicate URLs return to the right row.
+The page also consumes `reopenInPlace` when already on the same playlist.
+For catch-up, the window keeps the programme and stream in memory. After
+matching the playlist and channel, the page restores the archive override
+and position. The archive address stays out of browser history.
+
 An M3U movie keeps no position of its own. For it the service remembers the
 second the window reached when the user goes back
 (`MiniPlayerService.returnPosition(streamUrl)`), and the M3U page puts it
@@ -207,8 +224,9 @@ closes the window too, like a page player's stream does.
 
 ## Next episode
 
-The window of an episode has a "Next episode" button, and the end of an
-episode moves on by itself (the window closes after the last one).
+The "Next episode" button works independently of `seriesAutoplay`.
+At the end of an episode, the window advances if autoplay is enabled.
+Otherwise, or after the last episode, the window closes.
 `MiniPlayerService.advance()` asks the app for the stream through the
 optional `loadNextEpisode` import and replaces the session's
 playback, so the window's player starts over with a new key.
@@ -223,13 +241,19 @@ the data-access code does not load with the shell.
 
 ## Shortcut
 
+The shared controls expose a Minimize button (`player-minimize`) when the
+setting is on and the player is outside fullscreen. The workspace provides
+`MINI_PLAYER_ACTION` so the button and key use the same navigation and
+eligibility checks. The button stays disabled until one transferable page
+stream is playing. The action rechecks freshness and eligibility on press.
+
 `I` (`isMiniPlayerShortcut`, listed in the shortcuts dialog as
 `toggle-mini-player`) is handled by `WorkspaceKeyboardShortcutsService`.
 With the window open it asks the window to go back to the page
 (`requestReturn()`; the window flushes its position first). On a page whose
-player has a stream (`pagePlaying`) it runs the page's Back, which hands the
+player can minimize (`pagePlaying`) it runs the page's Back, which hands the
 title over, or opens the dashboard when the page has no Back. It does
-nothing while typing, with the lab off, or while a dialog, a menu or a
+nothing while typing, with the setting off, or while a dialog, a menu or a
 fullscreen player is up.
 
 ## Bundle
@@ -250,7 +274,7 @@ eagerly. The window and its player come from
 - `apps/web-e2e/src/mini-player.e2e.ts`: episode, movie, channel and M3U
   entry through hand-over and back; the header Back from a playing movie;
   next episode by button and at the end; the `I` key; close; paused player;
-  lab off.
+  setting off, web engine selection, top-left resize, radio and format recovery.
 - `apps/web-e2e/src/mini-player-stalker.e2e.ts`: Stalker episode and movie
   from the catalog, and an episode from Favorites, through hand-over and
   back; Back that closes a series over its list; next episode.

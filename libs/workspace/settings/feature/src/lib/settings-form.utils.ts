@@ -74,6 +74,7 @@ export function createSettingsForm(
     const form = formBuilder.group({
         player: [VideoPlayer.VideoJs],
         webPlayerSharedControls: true,
+        miniPlayerEnabled: false,
         playerAmbientMode: false,
         detailTrailerBackdrop: false,
         seriesAutoplay: true,
@@ -338,6 +339,7 @@ export function createSettingsFromFormValue(
     return {
         player: value.player ?? VideoPlayer.VideoJs,
         webPlayerSharedControls: value.webPlayerSharedControls ?? true,
+        miniPlayerEnabled: value.miniPlayerEnabled === true,
         playerAmbientMode: value.playerAmbientMode ?? false,
         detailTrailerBackdrop: value.detailTrailerBackdrop ?? false,
         seriesAutoplay: value.seriesAutoplay !== false,

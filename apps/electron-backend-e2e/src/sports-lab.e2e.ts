@@ -337,7 +337,7 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
             .poll(() => list.evaluate((element) => element.scrollTop))
             .toBe(40);
 
-        // The Mini player lab is off: the window ends with the screen.
+        // The mini player is off, so the preview ends with the screen.
         await watch.click();
         await expect(mini).toBeVisible();
         await openSettings(page);

@@ -143,6 +143,8 @@ export interface Settings {
      * shared controls; only an explicit false keeps the legacy vendor chrome.
      */
     webPlayerSharedControls?: boolean;
+    /** Keep playing in a small window when leaving the page. Off by default. */
+    miniPlayerEnabled?: boolean;
     /**
      * Fill the empty space around the inline VOD/series player with a blurred,
      * dimmed copy of the poster (YouTube "Ambient mode" style) instead of plain

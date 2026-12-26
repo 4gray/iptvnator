@@ -23,7 +23,7 @@ function report(currentTime: number, playing = true): PlayerTimeUpdate {
 }
 
 describe('createMiniPlayerSource', () => {
-    function setup(insideMiniPlayer = false) {
+    function setup(insideMiniPlayer = false, canMove = signal(true)) {
         const service = {
             pageStreamOpened: vi.fn(),
             pageStreamClosed: vi.fn(),
@@ -39,7 +39,11 @@ describe('createMiniPlayerSource', () => {
         );
         const streamUrl = signal<string | null>(null);
         const source = runInInjectionContext(player, () =>
-            createMiniPlayerSource(streamUrl, () => VideoPlayer.Html5Player)
+            createMiniPlayerSource(
+                streamUrl,
+                () => VideoPlayer.Html5Player,
+                canMove
+            )
         );
         return { service, player, streamUrl, source };
     }
@@ -57,7 +61,36 @@ describe('createMiniPlayerSource', () => {
 
         streamUrl.set(null);
         TestBed.tick();
-        expect(service.pageStreamClosed).toHaveBeenCalledWith(null);
+        expect(service.pageStreamClosed).toHaveBeenCalledWith(
+            null,
+            expect.any(Function)
+        );
+    });
+
+    it('checks freshness and transfer eligibility before navigation and handover', () => {
+        vi.useFakeTimers();
+        const canMove = signal(true);
+        const { service, player, streamUrl, source } = setup(false, canMove);
+        streamUrl.set(playback.streamUrl);
+        TestBed.tick();
+        const ready = service.pageStreamOpened.mock.calls[0][2];
+        expect(ready()).toBe(false);
+        source.started(playback);
+        expect(ready()).toBe(false);
+        source.position(report(1), false);
+        expect(ready()).toBe(true);
+        source.position(report(2, false), false);
+        expect(ready()).toBe(false);
+        source.position(report(3), false);
+        vi.advanceTimersByTime(5000);
+        expect(ready()).toBe(false);
+        source.position(report(4), false);
+        expect(ready()).toBe(true);
+        canMove.set(false);
+        expect(ready()).toBe(false);
+        TestBed.tick();
+        player.destroy();
+        expect(service.pageStreamClosed).toHaveBeenCalledWith(null, ready);
     });
 
     it('offers a playing stream when the player is destroyed', () => {
@@ -69,13 +102,16 @@ describe('createMiniPlayerSource', () => {
 
         player.destroy();
 
-        expect(service.pageStreamClosed).toHaveBeenCalledWith({
-            playback,
-            isLive: false,
-            position: 41,
-            // The engine the page played it with goes along.
-            player: VideoPlayer.Html5Player,
-        });
+        expect(service.pageStreamClosed).toHaveBeenCalledWith(
+            {
+                playback,
+                isLive: false,
+                position: 41,
+                // The engine the page played it with goes along.
+                player: VideoPlayer.Html5Player,
+            },
+            expect.any(Function)
+        );
     });
 
     it('offers nothing once paused, stalled or ended', () => {
@@ -96,7 +132,10 @@ describe('createMiniPlayerSource', () => {
 
             player.destroy();
 
-            expect(service.pageStreamClosed).toHaveBeenCalledWith(null);
+            expect(service.pageStreamClosed).toHaveBeenCalledWith(
+                null,
+                expect.any(Function)
+            );
         }
     });
 
@@ -112,7 +151,10 @@ describe('createMiniPlayerSource', () => {
         TestBed.tick();
         player.destroy();
 
-        expect(service.pageStreamClosed).toHaveBeenCalledWith(null);
+        expect(service.pageStreamClosed).toHaveBeenCalledWith(
+            null,
+            expect.any(Function)
+        );
     });
 
     it('never hands over the mini player itself', () => {

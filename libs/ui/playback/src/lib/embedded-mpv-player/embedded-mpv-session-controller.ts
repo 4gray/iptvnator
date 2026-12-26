@@ -193,7 +193,6 @@ export class EmbeddedMpvSessionController {
         const resizeObserver = new ResizeObserver(() => scheduleBoundsSync());
         resizeObserver.observe(host);
         window.addEventListener('resize', scheduleBoundsSync);
-        window.addEventListener('scroll', scheduleBoundsSync, true);
 
         // ResizeObserver reports size changes only: an ancestor re-layout
         // that translates the host without resizing it (sidebar content
@@ -208,18 +207,17 @@ export class EmbeddedMpvSessionController {
         // detection it schedules no render: the drift path is rAF →
         // setEmbeddedMpvBounds IPC. Frame-copy paints into a DOM canvas
         // that moves with the layout, so only native-view can go stale on a
-        // position-only shift; the poll skips the measurement there.
-        const positionPoll = window.setInterval(() => {
-            if (!activeSessionId || !lastSyncedBounds) {
-                return;
-            }
-            if (untracked(() => this.isFrameCopyEngine())) {
-                return;
-            }
-            if (boundsDiffer(this.boundsProvider(host), lastSyncedBounds)) {
-                scheduleBoundsSync();
-            }
-        }, POSITION_POLL_INTERVAL_MS);
+        // position-only shift. Skip both polling and scroll IPC for the canvas.
+        let positionPoll: number | undefined;
+        if (!untracked(this.isFrameCopyEngine)) {
+            window.addEventListener('scroll', scheduleBoundsSync, true);
+            positionPoll = window.setInterval(() => {
+                if (!activeSessionId || !lastSyncedBounds) return;
+                if (boundsDiffer(this.boundsProvider(host), lastSyncedBounds)) {
+                    scheduleBoundsSync();
+                }
+            }, POSITION_POLL_INTERVAL_MS);
+        }
 
         const stopDprWatch = watchDevicePixelRatio(scheduleBoundsSync);
 

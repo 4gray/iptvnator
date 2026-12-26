@@ -204,6 +204,24 @@ export async function selectWebPlayer(
     await expect(saveButton).toBeHidden();
 }
 
+/** Save the mini player preference from the same page as the engine. */
+export async function setMiniPlayerEnabled(
+    page: Page,
+    enabled: boolean
+): Promise<void> {
+    if (!page.url().endsWith('/workspace/settings/playback'))
+        await page.goto('/workspace/settings/playback');
+    const toggle = page.getByRole('switch', {
+        name: 'Mini player',
+        exact: true,
+    });
+    await expect(toggle).toBeChecked({ checked: !enabled });
+    await setSwitch(toggle, enabled);
+    const save = page.locator('[data-test-id="save-settings"]');
+    await save.click();
+    await expect(save).toBeHidden();
+}
+
 /** Add the mock portal and start the first episode of the first series. */
 export async function playFirstSeriesEpisode(
     page: Page,

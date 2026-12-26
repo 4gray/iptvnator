@@ -6,7 +6,10 @@ import {
     interceptStalkerRequests,
     MOCK_SERVER,
 } from './stalker-portal.fixture';
-import { selectWebPlayer } from './xtream-series-playback.fixture';
+import {
+    selectWebPlayer,
+    setMiniPlayerEnabled,
+} from './xtream-series-playback.fixture';
 
 const miniPlayer = '[data-test-id="mini-player"]';
 const inlineVideo = 'app-portal-inline-player app-web-player-view video';
@@ -17,15 +20,6 @@ function currentTime(page: Page, selector: string): Promise<number> {
     return page
         .locator(selector)
         .evaluate((video: HTMLVideoElement) => video.currentTime);
-}
-
-async function enableMiniPlayer(page: Page): Promise<void> {
-    await page.goto('/workspace/settings/labs');
-    const toggle = page.locator(
-        '[data-test-id="labs-miniPlayer-toggle"] [role="switch"]'
-    );
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
 }
 
 test.describe('@stalker mini player', () => {
@@ -48,7 +42,7 @@ test.describe('@stalker mini player', () => {
             });
         });
         await selectWebPlayer(page, 'HTML5 video player');
-        await enableMiniPlayer(page);
+        await setMiniPlayerEnabled(page, true);
         await page.goto('/');
         await addStalkerPortal(page, {
             name: 'Mini player portal',

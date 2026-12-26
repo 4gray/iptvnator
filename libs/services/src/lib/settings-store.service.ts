@@ -74,6 +74,12 @@ async function readStoredSettings(storage: StorageMap) {
 
 /** Stored settings over the defaults, each field brought to a valid value. */
 function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
+    // Read the old switch before normalization drops retired Labs keys.
+    const { labs } = storedSettings;
+    const legacyMiniPlayer =
+        labs && typeof labs === 'object' && 'miniPlayer' in labs
+            ? labs.miniPlayer
+            : undefined;
     return {
         ...DEFAULT_SETTINGS,
         ...storedSettings,
@@ -87,6 +93,8 @@ function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
         dashboardRails: normalizeDashboardRailsSettings(
             storedSettings.dashboardRails
         ),
+        miniPlayerEnabled:
+            (storedSettings.miniPlayerEnabled ?? legacyMiniPlayer) === true,
         labs: normalizeLabsSettings(labsWithLegacySwitches(storedSettings)),
         parentalLockEnabled: storedSettings.parentalLockEnabled === true,
         parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(

@@ -11,7 +11,10 @@ import {
     resolveZoomShortcutAction,
 } from '@iptvnator/portal/shared/util';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
+import {
+    MiniPlayerService,
+    type MiniPlayerAction,
+} from '@iptvnator/ui/playback/mini-player';
 import { Router } from '@angular/router';
 import {
     WorkspaceBackGestureResult,
@@ -24,7 +27,7 @@ import type {
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 
 @Injectable()
-export class WorkspaceKeyboardShortcutsService {
+export class WorkspaceKeyboardShortcutsService implements MiniPlayerAction {
     private readonly dialog = inject(MatDialog);
     private readonly destroyRef = inject(DestroyRef);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -194,9 +197,9 @@ export class WorkspaceKeyboardShortcutsService {
     }
 
     /**
-     * `I` moves playback between the page and the mini player (Labs). With
+     * `I` moves playback between the page and the mini player. With
      * the window open it goes back to the page. On a page whose player has
-     * a stream it leaves the page the way the header's Back does, which is
+     * a playing stream it leaves the page the way the header's Back does, which is
      * what hands the stream over, or for the dashboard where the page has no
      * Back. Nothing happens while a dialog, a menu or a fullscreen player
      * is up, while typing, or when another handler took the key.
@@ -214,13 +217,30 @@ export class WorkspaceKeyboardShortcutsService {
 
         if (this.miniPlayer.session()) {
             this.miniPlayer.requestReturn();
-        } else if (!this.miniPlayer.pagePlaying) {
+        } else if (!this.minimize()) {
             return false;
-        } else if (this.backGestures.goBack('keyboard') === 'none') {
-            void this.router.navigateByUrl('/workspace/dashboard');
         }
         event.preventDefault();
         return true;
+    }
+
+    readonly miniPlayerEnabled = this.miniPlayer.enabled;
+
+    canMinimize(): boolean {
+        return (
+            this.miniPlayerEnabled() &&
+            !this.miniPlayer.session() &&
+            this.miniPlayer.pagePlaying
+        );
+    }
+
+    /** Shared by the controls and the I shortcut. Recheck before leaving the page. */
+    minimize(): boolean {
+        if (!this.canMinimize()) return false;
+        const result = this.backGestures.goBack('keyboard');
+        if (result === 'none')
+            void this.router.navigateByUrl('/workspace/dashboard');
+        return result !== 'blocked';
     }
 
     /**
