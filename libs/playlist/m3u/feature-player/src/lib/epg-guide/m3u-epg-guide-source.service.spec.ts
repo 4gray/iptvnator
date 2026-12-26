@@ -1,4 +1,8 @@
-import { signal } from '@angular/core';
+import {
+    EnvironmentInjector,
+    runInInjectionContext,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -7,12 +11,17 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgChannelLogoService,
     EpgRuntimeBridgeService,
+    EpgService,
 } from '@iptvnator/epg/data-access';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from './m3u-epg-guide-source.service';
+import {
+    M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS,
+    M3U_GUIDE_KEEP_PROGRAMMES_KILL_SWITCH_KEY,
+} from './m3u-guide-stability';
 
 function makeChannel(
     id: string,
@@ -66,6 +75,8 @@ describe('M3uEpgGuideSourceService', () => {
     let service: M3uEpgGuideSourceService;
     let translateStub: { instant: (key: string) => string };
     let onLangChange: Subject<{ lang: string }>;
+    let epgDataRefreshed$: Subject<void>;
+    const clearRevision = signal(0);
 
     beforeEach(() => {
         dispatch.mockReset();
@@ -74,6 +85,8 @@ describe('M3uEpgGuideSourceService', () => {
         getProgramCoverage.mockReset();
         searchPrograms.mockReset();
         onLangChange = new Subject<{ lang: string }>();
+        epgDataRefreshed$ = new Subject<void>();
+        clearRevision.set(0);
         translateStub = { instant: (key: string) => key };
         channels.set([
             makeChannel('a', { tvgId: 'a.tv', group: 'News' }),
@@ -98,6 +111,7 @@ describe('M3uEpgGuideSourceService', () => {
                         requestFor: jest.fn(),
                     },
                 },
+                { provide: EpgService, useValue: { epgDataRefreshed$ } },
                 { provide: Store, useValue: { dispatch } },
                 {
                     provide: NotificationService,
@@ -109,6 +123,7 @@ describe('M3uEpgGuideSourceService', () => {
                         getProgramsForChannels,
                         getProgramCoverage,
                         searchPrograms,
+                        clearRevision,
                     },
                 },
                 {
@@ -138,6 +153,85 @@ describe('M3uEpgGuideSourceService', () => {
             activeChannel,
             activePlaybackUrl,
             selectedGroup,
+        });
+    });
+
+    it('keeps the favorite rows when an equal favorites array arrives', () => {
+        service.setScope('favorites');
+        const rows = service.channels();
+
+        favoriteKeys.set([...favoriteKeys()]);
+        expect(service.channels()).toBe(rows);
+
+        favoriteKeys.set(['https://example.com/a.m3u8']);
+        expect(service.channels().map((row) => row.name)).toEqual([
+            'Channel a',
+        ]);
+        favoriteKeys.set([]);
+        expect(service.channels()).toEqual([]);
+    });
+
+    describe('revision', () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => {
+            localStorage.removeItem(M3U_GUIDE_KEEP_PROGRAMMES_KILL_SWITCH_KEY);
+            jest.useRealTimers();
+        });
+
+        it('moves once per burst of stored-guide changes and keeps the rows', () => {
+            const rows = service.channels();
+            expect(service.revision()).toBe(0);
+
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS - 1);
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS - 1);
+            expect(service.revision()).toBe(0);
+            jest.advanceTimersByTime(1);
+            expect(service.revision()).toBe(1);
+
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS);
+            expect(service.revision()).toBe(2);
+            expect(service.channels()).toBe(rows);
+        });
+
+        it('moves at once when stored programmes are deleted', () => {
+            const rows = service.channels();
+            const before = service.revision();
+
+            clearRevision.update((count) => count + 1);
+
+            expect(service.revision()).not.toBe(before);
+            expect(service.channels()).toBe(rows);
+        });
+
+        it('restores the old reloads with the kill switch', () => {
+            localStorage.setItem(
+                M3U_GUIDE_KEEP_PROGRAMMES_KILL_SWITCH_KEY,
+                'off'
+            );
+            const inject = TestBed.inject(EnvironmentInjector);
+            service = runInInjectionContext(
+                inject,
+                () => new M3uEpgGuideSourceService()
+            );
+            service.bind({
+                channels,
+                favoriteKeys,
+                activeChannel,
+                activePlaybackUrl,
+                selectedGroup,
+            });
+            service.setScope('favorites');
+            const rows = service.channels();
+
+            favoriteKeys.set([...favoriteKeys()]);
+            expect(service.channels()).not.toBe(rows);
+            epgDataRefreshed$.next();
+            jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS);
+            clearRevision.update((count) => count + 1);
+            expect(service.revision()).toBe(0);
         });
     });
 
