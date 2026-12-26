@@ -2333,7 +2333,9 @@ group titles and the favorite keys from it by content (`m3u-guide-stability.ts`)
 switching channels asks for no coverage and no programmes. `revision` counts
 `EpgService.epgDataRefreshed$` (an import, a manual mapping) after the channel
 list's 2 s delay, so an open guide reloads once per burst and shows a new import
-without a channel switch. A row whose read failed is asked again when it scrolls
+without a channel switch. It also moves at once with
+`EpgRuntimeBridgeService.clearRevision`, so the programmes of a removed EPG
+source disappear from an open guide. A row whose read failed is asked again when it scrolls
 back into view. Rollback: `localStorage['m3u-guide:keep-programmes'] = 'off'`,
 read when the player page opens, restores the reload on every meta change and
 drops `revision` (remove within two releases).

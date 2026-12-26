@@ -65,15 +65,22 @@ export function createM3uGuideFavoriteKeys(
     );
 }
 
-/** Moves once per burst of stored-guide changes (import, manual mapping). */
+/**
+ * Moves once per burst of stored-guide changes (import, manual mapping), and
+ * at once when stored programmes were deleted (an EPG source was removed).
+ */
 export function createM3uGuideRevision(
-    epgDataRefreshed$: Observable<void>
+    epgDataRefreshed$: Observable<void>,
+    clearRevision: Signal<number>
 ): Signal<number> {
-    return toSignal(
-        (isKeepProgrammesEnabled() ? epgDataRefreshed$ : EMPTY).pipe(
+    const enabled = isKeepProgrammesEnabled();
+    const refreshes = toSignal(
+        (enabled ? epgDataRefreshed$ : EMPTY).pipe(
             debounceTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS),
             scan((count) => count + 1, 0)
         ),
         { initialValue: 0 }
     );
+    // Both counters only grow, so the sum changes with either of them.
+    return computed(() => (enabled ? refreshes() + clearRevision() : 0));
 }

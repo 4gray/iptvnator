@@ -93,9 +93,10 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly scope = signal(SCOPE_ALL);
     private readonly languageTick = injectTranslationTick();
 
-    /** An import or a mapping replaced stored programmes; the rows stay. */
+    /** Stored programmes were replaced or deleted; the rows stay. */
     readonly revision = createM3uGuideRevision(
-        inject(EpgService).epgDataRefreshed$
+        inject(EpgService).epgDataRefreshed$,
+        this.epgBridge.clearRevision
     );
 
     readonly scopeId = computed(() => {

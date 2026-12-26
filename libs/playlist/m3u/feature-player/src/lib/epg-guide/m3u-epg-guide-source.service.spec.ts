@@ -76,6 +76,7 @@ describe('M3uEpgGuideSourceService', () => {
     let translateStub: { instant: (key: string) => string };
     let onLangChange: Subject<{ lang: string }>;
     let epgDataRefreshed$: Subject<void>;
+    const clearRevision = signal(0);
 
     beforeEach(() => {
         dispatch.mockReset();
@@ -85,6 +86,7 @@ describe('M3uEpgGuideSourceService', () => {
         searchPrograms.mockReset();
         onLangChange = new Subject<{ lang: string }>();
         epgDataRefreshed$ = new Subject<void>();
+        clearRevision.set(0);
         translateStub = { instant: (key: string) => key };
         channels.set([
             makeChannel('a', { tvgId: 'a.tv', group: 'News' }),
@@ -121,6 +123,7 @@ describe('M3uEpgGuideSourceService', () => {
                         getProgramsForChannels,
                         getProgramCoverage,
                         searchPrograms,
+                        clearRevision,
                     },
                 },
                 {
@@ -193,6 +196,16 @@ describe('M3uEpgGuideSourceService', () => {
             expect(service.channels()).toBe(rows);
         });
 
+        it('moves at once when stored programmes are deleted', () => {
+            const rows = service.channels();
+            const before = service.revision();
+
+            clearRevision.update((count) => count + 1);
+
+            expect(service.revision()).not.toBe(before);
+            expect(service.channels()).toBe(rows);
+        });
+
         it('restores the old reloads with the kill switch', () => {
             localStorage.setItem(
                 M3U_GUIDE_KEEP_PROGRAMMES_KILL_SWITCH_KEY,
@@ -217,6 +230,7 @@ describe('M3uEpgGuideSourceService', () => {
             expect(service.channels()).not.toBe(rows);
             epgDataRefreshed$.next();
             jest.advanceTimersByTime(M3U_GUIDE_EPG_REFRESH_DEBOUNCE_MS);
+            clearRevision.update((count) => count + 1);
             expect(service.revision()).toBe(0);
         });
     });
