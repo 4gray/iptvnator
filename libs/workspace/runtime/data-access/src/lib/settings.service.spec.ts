@@ -42,13 +42,6 @@ describe('Service: Settings', () => {
         });
     });
 
-    it('should create a service instance', inject(
-        [SettingsService],
-        (service: SettingsService) => {
-            expect(service).toBeTruthy();
-        }
-    ));
-
     it('should set key/value pair', inject(
         [SettingsService, StorageMap],
         (service: SettingsService, storage: StorageMap) => {
