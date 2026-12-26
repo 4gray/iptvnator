@@ -205,15 +205,26 @@ for (const arrow of ['ArrowDown', 'ArrowUp']) {
         arrow + ' highlights a source while focus stays in the search field');
 }
 await key('ArrowRight');
-check(await switcherSearch.evaluate((input) => input !== document.activeElement &&
-    !!document.activeElement.closest('app-playlist-switcher-panel')),
-    'Right at the empty search caret boundary reaches another switcher control');
-await switcherSearch.fill('sy');
+const sourceMenu = page.locator('.cdk-overlay-pane [role="menu"]');
+check(await sourceMenu.count() === 1,
+    'Right from the empty search opens the highlighted source actions without a Menu key');
+if (await sourceMenu.count()) {
+    await key('Escape');
+    await expect(switcherSearch).toBeFocused();
+}
+await switcherSearch.fill('mo');
 await switcherSearch.focus();
 await switcherSearch.evaluate((input) => input.setSelectionRange(1, 1));
 await key('ArrowLeft');
 check(await switcherSearch.evaluate((input) => input === document.activeElement && input.selectionStart === 0),
     'horizontal arrows still move the caret inside an expanded search');
+await expect.poll(() => switcherSearch.evaluate((input) =>
+    document.getElementById(input.getAttribute('aria-activedescendant'))?.getAttribute('role')
+)).toBe('option');
+await key('ArrowRight');
+check(await switcherSearch.evaluate((input) => input === document.activeElement && input.selectionStart === 1),
+    'Right moves the caret while there is text to its right');
+await expect(sourceMenu).toHaveCount(0);
 await switcherSearch.fill('');
 await key('ArrowDown');
 await key('F10');

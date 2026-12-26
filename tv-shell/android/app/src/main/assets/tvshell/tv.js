@@ -1130,6 +1130,13 @@
             }
             event.preventDefault();
             event.stopImmediatePropagation();
+            // The highlighted source keeps focus in the search input. At the end
+            // of the text, Right substitutes for a missing remote Menu button.
+            if (!desktopLayout && dir === 'right' && active &&
+                active.matches('app-playlist-switcher-panel input[role="combobox"][aria-activedescendant]')) {
+                api.menu();
+                return;
+            }
             if (active && (active.tagName === 'VIDEO' || active.tagName === 'AUDIO')) {
                 revealPlayerControls(active);
                 var player = active.closest('[class*="player-shell"]');
