@@ -7,9 +7,9 @@ import {
 import {
     ParentalLockService,
     SettingsStore,
-    StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services/stream-probe';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 /**
  * Shared fixtures for the multi-source host specs, extracted so the

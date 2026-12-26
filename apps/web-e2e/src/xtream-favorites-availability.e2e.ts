@@ -571,7 +571,10 @@ test('@xtream @collections cold shared live playback records the selected favori
         row.getByRole('button', { name: /^Played favorite B\b/ })
     ).toHaveAttribute('aria-disabled', 'true');
     await row.click({ button: 'right' });
-    await expect(page.getByRole('menuitem')).toHaveCount(1);
+    // A missing channel keeps only what works without its catalog: the row's
+    // favorite toggle and the removal from history.
+    await expect(page.getByRole('menuitem')).toHaveCount(2);
+    await expect(page.getByTestId('channel-toggle-favorite')).toBeVisible();
     await page
         .getByRole('menuitem', { name: 'Remove from history', exact: true })
         .click();

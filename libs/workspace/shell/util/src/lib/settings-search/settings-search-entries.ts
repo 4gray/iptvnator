@@ -1,3 +1,4 @@
+import { DESKTOP_WINDOW_SEARCH_ENTRIES } from './settings-search-entries-desktop';
 import { ABOUT_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-about';
 import { EPG_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-epg';
 import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
@@ -51,14 +52,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.STARTUP_BEHAVIOR_DESCRIPTION',
         keywords: ['startup', 'launch', 'restore', 'last view'],
     },
-    {
-        id: 'startup-window-mode',
-        section: 'general',
-        labelKey: 'SETTINGS.STARTUP_WINDOW_MODE',
-        descriptionKey: 'SETTINGS.STARTUP_WINDOW_MODE_DESCRIPTION',
-        keywords: ['startup', 'window', 'fullscreen', 'maximized'],
-        requires: ['startup-window-mode'],
-    },
+    ...DESKTOP_WINDOW_SEARCH_ENTRIES,
     {
         id: 'hide-window-controls',
         section: 'general',
@@ -149,6 +143,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.COVER_TITLES',
         descriptionKey: 'SETTINGS.COVER_TITLES_DESCRIPTION',
         keywords: ['poster', 'cover', 'title', 'caption'],
+    },
+    {
+        id: 'group-versions',
+        section: 'appearance',
+        labelKey: 'SETTINGS.GROUP_MOVIE_VERSIONS',
+        descriptionKey: 'SETTINGS.GROUP_MOVIE_VERSIONS_DESCRIPTION',
+        keywords: ['duplicates', 'versions', '4k', 'hd', 'quality', 'movies'],
+        requires: ['vod-multi-source'],
     },
     {
         id: 'android-external-player',

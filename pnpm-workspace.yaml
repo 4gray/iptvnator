@@ -2,6 +2,8 @@ ignoredBuiltDependencies:
     - '@parcel/watcher'
     - '@swc/core'
     - esbuild
+    # Ships prebuilt binaries as optional platform packages.
+    - koffi
     - lmdb
     - msgpackr-extract
     - unrs-resolver
