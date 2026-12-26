@@ -231,6 +231,10 @@ for (const mode of ['catalog', 'missing', 'direct'] as const) {
                     video.evaluate((el: HTMLVideoElement) => el.currentTime)
                 )
                 .toBeGreaterThanOrEqual(2.5);
+            await page.keyboard.press('Space');
+            await expect(video).toHaveJSProperty('paused', true);
+            await page.keyboard.press('Space');
+            await expect(video).toHaveJSProperty('paused', false);
         }
         for (const collection of mode === 'missing'
             ? ['favorites']

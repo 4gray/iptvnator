@@ -1444,6 +1444,9 @@ so the pin cannot be cleared from focus events alone. Without
 this distinction the fullscreen button kept the controls on screen until a
 click on the viewport took focus away — and that click also paused playback.
 
+The episode play button also releases focus after a pointer click so Space
+can pause inline playback. Keyboard and remote activations retain focus.
+
 The focus a pointer click leaves on a control is released once the click
 completes (`onBarClick` → `ControlsSurface.releasePointerFocus`). A focused
 control captures the keyboard: Space and Enter activate it again, and

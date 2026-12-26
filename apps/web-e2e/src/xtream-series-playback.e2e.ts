@@ -24,6 +24,29 @@ test.beforeEach(async ({ page, request }) => {
     await interceptXtreamRequests(page);
 });
 
+test('@xtream Space pauses and resumes inline playback after clicking an episode', async ({
+    page,
+    request,
+    browserName,
+}) => {
+    test.skip(browserName !== 'chromium', 'Uses the Chromium playback fixture');
+    await routeEpisodeClip(page);
+    await rewriteSeriesEpisodesToMp4(page);
+    await selectWebPlayer(page, 'HTML5 video player');
+    const { video } = await playFirstSeriesEpisode(page, request);
+    // Autoplay can clear paused before the player has started rendering.
+    await expect
+        .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
+        .toBeGreaterThan(0);
+    await expect(
+        page.getByTestId('episode-play-target').first()
+    ).not.toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(video).toHaveJSProperty('paused', true);
+    await page.keyboard.press('Space');
+    await expect(video).toHaveJSProperty('paused', false);
+});
+
 // ---------------------------------------------------------------------------
 // Fullscreen survives an episode switch
 //
