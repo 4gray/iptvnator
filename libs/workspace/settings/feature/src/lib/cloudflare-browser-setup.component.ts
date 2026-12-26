@@ -283,6 +283,20 @@ export class CloudflareBrowserSetupComponent {
             if (this.poll) clearTimeout(this.poll);
         });
     }
+    private applySetupResult(result: CloudflareSetupResult): void {
+        this.state.set(result);
+        if (result.stage === 'busy')
+            this.poll = setTimeout(
+                () => void this.send({ action: 'status' }),
+                1000
+            );
+        if (result.stage === 'connected') this.connected.emit(result.status);
+    }
+
+    private isCurrentRevision(revision: number): boolean {
+        return revision === this.revision && !this.destroyRef.destroyed;
+    }
+
     async send(command: CloudflareSetupCommand): Promise<void> {
         if (this.poll) clearTimeout(this.poll);
         this.poll = undefined;
@@ -300,41 +314,26 @@ export class CloudflareBrowserSetupComponent {
         if (command.action !== 'status') this.state.set({ stage: 'busy' });
         try {
             const result = await invoke(command);
-            if (revision !== this.revision || this.destroyRef.destroyed) return;
-            this.state.set(result);
-            if (result.stage === 'busy')
-                this.poll = setTimeout(
-                    () => void this.send({ action: 'status' }),
-                    1000
-                );
-            if (result.stage === 'connected')
-                this.connected.emit(result.status);
+            if (!this.isCurrentRevision(revision)) return;
+            this.applySetupResult(result);
         } catch {
-            if (revision !== this.revision || this.destroyRef.destroyed) return;
+            if (!this.isCurrentRevision(revision)) return;
             if (command.action !== 'status') {
                 try {
                     const recovered = await invoke({ action: 'status' });
-                    if (revision !== this.revision || this.destroyRef.destroyed)
-                        return;
+                    if (!this.isCurrentRevision(revision)) return;
                     if (
                         recovered.stage !== 'idle' &&
                         recovered.stage !== 'unavailable'
                     ) {
-                        this.state.set(recovered);
-                        if (recovered.stage === 'busy')
-                            this.poll = setTimeout(
-                                () => void this.send({ action: 'status' }),
-                                1000
-                            );
-                        if (recovered.stage === 'connected')
-                            this.connected.emit(recovered.status);
+                        this.applySetupResult(recovered);
                         return;
                     }
                 } catch {
                     /* Report a bounded error without exposing bridge details. */
                 }
             }
-            if (revision === this.revision && !this.destroyRef.destroyed)
+            if (this.isCurrentRevision(revision))
                 this.state.set({ stage: 'error', issue: 'interrupted' });
         }
     }
