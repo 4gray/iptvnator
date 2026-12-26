@@ -6,6 +6,7 @@ import type {
     HostedServerStatus,
 } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
+import { DialogService } from '@iptvnator/ui/components';
 import { SettingsHostedServerComponent } from './settings-hosted-server.component';
 
 const address = '192.168.40.5';
@@ -29,6 +30,7 @@ describe('hosted server settings', () => {
     const control = vi.fn();
     const connector = vi.fn();
     const copy = vi.fn();
+    const confirm = vi.fn();
     const devices = vi.fn();
     const getPathForFile = vi.fn();
     let fixture: ComponentFixture<SettingsHostedServerComponent>;
@@ -62,7 +64,10 @@ describe('hosted server settings', () => {
         devices.mockResolvedValue({ passwordConfigured: false });
         TestBed.configureTestingModule({
             imports: [SettingsHostedServerComponent, TranslateModule.forRoot()],
-            providers: [{ provide: Clipboard, useValue: { copy } }],
+            providers: [
+                { provide: Clipboard, useValue: { copy } },
+                { provide: DialogService, useValue: { openConfirmDialog: confirm } },
+            ],
         });
         fixture = TestBed.createComponent(SettingsHostedServerComponent);
         component = fixture.componentInstance;
@@ -75,6 +80,52 @@ describe('hosted server settings', () => {
         fixture.destroy();
         window.electron = originalElectron;
         vi.useRealTimers();
+    });
+
+    it('requires confirmation before clearing setup and remembers no old connection drafts', async () => {
+        setStatus({
+            state: 'stopped',
+            configuration: tunnel,
+            savedConfigurations: { cloudflare: tunnel },
+        });
+        component.selectMode('cloudflare');
+        component.connector.set({
+            state: 'running',
+            savedToken: true,
+            secureStorage: true,
+            ready: true,
+        });
+        component.token.set('synthetic-draft');
+        component.selectMode('https');
+        component.origin.set('https://old-draft.example.test');
+        const button = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-server-reset-setup"]'
+        )!;
+        button.click();
+        expect(control).not.toHaveBeenCalledWith('reset-setup');
+        expect(confirm.mock.lastCall?.[0]).toMatchObject({
+            tone: 'destructive',
+            message: 'HOSTED_SERVER.RESET_SETUP_CONFIRM',
+        });
+        control.mockResolvedValue({
+            state: 'stopped',
+            availableAddresses: [address],
+        });
+        connector.mockImplementation(() => new Promise(() => undefined));
+        confirm.mock.lastCall![0].onConfirm();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(control).toHaveBeenCalledWith('reset-setup');
+        expect(component.connector()).toMatchObject({
+            state: 'stopped',
+            savedToken: false,
+            ready: false,
+        });
+        expect(component.mode()).toBe('lan');
+        component.selectMode('cloudflare');
+        expect(component.token()).toBe('');
+        expect(component.origin()).toBe('');
+        component.selectMode('https');
+        expect(component.origin()).toBe('');
     });
 
     it('starts Home network with required pairing and leaves the QR closed', async () => {
@@ -219,7 +270,10 @@ describe('hosted server settings', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             imports: [SettingsHostedServerComponent, TranslateModule.forRoot()],
-            providers: [{ provide: Clipboard, useValue: { copy } }],
+            providers: [
+                { provide: Clipboard, useValue: { copy } },
+                { provide: DialogService, useValue: { openConfirmDialog: confirm } },
+            ],
         });
         control.mockResolvedValue({
             state: 'stopped',
@@ -281,17 +335,18 @@ describe('hosted server settings', () => {
             });
             component.connector.set({ ...capability, savedToken: true });
             component.selectMode('cloudflare');
+            component.advancedCloudflare.set(true);
             fixture.detectChanges();
             const checkbox =
                 root.querySelector<HTMLInputElement>('mat-checkbox input');
             if (!checkbox)
-                throw new Error('Missing managed connector checkbox');
-            expect(checkbox.checked).toBe(true);
+                throw new Error('Missing external connector checkbox');
+            expect(checkbox.checked).toBe(false);
             expect(checkbox.disabled).toBe(false);
             expect(component.canSubmit()).toBe(false);
             checkbox.click();
             fixture.detectChanges();
-            expect(checkbox.checked).toBe(false);
+            expect(checkbox.checked).toBe(true);
             expect(checkbox.disabled).toBe(true);
             await component.start();
             expect(control).toHaveBeenCalledWith({
@@ -308,13 +363,13 @@ describe('hosted server settings', () => {
         component.audience.set(tunnel.audience);
         component.managed.set(true);
         expect(component.canSubmit()).toBe(false);
-        component.token.set('synthetic-token');
+        component.token.set('synthetic-token-1234');
         expect(component.canSubmit()).toBe(true);
         await component.start();
         expect(control).toHaveBeenCalledWith({
             start: true,
             configuration: { ...tunnel, certificatePath: '', keyPath: '' },
-            connectorToken: 'synthetic-token',
+            connectorToken: 'synthetic-token-1234',
         });
         expect(component.token()).toBe('');
         expect(
@@ -322,7 +377,127 @@ describe('hosted server settings', () => {
         ).toBe(true);
     });
 
-    it('shows why Cloudflare pairing is disabled and enables it after verification', () => {
+    it('guides first-time setup through protected Access and one scoped token, without changing existing settings', async () => {
+        component.selectMode('cloudflare');
+        fixture.detectChanges();
+        expect(
+            root.querySelector('[data-test-id="cloudflare-browser-setup"]')
+        ).not.toBeNull();
+        expect(
+            root.querySelector(
+                'app-settings-hosted-server input[type=password]'
+            )
+        ).toBeNull();
+        component.advancedCloudflare.set(true);
+        fixture.detectChanges();
+        const guide = root.querySelector(
+            '[data-test-id="cloudflare-guided-setup"]'
+        )!;
+        expect(guide.querySelector('a')?.getAttribute('href')).toBe(
+            'https://dash.cloudflare.com/'
+        );
+        expect(guide.querySelector('a')?.getAttribute('target')).toBe('_blank');
+        expect(component.managed()).toBe(true);
+        component.origin.set(tunnel.origin);
+        component.team.set('https://example-team.cloudflareaccess.com');
+        component.audience.set(tunnel.audience);
+        component.token.set(
+            'cloudflared.exe service install synthetic-token-1234'
+        );
+        fixture.detectChanges();
+        const start = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-server-start"]'
+        )!;
+        expect(start.disabled).toBe(true);
+        root.querySelector<HTMLInputElement>(
+            '[data-test-id="cloudflare-setup-confirmed"] input'
+        )!.click();
+        fixture.detectChanges();
+        expect(start.disabled).toBe(false);
+        start.click();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(control).toHaveBeenCalledWith({
+            start: true,
+            configuration: { ...tunnel, certificatePath: '', keyPath: '' },
+            connectorToken: 'synthetic-token-1234',
+        });
+        expect(component.token()).toBe('');
+    });
+
+    it('defaults to app-managed for a fresh/reset draft even before connector readiness, preserves opt-out and never assumes Access verification', () => {
+        setStatus({ state: 'stopped' });
+        component.connector.set({
+            state: 'unavailable',
+            savedToken: false,
+            secureStorage: false,
+        });
+        component.selectMode('cloudflare');
+        expect(component.advancedCloudflare()).toBe(false);
+        expect(component.managed()).toBe(true);
+        expect(component.guidedConfirmed()).toBe(false);
+        component.advancedCloudflare.set(true);
+        fixture.detectChanges();
+        expect(
+            root.querySelector<HTMLInputElement>('mat-checkbox input')?.checked
+        ).toBe(false);
+        component.origin.set(origin);
+        component.team.set(tunnel.team);
+        component.audience.set(tunnel.audience);
+        component.guidedConfirmed.set(true);
+        component.token.set('synthetic-token-1234');
+        expect(component.canSubmit()).toBe(false);
+        component.connector.set({
+            state: 'stopped',
+            savedToken: false,
+            secureStorage: true,
+        });
+        expect(component.managed()).toBe(true);
+        expect(component.canSubmit()).toBe(true);
+        component.managed.set(false);
+        component.selectMode('lan');
+        component.selectMode('cloudflare');
+        expect(component.managed()).toBe(false);
+        expect(component.guidedConfirmed()).toBe(false);
+    });
+    it('retains advanced manual mode and existing tunnel configuration, refusing malformed account fields', () => {
+        setStatus({
+            state: 'stopped',
+            savedConfigurations: { cloudflare: tunnel },
+        });
+        component.connector.set({
+            state: 'stopped',
+            savedToken: true,
+            secureStorage: true,
+        });
+        component.selectMode('cloudflare');
+        component.advancedCloudflare.set(true);
+        fixture.detectChanges();
+        expect(
+            root.querySelector('[data-test-id="cloudflare-guided-setup"]')
+        ).toBeNull();
+        expect(component.canSubmit()).toBe(true);
+        expect(component.origin()).toBe(origin);
+        component.team.set('https://evil.example');
+        expect(component.canSubmit()).toBe(false);
+        component.team.set(tunnel.team);
+        component.token.set(
+            'cloudflared.exe service install synthetic-token-1234; other'
+        );
+        expect(component.canSubmit()).toBe(false);
+        component.token.set('');
+        expect(component.canSubmit()).toBe(true);
+        root.querySelector<HTMLButtonElement>(
+            '[data-test-id="cloudflare-toggle-guided"]'
+        )!.click();
+        fixture.detectChanges();
+        expect(
+            root.querySelector('[data-test-id="cloudflare-guided-setup"]')
+        ).not.toBeNull();
+        expect(component.origin()).toBe(origin);
+        expect(component.audience()).toBe(tunnel.audience);
+    });
+
+    it('shows why Cloudflare pairing is disabled and tests the route without a browser', async () => {
         setStatus({
             state: 'running',
             mode: 'cloudflare',
@@ -351,8 +526,95 @@ describe('hosted server settings', () => {
         });
         expect(pair()?.disabled).toBe(false);
         expect(root.querySelector('#hosted-pairing-unavailable')).toBeNull();
+        const testButton = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-test-remote-connection"]'
+        );
+        expect(testButton?.tagName).toBe('BUTTON');
+        expect(testButton?.getAttribute('href')).toBeNull();
+        testButton?.click();
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(control).toHaveBeenCalledWith('test-remote');
+        expect(component.remoteFeedback()).toBe(
+            'HOSTED_SERVER.REMOTE_PROTECTED'
+        );
         expect(root.querySelector('qrcode')).toBeNull();
         expect(devices).not.toHaveBeenCalled();
+    });
+
+    it('refuses a remote invitation while the managed connector has failed even if Access responds', async () => {
+        const running: HostedServerStatus = {
+            state: 'running',
+            mode: 'cloudflare',
+            endpoint: origin,
+            configuration: tunnel,
+            publicRoute: 'access-protected',
+        };
+        component.connector.set({
+            state: 'error',
+            savedToken: true,
+            secureStorage: true,
+        });
+        setStatus(running);
+        const pair = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-device-pair"]'
+        )!;
+        expect(pair.disabled).toBe(true);
+        expect(
+            root.querySelector('[data-test-id="hosted-test-remote-connection"]')
+        ).not.toBeNull();
+        component.connector.set({
+            state: 'running',
+            savedToken: true,
+            secureStorage: true,
+            ready: false,
+        });
+        fixture.detectChanges();
+        expect(pair.disabled).toBe(true);
+        expect(
+            root.querySelector('[data-test-id="hosted-connector-status"]')
+                ?.textContent
+        ).toContain('HOSTED_SERVER.CONNECTOR_error');
+        component.connector.set({
+            state: 'error',
+            savedToken: true,
+            secureStorage: true,
+        });
+        fixture.detectChanges();
+        expect(
+            root.querySelector('#hosted-pairing-unavailable')?.textContent
+        ).toContain('HOSTED_SERVER.CONNECTOR_error');
+        pair.click();
+        expect(devices).not.toHaveBeenCalled();
+        const retry = root.querySelector<HTMLButtonElement>(
+            '[data-test-id="hosted-connector-retry"]'
+        )!;
+        expect(retry).not.toBeNull();
+        connector.mockResolvedValue({
+            state: 'running',
+            savedToken: true,
+            secureStorage: true,
+            ready: true,
+        });
+        control.mockClear();
+        await Promise.all([
+            component.retryConnector(),
+            component.retryConnector(),
+        ]);
+        fixture.detectChanges();
+        expect(
+            connector.mock.calls.filter(
+                ([command]) => typeof command === 'object'
+            )
+        ).toEqual([[{ start: true }]]);
+        expect(
+            control.mock.calls.every(([command]) => command === 'status')
+        ).toBe(true);
+        expect(pair.disabled).toBe(false);
+        expect(
+            root.querySelector('[data-test-id="hosted-connector-status"]')
+                ?.textContent
+        ).toContain('HOSTED_SERVER.CONNECTOR_running');
     });
 
     it('asks for a private network when the local-only server has no available addresses', () => {

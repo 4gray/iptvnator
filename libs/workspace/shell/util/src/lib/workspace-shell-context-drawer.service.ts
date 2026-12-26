@@ -1,7 +1,14 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import {
+    computed,
+    DestroyRef,
+    inject,
+    Injectable,
+    signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
+import { getAndroidShellControls } from '@iptvnator/services/android-shell-controls';
 import {
     PHONE_VIEWPORT_QUERY,
     viewportMediaQuery,
@@ -30,8 +37,31 @@ export class WorkspaceShellContextDrawerService {
 
     private readonly openState = signal(false);
     readonly isOpen = this.openState.asReadonly();
+    private readonly handheld = !!getAndroidShellControls();
+    private readonly compactSettings = signal(false);
+    private readonly settingsRoute = signal(false);
+    private readonly settingsIndex = signal(false);
+    readonly handheldSettings = computed(
+        () => this.handheld && this.compactSettings() && this.settingsRoute()
+    );
+    readonly settingsIndexOpen = computed(
+        () => this.handheldSettings() && this.settingsIndex()
+    );
 
     constructor() {
+        const media = viewportMediaQuery('(max-width: 899px)');
+        if (this.handheld && media) {
+            this.compactSettings.set(media.matches);
+            const onChange = (event: MediaQueryListEvent) => {
+                this.compactSettings.set(event.matches);
+                this.openState.set(false);
+            };
+            media.addEventListener('change', onChange);
+            this.destroyRef.onDestroy(() =>
+                media.removeEventListener('change', onChange)
+            );
+        }
+        this.updateSettingsRoute(this.router.url);
         // Selections that navigate (Xtream VOD/series/live categories,
         // Stalker VOD/series, the settings back button) close the drawer
         // here rather than through per-call-site hooks.
@@ -43,27 +73,56 @@ export class WorkspaceShellContextDrawerService {
                 ),
                 takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe(() => this.openState.set(false));
+            .subscribe((event) => {
+                this.openState.set(false);
+                this.updateSettingsRoute(event.urlAfterRedirects);
+            });
 
         // A drawer left open while the viewport grows past the phone
         // breakpoint would keep its focus trap active on the now in-flow
         // desktop sidebar, holding keyboard focus hostage. Guarded because
         // JSDOM has no matchMedia.
-        const media = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
-        if (media) {
+        const drawerMedia = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
+        if (drawerMedia) {
             const onChange = (event: MediaQueryListEvent) => {
                 if (!event.matches) {
                     this.openState.set(false);
                 }
             };
-            media.addEventListener('change', onChange);
+            drawerMedia.addEventListener('change', onChange);
             this.destroyRef.onDestroy(() =>
-                media.removeEventListener('change', onChange)
+                drawerMedia.removeEventListener('change', onChange)
             );
         }
     }
 
+    private updateSettingsRoute(url: string | undefined): void {
+        if (!this.handheld || !url) return;
+        const path = url.split('?')[0];
+        const settings = /^\/workspace\/settings(?:\/|$)/.test(path);
+        if (settings && !this.settingsRoute())
+            this.settingsIndex.set(
+                path === '/workspace/settings/general' ||
+                    path === '/workspace/settings'
+            );
+        if (!settings || /[?&]q=[^&]/.test(url)) this.settingsIndex.set(false);
+        this.settingsRoute.set(settings);
+    }
+
+    /** Return to the existing section index instead of exiting Settings. */
+    openSettingsIndex(): boolean {
+        if (!this.handheldSettings() || this.settingsIndexOpen()) return false;
+        this.settingsIndex.set(true);
+        return true;
+    }
+
+    selectSettingsSection(): void {
+        if (this.handheldSettings()) this.settingsIndex.set(false);
+        this.close();
+    }
+
     toggle(): void {
+        if (this.openSettingsIndex()) return;
         this.openState.update((open) => !open);
     }
 

@@ -69,6 +69,9 @@ public class SettingsActivity extends Activity {
     private HostedPairingFlow pairing;
     private LibraryQrScanner scanner;
     private final PairingAttempts connectionAttempts = new PairingAttempts();
+    private java.util.function.Function<String, okhttp3.Call> pairingDiscoveryRequest = HostedServerDiscovery::instanceRequest;
+    private okhttp3.Call pairingDiscovery;
+    private AlertDialog accessQrDialog;
     private boolean tvDevice;
 
     @Override
@@ -110,7 +113,7 @@ public class SettingsActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) {
-                if (!connect.isEnabled()) cancelConnectionProbe();
+                if (!connect.isEnabled() || pairingDiscovery != null) cancelConnectionProbe();
             }
         });
         Button local = findViewById(R.id.local_library);
@@ -125,14 +128,15 @@ public class SettingsActivity extends Activity {
         EditText approvalAddress = findViewById(R.id.approval_address);
         approvalAddress.setText(prefs.approvalOrigin());
         View pair = findViewById(R.id.pair_host);
+        approvalAddress.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (pairingDiscovery != null) cancelConnectionProbe();
+            }
+        });
         Runnable startPairing = () -> {
-            cancelLibraryActions();
-            final String trusted;
-            try { trusted = HostedConnection.approvalOrigin(approvalAddress.getText().toString()); }
-            catch (IllegalArgumentException e) { status.setText(R.string.approval_address_invalid); return; }
-            approvalAddress.setText(trusted);
-            prefs.setApprovalOrigin(trusted);
-            pairing.start(address.getText().toString(), trusted);
+            discoverPairing(address, approvalAddress, status, connect);
         };
         pair.setOnClickListener(v -> startPairing.run());
         local.setOnClickListener(v -> {
@@ -167,7 +171,7 @@ public class SettingsActivity extends Activity {
                         startPairing.run();
                     } else {
                         status.setText(result);
-                        if (result == R.string.connection_access) HostedConnection.offerAccessQr(this, null);
+                        if (result == R.string.connection_access) showAccessQr();
                     }
                 });
             }, "settings-library-probe").start();
@@ -362,10 +366,74 @@ public class SettingsActivity extends Activity {
         else super.onActivityResult(requestCode, resultCode, data);
     }
 
+    private void discoverPairing(EditText address, EditText approvalAddress, TextView status, Button connect) {
+        cancelLibraryActions();
+        final String origin;
+        try { origin = HostedOrigin.normalize(address.getText().toString()); }
+        catch (IllegalArgumentException e) { status.setText(R.string.connection_invalid); return; }
+        HostedPairingFlow.cancelAccessSignIn(this);
+        okhttp3.Call call = pairingDiscoveryRequest.apply(origin + "/api");
+        if (call == null) { status.setText(R.string.connection_invalid); return; }
+        long attempt = connectionAttempts.begin();
+        pairingDiscovery = call;
+        // Connect may supersede this cancellable discovery.
+        status.setText(R.string.connection_checking);
+        new Thread(() -> {
+            HostedServerDiscovery.PairingRoute route;
+            int failure = 0;
+            try (okhttp3.Response response = call.execute()) {
+                route = HostedServerDiscovery.manualPairingRoute(response);
+            } catch (javax.net.ssl.SSLException e) {
+                route = null;
+                failure = R.string.connection_certificate;
+            } catch (Exception e) {
+                route = null;
+                failure = R.string.connection_failed;
+            }
+            final HostedServerDiscovery.PairingRoute result = route;
+            final int error = failure;
+            runOnUiThread(() -> {
+                if (!connectionAttempts.active(attempt) || isFinishing() || isDestroyed()) return;
+                pairingDiscovery = null;
+                connect.setEnabled(true);
+                if (error != 0) { status.setText(error); return; }
+                if (result == HostedServerDiscovery.PairingRoute.ACCESS_QR) {
+                    status.setText(R.string.connection_access);
+                    showAccessQr();
+                    return;
+                }
+                if (result != HostedServerDiscovery.PairingRoute.ORDINARY) {
+                    status.setText(result == HostedServerDiscovery.PairingRoute.AUTH_REQUIRED
+                        ? R.string.connection_auth : R.string.connection_incompatible);
+                    return;
+                }
+                final String trusted;
+                try { trusted = HostedConnection.approvalOrigin(approvalAddress.getText().toString()); }
+                catch (IllegalArgumentException e) { status.setText(R.string.approval_address_invalid); return; }
+                approvalAddress.setText(trusted);
+                prefs.setApprovalOrigin(trusted);
+                pairing.start(origin, trusted);
+            });
+        }, "settings-pairing-probe").start();
+    }
+
+    private void showAccessQr() {
+        if (isFinishing() || isDestroyed()) return;
+        if (accessQrDialog != null) accessQrDialog.dismiss();
+        accessQrDialog = HostedConnection.offerAccessQr(this, () -> {
+            cancelConnectionProbe();
+            scanner.open();
+        });
+        accessQrDialog.setOnDismissListener(ignored -> accessQrDialog = null);
+    }
+
     private void cancelConnectionProbe() {
         connectionAttempts.cancel();
+        boolean wasDiscovering = pairingDiscovery != null;
+        if (pairingDiscovery != null) { pairingDiscovery.cancel(); pairingDiscovery = null; }
+        if (accessQrDialog != null) { accessQrDialog.dismiss(); accessQrDialog = null; }
         View connect = findViewById(R.id.connect_host);
-        if (connect.isEnabled()) return;
+        if (connect.isEnabled() && !wasDiscovering) return;
         connect.setEnabled(true);
         TextView status = findViewById(R.id.connection_status);
         status.setText(prefs.hostedOrigin().isEmpty() ? R.string.connection_local : R.string.connection_hosted);

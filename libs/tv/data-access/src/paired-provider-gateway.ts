@@ -7,12 +7,19 @@ import {
 import { ServerCatalogueLibrary } from './server-catalogue-library';
 import { verifyCatalogueSource } from './server-catalog-provider';
 import { ProviderTransport } from './transport';
+import { nativeLinkedProviderMeta } from './native-linked-provider';
+import { needsNativePairing } from './native-pairing';
+import { hasLunaBus } from './luna';
 
 const unavailable = () =>
     new ProviderUnavailableError(
         'The linked server source has changed or is unavailable. Reconnect the library or choose Use this TV in Settings.',
         false
     );
+
+function checkCancellation(signal: AbortSignal) {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+}
 
 function matchesSelectedSource(source: Source, selected: Source) {
     return (
@@ -34,13 +41,14 @@ export class PairedProviderGateway implements ProviderGateway {
     private transport?: ProviderTransport;
     constructor(
         private readonly source: Source,
-        settings?: LibrarySettings
+        private readonly settings?: LibrarySettings
     ) {
         if (settings) {
             this.library = new ServerCatalogueLibrary(
                 settings.url,
                 settings.token,
-                settings.instanceId
+                settings.instanceId,
+                settings.access
             );
             this.transport = new ProviderTransport(
                 this.library.url,
@@ -55,7 +63,7 @@ export class PairedProviderGateway implements ProviderGateway {
         signal: AbortSignal,
         endpoint = source.url
     ) {
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        checkCancellation(signal);
         if (
             !this.library ||
             !this.transport ||
@@ -73,20 +81,44 @@ export class PairedProviderGateway implements ProviderGateway {
             this.source,
             signal
         );
-        const payload = await this.transport.request(
-            this.source,
+        const payload = await this.legacyMetadata(
+            revision,
             route,
             params,
-            signal,
-            this.source.url
+            signal
         );
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        checkCancellation(signal);
         if (
             revision !==
             (await verifyCatalogueSource(this.library, this.source, signal))
         )
             throw unavailable();
         return payload;
+    }
+    private legacyMetadata(
+        revision: string,
+        route: ProviderRoute,
+        params: Record<string, string | number>,
+        signal: AbortSignal
+    ) {
+        if (
+            this.settings &&
+            (needsNativePairing() || (this.settings.access && hasLunaBus()))
+        )
+            return nativeLinkedProviderMeta(
+                this.settings,
+                this.source,
+                revision,
+                params,
+                signal
+            );
+        return this.transport!.request(
+            this.source,
+            route,
+            params,
+            signal,
+            this.source.url
+        );
     }
     clear() {
         this.transport?.clear();
