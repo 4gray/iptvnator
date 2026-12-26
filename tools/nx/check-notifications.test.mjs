@@ -9,6 +9,9 @@ import {
     isScanned,
     listScannedFiles,
 } from './check-notifications.mjs';
+import { testTrackedPaths } from './tracked-paths.test-helper.mjs';
+
+testTrackedPaths(listScannedFiles);
 
 const repoRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),

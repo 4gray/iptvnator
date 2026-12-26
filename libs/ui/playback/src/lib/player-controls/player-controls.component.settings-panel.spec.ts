@@ -375,10 +375,10 @@ describe('PlayerControlsComponent settings panel', () => {
             );
             expect(
                 dots?.querySelector('.player-controls__tune-dot--cyan')
-            ).not.toBeNull();
+            ).toBeInstanceOf(HTMLElement);
             expect(
                 dots?.querySelector('.player-controls__tune-dot--violet')
-            ).not.toBeNull();
+            ).toBeInstanceOf(HTMLElement);
         });
 
         it('makes the hidden dock inert and moves keyboard focus into the sheet and back', async () => {

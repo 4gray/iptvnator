@@ -205,13 +205,12 @@ export function findNamelessIconButtons(file, source) {
 export function listScannedFiles(rootDir) {
     // No shell: `cmd.exe` treats single quotes as literal characters, so a
     // POSIX-quoted pathspec reaches git intact on Windows and matches nothing.
-    return execFileSync('git', ['ls-files', ...SCANNED_PATHSPECS], {
+    return execFileSync('git', ['ls-files', '-z', ...SCANNED_PATHSPECS], {
         cwd: rootDir,
         encoding: 'utf8',
         maxBuffer: 32 * 1024 * 1024,
     })
-        .trim()
-        .split('\n')
+        .split('\0')
         .filter(Boolean)
         .filter(isScanned);
 }

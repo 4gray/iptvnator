@@ -37,15 +37,14 @@ test('recent channels are newest-first, unique, source/provider scoped and bound
         progress(channel({ ...a, id: 'removed' }, '1'), 10),
         progress(channel({ ...a, provider: 'stalker' }, '1'), 11),
     ];
-    const before = JSON.stringify(data);
+    const restored = util.hydrateUserData(JSON.parse(JSON.stringify(data)));
+    const before = JSON.stringify(restored);
     assert.deepEqual(
-        util
-            .recentChannels(util.hydrateUserData(JSON.parse(before)))
-            .map((m) => m.title),
+        util.recentChannels(restored).map((m) => m.title),
         ['Updated demo title', 'Demo channel 1']
     );
     assert.equal(
-        JSON.stringify(data),
+        JSON.stringify(restored),
         before,
         'deriving recents does not touch VOD positions or history'
     );

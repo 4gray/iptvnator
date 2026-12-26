@@ -555,16 +555,23 @@ describe('DownloadLibraryComponent', () => {
         fixture.componentRef.setInput('pendingIds', new Set([9, 21]));
         await fixture.whenStable();
 
-        for (const testId of [
-            'download-library-movie-9',
-            'download-library-episode-21',
+        for (const [testId, title] of [
+            ['download-library-movie-9', MOVIE.title],
+            ['download-library-episode-21', FALLBACK_EPISODE.title],
         ]) {
-            const card = byTestId(testId);
-            expect(
-                Array.from(card.querySelectorAll('button')).every(
-                    (candidate) => candidate.disabled
-                )
-            ).toBe(true);
+            const buttons = Array.from(
+                byTestId(testId).querySelectorAll('button')
+            );
+            expect(buttons.map((el) => el.getAttribute('aria-label'))).toEqual(
+                expect.arrayContaining([
+                    `Open details: ${title} artwork`,
+                    `Open details: ${title}`,
+                    `More actions: ${title}`,
+                ])
+            );
+            for (const button of buttons) {
+                expect(button.disabled).toBe(true);
+            }
         }
     });
 
