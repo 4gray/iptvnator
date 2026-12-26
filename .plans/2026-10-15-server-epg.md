@@ -1,7 +1,7 @@
 # Server-side EPG for the Self-hosted PWA — Overview
 
 Spec: `docs/superpowers/specs/2026-10-15-server-epg-design.md`.
-Updated 2026-12-26 through `620ff508a`. The current contracts below take
+Updated 2026-12-26 through `3cffde19a`. The current contracts below take
 precedence over the October file maps and snippets. Follow the repository's
 [workflow](../docs/development/agent-workflow.md) for installs, scoped checks,
 review rounds, integration and the final pre-push gate.
@@ -12,9 +12,9 @@ review rounds, integration and the final pre-push gate.
 | --- | --- | --- |
 | [3a](2026-10-15-server-epg-3a-provider-epg.md) | Provider EPG in the browser, merged in #1963 | Preserve Xtream and Stalker independently of XMLTV. |
 | Parser | Shared Node parser, merged in #2803 | Keep plain XML, chunk boundaries, CDATA (#2770), multilingual fields and date normalization. |
-| [3b-2a](2026-10-15-server-epg-3b2-epg-store.md) | Shared XMLTV import and SQLite maintenance (#2876) | Compare both full and unchanged imports with the desktop worker. No schema or IPC change. |
+| [3b-2a](2026-10-15-server-epg-3b2-epg-store.md) | Shared XMLTV import and SQLite maintenance, merged in #2876 | Compare both full and unchanged imports with the desktop worker. No schema or IPC change. |
 | 3b-2b | Shared read operations | Extract the schedule, current programme, metadata, freshness, time range and search queries behind injected readers. Exercise both the catalogue fallback and the dedicated guide. |
-| [3b-1](2026-10-15-server-epg-3b1-renderer-seam.md) | Select the EPG backend at the renderer boundary | Independent of the store. Default to the existing Electron bridge. Test each capability separately. |
+| [3b-1](2026-10-15-server-epg-3b1-renderer-seam.md) | Select the EPG backend at the renderer boundary (#2878) | Independent of the store. Default to the existing Electron bridge. Test each capability separately. |
 | [3c](2026-10-15-server-epg-3c-backend.md) | Opt-in server worker and versioned API | Requires 3b-2a and 3b-2b. Validate stream limits, cancellation, profile isolation, restart and stale-source refresh. |
 | [3d](2026-10-15-server-epg-3d-pwa.md) | M3U XMLTV in the PWA | Requires 3b-1 and 3c. Check enabled, disabled and offline operation. Release note, screenshots and #444. |
 | 3e | Channel mappings and optional XMLTV fallback | After 3d, retain source and profile scoping. See the outline below. |
@@ -112,6 +112,18 @@ export const EPG_RUNTIME_BACKEND = new InjectionToken<EpgRuntimeBackendResolver>
 - `supportsProviderEpg` (3a) is a separate getter on
   `RuntimeCapabilitiesService` and does not use this token.
 
+Keep the collection optimizations from master in the server adapter.
+
+- #2877 reads the current programmes for Favorites and Recently viewed in
+  one batch per load. Preserve the provider clock, the absence of a playlist
+  source filter and a null entry for every unresolved key. Split requests at
+  the server key limit after deduplication. Use per-channel schedules only
+  when batch support is unavailable or the existing switch disables it.
+- #2874 reuses fresh rows on selection for up to one minute. Keep the
+  existing invalidation on source, mapping, preference and clock changes.
+  Check both collection rollback switches and their removal dates in
+  `tools/kill-switches/kill-switches.json` before changing these paths.
+
 ### B. Shared storage and queries (3b-2a, 3b-2b and 3c)
 
 The [store entry point](../libs/shared/epg-store/src/index.ts) and the
@@ -175,6 +187,8 @@ table and verify migration idempotence. Use the same archive policy during
 publication. Keep scheduled maintenance separate from playlist metadata and
 invalidate stale HTTP validators if it removes programmes.
 
+The static asset gzip configuration in #2880 affects delivery of the PWA.
+Server imports still need independent streaming limits for XMLTV bodies.
 Introduce bounded streaming in the web backend before exposing server import.
 Keep the existing `/parse-xml` response and provider limits compatible for
 external callers. The PWA should query windows through `/v1/epg`. Maintain
