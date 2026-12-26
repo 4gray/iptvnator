@@ -56,6 +56,20 @@ describe('pickForYouSeeds', () => {
         ]);
     });
 
+    it('keeps a place for a favorite watched long ago', () => {
+        const history = ['A', 'B', 'C', 'D', 'E', 'F'].map((title) =>
+            seed(title)
+        );
+        const starred = [seed('F', 'favorite')];
+        const picked = pickForYouSeeds(history, starred, new Set(), 4, 2);
+        expect(picked.map((entry) => entry.title)).toEqual([
+            'A',
+            'B',
+            'C',
+            'F',
+        ]);
+    });
+
     it('fills the places favorites do not need with watched titles', () => {
         const picked = pickForYouSeeds(watched, [], new Set(), 3, 2);
         expect(picked.map((entry) => entry.title)).toEqual(['A', 'B', 'C']);

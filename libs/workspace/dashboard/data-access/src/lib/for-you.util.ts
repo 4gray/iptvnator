@@ -222,20 +222,28 @@ export function pickForYouSeeds(
     limit: number,
     favoriteSlots: number
 ): ForYouSeed[] {
-    const distinct = (seeds: readonly ForYouSeed[], taken: Set<string>) => {
-        const picked: ForYouSeed[] = [];
-        for (const seed of seeds) {
-            if (!taken.has(seed.key) && !muted.has(seed.key)) {
-                taken.add(seed.key);
-                picked.push(seed);
-            }
-        }
-        return picked;
+    const distinct = (seeds: readonly ForYouSeed[]) => {
+        const seen = new Set<string>();
+        return seeds.filter((seed) => {
+            const fresh = !seen.has(seed.key) && !muted.has(seed.key);
+            seen.add(seed.key);
+            return fresh;
+        });
     };
-    const taken = new Set<string>();
-    const fromWatched = distinct(watched, taken);
-    const fromFavorites = distinct(favorites, taken);
-    const reserved = Math.min(favoriteSlots, fromFavorites.length);
+    const fromWatched = distinct(watched);
+    const without = (seeds: readonly ForYouSeed[], head: ForYouSeed[]) => {
+        const keys = new Set(head.map((seed) => seed.key));
+        return seeds.filter((seed) => !keys.has(seed.key));
+    };
+    // A favorite counts as covered only when its watch is recent enough to
+    // be picked anyway, not when it sits anywhere in the history.
+    const outside = without(
+        distinct(favorites),
+        fromWatched.slice(0, Math.max(0, limit - favoriteSlots))
+    );
+    const reserved = Math.min(favoriteSlots, outside.length);
     const head = fromWatched.slice(0, limit - reserved);
-    return [...head, ...fromFavorites.slice(0, limit - head.length)];
+    const picked = [...head, ...without(outside, head)].slice(0, limit);
+    // Places no favorite needed go back to the watch history.
+    return [...picked, ...without(fromWatched, picked)].slice(0, limit);
 }
