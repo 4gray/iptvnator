@@ -145,7 +145,10 @@ export class ForYouService {
         const loadKey = [
             this.enrichment.language(),
             list?.id ?? '',
-            seeds.map((seed) => seed.key).join('||'),
+            // A title matched again in its detail view recommends others.
+            seeds
+                .map((seed) => `${seed.key}=${this.matchToken(seed)}`)
+                .join('||'),
             buildLoadKey(
                 seeds
                     .map((seed) => seed.item)
@@ -235,7 +238,13 @@ export class ForYouService {
                 }
             }
             candidates.push(...fresh);
-            matches.push(...(await this.matchCandidates(fresh)));
+            const found = await this.matchCandidates(fresh);
+            // `matchTitles` answers a failed lookup with nothing as well,
+            // so an empty answer is asked for again on the next visit.
+            if (fresh.length > 0 && found.length === 0) {
+                complete = false;
+            }
+            matches.push(...found);
             this.loaded.set({
                 seeds,
                 candidates: [...candidates],
@@ -322,6 +331,17 @@ export class ForYouService {
         return titles.length === 0
             ? []
             : this.titleMatch.matchTitles(titles, { includeStalker: true });
+    }
+
+    /** The viewer's TMDB match choice for a seed's row, for the load key. */
+    private matchToken(seed: ForYouSeed): string {
+        const identity = seed.item ? this.identityOf(seed.item) : null;
+        return identity
+            ? dashboardTmdbChoiceToken(
+                  this.matches?.read(identity),
+                  identity.mediaType
+              )
+            : '';
     }
 
     private identityOf(item: DashboardTmdbMatchItem) {

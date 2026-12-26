@@ -49,6 +49,7 @@ describe('ForYouService', () => {
     let enrichMovie: jest.Mock;
     let getDetailsForMatch: jest.Mock;
     let matchTitles: jest.Mock;
+    let matchChoice: { mode: 'manual'; tmdbId: number } | null;
 
     function create(): {
         service: ForYouService;
@@ -59,7 +60,7 @@ describe('ForYouService', () => {
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
-                        getMatches: async () => ({ read: () => null }),
+                        getMatches: async () => ({ read: () => matchChoice }),
                         isEnabled: () => true,
                         enrichMovie,
                         getDetailsForMatch,
@@ -101,6 +102,7 @@ describe('ForYouService', () => {
     }
 
     beforeEach(() => {
+        matchChoice = null;
         localStorage.clear();
         recommendations = {
             Alpha: ['One', 'Two', 'Three', 'Four'],
@@ -280,5 +282,40 @@ describe('ForYouService', () => {
         await service.load();
         await service.refresh();
         expect(enrichMovie).toHaveBeenCalledTimes(6);
+    });
+
+    it('asks the catalog again after a lookup that found nothing', async () => {
+        matchTitles.mockResolvedValueOnce([]);
+        const { service } = create();
+        await service.load();
+        await service.load();
+        // Three seeds twice: the first, empty answer was not kept as final.
+        expect(enrichMovie).toHaveBeenCalledTimes(6);
+        expect(groupsOf(service).map(([title]) => title)).toContain('Alpha');
+    });
+
+    it('loads again once a watched title is matched to another TMDB entry', async () => {
+        recent = [
+            {
+                title: 'Alpha',
+                type: 'movie',
+                source: 'xtream',
+                playlist_id: 'pl-1',
+                xtream_id: 41,
+            } as (typeof recent)[number],
+        ];
+        favorites = [];
+        const { service } = create();
+        await service.load();
+        const asked = () =>
+            enrichMovie.mock.calls.length +
+            getDetailsForMatch.mock.calls.length;
+        const before = asked();
+        await service.load();
+        expect(asked()).toBe(before);
+
+        matchChoice = { mode: 'manual', tmdbId: 777 };
+        await service.load();
+        expect(asked()).toBeGreaterThan(before);
     });
 });
