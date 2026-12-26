@@ -59,7 +59,7 @@ export function libraryCredentialKey(
         : library?.token;
 }
 
-export class CloudflareRenewalError extends LibraryError {}
+class CloudflareRenewalError extends LibraryError {}
 
 type Writer = (
     previous: TvAccessSession,
