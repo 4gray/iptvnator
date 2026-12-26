@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.Toast;
+import android.widget.TextView;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.ReaderException;
 import com.google.zxing.client.android.Intents;
@@ -26,6 +27,7 @@ public final class LibraryQrActivity extends CaptureActivity {
     private static final int MAX_IMAGE_SIDE = 2048;
     private DecoratedBarcodeView scanner;
     private Button imageButton;
+    private TextView instruction;
     private boolean readingImage;
     private boolean resumed;
 
@@ -35,6 +37,7 @@ public final class LibraryQrActivity extends CaptureActivity {
         setContentView(R.layout.activity_library_qr);
         new TouchWindowInsets(this, findViewById(R.id.library_qr_root)).setActive(true);
         findViewById(R.id.library_qr_close).setOnClickListener(view -> finish());
+        instruction = findViewById(R.id.library_qr_instruction);
         imageButton = findViewById(R.id.library_qr_image);
         imageButton.setOnClickListener(view -> pickImage());
         scanner = findViewById(R.id.zxing_barcode_scanner);
@@ -45,6 +48,9 @@ public final class LibraryQrActivity extends CaptureActivity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            instruction.setText(R.string.phone_scan_instruction);
+        }
         if (readingImage) scanner.pause();
     }
 
@@ -59,6 +65,7 @@ public final class LibraryQrActivity extends CaptureActivity {
         if (requestCode == CaptureManager.getCameraPermissionReqCode()
                 && (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED)) {
             // Leave the scanner open so the image picker is still available.
+            instruction.setText(R.string.scan_qr_camera_denied);
             Toast.makeText(this, R.string.scan_qr_camera_denied, Toast.LENGTH_LONG).show();
             return;
         }

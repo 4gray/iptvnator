@@ -10,7 +10,13 @@ import type {
  */
 
 import { projectXtreamContentForSave } from './xtream-content-save-projection';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
+import { loadCategorySelectionRuntime } from './category-selection/category-selection-loader';
+import { capturePersonalScopeGuard } from './profiles/active-scope';
+import {
+    sourceConnection,
+    sourceVerificationEpoch,
+} from './source-sync/source-connection';
 import { PlaylistStorageBackend } from './playlist-storage-backend';
 import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import type {
@@ -35,6 +41,8 @@ export interface XCategoryFromDb {
     playlist_id: string;
     type: 'movies' | 'live' | 'series';
     xtream_id: number;
+    /** Exact provider category ID, when recoverable without guessing. */
+    rawCategoryId?: string | null;
     hidden: boolean;
     /** Parental lock index; see ParentalLockService. */
     locked: boolean;
@@ -178,6 +186,7 @@ export interface GlobalRecentlyAddedItem extends XtreamContent {
 })
 export class DatabaseService {
     private readonly playlistBackend = inject(PlaylistStorageBackend);
+    private readonly injector = inject(Injector);
     private async updateDeferredHistory(
         scope?: string | ElectronBridgeRecentItemsBatchItem[]
     ): Promise<void> {
@@ -290,7 +299,9 @@ export class DatabaseService {
     ): Promise<boolean> {
         try {
             if (this.playlistBackend?.kind() === 'server') {
-                await this.playlistBackend.documentStore()!.dbDeletePlaylist(playlistId);
+                await this.playlistBackend
+                    .documentStore()!
+                    .dbDeletePlaylist(playlistId);
                 return true;
             }
             await this.runWithOperationEvents(
@@ -399,7 +410,9 @@ export class DatabaseService {
     async deleteAllPlaylists(options?: DbOperationOptions): Promise<boolean> {
         try {
             if (this.playlistBackend?.kind() === 'server') {
-                await this.playlistBackend.documentStore()!.dbDeleteAllPlaylists();
+                await this.playlistBackend
+                    .documentStore()!
+                    .dbDeleteAllPlaylists();
                 return true;
             }
             const result = await this.runWithOperationEvents(
@@ -410,9 +423,8 @@ export class DatabaseService {
                 options
             );
             if (!result.success) return false;
-            const { XtreamDeferredCatalogRestoreService } = await import(
-                './xtream-deferred-catalog-restore.service'
-            );
+            const { XtreamDeferredCatalogRestoreService } =
+                await import('./xtream-deferred-catalog-restore.service');
             new XtreamDeferredCatalogRestoreService().clearAll();
             return true;
         } catch (error) {
@@ -431,7 +443,10 @@ export class DatabaseService {
     ): Promise<boolean> {
         try {
             if (this.playlistBackend?.kind() === 'server') {
-                return this.updateXtreamPlaylistDetails({ id: playlist.id, title: playlist.name });
+                return this.updateXtreamPlaylistDetails({
+                    id: playlist.id,
+                    title: playlist.name,
+                });
             }
             await window.electron.dbUpdatePlaylist(playlist.id, {
                 name: playlist.name,
@@ -464,7 +479,11 @@ export class DatabaseService {
                 if (!current) throw new Error('Source no longer exists');
                 const { id, updateDate, ...updates } = playlist;
                 void id;
-                await store.dbUpsertAppPlaylist({ ...current, ...updates, ...(updateDate === undefined ? {} : { updateDate }) });
+                await store.dbUpsertAppPlaylist({
+                    ...current,
+                    ...updates,
+                    ...(updateDate === undefined ? {} : { updateDate }),
+                });
                 return true;
             }
             const updates: XtreamDatabasePlaylistUpdate = {};
@@ -530,6 +549,37 @@ export class DatabaseService {
         return await window.electron.dbHasCategories(playlistId, type);
     }
 
+    /** All category-aware IPC calls share one captured personal/source owner.
+     * The actual connected-only query logic is kept in the lazy runtime. */
+    private async readCategoryScoped<T>(
+        linkedRead: (
+            runtime: NonNullable<
+                Awaited<ReturnType<typeof loadCategorySelectionRuntime>>
+            >,
+            assertCurrent: () => void
+        ) => Promise<T>,
+        standaloneRead: () => Promise<T>
+    ): Promise<T> {
+        const requireScope = capturePersonalScopeGuard();
+        const connection = sourceConnection();
+        const epoch = sourceVerificationEpoch();
+        const assertCurrent = () => {
+            requireScope();
+            if (
+                connection !== sourceConnection() ||
+                epoch !== sourceVerificationEpoch()
+            )
+                throw new Error('Category selection owner changed');
+        };
+        const runtime = await loadCategorySelectionRuntime();
+        assertCurrent();
+        const rows = runtime
+            ? await linkedRead(runtime, assertCurrent)
+            : await standaloneRead();
+        assertCurrent();
+        return rows;
+    }
+
     /**
      * Get categories for a playlist
      */
@@ -537,7 +587,16 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movies' | 'series'
     ): Promise<XCategoryFromDb[]> {
-        return await window.electron.dbGetCategories(playlistId, type);
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.getSelectedCategories(
+                    this.injector,
+                    playlistId,
+                    type,
+                    guard
+                ),
+            () => window.electron.dbGetCategories(playlistId, type)
+        );
     }
 
     /**
@@ -558,7 +617,7 @@ export class DatabaseService {
             type,
             hiddenCategoryXtreamIds,
             lockedCategoryXtreamIds,
-            ...(retainedCategoryIds ? [retainedCategoryIds] as const : [])
+            ...(retainedCategoryIds ? ([retainedCategoryIds] as const) : [])
         );
     }
 
@@ -638,9 +697,20 @@ export class DatabaseService {
         playlistId: string,
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
-        // Loaded with the first list read: startup does not need it.
-        const { readXtreamContent } = await import('./xtream-content-read-join');
-        return await readXtreamContent(window.electron, playlistId, type);
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.getSelectedContent(
+                    this.injector,
+                    playlistId,
+                    type,
+                    guard
+                ),
+            async () => {
+                const { readXtreamContent } =
+                    await import('./xtream-content-read-join');
+                return readXtreamContent(window.electron, playlistId, type);
+            }
+        );
     }
 
     /**
@@ -784,11 +854,23 @@ export class DatabaseService {
         types: string[],
         excludeHidden?: boolean
     ): Promise<XtreamContent[]> {
-        return await window.electron.dbSearchContent(
-            playlistId,
-            searchTerm,
-            types,
-            excludeHidden
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.searchSelectedContent(
+                    this.injector,
+                    playlistId,
+                    searchTerm,
+                    types,
+                    excludeHidden,
+                    guard
+                ),
+            () =>
+                window.electron.dbSearchContent(
+                    playlistId,
+                    searchTerm,
+                    types,
+                    excludeHidden
+                )
         );
     }
 
@@ -802,12 +884,29 @@ export class DatabaseService {
         sources?: GlobalSearchResultSource[],
         options?: GlobalSearchPaginationOptions
     ): Promise<GlobalSearchResult[]> {
-        return await window.electron.dbGlobalSearch(
-            searchTerm,
-            types,
-            excludeHidden,
-            sources,
-            options
+        return this.readCategoryScoped(
+            (runtime, guard) =>
+                runtime.globalSearchSelectedContent(
+                    this.injector,
+                    () =>
+                        this.playlistBackend
+                            .documentStore()
+                            ?.dbGetAppPlaylistMetas?.(),
+                    searchTerm,
+                    types,
+                    excludeHidden,
+                    sources,
+                    options,
+                    guard
+                ),
+            () =>
+                window.electron.dbGlobalSearch(
+                    searchTerm,
+                    types,
+                    excludeHidden,
+                    sources,
+                    options
+                )
         );
     }
 
@@ -926,7 +1025,8 @@ export class DatabaseService {
     async createPlaylist(playlist: PlaylistMeta): Promise<void> {
         if (this.playlistBackend?.kind() === 'server') {
             const store = this.playlistBackend.documentStore()!;
-            if (!(await store.dbGetAppPlaylist(playlist._id))) throw new Error('Source no longer exists');
+            if (!(await store.dbGetAppPlaylist(playlist._id)))
+                throw new Error('Source no longer exists');
             return;
         }
         await window.electron.dbCreatePlaylist({
