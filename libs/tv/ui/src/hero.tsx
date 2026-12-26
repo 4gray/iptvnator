@@ -1,3 +1,4 @@
+import { tvDisplayTitle } from './display-title';
 import {
     mediaTitle,
     progressLabel,
@@ -39,7 +40,11 @@ export function Hero({
                         ? 'Continue watching'
                         : (item && kindLabel[item.kind]) || 'IPTVnator'}
                 </span>
-                <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
+                <h1>
+                    {item
+                        ? tvDisplayTitle(mediaTitle(item))
+                        : 'Make yourself at home.'}
+                </h1>
                 {sourceName ? (
                     <span class="home-source-name">{sourceName}</span>
                 ) : null}
@@ -49,7 +54,7 @@ export function Hero({
                             <span class="hero-episode">
                                 S{progress.item.season ?? 1} · E
                                 {progress.item.episode ?? 1} ·{' '}
-                                {progress.item.title}
+                                {tvDisplayTitle(progress.item.title)}
                             </span>
                         ) : null}
                         <span class="hero-progress">

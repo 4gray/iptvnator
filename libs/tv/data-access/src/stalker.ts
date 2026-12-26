@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     Catalog,
+    type CategoryProjection,
     tvCatalogPageSize,
     CatalogSort,
     Kind,
@@ -29,7 +30,8 @@ import {
     stalkerEpisodes,
     unwrap,
 } from './stalker-series';
-import type { ProviderGateway } from './gateway';
+import { ProviderUnavailableError, type ProviderGateway } from './gateway';
+import { StalkerSelectedCatalogue } from './stalker-selected-catalogue';
 export class StalkerProvider implements ProviderClient {
     readonly capabilities = {
         live: true,
@@ -40,6 +42,7 @@ export class StalkerProvider implements ProviderClient {
     };
     private session: StalkerSession;
     private pages: StalkerPagedCatalog;
+    private selectedPages: StalkerSelectedCatalogue;
     private bulk: StalkerEpgBulk;
     constructor(
         private source: Source,
@@ -48,6 +51,11 @@ export class StalkerProvider implements ProviderClient {
     ) {
         this.session = new StalkerSession(source, transport, save);
         this.bulk = new StalkerEpgBulk(this.session);
+        this.selectedPages = new StalkerSelectedCatalogue(
+            (params, signal) => this.session.request(params, signal),
+            (row, kind, name) => this.media(row, kind, name),
+            tvCatalogPageSize()
+        );
         this.pages = new StalkerPagedCatalog(
             (params, signal) => this.session.request(params, signal),
             tvCatalogPageSize()
@@ -97,31 +105,74 @@ export class StalkerProvider implements ProviderClient {
             },
         };
     }
+    revision(kind: Kind) {
+        return this.selectedPages.revision(kind);
+    }
+    private async categoryRows(
+        kind: Kind,
+        signal: AbortSignal,
+        strict = false
+    ) {
+        const type =
+            kind === 'movie' ? 'vod' : kind === 'live' ? 'itv' : 'series';
+        const result = unwrap(
+            await this.session.request(
+                {
+                    type,
+                    action: kind === 'live' ? 'get_genres' : 'get_categories',
+                },
+                signal
+            )
+        );
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (
+            strict &&
+            (!Array.isArray(result) ||
+                !result.every(
+                    (row) =>
+                        row &&
+                        typeof row === 'object' &&
+                        !Array.isArray(row) &&
+                        ['string', 'number'].includes(
+                            typeof (row.category_id ?? row.id)
+                        ) &&
+                        !!String(row.category_id ?? row.id).trim()
+                ))
+        )
+            throw new ProviderUnavailableError(
+                'This Stalker portal did not return a reliable category inventory.',
+                false
+            );
+        return rows(result).map((c) => ({
+            id: text(c.category_id ?? c.id),
+            name: text(c.category_name ?? c.title ?? c.name),
+        }));
+    }
+    async catalogCategories(kind: Kind, signal: AbortSignal) {
+        return this.categoryRows(kind, signal, true);
+    }
     async catalog(
         kind: Kind,
         category: string,
         page: number,
         query: string,
         signal: AbortSignal,
-        sort: CatalogSort = 'recent'
+        sort: CatalogSort = 'recent',
+        selection?: CategoryProjection
     ): Promise<Catalog> {
         const type =
             kind === 'movie' ? 'vod' : kind === 'live' ? 'itv' : 'series';
-        const categories = rows(
-            unwrap(
-                await this.session.request(
-                    {
-                        type,
-                        action:
-                            kind === 'live' ? 'get_genres' : 'get_categories',
-                    },
-                    signal
-                )
-            )
-        ).map((c) => ({
-            id: text(c.category_id ?? c.id),
-            name: text(c.category_name ?? c.title ?? c.name),
-        }));
+        const categories = await this.categoryRows(
+            kind,
+            signal,
+            !!selection?.restricted
+        );
+        if (selection?.restricted)
+            return this.selectedPages.page(
+                { kind, category, query, sort, selection, categories },
+                page,
+                signal
+            );
         const response = await this.pages.load(
             {
                 type,
@@ -294,6 +345,7 @@ export class StalkerProvider implements ProviderClient {
         this.bulk.dispose();
         this.session.dispose();
         this.pages.clear();
+        this.selectedPages.clear();
     }
 }
 

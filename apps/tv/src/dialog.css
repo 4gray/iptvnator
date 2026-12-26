@@ -113,3 +113,19 @@
         font-size: 24px;
     }
 }
+
+/* Browse category management keeps the header and controls reachable on C9. */
+.tv-category-manager > section {
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--tv-focus-reach);
+}
+.tv-category-manager .category-editor-rows {
+    max-height: 34vh;
+    overflow-y: auto;
+    padding: var(--tv-focus-reach);
+    margin-bottom: 8px;
+}
+.tv-category-manager .category-choice-row > button {
+    margin-bottom: 6px;
+}

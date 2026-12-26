@@ -116,7 +116,13 @@ export interface SourceServerRequest {
         | 'profile-create'
         | 'profile-update'
         | 'profile-delete'
-        | 'profile-unlock';
+        | 'profile-unlock'
+        | 'category-selection-read'
+        | 'category-selection-update';
+    categorySelection?: {
+        section: import('./category-selection/category-selection.contract').CategorySelectionSection;
+        patch?: import('./category-selection/category-selection.contract').CategorySelectionPatch;
+    };
     tmdbTransfer?: {
         connection: SourceServerConnection;
         request: TmdbTransferRequest;
