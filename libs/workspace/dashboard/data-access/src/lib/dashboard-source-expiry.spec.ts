@@ -21,22 +21,22 @@ describe('resolveSourceExpiryBadge', () => {
         expect(resolveSourceExpiryBadge(undefined, nowMs)).toBeNull();
     });
 
-    it('returns expired when the portal reports an expired account without a timestamp', () => {
+    it('returns null when the portal reports an expired account without a timestamp', () => {
         expect(
             resolveSourceExpiryBadge(
                 { expiresAtSeconds: null, reportedExpired: true },
                 nowMs
             )
-        ).toEqual({ kind: 'expired' });
+        ).toBeNull();
     });
 
-    it('returns expired for timestamps in the past', () => {
+    it('returns null for timestamps in the past', () => {
         expect(
             resolveSourceExpiryBadge(
                 { expiresAtSeconds: nowSeconds - 60, reportedExpired: false },
                 nowMs
             )
-        ).toEqual({ kind: 'expired' });
+        ).toBeNull();
     });
 
     it('warns with ceil-ed days inside the warning window', () => {

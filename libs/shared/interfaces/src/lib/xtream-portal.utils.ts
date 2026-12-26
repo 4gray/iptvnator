@@ -69,7 +69,7 @@ export function extractXtreamCredentialsFromUrl(
 
 export function resolveXtreamPortalStatus(
     response: XtreamPortalStatusResponseLike | null | undefined,
-    now = new Date()
+    _now = new Date()
 ): XtreamPortalStatusType {
     const userInfo = response?.user_info;
     if (!userInfo) {
@@ -82,24 +82,13 @@ export function resolveXtreamPortalStatus(
     }
 
     const normalizedStatus = userInfo.status?.trim().toLowerCase() ?? '';
-    if (normalizedStatus === 'expired') {
-        return 'expired';
-    }
-
     const isActive =
         normalizedStatus === 'active' ||
+        normalizedStatus === 'expired' ||
         (auth === true && normalizedStatus.length === 0);
 
     if (!isActive) {
         return normalizedStatus ? 'inactive' : 'unavailable';
-    }
-
-    const expirationTimestamp = parseXtreamExpiration(userInfo.exp_date);
-    if (
-        expirationTimestamp !== null &&
-        expirationTimestamp * 1000 < now.getTime()
-    ) {
-        return 'expired';
     }
 
     return 'active';

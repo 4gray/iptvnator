@@ -6,12 +6,20 @@ import {
 } from './source-health';
 
 describe('source health evidence', () => {
-    it.each(['inactive', 'disabled', 'banned', 'expired'])(
+    it.each(['inactive', 'disabled', 'banned'])(
         'accepts explicit %s as a cleanup candidate',
         (status) => {
             expect(accountHealth(status).confirmedInactive).toBe(true);
         }
     );
+    it('treats expired status and past expiry timestamps as active', () => {
+        expect(accountHealth('expired').state).toBe('active');
+        expect(accountHealth('expired').confirmedInactive).toBe(false);
+        expect(accountHealth('active', Date.now() / 1000 - 60).state).toBe(
+            'active'
+        );
+        expect(accountHealth('active').state).toBe('active');
+    });
     it.each([
         'Authorization failed.',
         'HTTP Error 403: Forbidden',
@@ -35,12 +43,6 @@ describe('source health evidence', () => {
     it('does not treat unknown account statuses as disabled', () => {
         expect(accountHealth('2').confirmedInactive).toBe(false);
         expect(accountHealth(undefined, undefined, true).state).toBe('active');
-    });
-    it('detects expiry only from a real timestamp', () => {
-        expect(accountHealth('active', Date.now() / 1000 - 60).state).toBe(
-            'expired'
-        );
-        expect(accountHealth('active').state).toBe('active');
     });
     it('excludes local files and text, keys by connection rather than title', () => {
         expect(
