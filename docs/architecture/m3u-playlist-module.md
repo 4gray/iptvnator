@@ -1728,13 +1728,18 @@ These URLs are playlist-scoped by default:
   attribution instead of being overwritten by the last imported source; program
   scoping remains source-specific through `epg_programs.source_url`.
 - `ChannelListContainerComponent` enables EPG rows when either global settings
-  URLs or the active M3U playlist has `epgUrls`. EPG availability refreshes are
-  debounced so several playlist-local XMLTV imports completing close together
-  coalesce into one visible-channel EPG refresh. The visible channel list also
+  URLs or the active M3U playlist has `epgUrls`. Its refreshes follow
+  `EpgService.epgDataRefreshed$` (an import, a mapping, a changed set of global
+  sources) and are debounced by 2 s, so several playlist-local XMLTV imports
+  completing close together coalesce into one EPG refresh. The list does not
+  listen to `epgAvailable$`: it repeats `true` after every schedule read, and
+  each refresh asks for the icons of the whole list. Rollback:
+  `localStorage['m3u-channel-list:epg-fast-path'] = 'off'`, read when the list
+  opens. The visible channel list also
   refreshes when the effective EPG source context changes, so a playlist whose
   `epgUrls` arrive after the channels are rendered does not wait for the next
   periodic refresh before showing current programs. A successful EPG import
-  clears current-program lookup caches before publishing availability, so an
+  clears current-program lookup caches before publishing the refresh, so an
   early "no current program" lookup cannot mask freshly imported rows until the
   TTL expires.
 - Scoped lookups fall back only to Settings-managed EPG URLs for channels
@@ -2133,6 +2138,8 @@ class EpgService {
 
     // Observables
     epgAvailable$: Observable<boolean>;
+    // Stored EPG data, its global sources or a mapping changed
+    epgDataRefreshed$: Observable<void>;
     currentEpgPrograms$: Observable<EpgProgram[]>;
 }
 ```

@@ -3,7 +3,8 @@ import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 
 /**
  * Temporary rollback kill switch for the M3U channel-list EPG polling gate,
- * sparse EPG/icon maps, and empty recent/favorites shortcuts. Set
+ * sparse EPG/icon maps, empty recent/favorites shortcuts, and no whole-list
+ * refetch after a schedule read. Set
  * `localStorage['m3u-channel-list:epg-fast-path'] = 'off'` to restore the
  * previous behavior. Scheduled for removal within two releases.
  */
