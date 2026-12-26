@@ -1,3 +1,4 @@
+import { streamRenewalFor } from '@iptvnator/playback/data-access';
 import {
     type ResolvedPortalPlayback,
     VideoPlayer,
@@ -37,7 +38,6 @@ export interface MiniPlayerSession extends MiniPlayerOffer {
  * page behind it, so the app provides this from the source's own data.
  */
 export interface MiniPlayerNextEpisode {
-    renew(session: MiniPlayerSession): Promise<ResolvedPortalPlayback | null>;
     next(
         session: MiniPlayerSession,
         signal: AbortSignal
@@ -46,21 +46,20 @@ export interface MiniPlayerNextEpisode {
 
 /** The old stream's address and credentials are valid only for its first connection. */
 async function renewMiniPlayerSession(
-    session: MiniPlayerSession,
-    load: () => Promise<MiniPlayerNextEpisode>
+    session: MiniPlayerSession
 ): Promise<MiniPlayerSession | null> {
-    if (session.isLive) return null;
     try {
-        const fresh = await (await load()).renew(session);
+        const fresh = await streamRenewalFor(session.playback)?.();
         if (!fresh?.streamUrl) return null;
         return {
             ...session,
             playback: {
-                ...fresh,
-                title: session.playback.title,
-                contentInfo: session.playback.contentInfo,
-                startTime: session.position,
-                requiresFreshStreamUrl: true,
+                ...session.playback,
+                streamUrl: fresh.streamUrl,
+                headers: fresh.headers,
+                userAgent: fresh.userAgent,
+                origin: fresh.origin,
+                referer: fresh.referer,
             },
         };
     } catch {
@@ -72,8 +71,7 @@ async function renewMiniPlayerSession(
 export function prepareMiniPlayerSession(
     offer: MiniPlayerOffer,
     leaving: { url: string; state: unknown },
-    sequence: number,
-    load: () => Promise<MiniPlayerNextEpisode>
+    sequence: number
 ) {
     const session = {
         ...offer,
@@ -87,7 +85,7 @@ export function prepareMiniPlayerSession(
     };
     return offer.player !== VideoPlayer.EmbeddedMpv &&
         offer.playback.requiresFreshStreamUrl
-        ? renewMiniPlayerSession(session, load)
+        ? renewMiniPlayerSession(session)
         : session;
 }
 

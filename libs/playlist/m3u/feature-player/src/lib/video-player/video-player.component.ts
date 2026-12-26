@@ -960,6 +960,9 @@ export class VideoPlayerComponent
 
         const openChannel = connectM3uMiniPlayer(this);
         effect(() => {
+            // During a route change the previous playlist's rows can still
+            // be in the store while the new playlist id is already active.
+            if (this.channelsLoading()) return;
             const currentView = this.activeView();
             const channels = this.channels();
             const activeChannel = this.activeChannel();

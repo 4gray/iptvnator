@@ -4,6 +4,7 @@ import {
     runInInjectionContext,
     signal,
 } from '@angular/core';
+import { withStreamRenewal } from '@iptvnator/playback/data-access';
 import { TestBed } from '@angular/core/testing';
 import {
     NavigationCancel,
@@ -53,7 +54,7 @@ describe('MiniPlayerService', () => {
         const external = signal<unknown>(null);
         const nextEpisode = {
             next: vi.fn(async () => null as unknown),
-            renew: vi.fn<() => Promise<ResolvedPortalPlayback | null>>(),
+            renew: vi.fn<() => Promise<ResolvedPortalPlayback>>(),
         };
         TestBed.configureTestingModule({
             providers: [
@@ -120,11 +121,14 @@ describe('MiniPlayerService', () => {
         await leave('/workspace/dashboard', {
             ...offer,
             player: VideoPlayer.VideoJs,
-            playback: {
-                ...offer.playback,
-                requiresFreshStreamUrl: true,
-                headers: { Origin: 'https://old.example.test' },
-            },
+            playback: withStreamRenewal(
+                {
+                    ...offer.playback,
+                    requiresFreshStreamUrl: true,
+                    headers: { Origin: 'https://old.example.test' },
+                },
+                nextEpisode.renew
+            ),
         });
         await vi.waitFor(() =>
             expect(service.session()?.playback.streamUrl).toBe(fresh.streamUrl)
@@ -143,7 +147,10 @@ describe('MiniPlayerService', () => {
         nextEpisode.renew.mockReturnValue(later);
         await leave('/workspace/dashboard', {
             ...offer,
-            playback: { ...offer.playback, requiresFreshStreamUrl: true },
+            playback: withStreamRenewal(
+                { ...offer.playback, requiresFreshStreamUrl: true },
+                nextEpisode.renew
+            ),
         });
         await vi.waitFor(() =>
             expect(nextEpisode.renew).toHaveBeenCalledOnce()

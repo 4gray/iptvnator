@@ -87,7 +87,6 @@ describe('MiniPlayerNextEpisodeService', () => {
         } as ResolvedPortalPlayback;
         const vod = {
             episodes: vi.fn(async () => rows),
-            resolveMovie: vi.fn(async () => ({ playback: next })),
             resolveEpisode: vi.fn(async () => ({ playback: next })),
         };
         TestBed.configureTestingModule({
@@ -126,39 +125,6 @@ describe('MiniPlayerNextEpisodeService', () => {
             expect.anything(),
             rows[1]
         );
-    });
-
-    it('renews the current Stalker episode or movie without advancing it', async () => {
-        const { service, vod, next } = setup({
-            _id: 'p1',
-            title: 'Portal',
-            macAddress: '00:1A:79:00:00:01',
-        });
-        const current = session({
-            returnUrl: '/workspace/stalker/p1/series/5',
-            returnState: { openStalkerItem: { id: '1', category_id: '5' } },
-        });
-        expect(await service.renew(current)).toBe(next);
-        expect(vod.resolveEpisode).toHaveBeenCalledWith(
-            expect.anything(),
-            rows[0]
-        );
-        expect(
-            await service.renew({
-                ...current,
-                playback: {
-                    ...current.playback,
-                    contentInfo: info({ contentType: 'vod' }),
-                },
-            })
-        ).toBe(next);
-        expect(vod.resolveMovie).toHaveBeenCalledWith(
-            expect.objectContaining({ stalkerId: '1', contentType: 'movie' })
-        );
-        expect(
-            await service.renew({ ...current, returnState: null })
-        ).toBeNull();
-        expect(await service.renew({ ...current, isLive: true })).toBeNull();
     });
 
     it('reads a Stalker series from the row its page showed', async () => {

@@ -506,12 +506,8 @@ export class MiniPlayerService {
             if (!this.handover.hasPlayingSession(offer.playback.streamUrl))
                 return null;
         } else if (!(await this.canFloat(offer.player))) return null;
-        return prepareMiniPlayerSession(
-            offer,
-            leaving,
-            sequence,
-            this.loadNextEpisode
-        );
+        if (sequence !== this.sequence || this.pages().length) return null;
+        return prepareMiniPlayerSession(offer, leaving, sequence);
     }
 
     canFloat(engine?: VideoPlayer | null): Promise<boolean> {

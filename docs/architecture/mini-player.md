@@ -37,12 +37,12 @@ reopens the resolved stream with the web engine that played it.
    one stream plays at a time, which also keeps single-connection providers
    working.
 
-A temporary Stalker movie or episode link belongs to its first connection.
-For a web player the window resolves the same item again through
-`SecondStreamVodService` and uses the fresh address and headers. A failed
-lookup never retries the old link. Live web streams requiring a fresh link
-stay on the page because the live selection owns their resolver.
-The running frame-copy session needs no new connection.
+A temporary Stalker link belongs to its first connection. The portal player
+captures the resolved command and episode number on the original selection.
+A web handover can request a fresh link and headers in one `create_link`
+without reloading a catalog or writing recent history. Only the renderer
+holds that callback. A single-use link without a resolver cannot minimize on
+web engines. The running frame-copy session needs no new connection.
 
 The window's player is marked with the `MINI_PLAYER_HOST` token, so it never
 offers itself.
@@ -216,7 +216,7 @@ again. The title then resumes exactly as after a navigation.
 
 M3U uses the active channel id so duplicate URLs return to the right row.
 If a refresh regenerated the ids, the window can match one unique address
-within the same playlist. The fallback stays out of browser history.
+within the same playlist once its rows finish loading. The fallback stays out of browser history.
 The page also consumes `reopenInPlace` when already on the same playlist.
 For catch-up, the window keeps the programme and stream in memory. After
 matching the playlist and channel, the page restores the archive override

@@ -17,7 +17,6 @@ describe('Page player eligibility for the mini player', () => {
             title: 'Synthetic video',
         }),
         fullscreenSurface: document.createElement('div'),
-        resolvedIsLive: signal(false),
     });
 
     it('uses the running engine and waits for recovery', () => {
@@ -50,7 +49,7 @@ describe('Page player eligibility for the mini player', () => {
             ...playback,
             requiresFreshStreamUrl: true,
         }));
-        current.resolvedIsLive.set(true);
+
         expect(canMinimizePlayer(current)).toBe(false);
     });
 

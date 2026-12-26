@@ -1,4 +1,7 @@
-import type { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
+import {
+    streamRenewalFor,
+    type PlaybackHistoryGate,
+} from '@iptvnator/playback/data-access';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import type { EmbeddedMpvPlayerComponent } from '../embedded-mpv-player/embedded-mpv-player.component';
 import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
@@ -34,7 +37,6 @@ export function canMinimizePlayer(
         | 'recoveryPending'
         | 'resolvedPlayback'
         | 'fullscreenSurface'
-        | 'resolvedIsLive'
     >,
     embedded?: EmbeddedPlayer,
     companion?: Pick<SecondStreamComponent, 'multiviewOpen'>
@@ -50,13 +52,10 @@ export function canMinimizePlayer(
     if (player !== VideoPlayer.EmbeddedMpv) {
         if (player === VideoPlayer.MPV || player === VideoPlayer.VLC)
             return false;
-        // A web engine needs a new connection. Only a movie or episode
-        // can be resolved again without its live page and selection.
+        // A web engine needs a new connection and, for a temporary
+        // address, a resolver that survives the page.
         const playback = view.resolvedPlayback();
-        if (
-            playback.requiresFreshStreamUrl &&
-            (view.resolvedIsLive() || !playback.contentInfo)
-        )
+        if (playback.requiresFreshStreamUrl && !streamRenewalFor(playback))
             return false;
         return !isVideoStalled(view.fullscreenSurface.querySelector('video'));
     }

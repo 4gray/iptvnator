@@ -47,33 +47,7 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
         return playback;
     }
 
-    /** A web engine must open a new connection for a temporary Stalker link. */
-    async renew(
-        session: MiniPlayerSession
-    ): Promise<ResolvedPortalPlayback | null> {
-        const { contentInfo: info } = session.playback;
-        if (!info || session.isLive) return null;
-        const item = await this.series(session, info);
-        if (
-            !item ||
-            item.sourceType !== 'stalker' ||
-            item.playlistId !== info.playlistId
-        )
-            return null;
-        if (info.contentType === 'vod')
-            return (await this.vod.resolveMovie(item)).playback;
-        if (info.contentType !== 'episode') return null;
-        const rows = await this.vod.episodes(
-            item,
-            new AbortController().signal
-        );
-        const current = rows[episodeIndex(rows, info)];
-        return current
-            ? (await this.vod.resolveEpisode(item, current)).playback
-            : null;
-    }
-
-    /** The page's movie or series, as the page-free services take it. */
+    /** The series of the playing episode, as the page-free services take it. */
     private async series(
         session: MiniPlayerSession,
         info: PlayerContentInfo
@@ -107,7 +81,6 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
                 : 'vod';
             return {
                 ...base,
-                contentType: info.contentType === 'vod' ? 'movie' : 'series',
                 sourceType: 'stalker',
                 stalkerId: row['id'] as string | number,
                 categoryId: row['category_id'] as string | number | undefined,
@@ -138,14 +111,6 @@ export function episodeAfter(
     episodes: readonly SecondStreamEpisode[],
     info: PlayerContentInfo
 ): SecondStreamEpisode | null {
-    const index = episodeIndex(episodes, info);
-    return index < 0 ? null : (episodes[index + 1] ?? null);
-}
-
-function episodeIndex(
-    episodes: readonly SecondStreamEpisode[],
-    info: PlayerContentInfo
-) {
     let index = episodes.findIndex(
         (row) => Number(row.episode.id) === info.contentXtreamId
     );
@@ -156,5 +121,5 @@ function episodeIndex(
                 Number(row.episode.episode_num) === info.episodeNumber
         );
     }
-    return index;
+    return index < 0 ? null : (episodes[index + 1] ?? null);
 }

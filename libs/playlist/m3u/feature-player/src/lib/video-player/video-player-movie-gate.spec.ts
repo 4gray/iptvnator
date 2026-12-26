@@ -454,6 +454,11 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                 ? { ...selected, id: 'new-id' }
                 : selected;
             if (refreshed) {
+                channelsLoading.set(true);
+                channels.set([liveChannel]);
+                fixture.detectChanges();
+                expect(mini.reopenInPlace()).not.toBeNull();
+                channelsLoading.set(false);
                 channels.set([liveChannel, expected]);
                 fixture.detectChanges();
                 expect(mini.reopenInPlace()).not.toBeNull();

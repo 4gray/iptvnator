@@ -480,11 +480,11 @@
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts": {
         "complexity": {
-            "Async arrow function": [40, 29, 25]
+            "Async arrow function": [34, 25, 22]
         },
         "max-lines-per-function": {
-            "Arrow function": [494],
-            "Function 'withStalkerPlayer'": [501]
+            "Arrow function": [446],
+            "Function 'withStalkerPlayer'": [453]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-series.feature.ts": {
