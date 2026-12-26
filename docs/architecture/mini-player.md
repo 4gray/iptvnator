@@ -47,6 +47,11 @@ web engines. The running frame-copy session needs no new connection.
 The window's player is marked with the `MINI_PLAYER_HOST` token, so it never
 offers itself.
 
+On Electron, each web player has its own request header owner token.
+The outgoing window can finish closing after the page has requested the
+same stream URL. Only the current owner can release those headers, so the
+page can start playback as soon as Electron acknowledges its request.
+
 ## Embedded MPV: the running session moves
 
 With the frame-copy engine nothing is opened again. A session lives in the
