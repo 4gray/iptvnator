@@ -132,3 +132,14 @@ ul {
         justify-self: start;
     }
 }
+
+.welcome-handheld {
+    --standby-padding: var(--app-space-4);
+}
+
+.welcome__local-hint {
+    margin: var(--app-space-4) 0 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}

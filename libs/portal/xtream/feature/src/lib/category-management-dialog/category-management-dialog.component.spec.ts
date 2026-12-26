@@ -1,5 +1,5 @@
 import { toObservable } from '@angular/core/rxjs-interop';
-import { firstValueFrom, filter } from 'rxjs';
+import { firstValueFrom, filter, of } from 'rxjs';
 import { signal } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -18,16 +18,25 @@ import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
     ParentalLockService,
+    PlaylistsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
     XtreamPendingRestoreService,
     XCategoryFromDb,
 } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
 import { XtreamDeferredCatalogRestoreService } from '@iptvnator/services/xtream-catalog-restore';
 import {
     CategoryManagementDialogComponent,
     CategoryManagementDialogData,
 } from './category-management-dialog.component';
+
+jest.mock('@iptvnator/services/source-sync/connection', () => ({
+    ...jest.requireActual('@iptvnator/services/source-sync/connection'),
+    sourceConnection: jest.fn(),
+}));
 
 const ERROR_TOAST = expect.objectContaining({
     politeness: 'assertive',
@@ -51,6 +60,12 @@ describe('CategoryManagementDialogComponent', () => {
     let fixture: ComponentFixture<CategoryManagementDialogComponent>;
     let component: CategoryManagementDialogComponent;
     let editor: CategoryEditorComponent<CategoryEditorRow>;
+    const linkedSelection = {
+        read: jest.fn(),
+        save: jest.fn(),
+        supports: jest.fn(),
+    };
+    const playlists = { getAllPlaylists: jest.fn() };
     const db = {
         updateCategoryVisibility: jest.fn(),
     };
@@ -84,6 +99,11 @@ describe('CategoryManagementDialogComponent', () => {
             ],
             providers: [
                 { provide: DatabaseService, useValue: db },
+                { provide: PlaylistsService, useValue: playlists },
+                {
+                    provide: CategorySelectionService,
+                    useValue: linkedSelection,
+                },
                 { provide: XTREAM_DATA_SOURCE, useValue: dataSource },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -117,6 +137,9 @@ describe('CategoryManagementDialogComponent', () => {
 
     beforeEach(async () => {
         jest.clearAllMocks();
+        (sourceConnection as jest.Mock).mockReturnValue(null);
+        linkedSelection.read.mockReset();
+        linkedSelection.save.mockReset();
         dialogRef.getState.mockReturnValue(MatDialogState.OPEN);
         dataSource.getAllCategories.mockResolvedValue(categories);
         localStorage.removeItem('xtream-category-visibility:mock-playlist');
@@ -141,6 +164,345 @@ describe('CategoryManagementDialogComponent', () => {
             fixture.nativeElement.querySelectorAll('.bulk-actions button')
         );
     }
+
+    async function openLinked(rows: XCategoryFromDb[], cached = false) {
+        TestBed.resetTestingModule();
+        dialogRef.close.mockClear();
+        (sourceConnection as jest.Mock).mockReturnValue({
+            instanceId: 'nas',
+            apiUrl: 'https://example.test',
+        });
+        const snapshot: CategorySelectionSnapshot = {
+            version: 1,
+            address: {
+                instanceId: 'nas',
+                sourceId: 'mock-playlist',
+                sourceIncarnation: 'inc',
+                provider: 'xtream',
+                section: 'live',
+                scope: 'shared',
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: true,
+                choices: [{ categoryId: '007', enabled: false }],
+            },
+            overrides: null,
+            etag: '"raw"',
+        };
+        linkedSelection.read.mockResolvedValue(snapshot);
+        linkedSelection.save.mockResolvedValue(snapshot);
+        dataSource.getAllCategories.mockResolvedValue(rows);
+        await createDialog(cached);
+        return snapshot;
+    }
+    it('saves the uniquely known raw provider key, not its numeric alias', async () => {
+        const snapshot = await openLinked([
+            { ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' },
+        ]);
+        expect(component.categories()[0].selected).toBe(false);
+        editor.toggleCategory(component.categories()[0]);
+        await component.save();
+        expect(linkedSelection.save).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: '007', enabled: true }],
+        });
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
+    it('opens the desktop editor with witnessed exact identity and saves the server selection only', async () => {
+        const snapshot = await openLinked(
+            [{ ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' }],
+            true
+        );
+        expect(dialogRef.close).not.toHaveBeenCalledWith(false);
+        expect(component.categories()[0].selected).toBe(false);
+        editor.toggleCategory(component.categories()[0]);
+        await component.save();
+        expect(linkedSelection.save).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: '007', enabled: true }],
+        });
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
+    it('explicitly imports all witnessed linked Xtream source defaults, without replacing existing server selections', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            hidden: true,
+        };
+        const existing = await openLinked([row], true);
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+                { _id: 'second', serverUrl: 'https://synthetic.invalid' },
+                { _id: 'local', serverUrl: 'https://synthetic.invalid' },
+            ])
+        );
+        linkedSelection.supports.mockImplementation((id) => id !== 'local');
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline:
+                target.sourceId === 'mock-playlist' && target.section === 'live'
+                    ? existing.baseline
+                    : { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockImplementation(async (id, type) =>
+            id === 'second' && type === 'series'
+                ? []
+                : [{ ...row, playlist_id: id, type }]
+        );
+        const button = fixture.nativeElement.querySelector(
+            '[data-test-id="import-existing-category-defaults"]'
+        );
+        expect(button).not.toBeNull();
+        button.click();
+        await fixture.whenStable();
+        expect(linkedSelection.save).toHaveBeenCalledTimes(4);
+        for (const [snapshot, patch] of linkedSelection.save.mock.calls) {
+            expect(snapshot.baseline.revision).toBe(0);
+            expect(patch).toEqual({
+                sourceIncarnation: 'inc',
+                defaultEnabled: true,
+                changes: [{ categoryId: '007', enabled: false }],
+            });
+        }
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+        expect(parentalLock.setXtreamLocks).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('imports the old standalone hidden choice using the fresh exact linked witness, not the linked default', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            name: 'French',
+            hidden: false,
+        };
+        const enabled = {
+            ...row,
+            id: 8,
+            xtream_id: 8,
+            rawCategoryId: '008',
+            name: 'English',
+        };
+        const renamed = {
+            ...row,
+            id: 9,
+            xtream_id: 9,
+            rawCategoryId: '009',
+            name: 'Changed',
+        };
+        const fresh = {
+            ...row,
+            id: 10,
+            xtream_id: 10,
+            rawCategoryId: '010',
+            name: 'New',
+        };
+        let inventory = [row, enabled, renamed, fresh];
+        const existing = await openLinked([row], true);
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+            ])
+        );
+        linkedSelection.supports.mockReturnValue(true);
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockImplementation(
+            async (_id, type, force) =>
+                type === 'live' && force ? inventory : []
+        );
+        const readLegacy = jest.fn(async (_id, type) =>
+            type === 'live'
+                ? [
+                      {
+                          xtreamId: 7,
+                          name: 'French',
+                          rawCategoryId: null,
+                          hidden: true,
+                      },
+                      {
+                          xtreamId: 8,
+                          name: 'English',
+                          rawCategoryId: null,
+                          hidden: false,
+                      },
+                      {
+                          xtreamId: 9,
+                          name: 'Before',
+                          rawCategoryId: null,
+                          hidden: false,
+                      },
+                      {
+                          xtreamId: 11,
+                          name: 'Removed',
+                          rawCategoryId: null,
+                          hidden: false,
+                      },
+                  ]
+                : null
+        );
+        const previous = Object.getOwnPropertyDescriptor(window, 'electron');
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { dbReadStandaloneCategorySelection: readLegacy },
+        });
+        try {
+            await component.importExistingDefaults();
+            expect(readLegacy).toHaveBeenCalledWith(
+                'mock-playlist',
+                'live',
+                'nas'
+            );
+            expect(dataSource.getAllCategories).toHaveBeenCalledWith(
+                'mock-playlist',
+                'live',
+                true
+            );
+            expect(linkedSelection.save).not.toHaveBeenCalled();
+            expect(component.importReview()).toEqual({
+                verified: 2,
+                enabled: 1,
+                unavailable: 2,
+                unverifiedCurrent: 2,
+                linkedSections: 0,
+            });
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-test-id="category-import-review"]'
+                )
+            ).not.toBeNull();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-test-id="import-existing-category-defaults"]'
+                ).textContent
+            ).toContain('IMPORT_CONFIRM_VERIFIED');
+            // A changed freshly fetched inventory requires a fresh preview, not a write.
+            inventory = [
+                ...inventory,
+                { ...fresh, id: 12, xtream_id: 12, rawCategoryId: '012' },
+            ];
+            await component.importExistingDefaults();
+            expect(linkedSelection.save).not.toHaveBeenCalled();
+            expect(component.importReview()?.unverifiedCurrent).toBe(3);
+            fixture.detectChanges();
+            fixture.nativeElement
+                .querySelector(
+                    '[data-test-id="import-existing-category-defaults"]'
+                )
+                .click();
+            await fixture.whenStable();
+            expect(linkedSelection.save).toHaveBeenCalledTimes(1);
+            expect(linkedSelection.save.mock.calls[0][1]).toEqual({
+                sourceIncarnation: 'inc',
+                defaultEnabled: false,
+                changes: [{ categoryId: '008', enabled: true }],
+            });
+        } finally {
+            if (previous) Object.defineProperty(window, 'electron', previous);
+            else Reflect.deleteProperty(window, 'electron');
+        }
+    });
+
+    it('reports partial import after a stale revision and never retries or writes later sections', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            hidden: true,
+        };
+        const existing = await openLinked([row], true);
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+            ])
+        );
+        linkedSelection.supports.mockReturnValue(true);
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockResolvedValue([row]);
+        linkedSelection.save
+            .mockResolvedValueOnce(existing)
+            .mockRejectedValueOnce(new Error('412'));
+        await component.importExistingDefaults();
+        expect(linkedSelection.save).toHaveBeenCalledTimes(2);
+        expect(dialogRef.close).toHaveBeenCalledWith(true);
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
+
+    it('refuses ambiguous or missing raw IDs before any source-default import writes', async () => {
+        const row = {
+            ...categories[0],
+            id: 7,
+            xtream_id: 7,
+            rawCategoryId: '007',
+            hidden: true,
+        };
+        const existing = await openLinked([row], true);
+        playlists.getAllPlaylists.mockReturnValue(
+            of([
+                {
+                    _id: 'mock-playlist',
+                    serverUrl: 'https://synthetic.invalid',
+                },
+            ])
+        );
+        linkedSelection.supports.mockReturnValue(true);
+        linkedSelection.read.mockImplementation(async (target) => ({
+            ...existing,
+            address: { ...existing.address, ...target },
+            baseline: { revision: 0, defaultEnabled: true, choices: [] },
+        }));
+        dataSource.getAllCategories.mockImplementation(async (_id, type) =>
+            type === 'series' ? [{ ...row, rawCategoryId: null }] : [row]
+        );
+        await component.importExistingDefaults();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+    });
+
+    it('refuses a linked cached Electron editor until original provider identity is witnessed', async () => {
+        await openLinked([categories[0]], true);
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
+
+    it('refuses editing distinct raw provider keys collapsed into one legacy numeric lock ID', async () => {
+        await openLinked([
+            { ...categories[0], id: 7, xtream_id: 7, rawCategoryId: '007' },
+            { ...categories[1], id: 7, xtream_id: 7 },
+        ]);
+        expect(dialogRef.close).toHaveBeenCalledWith(false);
+        await component.save();
+        expect(linkedSelection.save).not.toHaveBeenCalled();
+        expect(db.updateCategoryVisibility).not.toHaveBeenCalled();
+    });
 
     it('hides the header close while a save is in flight, so the caller always gets a result', () => {
         const headerClose = () =>

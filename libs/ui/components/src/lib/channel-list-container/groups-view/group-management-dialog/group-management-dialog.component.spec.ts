@@ -3,6 +3,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { ParentalLockService } from '@iptvnator/services';
+import { CategorySelectionService } from '@iptvnator/services/category-selection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import type { CategorySelectionSnapshot } from '@iptvnator/shared/interfaces/category-selection';
+
+vi.mock(
+    '@iptvnator/services/source-sync/connection',
+    async (importOriginal) => ({
+        ...(await importOriginal<object>()),
+        sourceConnection: vi.fn(),
+    })
+);
 import {
     GroupManagementDialogComponent,
     GroupManagementDialogData,
@@ -11,6 +22,7 @@ import {
 describe('GroupManagementDialogComponent', () => {
     const dialogRef = { close: vi.fn() };
     const parentalLock = { active: signal(false) };
+    const saveSelection = vi.fn();
 
     async function create(
         data: GroupManagementDialogData
@@ -24,6 +36,10 @@ describe('GroupManagementDialogComponent', () => {
                 { provide: MatDialogRef, useValue: dialogRef },
                 { provide: MAT_DIALOG_DATA, useValue: data },
                 { provide: ParentalLockService, useValue: parentalLock },
+                {
+                    provide: CategorySelectionService,
+                    useValue: { save: saveSelection },
+                },
             ],
         }).compileComponents();
         const fixture = TestBed.createComponent(GroupManagementDialogComponent);
@@ -38,7 +54,75 @@ describe('GroupManagementDialogComponent', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.mocked(sourceConnection).mockReturnValue(null);
         parentalLock.active.set(false);
+    });
+
+    it('saves exact M3U keys through the scoped remote editor without a legacy local result', async () => {
+        const snapshot: CategorySelectionSnapshot = {
+            version: 1,
+            address: {
+                instanceId: 'nas',
+                sourceId: 'source',
+                sourceIncarnation: 'inc',
+                provider: 'm3u',
+                section: 'live',
+                scope: 'shared',
+            },
+            baseline: {
+                revision: 1,
+                defaultEnabled: true,
+                choices: [{ categoryId: 'News', enabled: false }],
+            },
+            overrides: null,
+            etag: '"one"',
+        };
+        vi.mocked(sourceConnection).mockReturnValue({
+            instanceId: 'nas',
+            apiUrl: 'https://example.test',
+        });
+        saveSelection.mockResolvedValue(snapshot);
+        const fixture = await create({
+            groups: [
+                ...groups,
+                { key: 'news', count: 1 },
+                { key: '', count: 1 },
+                { key: ' ', count: 1 },
+            ],
+            hiddenGroupTitles: ['Adult'],
+            snapshot,
+        });
+        const dialog = fixture.componentInstance;
+        expect(
+            dialog.categories().map((row) => [row.id, row.selected])
+        ).toEqual([
+            ['News', false],
+            ['Adult', true],
+            ['news', true],
+            ['', true],
+            [' ', true],
+        ]);
+        expect(dialog.categories().map((row) => row.name)).toEqual([
+            'News',
+            'Adult',
+            'news',
+            'CHANNELS.UNGROUPED',
+            JSON.stringify(' '),
+        ]);
+        dialog.categories.update((rows) =>
+            rows.map((row) =>
+                row.id === '' ? { ...row, selected: false } : row
+            )
+        );
+        await dialog.save();
+        expect(saveSelection).toHaveBeenCalledWith(snapshot, {
+            sourceIncarnation: 'inc',
+            changes: [{ categoryId: '', enabled: false }],
+        });
+        expect(dialogRef.close).toHaveBeenCalledWith({
+            remoteSelectionSaved: true,
+            hiddenGroupTitles: ['News', ''],
+        });
     });
 
     it('names each visibility checkbox, including the ungrouped fallback', async () => {

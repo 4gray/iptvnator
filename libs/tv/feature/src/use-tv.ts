@@ -1,4 +1,10 @@
-import { createSourceSaver, createSourceSwitcher } from './source-selection';
+import {
+    createSourceSaver,
+    createSourceSwitcher,
+    onSourceSelected,
+    onSourceSaved,
+    resetSourceNavigation,
+} from './source-selection';
 import { useNotice, connectionNotice } from './use-notice';
 import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
@@ -16,6 +22,7 @@ import { useUserData } from './user-data';
 import { useProfilePlayback, type ProfileSession } from './profile-session';
 import { createStartOver } from './profile-view-actions';
 import { useContent } from './use-content';
+import { useViewCategorySelection } from './use-view-category-selection';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cancelConnectionOnBack, useProvider } from './use-provider';
 import { useSourceNavigation } from './use-source-navigation';
@@ -61,11 +68,9 @@ export function useTv(
         () => !failedResolution.current && clearError('Retry playback')
     );
     const { data, storageReady, repo, player, update } = user;
-    useSourceNavigation(data.activeId, route, setRoute, () => {
-        stack.current = [];
-        pendingFocus.current = '';
-        pendingScroll.current = undefined;
-    });
+    useSourceNavigation(data.activeId, route, setRoute, () =>
+        resetSourceNavigation(stack, pendingFocus, pendingScroll)
+    );
     const library = useLibrary(data, storageReady, !!playing, update);
     const sharing = useTvSharing(user, !!playing);
     const backend = useBackend(data, storageReady, update);
@@ -80,6 +85,16 @@ export function useTv(
     });
     const { provider, ready, providerFailed, busy, connectionKey, enabled } =
         connection;
+    const categorySelection = useViewCategorySelection(
+        data,
+        repo.current?.activeProfile?.scope,
+        connectionKey,
+        session.view.owns,
+        !!playing,
+        route,
+        setRoute,
+        { setError, clearError }
+    );
     const content = useContent(
         route,
         provider,
@@ -91,7 +106,10 @@ export function useTv(
         pendingFocus,
         data.activeId,
         pendingScroll,
-        data.catalogSort
+        data.catalogSort,
+        categorySelection.projections,
+        categorySelection.key,
+        categorySelection.ready
     );
     function retryConnection() {
         recovery.resetReconnect();
@@ -312,17 +330,7 @@ export function useTv(
     const switchSource = createSourceSwitcher({
         stop,
         update,
-        selected: () => {
-            if (route.view === 'sources') navigate('home');
-            else if (route.view === 'detail' || route.view === 'person') {
-                navigate(
-                    (route.item?.kind ?? route.kind) === 'movie'
-                        ? 'movies'
-                        : 'series'
-                );
-                restoreFocus('source-picker');
-            }
-        },
+        selected: () => onSourceSelected(route, navigate),
         clearError,
         setError,
     });
@@ -331,15 +339,13 @@ export function useTv(
         backend,
         update,
         setError,
-        finished: () => {
-            setRetry((n) => n + 1);
-            clearError('Retry saving source');
-            navigate('home');
-        },
+        finished: () =>
+            onSourceSaved(() => setRetry((n) => n + 1), clearError, navigate),
     });
     return {
         ...user,
         library,
+        categorySelection,
         ...sharing,
         guideClient: ready ? provider.current : undefined,
         retryPlayback,
