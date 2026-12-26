@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -19,7 +18,6 @@ import type { FavoriteFoldersView } from './favorite-folders-view';
         MatMenuItem,
         MatMenuTrigger,
         MatTooltip,
-        NgTemplateOutlet,
         TranslatePipe,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,

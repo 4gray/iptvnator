@@ -34,10 +34,10 @@ import {
 } from '@iptvnator/portal/stalker/data-access';
 import { VodDetailsComponent } from '@iptvnator/ui/playback';
 import {
-    DownloadsService,
     PlaybackPositionRuntimeBridgeService,
     PlaylistsService,
 } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import {
     PlaybackPositionUpdate,
     ResolvedPortalPlayback,

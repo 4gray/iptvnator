@@ -33,6 +33,17 @@ test('counts complete playlist envelopes, not channel objects', () => {
         }),
         []
     );
+    // So is a playlist saved as text, which carries its id beside the text.
+    assert.deepEqual(
+        fullPlaylists([
+            {
+                _id: 'synthetic',
+                document: '{"_id":"synthetic","playlist":{"items":[{},{},{}]}}',
+                channels: 3,
+            },
+        ]),
+        [{ id: 'synthetic', items: 3 }]
+    );
     assert.throws(() => validateCapture(null, 'synthetic'));
 });
 test('does not accept optimistic completion, missing acknowledgement or wrong source', () => {

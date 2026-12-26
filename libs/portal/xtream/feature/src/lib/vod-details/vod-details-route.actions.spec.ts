@@ -18,12 +18,14 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
-    CrossPortalSimilarService,
-    type DownloadItem,
-    DownloadsService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
 } from '@iptvnator/services';
+import { CrossPortalSimilarService } from '@iptvnator/services/cross-portal-similar';
+import {
+    type DownloadItem,
+    DownloadsService,
+} from '@iptvnator/services/downloads';
 import {
     PlaybackPositionData,
     VideoPlayer,
@@ -311,7 +313,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                     provide: CrossPortalSimilarService,
                     useValue: {
                         isAvailable: false,
-                        buildLink: jest.fn(),
                         matchRecommendations: jest.fn(),
                         visible: <T>(items: T[]) => items,
                     },
