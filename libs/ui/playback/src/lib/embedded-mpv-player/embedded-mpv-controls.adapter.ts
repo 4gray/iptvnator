@@ -254,9 +254,9 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 })),
                 ...this.liveSubtitles.tracks(),
             ],
-            subtitlesEnabled:
-                (session?.selectedSubtitleTrackId ?? -1) >= 0 ||
-                this.liveSubtitles.tracks().some((track) => track.selected),
+            subtitlesEnabled: this.liveSubtitles.subtitlesEnabled(
+                session?.selectedSubtitleTrackId
+            ),
             subtitleDelaySeconds: this.subtitleSettings.delaySeconds(),
             subtitleStyle: this.subtitleSettings.style(),
             // MPV demuxes one program; no HLS/DASH rendition list is surfaced.

@@ -1188,7 +1188,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-controls.adapter.ts": {
         "complexity": {
-            "Arrow function": [32]
+            "Arrow function": [31]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {

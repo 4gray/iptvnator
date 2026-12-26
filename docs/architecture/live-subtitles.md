@@ -173,7 +173,23 @@ starts over when the audio track changes and when the engine comes back.
 
 Live MPEG-TS plays with half a second of cache. While the subtitles are on the
 helper raises `cache-secs` and `demuxer-max-back-bytes`, and puts both back
-afterwards.
+afterwards. It checks them on every tick, because a reload of the stream (a
+reconnect) applies the short cache again.
+
+What the helper does when there is nothing ahead:
+
+- A live stream without a lead (the hold is off or used up, or the stream was
+  reloaded) is read right behind its playhead, in pieces of about two seconds.
+  The lines then come after the words, through the same late lines as a plain
+  file in the web players. Only when the reading falls more than four seconds
+  behind does it skip to the playhead.
+- A stream that plays but has no sound in the cache for five seconds (no audio
+  track, or no audio output on the machine, which makes mpv drop the track)
+  and five failed ranges in a row both end in the `unavailable` event, and
+  the track reports that the sound cannot be read.
+- mpv before 0.39 reports no cache end per stream. The helper then takes the
+  end of the seekable range around the playhead, which is where the shortest
+  stream ends.
 
 The capability `audioAhead` says whether the running engine can do this.
 
@@ -221,5 +237,10 @@ The capability `audioAhead` says whether the running engine can do this.
   reaches the engine. The E2E window is the packaged one, which may read the
   element as it is; the reload with CORS is covered by the unit specs of the
   session, the track and `WebPlayerCrossOriginRetry`.
+  A third test plays a film in Embedded MPV with the frame-copy engine and
+  checks that more sound reaches the engine than was played. It is skipped
+  where the engine cannot read ahead. On Linux it needs a sound device, a
+  null ALSA device is enough: without one mpv plays the film without its
+  audio track and the track reports that the sound cannot be read.
 - A check with the real models is manual: start the engine and play any
   stream with speech.

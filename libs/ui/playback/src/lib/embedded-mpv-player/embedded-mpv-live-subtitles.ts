@@ -70,6 +70,14 @@ export class EmbeddedMpvLiveSubtitles {
         inject(DestroyRef).onDestroy(() => this.track.release());
     }
 
+    /** Whether a subtitle shows: one of mpv's own tracks or the live entry. */
+    subtitlesEnabled(engineTrackId: number | null | undefined): boolean {
+        return (
+            (engineTrackId ?? -1) >= 0 ||
+            this.tracks().some((track) => track.selected)
+        );
+    }
+
     /** Takes a pick from the subtitle list, mpv's own tracks included. */
     select(id: number): void {
         const entry = this.entry();

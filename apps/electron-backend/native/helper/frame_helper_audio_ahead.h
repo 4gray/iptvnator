@@ -228,9 +228,12 @@ private:
     static constexpr double SHORTEST_CHUNK = 1.5;
     /* The engine needs a lead, not the whole film. */
     static constexpr double LOOK_AHEAD = 25;
+    /* Further behind the playhead than this, what was missed is skipped. */
+    static constexpr double FALLEN_BEHIND = 4;
     static constexpr double LEAD_IN_SECONDS[] = {0, 5, 12, 25};
     static constexpr int TICK_MS = 200;
     static constexpr int GIVE_UP_AFTER = 5;
+    static constexpr int BLIND_TICKS = 25;
 
     void run() {
         char base[] = "/tmp/iptvnator-ahead-XXXXXX";
@@ -263,6 +266,7 @@ private:
         double coveredFrom = -1;
         double coveredTo = -1;
         int failures = 0;
+        int blindTicks = 0;
         bool widened = false;
         while (true) {
             bool enabled;
@@ -276,22 +280,38 @@ private:
                     epoch = epoch_;
                     coveredTo = -1;
                     failures = 0;
+                    blindTicks = 0;
                     leadIn_ = 0;
                 }
             }
-            if (enabled != widened) {
-                enabled ? widenCache() : restoreCache();
-                widened = enabled;
+            /* Every tick while enabled: a reload of the stream (a reconnect)
+             * applies the short live cache again. */
+            if (enabled) {
+                widenCache();
+            } else if (widened) {
+                restoreCache();
             }
+            widened = enabled;
             double position = 0;
             if (!enabled || !readClock(position)) continue;
             double cached = 0;
             bool complete = false;
-            if (failures >= GIVE_UP_AFTER || !readCache(cached, complete))
+            if (failures >= GIVE_UP_AFTER) continue;
+            if (!readCache(position, cached, complete)) {
+                /* Playing, yet no sound in the cache: a stream without an
+                 * audio track, or a cache that is switched off. */
+                if (++blindTicks == BLIND_TICKS) {
+                    failures = GIVE_UP_AFTER;
+                    onUnavailable();
+                }
                 continue;
-            /* Seeks, and streams that jumped past what was read. */
+            }
+            blindTicks = 0;
+            /* Seeks, and streams that jumped past what was read. A stream
+             * without a lead (live, not held back) is read right behind its
+             * playhead instead, so being a little past the end is no jump. */
             if (coveredTo < 0 || position < coveredFrom - 0.5 ||
-                position > coveredTo + 0.5) {
+                position > coveredTo + FALLEN_BEHIND) {
                 coveredFrom = coveredTo = position;
             }
             const double available = cached - coveredTo;
@@ -319,19 +339,25 @@ private:
      * played, which leaves nothing to take: no lead, and no keyframe to start
      * a range from. Both limits apply again once the subtitles are off. */
     void widenCache() {
-        savedCacheSeconds_ = readString("cache-secs");
-        savedBackBytes_ = readString("demuxer-max-back-bytes");
         double seconds = 0;
-        mpv_get_property(mpv_, "cache-secs", MPV_FORMAT_DOUBLE, &seconds);
-        if (seconds < 30) mpv_set_property_string(mpv_, "cache-secs", "30");
+        if (mpv_get_property(mpv_, "cache-secs", MPV_FORMAT_DOUBLE,
+                             &seconds) >= 0 &&
+            seconds < 30) {
+            if (savedCacheSeconds_.empty())
+                savedCacheSeconds_ = readString("cache-secs");
+            mpv_set_property_string(mpv_, "cache-secs", "30");
+        }
         int64_t bytes = 0;
-        mpv_get_property(mpv_, "demuxer-max-back-bytes", MPV_FORMAT_INT64,
-                         &bytes);
-        if (bytes < 32 * 1024 * 1024) {
+        if (mpv_get_property(mpv_, "demuxer-max-back-bytes", MPV_FORMAT_INT64,
+                             &bytes) >= 0 &&
+            bytes < 32 * 1024 * 1024) {
+            if (savedBackBytes_.empty())
+                savedBackBytes_ = readString("demuxer-max-back-bytes");
             mpv_set_property_string(mpv_, "demuxer-max-back-bytes", "32MiB");
         }
     }
 
+    /* Only what was changed goes back. */
     void restoreCache() {
         if (!savedCacheSeconds_.empty())
             mpv_set_property_string(mpv_, "cache-secs",
@@ -339,6 +365,8 @@ private:
         if (!savedBackBytes_.empty())
             mpv_set_property_string(mpv_, "demuxer-max-back-bytes",
                                     savedBackBytes_.c_str());
+        savedCacheSeconds_.clear();
+        savedBackBytes_.clear();
     }
 
     std::string readString(const char* name) {
@@ -367,7 +395,7 @@ private:
     }
 
     /* How far the audio track is cached, on the playback timeline. */
-    bool readCache(double& cached, bool& complete) {
+    bool readCache(double position, double& cached, bool& complete) {
         mpv_node state;
         if (mpv_get_property(mpv_, "demuxer-cache-state", MPV_FORMAT_NODE,
                              &state) < 0) {
@@ -401,8 +429,28 @@ private:
             }
         }
         if (raw) cached -= startTime;
+        if (!found) found = readSeekableEnd(state, position, cached);
         mpv_free_node_contents(&state);
         return found;
+    }
+
+    /* mpv before 0.39 reports no end per stream. The range that can be
+     * seeked in ends where the shortest stream does, so the sound reaches at
+     * least that far; it is already on the playback timeline. */
+    static bool readSeekableEnd(const mpv_node& state, double position,
+                                double& cached) {
+        const mpv_node* ranges = field(state, "seekable-ranges");
+        if (!ranges || ranges->format != MPV_FORMAT_NODE_ARRAY) return false;
+        for (int i = 0; i < ranges->u.list->num; i++) {
+            const mpv_node& range = ranges->u.list->values[i];
+            const double start = number(field(range, "start"));
+            const double end = number(field(range, "end"));
+            if (start - 1 <= position && position <= end + 1) {
+                cached = end;
+                return true;
+            }
+        }
+        return false;
     }
 
     static double number(const mpv_node* node) {
