@@ -37,6 +37,11 @@ const WEB_PLAYERS: ReadonlySet<VideoPlayer> = new Set([
  */
 export class WebPlayerCrossOriginRetry {
     private readonly retried = signal<string | null>(null);
+    /** The video whose CORS reload a reader asked for, not a failure. */
+    private readableKey: string | null = null;
+    /** The video that stopped playing with CORS after a reader asked. */
+    private refusedKey: string | null = null;
+    private readableLost = false;
 
     constructor(
         private readonly deps: {
@@ -54,15 +59,26 @@ export class WebPlayerCrossOriginRetry {
 
     /** `true` when playback restarts and the failure must not be shown. */
     tryRetry(issue: PlaybackDiagnostic): boolean {
+        const key = this.key();
+        if (this.active() && this.readableKey === key) {
+            // The reader's reload cost the playback: back to how it played.
+            this.readableKey = null;
+            this.refusedKey = key;
+            this.readableLost = true;
+            this.retried.set(null);
+            this.deps.reload();
+            return true;
+        }
         if (
             this.active() ||
+            this.refusedKey === key ||
             !this.allowed() ||
             !RETRYABLE_CODES.has(issue.code) ||
             (issue.httpStatus !== undefined && issue.httpStatus >= 400)
         ) {
             return false;
         }
-        this.retried.set(this.key());
+        this.retried.set(key);
         this.deps.reload();
         return true;
     }
@@ -71,15 +87,26 @@ export class WebPlayerCrossOriginRetry {
      * Restarts a playing movie or episode with CORS because something has to
      * read its data (live subtitles listen to the element's sound, which
      * Chromium only hands out for CORS-clean media). `true` when playback
-     * restarts; `false` when it already runs with CORS or may not.
+     * restarts; `false` when it already runs with CORS or may not. A video
+     * that then fails is started once more without CORS and never asked
+     * again.
      */
     reloadReadable(): boolean {
-        if (this.active() || !this.allowed()) {
+        const key = this.key();
+        if (this.active() || !this.allowed() || this.refusedKey === key) {
             return false;
         }
-        this.retried.set(this.key());
+        this.readableKey = key;
+        this.retried.set(key);
         this.deps.reload();
         return true;
+    }
+
+    /** `true` once after a reader's reload was taken back. */
+    takeReadableLost(): boolean {
+        const lost = this.readableLost;
+        this.readableLost = false;
+        return lost;
     }
 
     private allowed(): boolean {

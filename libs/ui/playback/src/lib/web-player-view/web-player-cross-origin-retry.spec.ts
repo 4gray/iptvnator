@@ -95,8 +95,33 @@ describe('WebPlayerCrossOriginRetry', () => {
         expect(retry.active()).toBe(true);
         expect(retry.reloadReadable()).toBe(false);
         expect(reload).toHaveBeenCalledTimes(1);
-        // The failure retry is the same reload and is spent with it.
+        expect(retry.takeReadableLost()).toBe(false);
+    });
+
+    it('starts a movie again without CORS when the reload a reader asked for does not play', () => {
+        const { retry, reload } = setup();
+        expect(retry.reloadReadable()).toBe(true);
+
+        // The failure is not shown: the movie goes back to how it played.
+        expect(retry.tryRetry(issue())).toBe(true);
+        expect(retry.active()).toBe(false);
+        expect(reload).toHaveBeenCalledTimes(2);
+        expect(retry.takeReadableLost()).toBe(true);
+        expect(retry.takeReadableLost()).toBe(false);
+
+        // CORS is known not to work for this movie: nobody gets it again.
+        expect(retry.reloadReadable()).toBe(false);
         expect(retry.tryRetry(issue())).toBe(false);
+        expect(reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a failure retry that fails as a failure', () => {
+        const { retry, reload } = setup();
+        expect(retry.tryRetry(issue())).toBe(true);
+        expect(retry.tryRetry(issue())).toBe(false);
+        expect(retry.active()).toBe(true);
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(retry.takeReadableLost()).toBe(false);
     });
 
     it.each<[string, ResolvedPortalPlayback, boolean]>([

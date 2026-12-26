@@ -96,7 +96,11 @@ same PCM stage as the decoder (`LiveSubtitlePcmStage`).
   remembers for 20 seconds that the reload was for the subtitles, so the
   track of the reloaded player turns itself on again. If the reload is
   refused or does not come within 15 seconds, the track reports that the
-  sound cannot be read.
+  sound cannot be read. If the reloaded media fails to play (a provider
+  that breaks off a range request with CORS), the retry starts it once more
+  without CORS instead of showing the failure, never asks for that video
+  again, and the track comes back once to report that the sound cannot be
+  read (`takeReadableLost`).
 
 ## Holding a live stream
 

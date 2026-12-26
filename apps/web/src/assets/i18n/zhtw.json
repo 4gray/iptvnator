@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "即時翻譯",
         "CONNECTING": "正在連線到字幕引擎",
+        "WAITING": "正在等待串流的聲音",
         "HOLDING": "畫面已延後 {{seconds}} 秒，讓字幕跟上",
         "LISTENING": "正在聆聽",
         "LISTENING_LATE": "正在聆聽。這類檔案的每一行會在語音之後幾秒出現。",

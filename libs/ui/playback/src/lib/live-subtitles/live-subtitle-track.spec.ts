@@ -184,6 +184,34 @@ describe('LiveSubtitleTrack', () => {
         expect(next.getSubtitleTracks?.()[0].selected).toBe(false);
     });
 
+    it('comes back once more to say so when the reloaded media did not play', () => {
+        const { track, wrapped, port, video, overlay } = setup();
+        let lost = false;
+        track.setPort(port, {
+            reloadReadable: () => true,
+            takeReadableLost: () => {
+                const was = lost;
+                lost = false;
+                return was;
+            },
+        });
+        void wrapped.setSubtitleTrack?.(LIVE_SUBTITLE_TRACK_ID);
+        expect(port.reload?.()).toBe(true);
+        track.bind(video, {});
+        expect(port.starts).toBe(2);
+
+        // The view starts the media again as it was before the reload.
+        lost = true;
+        const plain = track.bind(video, {});
+        expect(port.starts).toBe(3);
+        expect(plain.getSubtitleTracks?.()[0].selected).toBe(true);
+        expect(overlay()).not.toBeNull();
+
+        const next = track.bind(video, {});
+        expect(port.starts).toBe(3);
+        expect(next.getSubtitleTracks?.()[0].selected).toBe(false);
+    });
+
     it('does not wait for a reload the host refuses or that is not needed', () => {
         const { track, wrapped, port } = setup();
         void wrapped.setSubtitleTrack?.(LIVE_SUBTITLE_TRACK_ID);

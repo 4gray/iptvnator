@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "실시간 번역",
         "CONNECTING": "자막 엔진에 연결하는 중",
+        "WAITING": "스트림의 소리를 기다리는 중",
         "HOLDING": "자막이 따라올 수 있도록 화면을 {{seconds}}초 동안 지연합니다",
         "LISTENING": "듣는 중",
         "LISTENING_LATE": "듣는 중. 이런 종류의 파일에서는 각 줄이 음성보다 몇 초 뒤에 나옵니다.",

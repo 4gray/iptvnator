@@ -100,8 +100,10 @@ export class LiveSubtitleTrack {
         if (!port) {
             return options;
         }
-        if (port.takeKept()) {
-            // This player replaces one that was reloaded for the subtitles.
+        // This player replaces one that was reloaded for the subtitles, or
+        // one whose reload failed: that one says the sound cannot be read.
+        const lost = this.host?.takeReadableLost?.() ?? false;
+        if (port.takeKept() || lost) {
             this.start(port, options);
         }
         return {

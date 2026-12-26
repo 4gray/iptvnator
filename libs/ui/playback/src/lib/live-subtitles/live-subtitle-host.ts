@@ -7,6 +7,11 @@ export interface LiveSubtitleHost {
      * loaded without CORS first). `true` when playback restarts.
      */
     reloadReadable(): boolean;
+    /**
+     * `true` once when that reload did not play and the media was started
+     * again as before: the sound cannot be read, and the viewer is told so.
+     */
+    takeReadableLost?(): boolean;
 }
 
 /** Provided by the player view; absent where a player stands alone. */

@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "Tłumaczenie na żywo",
         "CONNECTING": "Łączenie z silnikiem napisów",
+        "WAITING": "Oczekiwanie na dźwięk strumienia",
         "HOLDING": "Obraz wstrzymany na {{seconds}} s, aby napisy nadążały",
         "LISTENING": "Słucham",
         "LISTENING_LATE": "Słucham. Przy tego rodzaju pliku każda linia pojawia się kilka sekund po wypowiedzi.",

@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "Élő fordítás",
         "CONNECTING": "Kapcsolódás a feliratmotorhoz",
+        "WAITING": "Várakozás a stream hangjára",
         "HOLDING": "A kép {{seconds}} mp-ig vár, hogy a feliratok lépést tartsanak",
         "LISTENING": "Figyelek",
         "LISTENING_LATE": "Figyelek. Ennél a fájltípusnál minden sor néhány másodperccel a beszéd után érkezik.",

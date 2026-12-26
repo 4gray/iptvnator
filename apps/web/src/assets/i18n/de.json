@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "Live-Übersetzung",
         "CONNECTING": "Verbindung zur Untertitel-Engine wird hergestellt",
+        "WAITING": "Warten auf den Ton des Streams",
         "HOLDING": "Das Bild wird {{seconds}} s angehalten, damit die Untertitel mitkommen",
         "LISTENING": "Höre zu",
         "LISTENING_LATE": "Höre zu. Bei dieser Art von Datei kommt jede Zeile einige Sekunden nach dem Gesprochenen.",

@@ -170,7 +170,7 @@ describe('LiveSubtitlesService', () => {
             'LIVE_SUBTITLES.CONNECTING'
         );
         expect(service.describe({ kind: 'waiting' })).toBe(
-            'LIVE_SUBTITLES.CONNECTING'
+            'LIVE_SUBTITLES.WAITING'
         );
         expect(service.describe({ kind: 'holding', seconds: 3 })).toBe(
             'LIVE_SUBTITLES.HOLDING'

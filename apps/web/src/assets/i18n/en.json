@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "Live translation",
         "CONNECTING": "Connecting to the subtitle engine",
+        "WAITING": "Waiting for the sound of the stream",
         "HOLDING": "Holding the picture for {{seconds}} s so the subtitles can keep up",
         "LISTENING": "Listening",
         "LISTENING_LATE": "Listening. With this kind of file each line comes a few seconds after the speech.",

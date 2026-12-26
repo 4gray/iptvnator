@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "实时翻译",
         "CONNECTING": "正在连接字幕引擎",
+        "WAITING": "正在等待流的声音",
         "HOLDING": "画面已延后 {{seconds}} 秒，让字幕跟上",
         "LISTENING": "正在聆听",
         "LISTENING_LATE": "正在聆听。这类文件的每一行会在语音之后几秒出现。",

@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "Canlı çeviri",
         "CONNECTING": "Altyazı motoruna bağlanılıyor",
+        "WAITING": "Yayının sesi bekleniyor",
         "HOLDING": "Altyazılar yetişsin diye görüntü {{seconds}} sn bekletiliyor",
         "LISTENING": "Dinleniyor",
         "LISTENING_LATE": "Dinleniyor. Bu tür dosyada her satır konuşmadan birkaç saniye sonra gelir.",

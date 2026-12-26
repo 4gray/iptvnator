@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "Tradução ao vivo",
         "CONNECTING": "Conectando ao motor de legendas",
+        "WAITING": "Aguardando o som da transmissão",
         "HOLDING": "Imagem retida por {{seconds}} s para as legendas acompanharem",
         "LISTENING": "Ouvindo",
         "LISTENING_LATE": "Ouvindo. Com este tipo de arquivo, cada linha chega alguns segundos depois da fala.",

@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "ライブ翻訳",
         "CONNECTING": "字幕エンジンに接続しています",
+        "WAITING": "ストリームの音声を待っています",
         "HOLDING": "字幕が追いつくように映像を {{seconds}} 秒保留しています",
         "LISTENING": "聞き取り中",
         "LISTENING_LATE": "聞き取り中。この種類のファイルでは、各行は音声の数秒後に表示されます。",

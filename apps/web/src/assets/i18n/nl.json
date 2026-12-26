@@ -3603,6 +3603,7 @@
     "LIVE_SUBTITLES": {
         "TRACK": "Live vertaling",
         "CONNECTING": "Verbinden met de ondertitel-engine",
+        "WAITING": "Wachten op het geluid van de stream",
         "HOLDING": "Beeld wordt {{seconds}} s vastgehouden zodat de ondertitels het bijhouden",
         "LISTENING": "Luisteren",
         "LISTENING_LATE": "Luisteren. Bij dit soort bestand komt elke regel een paar seconden na de spraak.",

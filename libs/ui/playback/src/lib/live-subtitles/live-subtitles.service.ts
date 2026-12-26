@@ -69,8 +69,9 @@ export class LiveSubtitlesService implements LiveSubtitlesPort {
     describe(status: LiveSubtitleStatus): string | null {
         switch (status.kind) {
             case 'connecting':
-            case 'waiting':
                 return this.translate.instant(`${TEXT}.CONNECTING`);
+            case 'waiting':
+                return this.translate.instant(`${TEXT}.WAITING`);
             case 'holding':
                 return this.translate.instant(`${TEXT}.HOLDING`, {
                     seconds: status.seconds,
