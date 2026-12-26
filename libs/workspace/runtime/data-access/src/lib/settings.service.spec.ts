@@ -1,6 +1,6 @@
 import { inject, TestBed } from '@angular/core/testing';
 import { StorageMap } from '@ngx-pwa/local-storage';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { STORE_KEY, Theme } from '@iptvnator/shared/interfaces';
 import { SettingsService } from './settings.service';
 
@@ -62,18 +62,16 @@ describe('Service: Settings', () => {
         }
     ));
 
-    it('should get value from the local storage', inject(
-        [SettingsService],
-        (service: SettingsService) => {
-            const version = '2.1.0';
-            service.setValueToLocalStorage(STORE_KEY.Version, version);
-            service
-                .getValueFromLocalStorage(STORE_KEY.Version)
-                .subscribe((value) => {
-                    expect(value).toBe(version);
-                });
-        }
-    ));
+    it('reads the requested storage key and returns its value', async () => {
+        const service = TestBed.inject(SettingsService);
+        const get = jest
+            .spyOn(TestBed.inject(StorageMap), 'get')
+            .mockReturnValue(of('2.1.0'));
+        await expect(
+            firstValueFrom(service.getValueFromLocalStorage(STORE_KEY.Version))
+        ).resolves.toBe('2.1.0');
+        expect(get).toHaveBeenCalledWith(STORE_KEY.Version);
+    });
 
     describe('Test theme switch', () => {
         let spyOnAdd: jest.SpyInstance<void, [...tokens: string[]]>;
