@@ -38,6 +38,19 @@ function columnsForLayout(layout: VirtualLayout, widePosterColumns: 6 | 7) {
               ? 5
               : widePosterColumns;
 }
+interface VirtualCollectionProps<T> {
+    items: T[];
+    layout?: VirtualLayout;
+    widePosterColumns?: 6 | 7;
+    more?: boolean;
+    busy?: boolean;
+    error?: string;
+    loadMore?: () => void;
+    restoreKey?: string;
+    restoreScroll?: number;
+    onWindow?: (start: number, end: number) => void;
+    render: (item: T, index: number) => VNode;
+}
 /** Window the DOM while retaining loaded data and stable scroll coordinates. */
 export function VirtualCollection<T extends { id: string }>({
     items,
@@ -51,19 +64,7 @@ export function VirtualCollection<T extends { id: string }>({
     restoreScroll,
     onWindow,
     render,
-}: {
-    items: T[];
-    layout?: VirtualLayout;
-    widePosterColumns?: 6 | 7;
-    more?: boolean;
-    busy?: boolean;
-    error?: string;
-    loadMore?: () => void;
-    restoreKey?: string;
-    restoreScroll?: number;
-    onWindow?: (start: number, end: number) => void;
-    render: (item: T, index: number) => VNode;
-}) {
+}: VirtualCollectionProps<T>) {
     const outer = useRef<HTMLDivElement>(null);
     const grid = useRef<HTMLDivElement>(null);
     const initialColumns = columnsForLayout(layout, widePosterColumns);

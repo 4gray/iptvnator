@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
-import { useProgrammeGuide } from '../feature/src/use-programme-guide';
+import { useProgrammeGuide } from '@iptvnator/tv/feature/use-programme-guide';
 import { useFavoritesSync } from '@iptvnator/tv/feature';
 import { FavoritesError, ServerFavorites } from '@iptvnator/tv/data-access';
 import type {

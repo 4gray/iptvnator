@@ -1,3 +1,4 @@
+import { useSelectionRefresh } from './use-category-selection-refresh';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     categorySelectionFenceKey,
@@ -24,7 +25,6 @@ type State = {
 };
 const sections = (source: Source): Section[] =>
     source.provider === 'm3u' ? ['live'] : ['live', 'movie', 'series'];
-
 function compile(
     snapshot: CategorySelectionSnapshot,
     onConflict: (fence: string) => void
@@ -60,7 +60,6 @@ function projections(
     }
     return result;
 }
-
 export function useCategorySelection(
     source: Source | undefined,
     library: LibrarySettings | undefined,
@@ -96,38 +95,19 @@ export function useCategorySelection(
         setRevision((value) => value + 1);
     };
     const onConflict = useSelectionConflict(key, owns, reload);
-    useEffect(() => {
-        if (!linked || !source || !library) {
-            setRefreshing(false);
-            return;
-        }
-        setRefreshing(true);
-        const controller = new AbortController();
-        request.current = controller;
-        const owned = () =>
-            !controller.signal.aborted &&
-            current.current.key === key &&
-            current.current.owns();
-        const known =
-            current.current.state.key === key &&
-            current.current.state.status === 'ready'
-                ? current.current.state.snapshots
-                : undefined;
-        void readSelections(client(), source, scope, controller.signal, known)
-            .then((snapshots) => {
-                if (!owned()) return;
-                if (snapshots) setState({ key, status: 'ready', snapshots });
-                else setState((old) => unsupportedState(old, key));
-            })
-            .catch(() => {
-                if (owned()) setState((old) => blockedState(old, key));
-            })
-            .finally(() => {
-                if (owned() && request.current === controller)
-                    setRefreshing(false);
-            });
-        return () => controller.abort();
-    }, [key, revision, source?.m3uItems, linked]);
+    useSelectionRead({
+        linked,
+        source,
+        library,
+        scope,
+        key,
+        revision,
+        request,
+        current,
+        client,
+        setState,
+        setRefreshing,
+    });
     useSelectionRefresh(
         key,
         linked,
@@ -221,8 +201,72 @@ export function useCategorySelection(
             source?.provider === 'm3u' || kind === 'episode' ? 'live' : kind,
     };
 }
+function useSelectionRead({
+    linked,
+    source,
+    library,
+    scope,
+    key,
+    revision,
+    request,
+    current,
+    client,
+    setState,
+    setRefreshing,
+}: {
+    linked: boolean;
+    source?: Source;
+    library?: LibrarySettings;
+    scope: PersonalScope;
+    key: string;
+    revision: number;
+    request: { current?: AbortController };
+    current: {
+        current: {
+            key: string;
+            state: State;
+            owns: () => boolean;
+            playing: boolean;
+        };
+    };
+    client: () => CategorySelectionLibrary;
+    setState: (value: State | ((old: State) => State)) => void;
+    setRefreshing: (value: boolean) => void;
+}) {
+    useEffect(() => {
+        if (!linked || !source || !library) {
+            setRefreshing(false);
+            return;
+        }
+        setRefreshing(true);
+        const controller = new AbortController();
+        request.current = controller;
+        const owned = () =>
+            !controller.signal.aborted &&
+            current.current.key === key &&
+            current.current.owns();
+        const known =
+            current.current.state.key === key &&
+            current.current.state.status === 'ready'
+                ? current.current.state.snapshots
+                : undefined;
+        void readSelections(client(), source, scope, controller.signal, known)
+            .then((snapshots) => {
+                if (!owned()) return;
+                if (snapshots) setState({ key, status: 'ready', snapshots });
+                else setState((old) => unsupportedState(old, key));
+            })
+            .catch(() => {
+                if (owned()) setState((old) => blockedState(old, key));
+            })
+            .finally(() => {
+                if (owned() && request.current === controller)
+                    setRefreshing(false);
+            });
+        return () => controller.abort();
+    }, [key, revision, source?.m3uItems, linked]);
+}
 export type TvCategorySelection = ReturnType<typeof useCategorySelection>;
-
 async function readSelections(
     server: CategorySelectionLibrary,
     source: Source,
@@ -283,64 +327,11 @@ function blockedState(old: State, key: string): State {
         error: 'Could not refresh category selections. Retry in Settings.',
     };
 }
-
-function useSelectionRefresh(
-    key: string,
-    linked: boolean,
-    allowed: () => boolean,
-    reload: () => void,
-    browseView: string
-) {
-    const callbacks = useRef({ allowed, reload });
-    callbacks.current = { allowed, reload };
-    const previous = useRef({ key, browseView, at: Date.now() });
-    useEffect(() => {
-        const old = previous.current;
-        const at = Date.now();
-        if (old.key !== key) {
-            previous.current = { key, browseView, at };
-            return;
-        }
-        if (browseView !== old.browseView) {
-            previous.current = { ...old, browseView };
-            if (
-                linked &&
-                ['home', 'movies', 'series', 'live', 'settings'].includes(
-                    browseView
-                ) &&
-                at - old.at >= 15000 &&
-                callbacks.current.allowed() &&
-                document.visibilityState !== 'hidden'
-            ) {
-                previous.current.at = at;
-                callbacks.current.reload();
-            }
-        }
-    }, [key, linked, browseView]);
-    useEffect(() => {
-        if (!linked) return;
-        const refresh = () => {
-            if (
-                callbacks.current.allowed() &&
-                document.visibilityState !== 'hidden'
-            )
-                callbacks.current.reload();
-        };
-        const timer = setInterval(refresh, 60_000);
-        document.addEventListener('visibilitychange', refresh);
-        return () => {
-            clearInterval(timer);
-            document.removeEventListener('visibilitychange', refresh);
-        };
-    }, [key, linked]);
-}
-
 function stateForKey(state: State, key: string): State {
     return state.key === key
         ? state
         : { key, status: 'loading', snapshots: {} };
 }
-
 function useSelectionKey(
     source: Source | undefined,
     library: LibrarySettings | undefined,
@@ -363,7 +354,6 @@ function useSelectionKey(
         scope,
     ]);
 }
-
 function useSelectionConflict(
     key: string,
     owns: () => boolean,
