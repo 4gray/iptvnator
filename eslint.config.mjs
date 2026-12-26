@@ -22,8 +22,13 @@ const consoleUsageBaseline = JSON.parse(
 
 // esquery requires escaped slashes in selector regular expressions.
 // Both renderer rule sets below need this check: flat config replaces rule arrays.
+const epgStorePath = String.raw`/^@iptvnator\u002Fshared\u002Fepg-store(\u002F|$)/`;
 const dynamicEpgStoreImport = {
-    selector: String.raw`ImportExpression[source.value=/^@iptvnator\u002Fshared\u002Fepg-store(\u002F|$)/]`,
+    selector: [
+        ":matches(ImportExpression, CallExpression[callee.name='require']) >",
+        `:matches(Literal[value=${epgStorePath}],`,
+        `TemplateLiteral[expressions.length=0][quasis.0.value.cooked=${epgStorePath}])`,
+    ].join(' '),
     message: 'Keep XMLTV storage in a Node backend or worker.',
 };
 
