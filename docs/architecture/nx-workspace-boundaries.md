@@ -313,6 +313,13 @@ navigation remain with their respective adapters and feature projects.
 entry point is shared with the SQLite adapter. Keep IPC, database access
 and source I/O in the consuming runtime.
 
+`libs/shared/epg-store` is the Node SQLite library `shared-epg-store`
+(`scope:shared`, `domain:shared-runtime`, `type:data-access`). Node runtimes
+import `@iptvnator/shared/epg-store` for stream decoding, import and maintenance.
+The caller supplies a dedicated connection and an authorized source opener.
+The store uses the parser and the narrow database entry points. Renderer code
+uses the EPG runtime bridge. ESLint bars direct imports of the store there.
+
 ## Project Tags
 
 Every Nx project keeps one tag from each family in `project.json`:

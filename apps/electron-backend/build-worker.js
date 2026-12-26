@@ -182,6 +182,10 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/database/src/lib/epg-cache.ts'
                     ),
+                    '@iptvnator/shared/epg-store': path.join(
+                        __dirname,
+                        '../../libs/shared/epg-store/src/index.ts'
+                    ),
                     '@iptvnator/shared/epg-parser/time': path.join(
                         __dirname,
                         '../../libs/shared/epg-parser/src/time.ts'

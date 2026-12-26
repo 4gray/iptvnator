@@ -1942,11 +1942,13 @@ side — over one shared `EpgQueueService`:
 
 ### Streaming XMLTV parser
 
-The Electron worker feeds decoded text to `StreamingEpgParser` from
-`@iptvnator/shared/epg-parser`. Create one parser per source, call `write`
-for each chunk and `finish` once at EOF. Channel and programme callbacks
-receive batches before the complete guide is available. The worker owns
-source access, decompression, cancellation, IPC and database publication.
+The Electron worker opens an authorized source and passes its decoded byte
+stream to `runEpgImport` from `@iptvnator/shared/epg-store`. The store uses
+one `StreamingEpgParser` from `@iptvnator/shared/epg-parser` per source,
+feeds it UTF-8 chunks with `write` and calls `finish` at EOF. Channel and
+programme callbacks stage batches before the complete guide is available.
+The worker owns authorization, proxy and trust settings, the cancellation
+signal, progress IPC and the writer permit.
 
 The parser keeps a bounded timestamp cache and reads adjacent simple records
 directly after a confirmed SAX programme boundary. Other input, including
@@ -1955,9 +1957,35 @@ disables the fast path. The database imports the timestamp helpers from
 `@iptvnator/shared/epg-parser/time` so legacy timestamps and XMLTV use
 the same normalization without loading the SAX parser in the database worker.
 
+### XMLTV import and publication
+
+Open one dedicated SQLite connection per import. Construct `EpgImportWriter`
+with that connection, the optional separate catalogue path used for archive
+retention and the availability of the HTTP validator table. Close the
+connection in the runtime after success, cancellation or failure. This also
+releases file-backed staging tables. Never reuse that connection for a second
+source. The [desktop cache](../../libs/shared/database/README.md#desktop-xmltv-cache)
+owns the schema, legacy fallback and migration.
+
+The opener returns a stream for a full response. It may return `undefined`
+only after validating a conditional 304, waiting for the earlier writer and
+checking archive cutoff and channel ownership. For full imports the store
+waits before publishing. The worker can overlap one additional remote guide
+when saving at least 100,000 staged programmes on the dedicated cache. The
+staged count accounts for duplicates and invalid intervals. Progress during
+publication reports committed work in 10,000-row increments. A rejected final
+commit rolls back metadata, programmes and validators together.
+
+Keep the per-connection tuning and fast import switches. A large publish can
+temporarily grow the default 8 MiB page cache to 32 MiB, restoring the budget
+in a finally block. Preflight archive decisions apply only when the SQLite
+data version still matches. If it has changed, reconcile against current data
+under the writer lock. Import and clear use the same surviving channel
+metadata rules.
+
 ### XMLTV response compression
 
-The Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse
+The shared decoder used by the Electron EPG worker decodes HTTP `Content-Encoding` layers in reverse
 order before parsing XMLTV. URL (including redirects), MIME type and filename
 checks identify gzip (`.gz`) and XZ (`.xz`) files independently of HTTP
 compression. Remote responses without any file-compression hint are not probed.
@@ -1980,7 +2008,7 @@ file layers or change XML parsing, source reconciliation, or database persistenc
 contracts. Decoder tests cover split signatures, HTTP layers, corrupt/truncated
 files, source errors and cancellation for both file formats.
 
-After all decompression stages, the parser worker uses a single UTF-8 stream
+After all decompression stages, the store uses a single UTF-8 stream
 decoder per import. It retains incomplete multibyte characters across chunks
 and flushes before finishing SAX parsing, preserving channel IDs and programme
 text in both remote and local feeds without buffering the whole guide.

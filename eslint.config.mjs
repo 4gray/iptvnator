@@ -20,6 +20,18 @@ const consoleUsageBaseline = JSON.parse(
     )
 );
 
+// esquery requires escaped slashes in selector regular expressions.
+// Both renderer rule sets below need this check: flat config replaces rule arrays.
+const epgStorePath = String.raw`/^@iptvnator\u002Fshared\u002Fepg-store(\u002F|$)/`;
+const dynamicEpgStoreImport = {
+    selector: [
+        ":matches(ImportExpression, CallExpression[callee.name='require']) >",
+        `:matches(Literal[value=${epgStorePath}],`,
+        `TemplateLiteral[expressions.length=0][quasis.0.value.cooked=${epgStorePath}])`,
+    ].join(' '),
+    message: 'Keep XMLTV storage in a Node backend or worker.',
+};
+
 const legacyBareAliases = [
     'components',
     'm3u-state',
@@ -287,6 +299,32 @@ export default [
         },
     },
     {
+        // Renderer services and database share the same Nx tags. Keep Node
+        // imports out of the web and TV bundles, including workspace overrides.
+        files: [
+            'apps/{web,tv,remote-control-web,website}/src/**/*.{ts,tsx}',
+            'libs/**/*.{ts,tsx}',
+        ],
+        ignores: ['libs/shared/epg-store/**'],
+        rules: {
+            'no-restricted-syntax': ['error', dynamicEpgStoreImport],
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            group: [
+                                '@iptvnator/shared/epg-store',
+                                '@iptvnator/shared/epg-store/*',
+                            ],
+                            message: dynamicEpgStoreImport.message,
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+    {
         // The lazy /workspace route is entered at every start. Keep its imports
         // limited to the playback and portal entry points it uses directly.
         files: ['libs/workspace/shell/feature/src/**/*.ts'],
@@ -405,6 +443,7 @@ export default [
         rules: {
             'no-restricted-syntax': [
                 'error',
+                dynamicEpgStoreImport,
                 {
                     selector: "Literal[value='smooth']",
                     message:
