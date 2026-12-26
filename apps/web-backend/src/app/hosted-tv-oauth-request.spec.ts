@@ -10,7 +10,9 @@ import { DevicePairingStore } from './storage/device-pairing-store';
 import { withTempStorage } from './storage/server-storage.spec-helpers';
 import { createWebBackendApp } from './web-backend-app';
 
-const assert = {
+const assert: Omit<typeof nodeAssert, 'deepEqual'> & {
+    deepEqual(actual: unknown, expected: unknown): void;
+} = {
     ...nodeAssert,
     deepEqual(actual: unknown, expected: unknown) {
         nodeAssert.deepEqual(JSON.parse(JSON.stringify(actual)), expected);
