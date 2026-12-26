@@ -53,6 +53,7 @@ assert.deepEqual(services.services[0].commands, [
     { name: 'secureRequest', public: false },
     { name: 'secureReply', public: false },
     { name: 'pkce', public: false },
+    { name: 'linkedProviderMeta', public: false },
 ]);
 const bundle = readdirSync(base + '/assets').find((f) => f.endsWith('.js'));
 const appCode = readFileSync(`${base}/assets/${bundle}`, 'utf8');
