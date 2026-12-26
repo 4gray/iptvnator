@@ -1,11 +1,11 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
-import {
-    PHONE_VIEWPORT_QUERY,
-    viewportMediaQuery,
-} from '@iptvnator/ui/breakpoints';
+import { computed, Injectable, signal } from '@angular/core';
+
+export interface HandheldSettingsController {
+    handheldSettings: () => boolean;
+    settingsIndexOpen: () => boolean;
+    openSettingsIndex: () => boolean;
+    selectSettingsSection: () => void;
+}
 
 /**
  * Open/closed state of the workspace context panel when it renders as an
@@ -25,45 +25,35 @@ import {
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceShellContextDrawerService {
-    private readonly router = inject(Router);
-    private readonly destroyRef = inject(DestroyRef);
-
     private readonly openState = signal(false);
     readonly isOpen = this.openState.asReadonly();
+    private readonly handheld = signal<HandheldSettingsController | null>(null);
+    readonly handheldSettings = computed(
+        () => this.handheld()?.handheldSettings() ?? false
+    );
+    readonly settingsIndexOpen = computed(
+        () => this.handheld()?.settingsIndexOpen() ?? false
+    );
 
-    constructor() {
-        // Selections that navigate (Xtream VOD/series/live categories,
-        // Stalker VOD/series, the settings back button) close the drawer
-        // here rather than through per-call-site hooks.
-        this.router.events
-            .pipe(
-                filter(
-                    (event): event is NavigationEnd =>
-                        event instanceof NavigationEnd
-                ),
-                takeUntilDestroyed(this.destroyRef)
-            )
-            .subscribe(() => this.openState.set(false));
+    attachHandheldSettings(controller: HandheldSettingsController): () => void {
+        this.handheld.set(controller);
+        return () => {
+            if (this.handheld() === controller) this.handheld.set(null);
+        };
+    }
 
-        // A drawer left open while the viewport grows past the phone
-        // breakpoint would keep its focus trap active on the now in-flow
-        // desktop sidebar, holding keyboard focus hostage. Guarded because
-        // JSDOM has no matchMedia.
-        const media = viewportMediaQuery(PHONE_VIEWPORT_QUERY);
-        if (media) {
-            const onChange = (event: MediaQueryListEvent) => {
-                if (!event.matches) {
-                    this.openState.set(false);
-                }
-            };
-            media.addEventListener('change', onChange);
-            this.destroyRef.onDestroy(() =>
-                media.removeEventListener('change', onChange)
-            );
-        }
+    /** Return to the existing section index instead of exiting Settings. */
+    openSettingsIndex(): boolean {
+        return this.handheld()?.openSettingsIndex() ?? false;
+    }
+
+    selectSettingsSection(): void {
+        this.handheld()?.selectSettingsSection();
+        this.close();
     }
 
     toggle(): void {
+        if (this.openSettingsIndex()) return;
         this.openState.update((open) => !open);
     }
 

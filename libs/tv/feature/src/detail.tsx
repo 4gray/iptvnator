@@ -1,4 +1,4 @@
-import { Empty, TvSelect, TvDescription } from '@iptvnator/tv/ui';
+import { Empty, TvSelect, TvDescription, ArtworkImage } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { TvMetadata } from '@iptvnator/tv/data-access';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
@@ -21,7 +21,7 @@ function DetailPoster({ item }: { item: Media }) {
     return (
         <div class="detail-poster">
             {item.poster ? (
-                <img src={item.poster} alt="" />
+                <ArtworkImage key={item.poster} src={item.poster} lazy={false} />
             ) : (
                 <span>{item.title}</span>
             )}

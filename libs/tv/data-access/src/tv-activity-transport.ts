@@ -19,6 +19,8 @@ import type { ActivityReadConsent, Source, UserData } from '@iptvnator/tv/util';
 import { sameActivitySource } from './activity-projection';
 import { sameLibrarySource } from './library-sources';
 import { ServerLibrary } from './library';
+import { accessFor } from './cloudflare-access-session';
+import { libraryFetch } from './native-library-fetch';
 import {
     ACTIVITY_PAGE_SIZE,
     MAX_ACTIVITY_ENTRIES,
@@ -46,7 +48,8 @@ export class TvActivityTransport {
         this.server = new ServerLibrary(
             library.url,
             library.token,
-            library.instanceId
+            library.instanceId,
+            library.access
         );
         for (const value of started.activityReadConsent?.contexts ?? []) {
             const source = started.sources.find(
@@ -248,27 +251,48 @@ export class TvActivityTransport {
         const timer = setTimeout(cancel, 15000);
         try {
             this.check();
-            const response = await fetch(this.server.url + route.path, {
-                method: route.method,
-                signal: controller.signal,
-                credentials: 'omit',
-                cache: 'no-store',
-                redirect: 'error',
-                headers: {
-                    ...(this.started.library!.token
-                        ? {
-                              Authorization:
-                                  'Bearer ' + this.started.library!.token,
-                          }
-                        : {}),
-                    'Content-Type': 'application/json',
-                    'x-iptvnator-instance-id': this.started.library!.instanceId,
-                },
-                body: JSON.stringify({
-                    address,
-                    ...(operation ? { operation } : {}),
-                }),
-            });
+            const library = this.started.library!;
+            const access =
+                library.access &&
+                (await accessFor(
+                    library.access,
+                    this.server.url,
+                    library.instanceId,
+                    controller.signal
+                ));
+            this.check();
+            const response = await libraryFetch(
+                this.server.url,
+                route.path,
+                library.instanceId,
+                {
+                    method: route.method,
+                    signal: controller.signal,
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    redirect: 'error',
+                    headers: {
+                        ...(access
+                            ? {
+                                  Authorization: 'Bearer ' + access.accessToken,
+                                  'x-iptvnator-device-key': access.deviceKey,
+                              }
+                            : this.started.library!.token
+                              ? {
+                                    Authorization:
+                                        'Bearer ' + this.started.library!.token,
+                                }
+                              : {}),
+                        'Content-Type': 'application/json',
+                        'x-iptvnator-instance-id':
+                            this.started.library!.instanceId,
+                    },
+                    body: JSON.stringify({
+                        address,
+                        ...(operation ? { operation } : {}),
+                    }),
+                }
+            );
             const body: unknown = await response.json();
             this.check();
             if (!sameActivitySource(this.current(), source))

@@ -1,3 +1,4 @@
+import { TvSearchField } from './tv-search-field';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
@@ -15,7 +16,10 @@ import { TvModel } from './use-tv';
 import { ViewingCard } from './viewing-card';
 import { useHomeFocus } from './use-home-focus';
 /** Home rails after Continue watching and Recent channels, in order. */
-function homeRails(tv: TvModel): [string, string, Media[]][] {
+export function homeRails(
+    tv: TvModel,
+    favorites = tv.favoriteItems()
+): [string, string, Media[]][] {
     const catalogSource =
         tv.data.sources.find((s) => s.id === tv.data.activeId)?.name ??
         'Selected source';
@@ -23,16 +27,12 @@ function homeRails(tv: TvModel): [string, string, Media[]][] {
         [
             'favorite-channels',
             'Favorite channels',
-            tv
-                .favoriteItems()
-                .filter((m) => m.kind === 'live')
-                .slice(0, 8),
+            favorites.filter((m) => m.kind === 'live').slice(0, 8),
         ],
         [
             'saved-movies',
             'Saved films',
-            tv
-                .favoriteItems()
+            favorites
                 .filter((m) => m.kind === 'movie')
                 .slice(-12)
                 .reverse(),
@@ -40,8 +40,7 @@ function homeRails(tv: TvModel): [string, string, Media[]][] {
         [
             'saved-series',
             'Saved series',
-            tv
-                .favoriteItems()
+            favorites
                 .filter((m) => m.kind === 'series' || m.kind === 'episode')
                 .slice(-12)
                 .reverse(),
@@ -68,6 +67,7 @@ export function Home({
     feature,
     actions,
     detailsBusy,
+    artwork,
 }: {
     tv: TvModel;
     feature: HomeFeature;
@@ -77,6 +77,7 @@ export function Home({
         leave: () => void;
     };
     detailsBusy: boolean;
+    artwork: (item: Media) => string | undefined;
 }) {
     const sourceName = (item: Media) =>
         tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
@@ -87,7 +88,9 @@ export function Home({
         select: feature.select,
         leave: actions.leave,
     });
-    const rails = homeRails(tv);
+    const favorites = tv.favoriteItems();
+    const rails = homeRails(tv, favorites);
+    const parents = [...tv.home, ...favorites];
     return (
         <>
             <Hero
@@ -110,6 +113,16 @@ export function Home({
                                         key={p.item.id}
                                         tv={tv}
                                         progress={p}
+                                        poster={
+                                            storedMediaPoster(
+                                                p.item,
+                                                tv.data.sources.find(
+                                                    (s) =>
+                                                        s.id === p.item.sourceId
+                                                ),
+                                                parents
+                                            ) || artwork(p.item)
+                                        }
                                         actions={actions}
                                     />
                                 ))}
@@ -117,7 +130,11 @@ export function Home({
                         </HorizontalRail>
                     </section>
                 ) : null}
-                <RecentChannels data={tv.data} play={actions.play} />
+                <RecentChannels
+                    data={tv.data}
+                    play={actions.play}
+                    artwork={artwork}
+                />
                 {rails
                     .filter(([, , list]) => list.length)
                     .map(([railId, title, list]) => (
@@ -136,18 +153,16 @@ export function Home({
                                             item={{
                                                 ...item,
                                                 title: mediaTitle(item),
-                                                poster: storedMediaPoster(
-                                                    item,
-                                                    tv.data.sources.find(
-                                                        (s) =>
-                                                            s.id ===
-                                                            item.sourceId
-                                                    ),
-                                                    [
-                                                        ...tv.home,
-                                                        ...tv.favoriteItems(),
-                                                    ]
-                                                ),
+                                                poster:
+                                                    storedMediaPoster(
+                                                        item,
+                                                        tv.data.sources.find(
+                                                            (s) =>
+                                                                s.id ===
+                                                                item.sourceId
+                                                        ),
+                                                        parents
+                                                    ) || artwork(item),
                                             }}
                                             open={() => actions.open(item)}
                                             sourceName={sourceName(item)}
@@ -158,7 +173,7 @@ export function Home({
                         </section>
                     ))}
                 {!history.length &&
-                !tv.favoriteItems().length &&
+                !favorites.length &&
                 !tv.home.length &&
                 !tv.busy ? (
                     <Empty>
@@ -198,22 +213,19 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
     return (
         <>
             <div class="catalog-filters">
-                <label class="catalog-search">
-                    <span class="filter-label">Search this source</span>
-                    <input
-                        type="search"
-                        aria-label="Search this source"
-                        placeholder="Search this source"
-                        value={r.query}
-                        onInput={(e) =>
-                            tv.setRoute({
-                                ...r,
-                                query: e.currentTarget.value,
-                                page: 0,
-                            })
-                        }
-                    />
-                </label>
+                <TvSearchField
+                    tv={tv}
+                    label="Search this source"
+                    placeholder={
+                        r.view === 'movies'
+                            ? 'Search movies'
+                            : r.view === 'series'
+                              ? 'Search series'
+                              : 'Search this source'
+                    }
+                    focusKey="catalog-search"
+                    className="catalog-search"
+                />
                 {r.view === 'search' ? (
                     <label>
                         <span class="filter-label">Content</span>
@@ -279,7 +291,9 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             />
             {!tv.busy && !list.length ? (
                 <Empty>
-                    No titles in this category. Try another category or search.
+                    {r.view === 'search' && !r.query.trim()
+                        ? 'Enter a title to search.'
+                        : 'No titles in this category. Try another category or search.'}
                 </Empty>
             ) : null}
         </>

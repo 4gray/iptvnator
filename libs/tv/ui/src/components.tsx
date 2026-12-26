@@ -1,3 +1,4 @@
+import { ArtworkImage } from './artwork-image';
 import { ChannelCard } from './channel-card';
 import { Media } from '@iptvnator/tv/util';
 export * from './focus';
@@ -38,14 +39,7 @@ export function Poster({
         >
             <span class="poster-art">
                 {item.poster ? (
-                    <img
-                        src={item.poster}
-                        loading="lazy"
-                        alt=""
-                        onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                        }}
-                    />
+                    <ArtworkImage key={item.poster} src={item.poster} />
                 ) : null}
                 <span class="poster-fallback">{item.title}</span>
                 {plain ? null : (

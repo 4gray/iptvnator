@@ -1,24 +1,30 @@
-import { useCatalogueArtwork } from './use-catalogue-artwork';
+import {
+    useCatalogueArtwork,
+    type CatalogueArtworkCache,
+} from './use-catalogue-artwork';
 import { Empty, restoreFocus } from '@iptvnator/tv/ui';
-import type { Media } from '@iptvnator/tv/util';
+import { seriesForEpisode, type Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { ViewingCard } from './viewing-card';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 
 const PAGE_SIZE = 24;
 export function History({
     tv,
     actions,
+    artworkCache,
 }: {
     tv: TvModel;
+    artworkCache: CatalogueArtworkCache;
     actions: {
         open: (item: Media) => void;
         play: (item: Media) => void;
         leave: () => void;
     };
 }) {
-    const entries = [...tv.historySync.entries].sort(
-        (a, b) => b.updated - a.updated
+    const entries = useMemo(
+        () => [...tv.historySync.entries].sort((a, b) => b.updated - a.updated),
+        [tv.historySync.entries]
     );
     const pages = Math.ceil(entries.length / PAGE_SIZE);
     const played = useRef<string>();
@@ -37,11 +43,14 @@ export function History({
         returnIndex >= 0
             ? Math.floor(returnIndex / PAGE_SIZE)
             : Math.max(0, Math.min(tv.route.page, pages - 1));
+    const parents = [...tv.home, ...tv.favoriteItems()];
+    const target = (item: Media) => seriesForEpisode(item, parents) ?? item;
     const artwork = useCatalogueArtwork(
         tv,
         entries
             .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-            .map((p) => p.item)
+            .map((p) => target(p.item)),
+        artworkCache
     );
     useLayoutEffect(() => {
         if (tv.fullscreen || !returnFocus) return;
@@ -59,6 +68,12 @@ export function History({
             0
         );
     };
+    if (!entries.length && tv.historySync.busy)
+        return (
+            <Empty>
+                <p role="status">Loading history…</p>
+            </Empty>
+        );
     if (!entries.length)
         return (
             <Empty>
@@ -109,11 +124,7 @@ export function History({
                                 progress={
                                     position ? { ...position, item: p.item } : p
                                 }
-                                poster={
-                                    p.item.poster
-                                        ? undefined
-                                        : artwork(p.item).poster
-                                }
+                                poster={artwork(target(p.item)).poster}
                                 date={p.updated}
                                 focusKey={`history:${p.item.id}`}
                                 actions={actions}

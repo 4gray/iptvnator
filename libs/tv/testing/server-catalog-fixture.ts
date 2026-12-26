@@ -33,6 +33,8 @@ export const fixture = (t: TestContext) => {
     const etag = () => '"generation-' + tag + '"';
     let revision = 1,
         fail = false;
+    let selectionResponse: string | undefined;
+    let selectionConflict = false;
     globalThis.fetch = async (input, init) => {
         const url = new URL(String(input));
         requests.push({
@@ -47,7 +49,14 @@ export const fixture = (t: TestContext) => {
                 apiVersion: 1,
                 instanceId: instance,
                 auth: 'token',
-                capabilities: capability ? ['xtream-catalogue-v1'] : [],
+                capabilities: capability
+                    ? [
+                          'xtream-catalogue-v1',
+                          ...(selectionResponse
+                              ? ['category-selection-catalogue-v1']
+                              : []),
+                      ]
+                    : [],
             });
         if (url.pathname.endsWith('/playlists/stored-source'))
             return Response.json(
@@ -61,6 +70,11 @@ export const fixture = (t: TestContext) => {
                 { headers: { ETag: etag() } }
             );
         if (fail) return new Response(null, { status: 503 });
+        if (selectionConflict)
+            return Response.json(
+                { code: 'category_selection_conflict' },
+                { status: 412 }
+            );
         assert.ok(url.pathname.endsWith('/playlists/stored-source/catalog'));
         assert.equal(new Headers(init?.headers).get('if-match'), etag());
         const page = Number(url.searchParams.get('page'));
@@ -102,6 +116,7 @@ export const fixture = (t: TestContext) => {
             revision,
             sourceEtag: etag(),
             categories: [{ id: '7', name: 'Synthetic category' }],
+            categorySelectionEtag: selectionResponse,
         });
     };
     t.after(() => {
@@ -121,6 +136,12 @@ export const fixture = (t: TestContext) => {
         },
         setRevision: (value: number) => {
             revision = value;
+        },
+        setSelectionConflict: (value: boolean) => {
+            selectionConflict = value;
+        },
+        setSelectionResponse: (value?: string) => {
+            selectionResponse = value;
         },
         setFail: (value: boolean) => {
             fail = value;
