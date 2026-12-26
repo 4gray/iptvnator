@@ -19,7 +19,6 @@ import {
     ExploreAiring,
     ExploreAirings,
     ExploreAiringsService,
-    ExploreAvailability,
     ExploreGraph,
     ExploreGraphService,
     ExploreKnownTitle,
@@ -42,6 +41,7 @@ import {
     ExploreViewComponent,
     ExploreViewState,
 } from '@iptvnator/ui/shared-portals';
+import { createExploreAvailability } from './explore-availability.state';
 import {
     ExploreLibraryService,
     resolveExploreStartPoints,
@@ -113,7 +113,8 @@ export class ExploreRouteComponent {
 
     readonly state = signal<ExploreViewState>('loading');
     readonly graph = signal<ExploreGraph | null>(null);
-    readonly availability = signal<ExploreAvailability>(new Map());
+    private readonly matching = createExploreAvailability();
+    readonly availability = this.matching.availability;
     readonly isMatching = signal(false);
     readonly seeds = signal<ExploreNode[]>([]);
     readonly airings = signal<ExploreAirings>(new Map());
@@ -168,7 +169,7 @@ export class ExploreRouteComponent {
             untracked(() => {
                 if (generation !== this.knownGeneration) {
                     this.known.set([]);
-                    this.availability.set(new Map());
+                    this.matching.reset();
                     this.airings.set(new Map());
                 }
                 this.knownGeneration = generation;
@@ -358,7 +359,7 @@ export class ExploreRouteComponent {
             .map((link) => link.node)
             .filter((node) => !ring.some((item) => item.key === node.key));
         this.remember(ring);
-        this.availability.set(new Map());
+        this.matching.reset();
         this.loadAirings([...ring, ...rest], current);
         this.graph.set(
             filter
@@ -369,10 +370,9 @@ export class ExploreRouteComponent {
         if (!this.explore.canMatchLibrary && known.length === 0) return;
         this.isMatching.set(true);
         try {
-            const onRing = await this.explore.availability(ring, known);
-            if (!current()) return;
-            this.availability.set(onRing);
+            if (!(await this.matching.match(ring, known, current))) return;
             if (filter) {
+                const onRing = this.availability();
                 this.graph.set({
                     ...graph,
                     links: graph.links
@@ -385,9 +385,7 @@ export class ExploreRouteComponent {
                 });
             }
             if (rest.length === 0) return;
-            const beyond = await this.explore.availability(rest, known);
-            if (current())
-                this.availability.set(new Map([...onRing, ...beyond]));
+            await this.matching.match(rest, known, current);
         } finally {
             if (current()) this.isMatching.set(false);
         }

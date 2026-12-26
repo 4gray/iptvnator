@@ -3,6 +3,7 @@ import {
     normalizeTitleKeys,
     titleYearsCompatible,
 } from '@iptvnator/shared/interfaces';
+import type { SourceRank } from '@iptvnator/services/catalog-title-match';
 import type { ExploreNode } from './explore-graph';
 
 type ExploreSourceType = 'xtream' | 'stalker' | 'm3u';
@@ -52,6 +53,26 @@ export interface ExploreStartPoint {
     readonly sourceName: string;
 }
 
+/**
+ * How gladly a source is opened; `null` leaves its copies out. The caller
+ * decides, because what is known about the sources lives above this library.
+ */
+export type ExploreSourceRankOf = (copy: {
+    readonly playlistId: string;
+}) => SourceRank | null;
+
+/** Whether `rank` goes before `other`; a missing rank goes before nothing. */
+function isPreferredSource(
+    rank: SourceRank | null,
+    other: SourceRank | null
+): boolean {
+    if (!rank || !other) return !!rank;
+    return (
+        rank.group < other.group ||
+        (rank.group === other.group && rank.order < other.order)
+    );
+}
+
 export function catalogLibraryMatch(
     catalog: CatalogTitleMatch
 ): ExploreLibraryMatch {
@@ -97,26 +118,42 @@ export function indexKnownTitles(
 }
 
 /**
- * The known title a node is, or null. Same two tiers as the catalog
+ * The known titles a node is, best first. Same two tiers as the catalog
  * matcher: the whole normalized title, or a provider title whose stripped
  * year agrees with the node's ("Dune 2021" for Dune, 2021).
  */
-export function pickKnownTitle(
+export function matchKnownTitles(
     node: Pick<ExploreNode, 'kind' | 'title' | 'originalTitle' | 'year'>,
     index: KnownIndex
-): ExploreKnownTitle | null {
-    if (node.kind === 'person') return null;
+): ExploreKnownTitle[] {
+    if (node.kind === 'person') return [];
     const type = node.kind === 'movie' ? 'movie' : 'series';
+    const found = new Set<ExploreKnownTitle>();
     for (const title of [node.title, node.originalTitle]) {
         const key = title ? normalizeTitleKeys(title).exact : '';
         if (!key) continue;
-        const row = (index.get(`${type}:${key}`) ?? []).find(
-            ({ known, trailingYear }) =>
-                titleYearsCompatible(node.year, trailingYear ?? known.year)
-        );
-        if (row) return row.known;
+        for (const { known, trailingYear } of index.get(`${type}:${key}`) ??
+            []) {
+            if (titleYearsCompatible(node.year, trailingYear ?? known.year))
+                found.add(known);
+        }
     }
-    return null;
+    return [...found];
+}
+
+/** The known title to open for a node, or null; the first wins a tie. */
+export function pickKnownTitle(
+    node: Pick<ExploreNode, 'kind' | 'title' | 'originalTitle' | 'year'>,
+    index: KnownIndex,
+    rankOf: ExploreSourceRankOf = () => ({ group: 0, order: 0 })
+): ExploreKnownTitle | null {
+    let best: { known: ExploreKnownTitle; rank: SourceRank | null } | null =
+        null;
+    for (const known of matchKnownTitles(node, index)) {
+        const rank = rankOf(known);
+        if (isPreferredSource(rank, best?.rank ?? null)) best = { known, rank };
+    }
+    return best?.known ?? null;
 }
 
 /** Provider tags of adult VOD ("[XXX] …", "Erotic", "18+"). */

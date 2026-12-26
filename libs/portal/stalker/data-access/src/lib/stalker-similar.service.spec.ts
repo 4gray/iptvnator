@@ -74,7 +74,7 @@ describe(StalkerSimilarService.name, () => {
         service = TestBed.inject(StalkerSimilarService);
     });
 
-    it('uses only page one, keeps order and rejects remakes, ambiguity and the current title', async () => {
+    it('uses only page one, keeps order and takes the first of several copies and rejects remakes and the current title', async () => {
         send.mockImplementation(async (_event, { params }) => ({
             js: {
                 data:
@@ -105,7 +105,7 @@ describe(StalkerSimilarService.name, () => {
             new AbortController().signal
         );
 
-        expect(results.map((result) => result.item.id)).toEqual(['2']);
+        expect(results.map((result) => result.item.id)).toEqual(['2', '3']);
         expect(results[0].item.info?.movie_image).toBe(
             'https://portal.example/artwork/fixture.jpg'
         );
