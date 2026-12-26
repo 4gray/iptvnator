@@ -390,8 +390,18 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
             const { fixture } = play(EPISODE);
 
             expect(sharedControls(fixture)?.timelineSegments()).toEqual([
-                { startSeconds: 0, endSeconds: 2700, title: 'Episode' },
-                { startSeconds: 2700, endSeconds: 3000, title: 'Credits' },
+                {
+                    startSeconds: 0,
+                    endSeconds: 2700,
+                    title: 'Episode',
+                    chapter: true,
+                },
+                {
+                    startSeconds: 2700,
+                    endSeconds: 3000,
+                    title: 'Credits',
+                    chapter: true,
+                },
             ]);
         });
 

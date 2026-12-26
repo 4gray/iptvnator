@@ -1,4 +1,5 @@
 import { Signal, computed, signal } from '@angular/core';
+import type { ControlsTimeline } from './controls-timeline';
 import { formatTime } from './controls-format.utils';
 import {
     findTimelineSegment,
@@ -89,6 +90,20 @@ export interface ControlsTimelineLabelDeps {
     scrubbing?: Signal<boolean>;
 }
 
+/** The label of the dock's own timeline. */
+export function createTimelineLabel(
+    timeline: ControlsTimeline,
+    interactive: Signal<boolean>
+): ControlsTimelineLabel {
+    return new ControlsTimelineLabel({
+        duration: timeline.duration,
+        interactive,
+        segments: timeline.segments,
+        value: timeline.value,
+        scrubbing: computed(() => timeline.scrubPosition() !== null),
+    });
+}
+
 /** The label's parts: the segment title, when there is one, and the time. */
 export interface TimelineLabelText {
     title: string | null;
@@ -136,15 +151,17 @@ export class ControlsTimelineLabel {
         this.pointerSeconds() === null ? null : this.percent()
     );
 
-    /** The titled segment the label points into, if any. */
-    readonly segmentTitle = computed(() => {
+    /** The segment the label points into, if any. */
+    readonly segment = computed(() => {
         const seconds = this.seconds();
         const segments = this.deps.segments?.();
-        if (seconds === null || !segments) {
-            return null;
-        }
-        return findTimelineSegment(segments, seconds)?.title ?? null;
+        return seconds === null || !segments
+            ? null
+            : findTimelineSegment(segments, seconds);
     });
+
+    /** Its title, when it has one. */
+    readonly segmentTitle = computed(() => this.segment()?.title ?? null);
 
     /** `{ title: 'Chapter 2', time: '12:40' }`, or the time alone. */
     readonly text = computed<TimelineLabelText | null>(() => {

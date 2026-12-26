@@ -173,6 +173,26 @@ test('@playback @electron @embedded-mpv frame-copy draws file chapters and offer
         // Escape closes the offer, as it closes the Up next card.
         await page.keyboard.press('Escape');
         await expect(undo).toBeHidden();
+
+        // Named chapters give the dock a scene list and step buttons: a row
+        // seeks to its chapter, "previous" goes back one.
+        await page.locator('.embedded-mpv-player__viewport').hover();
+        await page.getByTestId('player-controls-scenes-button').click();
+        const scenes = page.getByTestId('player-controls-scene-list');
+        await expect(scenes.getByRole('button')).toHaveText([
+            /Intro/,
+            /Episode/,
+            /Credits/,
+        ]);
+        await scenes.getByRole('button', { name: /Credits/ }).click();
+        await expect.poll(position).toBeGreaterThanOrEqual(23.5);
+        await expect(
+            scenes.getByRole('button', { name: /Credits/ })
+        ).toHaveAttribute('aria-current', 'true');
+        await page.getByTestId('player-controls-previous-scene').click();
+        await expect.poll(position).toBeLessThan(6);
+        await page.keyboard.press('Escape');
+        await expect(scenes).toBeHidden();
     } finally {
         try {
             if (app) {

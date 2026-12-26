@@ -41,6 +41,11 @@ export interface ControlsShortcutHandlers {
      * nothing to do, so the key stays free.
      */
     skipOffer?: () => ControlsSkipOffer | undefined;
+    /**
+     * Page Up / Page Down: the previous or next scene. False when the file
+     * has none, so the key keeps scrolling the page.
+     */
+    stepScene?: (direction: 1 | -1) => boolean;
 }
 
 interface ControlsSkipOffer {
@@ -76,6 +81,10 @@ const INTERACTIVE_SELECTOR = [
 const SEEK_KEY_SECONDS: Readonly<Record<string, number>> = {
     ArrowLeft: -5,
     ArrowRight: 5,
+};
+const SCENE_KEY_DIRECTION: Readonly<Record<string, 1 | -1 | undefined>> = {
+    PageUp: -1,
+    PageDown: 1,
 };
 const VOLUME_KEY_STEP: Readonly<Record<string, number>> = {
     ArrowUp: 0.05,
@@ -292,6 +301,8 @@ export class ControlsShortcuts {
                 event.preventDefault();
                 handlers.toggleMute();
                 return;
+            default:
+                this.handleSceneKey(event, handlers);
         }
     }
 
@@ -319,6 +330,17 @@ export class ControlsShortcuts {
         handlers: ControlsShortcutHandlers
     ): void {
         if (!event.shiftKey && handlers.skipOffer?.()?.activate()) {
+            event.preventDefault();
+        }
+    }
+
+    /** Page Up / Page Down, claimed only when the file has scenes. */
+    private handleSceneKey(
+        event: KeyboardEvent,
+        handlers: ControlsShortcutHandlers
+    ): void {
+        const direction = SCENE_KEY_DIRECTION[event.key];
+        if (direction && !event.shiftKey && handlers.stepScene?.(direction)) {
             event.preventDefault();
         }
     }

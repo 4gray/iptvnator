@@ -1,0 +1,43 @@
+// The dock's icon buttons. A child component that renders its own dock buttons
+// includes this too: the controls' styles stop at its encapsulation.
+@mixin styles {
+    :host :is(button[mat-icon-button]) {
+        width: 40px;
+        height: 40px;
+        padding: var(--app-space-2);
+        // Material drives the icon colour and geometry through its tokens, not
+        // plain `color`/`width`, so set both — otherwise the icons render in the
+        // dim theme colour inside a 48px circle.
+        color: var(--pc-text);
+        --mat-icon-button-icon-color: var(--pc-text);
+        --mat-icon-button-state-layer-size: 40px;
+        --mat-icon-button-container-shape: 12px;
+        --mat-icon-button-hover-state-layer-opacity: 0;
+        // The ring below is the focus indicator; Material's focus layer would
+        // take its colour from the app theme.
+        --mat-icon-button-focus-state-layer-opacity: 0;
+        border-radius: 12px;
+        transition: background 120ms ease-out;
+    }
+
+    // Keyboard focus in the overlay's own text colour, so it shows on video in
+    // both app themes. The active `tune` button keeps its accent fill under it.
+    :host :is(button[mat-icon-button]:focus-visible) {
+        outline: 2px solid var(--pc-text);
+        outline-offset: 2px;
+    }
+
+    :host :is(button[mat-icon-button]) mat-icon {
+        color: var(--pc-text);
+    }
+
+    :host :is(button[mat-icon-button][disabled]) {
+        // Keep disabled affordances visibly muted.
+        --mat-icon-button-icon-color: var(--pc-text-tertiary);
+        color: var(--pc-text-tertiary);
+    }
+
+    :host :is(button[mat-icon-button][disabled]) mat-icon {
+        color: var(--pc-text-tertiary);
+    }
+}

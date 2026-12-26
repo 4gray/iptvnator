@@ -1,0 +1,13 @@
+@use 'player-dock-button' as dock-button;
+
+:host {
+    display: flex;
+    gap: var(--app-space-1);
+}
+
+@include dock-button.styles;
+
+:host :is(button[mat-icon-button]:hover:not([disabled])) {
+    color: #ffffff;
+    background: var(--pc-hover);
+}
