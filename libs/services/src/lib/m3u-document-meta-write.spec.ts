@@ -112,6 +112,54 @@ it('saves favorite and history changes the same way', async () => {
     expect(f.upsert).not.toHaveBeenCalled();
 });
 
+const reorder = (service: PlaylistsService) =>
+    firstValueFrom(
+        service.updatePlaylistPositions([
+            { id: 'synthetic', changes: { position: 3 } },
+        ])
+    );
+
+it('moves a source in custom order without reading or writing the channels', async () => {
+    const f = fixture();
+
+    const saved = await reorder(f.service);
+
+    expect(f.write).toHaveBeenCalledTimes(1);
+    expect(f.write).toHaveBeenCalledWith(
+        expect.objectContaining({
+            title: 'Synthetic list',
+            favorites: [url],
+            position: 3,
+            playlist: { header: channels.header },
+        })
+    );
+    expect(saved).toEqual([
+        expect.objectContaining({ _id: 'synthetic', position: 3 }),
+    ]);
+    expect(f.get).not.toHaveBeenCalled();
+    expect(f.upsert).not.toHaveBeenCalled();
+});
+
+it('moves a source with its whole document where the fields are not offered', async () => {
+    const f = fixture({ store: false });
+
+    await reorder(f.service);
+
+    expect(f.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ position: 3, playlist: channels })
+    );
+});
+
+it('skips a moved source that no longer exists', async () => {
+    const f = fixture({ covered: false });
+    f.get.mockReturnValue(of(undefined as unknown as Playlist));
+
+    expect(await reorder(f.service)).toEqual([null]);
+
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.upsert).not.toHaveBeenCalled();
+});
+
 it.each([
     ['the bridge is old or switched off', { store: false }],
     ['the playlist is not covered', { covered: false }],
