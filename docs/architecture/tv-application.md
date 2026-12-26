@@ -552,6 +552,8 @@ its HTML/JS/CSS as assets and mounts the session API in
 backend authorization. Separate random capabilities authorize the TV and phone;
 the QR carries only the phone capability in a URL fragment, removed from the
 address bar after loading. No global backend token is sent to the phone.
+The TV labels the QR code “Add a TV source” or “Change TV settings”. The phone
+shows the same heading once the server identifies the session purpose.
 Session creation is rate-limited; at most 32 sessions exist in backend memory.
 The public setup HTML, JS and CSS share a 60-request/minute in-memory budget
 per direct network peer (IPv6 grouped by /56); excess requests receive HTTP 429

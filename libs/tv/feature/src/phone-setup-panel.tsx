@@ -93,20 +93,19 @@ export function PhoneSetupPanel({
 export function PhoneInstructions({
     qr,
     remaining,
+    settings,
 }: {
     qr: string;
     remaining: number;
+    settings: boolean;
 }) {
+    const title = settings ? 'Change TV settings' : 'Add a TV source';
     return (
         <>
-            <img
-                class="pairing-qr"
-                src={qr}
-                alt="Scan this QR code to set up your TV from your phone"
-            />
+            <img class="pairing-qr" src={qr} alt={`${title} QR code`} />
             <div>
-                <h3>Open your phone’s camera</h3>
-                <p>Keep your phone on the same home network.</p>
+                <h3>{title}</h3>
+                <p>Scan with your phone on the same home network.</p>
                 <p class="muted" role="status">
                     Waiting for your phone · {Math.floor(remaining / 60)}:
                     {String(remaining % 60).padStart(2, '0')}
