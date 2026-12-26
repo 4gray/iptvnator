@@ -75,6 +75,8 @@ describe('advertised post-authorization catalogue fence', () => {
                         )
                             return false;
                         if (
+                            'originalUrl' in req &&
+                            typeof req.originalUrl === 'string' &&
                             req.originalUrl.includes('/catalog') &&
                             ++checks === 2 &&
                             delay
