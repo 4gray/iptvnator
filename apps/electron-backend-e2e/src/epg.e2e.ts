@@ -13,6 +13,7 @@ import {
     goToDashboard,
     importM3uPlaylistFromUrl,
     launchElectronApp,
+    openGlobalFavorites,
     openWorkspaceSection,
     openSettings,
     openSettingsSection,
@@ -1169,6 +1170,12 @@ test.describe('Electron EPG', () => {
                 'Other Playlist Bulletin',
                 { timeout: 30000 }
             );
+
+            // Favorites never scopes by source, so its row answers alike.
+            await openGlobalFavorites(app.mainWindow);
+            await expect(
+                channelItemByTitle(app.mainWindow, 'Mirror News')
+            ).toContainText('Other Playlist Bulletin', { timeout: 30000 });
         } finally {
             await closeElectronApp(app);
             await guidelessServer.close();

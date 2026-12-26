@@ -57,6 +57,7 @@ import {
     collectionEpgKey,
     createLogger,
 } from '@iptvnator/portal/shared/util';
+import { loadM3uCurrentPrograms } from './m3u-current-programs';
 
 type PlaylistWithChannels = Playlist & {
     readonly playlist?: { readonly items?: Channel[] };
@@ -311,14 +312,22 @@ export class StreamResolverService {
 
         const tasks: Promise<void>[] = [];
 
-        for (const item of items) {
-            if (
-                loadsM3u &&
-                item.sourceType === 'm3u' &&
-                item.contentType === 'live'
-            ) {
-                tasks.push(this.loadM3uEpg(item, epgMap, now));
-            }
+        if (loadsM3u) {
+            tasks.push(
+                loadM3uCurrentPrograms(items, epgMap, {
+                    bridge: this.epgBridge,
+                    nowMs: now,
+                    loadSchedule: (key) => this.fetchM3uPrograms(key, now),
+                    pickCurrent: (programs) =>
+                        this.findCurrentProgram(programs, now),
+                    orNull: (read) =>
+                        this.withFallbackTimeout(
+                            read,
+                            this.m3uEpgTimeoutMs,
+                            null
+                        ),
+                })
+            );
         }
 
         for (const [playlistId, playlistItems] of xtreamByPlaylist.entries()) {
@@ -1050,20 +1059,6 @@ export class StreamResolverService {
         } catch {
             return null;
         }
-    }
-
-    private async loadM3uEpg(
-        item: UnifiedCollectionItem,
-        epgMap: Map<string, EpgProgram | null>,
-        now: number
-    ): Promise<void> {
-        const epgLookupKey = collectionEpgKey(item);
-        if (!epgLookupKey) {
-            return;
-        }
-
-        const programs = await this.fetchM3uPrograms(epgLookupKey, now);
-        epgMap.set(epgLookupKey, this.findCurrentProgram(programs, now));
     }
 
     private async buildM3uDetail(
