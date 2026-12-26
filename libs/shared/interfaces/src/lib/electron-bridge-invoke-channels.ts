@@ -1,3 +1,4 @@
+import { HOSTED_CLOUDFLARE_SETUP_CONTROL } from './cloudflare-setup.interface';
 import type { ElectronBridgeApi } from './electron-api.interface';
 import {
     HOSTED_CLOUDFLARE_CONTROL,
@@ -46,6 +47,7 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     favoritesLocalRequest: 'DB_FAVORITES_LOCAL',
     activityLocalRequest: 'DB_ACTIVITY_LOCAL',
     sourceSyncRequest: SOURCE_SYNC_REQUEST,
+    hostedCloudflareSetupControl: HOSTED_CLOUDFLARE_SETUP_CONTROL,
     hostedCloudflareControl: HOSTED_CLOUDFLARE_CONTROL,
     hostedServerControl: HOSTED_SERVER_CONTROL,
     hostedServerAccessCode: HOSTED_SERVER_ACCESS_CODE,
@@ -113,6 +115,7 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     dbHasCategories: 'DB_HAS_CATEGORIES',
     dbGetCategories: 'DB_GET_CATEGORIES',
     dbGetAllCategories: 'DB_GET_ALL_CATEGORIES',
+    dbReadStandaloneCategorySelection: 'DB_READ_STANDALONE_CATEGORY_SELECTION',
     dbSetCategoryLocks: 'DB_SET_CATEGORY_LOCKS',
     dbHasContent: 'DB_HAS_CONTENT',
     dbGetContent: 'DB_GET_CONTENT',

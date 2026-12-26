@@ -4,12 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 
 export const settingsCategories = [
-    ['connection', 'Connection', 'Home server & diagnostics'],
-    ['library', 'Library & sync', 'Shared sources'],
+    ['connection', 'Connection', 'Server address and connection check'],
+    ['library', 'Library & sync', 'Pair TV and choose what syncs'],
+    ['categories', 'Category selections', 'Source defaults & your profile'],
     ['appearance', 'Appearance', 'Home composition'],
     ['epg', 'Programme guide', 'Provider schedules'],
     ['playback', 'Playback', 'Autoplay next episode'],
-    ['metadata', 'Metadata · TMDB', 'Artwork & descriptions'],
+    ['metadata', 'Metadata / TMDB', 'Artwork & descriptions'],
     ['remote', 'Your remote', 'Buttons & navigation'],
     ['diagnostics', 'Diagnostics', 'Activity log'],
     ['about', 'About', 'Version & device information'],
@@ -42,6 +43,37 @@ function available(element: HTMLElement): boolean {
     return true;
 }
 
+/** Chrome 53 ignores focus({preventScroll:true}). Restore containing scroll
+ * positions, then reveal the target only inside its owning settings pane. */
+function focusSetting(target: HTMLElement | undefined | null) {
+    if (!target) return;
+    const positions: { element: HTMLElement; top: number; left: number }[] = [];
+    for (
+        let element = target.parentElement;
+        element;
+        element = element.parentElement
+    )
+        positions.push({
+            element,
+            top: element.scrollTop,
+            left: element.scrollLeft,
+        });
+    target.focus({ preventScroll: true });
+    for (const { element, top, left } of positions) {
+        if (element.scrollTop !== top) element.scrollTop = top;
+        if (element.scrollLeft !== left) element.scrollLeft = left;
+    }
+    const owner = target.closest<HTMLElement>(
+        '[data-settings-panel],.settings-categories'
+    );
+    if (!owner || owner === target) return;
+    const bounds = owner.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    const top = bounds.top + owner.clientTop;
+    const bottom = top + owner.clientHeight;
+    if (rect.top < top) owner.scrollTop += rect.top - top;
+    else if (rect.bottom > bottom) owner.scrollTop += rect.bottom - bottom;
+}
 /** Above the first category sits the header's phone setup. */
 function focusCategoryNeighbour(
     root: HTMLElement | null,
@@ -58,7 +90,7 @@ function focusCategoryNeighbour(
     const target = focusKey
         ? root?.querySelector<HTMLElement>(`[data-focus="${focusKey}"]`)
         : undefined;
-    if (target && available(target)) target.focus();
+    if (target && available(target)) focusSetting(target);
 }
 
 export function useSettingsNavigation(memory: SettingsMemory) {
@@ -80,17 +112,20 @@ export function useSettingsNavigation(memory: SettingsMemory) {
         ).filter(available);
     const enter = () => {
         const candidates = controls();
-        (
+        focusSetting(
             candidates.find(
                 (element) =>
                     element.dataset.focus === memory.controls[memory.category]
             ) ??
-            candidates[0] ??
-            panel()
-        )?.focus();
+                candidates[0] ??
+                panel()
+        );
     };
     useLayoutEffect(() => {
-        if (panel()) panel()!.scrollTop = memory.scroll[category] ?? 0;
+        const selected = root.current?.querySelector<HTMLElement>(
+            '#settings-panel-' + category
+        );
+        if (selected) selected.scrollTop = memory.scroll[category] ?? 0;
     }, [category, memory]);
     useEffect(() => {
         const frame = requestAnimationFrame(() => {
@@ -101,7 +136,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
                 (element) =>
                     element.dataset.focus === memory.focus && available(element)
             );
-            (target ?? categoryButton())?.focus();
+            focusSetting(target ?? categoryButton());
         });
         return () => cancelAnimationFrame(frame);
     }, [memory]);
@@ -137,7 +172,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
         ) {
             event.preventDefault();
             event.stopPropagation();
-            categoryButton()?.focus();
+            focusSetting(categoryButton());
         } else if (
             inPanel &&
             key === 'Enter' &&
@@ -164,8 +199,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
             const index = candidates.indexOf(target);
             const next = candidates[index + (key === 'ArrowUp' ? -1 : 1)];
             if (next) {
-                next.focus();
-                next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                focusSetting(next);
             } else if (key === 'ArrowUp' || key === 'ArrowDown') {
                 const owner = panel();
                 const before = owner?.scrollTop ?? 0;
@@ -177,7 +211,9 @@ export function useSettingsNavigation(memory: SettingsMemory) {
                 const phone = root.current?.querySelector<HTMLElement>(
                     '[data-focus="phone-start"]'
                 );
-                (phone && available(phone) ? phone : categoryButton())?.focus();
+                focusSetting(
+                    phone && available(phone) ? phone : categoryButton()
+                );
             }
         } else if (
             target.closest('.settings-categories') &&

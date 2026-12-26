@@ -205,6 +205,9 @@
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],
+            "@iptvnator/workspace/shell/util/handheld-settings": [
+                "libs/workspace/shell/util/src/lib/handheld-settings-controller.ts"
+            ],
             "@iptvnator/workspace/shell/util/settings-context": [
                 "libs/workspace/shell/util/src/lib/settings-context.service.ts"
             ],
@@ -319,6 +322,9 @@
             ],
             "@iptvnator/services/host-connectivity-reset": [
                 "libs/services/src/lib/host-connectivity-reset.ts"
+            ],
+            "@iptvnator/services/category-selection": [
+                "libs/services/src/lib/category-selection/category-selection.service.ts"
             ],
             "@iptvnator/services/player-video-fit": [
                 "libs/services/src/lib/player-video-fit.store.ts"
@@ -500,6 +506,9 @@
             ],
             "@iptvnator/shared/interfaces/activity-sync": [
                 "libs/shared/interfaces/src/activity-sync.ts"
+            ],
+            "@iptvnator/shared/interfaces/category-selection": [
+                "libs/shared/interfaces/src/category-selection.ts"
             ],
             "@iptvnator/shared/interfaces/profiles": [
                 "libs/shared/interfaces/src/profiles.ts"
