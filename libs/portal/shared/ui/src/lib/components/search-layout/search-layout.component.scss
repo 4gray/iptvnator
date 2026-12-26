@@ -24,7 +24,18 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding: 0 var(--app-space-5) 0 var(--app-space-5);
+    padding-inline: var(--app-space-5);
+
+    // Let the signal reach both pane edges without moving the controls
+    // or the results projected above the local search state.
+    &:has(.results-container > app-standby-view) {
+        padding-inline: 0;
+
+        .header,
+        .results-prefix {
+            margin-inline: var(--app-space-5);
+        }
+    }
 }
 
 .header {
@@ -93,16 +104,6 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-}
-
-// Let the signal reach the pane edges. Keep the usual inset when another
-// provider has projected results above the local search state.
-.results-container:has(> app-standby-view) {
-    margin-inline: calc(-1 * var(--app-space-5));
-
-    .results-prefix {
-        padding-inline: var(--app-space-5);
-    }
 }
 
 .loading-state {
