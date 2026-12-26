@@ -34,6 +34,7 @@ import {
     StalkerPortalActions,
     windowEpgItemsAtProviderClock,
 } from '@iptvnator/shared/interfaces';
+import { epgBoundaryMs, StalkerRowEpgCache } from './stalker-row-epg-cache';
 import {
     XtreamApiService,
     XtreamUrlService,
@@ -151,6 +152,7 @@ export class StreamResolverService {
     private readonly portalEpgTimeoutMs = 10000;
     private readonly xtreamEpgCache = new Map<string, XtreamEpgCacheEntry>();
     private readonly xtreamEpgFailureTimestamps = new Map<string, number>();
+    private readonly stalkerRowEpg = new StalkerRowEpgCache();
     private readonly xtreamEpgCacheTtlMs = 60 * 1000;
     private readonly xtreamEpgFailureCooldownMs = 30 * 1000;
 
@@ -158,6 +160,7 @@ export class StreamResolverService {
         this.epgSources.changed$.pipe(takeUntilDestroyed()).subscribe(() => {
             this.xtreamEpgCache.clear();
             this.xtreamEpgFailureTimestamps.clear();
+            this.stalkerRowEpg.clear();
         });
     }
 
@@ -1435,11 +1438,20 @@ export class StreamResolverService {
                     // negative display offset the programme on air lies
                     // further ahead, so the window is widened and the entry
                     // covering the provider clock is picked, not the first.
-                    const items = await this.fetchStalkerShortEpg(
+                    const size = shortEpgWindowSize(clock.offsetMinutes, 1);
+                    const items = await this.stalkerRowEpg.load({
                         playlist,
                         channelId,
-                        shortEpgWindowSize(clock.offsetMinutes, 1)
-                    );
+                        size,
+                        offsetMinutes: clock.offsetMinutes,
+                        revision: this.epgSources.revision(),
+                        fetch: () =>
+                            this.fetchStalkerShortEpg(
+                                playlist,
+                                channelId,
+                                size
+                            ),
+                    });
                     let preview: EpgProgram | null = null;
                     for (const item of items) {
                         preview = this.toPreviewProgram(item, channelId, now);
@@ -1709,17 +1721,4 @@ export class StreamResolverService {
             ) ?? null
         );
     }
-}
-
-/** Epoch ms of a portal EPG boundary: unix seconds when present, else the ISO text. */
-function epgBoundaryMs(
-    timestamp: string | number | null | undefined,
-    iso: string | null | undefined
-): number | null {
-    const seconds = Number(timestamp);
-    if (Number.isFinite(seconds) && seconds > 0) {
-        return seconds * 1000;
-    }
-    const parsed = Date.parse(iso ?? '');
-    return Number.isFinite(parsed) ? parsed : null;
 }

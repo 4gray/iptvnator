@@ -309,6 +309,27 @@ the rerun sync. The backlog is superseded whenever the rendered list empties (a
 legacy-paged category switch) or the view leaves ITV (radio), so abandoned
 rows stop consuming portal request capacity.
 
+### Rows of Favorites, Recently viewed and the dashboard
+
+`StreamResolverService.loadStalkerEpgBatch` has no bulk guide and sends one
+`get_short_epg` per channel. `StalkerRowEpgCache` (`stalker-row-epg-cache.ts`
+in `portal/shared/data-access`) keeps the raw items, so a reload after a list
+change does not ask the portal for every row again:
+
+- the key is the playlist, its endpoint and account (`stalkerSessionFingerprint`),
+  the channel and the window size. A display offset that needs a wider window
+  asks again; any other offset is applied to the kept items;
+- an answer is kept for 60 seconds, or until a programme in it ends, because
+  the rows ask for the current programme only. A failed or empty answer is kept
+  for 30 seconds;
+- loads that overlap share the request in flight;
+- `EpgSourceSettingsService.changed$` clears it, and an answer requested under
+  an older `revision` is never reused.
+
+There is no concurrency limit. The detail panel's own request is not cached.
+`localStorage['iptvnator.stalkerRowEpgCache'] = 'off'` turns the cache off
+(remove by 0.29.0).
+
 ## Cache Lifecycle
 
 - Bulk EPG is fetched once per playlist session
