@@ -4,10 +4,10 @@ import { JSDOM } from 'jsdom';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { identity, type Media } from '@iptvnator/tv/util';
-import { History } from '../feature/src/history';
-import { Favorites } from '../feature/src/favorites';
-import { createCatalogueArtworkCache } from '../feature/src/use-catalogue-artwork';
-import type { TvModel } from '../feature/src/use-tv';
+import { History } from '@iptvnator/tv/feature/history';
+import { Favorites } from '@iptvnator/tv/feature/favorites';
+import { createCatalogueArtworkCache } from '@iptvnator/tv/feature';
+import type { TvModel } from '@iptvnator/tv/feature';
 import { fixture, library, source } from './server-catalog-fixture';
 
 for (const screen of ['History', 'Favorites'] as const) {
@@ -16,52 +16,10 @@ for (const screen of ['History', 'Favorites'] as const) {
             ' renders rows before delayed artwork and preserves image node across routine refresh',
         async (t) => {
             const { requests } = fixture(t);
-            const dom = new JSDOM('<main><div id="root"></div></main>', {
-                url: 'https://tv.test',
-                pretendToBeVisual: true,
-            });
-            const props = [
-                'document',
-                'window',
-                'innerWidth',
-                'requestAnimationFrame',
-                'cancelAnimationFrame',
-            ] as const;
-            const previous = Object.fromEntries(
-                props.map((key) => [key, globalThis[key]])
-            );
-            Object.assign(globalThis, {
-                window: dom.window,
-                document: dom.window.document,
-                innerWidth: 1920,
-                requestAnimationFrame: () => 0,
-                cancelAnimationFrame: () => undefined,
-            });
-            const rowRoot = document.getElementById('root')!;
+            const { dom, previous, rowRoot } = mountSavedViewDom();
             const cache = createCatalogueArtworkCache(),
                 owner = new AbortController();
-            const rows: Media[] = Array.from({ length: 42 }, (_, i) => ({
-                id: identity(source, 'movie', String(i + 1)),
-                sourceId: source.id,
-                providerId: String(i + 1),
-                kind: 'movie',
-                title: 'Fixture ' + (i + 1),
-                raw: {},
-            }));
-            const progress = rows.map((item) => ({
-                item,
-                seconds: 10,
-                duration: 60,
-                updated: Date.now(),
-            }));
-            const data = {
-                library,
-                sources: [source],
-                history: [],
-                positions: {},
-                favoriteScope: 'all',
-                activeId: source.id,
-            };
+            const { rows, progress, data } = savedViewFixture();
             const fetch = globalThis.fetch;
             let delay = true;
             let entered = false;
@@ -78,7 +36,11 @@ for (const screen of ['History', 'Favorites'] as const) {
                 }
                 return result;
             };
-            const actions = { open: () => {}, play: () => {}, leave: () => {} };
+            const actions = {
+                open: () => undefined,
+                play: () => undefined,
+                leave: () => undefined,
+            };
             const buildTv = (sync: number) =>
                 ({
                     data: {
@@ -172,11 +134,15 @@ for (const screen of ['History', 'Favorites'] as const) {
                     ).length,
                     calls
                 );
-                console.info(screen + ' 42-row DOM, 120ms held art:', {
-                    firstRowMs,
-                    firstArtMs,
-                    lookups: calls,
-                });
+                t.diagnostic(
+                    screen +
+                        ' 42-row DOM, 120ms held art: ' +
+                        JSON.stringify({
+                            firstRowMs,
+                            firstArtMs,
+                            lookups: calls,
+                        })
+                );
             } finally {
                 release();
                 owner.abort();
@@ -186,4 +152,56 @@ for (const screen of ['History', 'Favorites'] as const) {
             }
         }
     );
+}
+
+function mountSavedViewDom() {
+    const dom = new JSDOM('<main><div id="root"></div></main>', {
+        url: 'https://tv.test',
+        pretendToBeVisual: true,
+    });
+    const props = [
+        'document',
+        'window',
+        'innerWidth',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+    ] as const;
+    const previous = Object.fromEntries(
+        props.map((key) => [key, globalThis[key]])
+    );
+    Object.assign(globalThis, {
+        window: dom.window,
+        document: dom.window.document,
+        innerWidth: 1920,
+        requestAnimationFrame: () => 0,
+        cancelAnimationFrame: () => undefined,
+    });
+    const rowRoot = document.getElementById('root')!;
+    return { dom, previous, rowRoot };
+}
+
+function savedViewFixture() {
+    const rows: Media[] = Array.from({ length: 42 }, (_, i) => ({
+        id: identity(source, 'movie', String(i + 1)),
+        sourceId: source.id,
+        providerId: String(i + 1),
+        kind: 'movie',
+        title: 'Fixture ' + (i + 1),
+        raw: {},
+    }));
+    const progress = rows.map((item) => ({
+        item,
+        seconds: 10,
+        duration: 60,
+        updated: Date.now(),
+    }));
+    const data = {
+        library,
+        sources: [source],
+        history: [],
+        positions: {},
+        favoriteScope: 'all',
+        activeId: source.id,
+    };
+    return { rows, progress, data };
 }

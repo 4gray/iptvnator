@@ -449,6 +449,12 @@
             "@iptvnator/tv/data-access": ["libs/tv/data-access/src/index.ts"],
             "@iptvnator/tv/ui": ["libs/tv/ui/src/index.ts"],
             "@iptvnator/tv/feature": ["libs/tv/feature/src/index.ts"],
+            "@iptvnator/tv/feature/favorites": [
+                "libs/tv/feature/src/favorites.tsx"
+            ],
+            "@iptvnator/tv/feature/history": [
+                "libs/tv/feature/src/history.tsx"
+            ],
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],

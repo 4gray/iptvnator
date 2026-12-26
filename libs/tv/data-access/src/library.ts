@@ -1,7 +1,8 @@
+import { findLibraryUploadMatch } from './library-upload-match';
+import { readLibrarySources } from './library-read-sources';
 import { libraryFetch, libraryRequestInit } from './native-library-fetch';
 import { accessFor } from './cloudflare-access-session';
 import { LibraryError, libraryErrorForStatus } from './library-error';
-export { LibraryError } from './library-error';
 import type {
     HistoryScope,
     HistoryOperation,
@@ -32,12 +33,9 @@ import { needsNativePairing } from './native-pairing';
 import { hasLunaBus } from './luna';
 import { validatedProfileList } from './validated-profile-list';
 import { HistoryRefusal, preserveRefusal } from './history-scope-refusal';
-import {
-    librarySource,
-    sameLibrarySource,
-    sourceDocument,
-} from './library-sources';
+import { librarySource, sourceDocument } from './library-sources';
 
+export { LibraryError } from './library-error';
 type LibraryInit = RequestInit & {
     readEtag?: (v: string | null) => void;
     requireCatalogueFence?: boolean;
@@ -373,41 +371,12 @@ export class ServerLibrary {
             '/playlists?view=meta',
             signal
         );
-        if (!Array.isArray(documents))
-            throw new LibraryError(
-                'Invalid server library response. Saved sources are unchanged.'
-            );
-        const ids = new Set<string>();
-        const sources: Source[] = [];
-        for (let document of documents as Playlist[]) {
-            if (
-                !document ||
-                typeof document._id !== 'string' ||
-                ids.has(document._id)
-            )
-                throw new LibraryError(
-                    'Invalid source identities in the server library.'
-                );
-            ids.add(document._id);
-            // File/pasted M3Us need their stored payload; URL M3Us use the provider parser.
-            if (!document.serverUrl && !document.macAddress && !document.url)
-                document = await this.request(
-                    `/playlists/${encodeURIComponent(document._id)}`,
-                    signal
-                );
-            try {
-                const source = librarySource(document, instanceId);
-                sources.push(
-                    remoteBrowsing && source.provider === 'xtream'
-                        ? { ...source, searchBrowsing: 'server' }
-                        : source
-                );
-            } catch {
-                throw new LibraryError(
-                    'A server source is incomplete or unsupported. Saved sources are unchanged.'
-                );
-            }
-        }
+        const sources = await readLibrarySources(
+            documents,
+            instanceId,
+            remoteBrowsing,
+            (id) => this.request(`/playlists/${encodeURIComponent(id)}`, signal)
+        );
         return {
             settings: {
                 url: this.url,
@@ -422,20 +391,7 @@ export class ServerLibrary {
     }
     async upload(source: Source, signal: AbortSignal) {
         const current = await this.read(signal);
-        // Existing server data wins; never overwrite a library, favorites or history.
-        const match = current.sources.find(
-            (s) =>
-                sameLibrarySource(s, source) ||
-                (s.libraryId === source.id &&
-                    source.m3uItems !== undefined &&
-                    JSON.stringify(s.m3uItems) ===
-                        JSON.stringify(source.m3uItems))
-        );
-        if (!match && current.sources.some((s) => s.libraryId === source.id))
-            throw new LibraryError(
-                'A different server source already uses this ID. No source was overwritten.'
-            );
-        if (!match) {
+        if (!findLibraryUploadMatch(current.sources, source)) {
             await this.identify(signal);
             await this.request(
                 `/playlists/${encodeURIComponent(source.id)}`,
