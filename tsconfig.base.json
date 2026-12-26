@@ -485,9 +485,7 @@
             "@iptvnator/tv/ui/artwork-image": [
                 "libs/tv/ui/src/artwork-image.tsx"
             ],
-            "@iptvnator/tv/ui/focus-scroll": [
-                "libs/tv/ui/src/focus-scroll.ts"
-            ],
+            "@iptvnator/tv/ui/focus-scroll": ["libs/tv/ui/src/focus-scroll.ts"],
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],
