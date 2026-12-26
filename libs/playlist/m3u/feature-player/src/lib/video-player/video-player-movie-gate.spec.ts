@@ -6,7 +6,7 @@ import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import {
     selectActive,
     selectActiveEpgProgram,
@@ -193,6 +193,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
                 {
                     provide: EpgService,
                     useValue: {
+                        epgDataRefreshed$: EMPTY,
                         currentEpgPrograms$: epgPrograms$.asObservable(),
                         getChannelMetadataForChannels: () => of(new Map()),
                     },
