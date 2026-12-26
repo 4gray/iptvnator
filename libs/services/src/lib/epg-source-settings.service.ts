@@ -16,6 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filterPlaylistEpgUrlsForFetch } from '@iptvnator/shared/m3u-utils';
 import { EpgPreferencesService } from './epg-preferences.service';
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
 import { PlaylistsService } from './playlists.service';
 
 export class EpgSourceReconciliationError extends Error {
@@ -49,6 +50,7 @@ export function epgSourceUrlsChanged(
 /** Synchronizes committed global XMLTV settings, never unsaved form edits. */
 @Injectable({ providedIn: 'root' })
 export class EpgSourceSettingsService {
+    private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly injector = inject(Injector);
     private readonly preferences = inject(EpgPreferencesService);
     private activeUrls = new Set<string>();
@@ -108,11 +110,7 @@ export class EpgSourceSettingsService {
         urls: string[] | string | undefined,
         epgEnabled?: boolean
     ): Promise<void> {
-        if (
-            typeof window === 'undefined' ||
-            !window.electron?.reconcileEpgSources
-        )
-            return;
+        if (typeof this.backend()?.reconcileEpgSources !== 'function') return;
         // Fence existing lookups before playlist migration or IPC can yield.
         this.revision.update((revision) => revision + 1);
         const previous = this.reconciliation;
@@ -157,10 +155,13 @@ export class EpgSourceSettingsService {
                 }
             }
             const reconcile = async () => {
+                const backend = this.backend();
+                if (!backend?.reconcileEpgSources)
+                    throw new Error('EPG source reconciliation unavailable');
                 const result =
                     epgEnabled === undefined
-                        ? await window.electron.reconcileEpgSources(normalized)
-                        : await window.electron.reconcileEpgSources(
+                        ? await backend.reconcileEpgSources(normalized)
+                        : await backend.reconcileEpgSources(
                               normalized,
                               epgEnabled
                           );

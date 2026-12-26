@@ -1799,6 +1799,21 @@ These URLs are playlist-scoped by default:
 
 ## EPG Integration
 
+### Renderer XMLTV backend
+
+`EPG_RUNTIME_BACKEND` from `@iptvnator/services` resolves a partial
+`EpgRuntimeBackend` per call. By default it reads the current desktop
+preload. An override owns the whole XMLTV surface. A missing method disables
+its capability, even when the preload has it. Do not copy a resolved backend
+into long-lived service state. Preserve the receiver for backend methods.
+
+`EpgRuntimeBridgeService` retains preference and revision guards.
+Source reconciliation resolves the handler after playlist inventory loads.
+Xtream name matches, programme lookups and batch-only mappings keep their
+individual method checks. Explore airings still require parental access.
+The native scheduler preference, provider guides and provider catch-up use
+their own runtime contracts. No browser XMLTV backend is registered yet.
+
 ### Global EPG preference
 
 `Settings.epgEnabled` is a default-on opt-out shared by Electron and the PWA.

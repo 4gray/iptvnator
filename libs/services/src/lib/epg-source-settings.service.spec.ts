@@ -1,3 +1,4 @@
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
 import { EpgPreferencesService } from './epg-preferences.service';
 import { Injector } from '@angular/core';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
@@ -8,6 +9,31 @@ describe('EPG source settings synchronization', () => {
     const original = window.electron;
     afterEach(() => {
         window.electron = original;
+    });
+
+    it('uses the selected backend when queued inventory work executes', async () => {
+        const desktop = jest.fn();
+        window.electron = { reconcileEpgSources: desktop } as unknown as typeof window.electron;
+        const inventory = new Subject<never[]>();
+        const stale = jest.fn();
+        let backend = { reconcileEpgSources: stale };
+        const injector = Injector.create({
+            providers: [
+                EpgPreferencesService,
+                EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => backend },
+                { provide: PlaylistsService, useValue: { getAllPlaylists: () => inventory } },
+            ],
+        });
+        const sync = injector.get(EpgSourceSettingsService).synchronize([' guide ', 'guide'], false);
+        const reconcileEpgSources = jest.fn().mockResolvedValue({ success: true });
+        backend = { reconcileEpgSources };
+        inventory.next([]);
+        await sync;
+        expect(reconcileEpgSources).toHaveBeenCalledWith(['guide'], false);
+        expect(stale).not.toHaveBeenCalled();
+        expect(desktop).not.toHaveBeenCalled();
+        injector.destroy();
     });
 
     it('waits for playlist migration, normalizes URLs and invalidates pending lookups after success', async () => {
@@ -22,6 +48,7 @@ describe('EPG source settings synchronization', () => {
             providers: [
                 EpgPreferencesService,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: PlaylistsService,
                     useValue: { getAllPlaylists: () => playlists },
@@ -63,6 +90,7 @@ describe('EPG source settings synchronization', () => {
             providers: [
                 EpgPreferencesService,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: PlaylistsService,
                     useValue: {
@@ -111,6 +139,7 @@ describe('EPG source settings synchronization', () => {
             providers: [
                 EpgPreferencesService,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: PlaylistsService,
                     useValue: { getAllPlaylists: () => of([]) },
@@ -134,6 +163,7 @@ describe('EPG source settings synchronization', () => {
             providers: [
                 EpgPreferencesService,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: PlaylistsService,
                     useValue: { getAllPlaylists: () => of([]) },
@@ -168,6 +198,7 @@ describe('EPG source settings synchronization', () => {
             providers: [
                 EpgPreferencesService,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: PlaylistsService,
                     useValue: { getAllPlaylists: () => of([]) },
@@ -202,6 +233,7 @@ describe('EPG source settings synchronization', () => {
             providers: [
                 EpgPreferencesService,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 { provide: PlaylistsService, useValue: { getAllPlaylists } },
             ],
         });
@@ -238,6 +270,7 @@ describe('EPG source settings synchronization', () => {
             providers: [
                 EpgPreferencesService,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 {
                     provide: PlaylistsService,
                     useValue: { getAllPlaylists: () => of([]) },

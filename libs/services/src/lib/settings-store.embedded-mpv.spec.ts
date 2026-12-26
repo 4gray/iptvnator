@@ -1,3 +1,4 @@
+import { EPG_RUNTIME_BACKEND } from './epg-runtime-backend.token';
 import { EpgPreferencesService } from './epg-preferences.service';
 import { Injector } from '@angular/core';
 import { StorageMap } from '@ngx-pwa/local-storage';
@@ -66,6 +67,7 @@ describe('SettingsStore saved Embedded MPV selection', () => {
                 EpgPreferencesService,
                 SettingsStore,
                 EpgSourceSettingsService,
+                { provide: EPG_RUNTIME_BACKEND, useValue: () => window.electron },
                 { provide: StorageMap, useValue: storage },
             ],
         });

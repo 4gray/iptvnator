@@ -75,6 +75,7 @@ import { EpgChannelLogoService } from '@iptvnator/epg/data-access';
 import { FavoritesService } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
+    EPG_RUNTIME_BACKEND,
     EpgPreferencesService,
     EpgSourceSettingsService,
     RuntimeCapabilitiesService,
@@ -171,6 +172,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly epgLogos = inject(EpgChannelLogoService);
     private readonly route = inject(ActivatedRoute);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly backend = inject(EPG_RUNTIME_BACKEND);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly dialog = inject(MatDialog);
     private readonly streamUrlCopier = inject(ChannelStreamUrlCopier);
@@ -1050,17 +1052,8 @@ export class PortalChannelsListComponent implements OnDestroy {
         if (!this.supportsEpgMapping) {
             return null;
         }
-        const bridge = (
-            window as unknown as {
-                electron?: {
-                    getEpgMapping?: (
-                        key: string
-                    ) => Promise<{ epgChannelId?: string } | null>;
-                };
-            }
-        ).electron;
         try {
-            const mapping = await bridge?.getEpgMapping?.(channelKey);
+            const mapping = await this.backend()?.getEpgMapping?.(channelKey);
             return mapping?.epgChannelId?.trim() || null;
         } catch {
             return null;
