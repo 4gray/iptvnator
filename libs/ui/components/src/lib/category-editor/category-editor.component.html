@@ -11,6 +11,21 @@
                 <mat-spinner diameter="40" />
                 <p>{{ 'XTREAM.CATEGORY_MANAGEMENT.LOADING' | translate }}</p>
             </div>
+        } @else if (importReview(); as review) {
+            <div role="status" data-test-id="category-import-review">
+                <p>
+                    {{
+                        'XTREAM.CATEGORY_MANAGEMENT.IMPORT_REVIEW_COUNTS'
+                            | translate: review
+                    }}
+                </p>
+                <p>
+                    {{
+                        'XTREAM.CATEGORY_MANAGEMENT.IMPORT_REVIEW_DETAIL'
+                            | translate: review
+                    }}
+                </p>
+            </div>
         } @else {
             @if (supportsVisibility() || showLocks()) {
                 <div class="header-actions">
@@ -240,13 +255,29 @@
         </div>
     }
     <div appDialogFooter>
+        @if (importExistingDefaults()) {
+            <button
+                mat-button
+                type="button"
+                data-test-id="import-existing-category-defaults"
+                [disabled]="isLoading() || isSaving()"
+                (click)="importRequested.emit()"
+            >
+                {{
+                    (importReview()
+                        ? 'XTREAM.CATEGORY_MANAGEMENT.IMPORT_CONFIRM_VERIFIED'
+                        : 'XTREAM.CATEGORY_MANAGEMENT.IMPORT_EXISTING'
+                    ) | translate
+                }}
+            </button>
+        }
         <button mat-button (click)="cancelled.emit()" [disabled]="isSaving()">
             {{ 'CLOSE' | translate }}
         </button>
         <button
             mat-flat-button
             (click)="saveRequested.emit()"
-            [disabled]="isLoading() || isSaving()"
+            [disabled]="isLoading() || isSaving() || !!importReview()"
         >
             @if (isSaving()) {
                 <mat-spinner diameter="16" />

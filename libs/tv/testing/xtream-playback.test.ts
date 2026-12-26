@@ -270,3 +270,52 @@ test('restored episode resolution rejects after an abort even when the provider 
     if (finish) finish(episodeResponse);
     await rejected;
 });
+
+for (const formats of [['m3u8', 'ts'], ['ts'], []]) {
+    test(`live transport variants only use exact provider advertisement ${JSON.stringify(formats)}`, async () => {
+        class Transport extends ProviderTransport {
+            async request() {
+                return {
+                    user_info: {
+                        auth: 1,
+                        status: 'Active',
+                        allowed_output_formats: formats,
+                    },
+                };
+            }
+        }
+        const provider = createProvider(
+            source,
+            new Transport('https://backend.invalid'),
+            async () => undefined
+        );
+        const signal = new AbortController().signal;
+        const item: Media = {
+            id: identity(source, 'live', '42'),
+            sourceId: source.id,
+            providerId: '42',
+            kind: 'live',
+            title: 'Synthetic live',
+            raw: {},
+        };
+        await provider.connect(signal);
+        const resolved = await provider.resolve(item, signal);
+        assert.equal(
+            resolved.url,
+            `https://provider.invalid/live/user/password/42.${formats[0] ?? 'm3u8'}`
+        );
+        if (formats.length === 2)
+            assert.deepEqual(resolved.liveVariants, [
+                {
+                    format: 'm3u8',
+                    url: 'https://provider.invalid/live/user/password/42.m3u8',
+                },
+                {
+                    format: 'ts',
+                    url: 'https://provider.invalid/live/user/password/42.ts',
+                },
+            ]);
+        else assert.equal(resolved.liveVariants, undefined);
+        provider.dispose();
+    });
+}
