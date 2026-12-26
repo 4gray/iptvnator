@@ -12,11 +12,10 @@ import type {
 import { projectXtreamContentForSave } from './xtream-content-save-projection';
 import { inject, Injectable, Injector } from '@angular/core';
 import {
-    categorySelectionClientFor,
-    categorySelectionSearchPolicy,
-    linkedCategorySelection,
+    type categorySelectionSearchPolicy,
     type CategorySelectionSearchTarget,
 } from './category-selection/category-selection.service';
+import { loadCategorySelectionRuntime } from './category-selection/category-selection-loader';
 import { capturePersonalScopeGuard } from './profiles/active-scope';
 import {
     isXtreamAccountPlaylist,
@@ -562,11 +561,16 @@ export class DatabaseService {
         type: 'live' | 'movies' | 'series'
     ): Promise<XCategoryFromDb[]> {
         const requireScope = capturePersonalScopeGuard();
-        const selection = await linkedCategorySelection(this.injector, {
-            sourceId: playlistId,
-            provider: 'xtream',
-            section: type === 'movies' ? 'movie' : type,
-        });
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        const selection = await runtime?.linkedCategorySelection(
+            this.injector,
+            {
+                sourceId: playlistId,
+                provider: 'xtream',
+                section: type === 'movies' ? 'movie' : type,
+            }
+        );
         if (selection)
             throw new Error(
                 'Linked Xtream category selection requires a verified raw provider ID cache'
@@ -675,11 +679,16 @@ export class DatabaseService {
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContent[]> {
         const requireScope = capturePersonalScopeGuard();
-        const selection = await linkedCategorySelection(this.injector, {
-            sourceId: playlistId,
-            provider: 'xtream',
-            section: type,
-        });
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        const selection = await runtime?.linkedCategorySelection(
+            this.injector,
+            {
+                sourceId: playlistId,
+                provider: 'xtream',
+                section: type,
+            }
+        );
         if (selection)
             throw new Error(
                 'Linked Xtream category selection requires a verified raw provider ID cache'
@@ -843,7 +852,9 @@ export class DatabaseService {
                 provider: 'xtream',
                 section,
             }));
-        const policy = await categorySelectionSearchPolicy(
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        const policy = await runtime?.categorySelectionSearchPolicy(
             this.injector,
             targets
         );
@@ -880,7 +891,9 @@ export class DatabaseService {
         options?: GlobalSearchPaginationOptions
     ): Promise<GlobalSearchResult[]> {
         const requireScope = capturePersonalScopeGuard();
-        const client = categorySelectionClientFor(this.injector);
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        const client = runtime?.categorySelectionClientFor(this.injector);
         let policy: Awaited<ReturnType<typeof categorySelectionSearchPolicy>>;
         if (client) {
             const metas = await this.playlistBackend
@@ -904,7 +917,7 @@ export class DatabaseService {
                     : sections)
                     targets.push({ sourceId: meta._id, provider, section });
             }
-            policy = await categorySelectionSearchPolicy(
+            policy = await runtime?.categorySelectionSearchPolicy(
                 this.injector,
                 targets
             );

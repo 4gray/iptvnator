@@ -1,5 +1,5 @@
-import { linkedCategorySelection } from '@iptvnator/services';
-import { compileCategorySelection } from '@iptvnator/shared/interfaces/category-selection';
+import { loadCategorySelectionRuntime } from '@iptvnator/services';
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { inject, Injectable, Injector } from '@angular/core';
 import {
     ALL_CATEGORIES_WITHHELD,
@@ -432,12 +432,20 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         items: T[],
         excludeHidden = true
     ): Promise<T[]> {
-        const selection = await linkedCategorySelection(this.injector, {
-            sourceId: playlistId,
-            provider: 'xtream',
-            section: type === 'vod' ? 'movie' : type,
-        });
-        const selected = selection && compileCategorySelection(selection);
+        const requireScope = capturePersonalScopeGuard();
+        const runtime = await loadCategorySelectionRuntime();
+        requireScope();
+        const selection = await runtime?.linkedCategorySelection(
+            this.injector,
+            {
+                sourceId: playlistId,
+                provider: 'xtream',
+                section: type === 'vod' ? 'movie' : type,
+            }
+        );
+        requireScope();
+        const selected =
+            selection && runtime?.compileCategorySelection(selection);
         const locked = this.withheldCategoryIds(playlistId, type);
         const hidden =
             !selected && excludeHidden
@@ -554,12 +562,12 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Check in-memory cache first
         const cachedContent = this.contentCache.get(cacheKey);
         if (cachedContent) {
-            return await this.visibleCatalogRows(
+            return (await this.visibleCatalogRows(
                 playlistId,
                 type,
                 cachedContent,
                 !options?.includeHidden
-            ) as XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
+            )) as XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
         }
 
         // Fetch from API
