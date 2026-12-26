@@ -699,6 +699,11 @@ date in the store (`publishedUpdateDate`); one that is still being saved is
 dated now, which matches no stored row. A playlist that lists one URL twice
 plays the entry the row shows; the whole read took the first one.
 
+A channel tried out from Sports takes the same way.
+`MiniPlayerChannelService` reads the playlist once, to find the channel and
+check its group against the parental lock, and hands the found row on with that
+playlist's `updateDate`, so the resolver does not read it a second time.
+
 `localStorage['iptvnator.m3uRowSource'] = 'off'` always reads the playlist
 (remove by 0.29.0).
 
@@ -2204,8 +2209,10 @@ chronological order regardless of the offset in the stored time.
   playback target (or hands the URL to the configured external player).
   Selecting another channel,
   closing the player, or "Return to live" clears the override.
-- That tab's rail loads "now playing" for all rows at once, one provider or
-  IPC request per row (`unified-live-epg-refresh.ts`). It loads when the list,
+- That tab's rail loads "now playing" for all rows at once
+  (`unified-live-epg-refresh.ts`): one batched IPC request for all M3U rows
+  (`m3u-current-programs.ts`), provider or IPC requests per row for Xtream and
+  Stalker. It loads when the list,
   the display offset, a channel mapping or the guide setting changes. Selecting
   a channel reloads only when the last load is more than a minute old, and a
   played row that only moves to the top of Recently viewed does not reload a
