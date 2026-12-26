@@ -50,13 +50,15 @@ import {
 } from 'rxjs';
 import {
     EpgPreferencesService,
-    categorySelectionClientFor,
-    categorySelectionInitialized,
     ParentalLockService,
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import {
+    categorySelectionClientFor,
+    categorySelectionInitialized,
+} from '@iptvnator/services/category-selection';
 import {
     ALL_CATEGORIES_WITHHELD,
     foldSearchText,

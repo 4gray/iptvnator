@@ -35,10 +35,10 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { resolveChannelEpgLookupKey } from '@iptvnator/m3u-state';
 import {
     EpgPreferencesService,
-    categorySelectionClientFor,
     ParentalLockService,
     SettingsStore,
 } from '@iptvnator/services';
+import { categorySelectionClientFor } from '@iptvnator/services/category-selection';
 import {
     foldSearchText,
     Channel,
