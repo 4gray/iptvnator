@@ -92,6 +92,7 @@ if (onVideo) {
     const favorite = page.getByTestId('channel-toggle-favorite');
     await expect(favorite).toBeVisible();
     await expect(favorite).toBeEnabled();
+    await expect(favorite).toBeFocused();
     await key('F9');
     await expect(favorite).toBeHidden();
     const again = await key('ArrowRight', 1, 300);
