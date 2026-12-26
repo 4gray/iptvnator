@@ -453,26 +453,36 @@ export class VideoPlayerComponent
      * activation; a film whose URL looks like a channel switches once, when
      * the player finds its length. The TMDB lookup never decides the layout.
      */
-    readonly showMovieDetail = linkedSignal<
-        { channel: Channel | null; opens: boolean },
-        boolean
+    readonly showMovieDetail = computed(
+        () => this.contentLayout() === 'movie-detail'
+    );
+
+    /**
+     * Opening the movie page replaces the player, which would end fullscreen,
+     * and doing it afterwards would restart the film from the beginning. So a
+     * film found in fullscreen keeps the player until another channel opens.
+     */
+    private readonly contentLayout = linkedSignal<
+        { url: string | undefined; opens: boolean },
+        'player' | 'kept-player' | 'movie-detail'
     >({
         source: () => {
-            const channel = this.activeChannel() ?? null;
+            const channel = this.activeChannel();
             return {
-                channel,
+                url: channel?.url,
                 opens: !!channel && this.opensMovieDetail(channel),
             };
         },
-        computation: ({ channel, opens }, previous) =>
-            opens &&
-            // The switch replaces the player, which would end fullscreen.
-            !(
-                document.fullscreenElement &&
-                previous?.value === false &&
-                previous.source.channel?.url === channel?.url
-            ),
-    }).asReadonly();
+        computation: ({ url, opens }, previous) => {
+            const before =
+                previous?.source.url === url ? previous?.value : undefined;
+            if (before === 'kept-player') return before;
+            if (!opens) return 'player';
+            return before === 'player' && document.fullscreenElement
+                ? 'kept-player'
+                : 'movie-detail';
+        },
+    });
 
     /**
      * Whether selecting `channel` swaps the live layout for the VOD detail

@@ -353,7 +353,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
             expect(component.embeddedPlayback()?.isLive).toBe(false);
         });
 
-        it('does not replace the player while it is fullscreen', () => {
+        it('keeps the player for a film found in fullscreen until another channel opens', () => {
             syncStoreState(film);
             fixture.detectChanges();
             Object.defineProperty(document, 'fullscreenElement', {
@@ -367,6 +367,17 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
             } finally {
                 Reflect.deleteProperty(document, 'fullscreenElement');
             }
+
+            // Later changes must not restart the film on the movie page.
+            syncStoreState({ ...film });
+            found(735);
+            expect(component.showMovieDetail()).toBe(false);
+
+            syncStoreState(liveChannel);
+            fixture.detectChanges();
+            syncStoreState(film);
+            fixture.detectChanges();
+            expect(component.showMovieDetail()).toBe(true);
         });
     });
 

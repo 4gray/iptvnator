@@ -2533,7 +2533,9 @@ a layout jump.
 One exception: an entry whose URL looks like a channel switches to the detail
 view once the player finds a length of at least ten minutes (`canBeM3uMovie`
 still excludes radio, DASH, `/series/` and episode names). It does not switch
-while the player is fullscreen, because replacing the player would end it.
+while the player is fullscreen, because replacing the player would end it, and
+that film then keeps the player until another channel opens: a later switch
+would restart it from the beginning.
 
 **Detection** (`isLikelyM3uMovie` in
 `libs/shared/m3u-utils/src/lib/m3u-vod-detection.util.ts`): a movie-file
