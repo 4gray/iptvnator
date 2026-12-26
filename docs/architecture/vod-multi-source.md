@@ -368,7 +368,8 @@ playable: the state is a hint, and the person may know better.
   of its playlist (`isVodSourceUnreachable`) and stays above the heading.
 - The playlists are checked while the page is open, with the same cache and
   spacing as the similar rails (`keepChosenSourcesChecked`), and only when the
-  copies span more than one playlist. No stream is contacted for it.
+  copies span more than one playlist. No stream is contacted for it. One that
+  failed is asked again after 15 minutes, although its copies stay listed.
 
 ### Checks: bounded, remembered
 

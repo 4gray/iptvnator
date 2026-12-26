@@ -48,7 +48,7 @@ export function keepChosenSourcesChecked(titles: {
     const elapsed = signal(0);
 
     const wanted = computed<PlaylistMeta[]>(() => {
-        elapsed();
+        const polls = elapsed();
         const sources = choice.sources();
         const ids = new Set(titles.chosen().map((match) => match.playlistId));
         const answers = [...ids].some(
@@ -59,11 +59,17 @@ export function keepChosenSourcesChecked(titles: {
             const status = sources.get(playlistId)?.status;
             failed ||= status?.reachability === 'bad';
             if (
-                (status?.reachability === 'bad' ||
-                    status?.reachability === 'expired') &&
-                Date.now() - (status.checkedAt ?? 0) > FAILURE_RECHECK_MS
+                status?.reachability !== 'bad' &&
+                status?.reachability !== 'expired'
             ) {
+                continue;
+            }
+            if (Date.now() - (status.checkedAt ?? 0) > FAILURE_RECHECK_MS) {
                 ids.add(playlistId);
+            } else if (polls > 0) {
+                // A source is asked when it joins the list. One that stays
+                // chosen after a failure has to leave it to be asked again.
+                ids.delete(playlistId);
             }
         }
         // The candidates count too: a failed source may have lost its titles.
