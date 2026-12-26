@@ -105,6 +105,18 @@ export class TmdbApiClient {
         );
     }
 
+    /** The genre ids of one movie, without the rest of its details. */
+    async getMovieGenreIds(tmdbId: number, apiKey: string): Promise<number[]> {
+        const movie = await this.request<{ genres?: { id?: number }[] }>(
+            `/movie/${tmdbId}`,
+            {},
+            apiKey
+        );
+        return (movie.genres ?? [])
+            .map(({ id }) => Number(id))
+            .filter(Number.isInteger);
+    }
+
     async getTvDetails(
         tmdbId: number,
         language: string,

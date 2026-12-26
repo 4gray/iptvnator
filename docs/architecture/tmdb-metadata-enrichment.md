@@ -797,6 +797,7 @@ tmdb_metadata (
               'person:<personId>'            -- person payload row
               'trending:week'                -- trending list row
               'badProviderId:<tmdbId>'       -- id confirmed 404 by TMDB
+              'genres:<tmdbId>'              -- movie genre ids, language ''
   language    TEXT,       -- TMDB language code
   tmdb_id     INTEGER,    -- NULL on a search row = negative cache
   payload     TEXT,       -- raw JSON details, NULL for search rows
@@ -806,7 +807,9 @@ tmdb_metadata (
 ```
 
 TTLs (enforced at read time in `TmdbCacheService.isFresh`): details and
-positive matches 30 days, negative matches 7 days.
+positive matches 30 days, negative matches 7 days. The `genres:` rows of the
+lab `movieGenres` are read in bulk by `movie-genres.operations.ts` and last
+180 days.
 
 Search keys carry a `|v5` and details keys a `|v2` version suffix
 (`buildSearchLookupKey` / `buildDetailsLookupKey` in `tmdb-matcher.ts`): for

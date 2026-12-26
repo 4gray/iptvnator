@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "Una mappa di come film, serie e persone sono collegati, con ciò che hanno le tue fonti. Parti da un titolo qualsiasi e segui attori, registi e titoli simili.",
             "MINI_PLAYER": "Mini lettore",
             "MINI_PLAYER_DESCRIPTION": "Quando lasci una pagina mentre è in riproduzione un canale, un film o un episodio, il player si riduce a una piccola finestra e continua la riproduzione. Fai clic per tornare dove eri.",
+            "MOVIE_GENRES": "Generi dei film da TMDB",
+            "MOVIE_GENRES_DESCRIPTION": "Aggiunge la barra dei generi agli elenchi di film Xtream quando la sorgente non indica alcun genere. I generi arrivano da TMDB, una categoria alla volta, e restano su questo dispositivo.",
             "EXPERIMENTAL": "Sperimentale",
             "OPEN_EXPLORE": "Apri Esplora",
             "OPTIONS": "Opzioni",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "Una playlist M3U o Xtream",
                 "SPORTS_CHANNELS_HINT": "I canali vengono collegati alla guida tramite il loro ID, così puoi avviare la visione da una partita. I canali Stalker non vengono ancora collegati.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copia è salvata nel database dell'app desktop.",
+                "MOVIE_GENRES_RUNTIME_HINT": "I generi caricati sono conservati nel database dell’app desktop.",
                 "STALKER_SOURCE": "Una sorgente Stalker",
                 "STALKER_SOURCE_HINT": "Aggiungi un portale Stalker, poi avvia la copia con il pulsante di sincronizzazione nella sua intestazione."
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "Storia",
             "WAR": "Guerra",
             "MUSIC": "Musica",
-            "WESTERN": "Western"
+            "WESTERN": "Western",
+            "LOOKUP_MISSING": "Film senza genere: {{count}}",
+            "LOOKUP_START": "Carica da TMDB (circa {{minutes}} min)",
+            "LOOKUP_RUNNING": "Caricamento dei generi: {{done}} di {{total}}",
+            "LOOKUP_STOP": "Interrompi",
+            "LOOKUP_FAILED": "TMDB non ha risposto. Caricati: {{done}} di {{total}}.",
+            "LOOKUP_RETRY": "Riprova",
+            "LOOKUP_REFRESH": "Aggiorna questa sorgente una volta per vedere qui i generi dei film."
         }
     },
     "INFORMATION": "Informazioni",

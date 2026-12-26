@@ -708,6 +708,16 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: {},
     },
     {
+        operation: 'DB_GET_XTREAM_MOVIE_GENRES',
+        args: ['playlist-1'],
+        payload: { playlistId: 'playlist-1' },
+    },
+    {
+        operation: 'DB_SAVE_TMDB_MOVIE_GENRES',
+        args: [[[603, [28, 878]]]],
+        payload: { entries: [[603, [28, 878]]] },
+    },
+    {
         operation: 'DB_MATCH_TITLES',
         args: [['The Matrix', 'Inception']],
         payload: { titles: ['The Matrix', 'Inception'] },

@@ -22,6 +22,7 @@ import {
     withoutTrailingFormat,
 } from './catalog-version-formats.util';
 import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostics';
+import { createXtreamCatalogGenreLookup } from './xtream-catalog-genre-lookup';
 import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
@@ -163,6 +164,10 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         this.xtreamStore,
         this.logger
     );
+    private readonly lookup = createXtreamCatalogGenreLookup(this.xtreamStore);
+    readonly genreLookup = this.lookup.state;
+    readonly startGenreLookup = this.lookup.start;
+    readonly stopGenreLookup = this.lookup.stop;
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {
         const playlist = this.xtreamStore.currentPlaylist();
         if (!playlist) {

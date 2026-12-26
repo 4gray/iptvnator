@@ -125,6 +125,10 @@ export const SettingsStore = signalStore(
         stalkerCatalogLab: computed(() =>
             isLabEnabled(store.labs?.(), 'stalkerCatalog')
         ),
+        /** The "Movie genres from TMDB" lab (desktop only). */
+        movieGenresLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'movieGenres')
+        ),
         /** The "Catch-up in the web version" lab (browser and server only). */
         webCatchUpLab: computed(() =>
             isLabEnabled(store.labs?.(), 'webCatchUp')

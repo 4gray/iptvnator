@@ -881,6 +881,7 @@ function buildMarketingVodStream(
         rating: movie.rating,
         rating_5based: Number((movie.rating / 2).toFixed(1)),
         rating_imdb: movie.rating.toFixed(1),
+        tmdb: String(streamId),
         container_extension: 'mkv',
         type: 'movie',
     };

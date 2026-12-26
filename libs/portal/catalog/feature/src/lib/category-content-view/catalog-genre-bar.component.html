@@ -1,33 +1,101 @@
-<div
-    class="genre-bar"
-    role="toolbar"
-    [attr.aria-label]="'PORTALS.GENRES.LABEL' | translate"
-    (keydown)="onKeydown($event)"
-    (wheel)="onWheel($event)"
->
-    <button
-        type="button"
-        class="genre-chip"
-        data-testid="genre-chip-all"
-        [class.genre-chip--active]="selected() === null"
-        [attr.aria-pressed]="selected() === null"
-        (click)="select(null)"
+@if (hasChips()) {
+    <div
+        class="genre-bar"
+        role="toolbar"
+        [attr.aria-label]="'PORTALS.GENRES.LABEL' | translate"
+        (keydown)="onKeydown($event)"
+        (wheel)="onWheel($event)"
     >
-        {{ 'PORTALS.GENRES.ALL' | translate }}
-    </button>
-    @for (facet of facets(); track facet.key) {
         <button
             type="button"
             class="genre-chip"
-            [attr.data-testid]="'genre-chip-' + facet.key"
-            [class.genre-chip--active]="selected() === facet.key"
-            [attr.aria-pressed]="selected() === facet.key"
-            (click)="select(facet.key)"
+            data-testid="genre-chip-all"
+            [class.genre-chip--active]="selected() === null"
+            [attr.aria-pressed]="selected() === null"
+            (click)="select(null)"
         >
-            <span>{{ labelKey(facet.key) | translate }}</span>
-            <!-- Keeps "Drama 94" apart for screen readers and copied text -->
-            {{ ' ' }}
-            <span class="genre-chip__count">{{ facet.count }}</span>
+            {{ 'PORTALS.GENRES.ALL' | translate }}
         </button>
-    }
-</div>
+        @for (facet of facets(); track facet.key) {
+            <button
+                type="button"
+                class="genre-chip"
+                [attr.data-testid]="'genre-chip-' + facet.key"
+                [class.genre-chip--active]="selected() === facet.key"
+                [attr.aria-pressed]="selected() === facet.key"
+                (click)="select(facet.key)"
+            >
+                <span>{{ labelKey(facet.key) | translate }}</span>
+                <!-- Keeps "Drama 94" apart for screen readers and copied text -->
+                {{ ' ' }}
+                <span class="genre-chip__count">{{ facet.count }}</span>
+            </button>
+        }
+    </div>
+}
+@if (lookup(); as lookup) {
+    <div class="genre-lookup" data-testid="genre-lookup">
+        <span class="genre-lookup__text">
+            @switch (lookup.state) {
+                @case ('refresh') {
+                    {{ 'PORTALS.GENRES.LOOKUP_REFRESH' | translate }}
+                }
+                @case ('offer') {
+                    {{
+                        'PORTALS.GENRES.LOOKUP_MISSING'
+                            | translate: { count: lookup.total }
+                    }}
+                }
+                @case ('running') {
+                    {{
+                        'PORTALS.GENRES.LOOKUP_RUNNING'
+                            | translate
+                                : { done: lookup.done, total: lookup.total }
+                    }}
+                }
+                @case ('failed') {
+                    {{
+                        'PORTALS.GENRES.LOOKUP_FAILED'
+                            | translate
+                                : { done: lookup.done, total: lookup.total }
+                    }}
+                }
+            }
+        </span>
+        @switch (lookup.state) {
+            @case ('offer') {
+                <button
+                    type="button"
+                    class="genre-lookup__action"
+                    data-testid="genre-lookup-start"
+                    (click)="lookupStart.emit()"
+                >
+                    {{
+                        'PORTALS.GENRES.LOOKUP_START'
+                            | translate: { minutes: lookup.minutes }
+                    }}
+                </button>
+            }
+            @case ('running') {
+                <button
+                    type="button"
+                    class="genre-lookup__action"
+                    data-testid="genre-lookup-stop"
+                    (click)="lookupStop.emit()"
+                >
+                    {{ 'PORTALS.GENRES.LOOKUP_STOP' | translate }}
+                </button>
+            }
+            @case ('failed') {
+                <button
+                    type="button"
+                    class="genre-lookup__action"
+                    data-testid="genre-lookup-start"
+                    (click)="lookupStart.emit()"
+                >
+                    {{ 'PORTALS.GENRES.LOOKUP_RETRY' | translate }}
+                </button>
+            }
+        }
+    </div>
+}

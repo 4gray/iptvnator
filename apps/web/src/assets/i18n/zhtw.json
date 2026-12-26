@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
             "MINI_PLAYER": "迷你播放器",
             "MINI_PLAYER_DESCRIPTION": "在播放頻道、電影或劇集時離開頁面，播放器會縮小成一個小視窗並繼續播放。點擊它即可回到原來的位置。",
+            "MOVIE_GENRES": "來自 TMDB 的電影類型",
+            "MOVIE_GENRES_DESCRIPTION": "當來源沒有提供類型時，為 Xtream 電影清單加入類型列。類型按分類從 TMDB 取得，並保存在此裝置上。",
             "EXPERIMENTAL": "實驗性",
             "OPEN_EXPLORE": "開啟探索",
             "OPTIONS": "選項",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "M3U 或 Xtream 播放清單",
                 "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本儲存在桌面應用程式的資料庫中。",
+                "MOVIE_GENRES_RUNTIME_HINT": "已載入的類型保存在桌面應用程式的資料庫中。",
                 "STALKER_SOURCE": "一個 Stalker 來源",
                 "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。"
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "歷史",
             "WAR": "戰爭",
             "MUSIC": "音樂",
-            "WESTERN": "西部"
+            "WESTERN": "西部",
+            "LOOKUP_MISSING": "沒有類型的電影：{{count}}",
+            "LOOKUP_START": "從 TMDB 載入（約 {{minutes}} 分鐘）",
+            "LOOKUP_RUNNING": "正在載入類型：{{done}} / {{total}}",
+            "LOOKUP_STOP": "停止",
+            "LOOKUP_FAILED": "TMDB 沒有回應。已載入：{{done}} / {{total}}",
+            "LOOKUP_RETRY": "重試",
+            "LOOKUP_REFRESH": "請重新整理一次此來源，以便在這裡查看電影類型。"
         }
     },
     "INFORMATION": "資訊",

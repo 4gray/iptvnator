@@ -613,6 +613,8 @@ type XtreamContentSource = Record<string, unknown> & {
     series_id?: string | number;
     stream_id?: string | number;
     genre?: unknown;
+    tmdb?: unknown;
+    tmdb_id?: unknown;
 };
 
 /** Movie/series genre text, trimmed and bounded; null when absent. */
@@ -623,6 +625,16 @@ function providerGenreText(
     if (type === 'live' || typeof value !== 'string') return null;
     const text = value.trim();
     return text ? text.slice(0, 200) : null;
+}
+
+/** The TMDB id a panel lists for a movie, 0 when it lists none. */
+function providerTmdbId(
+    source: XtreamContentSource,
+    type: 'live' | 'movie' | 'series'
+): number | null {
+    if (type !== 'movie') return null;
+    const id = Number(source.tmdb || source.tmdb_id || 0);
+    return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
 function toXtreamContentValue(
@@ -686,6 +698,7 @@ function toXtreamContentValue(
                 ? String(source.direct_source ?? '').trim() || null
                 : null,
         genre: providerGenreText(source.genre, type),
+        providerTmdbId: providerTmdbId(source, type),
         xtreamId:
             type === 'series'
                 ? parseInt(String(source.series_id || '0'))

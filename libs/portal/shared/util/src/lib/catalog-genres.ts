@@ -177,14 +177,20 @@ function genreMask(text: string): number {
 }
 
 /** Genre text of a catalog row: the SQLite column or the API field. */
-function catalogItemGenreText(item: unknown): string | null {
+export function catalogItemGenreText(item: unknown): string | null {
     if (!item || typeof item !== 'object') return null;
     const genre = (item as { genre?: unknown }).genre;
     return typeof genre === 'string' && genre !== '' ? genre : null;
 }
 
-function catalogItemGenreMask(item: unknown): number {
-    const text = catalogItemGenreText(item);
+/** Where the genre text of a row comes from. */
+export type CatalogGenreTextReader = (item: unknown) => string | null;
+
+function catalogItemGenreMask(
+    item: unknown,
+    textOf: CatalogGenreTextReader
+): number {
+    const text = textOf(item);
     return text === null ? 0 : genreMask(text);
 }
 
@@ -205,11 +211,12 @@ export function catalogGenreKeys(text: unknown): readonly CatalogGenreKey[] {
  * An item with several genres counts once for each.
  */
 export function buildCatalogGenreFacets(
-    items: readonly unknown[]
+    items: readonly unknown[],
+    textOf: CatalogGenreTextReader = catalogItemGenreText
 ): CatalogGenreFacet[] {
     const counts = emptyGenreCounts();
     for (const item of items)
-        addToCounts(counts, catalogItemGenreMask(item), 1);
+        addToCounts(counts, catalogItemGenreMask(item, textOf), 1);
     return facetsOf(counts);
 }
 
@@ -256,14 +263,47 @@ function facetsOf(counts: readonly number[]): CatalogGenreFacet[] {
         .sort((a, b) => b.count - a.count);
 }
 
+/** TMDB's movie genre ids; "TV Movie" (10770) names no genre of the bar. */
+const TMDB_MOVIE_GENRES: Readonly<Record<number, CatalogGenreKey>> = {
+    28: 'action',
+    12: 'adventure',
+    16: 'animation',
+    35: 'comedy',
+    80: 'crime',
+    99: 'documentary',
+    18: 'drama',
+    10751: 'family',
+    14: 'fantasy',
+    878: 'science_fiction',
+    27: 'horror',
+    53: 'thriller',
+    9648: 'mystery',
+    10749: 'romance',
+    36: 'history',
+    10752: 'war',
+    10402: 'music',
+    37: 'western',
+};
+
+/** TMDB genre ids as a genre text the bar reads; '' when none is known. */
+export function tmdbMovieGenreText(genreIds: readonly number[]): string {
+    return genreIds
+        .map((id) => TMDB_MOVIE_GENRES[id]?.replace('_', ' '))
+        .filter(Boolean)
+        .join(', ');
+}
+
 /** Items of a list that name the genre; order is kept. */
 export function filterByCatalogGenre<T>(
     items: T[],
-    genre: CatalogGenreKey | null
+    genre: CatalogGenreKey | null,
+    textOf: CatalogGenreTextReader = catalogItemGenreText
 ): T[] {
     if (!genre) return items;
     const bit = 1 << CATALOG_GENRE_KEYS.indexOf(genre);
-    return items.filter((item) => (catalogItemGenreMask(item) & bit) !== 0);
+    return items.filter(
+        (item) => (catalogItemGenreMask(item, textOf) & bit) !== 0
+    );
 }
 
 /**

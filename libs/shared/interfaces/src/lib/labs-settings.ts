@@ -36,6 +36,8 @@ export interface LabsSettings {
     miniPlayer: boolean;
     /** Stalker catalog copy: movies and series of a portal kept on disk. */
     stalkerCatalog: boolean;
+    /** Movie genres: TMDB genres for Xtream movies listed without one. */
+    movieGenres: boolean;
     /** Xtream catch-up in the browser and self-hosted web version. */
     webCatchUp: boolean;
 }
@@ -255,6 +257,34 @@ const STALKER_CATALOG_LAB: LabDefinition = {
 };
 
 /**
+ * Movie genres: Xtream movie lists carry no genre, only a TMDB id. The lab
+ * asks TMDB for the genres of the open category and keeps them, so movies
+ * get the genre bar series have (docs/architecture/xtream-portal-compatibility.md).
+ */
+const MOVIE_GENRES_LAB: LabDefinition = {
+    id: 'movieGenres',
+    icon: 'theater_comedy',
+    titleKey: 'SETTINGS.LABS.MOVIE_GENRES',
+    descriptionKey: 'SETTINGS.LABS.MOVIE_GENRES_DESCRIPTION',
+    requirements: [
+        {
+            check: 'movie-genres-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.MOVIE_GENRES_RUNTIME_HINT`,
+        },
+        {
+            check: 'tmdb',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.TMDB`,
+            hintKey: `${REQUIREMENTS}.TMDB_HINT`,
+            link: '/workspace/settings/tmdb',
+        },
+    ],
+    searchKeywords: ['genre', 'genres', 'movies', 'tmdb', 'xtream', 'filter'],
+};
+
+/**
  * Xtream catch-up in the web version: archive playback, copy and download
  * from the guide (`ProviderCatchUpService`). Provider archive URLs do not
  * play in every web player, so the browser keeps it behind a lab; the
@@ -276,6 +306,7 @@ export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     SPORTS_LAB,
     MINI_PLAYER_LAB,
     STALKER_CATALOG_LAB,
+    MOVIE_GENRES_LAB,
     WEB_CATCHUP_LAB,
 ];
 

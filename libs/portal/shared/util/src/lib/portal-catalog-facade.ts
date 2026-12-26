@@ -71,6 +71,19 @@ export interface PortalCatalogItemAddress<TItem, TSelectedItem> {
     resolve(id: string): Promise<TItem | null>;
 }
 
+/** What the genre bar says about genres that are still missing. */
+export interface CatalogGenreLookup {
+    /**
+     * `refresh`: the source must be refreshed once first; `offer`: the user
+     * starts the lookup; `failed`: it stopped on its own.
+     */
+    readonly state: 'refresh' | 'offer' | 'running' | 'failed';
+    readonly done: number;
+    readonly total: number;
+    /** Rough duration of an offered lookup */
+    readonly minutes: number;
+}
+
 export interface PortalCatalogFacade<
     TCategory = unknown,
     TItem = unknown,
@@ -143,6 +156,13 @@ export interface PortalCatalogFacade<
     readonly genreFacets?: Signal<readonly CatalogGenreFacet[]>;
     readonly genreFilter?: Signal<CatalogGenreKey | null>;
     setGenreFilter?(genre: CatalogGenreKey | null): void;
+    /**
+     * Optional lookup of missing genres (lab `movieGenres`): shown in the
+     * bar, null when there is nothing to load or to say.
+     */
+    readonly genreLookup?: Signal<CatalogGenreLookup | null>;
+    startGenreLookup?(): void;
+    stopGenreLookup?(): void;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;
     readonly watchStateFilter?: Signal<PortalWatchStateFilter>;

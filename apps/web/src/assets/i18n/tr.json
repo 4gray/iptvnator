@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "Filmlerin, dizilerin ve kişilerin nasıl bağlandığını, kaynaklarınızda neler olduğunu işaretleyerek gösteren bir harita. Herhangi bir yapımdan başlayıp oyuncuları, yönetmenleri ve benzer yapımları takip edin.",
             "MINI_PLAYER": "Mini oynatıcı",
             "MINI_PLAYER_DESCRIPTION": "Bir kanal, film veya bölüm oynarken sayfadan ayrıldığınızda oynatıcı küçük bir pencereye küçülür ve oynatmaya devam eder. Kaldığınız yere dönmek için pencereye tıklayın.",
+            "MOVIE_GENRES": "TMDB’den film türleri",
+            "MOVIE_GENRES_DESCRIPTION": "Kaynak tür belirtmediğinde Xtream film listelerine tür çubuğu ekler. Türler TMDB’den kategori kategori alınır ve bu cihazda kalır.",
             "EXPERIMENTAL": "Deneysel",
             "OPEN_EXPLORE": "Keşfet’i aç",
             "OPTIONS": "Seçenekler",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "Bir M3U veya Xtream oynatma listesi",
                 "SPORTS_CHANNELS_HINT": "Kanallar rehbere rehber kimliğiyle bağlanır, böylece bir maçtan izlemeye başlayabilirsiniz. Stalker kanalları henüz eşleştirilmiyor.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Kopya, masaüstü uygulamasının veritabanında saklanır.",
+                "MOVIE_GENRES_RUNTIME_HINT": "Yüklenen türler masaüstü uygulamasının veritabanında saklanır.",
                 "STALKER_SOURCE": "Bir Stalker kaynağı",
                 "STALKER_SOURCE_HINT": "Bir Stalker portalı ekleyin, ardından başlığındaki eşitleme düğmesiyle kopyalamayı başlatın."
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "Tarih",
             "WAR": "Savaş",
             "MUSIC": "Müzik",
-            "WESTERN": "Western"
+            "WESTERN": "Western",
+            "LOOKUP_MISSING": "Türü olmayan filmler: {{count}}",
+            "LOOKUP_START": "TMDB’den yükle (yaklaşık {{minutes}} dk)",
+            "LOOKUP_RUNNING": "Türler yükleniyor: {{done}} / {{total}}",
+            "LOOKUP_STOP": "Durdur",
+            "LOOKUP_FAILED": "TMDB yanıt vermedi. Yüklenen: {{done}} / {{total}}.",
+            "LOOKUP_RETRY": "Tekrar dene",
+            "LOOKUP_REFRESH": "Film türlerini burada görmek için bu kaynağı bir kez yenileyin."
         }
     },
     "INFORMATION": "Bilgi",

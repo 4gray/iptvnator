@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
             "MINI_PLAYER": "迷你播放器",
             "MINI_PLAYER_DESCRIPTION": "在播放频道、电影或剧集时离开页面，播放器会缩小为一个小窗口并继续播放。点击它即可回到原来的位置。",
+            "MOVIE_GENRES": "来自 TMDB 的电影类型",
+            "MOVIE_GENRES_DESCRIPTION": "当来源没有提供类型时，为 Xtream 电影列表添加类型栏。类型按分类从 TMDB 获取，并保存在此设备上。",
             "EXPERIMENTAL": "实验性",
             "OPEN_EXPLORE": "打开探索",
             "OPTIONS": "选项",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "M3U 或 Xtream 播放列表",
                 "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。",
                 "STALKER_CATALOG_RUNTIME_HINT": "副本保存在桌面应用的数据库中。",
+                "MOVIE_GENRES_RUNTIME_HINT": "已加载的类型保存在桌面应用的数据库中。",
                 "STALKER_SOURCE": "一个 Stalker 源",
                 "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。"
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "历史",
             "WAR": "战争",
             "MUSIC": "音乐",
-            "WESTERN": "西部"
+            "WESTERN": "西部",
+            "LOOKUP_MISSING": "没有类型的电影：{{count}}",
+            "LOOKUP_START": "从 TMDB 加载（约 {{minutes}} 分钟）",
+            "LOOKUP_RUNNING": "正在加载类型：{{done}} / {{total}}",
+            "LOOKUP_STOP": "停止",
+            "LOOKUP_FAILED": "TMDB 没有响应。已加载：{{done}} / {{total}}",
+            "LOOKUP_RETRY": "重试",
+            "LOOKUP_REFRESH": "请刷新一次此来源，以便在这里查看电影类型。"
         }
     },
     "INFORMATION": "信息",

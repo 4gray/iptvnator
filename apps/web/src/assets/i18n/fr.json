@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "Une carte des liens entre films, séries et personnes, avec ce que vos sources proposent. Partez de n’importe quel titre et suivez acteurs, réalisateurs et titres similaires.",
             "MINI_PLAYER": "Mini-lecteur",
             "MINI_PLAYER_DESCRIPTION": "Quand vous quittez une page pendant la lecture d'une chaîne, d'un film ou d'un épisode, le lecteur se réduit en petite fenêtre et continue la lecture. Cliquez dessus pour revenir là où vous étiez.",
+            "MOVIE_GENRES": "Genres des films de TMDB",
+            "MOVIE_GENRES_DESCRIPTION": "Ajoute la barre des genres aux listes de films Xtream quand la source n’indique aucun genre. Les genres viennent de TMDB, une catégorie à la fois, et restent sur cet appareil.",
             "EXPERIMENTAL": "Expérimental",
             "OPEN_EXPLORE": "Ouvrir Explorer",
             "OPTIONS": "Réglages",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "Une playlist M3U ou Xtream",
                 "SPORTS_CHANNELS_HINT": "Les chaînes sont reliées au guide par leur identifiant, ce qui permet de lancer un match directement. Les chaînes Stalker ne sont pas encore reliées.",
                 "STALKER_CATALOG_RUNTIME_HINT": "La copie est enregistrée dans la base de données de l'application de bureau.",
+                "MOVIE_GENRES_RUNTIME_HINT": "Les genres chargés sont conservés dans la base de données de l’application de bureau.",
                 "STALKER_SOURCE": "Une source Stalker",
                 "STALKER_SOURCE_HINT": "Ajoutez un portail Stalker, puis lancez la copie avec le bouton de synchronisation dans son en-tête."
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "Histoire",
             "WAR": "Guerre",
             "MUSIC": "Musique",
-            "WESTERN": "Western"
+            "WESTERN": "Western",
+            "LOOKUP_MISSING": "Films sans genre : {{count}}",
+            "LOOKUP_START": "Charger depuis TMDB (environ {{minutes}} min)",
+            "LOOKUP_RUNNING": "Chargement des genres : {{done}} sur {{total}}",
+            "LOOKUP_STOP": "Arrêter",
+            "LOOKUP_FAILED": "TMDB n’a pas répondu. Chargés : {{done}} sur {{total}}.",
+            "LOOKUP_RETRY": "Réessayer",
+            "LOOKUP_REFRESH": "Actualisez cette source une fois pour voir ici les genres des films."
         }
     },
     "INFORMATION": "Information",

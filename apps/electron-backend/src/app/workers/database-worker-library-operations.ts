@@ -39,6 +39,10 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
+import {
+    getXtreamMovieGenres,
+    saveTmdbMovieGenres,
+} from '../database/operations/movie-genres.operations';
 import { matchLibraryTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -83,6 +87,16 @@ export const LIBRARY_OPERATIONS: WorkerOperationTable = {
     },
     DB_GET_TMDB_CACHE_STATS: ({ db }) => getTmdbCacheStats(db),
     DB_CLEAR_TMDB_METADATA: ({ db }) => clearTmdbMetadata(db),
+    DB_GET_XTREAM_MOVIE_GENRES: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return getXtreamMovieGenres(db, payload.playlistId);
+    },
+    DB_SAVE_TMDB_MOVIE_GENRES: ({ db, message }) => {
+        const payload = message.payload as {
+            entries: Parameters<typeof saveTmdbMovieGenres>[1];
+        };
+        return saveTmdbMovieGenres(db, payload.entries);
+    },
     DB_MATCH_TITLES: ({ db, message }) => {
         const payload = message.payload as {
             titles: string[];

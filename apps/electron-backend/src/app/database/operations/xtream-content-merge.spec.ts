@@ -26,7 +26,10 @@ type Write =
     | { kind: 'delete'; ids: unknown[] }
     | { kind: 'update'; id: unknown; columns: Record<string, unknown> }
     | { kind: 'positions'; pairs: [number, number][] }
-    | { kind: 'genres'; pairs: [number, string | null][] }
+    | {
+          kind: 'hints';
+          pairs: [number, string | null, number | null][];
+      }
     | { kind: 'insert'; xtreamIds: number[] };
 
 function value(
@@ -66,6 +69,7 @@ function stored(id: number, xtreamId: number): StoredContentRow {
         tvArchiveDuration: null,
         directSource: null,
         genre: null,
+        providerTmdbId: null,
         providerOrder: null,
     };
 }
@@ -114,7 +118,7 @@ function createDb(rows: StoredContentRow[]) {
         run: (statement: SQL) => {
             const { sql } = new SQLiteSyncDialect().sqlToQuery(statement);
             commit.push({
-                kind: sql.includes('SET genre') ? 'genres' : 'positions',
+                kind: sql.includes('SET genre') ? 'hints' : 'positions',
                 pairs: JSON.parse(String(params(statement)[0])),
             });
         },
@@ -274,24 +278,27 @@ describe('writeXtreamContent', () => {
         ]);
     });
 
-    it('fills the genre of rows saved before it was stored in one statement', async () => {
+    it('fills genre and TMDB id of rows saved before they were stored in one statement', async () => {
         const { commits, db } = createDb([stored(10, 1), stored(11, 2)]);
 
         await writeXtreamContent(
             db,
             'playlist-1',
             'movie',
-            [value(1, { genre: 'Drama' }), value(2, { genre: 'Comedy' })],
+            [
+                value(1, { genre: 'Drama', providerTmdbId: 101 }),
+                value(2, { genre: 'Comedy', providerTmdbId: 0 }),
+            ],
             true
         );
 
         expect(commits).toEqual([
             [
                 {
-                    kind: 'genres',
+                    kind: 'hints',
                     pairs: [
-                        [10, 'Drama'],
-                        [11, 'Comedy'],
+                        [10, 'Drama', 101],
+                        [11, 'Comedy', 0],
                     ],
                 },
             ],

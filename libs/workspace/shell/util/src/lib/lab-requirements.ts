@@ -133,6 +133,12 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
         typeof window.electron?.dbSaveStalkerCatalogPage === 'function'
             ? 'ok'
             : 'unavailable',
+    /** The desktop app: TMDB's answers are kept in its SQLite database. */
+    'movie-genres-runtime': () => () =>
+        typeof window !== 'undefined' &&
+        typeof window.electron?.dbGetXtreamMovieGenres === 'function'
+            ? 'ok'
+            : 'unavailable',
     /** A Stalker portal to copy; each source is then started by hand. */
     'stalker-source': () => {
         const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);

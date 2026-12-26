@@ -335,6 +335,9 @@
                 <app-catalog-genre-bar
                     [facets]="genreFacets()"
                     [selected]="selectedGenre()"
+                    [lookup]="genreLookup()"
+                    (lookupStart)="catalog.startGenreLookup?.()"
+                    (lookupStop)="catalog.stopGenreLookup?.()"
                     (selectedChange)="setGenre($event)"
                 />
             }

@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
             "MINI_PLAYER": "Minispeler",
             "MINI_PLAYER_DESCRIPTION": "Als je een pagina verlaat terwijl een zender, film of aflevering speelt, krimpt de speler tot een klein venster en speelt hij door. Klik erop om terug te gaan naar waar je was.",
+            "MOVIE_GENRES": "Filmgenres van TMDB",
+            "MOVIE_GENRES_DESCRIPTION": "Voegt de genrebalk toe aan Xtream-filmlijsten als de bron geen genres noemt. De genres komen van TMDB, categorie voor categorie, en blijven op dit apparaat.",
             "EXPERIMENTAL": "Experimenteel",
             "OPEN_EXPLORE": "Verkennen openen",
             "OPTIONS": "Opties",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "Een M3U- of Xtream-afspeellijst",
                 "SPORTS_CHANNELS_HINT": "Zenders worden via hun gids-ID gekoppeld, zodat je vanuit een wedstrijd kunt gaan kijken. Stalker-zenders worden nog niet gekoppeld.",
                 "STALKER_CATALOG_RUNTIME_HINT": "De kopie wordt opgeslagen in de database van de desktop-app.",
+                "MOVIE_GENRES_RUNTIME_HINT": "Geladen genres worden bewaard in de database van de desktop-app.",
                 "STALKER_SOURCE": "Een Stalker-bron",
                 "STALKER_SOURCE_HINT": "Voeg een Stalker-portaal toe en start de kopie daarna met de synchronisatieknop in de kop ervan."
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "Geschiedenis",
             "WAR": "Oorlog",
             "MUSIC": "Muziek",
-            "WESTERN": "Western"
+            "WESTERN": "Western",
+            "LOOKUP_MISSING": "Films zonder genre: {{count}}",
+            "LOOKUP_START": "Laden van TMDB (ongeveer {{minutes}} min)",
+            "LOOKUP_RUNNING": "Genres laden: {{done}} van {{total}}",
+            "LOOKUP_STOP": "Stoppen",
+            "LOOKUP_FAILED": "TMDB gaf geen antwoord. Geladen: {{done}} van {{total}}.",
+            "LOOKUP_RETRY": "Opnieuw proberen",
+            "LOOKUP_REFRESH": "Vernieuw deze bron één keer om hier filmgenres te zien."
         }
     },
     "INFORMATION": "Informatie",

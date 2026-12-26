@@ -15,6 +15,7 @@ export interface StoredContentRow {
     readonly tvArchiveDuration: number | null;
     readonly directSource: string | null;
     readonly genre: string | null;
+    readonly providerTmdbId: number | null;
     readonly providerOrder: number | null;
 }
 
@@ -29,6 +30,13 @@ type ContentMergeInsert = XtreamContentValue & {
     readonly providerOrder: number;
 };
 
+/** Genre text and TMDB id a provider lists for a row. */
+type ContentMergeHint = [
+    rowId: number,
+    genre: string | null,
+    providerTmdbId: number | null,
+];
+
 export interface ContentMergePlan {
     /** Row IDs of items the provider no longer lists. */
     readonly deletes: number[];
@@ -38,8 +46,11 @@ export interface ContentMergePlan {
     readonly inserts: ContentMergeInsert[];
     /** `[row id, position]` of kept rows that move; empty unless renumbered. */
     readonly positions: [number, number][];
-    /** `[row id, genre]` of kept rows that differ in their genre text only. */
-    readonly genres: [number, string | null][];
+    /**
+     * `[row id, genre, provider's TMDB id]` of kept rows that differ in
+     * nothing else.
+     */
+    readonly hints: ContentMergeHint[];
     /** Rows of the type once the plan is applied. */
     readonly count: number;
 }
@@ -84,6 +95,13 @@ function sameProviderColumns(
         row.tvArchive === integer(value.tvArchive) &&
         row.tvArchiveDuration === integer(value.tvArchiveDuration) &&
         row.directSource === text(value.directSource)
+    );
+}
+
+function sameHints(row: StoredContentRow, value: XtreamContentValue): boolean {
+    return (
+        row.genre === text(value.genre) &&
+        row.providerTmdbId === integer(value.providerTmdbId)
     );
 }
 
@@ -160,7 +178,7 @@ export function planContentMerge(
 
     const placed = placeAmongKeptRows(entries);
     const positions: [number, number][] = [];
-    const genres: [number, string | null][] = [];
+    const hints: ContentMergeHint[] = [];
     const updates: ContentMergeUpdate[] = [];
     const inserts: ContentMergeInsert[] = [];
     entries.forEach(({ value, row }, index) => {
@@ -178,11 +196,15 @@ export function planContentMerge(
                 value,
                 titleChanged: row.title !== text(value.title),
             });
-        } else if (row.genre !== text(value.genre)) {
-            // No index and no trigger reads the genre, so it travels like a
-            // position: a catalog saved before the column existed gets it
+        } else if (!sameHints(row, value)) {
+            // No index and no trigger reads these two, so they travel like a
+            // position: a catalog saved before the columns existed gets them
             // on its next refresh without rewriting every row.
-            genres.push([row.id, text(value.genre)]);
+            hints.push([
+                row.id,
+                text(value.genre),
+                integer(value.providerTmdbId),
+            ]);
         }
     });
 
@@ -195,7 +217,7 @@ export function planContentMerge(
         updates,
         inserts,
         positions,
-        genres,
+        hints,
         count: entries.length,
     };
 }

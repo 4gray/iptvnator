@@ -216,6 +216,7 @@ const CREATE_TABLE_STATEMENTS = [
       release_year INTEGER,
       original_title TEXT,
       genre TEXT,
+      provider_tmdb_id INTEGER,
       epg_channel_id TEXT,
       tv_archive INTEGER,
       tv_archive_duration INTEGER,
@@ -358,6 +359,8 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE content ADD COLUMN catalog_added INTEGER`,
     // Catalog genre bar (#2560): filled by the next catalog import
     `ALTER TABLE content ADD COLUMN genre TEXT`,
+    // Movie genres lab: the id the provider lists, filled the same way
+    `ALTER TABLE content ADD COLUMN provider_tmdb_id INTEGER`,
     // Position in the provider's list once a refresh merged into kept rows.
     `ALTER TABLE content ADD COLUMN provider_order INTEGER`,
     // v1.7.1: Scope XMLTV programs to their source URL for playlist-local EPG lookup

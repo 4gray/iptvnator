@@ -14,6 +14,8 @@ export interface RawVodStream {
     rating: number;
     rating_5based: number;
     rating_imdb: string;
+    /** TMDB id, listed by some panels */
+    tmdb?: string;
     container_extension: string;
     type: 'movie';
 }

@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
             "MINI_PLAYER": "Minilejátszó",
             "MINI_PLAYER_DESCRIPTION": "Ha lejátszás közben elhagyod az oldalt, a lejátszó kis ablakká zsugorodik, és tovább játszik. Kattints rá, hogy visszatérj oda, ahol voltál.",
+            "MOVIE_GENRES": "Filmműfajok a TMDB-ről",
+            "MOVIE_GENRES_DESCRIPTION": "Műfajsávot ad az Xtream filmlistákhoz, ha a forrás nem ad meg műfajt. A műfajok a TMDB-ről érkeznek, kategóriánként, és ezen az eszközön maradnak.",
             "EXPERIMENTAL": "Kísérleti",
             "OPEN_EXPLORE": "Felfedezés megnyitása",
             "OPTIONS": "Beállítások",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "M3U- vagy Xtream-lejátszási lista",
                 "SPORTS_CHANNELS_HINT": "A csatornákat a műsorújság-azonosítójuk köti a műsorújsághoz, így a mérkőzésből indíthatod a nézést. A Stalker-csatornákat még nem párosítjuk.",
                 "STALKER_CATALOG_RUNTIME_HINT": "A másolat az asztali alkalmazás adatbázisában tárolódik.",
+                "MOVIE_GENRES_RUNTIME_HINT": "A betöltött műfajok az asztali alkalmazás adatbázisában tárolódnak.",
                 "STALKER_SOURCE": "Egy Stalker-forrás",
                 "STALKER_SOURCE_HINT": "Adj hozzá egy Stalker-portált, majd indítsd el a másolást a fejlécében lévő szinkronizálás gombbal."
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "Történelmi",
             "WAR": "Háborús",
             "MUSIC": "Zenei",
-            "WESTERN": "Western"
+            "WESTERN": "Western",
+            "LOOKUP_MISSING": "Műfaj nélküli filmek: {{count}}",
+            "LOOKUP_START": "Betöltés a TMDB-ről (kb. {{minutes}} perc)",
+            "LOOKUP_RUNNING": "Műfajok betöltése: {{done}} / {{total}}",
+            "LOOKUP_STOP": "Leállítás",
+            "LOOKUP_FAILED": "A TMDB nem válaszolt. Betöltve: {{done}} / {{total}}.",
+            "LOOKUP_RETRY": "Újra",
+            "LOOKUP_REFRESH": "Frissítse egyszer ezt a forrást, hogy itt lássa a filmek műfajait."
         }
     },
     "INFORMATION": "Információk",

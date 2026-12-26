@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
             "MINI_PLAYER": "Miniodtwarzacz",
             "MINI_PLAYER_DESCRIPTION": "Gdy opuszczasz stronę podczas odtwarzania kanału, filmu lub odcinka, odtwarzacz zmniejsza się do małego okna i gra dalej. Kliknij je, aby wrócić w to samo miejsce.",
+            "MOVIE_GENRES": "Gatunki filmów z TMDB",
+            "MOVIE_GENRES_DESCRIPTION": "Dodaje pasek gatunków do list filmów Xtream, gdy źródło nie podaje gatunków. Gatunki pochodzą z TMDB, kategoria po kategorii, i pozostają na tym urządzeniu.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "Playlista M3U lub Xtream",
                 "SPORTS_CHANNELS_HINT": "Kanały są łączone z programem TV po identyfikatorze, więc mecz można włączyć prosto z listy. Kanały Stalker nie są jeszcze dopasowywane.",
                 "STALKER_CATALOG_RUNTIME_HINT": "Kopia jest przechowywana w bazie danych aplikacji na komputer.",
+                "MOVIE_GENRES_RUNTIME_HINT": "Wczytane gatunki są przechowywane w bazie danych aplikacji na komputer.",
                 "STALKER_SOURCE": "Źródło Stalker",
                 "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku."
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "Historyczny",
             "WAR": "Wojenny",
             "MUSIC": "Muzyczny",
-            "WESTERN": "Western"
+            "WESTERN": "Western",
+            "LOOKUP_MISSING": "Filmy bez gatunku: {{count}}",
+            "LOOKUP_START": "Wczytaj z TMDB (około {{minutes}} min)",
+            "LOOKUP_RUNNING": "Wczytywanie gatunków: {{done}} z {{total}}",
+            "LOOKUP_STOP": "Zatrzymaj",
+            "LOOKUP_FAILED": "TMDB nie odpowiada. Wczytano: {{done}} z {{total}}.",
+            "LOOKUP_RETRY": "Spróbuj ponownie",
+            "LOOKUP_REFRESH": "Odśwież to źródło raz, aby zobaczyć tu gatunki filmów."
         }
     },
     "INFORMATION": "Informacje",

@@ -331,7 +331,7 @@ const liveOrder: Scenario = async (db) => {
     ]);
 };
 
-/** A catalog saved before the genre column existed, refreshed twice. */
+/** A catalog saved before genres and TMDB ids were, refreshed twice. */
 const genreFill: Scenario = async (db) => {
     const genres = [
         'Drama, Crime',
@@ -344,6 +344,7 @@ const genreFill: Scenario = async (db) => {
         streams: SAVED.streams.map((stream, index) => ({
             ...stream,
             genre: genres[index % genres.length],
+            tmdb: String(9000 + index),
         })),
     };
     const saved = () =>
@@ -353,14 +354,25 @@ const genreFill: Scenario = async (db) => {
             )
             .map(({ genre }) => genre);
     const expected = withGenres.streams.map(({ genre }) => genre ?? null);
+    const tmdbIds = () =>
+        db
+            .all<{ id: number | null }>(
+                sql`SELECT provider_tmdb_id AS id FROM content ORDER BY xtream_id`
+            )
+            .map(({ id }) => id);
     await importMovies(db, 'p', SAVED);
+    db.run(sql`UPDATE content SET provider_tmdb_id = NULL`);
     const before = movieRowIds(db, 'p');
     assert.deepEqual(new Set(saved()), new Set([null]));
     const writes = countContentWrites(db);
 
     await refreshMovies(db, 'p', withGenres);
     assert.deepEqual(saved(), expected);
-    assert.deepEqual(writes(), { update: 9 });
+    assert.deepEqual(
+        tmdbIds(),
+        SAVED.streams.map((_, index) => 9000 + index)
+    );
+    assert.deepEqual(writes(), { update: SAVED.streams.length });
     assert.deepEqual(movieRowIds(db, 'p'), before);
     assertTitleIndexMatchesRows(db);
 

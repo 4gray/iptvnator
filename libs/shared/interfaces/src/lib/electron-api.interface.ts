@@ -112,6 +112,8 @@ import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
     TmdbCacheStats,
+    TmdbMovieGenres,
+    XtreamMovieGenresRead,
 } from './tmdb.interface';
 import type {
     CompactDatabaseResult,
@@ -124,18 +126,10 @@ type ElectronBridgePortalContentType = 'live' | 'movie' | 'series';
 type ElectronBridgePlaybackContentType = 'vod' | 'episode';
 
 type ElectronBridgePlaylistType =
-    | 'm3u-file'
-    | 'm3u-text'
-    | 'm3u-url'
-    | 'stalker'
-    | 'xtream';
+    'm3u-file' | 'm3u-text' | 'm3u-url' | 'stalker' | 'xtream';
 
 type ElectronBridgeEpgProgressStatus =
-    | 'cancelled'
-    | 'complete'
-    | 'error'
-    | 'loading'
-    | 'queued';
+    'cancelled' | 'complete' | 'error' | 'loading' | 'queued';
 
 export type ElectronBridgeEpgProgressPhase = 'parsing' | 'saving';
 
@@ -148,11 +142,7 @@ export type ElectronBridgeSecurityErrorCode =
     (typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES)[keyof typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES];
 
 type ElectronBridgeDbOperationStatus =
-    | 'cancelled'
-    | 'completed'
-    | 'error'
-    | 'progress'
-    | 'started';
+    'cancelled' | 'completed' | 'error' | 'progress' | 'started';
 
 type ElectronBridgeRemoteControlCommandType =
     | 'channel-select-number'
@@ -163,12 +153,7 @@ type ElectronBridgeRemoteControlCommandType =
 type ElectronBridgeRemotePortal = 'm3u' | 'stalker' | 'unknown' | 'xtream';
 
 export type ElectronBridgeDownloadStatus =
-    | 'canceled'
-    | 'completed'
-    | 'downloading'
-    | 'failed'
-    | 'paused'
-    | 'queued';
+    'canceled' | 'completed' | 'downloading' | 'failed' | 'paused' | 'queued';
 
 export const ELECTRON_BRIDGE_DOWNLOAD_START_REASONS = {
     AlreadyDownloaded: 'already-downloaded',
@@ -829,8 +814,7 @@ export interface ElectronBridgeApi {
     sourceSyncRequest?: (
         request: import('./source-sync.interface').SourceServerRequest
     ) => Promise<import('./source-sync.interface').SourceServerResponse>;
-    sourceSyncLibraries?: () =>
-        import('./source-sync.interface').SavedSourceServerConnection[];
+    sourceSyncLibraries?: () => import('./source-sync.interface').SavedSourceServerConnection[];
     sourceSyncLibrary?: (
         change: import('./source-sync.interface').SourceLibraryChange
     ) => Promise<number | null>;
@@ -1466,6 +1450,13 @@ export interface ElectronBridgeApi {
     dbClearTmdbMetadata: () => Promise<
         ElectronBridgeResult & { deleted: number }
     >;
+    /** Movie genres lab: TMDB ids and known genres of a source's movies */
+    dbGetXtreamMovieGenres?: (
+        playlistId: string
+    ) => Promise<XtreamMovieGenresRead>;
+    dbSaveTmdbMovieGenres?: (
+        entries: readonly TmdbMovieGenres[]
+    ) => Promise<ElectronBridgeResult>;
     /** Settings → Storage: disk space by part, measured on demand. */
     storageGetUsage: () => Promise<StorageUsage>;
     /** Returns free database pages to the file system (`VACUUM`). */

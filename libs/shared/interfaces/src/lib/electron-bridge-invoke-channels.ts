@@ -143,6 +143,8 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     dbSetTmdbMetadata: 'DB_SET_TMDB_METADATA',
     dbGetTmdbCacheStats: 'DB_GET_TMDB_CACHE_STATS',
     dbClearTmdbMetadata: 'DB_CLEAR_TMDB_METADATA',
+    dbGetXtreamMovieGenres: 'DB_GET_XTREAM_MOVIE_GENRES',
+    dbSaveTmdbMovieGenres: 'DB_SAVE_TMDB_MOVIE_GENRES',
     storageGetUsage: 'STORAGE_GET_USAGE',
     storageCompactDatabase: 'STORAGE_COMPACT_DATABASE',
     storageClearImageCache: 'STORAGE_CLEAR_IMAGE_CACHE',

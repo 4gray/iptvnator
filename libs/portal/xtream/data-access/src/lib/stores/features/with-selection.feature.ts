@@ -193,7 +193,7 @@ export function withSelection() {
                     (store as ParentSelectionStoreLike).vodCategories?.() || []
             );
             const genre = createCatalogGenreState(
-                versions.cards,
+                versions,
                 store.genreFilter,
                 store.selectedContentType
             );

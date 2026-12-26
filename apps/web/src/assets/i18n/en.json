@@ -1056,6 +1056,8 @@
             "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
             "MINI_PLAYER": "Mini player",
             "MINI_PLAYER_DESCRIPTION": "When you leave a page while a channel, movie or episode is playing, the player shrinks into a small window and keeps playing. Click it to go back to where you were.",
+            "MOVIE_GENRES": "Movie genres from TMDB",
+            "MOVIE_GENRES_DESCRIPTION": "Adds the genre bar to Xtream movie lists when the source names no genres. Genres come from TMDB, one category at a time, and stay on this device.",
             "EXPERIMENTAL": "Experimental",
             "OPEN_EXPLORE": "Open Explore",
             "OPTIONS": "Options",
@@ -1086,6 +1088,7 @@
                 "SPORTS_CHANNELS": "An M3U or Xtream playlist",
                 "SPORTS_CHANNELS_HINT": "Channels are tied to the guide by their guide ID, so you can start watching from a game. Stalker channels are not matched yet.",
                 "STALKER_CATALOG_RUNTIME_HINT": "The copy is stored in the desktop app's database.",
+                "MOVIE_GENRES_RUNTIME_HINT": "Loaded genres are kept in the desktop app’s database.",
                 "STALKER_SOURCE": "A Stalker source",
                 "STALKER_SOURCE_HINT": "Add a Stalker portal, then start the copy with the sync button in its header."
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "History",
             "WAR": "War",
             "MUSIC": "Music",
-            "WESTERN": "Western"
+            "WESTERN": "Western",
+            "LOOKUP_MISSING": "Movies without a genre: {{count}}",
+            "LOOKUP_START": "Load from TMDB (about {{minutes}} min)",
+            "LOOKUP_RUNNING": "Loading genres: {{done}} of {{total}}",
+            "LOOKUP_STOP": "Stop",
+            "LOOKUP_FAILED": "TMDB did not answer. Loaded: {{done}} of {{total}}.",
+            "LOOKUP_RETRY": "Try again",
+            "LOOKUP_REFRESH": "Refresh this source once to see movie genres here."
         }
     },
     "INFORMATION": "Information",

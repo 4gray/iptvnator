@@ -7,6 +7,7 @@ import type {
     CatalogTitleMatchOptions,
     TmdbCacheEntry,
     TmdbCacheMediaType,
+    TmdbMovieGenres,
 } from '@iptvnator/shared/interfaces';
 import { handleBridgeWorkerRequest } from './worker-events.utils';
 
@@ -26,6 +27,16 @@ handleBridgeWorkerRequest('DB_SET_TMDB_METADATA', (entry: TmdbCacheEntry) => ({
 handleBridgeWorkerRequest('DB_GET_TMDB_CACHE_STATS', () => ({}));
 
 handleBridgeWorkerRequest('DB_CLEAR_TMDB_METADATA', () => ({}));
+
+handleBridgeWorkerRequest(
+    'DB_GET_XTREAM_MOVIE_GENRES',
+    (playlistId: string) => ({ playlistId })
+);
+
+handleBridgeWorkerRequest(
+    'DB_SAVE_TMDB_MOVIE_GENRES',
+    (entries: readonly TmdbMovieGenres[]) => ({ entries })
+);
 
 handleBridgeWorkerRequest(
     'DB_MATCH_TITLES',

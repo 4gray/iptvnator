@@ -729,6 +729,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [],
     },
     {
+        method: 'dbGetXtreamMovieGenres',
+        args: ['playlist-1'],
+        channel: 'DB_GET_XTREAM_MOVIE_GENRES',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSaveTmdbMovieGenres',
+        args: [[[603, [28, 878]]]],
+        channel: 'DB_SAVE_TMDB_MOVIE_GENRES',
+        forwardedArgs: [[[603, [28, 878]]]],
+    },
+    {
         method: 'dbMatchTitles',
         args: [[['The Matrix', 'Inception']][0]],
         channel: 'DB_MATCH_TITLES',

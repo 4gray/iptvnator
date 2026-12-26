@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import type {
     CatalogGenreFacet,
     CatalogGenreKey,
+    CatalogGenreLookup,
 } from '@iptvnator/portal/shared/util';
 import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
 
@@ -66,9 +67,13 @@ describe('CatalogGenreBarComponent', () => {
     });
 
     it('selects a genre, and choosing it again shows every item', () => {
-        render([{ key: 'drama', count: 2 }]);
+        const facets: CatalogGenreFacet[] = [
+            { key: 'drama', count: 2 },
+            { key: 'war', count: 1 },
+        ];
+        render(facets);
         chips()[1].click();
-        render([{ key: 'drama', count: 2 }], 'drama');
+        render(facets, 'drama');
         expect(chips()[1].getAttribute('aria-pressed')).toBe('true');
         chips()[1].click();
         chips()[0].click();
@@ -112,7 +117,7 @@ describe('CatalogGenreBarComponent', () => {
     });
 
     it('scrolls a bar wider than its window with the mouse wheel', () => {
-        render([{ key: 'drama', count: 2 }]);
+        render([{ key: 'drama', count: 2 }], 'drama');
         const bar = fixture.nativeElement.querySelector(
             '.genre-bar'
         ) as HTMLElement;
@@ -137,5 +142,68 @@ describe('CatalogGenreBarComponent', () => {
             set: () => undefined,
         });
         expect(wheel({ deltaY: 40 })).toBe(false);
+    });
+
+    describe('missing genres', () => {
+        const actions: string[] = [];
+        const text = () =>
+            fixture.nativeElement
+                .querySelector('[data-testid="genre-lookup"]')
+                ?.textContent.replace(/\s+/g, ' ')
+                .trim();
+        const press = (id: string) =>
+            fixture.nativeElement
+                .querySelector(`[data-testid="${id}"]`)
+                .click();
+        const lookup = (state: CatalogGenreLookup['state']) => {
+            fixture.componentRef.setInput('facets', []);
+            fixture.componentRef.setInput('lookup', {
+                state,
+                done: 1,
+                total: 9,
+                minutes: 2,
+            });
+            fixture.detectChanges();
+        };
+
+        beforeEach(() => {
+            actions.length = 0;
+            fixture.componentInstance.lookupStart.subscribe(() =>
+                actions.push('start')
+            );
+            fixture.componentInstance.lookupStop.subscribe(() =>
+                actions.push('stop')
+            );
+        });
+
+        it('offers, stops and repeats a lookup, without chips to choose', () => {
+            lookup('offer');
+            expect(chips()).toEqual([]);
+            expect(text()).toBe(
+                'PORTALS.GENRES.LOOKUP_MISSING PORTALS.GENRES.LOOKUP_START'
+            );
+            press('genre-lookup-start');
+
+            lookup('running');
+            expect(text()).toBe(
+                'PORTALS.GENRES.LOOKUP_RUNNING PORTALS.GENRES.LOOKUP_STOP'
+            );
+            press('genre-lookup-stop');
+
+            lookup('failed');
+            expect(text()).toBe(
+                'PORTALS.GENRES.LOOKUP_FAILED PORTALS.GENRES.LOOKUP_RETRY'
+            );
+            press('genre-lookup-start');
+            expect(actions).toEqual(['start', 'stop', 'start']);
+        });
+
+        it('only tells about a source that must be refreshed', () => {
+            lookup('refresh');
+            expect(text()).toBe('PORTALS.GENRES.LOOKUP_REFRESH');
+            expect(
+                fixture.nativeElement.querySelectorAll('button')
+            ).toHaveLength(0);
+        });
     });
 });

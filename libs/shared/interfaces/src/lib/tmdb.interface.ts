@@ -40,12 +40,7 @@ export const DEFAULT_TMDB_SETTINGS: TmdbSettings = {
  * through translated labels.
  */
 export type TmdbSeriesStatus =
-    | 'returning'
-    | 'planned'
-    | 'in-production'
-    | 'ended'
-    | 'canceled'
-    | 'pilot';
+    'returning' | 'planned' | 'in-production' | 'ended' | 'canceled' | 'pilot';
 
 const SERIES_STATUS_TOKENS: Record<string, TmdbSeriesStatus> = {
     'returning series': 'returning',
@@ -146,6 +141,19 @@ export function parseFacetYear(
     const match = releaseDate?.match(/\d{4}/);
     const year = match ? Number(match[0]) : null;
     return year !== null && isTmdbYearFacet(year) ? year : null;
+}
+
+/** TMDB genre ids of one movie, by its TMDB id. */
+export type TmdbMovieGenres = [tmdbId: number, genreIds: number[]];
+
+/** What the database knows about the genres of one Xtream source's movies. */
+export interface XtreamMovieGenresRead {
+    /** Movies the provider lists with a TMDB id and without a genre */
+    movies: [xtreamId: number, tmdbId: number][];
+    /** Genres TMDB already gave for those ids; an empty list is an answer */
+    genres: TmdbMovieGenres[];
+    /** Some rows were saved before the list's TMDB ids were stored */
+    needsRefresh: boolean;
 }
 
 /**

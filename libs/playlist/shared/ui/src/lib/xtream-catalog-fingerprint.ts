@@ -12,7 +12,8 @@ const SKIP_UNCHANGED_KILL_SWITCH = 'iptvnator.xtreamRefreshSkipUnchanged';
 
 /** Bump when the rows written from one provider answer change. */
 // v2: movie and series rows store the provider's genre (#2560).
-const FINGERPRINT_VERSION = 'v2';
+// v3: movie rows store the provider's TMDB id.
+const FINGERPRINT_VERSION = 'v3';
 
 export interface XtreamCatalogAnswer {
     type: XtreamContentType;

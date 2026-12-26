@@ -49,6 +49,7 @@ jest.mock('../database/operations/favorites.operations', () => mockModule());
 jest.mock('../database/operations/history-local.operations', () =>
     mockModule()
 );
+jest.mock('../database/operations/movie-genres.operations', () => mockModule());
 jest.mock('../database/operations/playback-position.operations', () =>
     mockModule()
 );

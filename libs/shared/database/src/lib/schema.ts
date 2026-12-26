@@ -122,6 +122,10 @@ export const content = sqliteTable(
         // Provider genre text of a movie or series row, verbatim ("Drama,
         // Crime"); the catalog genre bar folds it onto known genres.
         genre: text('genre'),
+        // TMDB id the provider lists for a movie: 0 when it lists none, NULL
+        // on rows saved before the column existed. Apart from `tmdbId`, which
+        // a detail view resolved and which favorites are matched by.
+        providerTmdbId: integer('provider_tmdb_id'),
         epgChannelId: text('epg_channel_id'),
         tvArchive: integer('tv_archive'),
         tvArchiveDuration: integer('tv_archive_duration'),

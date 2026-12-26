@@ -143,7 +143,9 @@ next catalog refresh. Newly imported undated rows store zero in `catalog_added`.
 
 Xtream movie and series rows keep the provider's genre text in nullable
 `content.genre` for the catalog genre bar. The additive migration leaves
-existing rows NULL until the next catalog refresh.
+existing rows NULL until the next catalog refresh. Movie rows also keep the
+TMDB id a panel lists in `content.provider_tmdb_id`, 0 when it lists none; it
+is NULL on existing rows until that refresh.
 
 Xtream startup refresh records the latest server order in nullable
 `categories.provider_order` so retained categories can keep their SQLite IDs.

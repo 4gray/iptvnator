@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     ElementRef,
     inject,
     input,
@@ -10,6 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     CatalogGenreFacet,
     CatalogGenreKey,
+    CatalogGenreLookup,
     catalogGenreLabelKey,
 } from '@iptvnator/portal/shared/util';
 
@@ -29,7 +31,16 @@ import {
 export class CatalogGenreBarComponent {
     readonly facets = input.required<readonly CatalogGenreFacet[]>();
     readonly selected = input<CatalogGenreKey | null>(null);
+    /** Genres that are still missing and how their lookup goes. */
+    readonly lookup = input<CatalogGenreLookup | null>(null);
     readonly selectedChange = output<CatalogGenreKey | null>();
+    readonly lookupStart = output<void>();
+    readonly lookupStop = output<void>();
+
+    /** One genre is no choice; a selected genre stays visible to clear it. */
+    protected readonly hasChips = computed(
+        () => this.facets().length > 1 || this.selected() !== null
+    );
 
     protected readonly labelKey = catalogGenreLabelKey;
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

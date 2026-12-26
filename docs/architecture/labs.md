@@ -73,8 +73,9 @@ The section reads the statuses through the `LAB_REQUIREMENT_READER` token
 never disagree. Specs provide a fake reader.
 
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
-(Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports) and
-`stalker-catalog-runtime`, `stalker-source` (local copy of Stalker catalogs).
+(Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports),
+`stalker-catalog-runtime`, `stalker-source` (local copy of Stalker catalogs)
+and `movie-genres-runtime` (Movie genres from TMDB).
 
 ### A setting that becomes a lab
 
@@ -126,6 +127,9 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 - Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
   through `SettingsStore.stalkerCatalogLab`):
   [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
+- Movie genres from TMDB (`movieGenres`, desktop only, read through
+  `SettingsStore.movieGenresLab`):
+  [xtream-portal-compatibility.md](xtream-portal-compatibility.md#movie-genres-from-tmdb-lab-moviegenres).
 - Catch-up in the web version (`webCatchUp`, web version only, read through
   `SettingsStore.webCatchUpLab` by `ProviderCatchUpService`): Xtream archive
   playback, copy and download from the guide in the browser and self-hosted

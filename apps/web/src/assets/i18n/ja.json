@@ -1030,6 +1030,8 @@
             "EXPLORE_DESCRIPTION": "映画・シリーズ・人物のつながりを、あなたのソースにあるものと合わせて示すマップです。好きな作品から始めて、出演者・監督・似た作品をたどれます。",
             "MINI_PLAYER": "ミニプレーヤー",
             "MINI_PLAYER_DESCRIPTION": "チャンネル、映画、エピソードの再生中にページを離れると、プレーヤーが小さなウィンドウになって再生を続けます。クリックすると元の場所に戻ります。",
+            "MOVIE_GENRES": "TMDB の映画ジャンル",
+            "MOVIE_GENRES_DESCRIPTION": "ソースにジャンルがない場合、Xtream の映画一覧にジャンルバーを追加します。ジャンルは TMDB からカテゴリごとに取得し、このデバイスに保存します。",
             "EXPERIMENTAL": "試験運用",
             "OPEN_EXPLORE": "探索を開く",
             "OPTIONS": "オプション",
@@ -1060,6 +1062,7 @@
                 "SPORTS_CHANNELS": "M3U または Xtream のプレイリスト",
                 "SPORTS_CHANNELS_HINT": "チャンネルは番組表 ID で番組表に結び付けるため、試合からそのまま視聴を始められます。Stalker のチャンネルにはまだ対応していません。",
                 "STALKER_CATALOG_RUNTIME_HINT": "コピーはデスクトップアプリのデータベースに保存されます。",
+                "MOVIE_GENRES_RUNTIME_HINT": "読み込んだジャンルはデスクトップアプリのデータベースに保存されます。",
                 "STALKER_SOURCE": "Stalker ソース",
                 "STALKER_SOURCE_HINT": "Stalker ポータルを追加し、そのヘッダーにある同期ボタンでコピーを開始します。"
             },
@@ -2120,7 +2123,14 @@
             "HISTORY": "歴史",
             "WAR": "戦争",
             "MUSIC": "音楽",
-            "WESTERN": "西部劇"
+            "WESTERN": "西部劇",
+            "LOOKUP_MISSING": "ジャンルのない映画: {{count}}",
+            "LOOKUP_START": "TMDB から読み込む（約 {{minutes}} 分）",
+            "LOOKUP_RUNNING": "ジャンルを読み込み中: {{done}} / {{total}}",
+            "LOOKUP_STOP": "停止",
+            "LOOKUP_FAILED": "TMDB が応答しませんでした。読み込み済み: {{done}} / {{total}}",
+            "LOOKUP_RETRY": "再試行",
+            "LOOKUP_REFRESH": "映画のジャンルを表示するには、このソースを一度更新してください。"
         }
     },
     "INFORMATION": "情報",

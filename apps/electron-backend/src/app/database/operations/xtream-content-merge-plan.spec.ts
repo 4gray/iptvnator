@@ -47,6 +47,7 @@ function stored(
         tvArchiveDuration: source.tvArchiveDuration ?? null,
         directSource: source.directSource ?? null,
         genre: source.genre ?? null,
+        providerTmdbId: source.providerTmdbId ?? null,
         providerOrder,
     };
 }
@@ -62,7 +63,7 @@ describe('planContentMerge', () => {
             updates: [],
             inserts: [],
             positions: [],
-            genres: [],
+            hints: [],
             count: 3,
         });
     });
@@ -99,12 +100,13 @@ describe('planContentMerge', () => {
         expect(plan.count).toBe(2);
     });
 
-    it('sets a genre apart from the other changes, so no whole row is rewritten for it', () => {
+    it('sets genres and TMDB ids apart from the other changes, so no whole row is rewritten for them', () => {
         const rows = [
             stored(10, 1),
             stored(11, 2, null, { genre: 'Drama' }),
             stored(12, 3, null, { genre: 'Drama' }),
             stored(13, 4),
+            stored(14, 5, null, { genre: 'War', providerTmdbId: 0 }),
         ];
         const renamed = value(4, { title: 'Renamed', genre: 'Comedy' });
 
@@ -113,11 +115,13 @@ describe('planContentMerge', () => {
             value(2, { genre: 'Drama' }),
             value(3),
             renamed,
+            value(5, { genre: 'War', providerTmdbId: 105 }),
         ]);
 
-        expect(plan.genres).toEqual([
-            [10, 'Drama, Crime'],
-            [12, null],
+        expect(plan.hints).toEqual([
+            [10, 'Drama, Crime', null],
+            [12, null, null],
+            [14, 'War', 105],
         ]);
         // A row that changes anyway carries its genre along.
         expect(plan.updates).toEqual([

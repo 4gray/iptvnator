@@ -37,6 +37,7 @@ describe('normalizeLabsSettings', () => {
             sports: false,
             miniPlayer: false,
             stalkerCatalog: false,
+            movieGenres: false,
             webCatchUp: false,
         });
         // A lab without options keeps only its switch.

@@ -1,13 +1,17 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
 
 :host {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     min-width: 0;
 }
 
 // One row that scrolls sideways; the grid below keeps the vertical scroll.
 .genre-bar {
     display: flex;
+    flex: 1 1 0;
+    min-width: 0;
     gap: var(--app-space-1-5);
     overflow-x: auto;
     padding: var(--app-space-2) var(--app-space-5) var(--app-space-1);
@@ -47,8 +51,35 @@
     }
 }
 
+.genre-lookup {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--app-space-2);
+    padding: var(--app-space-2) var(--app-space-5) var(--app-space-1);
+}
+
+.genre-lookup__text {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.genre-lookup__action {
+    white-space: nowrap;
+    cursor: pointer;
+    @include controls.native-secondary-button(sm);
+}
+
 @media (max-width: 768px) {
+    // The chips keep the full width; the lookup takes its own line.
     .genre-bar {
+        flex-basis: 100%;
+        padding-inline: var(--app-space-4);
+    }
+
+    .genre-lookup {
+        flex-wrap: wrap;
         padding-inline: var(--app-space-4);
     }
 }

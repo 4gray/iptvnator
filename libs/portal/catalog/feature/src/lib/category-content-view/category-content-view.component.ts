@@ -157,9 +157,13 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly selectedGenre = computed(
         () => this.catalog.genreFilter?.() ?? null
     );
+    readonly genreLookup = computed(() => this.catalog.genreLookup?.() ?? null);
     /** One genre is no choice; a selected genre stays visible to clear it. */
     readonly showGenreBar = computed(
-        () => this.genreFacets().length > 1 || this.selectedGenre() !== null
+        () =>
+            this.genreFacets().length > 1 ||
+            this.selectedGenre() !== null ||
+            this.genreLookup() !== null
     );
     readonly hasRefineControls = computed(
         () =>

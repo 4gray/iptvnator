@@ -233,13 +233,13 @@ shared catalog header does not normalize provider payloads itself.
 Movies and Series catalogs show a genre bar (#2560) above the grid when the
 current list names at least two genres. Genres come from the provider's free
 text `genre` field of `get_series` and, where a panel sends it, of
-`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
+`get_vod_streams` items; TMDB is queried only by the lab below. The SQLite import stores the text
 verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
 series rows only); the PWA keeps the API field on its session rows. Rows saved
 before the column existed stay NULL until the source is refreshed once: the
 merge (`xtream-content-merge.ts`) sets the genres of otherwise unchanged rows in
-bulk, and fingerprint `v2` keeps that first refresh from being skipped as
-unchanged.
+bulk, and the fingerprint version keeps that first refresh from being skipped
+as unchanged.
 
 `catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
 fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
@@ -256,6 +256,34 @@ shows every item and the bar shows All. A content-type change clears it;
 scroll snapshots include it, and a chosen genre keeps the first page read ahead
 of the list (`withCatalogHead`) off the screen. Stalker catalogs are read in
 pages and show no bar.
+
+### Movie genres from TMDB (lab `movieGenres`)
+
+Movie lists rarely carry a genre, but many panels list a TMDB id (`tmdb` or
+`tmdb_id`). The import keeps it in `content.provider_tmdb_id` for movies
+whether the lab is on or not: 0 means the panel lists none, NULL marks a row
+saved before the column existed. It stays apart from `content.tmdb_id`, which
+favorites use as a confirmed identity. The merge fills both hint columns of
+unchanged rows in one statement, and fingerprint `v3` lets one refresh through.
+
+With the lab and TMDB on (desktop only), `XtreamMovieGenresService` reads the
+ids of the open source and the genres already known
+(`DB_GET_XTREAM_MOVIE_GENRES`), and asks TMDB for the rest:
+
+- `createXtreamCatalogGenreLookup` starts it when a list with at most 1,000
+  missing movies opens; a larger list offers a button in the genre bar.
+- At most five requests a second, two at a time. HTTP 429 pauses for 30, 60,
+  then 120 seconds and then ends the lookup, as do a refused key and five
+  failures in a row. HTTP 404 is kept as "no genre".
+- Answers are saved and counted in groups of 25
+  (`DB_SAVE_TMDB_MOVIE_GENRES`), as rows of the TMDB cache table shared by all
+  sources; see [the cache keys](tmdb-metadata-enrichment.md#cache).
+- A lookup goes on while the user is elsewhere, takes a newly opened category
+  first, and ends with Stop, with the lab or TMDB switched off, or when the
+  movies of another source open.
+
+The provider's own genre wins over TMDB's. A source with rows from before the
+column asks for one refresh in the bar.
 
 ## Grouped movie versions
 

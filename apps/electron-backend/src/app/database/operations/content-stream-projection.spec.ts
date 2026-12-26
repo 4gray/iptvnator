@@ -106,7 +106,8 @@ describe('Xtream content import with projected items', () => {
             return sqlite
                 .prepare(
                     `SELECT title, rating, added, poster_url, epg_channel_id, tv_archive,
-                            tv_archive_duration, direct_source, genre, xtream_id, type
+                            tv_archive_duration, direct_source, genre,
+                            provider_tmdb_id, xtream_id, type
                      FROM content ORDER BY xtream_id`
                 )
                 .all();
@@ -142,5 +143,34 @@ describe('Xtream content import with projected items', () => {
         expect(await genres('live')).toEqual([null, null]);
         expect(await genres('movie')).toEqual(['Drama, Crime', null]);
         expect(await genres('series')).toEqual(['Sci-Fi & Fantasy', null]);
+    });
+
+    it('stores the TMDB id a panel lists for a movie, 0 when it lists none', async () => {
+        const ids = async (
+            type: 'live' | 'movie' | 'series',
+            fields: Record<string, unknown>[]
+        ) =>
+            (
+                (await importRows(
+                    type,
+                    fields.map((field, index) =>
+                        projectXtreamContentStream({
+                            ...items[type][index % items[type].length],
+                            ...field,
+                        })
+                    )
+                )) as { provider_tmdb_id: number | null }[]
+            ).map((row) => row.provider_tmdb_id);
+
+        expect(await ids('movie', [{ tmdb: '603' }, { tmdb_id: 604 }])).toEqual(
+            [603, 604]
+        );
+        expect(await ids('movie', [{ tmdb: '' }, { tmdb: 'x' }])).toEqual([
+            0, 0,
+        ]);
+        expect(await ids('series', [{ tmdb: '603' }, {}])).toEqual([
+            null,
+            null,
+        ]);
     });
 });
