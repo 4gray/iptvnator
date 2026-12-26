@@ -4,7 +4,8 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { normalizeStoredStalkerAccountInfo } from '@iptvnator/portal/stalker/data-access';
-import { PlaylistsService, PortalStatusService } from '@iptvnator/services';
+import { PlaylistsService } from '@iptvnator/services';
+import { PortalStatusService } from '@iptvnator/services/portal-status';
 import {
     PlaylistMeta,
     isStalkerAccountPlaylist,

@@ -110,6 +110,7 @@ describe('collection playlist-scope empty state', () => {
                         folders: signal([]),
                         load: jest.fn().mockResolvedValue(undefined),
                         hasAssignments: () => false,
+                        canFile: () => false,
                     },
                 },
                 {

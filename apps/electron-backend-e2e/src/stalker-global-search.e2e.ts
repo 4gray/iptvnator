@@ -111,7 +111,7 @@ test('@stalker @electron global search mixes Stalker and local results and prese
             await expect(page).toHaveURL(/\/workspace\/search$/);
             await fillWorkspaceSearch(page, 'Fixture Beta');
             await expect(
-                main.getByRole('button', { name: 'Fixture Beta', exact: true })
+                main.getByRole('button', { name: /^Fixture Beta( |$)/ })
             ).toBeVisible();
             await expect(
                 main.getByRole('button', { name: /Search Stalker/ })

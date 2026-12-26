@@ -14,8 +14,11 @@ import {
     STALKER_RETURN_BY_HISTORY_STATE_KEY,
     STALKER_SIMILAR_FRAGMENT,
     STALKER_SIMILAR_ORIGIN,
+    titleMatchNavigation,
     type StalkerSimilarOrigin,
+    type WorkspaceNavigationTarget,
 } from '@iptvnator/portal/shared/util';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import {
     buildStalkerSelectedVodItem,
     normalizeStalkerEntityId,
@@ -26,7 +29,10 @@ import {
 } from '@iptvnator/portal/stalker/data-access';
 import { ParentalLockService, PlaylistsService } from '@iptvnator/services';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
-import { isStalkerSeriesItem } from '@iptvnator/shared/interfaces';
+import {
+    isStalkerSeriesItem,
+    type CatalogTitleMatch,
+} from '@iptvnator/shared/interfaces';
 import {
     DETAIL_SIMILAR_SOURCE,
     type SimilarRailItem,
@@ -123,7 +129,11 @@ export class StalkerDetailSimilar {
     private readonly visible = computed(() => {
         const query = this.query();
         const results = this.results.value();
-        if (!query || results?.query !== query) return [];
+        if (!query || results?.query !== query || !results.matches.length)
+            return [];
+        // Another source's copy takes over once this one stops answering.
+        if (!this.injector.get(SourceChoiceService).opensIn(query.playlistId))
+            return [];
         const lock = this.injector.get(ParentalLockService);
         return results.matches.filter(
             ({ catalog, item }) =>
@@ -167,7 +177,31 @@ export class StalkerDetailSimilar {
             item,
             returnTo: router.url,
         });
+        this.navigateFromDetail(target, item);
+    }
+
+    openInOtherSource(match: CatalogTitleMatch): void {
+        const router = this.injector.get(Router);
+        this.navigateFromDetail(
+            titleMatchNavigation(match, router.url),
+            match.stalker?.item
+        );
+    }
+
+    /**
+     * @param item The row a Stalker target hands over; an Xtream target has
+     * a route of its own.
+     */
+    private navigateFromDetail(
+        target: WorkspaceNavigationTarget,
+        item?: Record<string, unknown>
+    ): void {
+        const router = this.injector.get(Router);
         this.rememberOrigin();
+        if (!item) {
+            void router.navigate(target.link);
+            return;
+        }
         // Stalker keeps details inline. A distinct history entry is needed even
         // when both items live under the very same category URL.
         const lastNavigation = router.lastSuccessfulNavigation();
@@ -185,7 +219,7 @@ export class StalkerDetailSimilar {
         });
     }
 
-    rememberOrigin(): void {
+    private rememberOrigin(): void {
         const query = this.query();
         const bindings = this.bindings();
         const item = bindings?.item();

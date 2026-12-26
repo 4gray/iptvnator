@@ -8,10 +8,10 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     DatabaseService,
-    PlaylistDeleteActionService,
     RuntimeCapabilitiesService,
     SourceActivityService,
 } from '@iptvnator/services';
+import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {

@@ -60,6 +60,7 @@
                 [showFavoriteButton]="true"
                 [canFavorite]="canFavorite()"
                 [isFavorite]="true"
+                [showFavoriteMark]="false"
                 (favoriteToggled)="onFavoriteToggle(channel, $event)"
             />
         </cdk-virtual-scroll-viewport>
@@ -116,6 +117,7 @@
                     [showFavoriteButton]="true"
                     [canFavorite]="canFavorite()"
                     [isFavorite]="true"
+                    [showFavoriteMark]="false"
                     (favoriteToggled)="onFavoriteToggle(channel, $event)"
                 />
             }
