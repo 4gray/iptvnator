@@ -56,7 +56,7 @@ async function hiddenChannelTest(
     }
 }
 
-export async function visibleCatalogRows<
+async function visibleCatalogRows<
     T extends { category_id?: string | number },
 >(
     deps: PwaCatalogContext,
@@ -100,7 +100,7 @@ export async function visibleCatalogRows<
  * Editor candidates include hidden and locked categories. Generic
  * catalog reads apply visibility to the raw session cache.
  */
-export async function getAllCategories(
+async function getAllCategories(
     deps: PwaCatalogContext,
     requireScope: () => void,
     playlistId: string,
@@ -154,7 +154,7 @@ export async function getAllCategories(
     return rows;
 }
 
-export async function searchContent(
+async function searchContent(
     deps: PwaCatalogContext,
     requireScope: () => void,
     playlistId: string,
