@@ -9,6 +9,7 @@ export type HostedDeviceCommand =
     | { action: 'list'; inviteId?: string }
     | { action: 'approve'; claimId: string }
     | { action: 'revoke'; deviceId: string }
+    | { action: 'revoke-all' }
     | { action: 'set-device-approval'; deviceId: string; canApprove: boolean }
     | { action: 'browser-settings' }
     | { action: 'set-browser-password'; password: string | null };
@@ -34,6 +35,7 @@ export interface HostedDeviceResults {
     list: HostedDeviceList;
     approve: void;
     revoke: void;
+    'revoke-all': void;
     'set-device-approval': void;
     'browser-settings': { passwordConfigured: boolean };
     'set-browser-password': void;
@@ -94,7 +96,9 @@ export function parseHostedHttpsOrigin(value: string): URL {
 
 export type HostedServerCommand =
     | 'status'
+    | 'test-remote'
     | 'stop'
+    | 'reset-setup'
     | { start: true; configuration: HostedServerMode; connectorToken?: string }
     | { start: true; lanAddress?: string }
     | { restart: true; lanAddress: string }
@@ -115,7 +119,9 @@ export interface HostedServerStatus {
     availableAddresses?: string[];
     error?: 'port' | 'startup' | 'tls' | 'connector';
     configuration?: HostedServerMode;
-    savedConfigurations?: Partial<Record<HostedServerMode['mode'], HostedServerMode>>;
+    savedConfigurations?: Partial<
+        Record<HostedServerMode['mode'], HostedServerMode>
+    >;
     mode?: HostedServerMode['mode'];
     endpoint?: string;
     publicRoute?: 'unchecked' | 'access-protected' | 'unverified';
@@ -133,12 +139,17 @@ export type HostedServerWorkerMessage =
 /** The connector process state; running does not verify external tunnel connectivity. */
 export const HOSTED_CLOUDFLARE_CONTROL = 'hosted-cloudflare:control';
 export type HostedCloudflareCommand =
-    | 'status'
-    | 'stop'
-    | 'forget'
-    | { start: true; token?: string };
+    'status' | 'stop' | 'forget' | { start: true; token?: string };
 export interface HostedCloudflareStatus {
-    state: 'unavailable' | 'stopped' | 'starting' | 'running' | 'stopping' | 'error';
+    state:
+        | 'unavailable'
+        | 'stopped'
+        | 'starting'
+        | 'running'
+        | 'stopping'
+        | 'error';
     savedToken: boolean;
     secureStorage: boolean;
+    /** True only after an owned loopback /ready success; null until observed. */
+    ready?: boolean | null;
 }

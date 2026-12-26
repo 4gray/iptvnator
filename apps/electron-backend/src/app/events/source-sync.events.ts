@@ -37,7 +37,10 @@ import {
     parseRetryAfter,
     profileRequestTarget,
 } from './source-sync-profile-route';
-import { sourceRequestRoute as route } from '@iptvnator/shared/interfaces/source-request-route';
+import {
+    sourceRequestRoute as route,
+    sourceRequestPayload,
+} from '@iptvnator/shared/interfaces/source-request-route';
 import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 export async function sourceServerRequest(
@@ -52,12 +55,7 @@ export async function sourceServerRequest(
     if (request.source) validateSource(request.source);
     const body = profileTarget
         ? profileTarget.body
-        : request.operation === 'tmdb-transfer'
-          ? request.tmdbTransfer?.request
-          : (request.history ??
-            request.favorite ??
-            request.activity ??
-            request.source);
+        : sourceRequestPayload(request);
     const revisionHeaders =
         profileTarget?.headers ??
         (request.revision

@@ -187,3 +187,23 @@
         padding-top: 8px;
     }
 }
+
+:host-context(.handheld-settings-menu) {
+    .panel-title {
+        padding: var(--app-space-3) var(--app-space-4) var(--app-space-2);
+    }
+    .settings-nav {
+        padding: 0 var(--app-space-3);
+    }
+    .settings-nav__group-label {
+        padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-1);
+    }
+    .nav-item {
+        min-height: 48px;
+        padding: 0 var(--app-space-2-5);
+    }
+    .settings-nav__footer {
+        margin-top: var(--app-space-1);
+        padding-top: var(--app-space-1);
+    }
+}

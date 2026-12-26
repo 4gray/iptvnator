@@ -648,20 +648,28 @@ describe('content.operations', () => {
 
         expect(all).toHaveBeenCalledTimes(1);
         expect(select).not.toHaveBeenCalled();
-        expect(sqlJoinMock).toHaveBeenCalledWith(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    strings: expect.arrayContaining([
-                        expect.stringContaining('c.title GLOB'),
-                    ]),
-                }),
-            ]),
-            expect.objectContaining({
-                strings: expect.arrayContaining([
-                    expect.stringContaining(' OR '),
-                ]),
-            })
+        const union = sqlJoinMock.mock.calls.find(([, separator]) =>
+            (separator as { strings?: string[] })?.strings?.some((part) =>
+                part.includes(' UNION ALL ')
+            )
         );
+        expect(union).toBeDefined();
+        const arms = union![0];
+        expect(arms.length).toBeGreaterThan(1);
+        for (const arm of arms) {
+            expect(arm).toEqual(expect.objectContaining({
+                strings: expect.arrayContaining([
+                    expect.stringContaining('FROM content AS c INDEXED BY idx_content_title'),
+                ]),
+                values: expect.arrayContaining([
+                    expect.objectContaining({
+                        strings: expect.arrayContaining([
+                            expect.stringContaining('c.title GLOB'),
+                        ]),
+                    }),
+                ]),
+            }));
+        }
         expect(results).toEqual([
             expect.objectContaining({
                 title: 'TV Sport News',

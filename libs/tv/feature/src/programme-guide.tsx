@@ -33,6 +33,7 @@ export function ProgrammeGuide({
     enabled,
     sourceName,
     error,
+    loading,
     close,
 }: {
     programs: Program[];
@@ -40,6 +41,7 @@ export function ProgrammeGuide({
     enabled: boolean;
     sourceName: string;
     error: string;
+    loading?: boolean;
     close: () => void;
 }) {
     const rows = useMemo(() => guidePrograms(programs), [programs]);
@@ -59,7 +61,11 @@ export function ProgrammeGuide({
                 <p role="status" class="muted">
                     {!enabled
                         ? 'Programme guide is disabled in Settings.'
-                        : error || 'No programme information supplied.'}
+                        : !channel
+                          ? 'Select a channel to view its programme.'
+                          : loading
+                            ? 'Loading programme information...'
+                            : error || 'No programme information supplied.'}
                 </p>
             ) : (
                 <ProgrammeSchedule key={channel?.id ?? ''} rows={rows} />
