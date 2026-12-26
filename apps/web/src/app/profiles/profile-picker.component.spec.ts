@@ -489,16 +489,32 @@ describe('ProfilePickerComponent', () => {
         expect(fake.runtime.select).toHaveBeenCalledWith(KIDS_ID);
     });
 
+    it('can retry the profile request from the offline screen', async () => {
+        const { fake, fixture, el } = await setup();
+        fake.list.set(null);
+        fake.state.set('offline');
+        fixture.detectChanges();
+        const refresh = jest.spyOn(fake.runtime, 'refresh').mockClear();
+        el.querySelector<HTMLButtonElement>(
+            '[data-standby-action="action"]'
+        )?.click();
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
     it('offers to continue as Default when the server never answered', async () => {
         const { fake, fixture, el, navigateByUrl } = await setup();
         fake.list.set(null);
         fake.state.set('offline');
         fixture.detectChanges();
-        expect(el.querySelector('app-state-view')).toBeTruthy();
+        expect(
+            el.querySelector('.standby__mascot-image')?.getAttribute('src')
+        ).toBe('assets/images/mascot/profiles-offline.webp');
         // The offline state is the whole screen, so it names the page.
         expect(el.querySelectorAll('h1')).toHaveLength(1);
-        expect(el.querySelector('.app-state-view__title')?.tagName).toBe('H1');
-        fixture.componentInstance.continueAsDefault();
+        expect(el.querySelector('.standby__title')?.tagName).toBe('H1');
+        el.querySelector<HTMLButtonElement>(
+            '[data-standby-action="secondary"]'
+        )?.click();
         expect(navigateByUrl).toHaveBeenCalledWith('/workspace/dashboard');
         expect(profilePickedThisSession()).toBe(true);
         expect(fake.runtime.holdDefault).toHaveBeenCalled();
@@ -510,8 +526,12 @@ describe('ProfilePickerComponent', () => {
         fake.state.set('unsupported');
         fixture.detectChanges();
         expect(el.querySelector('.profile-picker__status')).toBeNull();
-        expect(el.querySelector('app-state-view')).toBeTruthy();
-        fixture.componentInstance.continueAsDefault();
+        expect(
+            el.querySelector('.standby__mascot-image')?.getAttribute('src')
+        ).toBe('assets/images/mascot/profiles-offline.webp');
+        el.querySelector<HTMLButtonElement>(
+            '[data-standby-action="secondary"]'
+        )?.click();
         expect(navigateByUrl).toHaveBeenCalledWith('/workspace/dashboard');
     });
 

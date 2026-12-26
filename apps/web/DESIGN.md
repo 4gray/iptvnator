@@ -252,10 +252,9 @@ Don't:
 - Don't paint hover in the selection colour, or invent a second selection
 - Don't use outlined buttons, circular icon buttons, Material ripples or a
 - Don't reuse a dark translucent fill unchanged in a light theme, or write
-- Don't add illustrations, glows or gradients to empty and error states,
-  except the source signal screen (a source that fails) and the standby
-  screen (first-run welcome, nothing saved yet, a pane waiting for a
-  channel; both in the UI guidelines).
+- Keep empty and error states plain outside the shared standby and source
+  signal screens. In smaller panels, use the compact mascot option of
+  `app-state-view` where specified in the UI guidelines.
 - Don't shrink fonts to fit cramped rails; shorten the label.
 - Don't round a scroller or clip an ancestor of composited effects; don't
 - Don't theme video or its overlays with app tokens, or apply

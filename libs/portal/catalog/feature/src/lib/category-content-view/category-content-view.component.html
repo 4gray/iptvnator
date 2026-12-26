@@ -453,8 +453,10 @@
         </div>
     }
 } @else {
-    <app-state-view
-        icon="category"
+    <app-standby-view
+        role="status"
+        mascot="categories"
+        [plate]="'PORTALS.SIDEBAR.LIBRARY' | translate"
         [headingLevel]="1"
         [heading]="'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.TITLE' | translate"
         [description]="

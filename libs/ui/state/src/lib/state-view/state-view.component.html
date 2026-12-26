@@ -1,8 +1,19 @@
 <div class="app-state-view" [attr.role]="role()">
     <ng-content select="[appStateIcon]">
-        <div class="app-state-view__icon" aria-hidden="true">
-            <mat-icon>{{ resolvedIcon() }}</mat-icon>
-        </div>
+        @if (mascot(); as drawing) {
+            <img
+                class="app-state-view__mascot"
+                src="assets/images/mascot/{{ drawing }}.webp"
+                width="960"
+                height="960"
+                alt=""
+                decoding="async"
+            />
+        } @else {
+            <div class="app-state-view__icon" aria-hidden="true">
+                <mat-icon>{{ resolvedIcon() }}</mat-icon>
+            </div>
+        }
     </ng-content>
     <div class="app-state-view__copy">
         @switch (headingLevel()) {

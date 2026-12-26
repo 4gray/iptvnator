@@ -19,6 +19,11 @@
     box-sizing: border-box;
 }
 
+.profile-picker:has(> app-standby-view) {
+    height: 100vh;
+    padding: 0;
+}
+
 .profile-picker__title {
     margin: 0;
     color: var(--mat-sys-on-surface);

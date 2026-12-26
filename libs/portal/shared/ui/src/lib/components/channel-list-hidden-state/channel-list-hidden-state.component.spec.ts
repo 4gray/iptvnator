@@ -28,11 +28,11 @@ describe('ChannelListHiddenStateComponent', () => {
     it('explains that the list is hidden instead of asking to pick a channel', () => {
         const host: HTMLElement = fixture.nativeElement;
 
+        expect(host.querySelector('.standby__title')?.textContent).toContain(
+            'LAYOUT.CHANNELS_LIST_HIDDEN'
+        );
         expect(
-            host.querySelector('.app-state-view__title')?.textContent
-        ).toContain('LAYOUT.CHANNELS_LIST_HIDDEN');
-        expect(
-            host.querySelector('.app-state-view__description')?.textContent
+            host.querySelector('.standby__description')?.textContent
         ).toContain('LAYOUT.CHANNELS_LIST_HIDDEN_HINT');
         expect(host.textContent).not.toContain('SELECT_CHANNEL_PLAYBACK');
     });
@@ -42,7 +42,7 @@ describe('ChannelListHiddenStateComponent', () => {
         fixture.componentInstance.restore.subscribe(restore);
         const button: HTMLButtonElement | null =
             fixture.nativeElement.querySelector(
-                'button[data-state-action="action"]'
+                'button[data-standby-action="action"]'
             );
 
         expect(button?.textContent).toContain('LAYOUT.SHOW_CHANNELS_LIST');

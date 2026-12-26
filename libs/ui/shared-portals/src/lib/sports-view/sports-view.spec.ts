@@ -456,7 +456,9 @@ describe('SportsViewComponent', () => {
         view.air.set('replay');
         fixture.componentRef.setInput('guide', guide(games()));
         fixture.detectChanges();
-        expect(find('sports-no-results')).not.toBeNull();
+        expect(
+            find('sports-no-results')?.querySelector('img')?.getAttribute('src')
+        ).toBe('assets/images/mascot/no-results.webp');
         find('sports-air-all')?.click();
         fixture.detectChanges();
         expect(all('sports-match')).toHaveLength(2);
@@ -569,9 +571,10 @@ describe('SportsViewComponent', () => {
         TestBed.resetTestingModule();
         expect(setup(null, 'error').root.textContent).toContain('SPORTS.ERROR');
         TestBed.resetTestingModule();
-        expect(
-            setup(guide([], { rows: 0 })).find('sports-no-guide')
-        ).not.toBeNull();
+        const noGuide = setup(guide([], { rows: 0 })).find('sports-no-guide');
+        expect(noGuide?.querySelector('img')?.getAttribute('src')).toBe(
+            'assets/images/mascot/sports.webp'
+        );
         TestBed.resetTestingModule();
         expect(setup(guide([])).find('sports-no-matches')).not.toBeNull();
     });

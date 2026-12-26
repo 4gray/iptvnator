@@ -53,6 +53,24 @@ describe('SourceSignalViewComponent', () => {
         expect(alert.textContent).not.toContain('Next try');
     });
 
+    it('matches the mascot to the current signal failure', () => {
+        const fixture = render();
+        for (const kind of [
+            'no-signal',
+            'off-air',
+            'scrambled',
+            'interference',
+        ]) {
+            fixture.componentRef.setInput('kind', kind);
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement
+                    .querySelector('.source-signal__mascot-image')
+                    .getAttribute('src')
+            ).toBe('assets/images/mascot/' + kind + '.webp');
+        }
+    });
+
     it('paints the pane, then keeps animating', () => {
         render();
         const first = paint.mock.calls.length;

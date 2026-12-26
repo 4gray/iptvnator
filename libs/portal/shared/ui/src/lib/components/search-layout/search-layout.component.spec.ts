@@ -89,6 +89,22 @@ describe('SearchLayoutComponent', () => {
         }
     );
 
+    it('changes the search drawing after a miss and clears it for results', () => {
+        holdFillChecks();
+        const image = () =>
+            fixture.nativeElement
+                .querySelector('.standby__mascot-image')
+                ?.getAttribute('src');
+        fixture.detectChanges();
+        expect(image()).toBe('assets/images/mascot/search.webp');
+        fixture.componentRef.setInput('searchTerm', 'example');
+        fixture.detectChanges();
+        expect(image()).toBe('assets/images/mascot/no-results.webp');
+        fixture.componentRef.setInput('resultsCount', 1);
+        fixture.detectChanges();
+        expect(image()).toBeUndefined();
+    });
+
     it('words a single result in the singular', () => {
         fixture.componentRef.setInput('searchTerm', 'matrix');
         fixture.componentRef.setInput('resultsCount', 1);

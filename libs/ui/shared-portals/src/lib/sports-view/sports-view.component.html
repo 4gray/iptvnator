@@ -265,15 +265,19 @@
             </div>
         }
         @case ('unavailable') {
-            <app-state-view
-                icon="scoreboard"
+            <app-standby-view
+                role="status"
+                mascot="sports"
+                [plate]="'SPORTS.TITLE' | translate"
                 [heading]="'SPORTS.UNAVAILABLE' | translate"
                 [description]="'SPORTS.UNAVAILABLE_DESCRIPTION' | translate"
             />
         }
         @case ('off') {
-            <app-state-view
-                icon="scoreboard"
+            <app-standby-view
+                role="status"
+                mascot="sports"
+                [plate]="'SPORTS.TITLE' | translate"
                 data-test-id="sports-epg-off"
                 [heading]="'SPORTS.EPG_OFF' | translate"
                 [description]="'SPORTS.EPG_OFF_DESCRIPTION' | translate"
@@ -293,8 +297,10 @@
         @case ('ready') {
             @let data = guide();
             @if (!data?.rows) {
-                <app-state-view
-                    icon="event_busy"
+                <app-standby-view
+                    role="status"
+                    mascot="sports"
+                    [plate]="'SPORTS.TITLE' | translate"
                     data-test-id="sports-no-guide"
                     [heading]="'SPORTS.NO_GUIDE' | translate"
                     [description]="'SPORTS.NO_GUIDE_DESCRIPTION' | translate"
@@ -302,8 +308,10 @@
                     (action)="settingsRequested.emit()"
                 />
             } @else if (!data?.matches?.length && !data?.facets) {
-                <app-state-view
-                    icon="scoreboard"
+                <app-standby-view
+                    role="status"
+                    mascot="sports"
+                    [plate]="'SPORTS.TITLE' | translate"
                     data-test-id="sports-no-matches"
                     [heading]="'SPORTS.NO_MATCHES' | translate"
                     [description]="'SPORTS.NO_MATCHES_DESCRIPTION' | translate"
@@ -315,8 +323,10 @@
                         <ng-container [ngTemplateOutlet]="airSwitch" />
                     </div>
                 }
-                <app-state-view
-                    variant="no-results"
+                <app-standby-view
+                    role="status"
+                    mascot="no-results"
+                    [plate]="'SPORTS.TITLE' | translate"
                     data-test-id="sports-no-results"
                     [heading]="'SPORTS.NO_RESULTS' | translate"
                     [description]="'SPORTS.NO_RESULTS_DESCRIPTION' | translate"

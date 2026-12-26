@@ -69,8 +69,10 @@
             </div>
         }
         @case ('tmdb-off') {
-            <app-state-view
-                icon="hub"
+            <app-standby-view
+                role="status"
+                mascot="tmdb-off"
+                [plate]="'SETTINGS.TMDB' | translate"
                 [heading]="'EXPLORE.TMDB_OFF' | translate"
                 [description]="'EXPLORE.TMDB_OFF_DESCRIPTION' | translate"
                 [actionLabel]="'EXPLORE.OPEN_TMDB_SETTINGS' | translate"
@@ -87,8 +89,10 @@
             />
         }
         @case ('not-found') {
-            <app-state-view
-                variant="no-results"
+            <app-standby-view
+                role="status"
+                mascot="no-results"
+                [plate]="'EXPLORE.TITLE' | translate"
                 [heading]="'EXPLORE.NOT_FOUND' | translate"
                 [description]="'EXPLORE.NOT_FOUND_DESCRIPTION' | translate"
                 [actionLabel]="'EXPLORE.HOME' | translate"

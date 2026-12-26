@@ -95,6 +95,16 @@
     overflow-y: auto;
 }
 
+// Let the signal reach the pane edges. Keep the usual inset when another
+// provider has projected results above the local search state.
+.results-container:has(> app-standby-view) {
+    margin-inline: calc(-1 * var(--app-space-5));
+
+    .results-prefix {
+        padding-inline: var(--app-space-5);
+    }
+}
+
 .loading-state {
     display: flex;
     justify-content: center;

@@ -49,6 +49,25 @@ describe('StateViewComponent', () => {
         expect(host.classList).toContain('app-state-view--panel');
     });
 
+    it('replaces only the icon with a decorative drawing when requested', () => {
+        fixture.componentRef.setInput('mascot', 'episodes');
+        fixture.detectChanges();
+        const image = host.querySelector('img');
+        expect(image?.getAttribute('src')).toBe(
+            'assets/images/mascot/episodes.webp'
+        );
+        expect(image?.alt).toBe('');
+        expect(host.querySelector('mat-icon')).toBeNull();
+        expect(host.querySelector('h2')?.textContent?.trim()).toBe(
+            'Nothing here'
+        );
+
+        fixture.componentRef.setInput('mascot', null);
+        fixture.detectChanges();
+        expect(host.querySelector('img')).toBeNull();
+        expect(host.querySelector('mat-icon')).not.toBeNull();
+    });
+
     it.each([1, 2, 3, 4] as const)('renders an h%i on request', (level) => {
         fixture.componentRef.setInput('headingLevel', level);
         fixture.detectChanges();

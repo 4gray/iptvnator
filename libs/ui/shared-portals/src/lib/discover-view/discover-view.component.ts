@@ -15,7 +15,7 @@ import {
     TitleResultsComponent,
     TitleResultsScope,
 } from '../title-results/title-results.component';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent, StateViewComponent } from '@iptvnator/ui/state';
 import { DiscoverRouteParams } from './discover-params';
 
 /**
@@ -27,6 +27,7 @@ import { DiscoverRouteParams } from './discover-params';
     selector: 'app-discover-view',
     imports: [
         MatProgressSpinnerModule,
+        StandbyViewComponent,
         StateViewComponent,
         TranslatePipe,
         TitleResultsComponent,

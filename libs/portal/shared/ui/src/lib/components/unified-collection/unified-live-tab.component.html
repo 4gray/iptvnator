@@ -146,9 +146,13 @@
                 class="live-tab-select-prompt"
                 (restore)="restoreSidebarRequested.emit()"
             />
-        } @else if (searchMatchedNothing()) {
-            <!-- Nothing to select: the list explains the empty search and
-                 holds the way out, so this pane does not ask for a channel. -->
+        } @else if (
+            searchMatchedNothing() ||
+            (folderView()?.currentFolder() &&
+                !folderView()?.hasFolderAssignments())
+        ) {
+            <!-- The list already explains an empty folder or search and
+                 offers a way out. There is no channel to select. -->
         } @else {
             <app-standby-panel
                 class="live-tab-select-prompt"

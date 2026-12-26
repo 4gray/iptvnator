@@ -32,7 +32,7 @@ import {
     type SportsSelection,
     type SportsViewMemory,
 } from '@iptvnator/shared/interfaces';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent, StateViewComponent } from '@iptvnator/ui/state';
 import { SportsMatchDetailComponent } from './sports-match-detail.component';
 import {
     restoreListPosition,
@@ -94,7 +94,6 @@ export interface SportsListSection extends SportsSection {
 
 /** Sections that step aside until asked for: they are not what is on. */
 const FOLDABLE: readonly SportsSectionKind[] = ['past', 'none'];
-const DAYS = [-1, 0, 1] as const;
 /** The switch over the list; the keys sit under `SPORTS.AIR`. */
 const AIR_TABS = [
     { id: '', key: 'ALL' },
@@ -129,6 +128,7 @@ const GHOSTS = [
         MatMenuModule,
         MatTooltipModule,
         SportsMatchDetailComponent,
+        StandbyViewComponent,
         StateViewComponent,
         TranslatePipe,
     ],
@@ -181,7 +181,7 @@ export class SportsViewComponent implements OnInit {
     readonly programme = output<SportsProgrammeRequest>();
     readonly settingsRequested = output<void>();
 
-    readonly days = DAYS;
+    readonly days = [-1, 0, 1] as const;
     readonly ghosts = GHOSTS;
     readonly sportKey = sportsSportKey;
     readonly key = sportsKey;
