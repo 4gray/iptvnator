@@ -1,5 +1,6 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
-import { CatalogTitleMatchService } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
+import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
 import {
     TmdbEnrichmentService,
     type TmdbMatchChoice,
@@ -89,6 +90,8 @@ export class DashboardRecommendationsService {
     private readonly enrichment = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
     private readonly data = inject(DashboardDataService);
+    /** A title that only a source that does not answer holds is left out. */
+    private readonly rankOf = inject(SourceChoiceService).rankOf();
 
     /** The last load's candidates and ALL their catalog matches. */
     private readonly loaded = signal<LoadedRecommendations>(EMPTY_LOAD);
@@ -109,7 +112,8 @@ export class DashboardRecommendationsService {
         const visible = buildRecommendationItems(
             candidates,
             this.titleMatch.visibleMatches(matches),
-            MAX_ITEMS
+            MAX_ITEMS,
+            this.rankOf
         );
         return visible.length < MIN_RECOMMENDATION_MATCHES ? [] : visible;
     });
@@ -118,6 +122,8 @@ export class DashboardRecommendationsService {
         const contributed = new Set(this.items().map((item) => item.seedTitle));
         return this.seedOrder().filter((title) => contributed.has(title));
     });
+    /** Every copy the cards were chosen from, for the source checks. */
+    readonly candidates = computed(() => this.loaded().matches);
     readonly loading = signal(false);
 
     private loadedKey: string | null = null;

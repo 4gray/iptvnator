@@ -219,15 +219,16 @@ for (const { media, title, similar, from, sameCategory } of scenarios) {
         if (from === 'search' || pagedCatalog) {
             await expect(
                 page.getByRole('button', {
-                    name: 'Fictional search result 1',
-                    exact: true,
+                    name: /^Fictional search result 1( |$)/,
                 })
             ).toBeVisible();
             await results.evaluate((element) => {
                 element.scrollTop = element.scrollHeight;
             });
         }
-        await page.getByRole('button', { name: title, exact: true }).click();
+        // A catalog card's name goes on with its year and rating.
+        const cardName = new RegExp(`^${title}( |$)`);
+        await page.getByRole('button', { name: cardName }).click();
 
         const trailer = page.getByTestId(
             media === 'movie' ? 'vod-trailer' : 'series-trailer'
@@ -270,7 +271,7 @@ for (const { media, title, similar, from, sameCategory } of scenarios) {
                 .locator('[data-test-id="workspace-header-back"]')
                 .click();
             await expect(
-                results.getByRole('button', { name: title, exact: true })
+                results.getByRole('button', { name: cardName })
             ).toBeVisible();
             await expect
                 .poll(() => results.evaluate((element) => element.scrollTop))

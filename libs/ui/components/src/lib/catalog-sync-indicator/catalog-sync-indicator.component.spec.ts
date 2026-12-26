@@ -371,6 +371,7 @@ describe('CatalogSyncIndicatorComponent', () => {
                 tone: 'new',
                 text: 'New titles: 14',
                 actionLabel: 'Show new',
+                dismissLabel: 'Close',
             },
             schedule: {
                 label: 'Check for new titles',
@@ -414,6 +415,25 @@ describe('CatalogSyncIndicatorComponent', () => {
 
             expect(panel()).toBeNull();
             expect(requested.mock.calls).toEqual([['seen'], ['show-new']]);
+        });
+
+        it('closes the report from its corner', () => {
+            const requested = vi.fn();
+            fixture.componentInstance.actionRequested.subscribe(requested);
+            fixture.componentRef.setInput('view', resting);
+            trigger().click();
+            fixture.detectChanges();
+
+            const dismiss = overlay.querySelector<HTMLButtonElement>(
+                '[data-test-id="catalog-sync-result-dismiss"]'
+            );
+            expect(dismiss?.getAttribute('aria-label')).toBe('Close');
+            dismiss?.focus();
+            dismiss?.click();
+
+            expect(requested.mock.calls).toEqual([['dismiss-result']]);
+            // The button leaves with the report; focus stays in the panel.
+            expect(document.activeElement).toBe(panel());
         });
 
         it('offers the interval and reports the choice at once', () => {

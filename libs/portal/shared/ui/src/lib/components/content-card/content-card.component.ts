@@ -17,7 +17,7 @@ import {
     ProgressCapsuleComponent,
     WatchedBadgeComponent,
 } from '@iptvnator/ui/components';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 
@@ -56,6 +56,12 @@ export class ContentCardComponent {
     readonly title = input.required<string>();
     readonly disabled = input(false);
     readonly statusLabel = input('');
+    /** Where the item comes from; hosts set it when they mix sources. */
+    readonly sourceLabel = input('');
+    /** Two sources can hold the same title, so the name tells them apart. */
+    protected readonly accessibleName = computed(() =>
+        [this.title(), this.sourceLabel()].filter(Boolean).join(', ')
+    );
 
     /** Content type (live, movie, series) */
     readonly type = input<string>();
