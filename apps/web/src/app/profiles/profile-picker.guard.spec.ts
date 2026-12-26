@@ -256,6 +256,41 @@ describe('profilePickerGuard', () => {
         expect(apply).not.toHaveBeenCalled();
     });
 
+    it('does not apply a startup scope when loading the switch outlasts the guard', async () => {
+        jest.useFakeTimers();
+        writeProfilesStart(NAS, 'last');
+        writeActiveProfileId(NAS, ADULT_ID);
+        const apply = jest.fn(async () => undefined);
+        let finishSwitch!: () => void;
+        // The async loader adopts this pending provider result, letting the
+        // test hold only the switch load after the profile decision is ready.
+        const loadSwitch = jest.fn(
+            () =>
+                new Promise<{ apply: typeof apply }>((resolve) => {
+                    finishSwitch = () => resolve({ apply });
+                })
+        );
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: ProfileSwitchService, useFactory: loadSwitch },
+            ],
+        });
+        const { run, fake } = setup();
+        const result = run();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(loadSwitch).toHaveBeenCalledTimes(1);
+        expect(fake.runtime.readLocalPin).toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(PROFILES_GUARD_TIMEOUT_MS + 1);
+        await expect(result).resolves.toBe(true);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(fake.runtime.holdDefault).toHaveBeenCalled();
+
+        finishSwitch();
+        await jest.advanceTimersByTimeAsync(0);
+        expect(apply).not.toHaveBeenCalled();
+    });
+
     it('does not build the runtime for a state other than ready', async () => {
         const { run, fake } = setup();
         fake.state.set('checking');
