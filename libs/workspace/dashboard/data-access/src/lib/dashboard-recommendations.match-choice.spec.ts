@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { SourceChoiceService } from '@iptvnator/portal/shared/data-access';
+import { ParentalLockService } from '@iptvnator/services';
 import { CatalogTitleMatchService } from '@iptvnator/services/catalog-title-match';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
@@ -79,6 +80,10 @@ describe('DashboardRecommendationsService and TMDB match choices', () => {
                         visibleMatches: (matches: CatalogTitleMatch[]) =>
                             matches,
                     },
+                },
+                {
+                    provide: ParentalLockService,
+                    useValue: { version: () => 0 },
                 },
                 {
                     provide: DashboardDataService,
