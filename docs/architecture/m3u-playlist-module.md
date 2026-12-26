@@ -2325,6 +2325,19 @@ for the whole scope so the toggle never hides rows as they scroll in. The
 guide reads the EPG display offset itself: the day axis is display time, the
 request window is converted with `epgProviderClockMs`.
 
+The guide drops all loaded programmes and coverage when `channels()` gets a new
+reference or `revision` moves, so a host must keep both still while nothing in
+the guide changed. The playlist meta gets a new object on every recorded channel
+play (`recentlyViewed`), so the M3U host derives the playlist id, the hidden
+group titles and the favorite keys from it by content (`m3u-guide-stability.ts`):
+switching channels asks for no coverage and no programmes. `revision` counts
+`EpgService.epgDataRefreshed$` (an import, a manual mapping) after the channel
+list's 2 s delay, so an open guide reloads once per burst and shows a new import
+without a channel switch. A row whose read failed is asked again when it scrolls
+back into view. Rollback: `localStorage['m3u-guide:keep-programmes'] = 'off'`,
+read when the player page opens, restores the reload on every meta change and
+drops `revision` (remove within two releases).
+
 **Backend contract**: `EpgGuideQueryService`
 (`apps/electron-backend/src/app/events/epg-guide-query.service.ts`) answers
 both IPCs from one `guideWindowCondition()` predicate — when the request

@@ -3,6 +3,7 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
     EpgRuntimeBridgeService,
+    EpgService,
     injectGuideChannelLogos,
 } from '@iptvnator/epg/data-access';
 import {
@@ -35,6 +36,10 @@ import {
 } from '@iptvnator/ui/epg';
 import { createM3uChannelPlaybackRequest } from '../video-player/m3u-channel-playback-actions';
 import { isSameChannelEntry } from './channel-entry-identity.util';
+import {
+    createM3uGuideFavoriteKeys,
+    createM3uGuideRevision,
+} from './m3u-guide-stability';
 
 export interface M3uEpgGuideInputs {
     /** Guide-eligible channels (host excludes radio and recognised movies). */
@@ -82,8 +87,16 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly translate = inject(TranslateService);
 
     private readonly inputs = signal<M3uEpgGuideInputs | null>(null);
+    private readonly favoriteKeys = createM3uGuideFavoriteKeys(() =>
+        this.inputs()?.favoriteKeys()
+    );
     private readonly scope = signal(SCOPE_ALL);
     private readonly languageTick = injectTranslationTick();
+
+    /** An import or a mapping replaced stored programmes; the rows stay. */
+    readonly revision = createM3uGuideRevision(
+        inject(EpgService).epgDataRefreshed$
+    );
 
     readonly scopeId = computed(() => {
         const current = this.scope();
@@ -130,7 +143,7 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         const scope = this.scopeId();
         const channels = this.allChannels();
         if (scope === SCOPE_FAVORITES) {
-            const favorites = new Set(this.inputs()?.favoriteKeys() ?? []);
+            const favorites = new Set(this.favoriteKeys());
             return channels.filter(
                 (channel) =>
                     favorites.has(channel.url) || favorites.has(channel.id)

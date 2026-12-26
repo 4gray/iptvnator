@@ -154,6 +154,7 @@ import {
     recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
+import { createM3uGuideMeta } from '../epg-guide/m3u-guide-stability';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
@@ -353,8 +354,8 @@ export class VideoPlayerComponent
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
-    private readonly hiddenGroupTitleSet = computed(
-        () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
+    private readonly guideMeta = createM3uGuideMeta(() =>
+        this.activePlaylistMeta()
     );
     private readonly channelVisibility = injectChannelVisibility(
         () => this.activePlaylistMeta()?._id
@@ -365,7 +366,7 @@ export class VideoPlayerComponent
                 [
                     this.parentalLock.version?.() ?? 0,
                     this.parentalLock.withholdsEverything?.() ?? false,
-                    this.hiddenGroupTitleSet(),
+                    this.guideMeta.hiddenGroups(),
                     this.channelVisibility(),
                 ] as const
         )
@@ -1533,8 +1534,7 @@ export class VideoPlayerComponent
         if (this.parentalLock.withholdsEverything?.()) {
             return true;
         }
-        const playlistId =
-            this.activePlaylistMeta()?._id ?? this.activePlaylistId();
+        const playlistId = this.guideMeta.id() ?? this.activePlaylistId();
         return (
             !!playlistId &&
             this.parentalLock.isM3uGroupLocked(
@@ -1546,7 +1546,7 @@ export class VideoPlayerComponent
 
     private isHidden(channel: Channel): boolean {
         return (
-            this.hiddenGroupTitleSet().has(channel.group?.title ?? '') ||
+            this.guideMeta.hiddenGroups().has(channel.group?.title ?? '') ||
             (channelHiddenTest(this.channelVisibility())?.(
                 m3uChannelIdentity(channel)
             ) ??
