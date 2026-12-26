@@ -159,6 +159,33 @@ describe('GridListComponent', () => {
         expect(rating.injector.get(MatTooltip).message).toBe(key);
     });
 
+    it('puts year and rating in one line under the title, off the cover', () => {
+        fixture.componentRef.setInput('items', [
+            { name: 'Copper Rain', year: '2025', rating: '8.1' },
+            { name: 'Night Shift' },
+        ]);
+        fixture.detectChanges();
+
+        const cards = fixture.nativeElement.querySelectorAll('mat-card');
+        const meta = cards[0].querySelector('.title + .card-meta');
+        expect(meta.querySelector('span').textContent).toBe('2025');
+        expect(meta.querySelector('.rating').textContent).toContain('8.1');
+        expect(
+            cards[0].querySelector('.card-thumbnail-container').textContent
+        ).not.toContain('8.1');
+        expect(cards[1].querySelector('.card-meta')).toBeNull();
+    });
+
+    it('leaves a rating off channel cards', () => {
+        fixture.componentRef.setInput('variant', 'logo');
+        fixture.componentRef.setInput('type', 'live');
+        fixture.componentRef.setInput('items', [
+            { name: 'Aurora News', rating: '7.2' },
+        ]);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).not.toContain('7.2');
+    });
+
     it('renders live logo cards with stream icons', () => {
         fixture.componentRef.setInput('items', [
             {
@@ -315,6 +342,41 @@ describe('GridListComponent', () => {
         // visually-hidden text for assistive technology.
         const srText = badge.query(By.css('.visually-hidden'));
         expect(srText.nativeElement.textContent).toContain('CATCHUP_AVAILABLE');
+    });
+
+    it('says on a grouped card how many versions it stands for', () => {
+        fixture.componentRef.setInput('items', [
+            { title: 'Red Harbor', versionCount: 3 },
+            { title: 'Blue River' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+        expect(
+            fixture.debugElement.queryAll(
+                By.css('[data-test-id="grid-versions-badge"]')
+            )
+        ).toHaveLength(1);
+    });
+
+    it('lists the formats of a grouped card in the line below its title', () => {
+        fixture.componentRef.setInput('items', [
+            {
+                title: 'Red Harbor',
+                versionCount: 2,
+                versionFormats: ['4K', 'HD'],
+            },
+            { title: 'Blue River', versionCount: 3, versionFormats: ['4K'] },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+        const texts = (id: string) =>
+            fixture.debugElement
+                .queryAll(By.css(`[data-test-id="${id}"]`))
+                .map((element) => element.nativeElement.textContent.trim());
+        expect(texts('grid-version-formats')).toEqual(['4K · HD', '4K']);
+        expect(texts('grid-meta')).toEqual(['4K · HD', '4K']);
+        // Only where the formats do not account for every version.
+        expect(texts('grid-versions-badge')).toHaveLength(1);
     });
 
     it('hides the catch-up badge for live cards without a playable archive', () => {
@@ -476,6 +538,58 @@ describe('GridListComponent posters-only wall', () => {
         expect(overlay().nativeElement.classList).not.toContain(
             'cover-title-overlay--pinned'
         );
+    });
+
+    it('moves the rating into the overlay and keeps it readable', () => {
+        fixture.componentRef.setInput('items', [
+            { title: 'Copper Rain', poster_url: 'rain.jpg', rating: '8.1' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+
+        expect(overlay().nativeElement.textContent).toContain('8.1');
+        expect(
+            fixture.debugElement.query(By.css('mat-card > .visually-hidden'))
+                .nativeElement.textContent
+        ).toBe('8.1');
+    });
+
+    it('names the formats of a grouped card on the cover and in the overlay', () => {
+        fixture.componentRef.setInput('items', [
+            {
+                title: 'Red Harbor',
+                poster_url: 'red-harbor.jpg',
+                rating: '8',
+                versionCount: 2,
+                versionFormats: ['4K', 'HD'],
+            },
+            {
+                title: 'Blue River',
+                poster_url: 'blue-river.jpg',
+                versionCount: 3,
+                versionFormats: ['4K'],
+            },
+            { title: 'Green Hill', poster_url: 'green-hill.jpg' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+
+        const texts = (selector: string) =>
+            fixture.debugElement
+                .queryAll(By.css(selector))
+                .map((element) =>
+                    element.nativeElement.textContent
+                        .replace(/\s+/g, ' ')
+                        .trim()
+                );
+        expect(texts('[data-test-id="grid-versions-badge"]')).toEqual([
+            '4K · HD',
+            'PORTALS.MULTI_SOURCE.VERSIONS',
+        ]);
+        const meta = texts('.cover-title-overlay__meta');
+        expect(meta).toHaveLength(2);
+        expect(meta[0]).toMatch(/8\.0.*4K · HD$/);
+        expect(meta[1]).toMatch(/^4K.*VERSIONS$/);
     });
 
     it('pins the overlay open when the item has no cover to identify it', () => {

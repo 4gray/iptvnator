@@ -19,11 +19,8 @@ import {
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
 import { isLabEnabled, LAB_DEFINITIONS } from '@iptvnator/shared/interfaces';
-import {
-    injectTranslationTick,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
     parseWorkspaceShellRoute,
     WorkspacePortalContext,

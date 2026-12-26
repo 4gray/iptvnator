@@ -1,219 +1,79 @@
 @use '../../../../../../ui/styles/breakpoints' as bp;
+
 :host {
     display: block;
-    --shortcut-surface: var(--app-widget-bg, #1e2330);
-    --shortcut-surface-raised: var(--app-widget-header-bg, #232840);
-    --shortcut-text: var(--app-heading-color, #d8dce8);
-    --shortcut-muted: var(--app-body-color, #8b93a8);
-    --shortcut-border: var(--app-separator, rgba(255, 255, 255, 0.14));
-    --shortcut-accent: var(--app-selection-color, #78adff);
-    --shortcut-panel-bg: color-mix(
-        in srgb,
-        var(--shortcut-surface) 86%,
-        var(--shortcut-surface-raised) 14%
-    );
-    --shortcut-panel-hover: color-mix(
-        in srgb,
-        var(--shortcut-accent) 10%,
-        var(--shortcut-surface-raised) 90%
-    );
-    --shortcut-key-bg: color-mix(
-        in srgb,
-        var(--shortcut-surface-raised) 88%,
-        white 12%
-    );
-    --shortcut-key-shadow: color-mix(in srgb, black 24%, transparent);
 }
 
 .shortcuts-dialog__platform {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 32px;
-    padding: 0 10px;
-    color: var(--shortcut-muted);
-    background: color-mix(
-        in srgb,
-        var(--shortcut-surface-raised) 82%,
-        var(--shortcut-surface) 18%
-    );
-    border: 1px solid var(--shortcut-border);
-    border-radius: 8px;
-    font-size: var(--app-text-xs);
-    font-weight: 600;
-    line-height: 1;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
     white-space: nowrap;
-
-    mat-icon {
-        width: 17px;
-        height: 17px;
-        font-size: 17px;
-    }
 }
 
 .shortcuts-dialog__groups {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: var(--app-space-6) var(--app-space-8);
 }
 
 .shortcuts-dialog__group {
     min-width: 0;
-    background: var(--shortcut-panel-bg);
-    border: 1px solid var(--shortcut-border);
-    border-radius: 8px;
-    overflow: hidden;
-}
 
-.shortcuts-dialog__group-header {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-height: 38px;
-    padding: 8px 12px;
-    border-bottom: 1px solid
-        color-mix(in srgb, var(--shortcut-border) 72%, transparent);
-}
-
-.shortcuts-dialog__group-icon,
-.shortcuts-dialog__action-icon {
-    display: inline-grid;
-    flex: 0 0 auto;
-    place-items: center;
-    border-radius: 7px;
-}
-
-.shortcuts-dialog__group-icon {
-    width: 28px;
-    height: 28px;
-    color: var(--shortcut-accent);
-    background: color-mix(in srgb, var(--shortcut-accent) 12%, transparent);
-
-    mat-icon {
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
+    h3 {
+        margin: 0 0 var(--app-space-1);
+        color: var(--app-heading-color);
+        font-size: var(--app-text-md);
+        font-weight: 600;
+        line-height: 1.4;
     }
-}
-
-.shortcuts-dialog__group h3 {
-    margin: 0;
-    color: var(--shortcut-text);
-    font-size: var(--app-text-xs);
-    font-weight: 700;
-    line-height: 1.2;
-    text-transform: uppercase;
-}
-
-.shortcuts-dialog__rows {
-    display: grid;
-    gap: 1px;
 }
 
 .shortcuts-dialog__row {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) max-content;
-    gap: 10px;
+    display: flex;
     align-items: center;
-    min-height: 42px;
-    padding: 7px 10px;
-    font-size: var(--app-text-md);
-    line-height: 1.35;
-    transition:
-        background-color 140ms ease,
-        transform 140ms ease;
-
-    &:hover {
-        background: var(--shortcut-panel-hover);
-    }
-}
-
-.shortcuts-dialog__action-icon {
-    width: 28px;
-    height: 28px;
-    color: var(--shortcut-muted);
-    background: color-mix(
-        in srgb,
-        var(--shortcut-surface-raised) 78%,
-        var(--shortcut-surface) 22%
-    );
-
-    mat-icon {
-        width: 17px;
-        height: 17px;
-        font-size: 17px;
-    }
-}
-
-.shortcuts-dialog__label {
-    min-width: 0;
-    color: var(--shortcut-text);
-    font-size: var(--app-text-md);
+    justify-content: space-between;
+    gap: var(--app-space-3);
+    min-height: 32px;
+    padding: var(--app-space-1) 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.4;
 }
 
 .shortcuts-dialog__chords {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px 8px;
-    min-width: 0;
+    flex: none;
+    gap: var(--app-space-2);
 }
 
 .shortcuts-dialog__chord {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
 }
 
 .shortcuts-dialog__joiner {
-    color: var(--shortcut-muted);
-    font-size: var(--app-text-2xs);
-    font-weight: 700;
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
 }
 
 .shortcuts-dialog__chord kbd {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    min-height: 27px;
-    padding: 2px 8px 3px;
-    color: var(--shortcut-text);
-    background: var(--shortcut-key-bg);
-    border: 1px solid var(--shortcut-border);
-    border-radius: 6px;
-    box-shadow:
-        inset 0 -2px 0 var(--shortcut-key-shadow),
-        0 1px 0 color-mix(in srgb, white 28%, transparent);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    box-sizing: border-box;
+    min-width: 24px;
+    padding: var(--app-space-1) var(--app-space-2);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-on-surface) 8%, transparent);
+    color: var(--app-heading-color);
+    font-family: var(--app-font-mono);
     font-size: var(--app-text-xs);
-    font-weight: 700;
-    line-height: 1;
+    font-weight: 500;
+    line-height: 16px;
+    text-align: center;
     white-space: nowrap;
-}
-
-.shortcuts-dialog__chord kbd.shortcuts-dialog__keycap--modifier {
-    min-width: 38px;
-    color: var(--app-selection-text-color);
-    border-color: color-mix(
-        in srgb,
-        var(--shortcut-accent) 34%,
-        var(--shortcut-border)
-    );
 }
 
 @include bp.width-below(phone) {
     .shortcuts-dialog__groups {
         grid-template-columns: 1fr;
-    }
-
-    .shortcuts-dialog__row {
-        grid-template-columns: 28px minmax(0, 1fr);
-        gap: 8px 10px;
-    }
-
-    .shortcuts-dialog__chords {
-        grid-column: 2;
-        justify-content: flex-start;
     }
 }

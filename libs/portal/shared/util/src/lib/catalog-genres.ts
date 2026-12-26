@@ -43,6 +43,9 @@ export interface CatalogGenreFacet {
     readonly count: number;
 }
 
+/** A provider's genre text and how many items carry it. */
+type CountedGenreText = readonly [text: string, items: number];
+
 export interface CatalogGenreSummary {
     /** Items in the list */
     readonly total: number;
@@ -204,15 +207,50 @@ export function catalogGenreKeys(text: unknown): readonly CatalogGenreKey[] {
 export function buildCatalogGenreFacets(
     items: readonly unknown[]
 ): CatalogGenreFacet[] {
-    const counts = new Array<number>(CATALOG_GENRE_KEYS.length).fill(0);
-    for (const item of items) {
-        let mask = catalogItemGenreMask(item);
-        while (mask !== 0) {
-            const lowest = mask & -mask;
-            counts[31 - Math.clz32(lowest)] += 1;
-            mask ^= lowest;
-        }
+    const counts = emptyGenreCounts();
+    for (const item of items)
+        addToCounts(counts, catalogItemGenreMask(item), 1);
+    return facetsOf(counts);
+}
+
+/**
+ * The same for a list known only by its distinct genre texts and how many
+ * items carry each.
+ */
+export function buildGenreTextFacets(
+    texts: readonly CountedGenreText[]
+): CatalogGenreFacet[] {
+    const counts = emptyGenreCounts();
+    for (const [text, items] of texts) {
+        addToCounts(counts, genreMask(text), items);
     }
+    return facetsOf(counts);
+}
+
+/** The texts that name the genre, as the provider wrote them. */
+export function genreTextsNaming(
+    texts: readonly CountedGenreText[],
+    genre: CatalogGenreKey
+): string[] {
+    const bit = 1 << CATALOG_GENRE_KEYS.indexOf(genre);
+    return texts
+        .filter(([text]) => (genreMask(text) & bit) !== 0)
+        .map(([text]) => text);
+}
+
+const emptyGenreCounts = () =>
+    new Array<number>(CATALOG_GENRE_KEYS.length).fill(0);
+
+function addToCounts(counts: number[], genres: number, items: number): void {
+    let mask = genres;
+    while (mask !== 0) {
+        const lowest = mask & -mask;
+        counts[31 - Math.clz32(lowest)] += items;
+        mask ^= lowest;
+    }
+}
+
+function facetsOf(counts: readonly number[]): CatalogGenreFacet[] {
     return CATALOG_GENRE_KEYS.map((key, bit) => ({ key, count: counts[bit] }))
         .filter((facet) => facet.count > 0)
         .sort((a, b) => b.count - a.count);

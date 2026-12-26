@@ -11,7 +11,8 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { injectTranslationTick, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
     ContentCardComponent,

@@ -9,6 +9,7 @@ import {
     Validators,
 } from '@angular/forms';
 import {
+    DEFAULT_COUCH_CHANNEL_OFFSET,
     AppUpdateChannel,
     CoverSize,
     DEFAULT_APP_UPDATE_CHANNEL,
@@ -129,6 +130,16 @@ export function createSettingsForm(
         vlcPlayerArguments: '',
         vlcReuseInstance: false,
         remoteControl: false,
+        couchMode: false,
+        couchChannelOffset: [
+            DEFAULT_COUCH_CHANNEL_OFFSET,
+            [
+                Validators.min(-1000),
+                Validators.max(1000),
+                Validators.pattern(/^-?\d+$/),
+            ],
+        ],
+        couchResumeLastChannel: true,
         remoteControlPort: [
             8765,
             [
@@ -146,6 +157,7 @@ export function createSettingsForm(
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
+        groupMovieVersions: false,
         collectionScope: 'switch' as CollectionScopeSetting,
         ...(supportsEpg
             ? {
@@ -276,6 +288,23 @@ function epgPreferenceFlags(
     };
 }
 
+/** The couch mode settings of the form value (a function of its own to keep
+ * `createSettingsFromFormValue` within the size limit). */
+function couchSettings(
+    value: ReturnType<SettingsForm['getRawValue']>
+): Pick<
+    Settings,
+    'couchMode' | 'couchChannelOffset' | 'couchResumeLastChannel'
+> {
+    return {
+        couchMode: value.couchMode ?? false,
+        couchChannelOffset: Number(
+            value.couchChannelOffset ?? DEFAULT_COUCH_CHANNEL_OFFSET
+        ),
+        couchResumeLastChannel: value.couchResumeLastChannel ?? true,
+    };
+}
+
 /**
  * The audio and subtitle language rows ('' means no preference) and the
  * answer about looking intro times up online.
@@ -349,6 +378,7 @@ export function createSettingsFromFormValue(
         ),
         vlcReuseInstance: value.vlcReuseInstance ?? false,
         remoteControl: value.remoteControl ?? false,
+        ...couchSettings(value),
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
         recordingFolder: value.recordingFolder ?? '',
         embeddedMpvNativeView: value.embeddedMpvNativeView ?? false,
@@ -360,6 +390,7 @@ export function createSettingsFromFormValue(
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
+        groupMovieVersions: value.groupMovieVersions === true,
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,

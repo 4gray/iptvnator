@@ -10,7 +10,8 @@ import {
     EpgActions,
     resolveChannelEpgLookupKey,
 } from '@iptvnator/m3u-state';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
