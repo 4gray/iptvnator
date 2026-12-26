@@ -337,6 +337,78 @@ describe('native source transport and connection IPC', () => {
         expect(requestWithValidatedRedirects).not.toHaveBeenCalled();
     });
 
+    it('sends scoped category selections only through the explicitly connected hosted library worker', async () => {
+        const apiUrl = 'http://127.0.0.1:4334/api';
+        const instanceId = 'synthetic-hosted-instance';
+        const request = jest.fn(async ({ path }: { path: string }) => ({
+            status: 200,
+            body:
+                path === '/v1/instance'
+                    ? {
+                          ...instance,
+                          instanceId,
+                          capabilities: ['sources-v1', 'category-selection-v1'],
+                      }
+                    : {},
+            etag: '"category-revision"',
+        }));
+        setHostedServerSession({
+            instanceId,
+            code: 'synthetic-host-code',
+            request,
+        });
+        jest.mocked(store.get).mockReturnValue(instanceId);
+        const read = {
+            operation: 'category-selection-read',
+            id: 'hosted-source-only',
+            scope: 'profile:11111111-1111-4111-8111-111111111111',
+            categorySelection: { section: 'movie' },
+        };
+        jest.mocked(readSourceServerConfig).mockReturnValue(null);
+        await expect(handler(SOURCE_SYNC_REQUEST)({}, read)).rejects.toThrow(
+            'SOURCE_SYNC.OFFLINE'
+        );
+        expect(request).not.toHaveBeenCalled();
+        jest.mocked(readSourceServerConfig).mockReturnValue({
+            apiUrl,
+            instanceId,
+            hosted: true,
+        });
+        await handler(SOURCE_SYNC_REQUEST)({}, read);
+        expect(request.mock.calls.at(-1)?.[0]).toEqual({
+            path: '/v1/playlists/hosted-source-only/category-selection?section=movie&scope=profile%3A11111111-1111-4111-8111-111111111111',
+            method: 'GET',
+            headers: { 'X-IPTVnator-Instance-Id': instanceId },
+            body: undefined,
+        });
+        const patch = {
+            sourceIncarnation: 'hosted-incarnation',
+            changes: [{ categoryId: '007', enabled: false }],
+        };
+        await handler(SOURCE_SYNC_REQUEST)(
+            {},
+            {
+                ...read,
+                operation: 'category-selection-update',
+                revision: '"category-revision"',
+                categorySelection: { section: 'movie', patch },
+            }
+        );
+        expect(request.mock.calls.at(-1)?.[0]).toEqual({
+            path: '/v1/playlists/hosted-source-only/category-selection?section=movie&scope=profile%3A11111111-1111-4111-8111-111111111111',
+            method: 'PATCH',
+            headers: {
+                'X-IPTVnator-Instance-Id': instanceId,
+                'If-Match': '"category-revision"',
+            },
+            body: patch,
+        });
+        expect(requestWithValidatedRedirects).not.toHaveBeenCalled();
+        expect(JSON.stringify(request.mock.calls)).not.toContain(
+            'synthetic-host-code'
+        );
+    });
+
     it('sends profile targets over the hosted worker transport', async () => {
         const apiUrl = 'http://127.0.0.1:4334/api';
         const instanceId = 'synthetic-hosted-instance';

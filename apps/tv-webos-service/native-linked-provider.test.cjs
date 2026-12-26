@@ -1,0 +1,43 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {registerLinkedProvider}=require('./native-linked-provider.cjs');
+const app='com.iptvnator.tv.fixture', instanceId='fixture', key='a'.repeat(43);
+const input={backend:'https://library.example/api',instanceId,token:'synthetic-token',deviceKey:key,sourceId:'source',sourceEtag:'"revision"',mode:'server',action:'get_series_info',mediaId:'42'};
+function fixture(fast, refusal=200, expected=instanceId){
+    const calls=[], handlers={};
+    const send=(target,path,method,headers,body,max,timeout,callback)=>{
+        calls.push({target,path,method,headers,body});
+        let status=200, value;
+        if(path==='/v1/instance')value={service:'iptvnator',apiVersion:1,storage:'server',instanceId:expected,auth:'token',capabilities:['xtream-catalogue-v1'].concat(fast?['xtream-linked-provider-meta-v1']:[])};
+        else if(path==='/v1/playlists/source')value={_id:'source',serverUrl:'https://provider.example',username:'synthetic-user',password:'synthetic-pass'};
+        else if(path==='/provider-targets')value={targetId:'f'.repeat(64)};
+        else {if(path.includes('/provider-meta'))status=refusal; value={payload:{info:{name:'Synthetic series'}}};}
+        const timer=setTimeout(()=>callback(null,{status,headers:{etag:'"revision"'},body:JSON.stringify(value)}),80);
+        return ()=>clearTimeout(timer);
+    };
+    registerLinkedProvider({register:(name,handler)=>handlers[name]=handler},app,()=>{throw Error('unexpected chunk')},send);
+    const call=(payload=input,sender=app)=>new Promise(resolve=>handlers.linkedProviderMeta({payload,sender,respond:resolve}));
+    return {calls,call};
+}
+test('advertised exact metadata endpoint requires two HTTP hops instead of six, no provider credential leaves client',async()=>{
+    const fast=fixture(true), old=fixture(false);
+    const before=Date.now();const result=await fast.call();const fastMs=Date.now()-before;
+    const oldStart=Date.now();const previous=await old.call();const oldMs=Date.now()-oldStart;
+    assert.equal(result.status,200);assert.equal(result.sourceFenced,true);assert.equal(previous.sourceFenced,undefined);
+    assert.equal(fast.calls.length,2);assert.equal(old.calls.length,6);
+    assert.equal(fast.calls[1].path,'/v1/playlists/source/provider-meta?action=get_series_info&mediaId=42');
+    assert.equal(fast.calls[1].headers['If-Match'],'"revision"');assert.equal(fast.calls[1].headers['X-IPTVnator-Device-Key'],key);
+    assert.equal(fast.calls[0].headers['X-IPTVnator-Device-Key'],undefined);
+    assert.ok(fast.calls.every(c=>!JSON.stringify(c).includes('synthetic-pass')));
+    console.log(`Synthetic 80ms/hop: fast ${fastMs}ms / old ${oldMs}ms`);
+});
+test('advertised endpoint refusal never falls back to legacy credential route',async()=>{
+    const f=fixture(true,412);const r=await f.call();assert.equal(r.status,412);assert.equal(r.sourceFenced,undefined);assert.equal(f.calls.length,2);
+});
+test('identity change or foreign sender stops before device key or provider request',async()=>{
+    const f=fixture(true,200,'foreign');assert.equal((await f.call()).returnValue,false);assert.equal(f.calls.length,1);assert.equal(f.calls[0].headers['X-IPTVnator-Device-Key'],undefined);
+    assert.equal((await f.call(input,'foreign.app')).returnValue,false);assert.equal(f.calls.length,1);
+});
+test('account authentication still uses exact older path with no false server fence',async()=>{
+    const f=fixture(true);const r=await f.call({...input,action:'account-default',mediaId:undefined});assert.equal(r.status,200);assert.equal(r.sourceFenced,undefined);assert.equal(f.calls.length,6);
+});

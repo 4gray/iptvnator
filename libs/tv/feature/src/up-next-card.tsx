@@ -8,7 +8,7 @@ import {
 } from 'preact/hooks';
 import type { RefCallback, RefObject } from 'preact';
 import { AutoplayStreak } from '@iptvnator/shared/interfaces';
-import { focusKey, restoreFocus } from '@iptvnator/tv/ui';
+import { focusKey, restoreFocus, tvDisplayTitle } from '@iptvnator/tv/ui';
 import {
     episodeCode,
     isBackKey,
@@ -318,7 +318,7 @@ export function UpNextCard({
             class={`tv-up-next${collapsed ? ' tv-up-next--collapsed' : ''}`}
             data-focus={FOCUS_KEY}
             onClick={play}
-            aria-label={`Up next: ${code}${card.next.title ? ` – ${card.next.title}` : ''}`}
+            aria-label={`Up next: ${code}${card.next.title ? ` – ${tvDisplayTitle(card.next.title)}` : ''}`}
         >
             {collapsed ? null : (
                 <span class="tv-up-next__thumb" aria-hidden="true">
@@ -378,7 +378,9 @@ export function UpNextCard({
                 </span>
                 {collapsed ? null : (
                     <>
-                        <span class="tv-up-next__title">{card.next.title}</span>
+                        <span class="tv-up-next__title">
+                            {tvDisplayTitle(card.next.title)}
+                        </span>
                         <span class="tv-up-next__hint">
                             OK to play · Back to hide
                         </span>

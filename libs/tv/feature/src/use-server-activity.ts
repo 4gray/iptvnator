@@ -1,3 +1,4 @@
+import { libraryCredentialKey } from '@iptvnator/tv/data-access';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
     ACTIVITY_EPISODE_LOOKUP_LIMIT,
@@ -23,14 +24,19 @@ import { createRandomId } from '@iptvnator/shared/interfaces';
 
 function client(data: UserData) {
     const library = data.library!;
-    return new ServerLibrary(library.url, library.token, library.instanceId);
+    return new ServerLibrary(
+        library.url,
+        library.token,
+        library.instanceId,
+        library.access
+    );
 }
 function sameLibrary(a: UserData, b: UserData) {
     return (
         !!a.library &&
         a.library.url === b.library?.url &&
         a.library.instanceId === b.library.instanceId &&
-        a.library.token === b.library.token &&
+        libraryCredentialKey(a.library) === libraryCredentialKey(b.library) &&
         favoritePersonalScope(a) === favoritePersonalScope(b)
     );
 }
@@ -295,7 +301,7 @@ function useActivityRefresh(
         user.data.activityReadConsent?.generation,
         user.data.library?.url,
         user.data.library?.instanceId,
-        user.data.library?.token,
+        libraryCredentialKey(user.data.library),
         user.data.sources,
         playing,
     ]);

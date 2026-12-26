@@ -124,6 +124,47 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     expect(localLists).toEqual([]);
     await page.unroute(homeRoute);
 
+    // Live search stays within the selected category and uses server-filtered
+    // pages, never downloads the provider's whole channel list.
+    await nav(page, 'TV');
+    const search = page.getByRole('searchbox', { name: 'Search channels' });
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    const channelTitle = await page
+        .locator('.channel strong')
+        .first()
+        .innerText();
+    const searched = page.waitForResponse((r) => {
+        const q = new URL(r.url()).searchParams;
+        return (
+            r.url().includes('/catalog?') &&
+            q.get('kind') === 'live' &&
+            q.get('q') === channelTitle &&
+            r.ok()
+        );
+    });
+    await fillTvField(search, channelTitle);
+    const liveResult = await (await searched).json();
+    expect(liveResult.items.length).toBeGreaterThan(0);
+    await expect(page.locator('.channel strong').first()).toHaveText(
+        channelTitle
+    );
+    await expect(search).toBeFocused();
+    const noMatch = page.waitForResponse((r) => {
+        const q = new URL(r.url()).searchParams;
+        return (
+            r.url().includes('/catalog?') &&
+            q.get('kind') === 'live' &&
+            q.get('q') === 'synthetic-no-match-xyz' &&
+            r.ok()
+        );
+    });
+    await search.fill('synthetic-no-match-xyz');
+    expect((await (await noMatch).json()).items).toHaveLength(0);
+    await expect(page.getByText('No matching channels.')).toBeVisible();
+    await search.fill('');
+    await expect(page.locator('.channel strong').first()).toBeVisible();
+    expect(localLists).toEqual([]);
+
     const response = page.waitForResponse(
         (r) =>
             r.url().includes('/catalog?') &&
@@ -194,8 +235,33 @@ test('linked Xtream server browsing pages actual indexed titles, cancels searche
     });
     try {
         const search = page.getByLabel('Search this source');
+        const first = page.locator('.poster-card').first();
+        const previousTitle = await first.locator('strong').innerText();
+        const original = await first.elementHandle();
+        const initialBox = await first.boundingBox();
+        const beforeQuery = catalogue.length;
         await fillTvField(search, 'synthetic-held-query');
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toHaveAttribute('aria-busy', 'true');
+        await expect(
+            page.getByText('Searching...', { exact: true })
+        ).toBeVisible();
+        expect(
+            await original!.evaluate(
+                (node) => node === document.querySelector('.poster-card')
+            )
+        ).toBe(true);
+        expect(await first.boundingBox()).toEqual(initialBox);
         await began;
+        await expect(first.locator('strong')).toHaveText(previousTitle);
+        await expect(search).toBeFocused();
+        expect(
+            catalogue
+                .slice(beforeQuery)
+                .filter(
+                    (u) => u.searchParams.get('q') === 'synthetic-held-query'
+                )
+        ).toHaveLength(1);
         await fillTvField(search, 'none-of-these-titles-exist');
         await expect(page.locator('.poster-card')).toHaveCount(0);
         await expect(
