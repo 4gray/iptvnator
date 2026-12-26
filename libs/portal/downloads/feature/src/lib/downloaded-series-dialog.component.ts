@@ -10,7 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import type { DownloadItem } from '@iptvnator/services';
+import type { DownloadItem } from '@iptvnator/services/downloads';
 import { TranslatePipe } from '@ngx-translate/core';
 import type {
     DownloadItemAction,

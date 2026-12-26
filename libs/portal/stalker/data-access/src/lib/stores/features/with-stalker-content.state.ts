@@ -1,6 +1,10 @@
 import type { StateSignals, WritableStateSource } from '@ngrx/signals';
+import type { CatalogGenreKey } from '@iptvnator/portal/shared/util';
 import { ParentalLockService } from '@iptvnator/services';
-import { type PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    type PlaylistMeta,
+    type StalkerCatalogGenreText,
+} from '@iptvnator/shared/interfaces';
 import {
     StalkerCategoryItem,
     StalkerContentItem,
@@ -29,6 +33,15 @@ export function withheldStalkerCategoryIds(
         contentType,
         playlist?.hiddenStalkerCategories?.[contentType]
     );
+}
+
+/** The genre texts of one list, as the local copy counted them. */
+export interface StalkerGenreTexts {
+    /** Portal, section and category. */
+    scope: string;
+    /** The scope plus search, order and visibility. */
+    listKey: string;
+    texts: readonly StalkerCatalogGenreText[];
 }
 
 /**
@@ -66,6 +79,10 @@ export interface StalkerContentState {
      */
     appendError: unknown;
     isContentRetrying: boolean;
+    /** Genres of the list on screen; `null` unless the copy serves it. */
+    genreTexts: StalkerGenreTexts | null;
+    /** The chosen genre and the category it was chosen in. */
+    genreChoice: { scope: string; genre: CatalogGenreKey } | null;
 }
 
 export const initialContentState: StalkerContentState = {
@@ -84,6 +101,8 @@ export const initialContentState: StalkerContentState = {
     contentError: null,
     appendError: null,
     isContentRetrying: false,
+    genreTexts: null,
+    genreChoice: null,
 };
 
 interface StalkerCategoryResponseItem {
@@ -131,6 +150,7 @@ export function catalogWindowKey(params: {
     category: string | null | undefined;
     search: string;
     sortBy: string | null;
+    genre?: CatalogGenreKey | null;
     visibilityKey: string;
 }): string {
     return JSON.stringify([
@@ -140,6 +160,7 @@ export function catalogWindowKey(params: {
         params.category,
         params.search,
         params.sortBy,
+        params.genre ?? null,
         params.visibilityKey,
     ]);
 }

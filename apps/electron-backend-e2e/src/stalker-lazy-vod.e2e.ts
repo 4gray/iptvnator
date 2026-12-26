@@ -25,7 +25,7 @@ for (const endpoint of ['portal.php', 'stalker_portal/server/load.php']) {
                 portalUrl: `${stalkerMockServer}/${endpoint}`,
             });
             await app.mainWindow
-                .getByRole('button', { name: 'Fixture Paginated', exact: true })
+                .getByRole('button', { name: /^Fixture Paginated( |$)/ })
                 .click();
             const episodes = app.mainWindow.locator('.episode-item');
             await expect(episodes).toHaveCount(58);
@@ -93,12 +93,14 @@ for (const [title, movie, season] of [
                 `${stalkerMockServer}/stream/issue1844/${movie}/1.mp4`
             );
 
+            // The card reads its title first, then the year and rating.
+            const cardName = new RegExp(`^${title}( |$)`);
             await addStalkerPortal(app.mainWindow, {
                 macAddress: mac,
                 name: 'Issue 1844 local fixture',
             });
             await expect(
-                app.mainWindow.getByRole('button', { name: title, exact: true })
+                app.mainWindow.getByRole('button', { name: cardName })
             ).toBeVisible({ timeout: 20000 });
             // Dedicated portal search is another independent entry point.
             await app.mainWindow
@@ -112,7 +114,7 @@ for (const [title, movie, season] of [
             ).toBeVisible();
             await fillWorkspaceSearch(app.mainWindow, title);
             await expect(
-                app.mainWindow.getByRole('button', { name: title, exact: true })
+                app.mainWindow.getByRole('button', { name: cardName })
             ).toBeVisible();
             await app.mainWindow
                 .getByRole('link', { name: 'Movies', exact: true })
@@ -120,7 +122,7 @@ for (const [title, movie, season] of [
             // Wildcard category search, then the explicit category: separate from playback.
             await fillWorkspaceSearch(app.mainWindow, title);
             await expect(
-                app.mainWindow.getByRole('button', { name: title, exact: true })
+                app.mainWindow.getByRole('button', { name: cardName })
             ).toBeVisible();
             await fillWorkspaceSearch(app.mainWindow, '');
             await app.mainWindow
@@ -129,7 +131,7 @@ for (const [title, movie, season] of [
                 .click();
             await fillWorkspaceSearch(app.mainWindow, title);
             await app.mainWindow
-                .getByRole('button', { name: title, exact: true })
+                .getByRole('button', { name: cardName })
                 .click();
             const episodes = app.mainWindow.locator('.episode-item');
             await expect(episodes).toHaveCount(2, { timeout: 20000 });
@@ -221,7 +223,7 @@ for (const collection of ['favorites', 'recentlyViewed'] as const) {
             else await openGlobalRecent(app.mainWindow);
             await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await app.mainWindow
-                .getByRole('button', { name: 'Fixture Alpha', exact: true })
+                .getByRole('button', { name: /^Fixture Alpha( |$)/ })
                 .click();
             const episodes = app.mainWindow.locator('.episode-item');
             await expect(episodes).toHaveCount(2);

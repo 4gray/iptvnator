@@ -9,7 +9,7 @@ import {
     PlaybackPositionData,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService } from '@iptvnator/services/downloads';
 import { SeasonContainerComponent } from './season-container.component';
 
 // The episode list of the selected season: the "now playing / continue"

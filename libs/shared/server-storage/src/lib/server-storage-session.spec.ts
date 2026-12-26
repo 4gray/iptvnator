@@ -6,9 +6,9 @@ import {
     PlaylistStorageBackend,
     RuntimeCapabilitiesService,
     writeServerAccessToken,
-    takeSlowStart,
     ServerStorageStatusService,
 } from '@iptvnator/services';
+import { takeSlowStart } from '@iptvnator/services/server-slow-start';
 import { SERVER_STORAGE_CONFIG } from './server-storage.config';
 import { ServerStorageSession } from './server-storage-session';
 

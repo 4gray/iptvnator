@@ -70,6 +70,8 @@ export class SettingsAppearanceSectionComponent {
     readonly form = input.required<FormGroup>();
     readonly themeOptions = input.required<ThemeOption[]>();
     readonly coverSizeOptions = input.required<CoverSizeOption[]>();
+    /** Desktop only: elsewhere no movie page offers the grouped versions. */
+    readonly supportsVodMultiSource = input(false);
     readonly selectTheme = output<Theme>();
     readonly selectSystemTheme = output<{ mode: ThemeMode; theme: Theme }>();
     readonly selectThemeAccent = output<ThemeAccent | null>();

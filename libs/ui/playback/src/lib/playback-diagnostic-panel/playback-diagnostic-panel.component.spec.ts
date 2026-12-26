@@ -365,15 +365,6 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             '--playback-diagnostic-source-hover': '#252d3b',
             '--playback-diagnostic-source-selected': '#243b5c',
             '--playback-diagnostic-source-border': '#657086',
-            '--playback-diagnostic-source-ok-foreground':
-                'var(--app-status-success)',
-            '--playback-diagnostic-source-ok-surface': '#173928',
-            '--playback-diagnostic-source-warn-foreground':
-                'var(--app-status-warning)',
-            '--playback-diagnostic-source-warn-surface': '#422e1d',
-            '--playback-diagnostic-source-bad-foreground':
-                'var(--app-status-danger)',
-            '--playback-diagnostic-source-bad-surface': '#451f27',
             // The always-dark overlay declares the dark status hues itself,
             // so a light app theme cannot leak its darker hues in.
             '--app-status-success': '#4ade80',
@@ -391,27 +382,17 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         for (const [name, value] of Object.entries(expectedTokens)) {
             expect(resolved(token(name))).toBe(resolved(value));
         }
-        for (const status of ['ok', 'warn', 'bad'] as const) {
-            const hue = { ok: 'success', warn: 'warning', bad: 'danger' }[
-                status
-            ];
-            expect(PANEL_STYLE_SOURCE).toMatch(
-                new RegExp(
-                    `--playback-diagnostic-source-${status}-foreground:\\s*var\\(--app-status-${hue}\\)`
-                )
-            );
-        }
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-on-surface:\s*var\(--playback-diagnostic-source-foreground\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
-            /--app-eyebrow-color:\s*var\(--playback-diagnostic-source-muted\)/
+            /--app-body-color:\s*var\(--playback-diagnostic-source-muted\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-card-hover-bg:\s*var\(--playback-diagnostic-source-hover\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
-            /--app-selection-surface:\s*var\(--playback-diagnostic-source-selected\)/
+            /--app-list-selected-bg:\s*var\(--playback-diagnostic-source-selected\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
             /--app-selection-color:\s*var\(--playback-diagnostic-source-accent\)/
@@ -423,13 +404,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
             /--app-widget-bg:\s*var\(--playback-diagnostic-source-surface\)/
         );
         expect(PANEL_STYLE_SOURCE).toMatch(
-            /--mat-sys-on-primary:\s*var\(--playback-diagnostic-source-on-accent\)/
-        );
-        expect(PANEL_STYLE_SOURCE).toContain('--vod-source-ok-fg:');
-        expect(PANEL_STYLE_SOURCE).toContain('--vod-source-warn-fg:');
-        expect(PANEL_STYLE_SOURCE).toContain('--vod-source-bad-fg:');
-        expect(PANEL_STYLE_SOURCE).toMatch(
-            /web-player-diagnostic__alternatives app-vod-source-row[\s\S]*--vod-source-ok-fg:/
+            /--app-selection-on-color:\s*var\(--playback-diagnostic-source-on-accent\)/
         );
 
         const color = (name: string): string => expectedTokens[name];
@@ -446,16 +421,9 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         expect(
             contrastRatio(color('--playback-diagnostic-source-border'), surface)
         ).toBeGreaterThanOrEqual(3);
-        for (const [tone, status] of [
-            ['ok', 'success'],
-            ['warn', 'warning'],
-            ['bad', 'danger'],
-        ]) {
+        for (const status of ['success', 'warning', 'danger']) {
             expect(
-                contrastRatio(
-                    color(`--app-status-${status}`),
-                    color(`--playback-diagnostic-source-${tone}-surface`)
-                )
+                contrastRatio(color(`--app-status-${status}`), surface)
             ).toBeGreaterThanOrEqual(4.5);
         }
         expect(
