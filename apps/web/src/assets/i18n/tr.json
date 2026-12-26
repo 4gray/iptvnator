@@ -3451,7 +3451,9 @@
         "MIX": "Karışık",
         "BY_TITLE": "Yapıma göre",
         "BEST": "En iyi eşleşmeler",
-        "MORE": "Diğer öneriler"
+        "MORE": "Diğer öneriler",
+        "LIST_RENAME": "Yeniden adlandır",
+        "LIST_SAVE": "Kaydet"
     },
     "SPORTS": {
         "TITLE": "Spor",

@@ -24,6 +24,8 @@ export interface ForYouPick {
     readonly title: string;
     readonly year: number | null;
     readonly posterUrl: string | null;
+    /** Kept in the list but not counted, like a switched-off watched title. */
+    readonly off?: boolean;
 }
 
 /** A named set of titles the page can build its suggestions from. */
@@ -66,6 +68,7 @@ function parsePick(value: unknown): ForYouPick | null {
         title: pick.title,
         year: typeof pick.year === 'number' ? pick.year : null,
         posterUrl: typeof pick.posterUrl === 'string' ? pick.posterUrl : null,
+        ...(pick.off === true && { off: true }),
     };
 }
 
@@ -211,6 +214,20 @@ export class ForYouListsService {
         this.update(id, (list) => ({
             ...list,
             titles: list.titles.filter((entry) => forYouPickKey(entry) !== key),
+        }));
+    }
+
+    /** Switches one title off or on; without a key, every title. */
+    setTitlesOff(id: string, off: boolean, key?: string): void {
+        this.update(id, (list) => ({
+            ...list,
+            titles: list.titles.map((entry) => {
+                if (key !== undefined && forYouPickKey(entry) !== key) {
+                    return entry;
+                }
+                const { off: _was, ...rest } = entry;
+                return off ? { ...rest, off: true } : rest;
+            }),
         }));
     }
 

@@ -208,6 +208,13 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         await expect(page.getByTestId('for-you-page')).toContainText(
             'Add a few titles'
         );
+        // The name is asked for once; saved, its field goes away.
+        await page.getByTestId('for-you-list-name').fill('Friday evening');
+        await page.getByTestId('for-you-list-save').click();
+        await expect(page.getByTestId('for-you-list-name')).toHaveCount(0);
+        await expect(page.getByTestId('for-you-list')).toHaveText(
+            'Friday evening'
+        );
         await page.getByTestId('for-you-search').fill(first);
         await page.getByTestId('for-you-search-result').first().click();
         await expect(seeds).toHaveCount(1);
@@ -217,6 +224,12 @@ test('@for-you @electron @tmdb the For you lab groups suggestions by the title b
         for (const title of titles.slice(2, 6)) {
             await expect(rails.first()).toContainText(title);
         }
+        // A title of the list is switched off like a watched one.
+        await seeds.first().getByRole('switch').click();
+        await expect(seeds.first()).toContainText('Not counted');
+        await expect(rails).toHaveCount(0);
+        await seeds.first().getByRole('switch').click();
+        await expect(rails).toHaveCount(1, { timeout: 30_000 });
         await page.getByTestId('for-you-list-mine').click();
         await expect(rails).toHaveCount(3, { timeout: 30_000 });
         await expect(page.getByTestId('for-you-list')).toHaveCount(1);

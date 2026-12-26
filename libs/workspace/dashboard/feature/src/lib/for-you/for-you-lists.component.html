@@ -39,30 +39,51 @@
 </div>
 
 @if (active(); as list) {
-    <div class="lists__name">
-        <app-field [label]="'FOR_YOU.LIST_NAME' | translate">
-            <input
-                appImeInput
-                appFieldControl
-                type="text"
-                maxlength="40"
-                autocomplete="off"
-                data-test-id="for-you-list-name"
-                [ngModel]="list.name"
-                (ngModelChange)="lists.rename(list.id, $event)"
-            />
-        </app-field>
-        <button
-            mat-icon-button
-            type="button"
-            [attr.aria-label]="'FOR_YOU.LIST_DELETE' | translate"
-            [title]="'FOR_YOU.LIST_DELETE' | translate"
-            data-test-id="for-you-list-delete"
-            (click)="lists.remove(list.id)"
-        >
-            <mat-icon>delete</mat-icon>
-        </button>
-    </div>
+    @if (renaming() === list.id) {
+        <form class="lists__name" (ngSubmit)="saveName()">
+            <app-field [label]="'FOR_YOU.LIST_NAME' | translate">
+                <input
+                    appImeInput
+                    appFieldControl
+                    type="text"
+                    name="listName"
+                    maxlength="40"
+                    autocomplete="off"
+                    data-test-id="for-you-list-name"
+                    [ngModel]="draftName()"
+                    (ngModelChange)="draftName.set($event)"
+                />
+            </app-field>
+            <button
+                mat-flat-button
+                type="submit"
+                data-test-id="for-you-list-save"
+            >
+                {{ 'FOR_YOU.LIST_SAVE' | translate }}
+            </button>
+        </form>
+    } @else {
+        <div class="lists__actions">
+            <button
+                mat-button
+                type="button"
+                data-test-id="for-you-list-rename"
+                (click)="startRename()"
+            >
+                <mat-icon>edit</mat-icon>
+                {{ 'FOR_YOU.LIST_RENAME' | translate }}
+            </button>
+            <button
+                mat-button
+                type="button"
+                data-test-id="for-you-list-delete"
+                (click)="remove(list.id)"
+            >
+                <mat-icon>delete</mat-icon>
+                {{ 'FOR_YOU.LIST_DELETE' | translate }}
+            </button>
+        </div>
+    }
 
     @if (full()) {
         <p class="lists__hint">

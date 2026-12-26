@@ -76,6 +76,30 @@ describe('ForYouListsService', () => {
         expect(service.activeList()?.titles[0].tmdbId).toBe(2);
     });
 
+    it('switches a title off and on, alone or all together', () => {
+        const service = create();
+        service.create('Evening');
+        const id = service.activeList()?.id ?? '';
+        service.addTitle(id, pick(1));
+        service.addTitle(id, pick(2));
+
+        service.setTitlesOff(id, true, 'tmdb:movie:2');
+        expect(service.activeList()?.titles).toEqual([
+            pick(1),
+            { ...pick(2), off: true },
+        ]);
+        // The switch outlives a restart.
+        expect(create().activeList()?.titles[1].off).toBe(true);
+
+        const again = create();
+        again.setTitlesOff(id, true);
+        expect(again.activeList()?.titles.every((entry) => entry.off)).toBe(
+            true
+        );
+        again.setTitlesOff(id, false);
+        expect(again.activeList()?.titles).toEqual([pick(1), pick(2)]);
+    });
+
     it('returns to the history when the active list is deleted', () => {
         const service = create();
         service.create('One');

@@ -55,10 +55,17 @@
     color: var(--app-muted-color);
 }
 
+.lists__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1);
+    margin: calc(var(--app-space-1) * -1) calc(var(--app-space-2) * -1);
+}
+
 .lists__name {
     display: flex;
-    align-items: center;
-    gap: var(--app-space-1);
+    align-items: flex-end;
+    gap: var(--app-space-2);
 
     app-field {
         flex: 1;

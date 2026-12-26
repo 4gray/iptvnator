@@ -198,6 +198,12 @@
     flex-shrink: 0;
 }
 
+.for-you__seed-remove {
+    flex-shrink: 0;
+    margin-inline: calc(var(--app-space-2) * -1);
+    color: var(--app-muted-color);
+}
+
 .for-you__hidden {
     display: flex;
     align-items: center;

@@ -3451,7 +3451,9 @@
         "MIX": "混合",
         "BY_TITLE": "依作品",
         "BEST": "最佳相符",
-        "MORE": "更多推薦"
+        "MORE": "更多推薦",
+        "LIST_RENAME": "重新命名",
+        "LIST_SAVE": "儲存"
     },
     "SPORTS": {
         "TITLE": "體育",

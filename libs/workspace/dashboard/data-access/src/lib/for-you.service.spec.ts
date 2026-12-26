@@ -256,6 +256,11 @@ describe('ForYouService', () => {
             ['Picked two', ['Ten']],
         ]);
 
+        // A title switched off in the list stops counting.
+        lists.setTitlesOff(id, true, 'tmdb:movie:502');
+        await service.load();
+        expect(groupsOf(service)).toEqual([['Picked one', ['Nine']]]);
+
         lists.select(null);
         await service.load();
         expect(service.seeds().map((seed) => seed.origin)).toEqual([

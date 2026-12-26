@@ -73,9 +73,8 @@ describe('ForYouListsComponent', () => {
         ]);
 
         component.add(component.results()[0]);
-        expect(component.results().map((pick) => pick.title)).toEqual([
-            'Paper Lanterns',
-        ]);
+        expect(component.query()).toBe('');
+        expect(component.results()).toEqual([]);
         expect(component.active()?.titles.map((pick) => pick.tmdbId)).toEqual([
             900301,
         ]);
@@ -90,5 +89,29 @@ describe('ForYouListsComponent', () => {
         component.setQuery('g');
         expect(component.results()).toEqual([]);
         expect(component.searching()).toBe(false);
+    });
+
+    it('asks for the name once, then hides the field', () => {
+        const fixture = render();
+        const component = fixture.componentInstance;
+        const element: HTMLElement = fixture.nativeElement;
+        const field = () =>
+            element.querySelector('[data-test-id="for-you-list-name"]');
+
+        component.create();
+        fixture.detectChanges();
+        expect(field()).not.toBeNull();
+
+        component.draftName.set('  Friday evening ');
+        component.saveName();
+        fixture.detectChanges();
+        expect(field()).toBeNull();
+        expect(component.active()?.name).toBe('Friday evening');
+
+        // An emptied field keeps the name the list had.
+        component.startRename();
+        component.draftName.set('   ');
+        component.saveName();
+        expect(component.active()?.name).toBe('Friday evening');
     });
 });

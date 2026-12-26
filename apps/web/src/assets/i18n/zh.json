@@ -3451,7 +3451,9 @@
         "MIX": "混合",
         "BY_TITLE": "按作品",
         "BEST": "最佳匹配",
-        "MORE": "更多推荐"
+        "MORE": "更多推荐",
+        "LIST_RENAME": "重命名",
+        "LIST_SAVE": "保存"
     },
     "SPORTS": {
         "TITLE": "体育",

@@ -464,13 +464,15 @@ The card opens the catalog copy chosen by the shared title match
 
 Above the titles sits a switch between "My viewing" (the history, as
 described above) and lists the viewer made (`ForYouListsService`,
-`ForYouListsComponent`). A list is a name and up to ten TMDB titles found
+`ForYouListsComponent`). A list is a name (asked for once when the list is made, changed through
+"Rename") and up to ten TMDB titles found
 through the panel's search (`/search/multi`, movies and series; TMDB matches
 a title typed in any language). While a list is active its titles are the
 seeds: TMDB is asked by id (`getDetailsForMatch`), a title of the list is
 never suggested back to it, and the rest of the pipeline (exclusion of
 watched and favorited titles, catalog match per seed, layout) is the same.
-Titles of a list are removed, not switched off.
+A title of a list can be switched off like a watched one (it stays in the
+list, stops counting and is still never suggested) or removed.
 
 Lists are stored per profile in local storage
 (`iptvnator.for-you-lists.v1.<personal scope>`) together with which one is

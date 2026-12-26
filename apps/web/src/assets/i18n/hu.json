@@ -3451,7 +3451,9 @@
         "MIX": "Vegyes",
         "BY_TITLE": "Cím szerint",
         "BEST": "Legjobb találatok",
-        "MORE": "További javaslatok"
+        "MORE": "További javaslatok",
+        "LIST_RENAME": "Átnevezés",
+        "LIST_SAVE": "Mentés"
     },
     "SPORTS": {
         "TITLE": "Sport",

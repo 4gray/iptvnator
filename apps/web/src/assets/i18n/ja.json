@@ -3451,7 +3451,9 @@
         "MIX": "ミックス",
         "BY_TITLE": "作品別",
         "BEST": "最も近い作品",
-        "MORE": "その他のおすすめ"
+        "MORE": "その他のおすすめ",
+        "LIST_RENAME": "名前を変更",
+        "LIST_SAVE": "保存"
     },
     "SPORTS": {
         "TITLE": "スポーツ",

@@ -22,6 +22,7 @@ import {
     ForYouListsService,
     ForYouPreferencesService,
     ForYouService,
+    forYouPickKey,
     getTitleMatchNavigation,
 } from '@iptvnator/workspace/dashboard/data-access';
 import {
@@ -68,7 +69,7 @@ interface ForYouSeedRow {
     readonly noteKey: string;
     readonly count: number;
     readonly on: boolean;
-    /** A title of the viewer's own list: removed, not switched off. */
+    /** A title of the viewer's own list: it can also be removed. */
     readonly picked: boolean;
 }
 
@@ -240,8 +241,22 @@ export class ForYouComponent {
             on: true,
             picked: seed.origin === 'picked',
         }));
-        if (this.activeList()) {
-            return active;
+        const list = this.activeList();
+        if (list) {
+            const off = list.titles
+                .filter((pick) => pick.off)
+                .map((pick) => ({
+                    key: forYouPickKey(pick),
+                    title: pick.title,
+                    posterUrl: pick.posterUrl,
+                    icon:
+                        pick.mediaType === 'movie' ? 'movie' : 'video_library',
+                    noteKey: 'FOR_YOU.SEED_MUTED',
+                    count: 0,
+                    on: false,
+                    picked: true,
+                }));
+            return [...active, ...off];
         }
         const muted = this.preferences.muted().map((entry) => ({
             key: entry.key,
@@ -257,6 +272,9 @@ export class ForYouComponent {
     });
 
     readonly hasCountedSeeds = computed(() => this.service.seeds().length > 0);
+    readonly hasOffSeeds = computed(() =>
+        this.seedRows().some((row) => !row.on)
+    );
 
     /** Posters that did not load: their rows show the type icon instead. */
     readonly failedPosters = signal<Readonly<Record<string, true>>>({});
@@ -291,6 +309,11 @@ export class ForYouComponent {
     }
 
     setSeed(row: ForYouSeedRow, on: boolean): void {
+        const list = this.activeList();
+        if (list) {
+            this.lists.setTitlesOff(list.id, !on, row.key);
+            return;
+        }
         this.preferences.setMuted({ key: row.key, title: row.title }, !on);
     }
 
@@ -303,6 +326,11 @@ export class ForYouComponent {
 
     /** Switches every counted title off, or all of them back on. */
     setAllSeeds(on: boolean): void {
+        const list = this.activeList();
+        if (list) {
+            this.lists.setTitlesOff(list.id, !on);
+            return;
+        }
         if (on) {
             this.preferences.unmuteAll();
             return;

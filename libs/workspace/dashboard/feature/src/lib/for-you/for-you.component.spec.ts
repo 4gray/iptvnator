@@ -256,6 +256,22 @@ describe('ForYouComponent', () => {
             'FOR_YOU.BECAUSE_PICKED'
         );
 
+        // Its switch works like the one of a watched title.
+        fixture.componentInstance.setSeed(
+            fixture.componentInstance.seedRows()[0],
+            false
+        );
+        expect(lists.activeList()?.titles[0].off).toBe(true);
+        seeds.set([]);
+        expect(
+            fixture.componentInstance
+                .seedRows()
+                .map((row) => [row.title, row.on])
+        ).toEqual([['Quiet Meridian', false]]);
+        fixture.componentInstance.setAllSeeds(true);
+        expect(lists.activeList()?.titles[0].off).toBeUndefined();
+        seeds.set([picked]);
+
         fixture.componentInstance.removeSeed(
             fixture.componentInstance.seedRows()[0]
         );
@@ -325,5 +341,19 @@ describe('ForYouComponent', () => {
         render();
         TestBed.tick();
         expect(genre()).toBeNull();
+    });
+
+    it('keeps the panel, and what is typed in it, when the page state changes', () => {
+        const fixture = render();
+        const element: HTMLElement = fixture.nativeElement;
+        const panel = element.querySelector('lib-for-you-lists');
+        expect(fixture.componentInstance.state()).toBe('no-seeds');
+        expect(panel).not.toBeNull();
+
+        seeds.set([seed]);
+        view.set({ ...empty, mix: [card], genres: ['DRAMA'], total: 1 });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.state()).toBe('ready');
+        expect(element.querySelector('lib-for-you-lists')).toBe(panel);
     });
 });

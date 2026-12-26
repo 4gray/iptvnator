@@ -3451,7 +3451,9 @@
         "MIX": "Mieszanka",
         "BY_TITLE": "Według tytułu",
         "BEST": "Najlepsze dopasowania",
-        "MORE": "Więcej propozycji"
+        "MORE": "Więcej propozycji",
+        "LIST_RENAME": "Zmień nazwę",
+        "LIST_SAVE": "Zapisz"
     },
     "SPORTS": {
         "TITLE": "Sport",

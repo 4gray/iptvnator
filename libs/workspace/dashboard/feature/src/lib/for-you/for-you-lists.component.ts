@@ -68,10 +68,15 @@ export class ForYouListsComponent {
     /** Posters that did not load: their rows show the type icon instead. */
     readonly failedPosters = signal<Readonly<Record<string, true>>>({});
 
+    /** The list whose name field is open; `null`: the name is only shown. */
+    readonly renaming = signal<string | null>(null);
+    readonly draftName = signal('');
+
     private timer: ReturnType<typeof setTimeout> | null = null;
     private request = 0;
 
     select(id: string | null): void {
+        this.renaming.set(null);
         this.lists.select(id);
         this.setQuery('');
     }
@@ -83,6 +88,30 @@ export class ForYouListsComponent {
             })
         );
         this.setQuery('');
+        this.startRename();
+    }
+
+    startRename(): void {
+        const list = this.active();
+        if (list) {
+            this.draftName.set(list.name);
+            this.renaming.set(list.id);
+        }
+    }
+
+    /** Keeps the typed name (an empty one keeps the old) and hides the field. */
+    saveName(): void {
+        const id = this.renaming();
+        const name = this.draftName().trim();
+        if (id && name) {
+            this.lists.rename(id, name);
+        }
+        this.renaming.set(null);
+    }
+
+    remove(id: string): void {
+        this.renaming.set(null);
+        this.lists.remove(id);
     }
 
     setQuery(value: string): void {
@@ -108,6 +137,8 @@ export class ForYouListsComponent {
         const list = this.active();
         if (list) {
             this.lists.addTitle(list.id, pick);
+            // The field is ready for the next title.
+            this.setQuery('');
         }
     }
 

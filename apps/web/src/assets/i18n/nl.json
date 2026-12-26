@@ -3451,7 +3451,9 @@
         "MIX": "Gemengd",
         "BY_TITLE": "Per titel",
         "BEST": "Beste overeenkomsten",
-        "MORE": "Meer suggesties"
+        "MORE": "Meer suggesties",
+        "LIST_RENAME": "Naam wijzigen",
+        "LIST_SAVE": "Opslaan"
     },
     "SPORTS": {
         "TITLE": "Sport",

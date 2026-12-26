@@ -24,14 +24,16 @@ export function toAnswer(
     };
 }
 
-/** The titles of one of the viewer's own lists as seeds. */
+/** The counted titles of one of the viewer's own lists as seeds. */
 export function listSeeds(list: ForYouList): ForYouSeed[] {
-    return list.titles.map((pick) => ({
-        key: forYouPickKey(pick),
-        title: pick.title,
-        origin: 'picked',
-        type: pick.mediaType === 'tv' ? 'series' : 'movie',
-        posterUrl: pick.posterUrl,
-        tmdbId: pick.tmdbId,
-    }));
+    return list.titles
+        .filter((pick) => !pick.off)
+        .map((pick) => ({
+            key: forYouPickKey(pick),
+            title: pick.title,
+            origin: 'picked',
+            type: pick.mediaType === 'tv' ? 'series' : 'movie',
+            posterUrl: pick.posterUrl,
+            tmdbId: pick.tmdbId,
+        }));
 }

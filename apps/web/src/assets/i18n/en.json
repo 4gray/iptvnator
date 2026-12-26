@@ -3451,7 +3451,9 @@
         "MIX": "Mix",
         "BY_TITLE": "By title",
         "BEST": "Best matches",
-        "MORE": "More suggestions"
+        "MORE": "More suggestions",
+        "LIST_RENAME": "Rename",
+        "LIST_SAVE": "Save"
     },
     "SPORTS": {
         "TITLE": "Sports",

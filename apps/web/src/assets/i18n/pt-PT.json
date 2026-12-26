@@ -3451,7 +3451,9 @@
         "MIX": "Mistura",
         "BY_TITLE": "Por título",
         "BEST": "Melhores correspondências",
-        "MORE": "Mais sugestões"
+        "MORE": "Mais sugestões",
+        "LIST_RENAME": "Mudar o nome",
+        "LIST_SAVE": "Guardar"
     },
     "SPORTS": {
         "TITLE": "Desporto",

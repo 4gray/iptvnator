@@ -188,7 +188,11 @@ export class ForYouService {
             return true;
         }
         const pending = seeds.map((seed) => this.recommendationsFor(seed));
-        const seedKeys = new Set(seeds.map((seed) => seed.key));
+        // Every title of the active list, the switched-off ones too.
+        const seedKeys = new Set([
+            ...seeds.map((seed) => seed.key),
+            ...(this.lists.activeList()?.titles ?? []).map(forYouPickKey),
+        ]);
         const candidates: RecommendationCandidate[] = [];
         const matches: CatalogTitleMatch[] = [];
         const seedKeysByCard = new Map<string, string[]>();

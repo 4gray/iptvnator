@@ -3451,7 +3451,9 @@
         "MIX": "믹스",
         "BY_TITLE": "작품별",
         "BEST": "가장 잘 맞는 작품",
-        "MORE": "추천 더 보기"
+        "MORE": "추천 더 보기",
+        "LIST_RENAME": "이름 바꾸기",
+        "LIST_SAVE": "저장"
     },
     "SPORTS": {
         "TITLE": "스포츠",
