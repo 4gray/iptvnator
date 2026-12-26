@@ -221,7 +221,7 @@
     },
     "apps/electron-backend/src/app/services/hosted-device-control.ts": {
         "complexity": {
-            "Async arrow function": [29]
+            "Async arrow function": [28]
         }
     },
     "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
@@ -309,7 +309,7 @@
     },
     "apps/web-backend/src/app/web-backend-app.ts": {
         "max-lines-per-function": {
-            "Function 'createWebBackendApp'": [301]
+            "Function 'createWebBackendApp'": [294]
         }
     },
     "apps/web-backend/src/main.ts": {
@@ -317,7 +317,7 @@
             "Async function 'start'": [39]
         },
         "max-lines-per-function": {
-            "Async function 'start'": [220]
+            "Async function 'start'": [212]
         }
     },
     "apps/web/src/app/services/android-playback-checkpoint.ts": {
@@ -981,11 +981,6 @@
             "Async function 'findParentSeries'": [26]
         }
     },
-    "libs/tv/data-access/src/player.ts": {
-        "complexity": {
-            "Method 'tryRestore'": [26]
-        }
-    },
     "libs/tv/data-access/src/tmdb.ts": {
         "complexity": {
             "Async arrow function": [33]
@@ -998,10 +993,10 @@
     },
     "libs/tv/feature/src/app.tsx": {
         "complexity": {
-            "Function 'TvApp'": [31]
+            "Function 'TvApp'": [25]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [228]
+            "Function 'TvApp'": [223]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1040,7 +1035,7 @@
             "Function 'NativePlayerView'": [56]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [263]
+            "Function 'NativePlayerView'": [245]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {
@@ -1063,7 +1058,7 @@
     },
     "libs/tv/feature/src/settings-navigation.ts": {
         "complexity": {
-            "Arrow function": [41]
+            "Arrow function": [39]
         }
     },
     "libs/tv/feature/src/up-next-card.tsx": {
@@ -1081,12 +1076,12 @@
     },
     "libs/tv/feature/src/use-catalog.ts": {
         "max-lines-per-function": {
-            "Function 'useCatalog'": [186]
+            "Function 'useCatalog'": [183]
         }
     },
     "libs/tv/feature/src/use-content.ts": {
         "max-lines-per-function": {
-            "Function 'useContent'": [177]
+            "Function 'useContent'": [167]
         }
     },
     "libs/tv/feature/src/use-favorites-sync.ts": {
@@ -1125,12 +1120,12 @@
             "Async function 'play'": [25]
         },
         "max-lines-per-function": {
-            "Function 'useTv'": [361]
+            "Function 'useTv'": [360]
         }
     },
     "libs/tv/feature/src/use-vod-sequence.ts": {
         "max-lines-per-function": {
-            "Function 'useVodSequence'": [219]
+            "Function 'useVodSequence'": [195]
         }
     },
     "libs/tv/ui/src/focus.ts": {
@@ -1153,7 +1148,7 @@
             "Arrow function": [24, 21]
         },
         "max-lines-per-function": {
-            "Function 'VirtualCollection'": [291]
+            "Function 'VirtualCollection'": [282]
         }
     },
     "libs/tv/util/src/detail-metadata.ts": {
