@@ -37,55 +37,21 @@ export function useVodSequence(tv: TvModel) {
         tv.route.view === 'home' &&
         !tv.fullscreen &&
         (!serverBrowsing || !tv.busy);
-    const targets = useMemo(() => {
-        const candidates = current
-            ? [current]
-            : home
-              ? tv.data.history
-                    .filter(
-                        (progress) =>
-                            !serverBrowsing ||
-                            watchState(progress) === 'watched'
-                    )
-                    .map((progress, ordinal) => ({ progress, ordinal }))
-                    .sort(
-                        (a, b) =>
-                            b.progress.updated - a.progress.updated ||
-                            a.ordinal - b.ordinal
-                    )
-                    .map(({ progress }) => progress.item)
-              : [];
-        const parents = [...tv.home, ...tv.favoriteItems()];
-        if (tv.selected) parents.push(tv.selected);
-        const result = new Map<string, { episode: Media; parent?: Media }>();
-        for (const episode of candidates) {
-            const id = episode.parentId;
-            if (
-                episode.kind !== 'episode' ||
-                episode.sourceId !== tv.data.activeId ||
-                !id ||
-                result.has(id)
-            )
-                continue;
-            result.set(id, {
-                episode,
-                parent: seriesForEpisode(episode, parents),
-            });
-            if (result.size === 3) break;
-        }
-        return result;
-    }, [
-        current,
-        home,
-        serverBrowsing,
-        tv.data.history,
-        tv.data.activeId,
-        tv.home,
-        tv.data.favorites,
-        tv.data.sharedFavorites,
-        tv.data.favoritesMode,
-        tv.selected,
-    ]);
+    const targets = useMemo(
+        () => sequenceTargets(tv, current, home, serverBrowsing),
+        [
+            current,
+            home,
+            serverBrowsing,
+            tv.data.history,
+            tv.data.activeId,
+            tv.home,
+            tv.data.favorites,
+            tv.data.sharedFavorites,
+            tv.data.favoritesMode,
+            tv.selected,
+        ]
+    );
     // A delayed catalog can make an exact parent available without changing the episode.
     const key = JSON.stringify(
         Array.from(targets, ([id, { episode, parent }]) => [
@@ -248,3 +214,46 @@ export function useVodSequence(tv: TvModel) {
     };
 }
 export type VodSequence = ReturnType<typeof useVodSequence>;
+
+function sequenceTargets(
+    tv: TvModel,
+    current: Media | undefined,
+    home: boolean,
+    serverBrowsing: boolean
+) {
+    const candidates = current
+        ? [current]
+        : home
+          ? tv.data.history
+                .filter(
+                    (progress) =>
+                        !serverBrowsing || watchState(progress) === 'watched'
+                )
+                .map((progress, ordinal) => ({ progress, ordinal }))
+                .sort(
+                    (a, b) =>
+                        b.progress.updated - a.progress.updated ||
+                        a.ordinal - b.ordinal
+                )
+                .map(({ progress }) => progress.item)
+          : [];
+    const parents = [...tv.home, ...tv.favoriteItems()];
+    if (tv.selected) parents.push(tv.selected);
+    const result = new Map<string, { episode: Media; parent?: Media }>();
+    for (const episode of candidates) {
+        const id = episode.parentId;
+        if (
+            episode.kind !== 'episode' ||
+            episode.sourceId !== tv.data.activeId ||
+            !id ||
+            result.has(id)
+        )
+            continue;
+        result.set(id, {
+            episode,
+            parent: seriesForEpisode(episode, parents),
+        });
+        if (result.size === 3) break;
+    }
+    return result;
+}
