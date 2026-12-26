@@ -378,14 +378,11 @@ describe('LiveSubtitleSession', () => {
 
     it('takes the sound from a feed, and all of it again after a lost engine', () => {
         const player = new FakeVideo();
-        let hear: ((frame: LiveSubtitleAudioFrame) => void) | null = null;
-        let refuse: (() => void) | null = null;
+        const heard: Parameters<LiveSubtitleFeed['start']>[] = [];
         const feed = Object.assign(player, {
             endTime: 6,
-            start: (onAudio: typeof hear, onUnavailable: typeof refuse) => {
-                hear = onAudio;
-                refuse = onUnavailable;
-            },
+            start: (...listeners: Parameters<LiveSubtitleFeed['start']>) =>
+                void heard.push(listeners),
             restart: vi.fn(),
             stop: vi.fn(),
         });
@@ -395,7 +392,8 @@ describe('LiveSubtitleSession', () => {
         const session = start();
         FakeEngineSocket.last.open();
         const second = new Int16Array(16000);
-        hear?.({ mediaTime: 5, pcm: second });
+        const [[hear, refuse]] = heard;
+        hear({ mediaTime: 5, pcm: second });
         tick();
         expect(FakeEngineSocket.last.audioTimes()).toEqual([5]);
         expect(last().status).toEqual({ kind: 'listening' });
@@ -408,7 +406,7 @@ describe('LiveSubtitleSession', () => {
         FakeEngineSocket.last.open();
         expect(feed.restart).toHaveBeenCalledTimes(1);
 
-        refuse?.();
+        refuse();
         tick();
         expect(last().status).toEqual({
             kind: 'problem',
