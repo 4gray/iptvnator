@@ -48,9 +48,8 @@ const builderEffectiveConfigPaths = packageOutputRoots.map((outputRoot) =>
 );
 const flatpakMetainfoPath = path.join(
     workspaceRoot,
-    'apps',
-    'electron-backend',
-    'linux',
+    'dist',
+    'packaging',
     'com.fourgray.iptvnator.metainfo.xml'
 );
 const packageMetadata = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));

@@ -44,6 +44,23 @@ describe('EpgRuntimeBridgeService', () => {
         jest.restoreAllMocks();
     });
 
+    it('keeps a stale capability snapshot from reporting successful writes on a missing preload', async () => {
+        runtimeCapabilities.supportsEpgCancel = true;
+        runtimeCapabilities.supportsEpgFilePicker = true;
+        runtimeCapabilities.supportsEpgDataManagement = true;
+        runtimeCapabilities.supportsEpgMapping = true;
+        (window as { electron?: unknown }).electron = undefined;
+        const revision = service.clearRevision();
+
+        expect(await service.cancelFetch('guide')).toBeNull();
+        expect(await service.pickEpgFile()).toBeNull();
+        expect(await service.clearEpgData()).toBeNull();
+        expect(await service.clearEpgDataForSource('guide')).toBeNull();
+        expect(service.clearRevision()).toBe(revision);
+        expect(await service.setEpgMapping('key', 'station')).toBeNull();
+        expect(await service.deleteEpgMapping('key')).toBeNull();
+    });
+
     it('opens the native XMLTV picker only when the capability is available', async () => {
         const openEpgFileDialog = jest
             .fn()

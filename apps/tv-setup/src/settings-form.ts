@@ -16,10 +16,6 @@ export function settingsForm(
     form: HTMLFormElement,
     defaults: PhoneSettingsDefaults
 ) {
-    document.title = 'TV settings · IPTVnator';
-    document.querySelector('h1')!.textContent = 'Your TV. Your preferences.';
-    document.querySelector('.intro')!.textContent =
-        'Adjust settings here, then confirm on your television.';
     form.innerHTML = `<label>Home layout<select name="layout"><option value="cinema">Cinema</option><option value="shelf">Showcase</option></select></label>
         <label class="check"><input type="checkbox" name="epg"> Show programme guide</label>
         <div id="playback" hidden><h2>Playback</h2>

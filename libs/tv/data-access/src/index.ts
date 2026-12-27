@@ -139,7 +139,11 @@ export * from './tv-history-store';
 export * from './tv-history-writer';
 
 export { ServerCatalogueLibrary } from './server-catalogue-library';
-export { catalogueArtwork, safeCataloguePoster } from './catalogue-artwork';
+export {
+    catalogueArtwork,
+    catalogueArtworkEnabled,
+    safeCataloguePoster,
+} from './catalogue-artwork';
 export { checkpointFingerprint } from './playback-journal';
 
 export { libraryFetch } from './native-library-fetch';
@@ -154,9 +158,18 @@ export {
 } from './fresh-client-state-db';
 
 export { authorizeTv, TvPairingExpiredError } from './cloudflare-tv-enrollment';
-export { accessFor, libraryCredentialKey, subscribeAccessRenewal, validateAccess } from './cloudflare-access-session';
+export {
+    accessFor,
+    libraryCredentialKey,
+    subscribeAccessRenewal,
+    validateAccess,
+} from './cloudflare-access-session';
 
-export { nativeTrackLists, nativeTrackOptions, type TrackOption } from './native-media-tracks';
+export {
+    nativeTrackLists,
+    nativeTrackOptions,
+    type TrackOption,
+} from './native-media-tracks';
 
 export { NativeLiveStall } from './native-live-stall';
 
