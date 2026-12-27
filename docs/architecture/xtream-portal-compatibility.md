@@ -1313,11 +1313,16 @@ runtime capability, independently of the saved preference. Each callback gates
 work on the current preference, so hydration or re-enabling cannot strand an
 already mounted list without programme previews.
 
-Xtream EPG comes from the portal itself. `get_short_epg` feeds the
-channel-row previews (`EpgQueueService`: three items, two requests in flight)
-and the collection previews (`StreamResolverService`). `get_simple_data_table`,
-falling back to the legacy `get_simple_date_table`, feeds the live EPG panel
-(`withEpg().loadEpg()`) and the collection detail panel. All of them use the
+At zero display offset, `get_short_epg` feeds Live TV rows and visible
+Recently added cards through the account-scoped `EpgQueueService` (three
+items, two requests in flight), and collection previews through
+`StreamResolverService`. With a nonzero offset both paths cut previews from
+the full schedule at the [provider clock](m3u-playlist-module.md#epg-display-offset).
+Full schedules use `get_simple_data_table` with the legacy
+`get_simple_date_table` fallback. The live panel and grid share
+`XtreamFullEpgService`. Collection detail tries uploaded data by channel ID,
+then manual mapping, then the full provider schedule and finally a preview
+window. All provider actions use the
 ordinary `XTREAM_REQUEST` transport, so they are gated on
 `RuntimeCapabilitiesService.supportsProviderEpg`. It is true in the browser
 PWA, where `PwaService` forwards to the backend `/xtream` proxy, and in
@@ -1333,12 +1338,13 @@ the `epg_channel_id` fallback and `preferUploadedEpgOverXtream`
 When the provider is preferred, a missing or failed provider schedule falls
 back to available XMLTV. If both fail to provide a schedule, a provider error
 remains an error so the guide can retry it.
-The PWA hides the catch-up actions of the EPG panel (watch, copy, download):
-`RuntimeCapabilitiesService.supportsProviderCatchUp` is false there until a
-manual check against a real provider shows that the browser players play the
-REST MPEG-TS timeshift URL the PWA falls back to (see Catch-Up Playback URLs).
-It gates `archivePlaybackAvailable` (Live TV) and `timelineArchiveAvailable`
-(Favorites/Recent); the desktop app keeps all three actions.
+
+Use `ProviderCatchUpService.enabled()` in Live TV, the guide and collections.
+Electron supplies `supportsProviderCatchUp`. The PWA and self-hosted web app
+offer experimental playback and URL copying when `webXtreamCatchUp` is
+enabled (default off). Distinguish a disabled web setting from a channel
+without an archive. Downloads also require `supportsDownloads`. The web
+player uses the unprobed REST MPEG-TS fallback described below.
 
 ## User-Agent
 
