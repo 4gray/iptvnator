@@ -237,3 +237,130 @@ test('only the owner can discard a reply after losing an in-flight chunk', () =>
     assert.equal(send(owner, 0, true), true);
     assert.equal(send(owner, 65536), false);
 });
+
+test('companion library pins a private address for both requests and keeps its Host', async () => {
+    const backend = 'http://companion.example.test:4335/library';
+    const methods = new Map<string, Handler>();
+    let address = '192.0.2.1';
+    let lookups = 0;
+    const calls: string[] = [];
+    registerNativeLibrary(
+        {
+            register(name: string, handler: Handler) {
+                methods.set(name, handler);
+            },
+        },
+        owner,
+        (
+            target: { hostname: string; port: string; base: string },
+            path: string,
+            _method: string,
+            headers: Record<string, string>,
+            _body: unknown,
+            _max: number,
+            _timeout: number,
+            callback: (error: unknown, result: unknown) => void
+        ) => {
+            assert.equal(target.hostname, '10.0.0.42');
+            assert.equal(target.port, '4335');
+            assert.equal(headers.Host, 'companion.example.test:4335');
+            calls.push(target.base + path);
+            queueMicrotask(() =>
+                callback(null, {
+                    status: 200,
+                    body: JSON.stringify({
+                        service: 'iptvnator',
+                        apiVersion: 1,
+                        storage: 'server',
+                        auth: 'token',
+                        instanceId: base.instanceId,
+                    }),
+                })
+            );
+            return () => undefined;
+        },
+        (
+            host: string,
+            family: number,
+            done: (error: Error | null, resolved: string) => void
+        ) => {
+            lookups++;
+            assert.equal(host, 'companion.example.test');
+            assert.equal(family, 4);
+            queueMicrotask(() => done(null, address));
+        }
+    );
+    const handler = methods.get('libraryRequest');
+    assert.ok(handler);
+    const call = () =>
+        new Promise<{ returnValue: boolean }>((resolve) =>
+            handler({
+                sender: owner,
+                payload: { ...base, backend },
+                respond: resolve,
+            })
+        );
+    assert.equal((await call()).returnValue, false);
+    assert.deepEqual(calls, []);
+    address = '10.0.0.42';
+    assert.equal((await call()).returnValue, true);
+    assert.equal(lookups, 2);
+    assert.deepEqual(calls, [
+        '/library/v1/instance',
+        '/library/v1/playlists?view=meta',
+    ]);
+});
+
+test('native library accepts companion prefixes without widening the pairing backend', () => {
+    const { pairingBackend } = require('./native-pairing.cjs');
+    const backend = 'https://companion.example.test/library/';
+    assert.equal(decodeOperation({ ...base, backend }).target.base, '/library');
+    assert.throws(() => pairingBackend(backend));
+    assert.equal(
+        decodeOperation({ ...base, backend: 'https://library' }).target.base,
+        ''
+    );
+    for (const invalid of [
+        'http://192.0.2.1/library',
+        'https://companion.example.test/library/../api',
+        'https://user@companion.example.test/library',
+        'https://companion.example.test/library?query',
+        'https://companion.example.test/api/library',
+        'https://companion.example.test//library',
+    ])
+        assert.throws(() => decodeOperation({ ...base, backend: invalid }));
+});
+
+test('cancelling name resolution prevents a delayed library request', async () => {
+    let calls = 0;
+    let handler!: Handler;
+    let cancel!: Handler;
+    registerNativeLibrary(
+        {
+            register(name: string, start: Handler, stop: Handler) {
+                if (name !== 'libraryRequest') return;
+                handler = start;
+                cancel = stop;
+            },
+        },
+        owner,
+        () => calls++,
+        (
+            _host: string,
+            _family: number,
+            done: (error: null, ip: string) => void
+        ) => queueMicrotask(() => done(null, '10.0.0.42'))
+    );
+    const replies: boolean[] = [];
+    const message = {
+        sender: owner,
+        payload: { ...base, backend: 'http://companion.example.test/api' },
+        respond: (reply: { returnValue: boolean }) =>
+            replies.push(reply.returnValue),
+    };
+    handler(message);
+    cancel(message);
+    await Promise.resolve();
+    assert.equal(calls, 0);
+    assert.deepEqual(replies, [false]);
+});

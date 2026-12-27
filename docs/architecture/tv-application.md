@@ -648,7 +648,11 @@ On packaged webOS, installing the legacy fetch shim also selects the private
 Luna service for pairing and shared library requests. A missing bridge fails
 the request. Tizen, browser sessions and webOS with native AbortController
 keep using fetch. The service checks the caller and the server instance before
-sending credentials or mutations. It accepts only known routes and retains
+sending credentials or mutations. Library requests support the root, `/api`
+and the [companion](../../docker/tv/README.md) prefix `/library`. HTTP library
+hostnames must resolve to a private IPv4 address. The service uses that same
+address and original Host for the identity check and the operation.
+It accepts only known routes and retains
 encoded source IDs on the wire. The system profile ID `default` is valid for PIN
 unlock, while named profiles still require a UUID. Replies over 65,536 characters
 use ordered chunks that the owning client can discard after cancellation.
