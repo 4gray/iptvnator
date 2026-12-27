@@ -84,18 +84,27 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
                 event.stopImmediatePropagation();
                 current.open('channels');
             } else if (current.panel && event.key === 'Tab') {
-                const buttons = Array.from(
-                    document.querySelectorAll<HTMLElement>(
-                        '[data-tv-modal] button:not(:disabled):not([data-tv-pointer-only]),[data-tv-modal] [data-tv-scroll]'
+                const modal = topmostTvModal();
+                if (!modal) return;
+                const controls = Array.from(
+                    modal.querySelectorAll<HTMLElement>(
+                        'button:not(:disabled):not([data-tv-pointer-only]),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[data-tv-scroll]'
                     )
                 ).filter((e) => !!e.offsetWidth && !e.closest('[hidden]'));
-                const index = buttons.indexOf(
+                if (!controls.length) return;
+                const index = controls.indexOf(
                     document.activeElement as HTMLElement
                 );
                 const next =
-                    (index + (event.shiftKey ? -1 : 1) + buttons.length) %
-                    buttons.length;
-                buttons[next]?.focus();
+                    index < 0
+                        ? event.shiftKey
+                            ? controls.length - 1
+                            : 0
+                        : (index +
+                              (event.shiftKey ? -1 : 1) +
+                              controls.length) %
+                          controls.length;
+                controls[next].focus();
                 event.preventDefault();
                 event.stopImmediatePropagation();
             }
