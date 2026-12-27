@@ -498,6 +498,36 @@ test('CI and E2E workflows abort a stalled git fetch so checkout can retry', () 
     }
 });
 
+test('PR E2E starts after fast gates independently of the unchanged Lint gate', () => {
+    const ci = parse(
+        fs.readFileSync(
+            new URL('../../.github/workflows/ci.yml', import.meta.url),
+            'utf8'
+        )
+    );
+    const e2e = ci.jobs['pr-e2e'];
+    assert.equal(e2e.needs, 'fast-gates');
+    assert.match(e2e.if, /!cancelled\(\)/);
+    assert.match(e2e.if, /github\.event_name == 'pull_request'/);
+    assert.match(e2e.if, /needs\.fast-gates\.result == 'success'/);
+    assert.match(e2e.if, /needs\.fast-gates\.outputs\.e2e == 'true'/);
+    assert.doesNotMatch(e2e.if, /lint|initial-bytes-ratchet/);
+    assert.equal(ci.jobs.lint.name, 'Lint');
+    assert.ok(
+        ci.jobs.lint.steps.some(({ run }) => run === 'pnpm run typecheck:ci')
+    );
+    assert.ok(
+        ci.jobs.lint.steps.some(
+            ({ name }) => name === 'Lint affected projects (PR)'
+        )
+    );
+    assert.ok(ci.jobs['unit-and-typecheck'].needs.includes('lint'));
+    assert.match(
+        ci.jobs['unit-and-typecheck'].if,
+        /needs\.lint\.result == 'success'/
+    );
+});
+
 test('both unit lanes retain scope and the original required aggregate fails closed', () => {
     const ci = parse(
         fs.readFileSync(
@@ -627,7 +657,6 @@ test(
             'unit-auxiliary',
             'initial-bytes-ratchet',
             'performance-journeys',
-            'pr-e2e',
         ]) {
             assert.deepEqual(ci.jobs[id].needs, ['fast-gates', 'lint'], id);
             assert.match(ci.jobs[id].if, /!cancelled\(\)/);
@@ -640,7 +669,7 @@ test(
         assert.doesNotMatch(
             ci.jobs['pr-e2e'].if,
             /initial-bytes-ratchet/,
-            'PR E2E starts after fast gates and lint without waiting on initial-bytes-ratchet'
+            'PR E2E starts after fast gates without waiting on initial-bytes-ratchet'
         );
         assert.match(
             ci.jobs['pr-e2e'].if,

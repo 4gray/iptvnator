@@ -22,7 +22,8 @@ test('full WIP qualification replaces temporary pilot and reuses normal runner m
         ci.jobs['unit-and-typecheck'].name,
         'Unit Tests and Typechecks'
     );
-    assert.ok(ci.jobs['pr-e2e'].needs.includes('lint'));
+    assert.equal(ci.jobs['pr-e2e'].needs, 'fast-gates');
+    assert.ok(ci.jobs['unit-and-typecheck'].needs.includes('lint'));
     assert.equal(electron.strategy['fail-fast'], false);
     assert.match(electron.name, /Electron E2E on/);
     assert.equal(summary.name, 'Electron E2E summary');

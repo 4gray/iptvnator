@@ -218,13 +218,16 @@ jobs:
               if: github.event_name == 'push' && github.run_attempt == 1
               run: bash tools/packaging/detect-newer-master.sh
 
+    # Lint and PR E2E are independent required checks. Start the existing
+    # E2E matrix after release-note/actionlint/scope gates, without waiting
+    # for lint/typecheck. Lint failures still fail Lint; some E2E time may
+    # be spent on such a PR. Master coalescing and stale-run policy are unchanged.
     pr-e2e:
         name: PR E2E
-        needs: [fast-gates, lint]
+        needs: fast-gates
         if: >-
             ${{ !cancelled() && github.event_name == 'pull_request' &&
                 needs.fast-gates.result == 'success' &&
-                needs.lint.result == 'success' &&
                 needs.fast-gates.outputs.e2e == 'true' }}
         uses: ./.github/workflows/e2e-tests.yaml
         with:
