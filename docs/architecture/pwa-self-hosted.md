@@ -118,6 +118,11 @@ single-use QR. The recipient still signs in through Access. Removing permission
 or revoking the issuing device invalidates its outstanding invitations.
 
 Desktop builds with `IPTVNATOR_BUNDLE_CLOUDFLARED=1` include the connector.
+Native Windows x64, macOS x64/arm64, and glibc Linux x64/arm64 builds with this
+flag also include the pinned browser-setup CLI and its Node runtime. The
+packaging hook checks the official Node distribution digest and restores the
+locked npm graph without lifecycle scripts or Cloudflare sign-in. Cross-platform
+or unsupported builds retain Advanced setup; no runtime downloads are needed.
 Managed mode starts it after the TLS listener and stores the connector token
 using OS-backed encryption. Worker, connector and public Access route status
 are shown separately. **Pair a device** stays visible while the public route
