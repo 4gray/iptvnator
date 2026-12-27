@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Mini-lecteur",
+        "SETTINGS_DESCRIPTION": "Continuez à regarder la vidéo dans une petite fenêtre en changeant de page. Appuyez sur I pour réduire la vidéo ou revenir au lecteur. Compatible avec HTML5, Video.js, ArtPlayer et MPV intégré (frame-copy).",
+        "MINIMIZE": "Réduire en mini-lecteur (I)",
+        "RESIZE_TOP_LEFT": "Redimensionnez depuis le coin supérieur gauche ou avec les flèches.",
         "RETURN": "Revenir au lecteur",
         "CLOSE": "Fermer le mini-lecteur",
         "MUTE": "Couper le son",
@@ -1059,8 +1062,6 @@
             "DESCRIPTION": "Des fonctions que nous testons encore. Elles restent désactivées jusqu’à ce que vous les activiez et peuvent changer ou disparaître.",
             "EXPLORE": "Explorer",
             "EXPLORE_DESCRIPTION": "Une carte des liens entre films, séries et personnes, avec ce que vos sources proposent. Partez de n’importe quel titre et suivez acteurs, réalisateurs et titres similaires.",
-            "MINI_PLAYER": "Mini-lecteur",
-            "MINI_PLAYER_DESCRIPTION": "Quand vous quittez une page pendant la lecture d'une chaîne, d'un film ou d'un épisode, le lecteur se réduit en petite fenêtre et continue la lecture. Cliquez dessus pour revenir là où vous étiez.",
             "EXPERIMENTAL": "Expérimental",
             "OPEN_EXPLORE": "Ouvrir Explorer",
             "OPTIONS": "Réglages",

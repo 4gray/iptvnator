@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Minirreproductor",
+        "SETTINGS_DESCRIPTION": "Sigue viendo el vídeo en una ventana pequeña al cambiar de página. Pulsa I para minimizar o volver. Compatible con HTML5, Video.js, ArtPlayer y MPV integrado (frame-copy).",
+        "MINIMIZE": "Minimizar al minirreproductor (I)",
+        "RESIZE_TOP_LEFT": "Cambia el tamaño desde la esquina superior izquierda o con las flechas.",
         "RETURN": "Volver al reproductor",
         "CLOSE": "Cerrar minirreproductor",
         "MUTE": "Silenciar",
@@ -1059,8 +1062,6 @@
             "DESCRIPTION": "Funciones que aún estamos probando. Están desactivadas hasta que las actives y pueden cambiar o desaparecer.",
             "EXPLORE": "Explorar",
             "EXPLORE_DESCRIPTION": "Un mapa de cómo se conectan películas, series y personas, marcando lo que tienen tus fuentes. Empieza por cualquier título y sigue a actores, directores y títulos similares.",
-            "MINI_PLAYER": "Minirreproductor",
-            "MINI_PLAYER_DESCRIPTION": "Cuando sales de una página mientras se reproduce un canal, una película o un episodio, el reproductor se reduce a una ventana pequeña y sigue reproduciendo. Haz clic en ella para volver a donde estabas.",
             "EXPERIMENTAL": "En pruebas",
             "OPEN_EXPLORE": "Abrir Explorar",
             "OPTIONS": "Opciones",

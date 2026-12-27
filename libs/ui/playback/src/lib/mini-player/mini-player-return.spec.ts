@@ -51,7 +51,42 @@ describe('miniPlayerReturnTarget', () => {
         );
     });
 
-    it('opens any M3U entry by its URL, a movie included', () => {
+    it.each([true, false])(
+        'returns to the exact M3U row by id (live: %s)',
+        (isLive) => {
+            const target = miniPlayerReturnTarget({
+                playback: playback({
+                    catalogIdentity: {
+                        playlistId: 'p3',
+                        type: 'live',
+                        id: 'row-2',
+                    },
+                }),
+                isLive,
+                returnUrl: '/workspace/playlists/p3/groups',
+                returnState: null,
+            });
+            expect(target).toEqual({
+                url: '/workspace/playlists/p3/all',
+                state: { openM3uChannelId: 'row-2' },
+                resume: false,
+            });
+        }
+    );
+
+    it('sends only the channel id of an M3U archive to the router', () => {
+        const target = miniPlayerReturnTarget({
+            playback: playback({
+                streamUrl: 'https://media.example.test/replay.ts',
+            }),
+            isLive: false,
+            returnUrl: '/workspace/playlists/p3/all',
+            returnState: { openM3uChannelId: 'row-3', archive: {} },
+        });
+        expect(target.state).toEqual({ openM3uChannelId: 'row-3' });
+    });
+
+    it('falls back to the URL of an M3U entry without an id', () => {
         const target = miniPlayerReturnTarget({
             playback: playback({ streamUrl: 'http://files.test/film.mp4' }),
             isLive: false,

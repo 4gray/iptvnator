@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "미니 플레이어",
+        "SETTINGS_DESCRIPTION": "다른 페이지로 이동해도 작은 창에서 계속 시청합니다. I 키를 눌러 최소화하거나 돌아갈 수 있습니다. HTML5, Video.js, ArtPlayer, 내장 MPV(frame-copy)에서 지원됩니다.",
+        "MINIMIZE": "미니 플레이어로 최소화 (I)",
+        "RESIZE_TOP_LEFT": "왼쪽 위 모서리나 화살표 키로 크기를 조절하세요.",
         "RETURN": "플레이어로 돌아가기",
         "CLOSE": "미니 플레이어 닫기",
         "MUTE": "음소거",
@@ -1059,8 +1062,6 @@
             "DESCRIPTION": "아직 시험 중인 기능입니다. 직접 켜기 전까지는 꺼져 있으며, 바뀌거나 사라질 수 있습니다.",
             "EXPLORE": "탐색",
             "EXPLORE_DESCRIPTION": "영화, 시리즈, 인물이 어떻게 연결되는지 보여주고 내 소스에 있는 것을 표시하는 지도입니다. 아무 작품에서 시작해 배우, 감독, 비슷한 작품을 따라가 보세요.",
-            "MINI_PLAYER": "미니 플레이어",
-            "MINI_PLAYER_DESCRIPTION": "채널, 영화 또는 에피소드를 재생하는 중에 페이지를 떠나면 플레이어가 작은 창으로 줄어들어 계속 재생됩니다. 창을 클릭하면 보던 곳으로 돌아갑니다.",
             "EXPERIMENTAL": "실험적",
             "OPEN_EXPLORE": "탐색 열기",
             "OPTIONS": "옵션",

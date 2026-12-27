@@ -83,6 +83,9 @@
     },
     "MINI_PLAYER": {
         "LABEL": "Mini-Player",
+        "SETTINGS_DESCRIPTION": "Beim Seitenwechsel läuft das Video in einem kleinen Fenster weiter. Mit I verkleinern oder zurückkehren. Unterstützt HTML5, Video.js, ArtPlayer und eingebettetes MPV (Frame-Copy).",
+        "MINIMIZE": "Zum Mini-Player verkleinern (I)",
+        "RESIZE_TOP_LEFT": "Größe links oben oder mit den Pfeiltasten ändern.",
         "RETURN": "Zurück zum Player",
         "CLOSE": "Mini-Player schließen",
         "MUTE": "Stummschalten",
@@ -1059,8 +1062,6 @@
             "DESCRIPTION": "Funktionen, die wir noch ausprobieren. Sie bleiben aus, bis du sie einschaltest, und können sich ändern oder wieder verschwinden.",
             "EXPLORE": "Erkunden",
             "EXPLORE_DESCRIPTION": "Eine Karte, wie Filme, Serien und Personen zusammenhängen, mit Markierung dessen, was deine Quellen haben. Beginne bei einem beliebigen Titel und folge Darstellern, Regie und ähnlichen Titeln.",
-            "MINI_PLAYER": "Mini-Player",
-            "MINI_PLAYER_DESCRIPTION": "Wenn du eine Seite verlässt, während ein Sender, Film oder eine Folge läuft, schrumpft der Player zu einem kleinen Fenster und spielt weiter. Ein Klick darauf bringt dich an dieselbe Stelle zurück.",
             "EXPERIMENTAL": "Experimentell",
             "OPEN_EXPLORE": "Erkunden öffnen",
             "OPTIONS": "Optionen",
